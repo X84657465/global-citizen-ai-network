@@ -244,25 +244,26 @@ test("CI candidate selection skips only an explicitly identified metadata-only r
 
 test("incomplete or duplicate required jobs in a real CI run are preserved for fail-closed evaluation", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const workflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
   const { start, end } = (() => {
-    const start = source.indexOf("for (const candidateRun of matchingRuns)");
-    const end = source.indexOf("let ci =", start);
+    const start = workflow.indexOf("for (const candidateRun of matchingRuns)");
+    const end = workflow.indexOf("let ci =", start);
     return { start, end };
   })();
   assert.ok(start >= 0 && end > start);
-  const selection = source.slice(start, end);
+  const selection = workflow.slice(start, end);
   assert.match(selection, /selectedRun = candidateRun/);
   assert.doesNotMatch(selection, /hasUniqueRequiredJobs|candidateJobs\.filter\(job => job\.name === name\)/);
-  assert.match(source, /REQUIRED_JOB_MISSING/);
-  assert.match(source, /REQUIRED_JOB_DUPLICATE/);
+  assert.match(policy, /REQUIRED_JOB_MISSING/);
+  assert.match(policy, /REQUIRED_JOB_DUPLICATE/);
 });
 
 
 test("CI and Preflight run matching use the shared workflow path normalizer", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(source, /normalizeWorkflowRunPath } = require\\(policyPath\\)/);
+  assert.match(source, /normalizeWorkflowRunPath\\s*}\\s*=\\s*require\\(policyPath\\)/);
   assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/ci.yml'"));
   assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/agent-task-preflight.yml'"));
   assert.doesNotMatch(source, /const normalizeWorkflowRunPath =/);
