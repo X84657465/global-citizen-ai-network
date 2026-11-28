@@ -231,7 +231,7 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
 test("CI candidate selection preserves the newest complete exact-head run when a required quality job is skipped", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(source, /if \(!hasUniqueRequiredJobs\)/);
+  assert.match(source, /if \(isLiveAttempt \|\| hasUniqueRequiredJobs\)/);
   assert.doesNotMatch(source, /qualityActuallyRan|qualityJobs/);
   assert.match(source, /selectedRun = candidateRun/);
   assert.match(source, /conclusion: selectedRun \? selectedRun\.conclusion : null/);
