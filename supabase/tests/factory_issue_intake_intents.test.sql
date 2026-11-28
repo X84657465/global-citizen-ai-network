@@ -15,9 +15,10 @@ declare
     'source_envelope',jsonb_build_object(
       'schema_version',1,'kind','github-issue-source','repository','test/intake-fixture',
       'issue_number',42,'canonical_url','https://github.com/test/intake-fixture/issues/42',
+      'updated_at','2026-11-28T00:00:00Z','source_state_version',7,
       'stable_dedupe_key',encode(sha256(convert_to('test/intake-fixture#42','UTF8')),'hex'),
       'issue_body_sha256',repeat('a',64)),
-    'task',jsonb_build_object('title','Fixture'),
+    'task',jsonb_build_object('repository','test/intake-fixture','issue',jsonb_build_object('number',42,'title','Fixture')) ,
     'trusted_oracle_contract','{}'::jsonb,'publication_target','{}'::jsonb);
 begin
   select * into v_first from public.factory_acquire_lease(v_scope,'first',v_a,60000);
@@ -30,6 +31,42 @@ begin
   exception when sqlstate '22023' then v_denied := true;
   end;
   if not v_denied then raise exception 'detached Issue identity accepted'; end if;
+  -- SQL must enforce the same source and nested task identity as the JS intake boundary.
+  v_denied := false;
+  begin
+    perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
+      jsonb_set(v_payload,'{source_envelope,updated_at}','"not-a-timestamp"'));
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'invalid Issue updated_at accepted'; end if;
+  v_denied := false;
+  begin
+    perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
+      jsonb_set(v_payload,'{source_envelope,source_state_version}','-1'));
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'negative source state version accepted'; end if;
+  v_denied := false;
+  begin
+    perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
+      jsonb_set(v_payload,'{task,repository}','"other/repo"'));
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'detached task repository accepted'; end if;
+  v_denied := false;
+  begin
+    perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
+      jsonb_set(v_payload,'{task,issue,number}','43'));
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'detached nested Issue number accepted'; end if;
+  v_denied := false;
+  begin
+    perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
+      jsonb_set(v_payload,'{task,issue,title}','"  "'));
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'blank nested Issue title accepted'; end if;
   select * into v_intent from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,v_payload);
   if v_intent.reserved is distinct from true or v_intent.replayed is distinct from false or v_intent.payload is distinct from v_payload then
     raise exception 'reservation not persisted';
