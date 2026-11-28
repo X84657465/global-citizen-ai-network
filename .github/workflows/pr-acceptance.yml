@@ -3,7 +3,7 @@ name: PR Acceptance Gate
 
 on:
   pull_request_target:
-    branches: [main]
+    branches: [main, codex/factory-p0-local-loop-682]
     types: [opened, reopened, synchronize, ready_for_review, converted_to_draft, edited]
   pull_request_review:
     types: [submitted, edited, dismissed]
