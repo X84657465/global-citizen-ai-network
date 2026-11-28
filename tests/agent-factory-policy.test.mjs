@@ -97,7 +97,7 @@ test("planner fallback emits only Factory-scoped verification tasks and stops wh
   const forbidden = /product|member feature|billing|contribution|revenue|release-readiness|security evidence/i;
   const allowedPaths = new Set([
     "tests/agent-factory-roadmap-scope.test.mjs",
-    "tests/agent-plan-output-budget-schema.test.mjs",
+    "tests/agent-plan-output-budget-boundaries.test.mjs",
   ]);
   const titles = [];
   let task;
