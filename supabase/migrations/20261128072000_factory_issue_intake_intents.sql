@@ -137,6 +137,7 @@ begin
        select 1 from jsonb_array_elements(v_oracle -> 'files') as f(item)
        where jsonb_typeof(f.item) is distinct from 'object'
           or jsonb_typeof(f.item -> 'path') is distinct from 'string'
+          or length(coalesce(f.item ->> 'path', '')) > 240
           or coalesce(f.item ->> 'path', '') !~ '^tests/([A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*[.]test[.]mjs$'
           or coalesce(f.item ->> 'path', '') ~* '(secret|credential|(^|/)\.env)'
           or jsonb_typeof(f.item -> 'git_blob_sha') is distinct from 'string'
@@ -149,6 +150,7 @@ begin
      or exists (
        select 1 from jsonb_array_elements(v_oracle -> 'worker_allowed_paths') as w(item)
        where jsonb_typeof(w.item) is distinct from 'string'
+          or length(coalesce(w.item #>> '{}', '')) > 240
           or coalesce(w.item #>> '{}', '') !~ '^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$'
           or coalesce(w.item #>> '{}', '') ~* '(secret|credential|(^|/)\.env)'
      )

@@ -118,6 +118,12 @@ begin
       jsonb_set(v_payload,'{publication_target,repository}','"other/repo"'::jsonb),
       jsonb_set(v_payload,'{publication_target,base_sha}',to_jsonb(repeat('f',40))),
       jsonb_set(v_payload,'{publication_target,contract_sha256}',to_jsonb(repeat('f',64))),
+      jsonb_set(v_payload,'{publication_target,base_branch}','"main..evil"'::jsonb),
+      jsonb_set(v_payload,'{publication_target,base_branch}','"feature/.hidden"'::jsonb),
+      jsonb_set(v_payload,'{trusted_oracle_contract,files,0,path}','"tests/secret.test.mjs"'::jsonb),
+      jsonb_set(v_payload,'{trusted_oracle_contract,worker_allowed_paths}','["docs/result.md","docs/result.md"]'::jsonb),
+      jsonb_set(jsonb_set(v_payload,'{trusted_oracle_contract,worker_allowed_paths}','["tests/oracle.test.mjs"]'::jsonb),
+        '{task,allowed_paths}','["tests/oracle.test.mjs"]'::jsonb),
       jsonb_set(v_payload,'{task,allowed_paths}','["docs/other.md"]'::jsonb)
     ])
   loop
