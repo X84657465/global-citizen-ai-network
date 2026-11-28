@@ -55,7 +55,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
@@ -166,7 +166,8 @@ jobs:
           $json = $task | ConvertTo-Json -Depth 8
           [System.IO.File]::WriteAllText($taskPath, $json, [System.Text.UTF8Encoding]::new($false))
 
-          $addOutput = & node scripts/factory-local.mjs task add-agent --file $taskPath --oracle-file tests/factory-local-loop-e2e-oracle.test.mjs --repository $env:GITHUB_REPOSITORY --base-branch $env:GITHUB_REF_NAME
+          $baseBranch = if ($env:GITHUB_HEAD_REF) { $env:GITHUB_HEAD_REF } else { $env:GITHUB_REF_NAME }
+          $addOutput = & node scripts/factory-local.mjs task add-agent --file $taskPath --oracle-file tests/factory-local-loop-e2e-oracle.test.mjs --repository $env:GITHUB_REPOSITORY --base-branch $baseBranch
           if ($LASTEXITCODE -ne 0) { throw "Local agent task intake failed." }
           $added = ($addOutput -join [Environment]::NewLine) | ConvertFrom-Json
           if (-not $added.queued -or -not $added.task.id -or
