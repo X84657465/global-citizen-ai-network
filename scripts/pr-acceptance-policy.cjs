@@ -82,11 +82,14 @@ function isMetadataOnlyCiRun(run, headSha) {
 }
 
 function matchesPullRequestRun(run, pull) {
-  return run.event === "pull_request" && run.head_sha === pull.head.sha &&
-    run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
-    run.pull_requests.some((candidate) => candidate.number === pull.number &&
-      candidate.head?.ref === pull.head.ref && candidate.head?.sha === pull.head.sha &&
-      candidate.base?.ref === pull.base.ref);
+  if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
+      run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
+  // GitHub may retain a stale nested PR association SHA. The workflow run's
+  // top-level head_sha is authoritative; nested metadata identifies PR and refs.
+  return run.pull_requests.some((candidate) =>
+    candidate.number === pull.number &&
+    candidate.head?.ref === pull.head.ref &&
+    candidate.base?.ref === pull.base.ref);
 }
 
 module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
