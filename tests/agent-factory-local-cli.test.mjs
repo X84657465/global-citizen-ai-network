@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -200,16 +200,33 @@ test("publish command rejects malformed task IDs before any GitHub request", (t)
   assert.equal(result, null);
 });
 
-test("local spool submit rejects oversized stdin with a bounded read", (t) => {
+test("local spool submit rejects oversized stdin with a bounded read", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "gcan-factory-spool-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const result = spawnSync(process.execPath, [submitCli, "bounded-input"], {
-    input: Buffer.alloc(2 * 1024 * 1024, 0x20),
-    encoding: "utf8",
+  const child = spawn(process.execPath, [submitCli, "bounded-input"], {
+    stdio: ["pipe", "pipe", "pipe"],
     env: { ...process.env, GCAN_FACTORY_SPOOL_DIR: directory },
-    timeout: 10_000,
   });
-  assert.ifError(result.error);
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /Manifest exceeds 32 KiB/);
+  let stdout = "";
+  let stderr = "";
+  let inputError = null;
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => { stdout += chunk; });
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  // The child intentionally stops after maxManifestBytes + 1. On Windows the
+  // parent may observe EPIPE while writing the oversized fixture; that is the
+  // expected consequence of the bounded reader exiting early, not a test error.
+  child.stdin.on("error", (error) => {
+    if (error.code !== "EPIPE") inputError = error;
+  });
+  const closed = new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code, signal) => resolve({ code, signal }));
+  });
+  child.stdin.end(Buffer.alloc(2 * 1024 * 1024, 0x20));
+  const result = await closed;
+  assert.equal(inputError, null, inputError?.message);
+  assert.equal(result.code, 1, stderr || stdout || result.signal);
+  assert.match(stderr, /Manifest exceeds 32 KiB/);
 });
