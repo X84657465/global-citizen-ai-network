@@ -665,3 +665,62 @@ test("local publisher reconciles an existing task PR from an advanced and dirty 
     reopened.close();
   }
 });
+
+
+test("local publisher recovers a marked remote Draft after every SQLite publication checkpoint was lost", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  const first = await publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    // Simulate the remote Draft succeeding while every local publication
+    // checkpoint write is lost before SQLite can persist it.
+    persistPublication: () => {},
+  });
+  assert.equal(first.state, "draft_pr_created");
+  assert.equal(github.prCreateCount, 1);
+  assert.equal(fixture.queue.getPublication(fixture.taskId), null);
+  fixture.closeQueue();
+
+  const reopened = createLocalFactoryQueue({ databasePath: fixture.databasePath });
+  try {
+    mkdirSync(join(fixture.root, "docs"), { recursive: true });
+    writeFileSync(join(fixture.root, "docs", "advanced-main.md"), "main advanced after remote publication\n");
+    git(fixture.root, ["add", "docs/advanced-main.md"]);
+    git(fixture.root, ["commit", "-m", "advance local main after remote publication"]);
+    writeFileSync(join(fixture.root, "unrelated-local-change.txt"), "uncommitted local work\n");
+
+    const writes = [];
+    const advancedApi = async (path, method = "GET", payload = undefined) => {
+      if (method !== "GET") {
+        writes.push(path);
+        throw new Error("recovery must not mutate GitHub");
+      }
+      if (path === "/repos/test-owner/test-repo/branches/main") {
+        return { commit: { sha: "e".repeat(40) } };
+      }
+      return github.api(path, method, payload);
+    };
+    const replay = await publishAcceptedLocalFactoryTask({
+      taskRecord: reopened.get(fixture.taskId),
+      taskEvents: reopened.events(fixture.taskId),
+      repositoryRoot: fixture.root,
+      // Deliberately no SQLite publication record: recover from the exact
+      // task marker, canonical deterministic branch and immutable PR body.
+      existingPublication: null,
+      api: advancedApi,
+      persistPublication: (record) => reopened.recordPublication(fixture.taskId, record),
+      assertPublicationLease: async () => true,
+    });
+    assert.equal(replay.state, "draft_pr_created");
+    assert.equal(replay.commit_sha, first.commit_sha);
+    assert.equal(replay.pull_request_number, first.pull_request_number);
+    assert.equal(reopened.getPublication(fixture.taskId).state, "draft_pr_created");
+    assert.equal(github.prCreateCount, 1, "checkpoint-loss recovery must not create a duplicate Draft PR");
+    assert.deepEqual(writes, [], "recovery must be read-only against GitHub");
+  } finally {
+    reopened.close();
+  }
+});
