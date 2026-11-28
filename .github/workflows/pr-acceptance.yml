@@ -117,21 +117,41 @@ jobs:
               .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
                 run.event === 'pull_request' && run.path === '.github/workflows/ci.yml')
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
-            const selectedRun = matchingRuns[0] || null;
+
+            // A same-SHA metadata-only/guarded run may be SKIPPED and contain
+            // zero jobs. It is not the authoritative CI attempt. Select the
+            // newest exact-HEAD run that actually materialized every required
+            // CI job exactly once; once selected, its status/conclusion still
+            // must be completed/success in evaluateAcceptance.
+            let selectedRun = null;
+            let selectedJobs = [];
+            for (const candidateRun of matchingRuns) {
+              const candidateJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                owner, repo, run_id: candidateRun.id,
+                attempt_number: candidateRun.run_attempt, per_page: 100
+              });
+              const candidateJobs = candidateJobsResponse.data.jobs.map(job => ({
+                name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                status: job.status, conclusion: job.conclusion
+              }));
+              const hasUniqueRequiredJobs = REQUIRED_CI_JOBS.every(name =>
+                candidateJobs.filter(job => job.name === name).length === 1
+              );
+              if (!hasUniqueRequiredJobs) {
+                core.notice('Ignoring non-authoritative CI run ' + candidateRun.id +
+                  ' at exact SHA ' + headSha + ': one or more required CI jobs are absent or duplicated.');
+                continue;
+              }
+              selectedRun = candidateRun;
+              selectedJobs = candidateJobs;
+              break;
+            }
             let ci = { workflowId: workflow.id, workflowPath: workflow.path, event: 'pull_request',
               runId: selectedRun ? selectedRun.id : null,
               runAttempt: selectedRun ? selectedRun.run_attempt : null,
               headSha, status: selectedRun ? selectedRun.status : 'missing',
-              conclusion: selectedRun ? selectedRun.conclusion : null, jobs: [] };
-            if (selectedRun) {
-              const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                owner, repo, run_id: selectedRun.id, attempt_number: selectedRun.run_attempt, per_page: 100
-              });
-              ci.jobs = jobsResponse.data.jobs.map(job => ({
-                name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                status: job.status, conclusion: job.conclusion
-              }));
-            }
+              conclusion: selectedRun ? selectedRun.conclusion : null,
+              jobs: selectedJobs };
             // Check runs remain informational only; Preflight acceptance is bound to its exact workflow run/attempt.
             const checkRuns = await github.paginate(github.rest.checks.listForRef, {
               owner, repo, ref: headSha, per_page: 100
