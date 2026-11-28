@@ -83,6 +83,14 @@ begin
   end if;
 
   if v_intent.status = p_status then
+    -- A failed transition after branch creation preserves the existing branch
+    -- and commit. Retrying the original identity-free failure must be a no-op,
+    -- even though those retained columns are now non-null.
+    if p_status = 'failed' and p_branch_name is null and p_commit_sha is null
+       and p_pull_request_number is null and p_pull_request_url is null
+       and v_intent.pull_request_number is null and v_intent.pull_request_url is null then
+      return true;
+    end if;
     if v_intent.branch_name is distinct from p_branch_name
        or v_intent.pull_request_number is distinct from p_pull_request_number
        or (v_intent.commit_sha is not null and v_intent.commit_sha is distinct from p_commit_sha)
