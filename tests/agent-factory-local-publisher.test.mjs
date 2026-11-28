@@ -276,9 +276,9 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
   const baseTreeSha = "a".repeat(40);
   const candidateTreeSha = "b".repeat(40);
   const commitSha = "c".repeat(40);
-  const baseFileContent = 'import test from "node:test";\\ntest("trusted publisher fixture", () => {});\\n';
+  const baseFileContent = 'import test from "node:test";\ntest("trusted publisher fixture", () => {});\n';
   const gitBlobSha = (content) => createHash("sha1")
-    .update("blob " + Buffer.byteLength(content, "utf8") + "\\0")
+    .update("blob " + Buffer.byteLength(content, "utf8") + "\0")
     .update(content)
     .digest("hex");
   const baseTreeEntries = [{
