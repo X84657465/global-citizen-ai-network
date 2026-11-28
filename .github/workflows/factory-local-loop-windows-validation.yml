@@ -39,7 +39,7 @@ concurrency:
 
 jobs:
   windows-local-loop-validation:
-    if: github.event_name != 'pull_request' || github.event.pull_request.number == 706
+    if: github.event_name != 'pull_request' || github.event.pull_request.number == 706 || github.event.pull_request.number == 710
     name: Windows local queue, worker and SQLite read-back
     runs-on: [self-hosted, Windows, X64]
     permissions:
@@ -277,7 +277,7 @@ jobs:
           if ($runResult.publication.state -ne "deferred_local_only" -or
               $runResult.publication.pull_request_number -or
               $runResult.publication.pull_request_url) {
-            throw "Local E2E must not create a second Pull Request while validating PR #706."
+            throw "Local E2E must not create a second Pull Request while validating a Factory PR."
           }
           Write-Host "FACTORY_LOCAL_ONLY_NO_DUPLICATE_PR"
           Write-Host "FACTORY_OLLAMA_SQLITE_RESTART_AND_ORACLE_E2E_PASSED"
