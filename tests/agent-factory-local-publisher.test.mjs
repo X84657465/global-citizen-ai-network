@@ -18,6 +18,7 @@ import { validatePatchManifest } from "../lib/agent-patch-validation.mjs";
 import { createTrustedAcceptanceOracle, verifyTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publisher.mjs";
+import { persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -797,6 +798,29 @@ test("checkpoint-loss recovery rejects missing, mismatched, or truncated remote 
       assert.equal(github.prCreateCount, 1, "invalid recovery must not create a replacement PR");
     });
   }
+});
+
+test("published coordinator intent with a missing remote PR cannot recreate GitHub objects", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  let sqliteWrites = 0;
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: (value, context) => persistFactoryPublicationCheckpoint({
+      queue: { recordPublication: () => { sqliteWrites += 1; } },
+      coordinator: { reservePublication: async () => ({
+        reserved: true, status: "published", replayed: true,
+      }) },
+      lease: { fencing_token: 7 }, taskId: fixture.taskId, value,
+      remotePullPresent: context.remotePullPresent,
+    }),
+  }), /Published coordinator intent has no matching remote PR/);
+  assert.equal(sqliteWrites, 0);
+  assert.equal(github.prCreateCount, 0);
+  assert.ok(github.calls.every(call => call.method === "GET"));
 });
 
 test("local publisher recovers a marked remote Draft after every SQLite publication checkpoint was lost", async (t) => {
