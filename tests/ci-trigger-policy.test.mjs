@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const acceptance = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -131,6 +132,31 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     "Factory task PR refs in the codex/factory namespace must never be cancelled");
   assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, 'codex/factory-')"),
     "Factory task dispatch refs in the codex/factory namespace must never be cancelled");
+
+  const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
+  assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
+  function cancelFor({ pullRequestRef = "", dispatchRef = "" } = {}) {
+    return runInNewContext(cancelExpression[1], {
+      github: {
+        event: {
+          pull_request: { head: { ref: pullRequestRef } },
+          client_payload: { head_ref: dispatchRef },
+        },
+      },
+      startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
+    });
+  }
+  for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/issue-123", "factory/local-task/123"]) {
+    assert.equal(cancelFor({ pullRequestRef: ref }), false, ref + " must not be cancelled");
+  }
+  assert.equal(cancelFor({ dispatchRef: "codex/factory-p0-local-loop-682" }), false,
+    "Factory repository_dispatch work must not be cancelled");
+  assert.equal(cancelFor({ dispatchRef: "codex/issue-123" }), false,
+    "durable issue dispatch work must not be cancelled");
+  assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), true,
+    "ordinary feature PR runs remain cancellable");
+  assert.equal(cancelFor({ dispatchRef: "feature/unrelated-change" }), true,
+    "ordinary dispatch runs remain cancellable");
   assert.equal(workflowLevelConcurrency.includes("queue: max"), false);
 
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
