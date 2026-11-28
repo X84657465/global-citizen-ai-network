@@ -541,16 +541,32 @@ try {
       publication_deferred: 0,
       publication_delivered: 0,
       recovered_publications: 0,
+      publication_retry_attempts: 0,
+      publication_retry_pending: 0,
+      publication_retry_failed: 0,
       stop_reason: "limit_reached",
     };
     const attemptedTaskIds = new Set();
     for (let index = 0; index < maxTasks; index += 1) {
       const result = await runNextTask(queue, { excludeTaskIds: [...attemptedTaskIds], coordinatorClient: coordinator });
-      summary.recovered_publications += Array.isArray(result.recovered_publications)
-        ? result.recovered_publications.length
-        : 0;
+      const publicationOutcomes = Array.isArray(result.recovered_publications)
+        ? result.recovered_publications
+        : [];
+      summary.publication_retry_attempts += publicationOutcomes.length;
+      summary.recovered_publications += publicationOutcomes.filter((outcome) =>
+        outcome?.state === "draft_pr_created"
+      ).length;
+      summary.publication_retry_pending += publicationOutcomes.filter((outcome) =>
+        outcome?.state === "pending"
+      ).length;
+      summary.publication_retry_failed += publicationOutcomes.filter((outcome) =>
+        outcome?.state === "failed"
+      ).length;
       if (!result.claimed) {
-        summary.stop_reason = "no_eligible_task";
+        summary.stop_reason = result.coordinator_lease
+          ? "coordinator_lease_unavailable"
+          : "no_eligible_task";
+        if (result.coordinator_lease) summary.coordinator_lease_reason = result.coordinator_lease;
         break;
       }
       summary.processed += 1;
