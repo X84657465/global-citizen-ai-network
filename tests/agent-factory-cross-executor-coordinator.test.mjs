@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, flushFactoryCoordinatorOutbox } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 
 test("a coordinator timeout cannot undo durable acceptance, and replay sends the original event after SQLite reopen", async (t) => {
@@ -106,7 +106,9 @@ function fixture() {
     const request = JSON.parse(options.body);
     const data = request.action === "renew"
       ? [{ renewed: true, expires_at: "2026-11-28T10:00:00Z" }]
-      : [{ acquired: true, lease_token: "lease-token", fencing_token: 7, expires_at: "2026-11-28T10:00:00Z" }];
+      : request.action === "issue_intake_intent"
+        ? [{ reserved: request.args.p_payload !== null, replayed: false, payload: request.args.p_payload }]
+        : [{ acquired: true, lease_token: "lease-token", fencing_token: 7, expires_at: "2026-11-28T10:00:00Z" }];
     return { ok: true, status: 200, json: async () => ({ ok: true, data }) };
   };
   return { calls, env, fetchImpl };
@@ -174,4 +176,25 @@ test("outbox recovery drains successive batches in order without dropping an unc
   await flushFactoryCoordinatorOutbox({ queue, coordinator, lease: {} });
   assert.deepEqual(pending, []);
   assert.deepEqual(seen, [...Array.from({ length: 27 }, (_, i) => String(i)), "26", "27", "28", "29"]);
+});
+
+test("Issue intake intent lookup and reservation bind the current lease and shared worker scope", async () => {
+  const { calls, env, fetchImpl } = fixture();
+  const coordinator = createGitHubActionsFactoryCoordinator({ env, fetchImpl });
+  const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE);
+  const payload = { task_id: "github-issue-42" };
+  const missing = await coordinator.getIssueIntakeIntent(lease, 42);
+  assert.equal(missing.reserved, false);
+  const reserved = await coordinator.reserveIssueIntakeIntent(lease, 42, payload);
+  assert.deepEqual(reserved.payload, payload);
+  const request = JSON.parse(calls.at(-1).options.body);
+  assert.equal(request.action, "issue_intake_intent");
+  assert.equal(request.args.p_scope_key, FACTORY_WORKER_SCOPE);
+  assert.equal(request.args.p_issue_number, 42);
+  assert.equal(request.args.p_fencing_token, 7);
+  assert.equal(request.args.p_request_id, coordinator.requestId);
+  await assert.rejects(coordinator.reserveIssueIntakeIntent({ ...lease, scope_key: "other" }, 42, payload), /shared Factory worker scope/);
+  await assert.rejects(coordinator.reserveIssueIntakeIntent(lease, 0, payload), /Issue number/);
+  await assert.rejects(coordinator.reserveIssueIntakeIntent(lease, 42, null), /task payload/);
+  assert.equal(calls.length, 4);
 });

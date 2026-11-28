@@ -79,6 +79,7 @@ const RPC_ALLOWLIST: Record<string, string> = {
   release: "factory_release_lease",
   assert: "factory_assert_lease",
   persist_state: "factory_persist_task_state",
+  issue_intake_intent: "factory_issue_intake_intent",
   reserve_publication: "factory_reserve_publication",
   record_publication: "factory_record_publication",
 };
@@ -117,6 +118,12 @@ Deno.serve(async (request: Request) => {
   const expectedOwner = "github-actions:" + String(claims.run_id) + ":" + String(claims.run_attempt);
   if (body.args.p_owner_id !== expectedOwner) {
     return Response.json({ error: "factory_owner_identity_mismatch" }, { status: 403 });
+  }
+
+  // Issue intake is only valid on the repository's shared worker scope.
+  if (body.action === "issue_intake_intent" &&
+      body.args.p_scope_key !== "repo/" + EXPECTED_REPOSITORY + "/factory-worker") {
+    return Response.json({ error: "factory_intake_scope_mismatch" }, { status: 403 });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
