@@ -258,3 +258,9 @@ Added:
 本機將 manifest 透過既有受信任的 SSH 連線送給工廠主機上的 `node scripts/factory-local-submit.mjs <key>`。由主機設定 `GCAN_FACTORY_SPOOL_DIR`，輸入從 stdin 傳入，回傳的 `task_id` 可用於同一主機上的 `factory-local logs <task-id>`。結果以 Worker 的 SQLite 紀錄為準，提交回執只代表檔案已送達。
 
 重試時沿用相同 key 與相同檔案內容。若內容有變更，使用新 key。提交端與 Worker 使用同一個支援硬連結的任務目錄。
+
+### 協調器事件重播
+
+協調模式會在 SQLite 記錄領取、完成和租約過期時，同步保存待送出的事件。Worker 先確認協調器收到領取事件才執行。協調器回覆遺失時，新租約會重送原本的事件識別碼及內容，SQLite 保留原來的任務結果。發布候選 PR 前，Worker 先完成待同步事件。
+
+協調器使用目前租約驗證重播。較舊的開始或終態事件可補進歷史紀錄，目前狀態仍由最新領取及其對應終態決定。更新協調模式的 Worker 前，協調器使用的資料庫須具備已驗證的事件重播遷移。

@@ -11,6 +11,8 @@ declare
   v_existing factory_control.task_state_events%rowtype;
   v_predecessor factory_control.task_state_events%rowtype;
   v_predecessor_event_id uuid;
+  v_started_fence numeric;
+  v_project_start boolean := true;
   v_version bigint;
   v_hash text;
 begin
@@ -36,6 +38,21 @@ begin
     -- Return the original version without changing the event or latest state.
     return query select true, v_existing.version, true;
     return;
+  end if;
+
+  if p_state ? 'started_fencing_token' then
+    if (p_state ->> 'status') is distinct from 'running'
+       or jsonb_typeof(p_state -> 'started_fencing_token') is distinct from 'number' then
+      raise exception 'invalid_factory_state_started_fence' using errcode = '22023';
+    end if;
+    v_started_fence := (p_state ->> 'started_fencing_token')::numeric;
+    if v_started_fence <= 0 or v_started_fence <> trunc(v_started_fence)
+       or v_started_fence > p_fencing_token then
+      raise exception 'invalid_factory_state_started_fence' using errcode = '22023';
+    end if;
+    -- The successor may recover the journal, while only a current start
+    -- represents work owned by the live fence.
+    v_project_start := v_started_fence = p_fencing_token;
   end if;
 
   if p_state ? 'predecessor_event_id' then
@@ -66,10 +83,11 @@ begin
     values(p_scope_key,p_event_id,v_version,p_fencing_token,v_hash,p_state);
   insert into factory_control.task_state(scope_key,version,fencing_token,state,last_event_id,updated_at)
     select p_scope_key,v_version,p_fencing_token,p_state,p_event_id,clock_timestamp()
-    where v_predecessor_event_id is null or exists (
-      select 1 from factory_control.task_state s
-      where s.scope_key = p_scope_key and s.last_event_id = v_predecessor_event_id
-    )
+    where v_project_start
+      and (v_predecessor_event_id is null or exists (
+        select 1 from factory_control.task_state s
+        where s.scope_key = p_scope_key and s.last_event_id = v_predecessor_event_id
+      ))
   on conflict(scope_key) do update set
     version = excluded.version, fencing_token = excluded.fencing_token,
     state = excluded.state, last_event_id = excluded.last_event_id, updated_at = excluded.updated_at

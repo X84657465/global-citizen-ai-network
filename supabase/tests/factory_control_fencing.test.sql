@@ -1,5 +1,5 @@
 begin;
-select plan(26);
+select plan(31);
 
 create temporary table factory_publication_transition_fixture (
   regression_to_failed_rejected boolean,
@@ -35,6 +35,14 @@ create temporary table factory_outbox_order_fixture (
   changed_identity_rejected boolean,
   non_running_predecessor_rejected boolean,
   other_scope_rejected boolean
+) on commit drop;
+
+create temporary table factory_start_recovery_fixture (
+  current_start_projected boolean,
+  obsolete_start_history_only boolean,
+  obsolete_replay_unchanged boolean,
+  obsolete_terminal_history_only boolean,
+  invalid_started_fences_rejected boolean
 ) on commit drop;
 
 do $test$
@@ -365,6 +373,98 @@ begin
 end;
 $test$;
 
+do $test$
+declare
+  v_scope text := 'test/repo/factory-start-recovery';
+  v_previous_request uuid := gen_random_uuid();
+  v_request uuid := gen_random_uuid();
+  v_current_event uuid := gen_random_uuid();
+  v_obsolete_event uuid := gen_random_uuid();
+  v_expiry_event uuid := gen_random_uuid();
+  v_current_start jsonb;
+  v_obsolete_start jsonb;
+  v_invalid_start jsonb;
+  v_expiry jsonb;
+  v_previous record;
+  v_lease record;
+  v_state record;
+  v_projection jsonb;
+  v_current_start_projected boolean;
+  v_obsolete_start_history_only boolean;
+  v_obsolete_replay_unchanged boolean;
+  v_obsolete_terminal_history_only boolean;
+  v_rejected integer := 0;
+begin
+  select * into v_previous from public.factory_acquire_lease(v_scope, 'worker-a', v_previous_request, 60000);
+  update factory_control.leases set expires_at = clock_timestamp() - interval '1 second'
+    where scope_key = v_scope;
+  select * into v_lease from public.factory_acquire_lease(v_scope, 'worker-b', v_request, 60000);
+
+  v_current_start := jsonb_build_object(
+    'task_id', 'task-new', 'attempts', 1, 'worker_id', 'worker-b',
+    'status', 'running', 'started_fencing_token', v_lease.fencing_token
+  );
+  select * into v_state from public.factory_persist_task_state(
+    v_scope, 'worker-b', v_request, v_lease.lease_token, v_lease.fencing_token, v_current_event, v_current_start
+  );
+  select to_jsonb(s) into v_projection from factory_control.task_state s where s.scope_key = v_scope;
+  v_current_start_projected := v_state.persisted and v_state.version = 1
+    and (v_projection ->> 'last_event_id')::uuid = v_current_event;
+
+  v_obsolete_start := jsonb_build_object(
+    'task_id', 'task-old', 'attempts', 1, 'worker_id', 'worker-a',
+    'status', 'running', 'started_fencing_token', v_previous.fencing_token
+  );
+  select * into v_state from public.factory_persist_task_state(
+    v_scope, 'worker-b', v_request, v_lease.lease_token, v_lease.fencing_token, v_obsolete_event, v_obsolete_start
+  );
+  v_obsolete_start_history_only := v_state.persisted and not v_state.replayed and v_state.version = 2
+    and exists (
+      select 1 from factory_control.task_state_events e
+      where e.scope_key = v_scope and e.event_id = v_obsolete_event and e.state = v_obsolete_start
+    )
+    and v_projection = (select to_jsonb(s) from factory_control.task_state s where s.scope_key = v_scope);
+
+  select * into v_state from public.factory_persist_task_state(
+    v_scope, 'worker-b', v_request, v_lease.lease_token, v_lease.fencing_token, v_obsolete_event, v_obsolete_start
+  );
+  v_obsolete_replay_unchanged := v_state.replayed and v_state.version = 2
+    and v_projection = (select to_jsonb(s) from factory_control.task_state s where s.scope_key = v_scope);
+
+  v_expiry := (v_obsolete_start - 'started_fencing_token')
+    || jsonb_build_object('status', 'failed', 'predecessor_event_id', v_obsolete_event);
+  select * into v_state from public.factory_persist_task_state(
+    v_scope, 'worker-b', v_request, v_lease.lease_token, v_lease.fencing_token, v_expiry_event, v_expiry
+  );
+  v_obsolete_terminal_history_only := v_state.persisted and not v_state.replayed and v_state.version = 3
+    and v_projection = (select to_jsonb(s) from factory_control.task_state s where s.scope_key = v_scope);
+
+  for v_invalid_start in select value from jsonb_array_elements(jsonb_build_array(
+    v_current_start || '{"started_fencing_token":0}',
+    v_current_start || '{"started_fencing_token":1.5}',
+    v_current_start || '{"started_fencing_token":"1"}',
+    v_current_start || jsonb_build_object('started_fencing_token', v_lease.fencing_token + 1),
+    v_current_start || '{"status":"failed"}'
+  )) loop
+    begin
+      perform * from public.factory_persist_task_state(
+        v_scope, 'worker-b', v_request, v_lease.lease_token, v_lease.fencing_token,
+        gen_random_uuid(), v_invalid_start
+      );
+    exception when sqlstate '22023' then
+      v_rejected := v_rejected + 1;
+    end;
+  end loop;
+
+  insert into factory_start_recovery_fixture values (
+    v_current_start_projected, v_obsolete_start_history_only, v_obsolete_replay_unchanged,
+    v_obsolete_terminal_history_only, v_rejected = 5 and (
+      select count(*) = 3 from factory_control.task_state_events e where e.scope_key = v_scope
+    )
+  );
+end;
+$test$;
+
 select ok(initial_token is not null and initial_fence = 1, 'first executor receives fencing generation one')
 from factory_fencing_fixture;
 select ok(competitor_denied, 'a second executor cannot acquire an unexpired lease')
@@ -409,6 +509,17 @@ select ok(non_running_predecessor_rejected, 'a terminal requires a running prede
 from factory_outbox_order_fixture;
 select ok(other_scope_rejected, 'a terminal cannot reference a predecessor from another scope')
 from factory_outbox_order_fixture;
+
+select ok(current_start_projected, 'a start whose token matches the live fence is projected')
+from factory_start_recovery_fixture;
+select ok(obsolete_start_history_only, 'first delivery of an obsolete start adds history without replacing a newer running projection')
+from factory_start_recovery_fixture;
+select ok(obsolete_replay_unchanged, 'replaying an obsolete start returns its version without altering the projection')
+from factory_start_recovery_fixture;
+select ok(obsolete_terminal_history_only, 'an expiry can reference a recovered start without rewinding the projection')
+from factory_start_recovery_fixture;
+select ok(invalid_started_fences_rejected, 'invalid start tokens and use on other statuses are rejected')
+from factory_start_recovery_fixture;
 
 select ok(regression_to_failed_rejected, 'published publication cannot regress to failed')
 from factory_publication_transition_fixture;

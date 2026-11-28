@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -140,6 +141,99 @@ test("only one worker can claim a queued task and lease ownership is enforced", 
       /lease is not owned/,
     );
     assert.equal(queue.complete(task.id, "worker-a", claimed.lease_token, { ok: true }).status, "succeeded");
+  });
+});
+
+test("coordinated claim and completion persist matching events without exposing the local lease token", () => {
+  withQueue((queue) => {
+    const { id } = queue.add({ id: "first", title: "Coordinated task", payload: { source_envelope: { issue_number: 42 } } });
+    queue.add({ id: "second", title: "Next task", payload: {} });
+    assert.throws(() => queue.claim("worker", { coordinatorFencingToken: 0 }), /positive safe integer/);
+    const claimed = queue.claim("worker", { coordinatorFencingToken: 7 });
+    const [running] = queue.listPendingCoordinatorStates();
+    assert.equal(claimed.id, id);
+    assert.notEqual(running.event_id, claimed.lease_token);
+    assert.match(running.event_id, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    assert.deepEqual(running.state, {
+      task_id: id, attempts: 1, worker_id: "worker", status: "running", source_issue_number: 42, started_fencing_token: 7,
+    });
+
+    assert.equal(queue.acknowledgeCoordinatorState(running.event_id), true);
+    queue.complete(id, "worker", claimed.lease_token, { outcome: "passed" });
+    const [succeeded] = queue.listPendingCoordinatorStates();
+    assert.deepEqual(succeeded.state, {
+      task_id: id, attempts: 1, worker_id: "worker", status: "succeeded", predecessor_event_id: running.event_id,
+      acceptance_status: null, outcome: "passed",
+    });
+    assert.equal(queue.claim("worker"), null);
+    assert.equal(queue.acknowledgeCoordinatorState(succeeded.event_id), true);
+    assert.equal(queue.claim("worker").id, "second");
+    assert.equal(JSON.stringify(queue.events(id)).includes(claimed.lease_token), false);
+  });
+});
+
+test("a coordinated lease expiry stages failure before any successor can claim work", () => {
+  let current = 1_800_000_000_000;
+  withQueue((queue, directory) => {
+    const { id } = queue.add({ id: "first", title: "Crash during task", payload: {}, maxFailures: 1 });
+    queue.add({ id: "second", title: "Successor task", payload: {} });
+    const first = queue.claim("first-worker", { coordinatorFencingToken: 7 });
+    current += 1_000;
+    const reopened = createLocalFactoryQueue({ databasePath: join(directory, "factory.sqlite"), now: () => current, leaseMs: 1_000 });
+    try {
+      assert.equal(reopened.claim("next-worker", { coordinatorFencingToken: 8 }), null);
+      const [running, expired] = reopened.listPendingCoordinatorStates();
+      assert.equal(running.state.status, "running");
+      assert.deepEqual(expired.state, {
+        task_id: id, attempts: 1, worker_id: "first-worker", status: "failed", predecessor_event_id: running.event_id,
+        failure_scope: "system", error: "Worker lease expired; recovery is bounded and does not count as a task failure.",
+      });
+      assert.equal(reopened.get(id).lease_expiries, 1);
+      assert.equal(reopened.get(id).failures, 0);
+      assert.equal(reopened.get(id).status, "quarantined");
+      assert.throws(() => reopened.complete(id, "first-worker", first.lease_token, {}), /lease is not owned/);
+      assert.equal(reopened.recoverExpiredLeases(), 0);
+      assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), true);
+      assert.equal(reopened.claim("next-worker", { coordinatorFencingToken: 8 }), null);
+      assert.equal(reopened.acknowledgeCoordinatorState(expired.event_id), true);
+      const second = reopened.claim("next-worker", { coordinatorFencingToken: 8 });
+      assert.equal(second.id, "second");
+      reopened.fail(second.id, "next-worker", second.lease_token, "fixture failure");
+      const [nextRunning, nextFailed] = reopened.listPendingCoordinatorStates();
+      assert.equal(nextFailed.state.predecessor_event_id, nextRunning.event_id);
+      assert.equal(nextFailed.state.failure_scope, "task");
+    } finally {
+      reopened.close();
+    }
+  }, { now: () => current, leaseMs: 1_000 });
+});
+
+test("a legacy queue adds coordinated claims and rolls back a claim if its outbox write fails", () => {
+  withQueue((queue, directory) => {
+    const { id } = queue.add({ title: "Legacy SQLite record", payload: {} });
+    const databasePath = join(directory, "factory.sqlite");
+    const sql = new DatabaseSync(databasePath);
+    try {
+      sql.exec(`
+        ALTER TABLE factory_local_tasks DROP COLUMN coordinator_fencing_token;
+        CREATE TRIGGER fail_outbox_insert BEFORE INSERT ON factory_local_coordinator_outbox
+        BEGIN SELECT RAISE(ABORT, 'fixture outbox unavailable'); END;
+      `);
+      const migrated = createLocalFactoryQueue({ databasePath });
+      try {
+        assert.throws(() => migrated.claim("worker", { coordinatorFencingToken: 7 }), /outbox unavailable/);
+        assert.equal(migrated.get(id).status, "queued");
+        assert.equal(migrated.get(id).attempts, 0);
+        assert.equal(migrated.events(id).length, 1);
+        assert.deepEqual(migrated.listPendingCoordinatorStates(), []);
+        sql.exec("DROP TRIGGER fail_outbox_insert");
+        assert.equal(migrated.claim("worker", { coordinatorFencingToken: 7 }).id, id);
+      } finally {
+        migrated.close();
+      }
+    } finally {
+      sql.close();
+    }
   });
 });
 

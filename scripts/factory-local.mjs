@@ -248,23 +248,6 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
       throw new Error("Factory cross-executor lease was lost; stale worker writes are blocked.");
     }
   };
-  const persistState = async (task, status, extra = {}) => {
-    if (!coordinatorClient || !lease) return null;
-    await assertLease();
-    const eventId = randomUUID();
-    const result = await coordinatorClient.persistTaskState(lease, eventId, {
-      task_id: task.id,
-      status,
-      attempts: task.attempts,
-      worker_id: workerId,
-      ...extra,
-    });
-    if (result?.persisted !== true || !Number.isSafeInteger(result.version) || result.version < 1) {
-      throw new Error("Durable Factory task state write was not confirmed.");
-    }
-    return eventId;
-  };
-
   const syncState = async () => {
     if (!coordinatorClient || !lease) return null;
     try {
@@ -282,21 +265,25 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
       coordinatorClient, lease,
     });
     await assertLease();
-    const task = queue.claim(workerId, { excludeTaskIds });
-    if (!task) return {
-      claimed: false,
-      message: "No eligible task is ready.",
-      recovered_publications: recoveredPublications,
-    };
+    const task = queue.claim(workerId, { excludeTaskIds, coordinatorFencingToken: lease?.fencing_token ?? null });
+    const claimSyncError = await syncState();
+    if (!task) {
+      return {
+        claimed: false,
+        ...(claimSyncError ? { coordinator_sync_error: claimSyncError } : { message: "No eligible task is ready." }),
+        recovered_publications: recoveredPublications,
+      };
+    }
+    if (claimSyncError) {
+      return { claimed: true, completed: false, task, coordinator_sync_error: claimSyncError,
+        recovered_publications: recoveredPublications };
+    }
 
-    let coordinatorPredecessor = null;
     try {
       if (task.payload?.kind === "local-agent-task" && task.payload.task_id !== task.id) {
         throw new LocalFactoryWorkerError("Queued task ID does not match its persisted Trusted Oracle contract identity.", "task");
       }
-      coordinatorPredecessor = await persistState(task, "running", {
-        source_issue_number: task.payload?.source_envelope?.issue_number ?? null,
-      });
+      await assertLease();
       const result = task.payload?.kind === "local-agent-task"
         ? await runLocalFactoryAgentTask({
           payload: task.payload,
@@ -305,7 +292,7 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
         })
         : await runLocalFactoryTask({ payload: task.payload });
       await assertLease();
-      const completed = queue.complete(task.id, workerId, task.lease_token, result, { coordinatorPredecessor });
+      const completed = queue.complete(task.id, workerId, task.lease_token, result);
       const syncError = await syncState();
       if (syncError) {
         return { claimed: true, completed: true, task: completed,
@@ -371,7 +358,7 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
         workerId,
         task.lease_token,
         error instanceof Error ? error.message : "Unknown worker error",
-        { scope, coordinatorPredecessor },
+        { scope },
       );
       const syncError = await syncState();
       return { claimed: true, completed: false, failure_scope: scope, task: failed,
@@ -617,7 +604,8 @@ try {
       if (result.coordinator_sync_error) {
         if (result.claimed) {
           summary.processed += 1;
-          summary[result.completed ? "completed" : "failed"] += 1;
+          if (result.completed) summary.completed += 1;
+          else if (result.task.status !== "running") summary.failed += 1;
         }
         summary.stop_reason = "coordinator_state_pending";
         summary.coordinator_sync_error = result.coordinator_sync_error;

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
 import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, flushFactoryCoordinatorOutbox } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 
@@ -17,16 +16,26 @@ test("a coordinator timeout cannot undo durable acceptance, and replay sends the
   });
   const id = queue.add({ title: "Coordinator replay fixture", payload: { kind: "local-queue-tests" } }).id;
   const worker = "first-worker";
-  const task = queue.claim(worker);
-  const coordinatorPredecessor = randomUUID();
-  assert.throws(() => queue.complete(id, worker, "stale-local-token", { outcome: "passed" }, { coordinatorPredecessor }),
+  const task = queue.claim(worker, { coordinatorFencingToken: 1 });
+  const [running] = queue.listPendingCoordinatorStates();
+  assert.notEqual(running.event_id, task.lease_token);
+  assert.equal(running.state.started_fencing_token, 1);
+  const startReceipt = {
+    async persistTaskState(_lease, eventId, state) {
+      assert.equal(eventId, running.event_id);
+      assert.equal(state.status, "running");
+      return { persisted: true, version: 1 };
+    },
+  };
+  await flushFactoryCoordinatorOutbox({ queue, coordinator: startReceipt, lease: { fencing_token: 1 } });
+  assert.throws(() => queue.complete(id, worker, "stale-local-token", { outcome: "passed" }),
     /Task lease is not owned/);
   assert.deepEqual(queue.listPendingCoordinatorStates(), []);
-  queue.complete(id, worker, task.lease_token, { outcome: "passed" }, { coordinatorPredecessor });
+  queue.complete(id, worker, task.lease_token, { outcome: "passed" });
   assert.equal(queue.get(id).status, "succeeded");
   const [entry] = queue.listPendingCoordinatorStates();
   assert.deepEqual(entry.state, { task_id: id, worker_id: worker, attempts: 1,
-    status: "succeeded", predecessor_event_id: coordinatorPredecessor, acceptance_status: null, outcome: "passed" });
+    status: "succeeded", predecessor_event_id: running.event_id, acceptance_status: null, outcome: "passed" });
   const lostReply = { async persistTaskState() { throw new Error("lost acknowledgment"); } };
   await assert.rejects(flushFactoryCoordinatorOutbox({ queue, coordinator: lostReply, lease: { fencing_token: 1 } }),
     /lost acknowledgment/);
@@ -51,20 +60,22 @@ test("a coordinator timeout cannot undo durable acceptance, and replay sends the
   assert.equal(queue.get(id).attempts, 1);
   assert.equal(queue.get(id).status, "succeeded");
   assert.equal(queue.events(id).filter(({ event_type }) => event_type === "task_succeeded").length, 1);
-  assert.equal(queue.events(id).filter(({ event_type }) => event_type === "coordinator_state_delivered").length, 1);
+  assert.equal(queue.events(id).filter(({ event_type, detail }) => event_type === "coordinator_state_delivered" &&
+    detail.coordinator_event_id === entry.event_id).length, 1);
 });
 
 test("a coordinated failure is staged together with its local retry count", () => {
   const queue = createLocalFactoryQueue({ databasePath: ":memory:" });
   try {
     const id = queue.add({ title: "Coordinator failure fixture", payload: { kind: "local-queue-tests" } }).id;
-    const claimed = queue.claim("worker");
-    const coordinatorPredecessor = randomUUID();
-    const failure = queue.fail(id, "worker", claimed.lease_token, "fixture failure", { coordinatorPredecessor });
+    const claimed = queue.claim("worker", { coordinatorFencingToken: 1 });
+    const failure = queue.fail(id, "worker", claimed.lease_token, "fixture failure");
     assert.equal(failure.status, "retry_wait");
     assert.equal(failure.failures, 1);
-    assert.equal(queue.listPendingCoordinatorStates()[0].state.predecessor_event_id, coordinatorPredecessor);
-    assert.equal(queue.listPendingCoordinatorStates()[0].state.status, "failed");
+    const [running, failed] = queue.listPendingCoordinatorStates();
+    assert.notEqual(running.event_id, claimed.lease_token);
+    assert.equal(failed.state.predecessor_event_id, running.event_id);
+    assert.equal(failed.state.status, "failed");
   } finally {
     queue.close();
   }
