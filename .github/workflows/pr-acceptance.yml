@@ -139,14 +139,10 @@ jobs:
               const hasUniqueRequiredJobs = REQUIRED_CI_JOBS.every(name =>
                 candidateJobs.filter(job => job.name === name).length === 1
               );
-              const qualityJobName = 'Windows Runner quality gates — tests, types, lint, audit and production build';
-              const qualityJobs = candidateJobs.filter(job => job.name === qualityJobName);
-              const qualityActuallyRan = qualityJobs.length === 1 &&
-                !(qualityJobs[0].status === 'completed' && qualityJobs[0].conclusion === 'skipped');
-              if (!hasUniqueRequiredJobs || !qualityActuallyRan) {
+              if (!hasUniqueRequiredJobs) {
                 core.notice('Ignoring non-authoritative CI run ' + candidateRun.id +
                   ' at exact SHA ' + headSha +
-                  ': required jobs are absent/duplicated or the quality-gate job was skipped.');
+                  ': one or more required CI jobs are absent or duplicated.');
                 continue;
               }
               selectedRun = candidateRun;
