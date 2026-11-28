@@ -228,11 +228,32 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
   assert.match(source, /merge-hold/);
 });
 
-test("CI candidate selection preserves the newest complete exact-head run when a required quality job is skipped", async () => {
+test("CI candidate selection skips only an explicitly identified metadata-only run", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(source, /if \(isLiveAttempt \|\| hasUniqueRequiredJobs\)/);
-  assert.doesNotMatch(source, /qualityActuallyRan|qualityJobs/);
-  assert.match(source, /selectedRun = candidateRun/);
+  assert.match(source, /candidateRun\.name === 'CI metadata-only — ' \+ headSha/);
+  assert.match(source, /candidateRun\.status === 'completed'/);
+  assert.match(source, /candidateRun\.conclusion === 'skipped'/);
+  assert.match(source, /candidateJobs\.length > 0/);
+  assert.match(source, /candidateJobs\.every\(job =>[\s\S]*?job\.status === 'completed' && job\.conclusion === 'skipped'/);
+  assert.match(source, /if \(isExplicitMetadataOnlyRun\)[\s\S]*?continue;/);
+  assert.match(source, /selectedRun = candidateRun;[\s\S]*?selectedJobs = candidateJobs;/);
+  assert.doesNotMatch(source, /hasUniqueRequiredJobs/);
   assert.match(source, /conclusion: selectedRun \? selectedRun\.conclusion : null/);
+});
+
+test("incomplete or duplicate required jobs in a real CI run are preserved for fail-closed evaluation", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const { start, end } = (() => {
+    const start = source.indexOf("for (const candidateRun of matchingRuns)");
+    const end = source.indexOf("let ci =", start);
+    return { start, end };
+  })();
+  assert.ok(start >= 0 && end > start);
+  const selection = source.slice(start, end);
+  assert.match(selection, /selectedRun = candidateRun/);
+  assert.doesNotMatch(selection, /hasUniqueRequiredJobs|candidateJobs\.filter\(job => job\.name === name\)/);
+  assert.match(source, /REQUIRED_JOB_MISSING/);
+  assert.match(source, /REQUIRED_JOB_DUPLICATE/);
 });
