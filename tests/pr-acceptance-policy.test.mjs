@@ -263,8 +263,8 @@ test("CI and Preflight run matching use the shared workflow path normalizer", as
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /normalizeWorkflowRunPath } = require\\(policyPath\\)/);
-  assert.match(source, /normalizeWorkflowRunPath\\(run\\.path\\) === '\\.github\\/workflows\\/ci\\.yml'/);
-  assert.match(source, /normalizeWorkflowRunPath\\(run\\.path\\) === '\\.github\\/workflows\\/agent-task-preflight\\.yml'/);
+  assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/ci.yml'"));
+  assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/agent-task-preflight.yml'"));
   assert.doesNotMatch(source, /const normalizeWorkflowRunPath =/);
 });
 
