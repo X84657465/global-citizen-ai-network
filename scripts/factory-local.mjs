@@ -11,6 +11,7 @@ import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-
 import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publisher.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { intakeNextGitHubIssue } from "../lib/agent-factory-local-issue-intake.mjs";
+import { createLocalFactorySpool } from "../lib/agent-factory-local-spool.mjs";
 import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
 const args = process.argv.slice(2);
@@ -26,7 +27,7 @@ function usage() {
     "  node scripts/factory-local.mjs intake-next  (DISABLED: requires a verified cross-executor V2 lease/fencing coordinator)",
     "  node scripts/factory-local.mjs run-once",
     "  node scripts/factory-local.mjs run-until-idle [--max-tasks <1-100>]",
-    "  node scripts/factory-local.mjs serve",
+    "  node scripts/factory-local.mjs serve  (optional operator intake via GCAN_FACTORY_SPOOL_DIR)",
     "  node scripts/factory-local.mjs status",
     "  node scripts/factory-local.mjs logs <task-id>",
     "  node scripts/factory-local.mjs recover",
@@ -124,6 +125,28 @@ function resolvePublicationBaseBranch(explicitBranch) {
     throw new Error("Publication base branch is unavailable; pass --base-branch explicitly when using a detached checkout.");
   }
   return candidate;
+}
+
+function prepareAgentTask({ taskId, task, oracleTestFiles, repository, baseBranch, sourceEnvelope }) {
+  const baseSha = gitOutput(["rev-parse", "HEAD"]);
+  const contract = createTrustedAcceptanceOracle({
+    repositoryRoot: process.cwd(),
+    baseSha,
+    taskId,
+    oracleTestFiles,
+    workerAllowedPaths: task.allowed_paths,
+  });
+  return {
+    schema_version: 1,
+    kind: "local-agent-task",
+    task_id: taskId,
+    ...(sourceEnvelope ? { source_envelope: sourceEnvelope } : {}),
+    task,
+    trusted_oracle_contract: contract,
+    publication_target: createLocalFactoryPublicationTarget({
+      taskId, repository, baseBranch, baseSha, contractSha256: contract.contract_sha256,
+    }),
+  };
 }
 
 function parseMaxTasks(values) {
@@ -334,13 +357,38 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
 }
 
 async function serve(queue, coordinatorClient = coordinator) {
+  const directory = process.env.GCAN_FACTORY_SPOOL_DIR;
+  let scanSpool;
+  if (directory) {
+    const baseBranch = process.env.GCAN_FACTORY_BASE_BRANCH;
+    if (!baseBranch) throw new Error("Spool intake requires an explicit GCAN_FACTORY_BASE_BRANCH.");
+    const repository = resolvePublicationRepository(null);
+    scanSpool = createLocalFactorySpool({
+      directory,
+      queue,
+      prepareTask: (options) => prepareAgentTask({ ...options, repository, baseBranch }),
+      report: (event) => console.log(JSON.stringify(event)),
+      reportError: (event) => console.error(JSON.stringify(event)),
+    });
+  }
+
   const shutdown = new AbortController();
   const stop = () => shutdown.abort();
+  const stopFromParent = (message) => {
+    if (message === "factory-supervisor:stop") stop();
+  };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  if (typeof process.send === "function") {
+    process.on("message", stopFromParent);
+    process.on("disconnect", stop);
+    process.channel?.unref();
+    if (!process.connected) stop();
+  }
   try {
     console.log(JSON.stringify({ event: "worker_started", worker_id: workerId }));
     while (!shutdown.signal.aborted) {
+      scanSpool?.();
       const result = await runNextTask(queue, { coordinatorClient });
       if (!result.claimed) {
         await delay(1_000, undefined, { signal: shutdown.signal });
@@ -365,6 +413,8 @@ async function serve(queue, coordinatorClient = coordinator) {
   } finally {
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
+    process.off("message", stopFromParent);
+    process.off("disconnect", stop);
     console.log(JSON.stringify({ event: "worker_stopped" }));
   }
 }
@@ -387,44 +437,20 @@ try {
   } else if (command === "task" && args[1] === "add-agent") {
     const { task: agentTask, oracleTestFiles, repository: requestedRepository, baseBranch: requestedBaseBranch } = parseAgentTask(args.slice(2));
     const taskId = randomUUID();
-    let baseSha;
-    try {
-      baseSha = execFileSync("git", ["rev-parse", "HEAD"], {
-        cwd: process.cwd(),
-        encoding: "utf8",
-        windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
-      }).trim();
-    } catch {
-      throw new Error("task add-agent requires a valid Git checkout so the exact intake base SHA can be captured.");
-    }
-    const trustedOracleContract = createTrustedAcceptanceOracle({
-      repositoryRoot: process.cwd(),
-      baseSha,
+    const payload = prepareAgentTask({
       taskId,
+      task: agentTask,
       oracleTestFiles,
-      workerAllowedPaths: agentTask.allowed_paths,
-    });
-    const publicationTarget = createLocalFactoryPublicationTarget({
-      taskId,
       repository: resolvePublicationRepository(requestedRepository),
       baseBranch: resolvePublicationBaseBranch(requestedBaseBranch),
-      baseSha,
-      contractSha256: trustedOracleContract.contract_sha256,
     });
-    const task = queue.add({
-      id: taskId,
-      title: agentTask.title,
-      payload: {
-        schema_version: 1,
-        kind: "local-agent-task",
-        task_id: taskId,
-        task: agentTask,
-        trusted_oracle_contract: trustedOracleContract,
-        publication_target: publicationTarget,
-      },
+    const task = queue.add({ id: taskId, title: agentTask.title, payload });
+    print({
+      queued: true,
+      trusted_oracle_contract: payload.trusted_oracle_contract,
+      publication_target: payload.publication_target,
+      task,
     });
-    print({ queued: true, trusted_oracle_contract: trustedOracleContract, publication_target: publicationTarget, task });
   } else if (command === "intake-next" && args.length === 1) {
     const repository = resolvePublicationRepository(null);
     const baseBranch = process.env.GCAN_FACTORY_BASE_BRANCH ?? "";

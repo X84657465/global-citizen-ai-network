@@ -229,7 +229,7 @@ function createAcceptedFixture(t, { sourceEnvelope = null, taskId: suppliedTaskI
     rmSync(root, { recursive: true, force: true });
     rmSync(databaseDirectory, { recursive: true, force: true });
   });
-  const queued = queue.add({
+  const input = {
     id: taskId,
     title: task.title,
     payload: {
@@ -241,7 +241,10 @@ function createAcceptedFixture(t, { sourceEnvelope = null, taskId: suppliedTaskI
       trusted_oracle_contract: contract,
       publication_target: target,
     },
-  });
+  };
+  const queued = sourceEnvelope?.kind === "local-spool-source"
+    ? queue.addFromSpool({ ...input, sourceEnvelope }).task
+    : queue.add(input);
   const claim = queue.claim("publisher-test-worker");
   assert.equal(claim.id, queued.id);
   assert.equal(queue.complete(taskId, "publisher-test-worker", claim.lease_token, result).status, "succeeded");
@@ -368,6 +371,34 @@ test("published Issue-origin Draft PR preserves the V2 ai-task marker", async (t
   assert.equal(github.pulls.length, 1);
   assert.match(github.pulls[0].body, /<!-- ai-task:42 -->/);
   assert.match(github.pulls[0].body, /<!-- gcan-local-task:github-issue-42 -->/);
+});
+
+test("a spool task needs its original intake event and publishes without a GitHub Issue marker", async (t) => {
+  const sourceEnvelope = {
+    schema_version: 1,
+    kind: "local-spool-source",
+    key: "publish-test",
+    manifest_sha256: "b".repeat(64),
+  };
+  const fixture = createAcceptedFixture(t, { taskId: "local-spool-publish-test", sourceEnvelope });
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  const taskEvents = fixture.queue.events(fixture.taskId);
+  const input = {
+    taskRecord: fixture.queue.get(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: (record) => fixture.queue.recordPublication(fixture.taskId, record),
+  };
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    ...input, taskEvents: taskEvents.filter((event) => event.event_type !== "task_queued_from_local_spool"),
+  }), /detached from its original intake event/);
+  assert.equal(github.calls.length, 0);
+
+  const result = await publishAcceptedLocalFactoryTask({ ...input, taskEvents });
+  assert.equal(result.state, "draft_pr_created");
+  assert.equal(github.pulls.length, 1);
+  assert.match(github.pulls[0].body, /<!-- gcan-local-task:local-spool-publish-test -->/);
+  assert.doesNotMatch(github.pulls[0].body, /<!-- ai-task:/);
 });
 
 test("accepted local task is published as one deterministic Draft PR and recovered after SQLite restart", async (t) => {

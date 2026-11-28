@@ -66,14 +66,47 @@
 
 - `factory-local task add`：建立一筆受 schema 驗證的任務。
 - `factory-local run-once`：領取並執行一筆任務；不啟動常駐 loop。
-- `factory-local serve`：在前景持續領取同一個 SQLite 佇列的任務，空閒時每秒檢查一次。收到 SIGINT 或 SIGTERM 後，完成手上任務的入帳再結束。系統故障會留下紀錄，Worker 等到 SQLite 登記的重試時間後繼續領取，期間暫停整個 Worker 的新任務。
+- `factory-local serve` 在前景持續領取同一個 SQLite 佇列的任務，空閒時每秒檢查一次。若設定 `GCAN_FACTORY_SPOOL_DIR`，Worker 也會從該目錄接收任務。收到 SIGINT 或 SIGTERM 後，Worker 完成手上任務的入帳再結束。系統故障會留下紀錄，Worker 等到 SQLite 登記的重試時間後繼續領取。
 - `factory-local run-until-idle [--max-tasks <1-100>]`：按順序執行目前可領取的任務，預設最多 25 次。沒有可領取的任務、達到上限或發生系統錯誤時結束。任務錯誤會依既有規則入帳，批次繼續處理其他可領取任務，並以非零狀態結束。
 - Agent 任務入列必須明確提供一個以上操作者選定且已追蹤的 `--oracle-file tests/*.test.mjs`；CLI 會在入列時固定任務 ID、精確 Base SHA、Oracle Git blob SHA／SHA-256、Worker 寫入 allowlist 與完整合約摘要，並將合約持久化於 SQLite payload。執行時必須設定 `GCAN_FACTORY_SANDBOX_TESTS=1` 並備妥 Docker Engine 與固定 image `node@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a`。Worker 在唯讀、無網路容器中分開執行模型生成的測試與 Trusted Oracle；兩組 TAP 都必須有非零測試、零 fail/cancel/skip/todo，且 Oracle 合約在執行前後保持一致，才輸出 `ACCEPTED`。未啟用 sandbox 時 Agent 任務標記 system failure／backoff，不會以 `proposal_ready` 假裝完成。
 - `factory-local status`：列出 queued/running/retry_wait/succeeded/failed/quarantined。
 - `factory-local logs <task-id>`：讀取任務事件與驗證證據。
 - `factory-local recover`：只處理過期 lease，採冪等恢復。
 
-所有命令均不得隱式觸發 GitHub 寫入、PR、部署或外部付費服務。
+Factory 需要通過 Trusted Oracle 驗收、取得已驗證的跨執行器租約，並持有 GitHub 寫入憑證，才會發布 Draft PR。正式合併及部署維持既有核准流程。
+
+### 常駐 Worker 與任務目錄
+
+使用固定版本的 checkout 並在持久儲存上配置這些環境變數。每個 SQLite 檔使用一個 supervisor，更新 checkout 前先停止該 supervisor。
+
+| 設定 | 用途 |
+|---|---|
+| `GCAN_FACTORY_DB` | SQLite 檔案的絕對路徑 |
+| `GCAN_FACTORY_SPOOL_DIR` | 選用的操作者任務目錄絕對路徑。先建立目錄，僅開放已授權的任務提交者寫入 |
+| `GCAN_FACTORY_BASE_BRANCH` | 啟用任務目錄時必填。設定 Draft PR 的目標分支 |
+| `GCAN_FACTORY_REPOSITORY` | 選用的 `owner/name`；預設從 GitHub 環境或 checkout 的 `origin` 取值 |
+| `GCAN_FACTORY_SANDBOX_TESTS` | 設為 `1` 以啟用 Agent 任務的實際測試 |
+
+執行 `node scripts/factory-local-supervisor.mjs`。Supervisor 在 Worker 異常退出後重啟它。Worker 重用原 SQLite、按原租約到期時間回收中斷任務。主機重新開機後要恢復服務時，由該主機的服務管理器啟動 supervisor。
+
+任務 manifest 使用以下格式。先寫入暫存檔，再將它以新名稱改名為 `<key>.json` 放入任務目錄。Key 最長 80 個字元，使用小寫英文字母、數字、底線或連字號，且以字母或數字開頭。任務以 `local-spool-<key>` 查詢；同一檔案重讀只會有一筆入列事件。若要提交變更後的內容，使用新 key。
+
+```json
+{
+  "schema_version": 1,
+  "task": {
+    "schema_version": 1,
+    "title": "Document local queue usage",
+    "goal": "Add a usage example for reviewing local queue evidence.",
+    "allowed_paths": ["docs/example.md"],
+    "acceptance_criteria": ["Document how to inspect a task and its events."],
+    "explicit_exclusions": ["Keep changes within the approved path."]
+  },
+  "oracle_files": ["tests/your-tracked-oracle.test.mjs"]
+}
+```
+
+選擇已追蹤、符合變更範圍的 Oracle 測試。檢查 `spool_task_queued` 與 `spool_task_rejected` 日誌及 `factory-local logs <task-id>`，確認實際進件結果。GitHub Issue 進件仍依跨執行器協調驗收獨立啟用。
 
 ## 5. 驗收矩陣
 
