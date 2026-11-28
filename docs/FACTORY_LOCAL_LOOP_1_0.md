@@ -252,3 +252,9 @@ Added:
 **額外 P0 安全缺口（不可忽略）：**目前 Issue intake 只讀取 V2 durable state／state_version，尚未呼叫 V2 `reserveTask` 建立跨執行器 active lease，也未在 local Worker／Publisher 終態時透過 state machine 完成 transition/release。因此 SQLite 的 idempotency 僅保證本機資料庫內不重複進件，不能防止 GitHub Actions V2 Worker 與本機 Worker 同時 claim 同一 Issue。這個 adapter 目前只能作為未啟用的實作切片；在完成 V2 lease/fencing、crash recovery、local completion/release 與跨系統重播測試前，禁止在 production 執行 `intake-next`，不得宣稱 V2→Local handoff 已驗收。
 
 **尚未實證：** 新增測試與完整 `npm run test:unit` 尚未在此 connector 工作階段執行；Windows 真實 Ollama → intake → SQLite → Trusted Oracle → publisher → GitHub Draft PR → restart recovery 的同一 task ID E2E 尚未執行。Exact-HEAD CI 若未完成，仍是 NOT RUN／PENDING；不能解除 Draft。
+
+### 本機提交與讀回
+
+本機將 manifest 透過既有受信任的 SSH 連線送給工廠主機上的 `node scripts/factory-local-submit.mjs <key>`。由主機設定 `GCAN_FACTORY_SPOOL_DIR`，輸入從 stdin 傳入，回傳的 `task_id` 可用於同一主機上的 `factory-local logs <task-id>`。結果以 Worker 的 SQLite 紀錄為準，提交回執只代表檔案已送達。
+
+重試時沿用相同 key 與相同檔案內容。若內容有變更，使用新 key。提交端與 Worker 使用同一個支援硬連結的任務目錄。
