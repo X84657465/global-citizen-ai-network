@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { linkSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { LOCAL_FACTORY_SPOOL_KEY } from "../lib/agent-factory-local-spool-contract.mjs";
 import { validateLocalFactoryTask } from "../lib/agent-factory-local-adapter.mjs";
@@ -24,7 +24,11 @@ try {
   try {
     linkSync(temporary, destination);
   } catch (error) {
-    if (error.code !== "EEXIST" || !readFileSync(destination).equals(bytes)) throw error;
+    if (error.code !== "EEXIST") throw error;
+    const existing = lstatSync(destination);
+    if (!existing.isFile() || existing.size !== bytes.length || !readFileSync(destination).equals(bytes)) {
+      throw new Error("Task key is already in use. Use a new key for changed content.");
+    }
   } finally {
     rmSync(temporary);
   }
