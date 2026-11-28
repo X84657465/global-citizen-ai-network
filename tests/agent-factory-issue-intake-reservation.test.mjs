@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { stageReservedIssueTask } from "../lib/agent-factory-issue-intake-reservation.mjs";
 
 function fixture() {
-  const payload = { kind: "local-agent-task", task_id: "github-issue-42", task: { repository: "owner/repo", issue: { number: 42, title: "fixture" } },
-    source_envelope: { kind: "github-issue-source", issue_number: 42, repository: "owner/repo", source_state_version: 7 },
+  const payload = { schema_version: 1, kind: "local-agent-task", task_id: "github-issue-42", task: { repository: "owner/repo", issue: { number: 42, title: "fixture" } },
+    source_envelope: { schema_version: 1, kind: "github-issue-source", issue_number: 42, repository: "owner/repo", source_state_version: 7,
+      canonical_url: "https://github.com/owner/repo/issues/42", updated_at: "2026-11-28T00:00:00Z",
+      stable_dedupe_key: createHash("sha256").update("owner/repo#42").digest("hex"), issue_body_sha256: "b".repeat(64) },
     trusted_oracle_contract: { contract_sha256: "a".repeat(64) } };
   const lease = { acquired: true, scope_key: "repo/owner/repo/factory-worker" };
   const calls = [];
@@ -76,4 +79,25 @@ test("detached or missing validated Issue identity is rejected before reservatio
     await assert.rejects(stageReservedIssueTask({ ...f, payload: { ...f.payload, task } }), /valid task/);
     assert.deepEqual(f.calls, []);
   }
+});
+
+test("SQLite-invalid source fields are rejected before any durable reservation", async () => {
+  for (const patch of [
+    { schema_version: undefined }, { updated_at: undefined }, { updated_at: "invalid" },
+    { canonical_url: "https://github.com/owner/repo/issues/43" }, { stable_dedupe_key: "a".repeat(64) },
+    { issue_body_sha256: undefined }, { issue_body_sha256: 123 },
+  ]) {
+    const f = fixture();
+    await assert.rejects(stageReservedIssueTask({ ...f, payload: { ...f.payload, source_envelope: { ...f.payload.source_envelope, ...patch } } }), /valid task/);
+    assert.deepEqual(f.calls, []);
+    assert.deepEqual((await stageReservedIssueTask(f)).payload, f.payload);
+    assert.equal(f.calls.filter(x => x === "reserve").length, 1);
+  }
+});
+
+test("missing payload schema and oversized SQLite title cannot poison reservation", async () => {
+  const f = fixture();
+  await assert.rejects(stageReservedIssueTask({ ...f, payload: { ...f.payload, schema_version: undefined } }), /valid task/);
+  await assert.rejects(stageReservedIssueTask({ ...f, payload: { ...f.payload, task: { ...f.payload.task, issue: { ...f.payload.task.issue, title: "x".repeat(301) } } } }), /valid task/);
+  assert.deepEqual(f.calls, []);
 });
