@@ -147,3 +147,31 @@ test("coordinator reuses an unexpired OIDC token for subsequent lease operations
   assert.equal(calls.filter((call) => call.url.startsWith("https://token.actions.githubusercontent.com/")).length, 1);
   assert.equal(JSON.parse(calls[2].options.body).action, "renew");
 });
+
+test("outbox recovery drains successive batches in order without dropping an unconfirmed event", async () => {
+  const pending = Array.from({ length: 30 }, (_, i) => ({ event_id: String(i), state: { sequence: i } }));
+  const queue = {
+    listPendingCoordinatorStates({ limit = 25 } = {}) { return pending.slice(0, limit); },
+    acknowledgeCoordinatorState(id) {
+      assert.equal(pending[0].event_id, id);
+      pending.shift();
+      return true;
+    },
+  };
+  const seen = [];
+  let fail = true;
+  const coordinator = {
+    async persistTaskState(_lease, id, state) {
+      seen.push(id);
+      assert.equal(String(state.sequence), id);
+      if (id === "26" && fail) throw new Error("lost receipt");
+      return { persisted: true, version: state.sequence + 1 };
+    },
+  };
+  await assert.rejects(flushFactoryCoordinatorOutbox({ queue, coordinator, lease: {} }), /lost receipt/);
+  assert.deepEqual(pending.map(e => e.event_id), ["26", "27", "28", "29"]);
+  fail = false;
+  await flushFactoryCoordinatorOutbox({ queue, coordinator, lease: {} });
+  assert.deepEqual(pending, []);
+  assert.deepEqual(seen, [...Array.from({ length: 27 }, (_, i) => String(i)), "26", "27", "28", "29"]);
+});

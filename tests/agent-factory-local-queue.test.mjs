@@ -738,6 +738,16 @@ test("GitHub Issue intake is idempotent and rejects a changed source revision", 
       sourceEnvelope: changedSource,
     }), /source changed after prior intake/);
     assert.equal(queue.get("github-issue-42").payload.source_envelope.updated_at, sourceEnvelope.updated_at);
+    // The standalone executor must not bypass the shared coordinator for Issue work.
+    assert.equal(queue.claim("standalone-worker"), null);
+    assert.equal(queue.get(first.task.id).attempts, 0);
+    const fixture = queue.add({ title: "Local-only fixture", payload: { kind: "local-queue-tests" } });
+    const local = queue.claim("standalone-worker");
+    assert.equal(local.id, fixture.id);
+    queue.complete(local.id, "standalone-worker", local.lease_token, { outcome: "passed" });
+    const coordinated = queue.claim("coordinated-worker", { coordinatorFencingToken: 7 });
+    assert.equal(coordinated.id, first.task.id);
+    assert.equal(queue.listPendingCoordinatorStates()[0].state.started_fencing_token, 7);
   });
 });
 
