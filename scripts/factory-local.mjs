@@ -12,7 +12,7 @@ import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publ
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { intakeNextGitHubIssue } from "../lib/agent-factory-local-issue-intake.mjs";
 import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE } from "../lib/agent-factory-cross-executor-coordinator.mjs";
-import { summarizePublicationOutcomes, classifyUnclaimedRun } from "../lib/agent-factory-local-run-summary.mjs";
+import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt } from "../lib/agent-factory-local-run-summary.mjs";
 
 const args = process.argv.slice(2);
 const databasePath = resolve(process.env.GCAN_FACTORY_DB ?? ".factory/factory-local.sqlite");
@@ -541,6 +541,8 @@ try {
       failed: 0,
       publication_deferred: 0,
       publication_delivered: 0,
+      publication_pending: 0,
+      publication_failed: 0,
       recovered_publications: 0,
       publication_retry_attempts: 0,
       publication_retry_pending: 0,
@@ -564,7 +566,10 @@ try {
       if (result.completed) {
         summary.completed += 1;
         if (result.publication?.state === "deferred_local_only") summary.publication_deferred += 1;
-        if (result.publication?.state === "draft_pr_created") summary.publication_delivered += 1;
+        if (result.publication?.state === "draft_pr_created" && !result.publication_error) summary.publication_delivered += 1;
+        const publicationAttempt = classifyPublicationAttempt(result);
+        if (publicationAttempt?.status === "pending") summary.publication_pending += 1;
+        if (publicationAttempt?.status === "failed") summary.publication_failed += 1;
       } else {
         summary.failed += 1;
         if (result.failure_scope === "system") {
@@ -574,7 +579,8 @@ try {
       }
     }
     print(summary);
-    if (summary.failed > 0) process.exitCode = 1;
+    if (summary.failed > 0 || summary.publication_pending > 0 || summary.publication_failed > 0 ||
+        summary.publication_retry_pending > 0 || summary.publication_retry_failed > 0) process.exitCode = 1;
   } else {
     usage();
     throw new Error("Unknown command.");
