@@ -12,7 +12,7 @@ import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const supervisorPath = join(repositoryRoot, "scripts", "factory-local-supervisor.mjs");
 const workerPath = join(repositoryRoot, "scripts", "factory-local.mjs");
-const payload = { schema_version: 1, kind: "local-queue-tests" };
+const payload = { schema_version: 1, kind: "invalid-supervisor-fixture" };
 
 function makeFixture() {
   const directory = mkdtempSync(join(tmpdir(), "gcan-factory-supervisor-"));
@@ -65,7 +65,7 @@ function observe(child) {
 function addTask(databasePath, title) {
   const queue = createLocalFactoryQueue({ databasePath });
   try {
-    return queue.add({ title, payload }).id;
+    return queue.add({ title, payload, maxFailures: 1 }).id;
   } finally {
     queue.close();
   }
@@ -161,7 +161,8 @@ test("supervisor restarts a crashed worker with the same queue and stops it grac
     assert.equal(trace.events.at(-1).event, "supervisor_stopped");
     const queue = createLocalFactoryQueue({ databasePath: fixture.databasePath });
     try {
-      assert.deepEqual(queue.list().map(({ status }) => status), ["succeeded", "succeeded"]);
+      assert.deepEqual(queue.list().map(({ status, attempts }) => [status, attempts]),
+        [["quarantined", 1], ["quarantined", 1]]);
     } finally {
       queue.close();
     }
