@@ -1,12 +1,15 @@
 begin;
-select plan(31);
+select plan(34);
 
 create temporary table factory_publication_transition_fixture (
   regression_to_failed_rejected boolean,
   identity_replacement_rejected boolean,
   same_state_replay_accepted boolean,
   published_to_reconciled_accepted boolean,
-  reconciled_regression_rejected boolean
+  reconciled_regression_rejected boolean,
+  branch_checkpoint_accepted boolean,
+  branch_commit_replacement_rejected boolean,
+  complete_identity_persisted boolean
 ) on commit drop;
 
 create temporary table factory_fencing_fixture (
@@ -61,6 +64,9 @@ declare
   v_same_state_replay_accepted boolean := false;
   v_published_to_reconciled_accepted boolean := false;
   v_reconciled_regression_rejected boolean := false;
+  v_branch_checkpoint_accepted boolean := false;
+  v_branch_commit_replacement_rejected boolean := false;
+  v_complete_identity_persisted boolean := false;
   v_expired_replay_rejected boolean := false;
   v_stale_replay_rejected boolean := false;
   v_missing_token_rejected boolean := false;
@@ -218,11 +224,33 @@ begin
     raise exception 'publication intent reservation failed';
   end if;
 
+  v_branch_checkpoint_accepted := public.factory_record_publication(
+    'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
+    repeat('a',64),'branch_created','factory/local-task/test',null,repeat('c',40),null
+  );
+  if not v_branch_checkpoint_accepted then raise exception 'branch checkpoint was not persisted'; end if;
+
+  begin
+    perform public.factory_record_publication(
+      'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
+      repeat('a',64),'branch_created','factory/local-task/test',null,repeat('d',40),null
+    );
+  exception when sqlstate '55000' then
+    v_branch_commit_replacement_rejected := true;
+  end;
+
   v_recorded := public.factory_record_publication(
     'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
-    repeat('a',64),'published','factory/local-task/test',683
+    repeat('a',64),'published','factory/local-task/test',683,repeat('c',40),
+    'https://github.com/X84657465/global-citizen-ai-network/pull/683'
   );
   if not v_recorded then raise exception 'publication result was not persisted'; end if;
+
+  select commit_sha = repeat('c',40) and
+         pull_request_url = 'https://github.com/X84657465/global-citizen-ai-network/pull/683'
+    into v_complete_identity_persisted
+  from factory_control.publication_intents
+  where scope_key = 'test/repo/factory-worker' and idempotency_key = repeat('a',64);
 
   begin
     perform public.factory_record_publication(
@@ -236,7 +264,8 @@ begin
   begin
     perform public.factory_record_publication(
       'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
-      repeat('a',64),'published','factory/local-task/replaced',683
+      repeat('a',64),'published','factory/local-task/replaced',683,repeat('c',40),
+      'https://github.com/X84657465/global-citizen-ai-network/pull/683'
     );
   exception when sqlstate '55000' then
     v_identity_replacement_rejected := true;
@@ -244,18 +273,21 @@ begin
 
   v_same_state_replay_accepted := public.factory_record_publication(
     'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
-    repeat('a',64),'published','factory/local-task/test',683
+    repeat('a',64),'published','factory/local-task/test',683,repeat('c',40),
+    'https://github.com/X84657465/global-citizen-ai-network/pull/683'
   );
 
   v_published_to_reconciled_accepted := public.factory_record_publication(
     'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
-    repeat('a',64),'reconciled','factory/local-task/test',683
+    repeat('a',64),'reconciled','factory/local-task/test',683,repeat('c',40),
+    'https://github.com/X84657465/global-citizen-ai-network/pull/683'
   );
 
   begin
     perform public.factory_record_publication(
       'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
-      repeat('a',64),'published','factory/local-task/test',683
+      repeat('a',64),'published','factory/local-task/test',683,repeat('c',40),
+      'https://github.com/X84657465/global-citizen-ai-network/pull/683'
     );
   exception when sqlstate '55000' then
     v_reconciled_regression_rejected := true;
@@ -264,7 +296,8 @@ begin
   insert into factory_publication_transition_fixture values (
     v_regression_to_failed_rejected, v_identity_replacement_rejected,
     v_same_state_replay_accepted, v_published_to_reconciled_accepted,
-    v_reconciled_regression_rejected
+    v_reconciled_regression_rejected, v_branch_checkpoint_accepted,
+    v_branch_commit_replacement_rejected, v_complete_identity_persisted
   );
 
   v_released := public.factory_release_lease(
@@ -530,6 +563,12 @@ from factory_publication_transition_fixture;
 select ok(published_to_reconciled_accepted, 'published publication may advance to reconciled with the same immutable identity')
 from factory_publication_transition_fixture;
 select ok(reconciled_regression_rejected, 'reconciled publication is terminal and cannot regress')
+from factory_publication_transition_fixture;
+select ok(branch_checkpoint_accepted, 'branch commit checkpoint is durable before Draft PR creation')
+from factory_publication_transition_fixture;
+select ok(branch_commit_replacement_rejected, 'a branch checkpoint commit cannot be replaced during replay')
+from factory_publication_transition_fixture;
+select ok(complete_identity_persisted, 'published checkpoint stores the exact commit and canonical PR URL')
 from factory_publication_transition_fixture;
 
 select * from finish();
