@@ -9,6 +9,17 @@ import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-orac
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { runLocalFactoryAgentTask, runLocalFactoryTask, terminateLocalFactoryProcessTree, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
 
+test("local queue sandbox allowlist includes every direct queue module dependency", async () => {
+  const workerSource = await readFile(new URL("../lib/agent-factory-local-worker.mjs", import.meta.url), "utf8");
+  const queueSource = await readFile(new URL("../lib/agent-factory-local-queue.mjs", import.meta.url), "utf8");
+  const dependencies = [...queueSource.matchAll(/from\\s+["'](\\.\\/[^"']+)["']/g)]
+    .map(([, specifier]) => "lib/" + specifier.slice(2));
+  for (const dependency of dependencies) {
+    assert.ok(workerSource.includes('"' + dependency + '"'),
+      "local worker scratch allowlist is missing " + dependency);
+  }
+});
+
 test("local worker executes only the allowlisted queue regression suite and returns evidence", async () => {
   const result = await runLocalFactoryTask({
     payload: { schema_version: 1, kind: "local-queue-tests" },
