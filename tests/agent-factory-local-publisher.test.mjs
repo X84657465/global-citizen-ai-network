@@ -408,7 +408,7 @@ test("a spool task needs its original intake event and publishes without a GitHu
   assert.doesNotMatch(github.pulls[0].body, /<!-- ai-task:/);
 });
 
-test("publisher refuses to adopt a Draft without the durable commit or canonical head repository", async (t) => {
+test("publisher recovers a canonical Draft without a local checkpoint but rejects a foreign head repository", async (t) => {
   const fixture = createAcceptedFixture(t);
   const github = makeGitHubApi({ baseSha: fixture.baseSha });
   const input = {
@@ -420,10 +420,20 @@ test("publisher refuses to adopt a Draft without the durable commit or canonical
   };
   const published = await publishAcceptedLocalFactoryTask(input);
   assert.equal(published.state, "draft_pr_created");
-  await assert.rejects(publishAcceptedLocalFactoryTask({
-    ...input, persistPublication: null,
-  }), /persisted commit and canonical repository/);
 
+  // The remote PR body and deterministic branch are the recovery record when
+  // every local publication checkpoint is unavailable.
+  const recovered = await publishAcceptedLocalFactoryTask({
+    ...input,
+    existingPublication: null,
+    persistPublication: null,
+  });
+  assert.equal(recovered.state, "draft_pr_created");
+  assert.equal(recovered.commit_sha, published.commit_sha);
+  assert.equal(recovered.pull_request_number, published.pull_request_number);
+  assert.equal(github.prCreateCount, 1);
+
+  // Recovery must still fail closed when the remote head repository is not canonical.
   github.pulls[0].head.repo.full_name = "foreign-owner/test-repo";
   await assert.rejects(publishAcceptedLocalFactoryTask({
     ...input, existingPublication: fixture.queue.getPublication(fixture.taskId),
