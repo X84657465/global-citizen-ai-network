@@ -72,9 +72,13 @@ function evaluateAcceptance(input) {
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE", failures, requiredCiJobs: REQUIRED_CI_JOBS };
 }
+function normalizeWorkflowPath(path) {
+  return typeof path === "string" ? path.replace(/@.*$/, "") : null;
+}
+
 function isMetadataOnlyCiRun(run, headSha) {
-  return run.event === "pull_request" && run.path === ".github/workflows/ci.yml" &&
+  return run.event === "pull_request" && normalizeWorkflowPath(run.path) === ".github/workflows/ci.yml" &&
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance, isMetadataOnlyCiRun };
+module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance, isMetadataOnlyCiRun, normalizeWorkflowPath };
