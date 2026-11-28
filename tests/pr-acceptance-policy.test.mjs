@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -235,4 +235,30 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.doesNotMatch(source, /convertPullRequestToDraft/);
   assert.match(source, /merge-hold/);
+});
+
+test("matches a PR workflow run by authoritative top-level SHA when nested PR SHA is stale", () => {
+  const currentSha = "a".repeat(40);
+  const staleNestedSha = "b".repeat(40);
+  const pull = {
+    number: 706,
+    head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682" },
+    base: { ref: "main" },
+  };
+  const run = {
+    event: "pull_request",
+    head_sha: currentSha,
+    head_branch: pull.head.ref,
+    pull_requests: [{
+      number: pull.number,
+      head: { sha: staleNestedSha, ref: pull.head.ref },
+      base: { ref: pull.base.ref },
+    }],
+  };
+  assert.equal(matchesPullRequestRun(run, pull), true);
+  assert.equal(matchesPullRequestRun({ ...run, head_sha: staleNestedSha }, pull), false);
+  assert.equal(matchesPullRequestRun({
+    ...run,
+    pull_requests: [{ ...run.pull_requests[0], number: 999 }],
+  }, pull), false);
 });
