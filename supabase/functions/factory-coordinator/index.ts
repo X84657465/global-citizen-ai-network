@@ -1,9 +1,6 @@
-const EXPECTED_REPOSITORY = "X84657465/global-citizen-ai-network";
+import { factoryWorkflowRole, factoryActionAuthorized } from "./authorization.ts";
+
 const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
-const ALLOWED_WORKFLOWS = [
-  "/.github/workflows/agent-task-preflight.yml@",
-  "/.github/workflows/factory-local-loop-windows-validation.yml@",
-];
 const encoder = new TextEncoder();
 let jwksCache: { expiresAt: number; keys: JsonWebKey[] } | null = null;
 
@@ -59,11 +56,9 @@ async function verifyGitHubActionsToken(token: string): Promise<Record<string, u
   const audience = claims.aud;
   const audienceValid = audience === EXPECTED_AUDIENCE ||
     (Array.isArray(audience) && audience.includes(EXPECTED_AUDIENCE));
-  const workflowRef = typeof claims.workflow_ref === "string" ? claims.workflow_ref : "";
   if (claims.iss !== "https://token.actions.githubusercontent.com" ||
       !audienceValid ||
-      claims.repository !== EXPECTED_REPOSITORY ||
-      !ALLOWED_WORKFLOWS.some((suffix) => workflowRef.includes(suffix)) ||
+      factoryWorkflowRole(claims) === null ||
       typeof claims.exp !== "number" || claims.exp <= now ||
       (typeof claims.nbf === "number" && claims.nbf > now + 30) ||
       typeof claims.run_id !== "string" || !/^[0-9]+$/.test(claims.run_id) ||
@@ -120,10 +115,9 @@ Deno.serve(async (request: Request) => {
     return Response.json({ error: "factory_owner_identity_mismatch" }, { status: 403 });
   }
 
-  // Issue intake is only valid on the repository's shared worker scope.
-  if (body.action === "issue_intake_intent" &&
-      body.args.p_scope_key !== "repo/" + EXPECTED_REPOSITORY + "/factory-worker") {
-    return Response.json({ error: "factory_intake_scope_mismatch" }, { status: 403 });
+  // Authorize all RPCs, not just Issue intake, against the authenticated workflow role.
+  if (typeof body.action !== "string" || !factoryActionAuthorized(claims, body.action, body.args.p_scope_key)) {
+    return Response.json({ error: "factory_action_scope_forbidden" }, { status: 403 });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
