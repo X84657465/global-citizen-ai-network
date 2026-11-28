@@ -288,6 +288,7 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
     sha: gitBlobSha(baseFileContent),
   }];
   let candidateTreeEntries = [...baseTreeEntries];
+  let candidateTreeResponseMetadata = { sha: candidateTreeSha, truncated: false };
   let remoteCommitParents = [{ sha: baseSha }];
   let branchCreated = false;
   let prCreateCount = 0;
@@ -308,7 +309,7 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
       return { tree: [...baseTreeEntries], truncated: false };
     }
     if (path === "/repos/test-owner/test-repo/git/trees/" + candidateTreeSha + "?recursive=1") {
-      return { tree: [...candidateTreeEntries], truncated: false };
+      return { ...candidateTreeResponseMetadata, tree: [...candidateTreeEntries] };
     }
     if (path === "/repos/test-owner/test-repo/git/blobs" && method === "POST") {
       const blobSha = gitBlobSha(payload.content);
@@ -381,6 +382,9 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
       candidateTreeEntries = candidateTreeEntries.map((entry) => entry.path === path
         ? { ...entry, sha: "f".repeat(40) }
         : entry);
+    },
+    tamperRemoteTreeMetadata(metadata) {
+      candidateTreeResponseMetadata = metadata;
     },
   };
 }
@@ -758,6 +762,41 @@ test("checkpoint-loss recovery rejects a remote candidate tree with substituted 
     persistPublication: () => {},
   }), /does not match the exact accepted patch contents/);
   assert.equal(github.prCreateCount, 1, "recovery must not create a replacement PR");
+});
+
+test("checkpoint-loss recovery rejects missing, mismatched, or truncated remote tree identity", async (t) => {
+  const invalidMetadata = [
+    { name: "mismatched tree SHA", value: { sha: "d".repeat(40), truncated: false } },
+    { name: "missing tree SHA", value: { truncated: false } },
+    { name: "truncated tree", value: { sha: "b".repeat(40), truncated: true } },
+    { name: "missing truncated flag", value: { sha: "b".repeat(40) } },
+  ];
+
+  for (const scenario of invalidMetadata) {
+    await t.test(scenario.name, async (t) => {
+      const fixture = createAcceptedFixture(t);
+      const github = makeGitHubApi({ baseSha: fixture.baseSha });
+      await publishAcceptedLocalFactoryTask({
+        taskRecord: fixture.queue.get(fixture.taskId),
+        taskEvents: fixture.queue.events(fixture.taskId),
+        repositoryRoot: fixture.root,
+        api: github.api,
+        persistPublication: () => {},
+      });
+      assert.equal(github.prCreateCount, 1);
+      github.tamperRemoteTreeMetadata(scenario.value);
+
+      await assert.rejects(publishAcceptedLocalFactoryTask({
+        taskRecord: fixture.queue.get(fixture.taskId),
+        taskEvents: fixture.queue.events(fixture.taskId),
+        repositoryRoot: fixture.root,
+        existingPublication: null,
+        api: github.api,
+        persistPublication: () => {},
+      }), /tree identity is missing, mismatched, or truncated/);
+      assert.equal(github.prCreateCount, 1, "invalid recovery must not create a replacement PR");
+    });
+  }
 });
 
 test("local publisher recovers a marked remote Draft after every SQLite publication checkpoint was lost", async (t) => {
