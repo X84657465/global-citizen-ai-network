@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { stageReservedIssueTask } from "../lib/agent-factory-issue-intake-reservation.mjs";
+
+function fixture() {
+  const payload = { kind: "local-agent-task", task_id: "github-issue-42", task: { title: "fixture" },
+    source_envelope: { kind: "github-issue-source", issue_number: 42, repository: "owner/repo", source_state_version: 7 },
+    trusted_oracle_contract: { contract_sha256: "a".repeat(64) } };
+  const lease = { acquired: true, scope_key: "repo/owner/repo/factory-worker" };
+  const calls = [];
+  let durable = null;
+  const coordinator = {
+    async assertLease() { calls.push("assert"); return true; },
+    async getIssueIntakeIntent() { calls.push("get"); return { reserved: durable !== null, replayed: durable !== null, payload: durable }; },
+    async reserveIssueIntakeIntent(_lease, _number, value) { calls.push("reserve"); durable = structuredClone(value); return { reserved: true, replayed: false, payload: durable }; },
+  };
+  const queue = { addFromSource(value) { calls.push("sqlite"); return value; } };
+  return { payload, lease, calls, coordinator, queue };
+}
+
+test("reserve before SQLite; replay recovers the original state version without reserving again", async () => {
+  const f = fixture();
+  assert.deepEqual((await stageReservedIssueTask(f)).payload, f.payload);
+  assert.deepEqual(f.calls, ["assert", "get", "reserve", "assert", "sqlite"]);
+  f.calls.length = 0;
+  const later = { ...f.payload, source_envelope: { ...f.payload.source_envelope, source_state_version: 8 } };
+  assert.deepEqual((await stageReservedIssueTask({ ...f, payload: later })).payload, f.payload);
+  assert.deepEqual(f.calls, ["assert", "get", "assert", "sqlite"]);
+});
+
+test("lost reservation response is recovered on retry without a second reservation", async () => {
+  const f = fixture();
+  const reserve = f.coordinator.reserveIssueIntakeIntent;
+  f.coordinator.reserveIssueIntakeIntent = async (...args) => { await reserve(...args); throw new Error("lost response"); };
+  await assert.rejects(stageReservedIssueTask(f), /lost response/);
+  assert.equal(f.calls.includes("sqlite"), false);
+  assert.deepEqual((await stageReservedIssueTask(f)).payload, f.payload);
+  assert.equal(f.calls.filter(x => x === "reserve").length, 1);
+});
+
+test("changed Oracle cannot replace a previously reserved contract", async () => {
+  const f = fixture();
+  await stageReservedIssueTask(f);
+  f.calls.length = 0;
+  await assert.rejects(stageReservedIssueTask({ ...f, payload: { ...f.payload, trusted_oracle_contract: { contract_sha256: "b".repeat(64) } } }), /conflicts/);
+  assert.equal(f.calls.includes("sqlite"), false);
+});
+
+test("lease loss after reservation blocks the local write", async () => {
+  const f = fixture();
+  let checks = 0;
+  f.coordinator.assertLease = async () => ++checks === 1;
+  await assert.rejects(stageReservedIssueTask(f), /no longer current/);
+  assert.equal(f.calls.includes("sqlite"), false);
+});
+
+test("malformed lookup and mismatched scope cannot write or reserve", async () => {
+  const f = fixture();
+  f.coordinator.getIssueIntakeIntent = async () => ({ reserved: false });
+  await assert.rejects(stageReservedIssueTask(f), /missing or conflicts/);
+  await assert.rejects(stageReservedIssueTask({ ...f, lease: { ...f.lease, scope_key: "other" } }), /shared coordinator lease/);
+  assert.equal(f.calls.includes("sqlite"), false);
+  assert.equal(f.calls.includes("reserve"), false);
+});
