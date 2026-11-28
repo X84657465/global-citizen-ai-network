@@ -214,11 +214,14 @@ test("local spool submit rejects oversized stdin with a bounded read", async (t)
   child.stderr.setEncoding("utf8");
   child.stdout.on("data", (chunk) => { stdout += chunk; });
   child.stderr.on("data", (chunk) => { stderr += chunk; });
-  // The child intentionally stops after maxManifestBytes + 1. On Windows the
-  // parent may observe EPIPE while writing the oversized fixture; that is the
-  // expected consequence of the bounded reader exiting early, not a test error.
+  // The child intentionally closes stdin after maxManifestBytes + 1.
+  // Windows/libuv may report write EOF (-4095) instead of EPIPE.
+  // Only these early-close errors are allowed; exit=1 and the bounded-read
+  // diagnostic below are still required, so an unrelated crash cannot pass.
   child.stdin.on("error", (error) => {
-    if (error.code !== "EPIPE") inputError = error;
+    const expectedEarlyClose = error.code === "EPIPE" ||
+      (process.platform === "win32" && error.code === "EOF" && error.syscall === "write");
+    if (!expectedEarlyClose) inputError = error;
   });
   const closed = new Promise((resolve, reject) => {
     child.once("error", reject);
