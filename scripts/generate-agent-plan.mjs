@@ -66,7 +66,7 @@ const systemPrompt = [
   "allowed_paths must be a subset of the exact supplied allowed_paths. Use an empty array unless proposing a patch.",
   "propose_patch tasks must name at least one approved path. report tasks must use an empty allowed_paths array.",
   "acceptance_criteria must contain 1-8 concise strings, each no longer than 300 characters.",
-  "max_output_bytes must be an integer from 1 to 65536.",
+  "max_output_bytes must be the numeric integer 16384 for every task; do not use any other value.",
   "For every implementer task with action propose_patch, max_output_bytes MUST be exactly 16384. Do not use 4096 or any other value for a patch proposal.",
   "When allowed_paths contains at least one path, the plan MUST include exactly one implementer task with action propose_patch and at least one of those approved paths.",
   "Include a planner inspect task before the implementer task and a tester validate_patch task after it; express these dependencies explicitly.",
