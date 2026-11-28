@@ -219,6 +219,14 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
   let heartbeatTimer = null;
   let heartbeatInFlight = false;
   let leaseLost = false;
+  let activeTask = null;
+  let stopped = false;
+  const renewLocal = () => {
+    if (!activeTask || stopped) return true;
+    return queue.renewLease(activeTask.id, workerId, activeTask.lease_token, {
+      coordinatorFencingToken: lease?.fencing_token ?? null,
+    });
+  };
   if (coordinatorClient) {
     lease = await coordinatorClient.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
     if (!lease?.acquired) {
@@ -228,26 +236,33 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
         coordinator_lease: lease?.reason ?? "unavailable",
       };
     }
-    heartbeatTimer = setInterval(async () => {
-      if (heartbeatInFlight || leaseLost) return;
-      heartbeatInFlight = true;
-      try {
+  }
+  heartbeatTimer = setInterval(async () => {
+    if (heartbeatInFlight || leaseLost || stopped) return;
+    heartbeatInFlight = true;
+    try {
+      if (coordinatorClient && lease) {
         const renewed = await coordinatorClient.renewLease(lease, 300_000);
         if (!renewed?.renewed) leaseLost = true;
-      } catch {
-        leaseLost = true;
-      } finally {
-        heartbeatInFlight = false;
       }
-    }, 30_000);
-    heartbeatTimer.unref?.();
-  }
+      if (!leaseLost && !stopped && !renewLocal()) leaseLost = true;
+    } catch {
+      leaseLost = true;
+    } finally {
+      heartbeatInFlight = false;
+    }
+  }, 30_000);
+  heartbeatTimer.unref?.();
 
   const assertLease = async () => {
-    if (!coordinatorClient || !lease) return;
-    if (leaseLost || !await coordinatorClient.assertLease(lease)) {
+    try {
+      if (leaseLost || (coordinatorClient && lease && !await coordinatorClient.assertLease(lease)) ||
+          leaseLost || !renewLocal()) {
+        throw new Error("Factory worker lease was lost; stale worker writes are blocked.");
+      }
+    } catch (error) {
       leaseLost = true;
-      throw new Error("Factory cross-executor lease was lost; stale worker writes are blocked.");
+      throw error;
     }
   };
   const syncState = async () => {
@@ -268,6 +283,7 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
     });
     await assertLease();
     const task = queue.claim(workerId, { excludeTaskIds, coordinatorFencingToken: lease?.fencing_token ?? null });
+    activeTask = task;
     const claimSyncError = await syncState();
     if (!task) {
       return {
@@ -295,6 +311,7 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
         : await runLocalFactoryTask({ payload: task.payload });
       await assertLease();
       const completed = queue.complete(task.id, workerId, task.lease_token, result);
+      activeTask = null;
       const syncError = await syncState();
       if (syncError) {
         return { claimed: true, completed: true, task: completed,
@@ -362,11 +379,14 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
         error instanceof Error ? error.message : "Unknown worker error",
         { scope },
       );
+      activeTask = null;
       const syncError = await syncState();
       return { claimed: true, completed: false, failure_scope: scope, task: failed,
         ...(syncError ? { coordinator_sync_error: syncError } : {}) };
     }
   } finally {
+    stopped = true;
+    activeTask = null;
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (coordinatorClient && lease) {
       try { await coordinatorClient.releaseLease(lease); } catch { /* expiry safely reclaims an unreleased lease */ }

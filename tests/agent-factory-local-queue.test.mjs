@@ -945,3 +945,40 @@ test("local spool requires a valid source envelope bound to the exact task ID an
     assert.deepEqual(queue.events(input.id), []);
   });
 });
+
+test("local heartbeat extends only the live owner, token and coordinator fence", () => {
+  let current = 1000;
+  withQueue((queue) => {
+    const id = queue.add({ title: "Heartbeat fixture", payload: { kind: "local-queue-tests" } }).id;
+    const task = queue.claim("worker", { coordinatorFencingToken: 7 });
+    assert.equal(task.lease_expires_at, 2000);
+    current = 1500;
+    assert.equal(queue.renewLease(id, "other", task.lease_token, { coordinatorFencingToken: 7 }), false);
+    assert.equal(queue.renewLease(id, "worker", "wrong", { coordinatorFencingToken: 7 }), false);
+    assert.equal(queue.renewLease(id, "worker", task.lease_token, { coordinatorFencingToken: 6 }), false);
+    assert.equal(queue.renewLease(id, "worker", task.lease_token), false);
+    assert.equal(queue.renewLease(id, "worker", task.lease_token, { coordinatorFencingToken: 7 }), true);
+    assert.equal(queue.get(id).lease_expires_at, 2500);
+    current = 2000;
+    assert.equal(queue.recoverExpiredLeases(), 0);
+    current = 2500;
+    assert.equal(queue.renewLease(id, "worker", task.lease_token, { coordinatorFencingToken: 7 }), false);
+    assert.equal(queue.recoverExpiredLeases(), 1);
+  }, { now: () => current, leaseMs: 1000 });
+});
+
+test("standalone heartbeat survives the original deadline and cannot revive completed work", () => {
+  let current = 1000;
+  withQueue((queue) => {
+    const id = queue.add({ title: "Standalone heartbeat", payload: { kind: "local-queue-tests" } }).id;
+    const task = queue.claim("worker");
+    current = 1500;
+    assert.equal(queue.renewLease(id, "worker", task.lease_token), true);
+    current = 1400;
+    assert.equal(queue.renewLease(id, "worker", task.lease_token), true);
+    assert.equal(queue.get(id).lease_expires_at, 2500);
+    current = 2100;
+    assert.equal(queue.complete(id, "worker", task.lease_token, { outcome: "passed" }).status, "succeeded");
+    assert.equal(queue.renewLease(id, "worker", task.lease_token), false);
+  }, { now: () => current, leaseMs: 1000 });
+});
