@@ -119,9 +119,9 @@ jobs:
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
 
             // A same-SHA metadata-only/guarded run may be SKIPPED and contain
-            // zero jobs. It is not the authoritative CI attempt. Select the
-            // newest exact-HEAD run that actually materialized every required
-            // CI job exactly once; once selected, its status/conclusion still
+            // only skipped jobs. It is not the authoritative CI attempt. Select
+            // the newest exact-HEAD run with the unique required job set and a
+            // quality-gate job that actually started; its status/conclusion still
             // must be completed/success in evaluateAcceptance.
             let selectedRun = null;
             let selectedJobs = [];
@@ -139,10 +139,14 @@ jobs:
               const hasUniqueRequiredJobs = REQUIRED_CI_JOBS.every(name =>
                 candidateJobs.filter(job => job.name === name).length === 1
               );
-              if (!hasUniqueRequiredJobs) {
+              const qualityJobName = 'Windows Runner quality gates — tests, types, lint, audit and production build';
+              const qualityJobs = candidateJobs.filter(job => job.name === qualityJobName);
+              const qualityActuallyRan = qualityJobs.length === 1 &&
+                !(qualityJobs[0].status === 'completed' && qualityJobs[0].conclusion === 'skipped');
+              if (!hasUniqueRequiredJobs || !qualityActuallyRan) {
                 core.notice('Ignoring non-authoritative CI run ' + candidateRun.id +
                   ' at exact SHA ' + headSha +
-                  ': one or more required CI jobs are absent or duplicated.');
+                  ': required jobs are absent/duplicated or the quality-gate job was skipped.');
                 continue;
               }
               selectedRun = candidateRun;
