@@ -21,6 +21,8 @@ on:
 jobs:
   rust-clippy-analyze:
     name: Run rust-clippy analyzing
+    # Keep this check visibly SKIPPED until a Rust manifest exists.
+    if: ${{ hashFiles('**/Cargo.toml') != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -44,11 +46,14 @@ jobs:
         run: cargo install clippy-sarif sarif-fmt
 
       - name: Run rust-clippy
-        run:
-          cargo clippy
-          --all-features
-          --message-format=json | clippy-sarif | tee rust-clippy-results.sarif | sarif-fmt
-        continue-on-error: true
+        run: |
+          set -o pipefail
+          manifest="$(find . -name Cargo.toml -not -path './.git/*' -print -quit)"
+          if [ -z "$manifest" ]; then
+            echo "No Cargo.toml found; Rust Clippy is not applicable."
+            exit 1
+          fi
+          cargo clippy --manifest-path "$manifest" --all-features --message-format=json | clippy-sarif | tee rust-clippy-results.sarif | sarif-fmt
 
       - name: Upload analysis results to GitHub
         uses: github/codeql-action/upload-sarif@v3
