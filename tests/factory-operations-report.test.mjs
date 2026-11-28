@@ -9,7 +9,7 @@ const main = "a".repeat(40);
 const head = "b".repeat(40);
 const created = "2026-11-28T00:00:00Z";
 
-function fixture({ rateLimit = false } = {}) {
+function fixture({ rateLimit = false, missingRequiredJob = false } = {}) {
   const called = [];
   const api = { async request(suffix) {
     const url = new URL("https://api.github.com" + suffix);
@@ -45,8 +45,8 @@ function fixture({ rateLimit = false } = {}) {
           steps: index === 1 ? [] : [{ name: "test" }], run_id: 102,
           ...(index !== 1 ? { run_attempt: index === 2 ? 1 : 2 } : {}),
         })),
-        { name: policy.REQUIRED_CI_JOBS[3], status: "completed", conclusion: "success",
-          steps: [{ name: "test" }], run_id: 102, run_attempt: null },
+        ...(!missingRequiredJob ? [{ name: policy.REQUIRED_CI_JOBS[3], status: "completed", conclusion: "success",
+          steps: [{ name: "test" }], run_id: 102, run_attempt: null }] : []),
       ] };
     }
     if (path === "/pulls" && query.get("state") === "open") {
@@ -84,12 +84,12 @@ function fixture({ rateLimit = false } = {}) {
   return { api, called };
 }
 
-test("daily report marks zero, skipped, stale attempt and missing required Jobs without counting self-review", async () => {
+test("daily report marks zero, skipped, stale and explicitly null attempts without counting self-review", async () => {
   const { api, called } = fixture();
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
   assert.equal(complete, true);
   assert.match(report, /0_JOB \(SUCCESS\).*0 Job/);
-  assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*MISSING/);
+  assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*WRONG_IDENTITY/);
   assert.match(report, /DRAFT · UNKNOWN/);
   assert.match(report, /獨立 GitHub 核准 MISSING/);
   assert.match(report, /Preflight `NO_RUN`/);
@@ -117,4 +117,11 @@ test("daily report preserves gathered evidence and stops subsequent API reads on
   assert.match(report, /RATE_LIMIT/);
   assert.match(report, /Retry-After `120`/);
   assert.equal(called.at(-1).query.get("state"), "open");
+});
+
+test("daily report marks an actually absent required job as MISSING", async () => {
+  const { api } = fixture({ missingRequiredJob: true });
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true);
+  assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*MISSING/);
 });
