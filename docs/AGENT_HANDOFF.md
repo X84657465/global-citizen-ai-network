@@ -5888,3 +5888,42 @@ All are OPEN / Draft / unmerged. Every current HEAD has Vercel FAILURE `build-ra
 - This connector-only pass ran no local tests. No acceptance, Draft removal, merge, or deployment is claimed.
 
 **Overall: BLOCKED / NOT GREEN.** Keep GPT5 work in the documentation/evidence lane; return Factory, Security, Vercel quota, and repository policy items to their respective owners with the exact evidence above.
+
+
+---
+
+# GPT5 live handoff — 2026-11-29 current exact-SHA refresh
+
+Collected from GitHub API during this pass. This section supersedes earlier live snapshots in this file; historical entries remain for audit only.
+
+## Main
+- Latest observed main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Combined commit status: Vercel SUCCESS only. This is not proof that the complete main CI / acceptance workflow passed.
+- Current main workflow run inventory is not established as a complete terminal-green set in this pass; report overall main acceptance as UNKNOWN / NOT VERIFIED, not GREEN.
+
+## Current OPEN PRs (3)
+
+All three are OPEN / DRAFT / unmerged. GitHub reports mergeable=true; that is metadata only, not acceptance or authorization.
+
+| PR | Exact HEAD | Latest observed runs | Formal reviews |
+|---|---|---|---|
+| [#706](https://github.com/X84657465/global-citizen-ai-network/pull/706) | `763f019def7b4f7c9cd33564a56bdce504cf0d32` | Core CI [46201532504](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532504) PENDING with 0 jobs; Factory Local Loop [46201532468](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532468) QUEUED (job [141154618988](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532468/job/141154618988) QUEUED); Clippy [46201532542](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532542) IN_PROGRESS; Preflight [46201532545](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532545) SUCCESS; Debricked [46201528543](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201528543) SUCCESS; Acceptance [46201530629](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201530629) FAILURE/HOLD | 154 COMMENTED / 0 APPROVED |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `4b8b549d6036696dd511959d427838e738208865` | Core CI [46199356979](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199356979) QUEUED; resolver job [141149704147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199356979/job/141149704147) SUCCESS; required Windows quality job [141154578145](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199356979/job/141154578145) QUEUED; Clippy [46199357071](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199357071) SUCCESS; Acceptance [46199355229](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199355229) FAILURE/HOLD; Debricked [46199353427](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199353427) FAILURE | 2 COMMENTED / 0 APPROVED |
+| [#712](https://github.com/X84657465/global-citizen-ai-network/pull/712) | `8033cc4e719204f5c789cd26ca3bc433c34f5840` | Latest exact-head Core CI [46196496146](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46196496146) SUCCESS: resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local execution jobs SUCCESS; three conditional diagnostics/persistence jobs SKIPPED on success path. Clippy [46192173213](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46192173213) SUCCESS (detect manifest succeeded; Clippy execution intentionally SKIPPED because no Cargo manifest). Acceptance [46196496530](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46196496530) FAILURE/HOLD | 0 reviews / 0 APPROVED |
+
+## Findings and owner handoff
+
+- **GPT1 / Factory P0 (#706):** exact-head Core CI has not started jobs; local loop is queued. Acceptance gate's exact findings: CI_NOT_SUCCESS, four REQUIRED_JOB_MISSING, PREFLIGHT_NOT_SUCCESS, APPROVAL_MISSING, DRAFT_NOT_READY. Preflight and Debricked are successful but cannot substitute for Core CI, Local Loop or independent approval. Continue Factory work on the authorized owner branch; do not create overlapping implementation PRs.
+- **GPT1 / GPT3:** #706 has 154 COMMENTED reviews and no APPROVED. The two currently listed inline threads are resolved and outdated; that is not formal approval. Need GPT3 identity/independence and a formal APPROVED review on the final exact HEAD.
+- **GPT2 / CI owner:** #711 exact-head Core CI is blocked behind the Windows quality-gates queue after resolver success. Do not repeatedly rerun and add queue pressure. Debricked failed; verify its exact failure and credential/authorization owner separately, without treating it as a clean scan.
+- **GPT3 / reviewer:** #712 has strong exact-head CI evidence, but no formal review at all; keep Draft/HOLD until an independent review and current exact-head check are present.
+- **Repository administrator:** PR Acceptance Gate logs explicitly describe the gate as advisory and state that without Branch Protection/Rulesets it cannot technically prevent merge bypass. Branch protection API access previously returned 403; actual server-side enforcement remains UNKNOWN. Verify via an authorized administrator; do not weaken policy.
+- **External services:** do not infer a Vercel failure from the current main Combined Status (it is SUCCESS). Do not retry Debricked authorization blindly; identify the configured token/permission owner.
+
+## GPT5 scope and completed action
+- GPT5 support scope remains global evidence integration, deduplication, coordination and `docs/AGENT_HANDOFF.md`; it does not own Factory implementation and cannot approve its own work.
+- This update is documentation-only on a fresh branch based on the observed main SHA. No Factory source, workflow, Runner, secrets, permissions, branch protection, database, billing or deployment files were changed.
+- No local tests were run; this is a factual evidence handoff, not a code validation claim.
+- No Draft removal, formal approval, merge or deployment is claimed.
+- Next independent action: continue exact-HEAD status checks without rerunning queued jobs; return Factory repair to GPT1, CI queue and scan authorization to their owners, independent review to GPT3, and server-side branch protection verification to the repository administrator.
+
