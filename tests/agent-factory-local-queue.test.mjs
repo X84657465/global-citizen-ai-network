@@ -724,6 +724,27 @@ test("GitHub Issue intake is idempotent and rejects a changed source revision", 
     });
     assert.equal(replay.created, false);
     assert.equal(replay.task.id, first.task.id);
+    const laterState = { ...sourceEnvelope, source_state_version: 8 };
+    assert.equal(queue.addFromSource({
+      id: first.task.id, title: "Issue 42 task",
+      sourceEnvelope: laterState, payload: { ...payload, source_envelope: laterState },
+    }).created, false);
+    assert.equal(queue.get(first.task.id).payload.source_envelope.source_state_version, 7);
+    for (const replacement of [
+      { payload: { ...payload, trusted_oracle_contract: { contract_sha256: "c".repeat(64) } } },
+      { payload: { ...payload, publication_target: { base_sha: "d".repeat(40) } } },
+      { title: "Changed title" },
+      { maxFailures: 2 },
+    ]) {
+      assert.throws(() => queue.addFromSource({
+        id: first.task.id, title: "Issue 42 task", payload, sourceEnvelope, ...replacement,
+      }), /replay changed the immutable task contract/);
+    }
+    assert.throws(() => queue.addFromSource({
+      id: first.task.id, title: "Issue 42 task", sourceEnvelope,
+      payload: { ...payload, task_id: "other-task" },
+    }), /malformed or detached/);
+    assert.deepEqual(queue.get(first.task.id).payload, payload);
     assert.equal(queue.events(first.task.id).filter((entry) => entry.event_type === "task_queued_from_github_issue").length, 1);
 
     const changedSource = {
