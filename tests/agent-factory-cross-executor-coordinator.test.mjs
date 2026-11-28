@@ -242,9 +242,11 @@ test("failed publication checkpoint omits optional v2 RPC fields for the deploye
   assert.equal(Object.keys(request.args).length, 9);
 });
 
-test("publication checkpoint replay repairs a SQLite failure after the durable coordinator write", async () => {
+test("publication checkpoint replay repairs SQLite failure after the durable coordinator write", async () => {
   const order = [];
   let failFinalSQLiteWrite = true;
+  let coordinatorStatus = "reserved";
+  let reservationCount = 0;
   const queue = {
     async recordPublication(taskId, value) {
       order.push("sqlite:" + value.state);
@@ -256,12 +258,25 @@ test("publication checkpoint replay repairs a SQLite failure after the durable c
       return value;
     },
   };
+  const base = {
+    idempotency_key: "a".repeat(64),
+    repository: "X84657465/global-citizen-ai-network",
+    base_branch: "main",
+    base_sha: "c".repeat(40),
+    contract_sha256: "d".repeat(64),
+    target_sha256: "e".repeat(64),
+    branch: "factory/local-task/github-issue-42",
+    patch_sha256: "f".repeat(64),
+  };
+  const reservationPayload = { ...base, state: "prepared" };
   const coordinator = {
     async reservePublication(_lease, key, hash, payload) {
-      order.push("coordinator:reserved");
+      order.push("coordinator:reserve:" + coordinatorStatus);
       assert.equal(key, payload.idempotency_key);
+      assert.deepEqual(payload, reservationPayload);
       assert.match(hash, /^[a-f0-9]{64}$/);
-      return { reserved: true, status: "reserved", replayed: false };
+      const replayed = reservationCount++ > 0;
+      return { reserved: true, status: coordinatorStatus, replayed };
     },
     async recordPublication(_lease, key, status, branch, number, commit, url) {
       order.push("coordinator:" + status);
@@ -276,18 +291,9 @@ test("publication checkpoint replay repairs a SQLite failure after the durable c
         assert.equal(number, 777);
         assert.equal(url, "https://github.com/X84657465/global-citizen-ai-network/pull/777");
       }
+      coordinatorStatus = status;
       return true;
     },
-  };
-  const base = {
-    idempotency_key: "a".repeat(64),
-    repository: "X84657465/global-citizen-ai-network",
-    base_branch: "main",
-    base_sha: "c".repeat(40),
-    contract_sha256: "d".repeat(64),
-    target_sha256: "e".repeat(64),
-    branch: "factory/local-task/github-issue-42",
-    patch_sha256: "f".repeat(64),
   };
   const lease = { fencing_token: 7 };
   await persistFactoryPublicationCheckpoint({
@@ -303,19 +309,18 @@ test("publication checkpoint replay repairs a SQLite failure after the durable c
     pull_request_url: "https://github.com/X84657465/global-citizen-ai-network/pull/777",
   };
   await assert.rejects(persistFactoryPublicationCheckpoint({
-    queue, coordinator, lease, taskId: "github-issue-42", value: published,
+    queue, coordinator, lease, taskId: "github-issue-42", value: published, remotePullPresent: true,
   }), /simulated SQLite crash/);
   await persistFactoryPublicationCheckpoint({
-    queue, coordinator, lease, taskId: "github-issue-42", value: published,
+    queue, coordinator, lease, taskId: "github-issue-42", value: published, remotePullPresent: true,
   });
   assert.deepEqual(order, [
-    "coordinator:reserved", "sqlite:prepared",
-    "coordinator:branch_created", "sqlite:branch_created",
-    "coordinator:published", "sqlite:draft_pr_created",
-    "coordinator:published", "sqlite:draft_pr_created",
+    "coordinator:reserve:reserved", "sqlite:prepared",
+    "coordinator:reserve:reserved", "coordinator:branch_created", "sqlite:branch_created",
+    "coordinator:reserve:branch_created", "coordinator:published", "sqlite:draft_pr_created",
+    "coordinator:reserve:published", "coordinator:published", "sqlite:draft_pr_created",
   ]);
 });
-
 test("database rejection reports bounded upstream HTTP status without exposing response details", async () => {
   for (const status of [404, 400, 500, "404", 200, 600, 404.5, null]) {
     const { env, fetchImpl } = fixture();
@@ -355,7 +360,8 @@ test("prepared checkpoint rejects failed, inconsistent and terminal reconciled r
     [{ reserved: true, status: "published", replayed: true }, true, true],
     [{ reserved: true, status: "published", replayed: true }, false],
     [{ reserved: true, status: "failed", replayed: true }, false],
-    [{ reserved: true, status: "reconciled", replayed: true }, false],
+    [{ reserved: true, status: "reconciled", replayed: true }, true, true],
+    [{ reserved: true, status: "reconciled", replayed: true }, false]
     [{ reserved: true, status: "unknown", replayed: true }, false],
     [{ reserved: true, replayed: true }, false],
     [{ reserved: true, status: "reserved" }, false],

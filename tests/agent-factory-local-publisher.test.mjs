@@ -892,3 +892,66 @@ test("published coordinator intent with a missing remote PR cannot recreate GitH
   assert.equal(github.prCreateCount, 0);
   assert.ok(github.calls.every(call => call.method === "GET"));
 });
+
+test("reconciled coordinator intent rehydrates SQLite only after exact remote Draft verification", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  const first = await publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    // The remote Draft succeeds while every local publication checkpoint is lost.
+    persistPublication: () => {},
+  });
+  assert.equal(first.state, "draft_pr_created");
+  assert.equal(github.prCreateCount, 1);
+  assert.equal(fixture.queue.getPublication(fixture.taskId), null);
+
+  const beforeRecovery = github.calls.length;
+  const coordinatorStatuses = [];
+  let reservationCalls = 0;
+  const coordinator = {
+    async reservePublication(_lease, key, hash, payload) {
+      reservationCalls += 1;
+      assert.equal(key, payload.idempotency_key);
+      assert.match(hash, /^[a-f0-9]{64}$/);
+      assert.equal(payload.state, "prepared");
+      return { reserved: true, status: "reconciled", replayed: true };
+    },
+    async recordPublication(_lease, key, status, branch, number, commit, url) {
+      coordinatorStatuses.push(status);
+      assert.equal(key, first.idempotency_key);
+      assert.equal(status, "reconciled");
+      assert.equal(branch, first.branch);
+      assert.equal(number, first.pull_request_number);
+      assert.equal(commit, first.commit_sha);
+      assert.equal(url, first.pull_request_url);
+      return true;
+    },
+  };
+  const readOnlyApi = async (path, method = "GET", payload = undefined) => {
+    if (method !== "GET") throw new Error("reconciled recovery must not mutate GitHub");
+    return github.api(path, method, payload);
+  };
+  const recovered = await publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: readOnlyApi,
+    assertPublicationLease: async () => true,
+    persistPublication: (value, context) => persistFactoryPublicationCheckpoint({
+      queue: fixture.queue, coordinator, lease: { fencing_token: 7 },
+      taskId: fixture.taskId, value, remotePullPresent: context.remotePullPresent,
+    }),
+  });
+  assert.equal(recovered.state, "draft_pr_created");
+  assert.equal(recovered.commit_sha, first.commit_sha);
+  assert.equal(recovered.pull_request_number, first.pull_request_number);
+  assert.equal(fixture.queue.getPublication(fixture.taskId).state, "draft_pr_created");
+  assert.equal(reservationCalls, 2);
+  assert.deepEqual(coordinatorStatuses, ["reconciled"]);
+  assert.equal(github.prCreateCount, 1, "reconciled recovery must not create a duplicate Draft PR");
+  assert.ok(github.calls.slice(beforeRecovery).every(call => call.method === "GET"),
+    "reconciled recovery must be read-only against GitHub");
+});
