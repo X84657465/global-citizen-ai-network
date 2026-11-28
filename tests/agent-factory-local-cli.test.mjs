@@ -55,13 +55,13 @@ test("remote publication failures remain pending or failed instead of reporting 
       publication: { state }, publication_error: "coordinator write was not confirmed",
     }), { status: "pending", publication_state: state });
   }
-  assert.equal(classifyPublicationAttempt({ publication: { state: "prepared" } }), {
+  assert.deepEqual(classifyPublicationAttempt({ publication: { state: "prepared" } }), {
     status: "pending", publication_state: "prepared",
   });
-  assert.equal(classifyPublicationAttempt({ publication: { state: "pending" } }), {
+  assert.deepEqual(classifyPublicationAttempt({ publication: { state: "pending" } }), {
     status: "pending", publication_state: "pending",
   });
-  assert.equal(classifyPublicationAttempt({ publication: { state: "failed" } }), {
+  assert.deepEqual(classifyPublicationAttempt({ publication: { state: "failed" } }), {
     status: "failed", publication_state: "failed",
   });
   assert.equal(classifyPublicationAttempt({ publication: { state: "draft_pr_created" } }), null);
