@@ -35,7 +35,8 @@ declare
 begin
   if p_scope_key is null or p_owner_id is null or p_request_id is null
      or p_lease_token is null or p_fencing_token is null or p_fencing_token < 1
-     or p_idempotency_key is null or p_idempotency_key !~ '^[a-f0-9]{64}
+     or p_idempotency_key is null or p_idempotency_key !~ '^[a-f0-9]{64}$'
+     or p_status is null or p_status not in ('branch_created','published','reconciled','failed')
      or (p_branch_name is not null and
          (char_length(p_branch_name) not between 1 and 255 or p_branch_name ~ '[[:cntrl:]]'))
      or (p_pull_request_number is not null and p_pull_request_number < 1)
@@ -69,7 +70,7 @@ begin
      or v_lease.request_id is distinct from p_request_id
      or v_lease.lease_token is distinct from p_lease_token
      or v_lease.fencing_token is distinct from p_fencing_token
-     or v_lease.expires_at <= clock_timestamp() then
+     or v_lease.expires_at is null or v_lease.expires_at <= clock_timestamp() then
     raise exception 'stale_factory_lease' using errcode = '55000';
   end if;
 
