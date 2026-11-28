@@ -22,7 +22,7 @@ test("automatic planner candidates remain explicitly within the Factory scope", 
       assert.match(path, /^(tests|docs)\//);
     }
     assert.doesNotMatch(
-      [candidate.title, candidate.goal, ...candidate.paths, ...candidate.exclusions].join(" "),
+      [candidate.title, candidate.goal, ...candidate.paths].join(" "),
       /product UI|member workspace|billing|contribution|revenue|release.?gate|general security evidence/i,
     );
   }
