@@ -61,7 +61,7 @@ test("live fencing remains a hard gate while independent local evidence can stil
 });
 
 test("Windows E2E validates both the Factory loop PR and its stacked publisher recovery PR", () => {
-  assert.match(workflow, /github\\.event\\.pull_request\\.number == 706 \\|\\| github\\.event\\.pull_request\\.number == 710/);
-  assert.match(workflow, /github\\.event\\.pull_request\\.head\\.repo\\.full_name == github\\.repository/);
-  assert.match(workflow, /github\\.event\\.pull_request\\.user\\.login == github\\.repository_owner/);
+  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710/);
+  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
 });
