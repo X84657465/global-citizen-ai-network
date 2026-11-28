@@ -25,6 +25,8 @@ declare
   v_source jsonb;
   v_repository text;
   v_updated_at timestamptz;
+  v_oracle jsonb;
+  v_target jsonb;
 begin
   if p_issue_number is null or p_issue_number not between 1 and 9007199254740991 then
     raise exception 'invalid_factory_issue_number' using errcode = '22023';
@@ -92,6 +94,115 @@ begin
   exception when others then
     raise exception 'invalid_factory_issue_intake_payload' using errcode = '22023';
   end;
+  -- Bind both immutable contracts to the authenticated Issue before the first insert.
+  v_oracle := p_payload -> 'trusted_oracle_contract';
+  v_target := p_payload -> 'publication_target';
+  if (v_oracle -> 'schema_version') is distinct from '2'::jsonb
+     or (v_oracle ->> 'kind') is distinct from 'trusted-acceptance-oracle'
+     or (v_oracle ->> 'task_id') is distinct from (p_payload ->> 'task_id')
+     or jsonb_typeof(v_oracle -> 'base_sha') is distinct from 'string'
+     or coalesce(v_oracle ->> 'base_sha', '') !~ '^[a-f0-9]{40}
+    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
+  return query select true, false, p_payload;
+end;
+$$;
+revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
+grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
+
+     or jsonb_typeof(v_oracle -> 'oracle_sha256') is distinct from 'string'
+     or coalesce(v_oracle ->> 'oracle_sha256', '') !~ '^[a-f0-9]{64}
+    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
+  return query select true, false, p_payload;
+end;
+$$;
+revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
+grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
+
+     or jsonb_typeof(v_oracle -> 'contract_sha256') is distinct from 'string'
+     or coalesce(v_oracle ->> 'contract_sha256', '') !~ '^[a-f0-9]{64}
+    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
+  return query select true, false, p_payload;
+end;
+$$;
+revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
+grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
+
+     or jsonb_typeof(v_oracle -> 'files') is distinct from 'array'
+     or jsonb_typeof(v_oracle -> 'worker_allowed_paths') is distinct from 'array'
+     or jsonb_typeof(p_payload -> 'task' -> 'allowed_paths') is distinct from 'array'
+     or (v_target -> 'schema_version') is distinct from '1'::jsonb
+     or (v_target ->> 'task_id') is distinct from (p_payload ->> 'task_id')
+     or (v_target ->> 'repository') is distinct from v_repository
+     or (v_target ->> 'base_sha') is distinct from (v_oracle ->> 'base_sha')
+     or (v_target ->> 'contract_sha256') is distinct from (v_oracle ->> 'contract_sha256')
+     or jsonb_typeof(v_target -> 'base_branch') is distinct from 'string'
+     or coalesce(v_target ->> 'base_branch', '') !~ '^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,199}
+    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
+  return query select true, false, p_payload;
+end;
+$$;
+revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
+grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
+
+     or jsonb_typeof(v_target -> 'target_sha256') is distinct from 'string'
+     or coalesce(v_target ->> 'target_sha256', '') !~ '^[a-f0-9]{64}
+    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
+  return query select true, false, p_payload;
+end;
+$$;
+revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
+grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
+ then
+    raise exception 'invalid_factory_issue_intake_contract_identity' using errcode = '22023';
+  end if;
+  if jsonb_array_length(v_oracle -> 'files') not between 1 and 32
+     or jsonb_array_length(v_oracle -> 'worker_allowed_paths') > 20
+     or jsonb_array_length(p_payload -> 'task' -> 'allowed_paths') > 20
+     or exists (
+       select 1 from jsonb_array_elements(v_oracle -> 'files') as f(item)
+       where jsonb_typeof(f.item) is distinct from 'object'
+          or jsonb_typeof(f.item -> 'path') is distinct from 'string'
+          or coalesce(f.item ->> 'path', '') !~ '^tests/([a-zA-Z0-9._-]+/)*[a-zA-Z0-9._-]+[.]test[.]mjs
+    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
+  return query select true, false, p_payload;
+end;
+$$;
+revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
+grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
+
+          or jsonb_typeof(f.item -> 'git_blob_sha') is distinct from 'string'
+          or coalesce(f.item ->> 'git_blob_sha', '') !~ '^[a-f0-9]{40}
+    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
+  return query select true, false, p_payload;
+end;
+$$;
+revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
+grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
+
+          or jsonb_typeof(f.item -> 'sha256') is distinct from 'string'
+          or coalesce(f.item ->> 'sha256', '') !~ '^[a-f0-9]{64}
+    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
+  return query select true, false, p_payload;
+end;
+$$;
+revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
+grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
+
+     )
+     or exists (
+       select 1 from jsonb_array_elements(v_oracle -> 'worker_allowed_paths') as w(item)
+       where jsonb_typeof(w.item) is distinct from 'string'
+     )
+     or exists (
+       select 1 from jsonb_array_elements(p_payload -> 'task' -> 'allowed_paths') as w(item)
+       where jsonb_typeof(w.item) is distinct from 'string'
+     )
+     or (select jsonb_agg(w.item order by w.item) from jsonb_array_elements(v_oracle -> 'worker_allowed_paths') as w(item))
+        is distinct from
+        (select jsonb_agg(w.item order by w.item) from jsonb_array_elements(p_payload -> 'task' -> 'allowed_paths') as w(item)) then
+    raise exception 'invalid_factory_issue_intake_contract_shape' using errcode = '22023';
+  end if;
+  -- Full canonical Oracle digest and exact Git blob verification remain client-side.
   insert into factory_control.issue_intake_intents(scope_key,issue_number,payload,initial_fencing_token)
     values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
   return query select true, false, p_payload;
