@@ -377,6 +377,11 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
       remoteCommitParents = parents;
       candidateTreeEntries = treeEntries;
     },
+    tamperRemoteTreeEntry(path) {
+      candidateTreeEntries = candidateTreeEntries.map((entry) => entry.path === path
+        ? { ...entry, sha: "f".repeat(40) }
+        : entry);
+    },
   };
 }
 
@@ -732,12 +737,7 @@ test("checkpoint-loss recovery rejects a remote candidate tree with substituted 
     persistPublication: () => {},
   });
   assert.equal(github.prCreateCount, 1);
-  github.tamperRemoteCommit({
-    treeEntries: [
-      ...github.pulls.length ? [] : [],
-      { path: "docs/local-result.md", mode: "100644", type: "blob", sha: "f".repeat(40) },
-    ],
-  });
+  github.tamperRemoteTreeEntry("docs/local-result.md");
 
   await assert.rejects(publishAcceptedLocalFactoryTask({
     taskRecord: fixture.queue.get(fixture.taskId),
