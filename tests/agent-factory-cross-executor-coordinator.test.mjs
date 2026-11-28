@@ -348,11 +348,12 @@ test("database rejection reports bounded upstream HTTP status without exposing r
 
 test("prepared checkpoint rejects failed, inconsistent and terminal reconciled reservations before SQLite writes", async () => {
   const value = { state: "prepared", idempotency_key: "a".repeat(64) };
-  for (const [reservation, accepted] of [
+  for (const [reservation, accepted, remotePullPresent = false] of [
     [{ reserved: true, status: "reserved", replayed: false }, true],
     [{ reserved: true, status: "reserved", replayed: true }, true],
     [{ reserved: true, status: "branch_created", replayed: true }, true],
-    [{ reserved: true, status: "published", replayed: true }, true],
+    [{ reserved: true, status: "published", replayed: true }, true, true],
+    [{ reserved: true, status: "published", replayed: true }, false],
     [{ reserved: true, status: "failed", replayed: true }, false],
     [{ reserved: true, status: "reconciled", replayed: true }, false],
     [{ reserved: true, status: "unknown", replayed: true }, false],
@@ -365,7 +366,7 @@ test("prepared checkpoint rejects failed, inconsistent and terminal reconciled r
     const run = () => persistFactoryPublicationCheckpoint({
       queue: { recordPublication: () => { writes += 1; return value; } },
       coordinator: { reservePublication: async () => reservation },
-      lease: { fencing_token: 7 }, taskId: "task", value,
+      lease: { fencing_token: 7 }, taskId: "task", value, remotePullPresent,
     });
     if (accepted) {
       assert.equal(await run(), value);

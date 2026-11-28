@@ -164,8 +164,9 @@ async function publishAcceptedTask(queue, taskRecord, { coordinatorClient = null
   if (taskRecord.payload?.kind === "local-agent-task" && (!coordinatorClient || !lease)) {
     throw new Error("Remote publication requires the authenticated cross-executor Factory coordinator.");
   }
-  const persistPublication = async (value) => persistFactoryPublicationCheckpoint({
+  const persistPublication = async (value, context = {}) => persistFactoryPublicationCheckpoint({
     queue, coordinator: coordinatorClient, lease, taskId: taskRecord.id, value,
+    remotePullPresent: context.remotePullPresent === true,
   });
   return await publishAcceptedLocalFactoryTask({
     taskRecord,
