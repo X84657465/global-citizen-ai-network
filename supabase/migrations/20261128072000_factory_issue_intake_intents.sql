@@ -94,39 +94,20 @@ begin
   exception when others then
     raise exception 'invalid_factory_issue_intake_payload' using errcode = '22023';
   end;
-  -- Bind both immutable contracts to the authenticated Issue before the first insert.
+  -- Bind the immutable Trusted Oracle and publication target to the authenticated Issue.
   v_oracle := p_payload -> 'trusted_oracle_contract';
   v_target := p_payload -> 'publication_target';
-  if (v_oracle -> 'schema_version') is distinct from '2'::jsonb
+  if jsonb_typeof(v_oracle) is distinct from 'object'
+     or jsonb_typeof(v_target) is distinct from 'object'
+     or (v_oracle -> 'schema_version') is distinct from '2'::jsonb
      or (v_oracle ->> 'kind') is distinct from 'trusted-acceptance-oracle'
      or (v_oracle ->> 'task_id') is distinct from (p_payload ->> 'task_id')
      or jsonb_typeof(v_oracle -> 'base_sha') is distinct from 'string'
-     or coalesce(v_oracle ->> 'base_sha', '') !~ '^[a-f0-9]{40}
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
-
+     or coalesce(v_oracle ->> 'base_sha', '') !~ '^[a-f0-9]{40}$'
      or jsonb_typeof(v_oracle -> 'oracle_sha256') is distinct from 'string'
-     or coalesce(v_oracle ->> 'oracle_sha256', '') !~ '^[a-f0-9]{64}
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
-
+     or coalesce(v_oracle ->> 'oracle_sha256', '') !~ '^[a-f0-9]{64}$'
      or jsonb_typeof(v_oracle -> 'contract_sha256') is distinct from 'string'
-     or coalesce(v_oracle ->> 'contract_sha256', '') !~ '^[a-f0-9]{64}
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
-
+     or coalesce(v_oracle ->> 'contract_sha256', '') !~ '^[a-f0-9]{64}$'
      or jsonb_typeof(v_oracle -> 'files') is distinct from 'array'
      or jsonb_typeof(v_oracle -> 'worker_allowed_paths') is distinct from 'array'
      or jsonb_typeof(p_payload -> 'task' -> 'allowed_paths') is distinct from 'array'
@@ -136,66 +117,58 @@ grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid
      or (v_target ->> 'base_sha') is distinct from (v_oracle ->> 'base_sha')
      or (v_target ->> 'contract_sha256') is distinct from (v_oracle ->> 'contract_sha256')
      or jsonb_typeof(v_target -> 'base_branch') is distinct from 'string'
-     or coalesce(v_target ->> 'base_branch', '') !~ '^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,199}
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
-
+     or coalesce(v_target ->> 'base_branch', '') !~ '^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$'
+     or position('..' in coalesce(v_target ->> 'base_branch', '')) > 0
+     or position('//' in coalesce(v_target ->> 'base_branch', '')) > 0
+     or position('@{' in coalesce(v_target ->> 'base_branch', '')) > 0
+     or right(coalesce(v_target ->> 'base_branch', ''), 1) in ('/', '.')
+     or coalesce(v_target ->> 'base_branch', '') ~ '(^|/)\.'
+     or coalesce(v_target ->> 'base_branch', '') ~ '(^|/)[^/]+[.](/|$)'
+     or coalesce(v_target ->> 'base_branch', '') ~ '(^|/)[^/]+[.]lock(/|$)'
      or jsonb_typeof(v_target -> 'target_sha256') is distinct from 'string'
-     or coalesce(v_target ->> 'target_sha256', '') !~ '^[a-f0-9]{64}
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
- then
+     or coalesce(v_target ->> 'target_sha256', '') !~ '^[a-f0-9]{64}$' then
     raise exception 'invalid_factory_issue_intake_contract_identity' using errcode = '22023';
   end if;
+
   if jsonb_array_length(v_oracle -> 'files') not between 1 and 32
-     or jsonb_array_length(v_oracle -> 'worker_allowed_paths') > 20
-     or jsonb_array_length(p_payload -> 'task' -> 'allowed_paths') > 20
+     or jsonb_array_length(v_oracle -> 'worker_allowed_paths') not between 1 and 20
+     or jsonb_array_length(p_payload -> 'task' -> 'allowed_paths') not between 1 and 20
      or exists (
        select 1 from jsonb_array_elements(v_oracle -> 'files') as f(item)
        where jsonb_typeof(f.item) is distinct from 'object'
           or jsonb_typeof(f.item -> 'path') is distinct from 'string'
-          or coalesce(f.item ->> 'path', '') !~ '^tests/([a-zA-Z0-9._-]+/)*[a-zA-Z0-9._-]+[.]test[.]mjs
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
-
+          or coalesce(f.item ->> 'path', '') !~ '^tests/([A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*[.]test[.]mjs$'
+          or coalesce(f.item ->> 'path', '') ~* '(secret|credential|(^|/)\.env)'
           or jsonb_typeof(f.item -> 'git_blob_sha') is distinct from 'string'
-          or coalesce(f.item ->> 'git_blob_sha', '') !~ '^[a-f0-9]{40}
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
-
+          or coalesce(f.item ->> 'git_blob_sha', '') !~ '^[a-f0-9]{40}$'
           or jsonb_typeof(f.item -> 'sha256') is distinct from 'string'
-          or coalesce(f.item ->> 'sha256', '') !~ '^[a-f0-9]{64}
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
-
+          or coalesce(f.item ->> 'sha256', '') !~ '^[a-f0-9]{64}$'
      )
+     or (select count(*) from jsonb_array_elements(v_oracle -> 'files') as f(item)) <>
+        (select count(distinct lower(f.item ->> 'path')) from jsonb_array_elements(v_oracle -> 'files') as f(item))
      or exists (
        select 1 from jsonb_array_elements(v_oracle -> 'worker_allowed_paths') as w(item)
        where jsonb_typeof(w.item) is distinct from 'string'
+          or coalesce(w.item #>> '{}', '') !~ '^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$'
+          or coalesce(w.item #>> '{}', '') ~* '(secret|credential|(^|/)\.env)'
      )
      or exists (
        select 1 from jsonb_array_elements(p_payload -> 'task' -> 'allowed_paths') as w(item)
        where jsonb_typeof(w.item) is distinct from 'string'
+          or coalesce(w.item #>> '{}', '') !~ '^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)+$'
+          or coalesce(w.item #>> '{}', '') ~* '(secret|credential|(^|/)\.env)'
+     )
+     or (select count(*) from jsonb_array_elements(v_oracle -> 'worker_allowed_paths') as w(item)) <>
+        (select count(distinct lower(w.item #>> '{}')) from jsonb_array_elements(v_oracle -> 'worker_allowed_paths') as w(item))
+     or (select count(*) from jsonb_array_elements(p_payload -> 'task' -> 'allowed_paths') as w(item)) <>
+        (select count(distinct lower(w.item #>> '{}')) from jsonb_array_elements(p_payload -> 'task' -> 'allowed_paths') as w(item))
+     or exists (
+       select 1
+       from jsonb_array_elements(v_oracle -> 'files') as f(item)
+       cross join jsonb_array_elements(v_oracle -> 'worker_allowed_paths') as w(item)
+       where lower(w.item #>> '{}') = lower(f.item ->> 'path')
+          or left(lower(w.item #>> '{}'), length(lower(f.item ->> 'path')) + 1) = lower(f.item ->> 'path') || '/'
+          or left(lower(f.item ->> 'path'), length(lower(w.item #>> '{}')) + 1) = lower(w.item #>> '{}') || '/'
      )
      or (select jsonb_agg(w.item order by w.item) from jsonb_array_elements(v_oracle -> 'worker_allowed_paths') as w(item))
         is distinct from
