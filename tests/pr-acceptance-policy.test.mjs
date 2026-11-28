@@ -257,3 +257,13 @@ test("incomplete or duplicate required jobs in a real CI run are preserved for f
   assert.match(source, /REQUIRED_JOB_MISSING/);
   assert.match(source, /REQUIRED_JOB_DUPLICATE/);
 });
+
+
+test("CI and Preflight run matching normalize the optional GitHub @ref path suffix", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /const normalizeWorkflowRunPath = workflowPath => workflowPath\.split\('@'\)\[0\]/);
+  assert.match(source, /normalizeWorkflowRunPath\(run\.path\) === '\.github\/workflows\/ci\.yml'/);
+  assert.match(source, /normalizeWorkflowRunPath\(run\.path\) === '\.github\/workflows\/agent-task-preflight\.yml'/);
+  assert.doesNotMatch(source, /run\.path === '\.github\/workflows\/(?:ci|agent-task-preflight)\.yml'/);
+});
