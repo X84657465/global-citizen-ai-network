@@ -1256,3 +1256,19 @@ test("Agent Task Preflight PR and push path filters cover every acceptance-requi
     assert.ok(requiredPaths.includes(requiredPath), "acceptance path policy must retain " + requiredPath);
   }
 });
+
+test("Debricked explicitly skips only when the optional external credential is missing", () => {
+  const source = readFileSync(new URL("../.github/workflows/debricked.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const probe = findJobSection(source, "token-availability");
+  const scan = findJobSection(source, "vulnerabilities-scan");
+  const probeSection = source.slice(probe.start, probe.end);
+  const scanSection = source.slice(scan.start, scan.end);
+  assert.ok(probeSection.includes('if [[ -n "$DEBRICKED_TOKEN" ]]; then'));
+  assert.ok(probeSection.includes("configured=true"));
+  assert.ok(probeSection.includes("configured=false"));
+  assert.ok(probeSection.includes("NOT RUN"));
+  assert.match(scanSection, /needs: token-availability/);
+  assert.match(scanSection, /if: needs\.token-availability\.outputs\.configured == 'true'/);
+  assert.match(scanSection, /debricked\/actions@v4/);
+  assert.doesNotMatch(scanSection, /continue-on-error:/);
+});
