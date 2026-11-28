@@ -39,11 +39,15 @@ function fixture({ rateLimit = false } = {}) {
     }
     if (path === "/actions/runs/101/attempts/2/jobs") return { jobs: [] };
     if (path === "/actions/runs/102/attempts/2/jobs") {
-      return { jobs: policy.REQUIRED_CI_JOBS.slice(0, 3).map((name, index) => ({
-        name, status: "completed", conclusion: index === 0 ? "skipped" : "success",
-        steps: index === 1 ? [] : [{ name: "test" }], run_id: 102,
-        ...(index !== 1 ? { run_attempt: index === 2 ? 1 : 2 } : {}), head_sha: head,
-      })) };
+      return { jobs: [
+        ...policy.REQUIRED_CI_JOBS.slice(0, 3).map((name, index) => ({
+          name, status: "completed", conclusion: index === 0 ? "skipped" : "success",
+          steps: index === 1 ? [] : [{ name: "test" }], run_id: 102,
+          ...(index !== 1 ? { run_attempt: index === 2 ? 1 : 2 } : {}), head_sha: head,
+        })),
+        { name: policy.REQUIRED_CI_JOBS[3], status: "completed", conclusion: "success",
+          steps: [{ name: "test" }], run_id: 102, run_attempt: null, head_sha: head },
+      ] };
     }
     if (path === "/pulls" && query.get("state") === "open") {
       if (rateLimit) throw Object.assign(new Error("API rate limit"), { rateLimited: true, retryAfter: "120" });
