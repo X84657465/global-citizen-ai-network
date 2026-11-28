@@ -77,6 +77,7 @@ jobs:
           cargo clippy --manifest-path "$manifest" --all-features --message-format=json | clippy-sarif | tee rust-clippy-results.sarif | sarif-fmt
 
       - name: Upload analysis results to GitHub
+        if: ${{ !cancelled() && hashFiles('rust-clippy-results.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: rust-clippy-results.sarif
