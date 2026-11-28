@@ -126,7 +126,7 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
 test("CI reserves the shared Runner queue for durable state writers, not read-only quality gates", () => {
   assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-"));
   assert.ok(workflowLevelConcurrency.includes("${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}"));
-  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("codex/factory-p0-local-loop-682") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "task PR runs must not be cancelled as superseded work");
+  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && !workflowLevelConcurrency.includes("codex/factory-p0-local-loop-682") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "only durable task PR runs must be protected from superseded-run cancellation");
   assert.equal(workflowLevelConcurrency.includes("queue: max"), false);
 
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
