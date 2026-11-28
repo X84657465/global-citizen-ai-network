@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, normalizeWorkflowRunPath } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -266,4 +266,13 @@ test("CI and Preflight run matching normalize the optional GitHub @ref path suff
   assert.match(source, /normalizeWorkflowRunPath\(run\.path\) === '\.github\/workflows\/ci\.yml'/);
   assert.match(source, /normalizeWorkflowRunPath\(run\.path\) === '\.github\/workflows\/agent-task-preflight\.yml'/);
   assert.doesNotMatch(source, /run\.path === '\.github\/workflows\/(?:ci|agent-task-preflight)\.yml'/);
+});
+
+
+test("workflow run path normalization is a shared, executable policy helper", () => {
+  assert.equal(normalizeWorkflowRunPath(".github/workflows/ci.yml@refs/heads/main"), ".github/workflows/ci.yml");
+  assert.equal(normalizeWorkflowRunPath(".github/workflows/agent-task-preflight.yml@refs/pull/711/merge"), ".github/workflows/agent-task-preflight.yml");
+  assert.equal(normalizeWorkflowRunPath(".github/workflows/ci.yml"), ".github/workflows/ci.yml");
+  assert.equal(normalizeWorkflowRunPath(null), "");
+  assert.equal(normalizeWorkflowRunPath({ path: ".github/workflows/ci.yml" }), "");
 });
