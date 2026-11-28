@@ -10,6 +10,7 @@ import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublication
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const cli = join(repositoryRoot, "scripts", "factory-local.mjs");
+const submitCli = join(repositoryRoot, "scripts", "factory-local-submit.mjs");
 const queueTest = { schema_version: 1, kind: "local-queue-tests" };
 
 function openFixture(t) {
@@ -54,6 +55,16 @@ test("remote publication failures remain pending or failed instead of reporting 
       publication: { state }, publication_error: "coordinator write was not confirmed",
     }), { status: "pending", publication_state: state });
   }
+  assert.equal(classifyPublicationAttempt({ publication: { state: "prepared" } }), {
+    status: "pending", publication_state: "prepared",
+  });
+  assert.equal(classifyPublicationAttempt({ publication: { state: "pending" } }), {
+    status: "pending", publication_state: "pending",
+  });
+  assert.equal(classifyPublicationAttempt({ publication: { state: "failed" } }), {
+    status: "failed", publication_state: "failed",
+  });
+  assert.equal(classifyPublicationAttempt({ publication: { state: "draft_pr_created" } }), null);
   assert.equal(classifyPublicationAttempt({
     publication: { state: "deferred_local_only" },
   }), null);
@@ -187,4 +198,18 @@ test("publish command rejects malformed task IDs before any GitHub request", (t)
   const { invoke } = openFixture(t);
   const result = invoke(["publish", "../outside"], { exit: 1 });
   assert.equal(result, null);
+});
+
+test("local spool submit rejects oversized stdin with a bounded read", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-factory-spool-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const result = spawnSync(process.execPath, [submitCli, "bounded-input"], {
+    input: Buffer.alloc(2 * 1024 * 1024, 0x20),
+    encoding: "utf8",
+    env: { ...process.env, GCAN_FACTORY_SPOOL_DIR: directory },
+    timeout: 10_000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Manifest exceeds 32 KiB/);
 });

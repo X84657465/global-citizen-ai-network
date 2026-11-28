@@ -126,11 +126,11 @@ jobs:
             if (workflow.path !== '.github/workflows/ci.yml') {
               throw new Error('CI workflow path did not match the required trusted workflow.');
             }
-            const workflowRunsResponse = await github.rest.actions.listWorkflowRuns({
+            const workflowRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
               owner, repo, workflow_id: workflow.id, head_sha: headSha,
               event: 'pull_request', per_page: 100
             });
-            const matchingRuns = workflowRunsResponse.data.workflow_runs
+            const matchingRuns = workflowRuns
               .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/ci.yml' &&
                 !isMetadataOnlyCiRun(run, headSha))
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
@@ -215,11 +215,11 @@ jobs:
             if (preflightWorkflow.path !== '.github/workflows/agent-task-preflight.yml') {
               throw new Error('Preflight workflow path did not match the required trusted workflow.');
             }
-            const preflightRunsResponse = await github.rest.actions.listWorkflowRuns({
+            const preflightRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
               owner, repo, workflow_id: preflightWorkflow.id, head_sha: headSha,
               event: 'pull_request', per_page: 100
             });
-            const matchingPreflightRuns = preflightRunsResponse.data.workflow_runs
+            const matchingPreflightRuns = preflightRuns
               .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/agent-task-preflight.yml')
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
             const selectedPreflightRun = matchingPreflightRuns[0] || null;

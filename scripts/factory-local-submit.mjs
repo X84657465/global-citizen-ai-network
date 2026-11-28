@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { linkSync, lstatSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { linkSync, lstatSync, readFileSync, readSync, rmSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { LOCAL_FACTORY_SPOOL_KEY } from "../lib/agent-factory-local-spool-contract.mjs";
 import { validateLocalFactoryTask } from "../lib/agent-factory-local-adapter.mjs";
@@ -10,8 +10,16 @@ try {
   if (!LOCAL_FACTORY_SPOOL_KEY.test(key ?? "") || extra.length || !directory || !isAbsolute(directory)) {
     throw new Error("Set GCAN_FACTORY_SPOOL_DIR and pass one task key. Provide the manifest on stdin.");
   }
-  const bytes = readFileSync(0);
-  if (bytes.length > 32 * 1024) throw new Error("Manifest exceeds 32 KiB.");
+  const maxManifestBytes = 32 * 1024;
+  const input = Buffer.allocUnsafe(maxManifestBytes + 1);
+  let inputBytes = 0;
+  while (inputBytes < input.length) {
+    const count = readSync(0, input, inputBytes, input.length - inputBytes, null);
+    if (count === 0) break;
+    inputBytes += count;
+  }
+  if (inputBytes > maxManifestBytes) throw new Error("Manifest exceeds 32 KiB.");
+  const bytes = input.subarray(0, inputBytes);
   const manifest = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
   if (!manifest || Object.keys(manifest).sort().join(",") !== "oracle_files,schema_version,task" ||
       manifest.schema_version !== 1 || !Array.isArray(manifest.oracle_files) || !manifest.oracle_files.length) {

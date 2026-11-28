@@ -64,7 +64,9 @@ function renderRun(label, run, names, repoUrl) {
 function currentChecks(checks, head) {
   const latest = new Map();
   for (const check of checks) {
-    if (check.head_sha !== head || !Number.isSafeInteger(check.id) || WORKFLOW_JOB_NAMES.has(check.name)) continue;
+    const isPresentedWorkflowJob = WORKFLOW_JOB_NAMES.has(check.name) &&
+      (check.app?.slug === "github-actions" || String(check.app?.id ?? "") === "15368");
+    if (check.head_sha !== head || !Number.isSafeInteger(check.id) || isPresentedWorkflowJob) continue;
     const identity = String(check.app?.id ?? check.app?.slug ?? "") + "/" + check.name;
     if (check.id > (latest.get(identity)?.id ?? 0)) latest.set(identity, check);
   }
@@ -88,13 +90,13 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
 
   async function exactRun(file, sha, branch, event, pull = null) {
     const query = new URLSearchParams({ head_sha: sha, branch, event, per_page: "100" });
-    const data = await request("/actions/workflows/" + file + "/runs?" + query);
-    if (!Array.isArray(data?.workflow_runs)) throw new Error("Workflow runs response is incomplete.");
-    const runs = data.workflow_runs.filter((run) => run.head_sha === sha && run.head_branch === branch &&
+    const runs = await pages("/actions/workflows/" + file + "/runs?" + query, "workflow_runs");
+    if (!Array.isArray(runs)) throw new Error("Workflow runs response is incomplete.");
+    const matchingRuns = runs.filter((run) => run.head_sha === sha && run.head_branch === branch &&
       run.event === event && normalizeWorkflowPath(run.path) === ".github/workflows/" + file &&
       !isMetadataOnlyCiRun(run, sha) && (!pull || matchesPullRequestRun(run, pull)))
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
-    const [run] = runs;
+    const [run] = matchingRuns;
     if (!run) return null;
     if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) {
       throw new Error("Exact workflow run is missing an attempt identity.");

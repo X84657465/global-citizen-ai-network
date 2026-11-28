@@ -576,7 +576,8 @@ try {
   } else if (command === "run-once") {
     const result = await runNextTask(queue, { coordinatorClient: coordinator });
     print(result);
-    if (result.coordinator_sync_error || (result.claimed && !result.completed)) process.exitCode = 1;
+    const publicationAttempt = classifyPublicationAttempt(result);
+    if (result.coordinator_sync_error || (result.claimed && !result.completed) || publicationAttempt) process.exitCode = 1;
   } else if (command === "run-until-idle") {
     const maxTasks = parseMaxTasks(args.slice(1));
     const summary = {
