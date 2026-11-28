@@ -46,7 +46,12 @@ function fixture({ rateLimit = false } = {}) {
     ];
     if (path === "/actions/workflows/agent-task-preflight.yml/runs") return { workflow_runs: [] };
     if (path === "/commits/" + head + "/check-runs") {
-      return { check_runs: [{ name: "Acceptance Gate", conclusion: "failure" }] };
+      return { check_runs: [
+        { id: 1, head_sha: head, name: "Acceptance Gate", conclusion: "cancelled" },
+        { id: 2, head_sha: head, name: "Acceptance Gate", conclusion: "failure" },
+        { id: 3, head_sha: main, name: "Acceptance Gate", status: "in_progress" },
+        { id: 4, head_sha: head, name: "Persist candidate or system CI failures", conclusion: "cancelled" },
+      ] };
     }
     if (path === "/commits/" + head + "/status") return { statuses: [{ context: "Preview", state: "pending" }] };
     if (path === "/pulls" && query.get("state") === "closed") return [
@@ -68,6 +73,7 @@ test("daily report marks zero, skipped, stale attempt and missing required Jobs 
   assert.match(report, /獨立 GitHub 核准 MISSING/);
   assert.match(report, /Preflight `NO_RUN`/);
   assert.match(report, /Acceptance Gate `FAILURE`/);
+  assert.doesNotMatch(report, /Acceptance Gate `(?:CANCELLED|IN_PROGRESS)`|Persist candidate or system CI failures/);
   assert.match(report, /Preview `PENDING`/);
   assert.match(report, /2026-11-28 09:00:00 台北/);
   assert.match(report, /過去 24 小時交付[\s\S]*\/pull\/6/);

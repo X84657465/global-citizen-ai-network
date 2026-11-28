@@ -9,6 +9,13 @@ const { REQUIRED_CI_JOBS } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
+const WORKFLOW_JOB_NAMES = new Set([
+  ...REQUIRED_CI_JOBS,
+  PREFLIGHT_JOB,
+  "Persist candidate or system CI failures",
+  "Persist candidate success or reset system breaker",
+  "Exact-SHA CI failure diagnostics and evidence",
+]);
 
 function markdown(value) {
   return String(value ?? "unknown").replace(/[\r\n]+/g, " ").replace(/[<>|\x60]/g, " ");
@@ -52,6 +59,16 @@ function renderRun(label, run, names, repoUrl) {
   else if (runState === "success" && states.some(([, job]) => job !== "SUCCESS")) state = "REQUIRED_JOBS_INCOMPLETE";
   return "- " + label + " `" + markdown(state).toUpperCase() + "` · attempt " + run.run_attempt +
     " · " + run.jobs.length + " Job · " + markdown(jobs) + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
+}
+
+function currentChecks(checks, head) {
+  const latest = new Map();
+  for (const check of checks) {
+    if (check.head_sha !== head || !Number.isSafeInteger(check.id) || WORKFLOW_JOB_NAMES.has(check.name)) continue;
+    const identity = String(check.app?.id ?? check.app?.slug ?? "") + "/" + check.name;
+    if (check.id > (latest.get(identity)?.id ?? 0)) latest.set(identity, check);
+  }
+  return [...latest.values()];
 }
 
 export async function buildFactoryOperationsReport({ api, repository, now = Date.now() }) {
@@ -113,10 +130,9 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       lines.push("  " + renderRun("Preflight", preflight, [PREFLIGHT_JOB], repoUrl));
       const checks = await pages("/commits/" + head + "/check-runs?filter=latest", "check_runs");
       const external = await pages("/commits/" + head + "/status", "statuses");
-      const blockers = [...checks, ...external].filter((entry) =>
+      const blockers = [...currentChecks(checks, head), ...external].filter((entry) =>
         /^(action_required|cancelled|error|failure|timed_out|stale|startup_failure|queued|requested|pending|in_progress|waiting)$/
-          .test(entry.conclusion ?? entry.status ?? entry.state ?? "") &&
-        ![...REQUIRED_CI_JOBS, PREFLIGHT_JOB].includes(entry.name)
+          .test(entry.conclusion ?? entry.status ?? entry.state ?? "")
       );
       for (const blocker of blockers) {
         lines.push("  - " + markdown(blocker.name ?? blocker.context) + " `" +
