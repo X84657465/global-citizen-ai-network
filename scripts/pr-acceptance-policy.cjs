@@ -72,4 +72,9 @@ function evaluateAcceptance(input) {
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE", failures, requiredCiJobs: REQUIRED_CI_JOBS };
 }
-module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance };
+function isMetadataOnlyCiRun(run, headSha) {
+  return run.event === "pull_request" && run.path === ".github/workflows/ci.yml" &&
+    run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
+}
+
+module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance, isMetadataOnlyCiRun };

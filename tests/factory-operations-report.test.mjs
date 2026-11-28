@@ -23,7 +23,11 @@ function fixture({ rateLimit = false } = {}) {
       const run = { id: isMain ? 101 : 102, run_attempt: 2, head_sha: isMain ? main : head,
         head_branch: isMain ? "main" : "factory/work", event: query.get("event"),
         path: ".github/workflows/ci.yml", status: "completed", conclusion: "success", created_at: created };
-      return { workflow_runs: [{ ...run, id: 999, head_sha: "c".repeat(40) }, run] };
+      return { workflow_runs: [
+        { ...run, id: 999, head_sha: "c".repeat(40) },
+        ...(!isMain ? [{ ...run, id: 998, display_title: "CI metadata-only — " + head }] : []),
+        run,
+      ] };
     }
     if (path === "/actions/runs/101/attempts/2/jobs") return { jobs: [] };
     if (path === "/actions/runs/102/attempts/2/jobs") {
@@ -78,7 +82,7 @@ test("daily report marks zero, skipped, stale attempt and missing required Jobs 
   assert.match(report, /2026-11-28 09:00:00 台北/);
   assert.match(report, /過去 24 小時交付[\s\S]*\/pull\/6/);
   assert.doesNotMatch(report, /\/pull\/5/);
-  assert.ok(called.every(({ path }) => !path.includes("999")));
+  assert.ok(called.every(({ path }) => !/99[89]/.test(path)));
 });
 
 test("daily report preserves gathered evidence and stops subsequent API reads on rate limit", async () => {

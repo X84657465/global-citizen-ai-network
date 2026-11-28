@@ -53,7 +53,7 @@ jobs:
           script: |
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS } = require(policyPath);
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, isMetadataOnlyCiRun } = require(policyPath);
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const marker = '<!-- pr-acceptance-gate -->';
@@ -115,7 +115,8 @@ jobs:
             });
             const matchingRuns = workflowRunsResponse.data.workflow_runs
               .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
-                run.event === 'pull_request' && run.path === '.github/workflows/ci.yml')
+                run.event === 'pull_request' && run.path === '.github/workflows/ci.yml' &&
+                !isMetadataOnlyCiRun(run, headSha))
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
             const selectedRun = matchingRuns[0] || null;
             let ci = { workflowId: workflow.id, workflowPath: workflow.path, event: 'pull_request',
