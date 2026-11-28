@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
@@ -12,7 +12,7 @@ import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publ
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { intakeNextGitHubIssue } from "../lib/agent-factory-local-issue-intake.mjs";
 import { createLocalFactorySpool } from "../lib/agent-factory-local-spool.mjs";
-import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
 
 const args = process.argv.slice(2);
@@ -164,21 +164,9 @@ async function publishAcceptedTask(queue, taskRecord, { coordinatorClient = null
   if (taskRecord.payload?.kind === "local-agent-task" && (!coordinatorClient || !lease)) {
     throw new Error("Remote publication requires the authenticated cross-executor Factory coordinator.");
   }
-  const persistPublication = async (value) => {
-    if (coordinatorClient && lease && value.state === "prepared") {
-      const payloadHash = createHash("sha256").update(JSON.stringify(value)).digest("hex");
-      const reservation = await coordinatorClient.reservePublication(
-        lease, value.idempotency_key, payloadHash, value,
-      );
-      if (!reservation?.reserved) throw new Error("Durable cross-executor publication intent was not reserved.");
-    } else if (coordinatorClient && lease && value.state === "draft_pr_created") {
-      const recorded = await coordinatorClient.recordPublication(
-        lease, value.idempotency_key, "published", value.branch, value.pull_request_number,
-      );
-      if (!recorded) throw new Error("Durable cross-executor publication result was not recorded.");
-    }
-    await queue.recordPublication(taskRecord.id, value);
-  };
+  const persistPublication = async (value) => persistFactoryPublicationCheckpoint({
+    queue, coordinator: coordinatorClient, lease, taskId: taskRecord.id, value,
+  });
   return await publishAcceptedLocalFactoryTask({
     taskRecord,
     taskEvents: queue.events(taskRecord.id),

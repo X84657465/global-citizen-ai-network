@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 
 test("a coordinator timeout cannot undo durable acceptance, and replay sends the original event after SQLite reopen", async (t) => {
@@ -108,7 +108,9 @@ function fixture() {
       ? [{ renewed: true, expires_at: "2026-11-28T10:00:00Z" }]
       : request.action === "issue_intake_intent"
         ? [{ reserved: request.args.p_payload !== null, replayed: false, payload: request.args.p_payload }]
-        : [{ acquired: true, lease_token: "lease-token", fencing_token: 7, expires_at: "2026-11-28T10:00:00Z" }];
+        : request.action === "record_publication"
+          ? true
+          : [{ acquired: true, lease_token: "lease-token", fencing_token: 7, expires_at: "2026-11-28T10:00:00Z" }];
     return { ok: true, status: 200, json: async () => ({ ok: true, data }) };
   };
   return { calls, env, fetchImpl };
@@ -197,4 +199,103 @@ test("Issue intake intent lookup and reservation bind the current lease and shar
   await assert.rejects(coordinator.reserveIssueIntakeIntent(lease, 0, payload), /Issue number/);
   await assert.rejects(coordinator.reserveIssueIntakeIntent(lease, 42, null), /task payload/);
   assert.equal(calls.length, 4);
+});
+
+test("publication branch and PR checkpoints include exact commit identity in coordinator RPCs", async () => {
+  const { calls, env, fetchImpl } = fixture();
+  const coordinator = createGitHubActionsFactoryCoordinator({ env, fetchImpl });
+  const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE);
+  const key = "a".repeat(64);
+  const commit = "b".repeat(40);
+  assert.equal(await coordinator.recordPublication(
+    lease, key, "branch_created", "factory/local-task/github-issue-42", null, commit, null,
+  ), true);
+  assert.equal(await coordinator.recordPublication(
+    lease, key, "published", "factory/local-task/github-issue-42", 777, commit,
+    "https://github.com/X84657465/global-citizen-ai-network/pull/777",
+  ), true);
+  const requests = calls.slice(2).map(call => JSON.parse(call.options.body));
+  assert.equal(requests[0].action, "record_publication");
+  assert.equal(requests[0].args.p_status, "branch_created");
+  assert.equal(requests[0].args.p_commit_sha, commit);
+  assert.equal(requests[0].args.p_pull_request_number, null);
+  assert.equal(requests[1].args.p_status, "published");
+  assert.equal(requests[1].args.p_commit_sha, commit);
+  assert.equal(requests[1].args.p_pull_request_number, 777);
+  assert.equal(requests[1].args.p_pull_request_url,
+    "https://github.com/X84657465/global-citizen-ai-network/pull/777");
+});
+
+test("publication checkpoint replay repairs a SQLite failure after the durable coordinator write", async () => {
+  const order = [];
+  let failFinalSQLiteWrite = true;
+  const queue = {
+    async recordPublication(taskId, value) {
+      order.push("sqlite:" + value.state);
+      assert.equal(taskId, "github-issue-42");
+      if (value.state === "draft_pr_created" && failFinalSQLiteWrite) {
+        failFinalSQLiteWrite = false;
+        throw new Error("simulated SQLite crash after coordinator commit");
+      }
+      return value;
+    },
+  };
+  const coordinator = {
+    async reservePublication(_lease, key, hash, payload) {
+      order.push("coordinator:reserved");
+      assert.equal(key, payload.idempotency_key);
+      assert.match(hash, /^[a-f0-9]{64}$/);
+      return { reserved: true, status: "reserved", replayed: false };
+    },
+    async recordPublication(_lease, key, status, branch, number, commit, url) {
+      order.push("coordinator:" + status);
+      assert.equal(key, "a".repeat(64));
+      assert.equal(branch, "factory/local-task/github-issue-42");
+      assert.equal(commit, "b".repeat(40));
+      if (status === "branch_created") {
+        assert.equal(number, null);
+        assert.equal(url, null);
+      } else {
+        assert.equal(status, "published");
+        assert.equal(number, 777);
+        assert.equal(url, "https://github.com/X84657465/global-citizen-ai-network/pull/777");
+      }
+      return true;
+    },
+  };
+  const base = {
+    idempotency_key: "a".repeat(64),
+    repository: "X84657465/global-citizen-ai-network",
+    base_branch: "main",
+    base_sha: "c".repeat(40),
+    contract_sha256: "d".repeat(64),
+    target_sha256: "e".repeat(64),
+    branch: "factory/local-task/github-issue-42",
+    patch_sha256: "f".repeat(64),
+  };
+  const lease = { fencing_token: 7 };
+  await persistFactoryPublicationCheckpoint({
+    queue, coordinator, lease, taskId: "github-issue-42", value: { ...base, state: "prepared" },
+  });
+  await persistFactoryPublicationCheckpoint({
+    queue, coordinator, lease, taskId: "github-issue-42",
+    value: { ...base, state: "branch_created", commit_sha: "b".repeat(40) },
+  });
+  const published = {
+    ...base, state: "draft_pr_created", commit_sha: "b".repeat(40),
+    pull_request_number: 777,
+    pull_request_url: "https://github.com/X84657465/global-citizen-ai-network/pull/777",
+  };
+  await assert.rejects(persistFactoryPublicationCheckpoint({
+    queue, coordinator, lease, taskId: "github-issue-42", value: published,
+  }), /simulated SQLite crash/);
+  await persistFactoryPublicationCheckpoint({
+    queue, coordinator, lease, taskId: "github-issue-42", value: published,
+  });
+  assert.deepEqual(order, [
+    "coordinator:reserved", "sqlite:prepared",
+    "coordinator:branch_created", "sqlite:branch_created",
+    "coordinator:published", "sqlite:draft_pr_created",
+    "coordinator:published", "sqlite:draft_pr_created",
+  ]);
 });
