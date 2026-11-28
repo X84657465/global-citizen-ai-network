@@ -83,22 +83,7 @@ begin
      or coalesce(v_source ->> 'source_state_version', '') !~ '^(0|[1-9][0-9]{0,15})$'
      or length(v_source ->> 'source_state_version') > 16
      or (length(v_source ->> 'source_state_version') = 16 and v_source ->> 'source_state_version' > '9007199254740991')
-     or coalesce(v_source ->> 'updated_at', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})
-    raise exception 'invalid_factory_issue_intake_payload' using errcode = '22023';
-  end if;
-  begin
-    v_updated_at := (v_source ->> 'updated_at')::timestamptz;
-  exception when others then
-    raise exception 'invalid_factory_issue_intake_payload' using errcode = '22023';
-  end;
-  insert into factory_control.issue_intake_intents(scope_key,issue_number,payload,initial_fencing_token)
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
- then
+     or coalesce(v_source ->> 'updated_at', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$' then
     raise exception 'invalid_factory_issue_intake_payload' using errcode = '22023';
   end if;
   begin
