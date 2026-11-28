@@ -173,6 +173,8 @@ jobs:
               'lib/agent-path-safety.mjs',
               'lib/agent-scratch-evidence.mjs',
               'lib/agent-publisher-branch.mjs',
+              'lib/agent-factory-local-publisher.mjs',
+              'tests/agent-factory-local-publisher.test.mjs',
               'lib/agent-task-pr-metadata.mjs',
               'scripts/resolve-agent-task-pr.mjs',
               'lib/agent-factory-policy.mjs',
@@ -244,9 +246,9 @@ jobs:
               }));
             }
             }
-            // PR #706 is the active Factory V2 P0 line. Its real Windows E2E
-            // must be bound to the same PR head and exact workflow attempt.
-            const factoryApplicable = prNumber === 706;
+            // Factory execution and publisher-integrity changes both require the
+            // real Windows local-loop E2E bound to this PR head and exact attempt.
+            const factoryApplicable = [706, 710].includes(prNumber);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
