@@ -9,13 +9,11 @@ const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeW
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
-const WORKFLOW_JOB_NAMES = new Set([
-  ...REQUIRED_CI_JOBS,
-  PREFLIGHT_JOB,
-  "Persist candidate or system CI failures",
-  "Persist candidate success or reset system breaker",
-  "Exact-SHA CI failure diagnostics and evidence",
-]);
+function matchesJobIdentity(run, job) {
+  return job.run_id === run.id &&
+    (job.run_attempt === undefined || job.run_attempt === run.run_attempt) &&
+    (job.head_sha === undefined || job.head_sha === run.head_sha);
+}
 
 function markdown(value) {
   return String(value ?? "unknown").replace(/[\r\n]+/g, " ").replace(/[<>|\x60]/g, " ");
@@ -41,7 +39,7 @@ function jobState(run, name) {
   const matches = run.jobs.filter((job) => job.name === name);
   if (matches.length !== 1) return matches.length ? "DUPLICATE" : "MISSING";
   const [job] = matches;
-  if (job.run_id !== run.id || (job.run_attempt !== undefined && job.run_attempt !== run.run_attempt)) return "WRONG_IDENTITY";
+  if (!matchesJobIdentity(run, job)) return "WRONG_IDENTITY";
   if (job.status === "completed") {
     if (job.conclusion === "success" && (!Array.isArray(job.steps) || job.steps.length === 0)) return "0_STEPS";
     return (job.conclusion ?? "unknown").toUpperCase();
@@ -61,13 +59,34 @@ function renderRun(label, run, names, repoUrl) {
     " · " + run.jobs.length + " Job · " + markdown(jobs) + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
 }
 
-function currentChecks(checks, head) {
+function presentedJobs(run, names, repository) {
+  const linked = new Map();
+  if (!run) return linked;
+  for (const name of names) {
+    const jobs = run.jobs.filter((job) => job.name === name);
+    if (jobs.length !== 1) continue;
+    const [job] = jobs;
+    if (!matchesJobIdentity(run, job) || !Number.isSafeInteger(job.id) || job.id <= 0 ||
+        job.check_run_url !== "https://api.github.com/repos/" + repository + "/check-runs/" + job.id) continue;
+    linked.set(job.id, job);
+  }
+  return linked;
+}
+
+function currentChecks(checks, head, linkedJobs) {
   const latest = new Map();
   for (const check of checks) {
-    const isPresentedWorkflowJob = WORKFLOW_JOB_NAMES.has(check.name) &&
-      (check.app?.slug === "github-actions" || String(check.app?.id ?? "") === "15368");
-    if (check.head_sha !== head || !Number.isSafeInteger(check.id) || isPresentedWorkflowJob) continue;
-    const identity = String(check.app?.id ?? check.app?.slug ?? "") + "/" + check.name;
+    if (check.head_sha !== head || !Number.isSafeInteger(check.id)) continue;
+    const actions = check.app?.slug === "github-actions" || String(check.app?.id ?? "") === "15368";
+    const linked = linkedJobs.get(check.id);
+    if (actions && linked && check.name === linked.name && check.status === linked.status &&
+        (check.conclusion ?? null) === (linked.conclusion ?? null)) continue;
+    const app = String(check.app?.id ?? check.app?.slug ?? "");
+    const suite = check.check_suite?.id;
+    // A name alone cannot establish identity across Actions workflows.
+    const identity = actions
+      ? JSON.stringify([app, suite ?? ("unlinked/" + check.id), check.name])
+      : JSON.stringify([app, check.name]);
     if (check.id > (latest.get(identity)?.id ?? 0)) latest.set(identity, check);
   }
   return [...latest.values()];
@@ -133,7 +152,11 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       lines.push("  " + renderRun("Preflight", preflight, [PREFLIGHT_JOB], repoUrl));
       const checks = await pages("/commits/" + head + "/check-runs?filter=latest", "check_runs");
       const external = await pages("/commits/" + head + "/status", "statuses");
-      const blockers = [...currentChecks(checks, head), ...external].filter((entry) =>
+      const linkedJobs = new Map([
+        ...presentedJobs(ci, REQUIRED_CI_JOBS, repository),
+        ...presentedJobs(preflight, [PREFLIGHT_JOB], repository),
+      ]);
+      const blockers = [...currentChecks(checks, head, linkedJobs), ...external].filter((entry) =>
         /^(action_required|cancelled|error|failure|timed_out|stale|startup_failure|queued|requested|pending|in_progress|waiting)$/
           .test(entry.conclusion ?? entry.status ?? entry.state ?? "")
       );

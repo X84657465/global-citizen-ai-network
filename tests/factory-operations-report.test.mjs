@@ -9,7 +9,7 @@ const main = "a".repeat(40);
 const head = "b".repeat(40);
 const created = "2026-11-28T00:00:00Z";
 
-function fixture({ rateLimit = false, missingRequiredJob = false } = {}) {
+function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha, collision = false } = {}) {
   const called = [];
   const api = { async request(suffix) {
     const url = new URL("https://api.github.com" + suffix);
@@ -41,8 +41,10 @@ function fixture({ rateLimit = false, missingRequiredJob = false } = {}) {
     if (path === "/actions/runs/102/attempts/2/jobs") {
       return { jobs: [
         ...policy.REQUIRED_CI_JOBS.slice(0, 3).map((name, index) => ({
-          name, status: "completed", conclusion: index === 0 ? "skipped" : "success",
+          name, status: "completed", conclusion: index === 0 ? (collision ? "failure" : "skipped") : "success",
           steps: index === 1 ? [] : [{ name: "test" }], run_id: 102,
+          ...(index === 0 ? { id: 7, check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/7",
+            ...(jobHeadSha !== undefined ? { head_sha: jobHeadSha } : {}) } : {}),
           ...(index !== 1 ? { run_attempt: index === 2 ? 1 : 2 } : {}),
         })),
         ...(!missingRequiredJob ? [{ name: policy.REQUIRED_CI_JOBS[3], status: "completed", conclusion: "success",
@@ -72,6 +74,14 @@ function fixture({ rateLimit = false, missingRequiredJob = false } = {}) {
           app: { id: 99999, slug: "external-quality-app" } },
         { id: 6, head_sha: head, name: "Linux offline scratch fixture validation", conclusion: "failure",
           app: { id: 99999, slug: "external-quality-app" } },
+        ...(collision ? [
+          { id: 7, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "failure",
+            app: { id: 15368, slug: "github-actions" }, check_suite: { id: 21 } },
+          { id: 8, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "failure",
+            app: { id: 15368, slug: "github-actions" }, check_suite: { id: 22 } },
+          { id: 9, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "success",
+            app: { id: 15368, slug: "github-actions" }, check_suite: { id: 23 } },
+        ] : []),
       ] };
     }
     if (path === "/commits/" + head + "/status") return { statuses: [{ context: "Preview", state: "pending" }] };
@@ -124,4 +134,21 @@ test("daily report marks an actually absent required job as MISSING", async () =
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
   assert.equal(complete, true);
   assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*MISSING/);
+});
+
+test("daily report rejects explicit mismatched or null job SHA but accepts omitted and matching SHA", async () => {
+  for (const [jobHeadSha, expected] of [[main, "WRONG_IDENTITY"], [null, "WRONG_IDENTITY"], [head, "SKIPPED"], [undefined, "SKIPPED"]]) {
+    const { api } = fixture({ jobHeadSha });
+    const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.equal(complete, true);
+    assert.ok(report.includes(policy.REQUIRED_CI_JOBS[0] + " = " + expected), report);
+  }
+});
+
+test("daily report suppresses only the linked check and retains another Actions suite's same-name failure", async () => {
+  const { api } = fixture({ collision: true, jobHeadSha: head });
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true);
+  const line = "  - " + policy.REQUIRED_CI_JOBS[0] + " `FAILURE`";
+  assert.equal(report.split("\n").filter((value) => value === line).length, 1, report);
 });
