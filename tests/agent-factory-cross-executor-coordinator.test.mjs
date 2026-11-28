@@ -351,7 +351,35 @@ test("database rejection reports bounded upstream HTTP status without exposing r
   }
 });
 
-test("prepared checkpoint rejects failed, inconsistent and terminal reconciled reservations before SQLite writes", async () => {
+test("branch checkpoints cannot regress terminal shared publication states", async () => {
+  const base = {
+    idempotency_key: "a".repeat(64),
+    repository: "X84657465/global-citizen-ai-network",
+    base_branch: "main",
+    base_sha: "c".repeat(40),
+    contract_sha256: "d".repeat(64),
+    target_sha256: "e".repeat(64),
+    branch: "factory/local-task/github-issue-42",
+    patch_sha256: "f".repeat(64),
+  };
+  for (const status of ["published", "reconciled"]) {
+    let sqliteWrites = 0;
+    let coordinatorWrites = 0;
+    const value = { ...base, state: "branch_created", commit_sha: "b".repeat(40) };
+    await assert.rejects(persistFactoryPublicationCheckpoint({
+      queue: { recordPublication: () => { sqliteWrites += 1; return value; } },
+      coordinator: {
+        reservePublication: async () => ({ reserved: true, status, replayed: true }),
+        recordPublication: async () => { coordinatorWrites += 1; return true; },
+      },
+      lease: { fencing_token: 7 }, taskId: "github-issue-42", value, remotePullPresent: true,
+    }), /already advanced beyond the branch checkpoint/);
+    assert.equal(sqliteWrites, 0);
+    assert.equal(coordinatorWrites, 0);
+  }
+});
+
+test("prepared checkpoint requires valid reservations and remote evidence for terminal publication states", async () => {
   const value = { state: "prepared", idempotency_key: "a".repeat(64) };
   for (const [reservation, accepted, remotePullPresent = false] of [
     [{ reserved: true, status: "reserved", replayed: false }, true],
@@ -361,7 +389,7 @@ test("prepared checkpoint rejects failed, inconsistent and terminal reconciled r
     [{ reserved: true, status: "published", replayed: true }, false],
     [{ reserved: true, status: "failed", replayed: true }, false],
     [{ reserved: true, status: "reconciled", replayed: true }, true, true],
-    [{ reserved: true, status: "reconciled", replayed: true }, false]
+    [{ reserved: true, status: "reconciled", replayed: true }, false],
     [{ reserved: true, status: "unknown", replayed: true }, false],
     [{ reserved: true, replayed: true }, false],
     [{ reserved: true, status: "reserved" }, false],
