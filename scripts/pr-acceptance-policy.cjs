@@ -5,6 +5,18 @@ const REQUIRED_CI_JOBS = [
   "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
 
+function matchesPullRequestRun(run, pull) {
+  if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
+      run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
+  // GitHub may retain the PR association's nested head SHA from when the run
+  // was created, even when run.head_sha is the exact current PR head. Trust the
+  // workflow run's top-level SHA; use the nested association only for PR/ref identity.
+  return run.pull_requests.some(candidate =>
+    candidate.number === pull.number &&
+    candidate.head?.ref === pull.head.ref &&
+    candidate.base?.ref === pull.base.ref);
+}
+
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -72,4 +84,4 @@ function evaluateAcceptance(input) {
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE", failures, requiredCiJobs: REQUIRED_CI_JOBS };
 }
-module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance };
+module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance, matchesPullRequestRun };
