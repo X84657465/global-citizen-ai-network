@@ -345,3 +345,34 @@ test("database rejection reports bounded upstream HTTP status without exposing r
     );
   }
 });
+
+test("prepared checkpoint rejects failed, inconsistent and terminal reconciled reservations before SQLite writes", async () => {
+  const value = { state: "prepared", idempotency_key: "a".repeat(64) };
+  for (const [reservation, accepted] of [
+    [{ reserved: true, status: "reserved", replayed: false }, true],
+    [{ reserved: true, status: "reserved", replayed: true }, true],
+    [{ reserved: true, status: "branch_created", replayed: true }, true],
+    [{ reserved: true, status: "published", replayed: true }, true],
+    [{ reserved: true, status: "failed", replayed: true }, false],
+    [{ reserved: true, status: "reconciled", replayed: true }, false],
+    [{ reserved: true, status: "unknown", replayed: true }, false],
+    [{ reserved: true, replayed: true }, false],
+    [{ reserved: true, status: "reserved" }, false],
+    [{ reserved: true, status: "published", replayed: false }, false],
+    [{ reserved: false, status: "reserved", replayed: false }, false],
+  ]) {
+    let writes = 0;
+    const run = () => persistFactoryPublicationCheckpoint({
+      queue: { recordPublication: () => { writes += 1; return value; } },
+      coordinator: { reservePublication: async () => reservation },
+      lease: { fencing_token: 7 }, taskId: "task", value,
+    });
+    if (accepted) {
+      assert.equal(await run(), value);
+      assert.equal(writes, 1);
+    } else {
+      await assert.rejects(run());
+      assert.equal(writes, 0);
+    }
+  }
+});
