@@ -66,6 +66,8 @@ function fixture({ rateLimit = false } = {}) {
           app: { id: 15368, slug: "github-actions" } },
         { id: 5, head_sha: head, name: "Persist candidate or system CI failures", conclusion: "failure",
           app: { id: 99999, slug: "external-quality-app" } },
+        { id: 6, head_sha: head, name: "Linux offline scratch fixture validation", conclusion: "failure",
+          app: { id: 99999, slug: "external-quality-app" } },
       ] };
     }
     if (path === "/commits/" + head + "/status") return { statuses: [{ context: "Preview", state: "pending" }] };
@@ -90,6 +92,7 @@ test("daily report marks zero, skipped, stale attempt and missing required Jobs 
   assert.match(report, /Acceptance Gate `FAILURE`/);
   assert.doesNotMatch(report, /Acceptance Gate `(?:CANCELLED|IN_PROGRESS)`/);
   assert.match(report, /Persist candidate or system CI failures `FAILURE`/);
+  assert.match(report, /Linux offline scratch fixture validation `FAILURE`/);
   assert.match(report, /Preview `PENDING`/);
   assert.match(report, /2026-11-28 09:00:00 台北/);
   assert.match(report, /過去 24 小時交付[\s\S]*\/pull\/6/);
