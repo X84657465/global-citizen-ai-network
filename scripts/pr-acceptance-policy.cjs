@@ -5,6 +5,10 @@ const REQUIRED_CI_JOBS = [
   "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
 
+function normalizeWorkflowRunPath(workflowPath) {
+  return typeof workflowPath === "string" ? workflowPath.split("@", 1)[0] : "";
+}
+
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -72,4 +76,4 @@ function evaluateAcceptance(input) {
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE", failures, requiredCiJobs: REQUIRED_CI_JOBS };
 }
-module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance };
+module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance, normalizeWorkflowRunPath };
