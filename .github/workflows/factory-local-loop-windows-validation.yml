@@ -62,6 +62,7 @@ jobs:
           node-version: "22.13.0"
 
       - name: Verify local Factory source syntax
+        id: factory_syntax
         run: |
           $ErrorActionPreference = "Stop"
           node --version
@@ -86,18 +87,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Trusted Oracle syntax check failed." }
 
       - name: Verify cross-executor lease fencing against the live Factory control plane
+        id: live_fencing
         env:
           GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
           GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
         run: node scripts/factory-coordinator-smoke-test.mjs
 
+      # Collect independent local evidence even if the live RPC fails. The live
+      # step remains a hard failure; never use continue-on-error or mark it passed.
       - name: Run local Factory queue, adapter, worker and process-tree tests
+        id: local_regression
+        if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}
         run: |
           $ErrorActionPreference = "Stop"
-          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
+          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "Local Factory regression suite failed." }
 
       - name: Execute one real SQLite-backed local queue task and reopen evidence
+        id: sqlite_readback
+        if: ${{ !cancelled() && steps.local_regression.outcome == 'success' }}
         run: |
           $ErrorActionPreference = "Stop"
           $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-local-e2e-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
@@ -135,6 +143,7 @@ jobs:
           Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
 
       - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
+        if: ${{ !cancelled() && steps.sqlite_readback.outcome == 'success' }}
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b

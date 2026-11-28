@@ -41,3 +41,19 @@ test("Windows E2E artifacts are isolated by run and attempt", () => {
   }
   assert.match(workflow, /\$taskPath = Join-Path \$env:RUNNER_TEMP \("factory-agent-task-" \+ \$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.json"\)/);
 });
+
+test("live fencing remains a hard gate while independent local evidence can still execute", () => {
+  const live = /- name: Verify cross-executor lease fencing against the live Factory control plane\n([\s\S]*?)(?=\n      (?:#|- name:))/.exec(workflow);
+  assert.ok(live);
+  assert.match(live[1], /id: live_fencing/);
+  assert.match(live[1], /run: node scripts\/factory-coordinator-smoke-test\.mjs/);
+  assert.doesNotMatch(workflow, /^\s*continue-on-error:/m);
+  assert.ok(workflow.includes("id: local_regression\n        if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}"));
+  assert.ok(workflow.includes("id: sqlite_readback\n        if: ${{ !cancelled() && steps.local_regression.outcome == 'success' }}"));
+  assert.ok(workflow.includes("if: ${{ !cancelled() && steps.sqlite_readback.outcome == 'success' }}"));
+  const local = /- name: Run local Factory queue, adapter, worker and process-tree tests\n([\s\S]*?)(?=\n      - name:)/.exec(workflow);
+  assert.ok(local);
+  assert.match(local[1], /tests\/agent-factory-issue-intake-reservation\.test\.mjs/);
+  assert.match(local[1], /tests\/agent-factory-cross-executor-coordinator\.test\.mjs/);
+  assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
+});
