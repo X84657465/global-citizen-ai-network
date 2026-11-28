@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
+import { summarizePublicationOutcomes, classifyUnclaimedRun } from "../lib/agent-factory-local-run-summary.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const cli = join(repositoryRoot, "scripts", "factory-local.mjs");
@@ -32,6 +33,30 @@ function openFixture(t) {
 
   return { databasePath, directory, invoke };
 }
+
+test("publication retry outcomes count only confirmed Draft PR creation as recovered", () => {
+  assert.deepEqual(summarizePublicationOutcomes([
+    { state: "draft_pr_created" },
+    { state: "pending", error: "network unavailable" },
+    { state: "failed", error: "invalid contract" },
+  ]), { attempts: 3, recovered: 1, pending: 1, failed: 1 });
+  assert.deepEqual(summarizePublicationOutcomes([
+    { state: "pending" }, { state: "pending" },
+  ]), { attempts: 2, recovered: 0, pending: 2, failed: 0 });
+});
+
+test("coordinator lease contention is not reported as an empty task queue", () => {
+  assert.deepEqual(classifyUnclaimedRun({
+    claimed: false,
+    coordinator_lease: "lease_held_by_other_executor",
+  }), {
+    stop_reason: "coordinator_lease_unavailable",
+    coordinator_lease_reason: "lease_held_by_other_executor",
+  });
+  assert.deepEqual(classifyUnclaimedRun({ claimed: false }), {
+    stop_reason: "no_eligible_task",
+  });
+});
 
 test("a stored local agent task reaches Ollama configuration validation after CLI restart", (t) => {
   const { directory, invoke } = openFixture(t);
@@ -81,7 +106,7 @@ test("one batch runs multiple queued tasks and their evidence survives CLI resta
 
   assert.deepEqual(invoke(["run-until-idle", "--max-tasks", "101"], { exit: 1 }), null);
   assert.deepEqual(invoke(["run-until-idle", "--max-tasks", "2"]), {
-    processed: 2, completed: 2, failed: 0, publication_deferred: 0, publication_delivered: 0, recovered_publications: 0, stop_reason: "limit_reached",
+    processed: 2, completed: 2, failed: 0, publication_deferred: 0, publication_delivered: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "limit_reached",
   });
   assert.deepEqual(invoke(["run-until-idle"]), {
     processed: 1, completed: 1, failed: 0, publication_deferred: 0, publication_delivered: 0, recovered_publications: 0, stop_reason: "no_eligible_task",
