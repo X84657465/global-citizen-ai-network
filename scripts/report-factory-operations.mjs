@@ -5,7 +5,7 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import acceptancePolicy from "./pr-acceptance-policy.cjs";
 
-const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun } = acceptancePolicy;
+const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun, normalizeWorkflowPath } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
@@ -41,7 +41,7 @@ function jobState(run, name) {
   const matches = run.jobs.filter((job) => job.name === name);
   if (matches.length !== 1) return matches.length ? "DUPLICATE" : "MISSING";
   const [job] = matches;
-  if (job.run_id !== run.id || job.run_attempt !== run.run_attempt || job.head_sha !== run.head_sha) return "WRONG_IDENTITY";
+  if (job.run_id !== run.id || (job.run_attempt != null && job.run_attempt !== run.run_attempt) || job.head_sha !== run.head_sha) return "WRONG_IDENTITY";
   if (job.status === "completed") {
     if (job.conclusion === "success" && (!Array.isArray(job.steps) || job.steps.length === 0)) return "0_STEPS";
     return (job.conclusion ?? "unknown").toUpperCase();
@@ -91,7 +91,7 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const data = await request("/actions/workflows/" + file + "/runs?" + query);
     if (!Array.isArray(data?.workflow_runs)) throw new Error("Workflow runs response is incomplete.");
     const runs = data.workflow_runs.filter((run) => run.head_sha === sha && run.head_branch === branch &&
-      run.event === event && run.path === ".github/workflows/" + file && !isMetadataOnlyCiRun(run, sha))
+      run.event === event && normalizeWorkflowPath(run.path) === ".github/workflows/" + file && !isMetadataOnlyCiRun(run, sha))
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
     const [run] = runs;
     if (!run) return null;
