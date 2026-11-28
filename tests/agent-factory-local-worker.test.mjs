@@ -13,8 +13,8 @@ test("local queue sandbox allowlist includes every direct queue module dependenc
   const workerSource = await readFile(new URL("../lib/agent-factory-local-worker.mjs", import.meta.url), "utf8");
   const queueSource = await readFile(new URL("../lib/agent-factory-local-queue.mjs", import.meta.url), "utf8");
   const dependencies = [...queueSource.matchAll(/from\s+["'](\.\/[^"']+)["']/g)]
-  assert.equal(dependencies.length, 3, "the queue's direct local module imports must remain covered");
     .map(([, specifier]) => "lib/" + specifier.slice(2));
+  assert.equal(dependencies.length, 3, "the queue's direct local module imports must remain covered");
   for (const dependency of dependencies) {
     assert.ok(workerSource.includes('"' + dependency + '"'),
       "local worker scratch allowlist is missing " + dependency);
