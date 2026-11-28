@@ -9,15 +9,26 @@ import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-orac
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { runLocalFactoryAgentTask, runLocalFactoryTask, terminateLocalFactoryProcessTree, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
 
-test("local queue sandbox allowlist includes every direct queue module dependency", async () => {
+test("local queue sandbox allowlist covers transitive static local imports", async () => {
   const workerSource = await readFile(new URL("../lib/agent-factory-local-worker.mjs", import.meta.url), "utf8");
-  const queueSource = await readFile(new URL("../lib/agent-factory-local-queue.mjs", import.meta.url), "utf8");
-  const dependencies = [...queueSource.matchAll(/from\s+["'](\.\/[^"']+)["']/g)]
-    .map(([, specifier]) => "lib/" + specifier.slice(2));
-  assert.equal(dependencies.length, 3, "the queue's direct local module imports must remain covered");
-  for (const dependency of dependencies) {
-    assert.ok(workerSource.includes('"' + dependency + '"'),
-      "local worker scratch allowlist is missing " + dependency);
+  const manifest = /const ALLOWED_FILES = Object.freeze\(\[([\s\S]*?)\]\);/.exec(workerSource);
+  assert.ok(manifest, "explicit scratch allowlist must exist");
+  const files = [...manifest[1].matchAll(/"([^"]+)"/g)].map(([, path]) => path);
+  const allowed = new Set(files);
+  assert.equal(allowed.size, files.length, "duplicate scratch entries");
+  assert.ok(allowed.has("lib/agent-factory-local-queue.mjs"));
+  assert.ok(allowed.has("lib/agent-factory-trusted-oracle.mjs"));
+  for (const path of files) {
+    const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
+    for (const [, specifier] of source.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)["'](\.{1,2}\/[^"']+)["']/g)) {
+      const parts = path.split("/").slice(0, -1);
+      for (const segment of specifier.split("/")) {
+        if (segment === "..") parts.pop();
+        else if (segment !== ".") parts.push(segment);
+      }
+      const dependency = parts.join("/");
+      assert.ok(allowed.has(dependency), path + " requires missing scratch dependency " + dependency);
+    }
   }
 });
 
