@@ -118,11 +118,11 @@ jobs:
                 run.event === 'pull_request' && run.path === '.github/workflows/ci.yml')
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
 
-            // A same-SHA metadata-only/guarded run may be SKIPPED and contain
-            // only skipped jobs. It is not the authoritative CI attempt. Select
-            // the newest exact-HEAD run with the unique required job set and a
-            // quality-gate job that actually started; its status/conclusion still
-            // must be completed/success in evaluateAcceptance.
+            // Ignore only the positively identified metadata-only run shape:
+            // exact generated name for this HEAD, completed/skipped conclusion,
+            // and every materialized job completed/skipped. A real CI attempt
+            // with missing/duplicate required jobs must remain authoritative so
+            // evaluateAcceptance fails closed instead of falling back to older CI.
             let selectedRun = null;
             let selectedJobs = [];
             for (const candidateRun of matchingRuns) {
@@ -136,23 +136,25 @@ jobs:
                 name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
                 status: job.status, conclusion: job.conclusion
               }));
-              const hasUniqueRequiredJobs = REQUIRED_CI_JOBS.every(name =>
-                candidateJobs.filter(job => job.name === name).length === 1
-              );
-              // Keep live attempts visible even before downstream jobs materialize.
-              // For completed attempts, require the unique required-job set, but
-              // never filter on job conclusions: a skipped/failed quality gate is
-              // evidence the policy must reject, not a reason to fall back to an
-              // older run for the same SHA.
-              const isLiveAttempt = candidateRun.status !== 'completed';
-              if (isLiveAttempt || hasUniqueRequiredJobs) {
-                selectedRun = candidateRun;
-                selectedJobs = candidateJobs;
-                break;
+              const isExplicitMetadataOnlyRun =
+                candidateRun.name === 'CI metadata-only — ' + headSha &&
+                candidateRun.status === 'completed' &&
+                candidateRun.conclusion === 'skipped' &&
+                candidateJobs.length > 0 &&
+                candidateJobs.every(job =>
+                  job.status === 'completed' && job.conclusion === 'skipped'
+                );
+              if (isExplicitMetadataOnlyRun) {
+                core.notice('Ignoring explicitly identified metadata-only CI run ' +
+                  candidateRun.id + ' at exact SHA ' + headSha + '.');
+                continue;
               }
-              core.notice('Ignoring completed non-authoritative CI run ' + candidateRun.id +
-                ' at exact SHA ' + headSha +
-                ': one or more required job identities are absent or duplicated.');
+              // Do not pre-filter real CI attempts by job completeness or result.
+              // The strict policy below validates exact job cardinality, run
+              // identity, completion and success; incomplete attempts must HOLD.
+              selectedRun = candidateRun;
+              selectedJobs = candidateJobs;
+              break;
             }
             let ci = { workflowId: workflow.id, workflowPath: workflow.path, event: 'pull_request',
               runId: selectedRun ? selectedRun.id : null,
