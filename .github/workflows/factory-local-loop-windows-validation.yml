@@ -34,7 +34,8 @@ permissions:
 # previously interrupted the regression suite and converted the remaining
 # evidence steps into SKIPPED. The single self-hosted Runner serializes jobs.
 concurrency:
-  group: global-citizen-ai-network-self-hosted-runner
+  group: factory-local-loop-windows-validation
+  queue: max
   cancel-in-progress: false
 
 jobs:
