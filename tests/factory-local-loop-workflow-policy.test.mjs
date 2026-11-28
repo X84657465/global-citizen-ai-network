@@ -20,3 +20,21 @@ test("Factory Windows E2E does not cancel an in-flight validation run", () => {
   assert.ok(workflow.includes(".github/workflows/ci.yml"),
     "changes to the core CI dispatch and concurrency policy must trigger the Windows E2E regression");
 });
+
+
+test("local-only Windows validation has no repository write permissions", () => {
+  const job = /^  windows-local-loop-validation:\n([\s\S]*?)^    steps:/m.exec(workflow);
+  assert.ok(job);
+  assert.match(job[1], /^    permissions:\n      contents: read\n      id-token: write$/m);
+  assert.doesNotMatch(workflow, /^\s*(?:contents|pull-requests): write\s*$/m);
+  assert.match(workflow, /publication\.state -ne "deferred_local_only"/);
+});
+
+test("Windows E2E artifacts are isolated by run and attempt", () => {
+  const databases = workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path"));
+  assert.equal(databases.length, 2);
+  for (const line of databases) {
+    assert.match(line, /\$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.sqlite"/);
+  }
+  assert.match(workflow, /\$taskPath = Join-Path \$env:RUNNER_TEMP \("factory-agent-task-" \+ \$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.json"\)/);
+});

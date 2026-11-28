@@ -44,8 +44,7 @@ jobs:
     name: Windows local queue, worker and SQLite read-back
     runs-on: [self-hosted, Windows, X64]
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       id-token: write
     timeout-minutes: 25
     defaults:
@@ -102,7 +101,7 @@ jobs:
       - name: Execute one real SQLite-backed local queue task and reopen evidence
         run: |
           $ErrorActionPreference = "Stop"
-          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-local-e2e-" + $env:GITHUB_RUN_ID + ".sqlite")
+          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-local-e2e-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
 
           $addOutput = & node scripts/factory-local.mjs task add --title "Windows Runner local Factory E2E"
           if ($LASTEXITCODE -ne 0) { throw "Factory task intake failed." }
@@ -143,8 +142,8 @@ jobs:
           GCAN_FACTORY_SANDBOX_TESTS: "1"
         run: |
           $ErrorActionPreference = "Stop"
-          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-agent-e2e-" + $env:GITHUB_RUN_ID + ".sqlite")
-          $taskPath = Join-Path $env:RUNNER_TEMP "factory-agent-task.json"
+          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-agent-e2e-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
+          $taskPath = Join-Path $env:RUNNER_TEMP ("factory-agent-task-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".json")
           $task = @{
             schema_version = 1
             title = "Real local Ollama agent pipeline E2E"
