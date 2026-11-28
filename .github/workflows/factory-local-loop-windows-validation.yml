@@ -39,7 +39,7 @@ concurrency:
 
 jobs:
   windows-local-loop-validation:
-    if: github.event_name != 'pull_request' || github.event.pull_request.number == 706 || github.event.pull_request.number == 710
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710)) || github.event.pull_request.number == 710
     name: Windows local queue, worker and SQLite read-back
     runs-on: [self-hosted, Windows, X64]
     permissions:
