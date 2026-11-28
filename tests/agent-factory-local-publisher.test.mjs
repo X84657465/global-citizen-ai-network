@@ -552,3 +552,61 @@ test("local publisher dry-run verifies accepted evidence without API or SQLite w
   assert.equal(persistenceCalls, 0);
   assert.equal(fixture.queue.getPublication(fixture.taskId), null);
 });
+
+test("a remote Draft PR survives checkpoint loss, main advancement and SQLite restart without GitHub writes", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  const input = {
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: (record) => {
+      if (record.state === "draft_pr_created") throw new Error("injected crash before final SQLite checkpoint");
+      return fixture.queue.recordPublication(fixture.taskId, record);
+    },
+  };
+  await assert.rejects(publishAcceptedLocalFactoryTask(input), /injected crash/);
+  assert.equal(github.prCreateCount, 1);
+  assert.equal(fixture.queue.getPublication(fixture.taskId).state, "branch_created");
+  fixture.closeQueue();
+  const reopened = createLocalFactoryQueue({ databasePath: fixture.databasePath });
+  try {
+    const writes = [];
+    const advancedApi = async (path, method = "GET", payload = undefined) => {
+      if (method !== "GET") {
+        writes.push(path);
+        throw new Error("recovery must not mutate GitHub");
+      }
+      if (path === "/repos/test-owner/test-repo/branches/main") {
+        return { commit: { sha: "e".repeat(40) } };
+      }
+      return github.api(path, method, payload);
+    };
+    const replayInput = {
+      taskRecord: reopened.get(fixture.taskId),
+      taskEvents: reopened.events(fixture.taskId),
+      repositoryRoot: fixture.root,
+      existingPublication: reopened.getPublication(fixture.taskId),
+      api: advancedApi,
+      persistPublication: (record) => reopened.recordPublication(fixture.taskId, record),
+    };
+    await assert.rejects(publishAcceptedLocalFactoryTask({
+      ...replayInput, assertPublicationLease: async () => false,
+    }), /lease is no longer current/);
+    assert.equal(reopened.getPublication(fixture.taskId).state, "branch_created");
+    const originalUrl = github.pulls[0].html_url;
+    github.pulls[0].html_url = "https://github.com/other/repo/pull/777";
+    await assert.rejects(publishAcceptedLocalFactoryTask(replayInput), /exact open Draft PR handoff/);
+    github.pulls[0].html_url = originalUrl;
+    const replay = await publishAcceptedLocalFactoryTask({
+      ...replayInput, assertPublicationLease: async () => true,
+    });
+    assert.equal(replay.pull_request_number, 777);
+    assert.equal(reopened.getPublication(fixture.taskId).state, "draft_pr_created");
+    assert.equal(github.prCreateCount, 1);
+    assert.deepEqual(writes, []);
+  } finally {
+    reopened.close();
+  }
+});
