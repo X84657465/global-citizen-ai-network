@@ -14,8 +14,10 @@ test("Factory Windows E2E supersedes stale PR synchronize runs only", () => {
   assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
   assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 706 && github.event.action == 'synchronize' }}"),
     "only PR #706 synchronize may supersede an in-flight primary E2E run");
-  assert.ok(workflow.includes("if: github.event_name != 'pull_request' || github.event.pull_request.number == 706"),
-    "excluded PRs must not acquire the self-hosted worker");
+  const admission = /^    if: (.+)$/m.exec(workflow);
+  assert.ok(admission, "Windows job admission must be explicit");
+  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))",
+    "only the two explicitly authorized same-repository owner PRs may acquire the self-hosted worker");
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
