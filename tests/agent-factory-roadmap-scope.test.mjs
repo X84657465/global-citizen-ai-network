@@ -31,9 +31,9 @@ test("automatic planner candidates stay within the Agent Factory V2 scope", () =
 test("planner title de-duplication is case-insensitive and finite candidates exhaust to null", () => {
   const first = nextPlannerTask();
   assert.ok(first);
-  assert.equal(nextPlannerTask([first.title.toUpperCase()]).title, nextPlannerTask().title === first.title
-    ? null
-    : nextPlannerTask([first.title]).title);
+  const second = nextPlannerTask([first.title]);
+  assert.ok(second);
+  assert.equal(nextPlannerTask([first.title.toUpperCase()]).title, second.title);
 
   const titles = [];
   let next;
