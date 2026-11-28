@@ -300,6 +300,39 @@ begin
     v_branch_commit_replacement_rejected, v_complete_identity_persisted
   );
 
+  -- A branch checkpoint survives a failed publication and a lost acknowledgement.
+  select * into v_publication from public.factory_reserve_publication(
+    'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
+    repeat('e',64),repeat('f',64),'{"branch":"factory/local-task/failed-replay"}'::jsonb
+  );
+  if not v_publication.reserved then raise exception 'failure replay intent not reserved'; end if;
+  if not public.factory_record_publication(
+    'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
+    repeat('e',64),'branch_created','factory/local-task/failed-replay',null,repeat('c',40),null
+  ) then raise exception 'failure replay branch not recorded'; end if;
+  if not public.factory_record_publication(
+    'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
+    repeat('e',64),'failed'
+  ) then raise exception 'failure transition not recorded'; end if;
+  if not public.factory_record_publication(
+    'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
+    repeat('e',64),'failed'
+  ) then raise exception 'identical failure replay rejected'; end if;
+  if not exists (
+    select 1 from factory_control.publication_intents
+    where scope_key = 'test/repo/factory-worker' and idempotency_key = repeat('e',64)
+      and status = 'failed' and branch_name = 'factory/local-task/failed-replay'
+      and commit_sha = repeat('c',40) and pull_request_number is null and pull_request_url is null
+  ) then raise exception 'failure replay changed immutable identity'; end if;
+  begin
+    perform public.factory_record_publication(
+      'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
+      repeat('e',64),'failed','factory/local-task/replaced',null,repeat('d',40),null
+    );
+    raise exception 'conflicting failure replay unexpectedly accepted';
+  exception when sqlstate '55000' then null;
+  end;
+
   v_released := public.factory_release_lease(
     'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b
   );
