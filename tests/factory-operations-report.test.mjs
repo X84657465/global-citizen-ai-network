@@ -23,9 +23,17 @@ function fixture({ rateLimit = false } = {}) {
       const run = { id: isMain ? 101 : 102, run_attempt: 2, head_sha: isMain ? main : head,
         head_branch: isMain ? "main" : "factory/work", event: query.get("event"),
         path: isMain ? ".github/workflows/ci.yml" : ".github/workflows/ci.yml@factory/work", status: "completed", conclusion: "success", created_at: created };
+      if (!isMain) {
+        run.pull_requests = [{ number: 7, head: { ref: "factory/work", sha: head }, base: { ref: "main" } }];
+      }
       return { workflow_runs: [
         { ...run, id: 999, head_sha: "c".repeat(40) },
-        ...(!isMain ? [{ ...run, id: 998, path: ".github/workflows/ci.yml@factory/work", display_title: "CI metadata-only — " + head }] : []),
+        ...(!isMain ? [
+          { ...run, id: 998, display_title: "CI metadata-only — " + head },
+          { ...run, id: 997, pull_requests: [{ ...run.pull_requests[0], base: { ref: "other" } }] },
+          { ...run, id: 996, pull_requests: [{ ...run.pull_requests[0], number: 8 }] },
+          { ...run, id: 995, pull_requests: [] },
+        ] : []),
         run,
       ] };
     }
@@ -82,7 +90,7 @@ test("daily report marks zero, skipped, stale attempt and missing required Jobs 
   assert.match(report, /2026-11-28 09:00:00 台北/);
   assert.match(report, /過去 24 小時交付[\s\S]*\/pull\/6/);
   assert.doesNotMatch(report, /\/pull\/5/);
-  assert.ok(called.every(({ path }) => !/99[89]/.test(path)));
+  assert.ok(called.every(({ path }) => !/99[5-9]/.test(path)));
   assert.equal(policy.normalizeWorkflowPath(".github/workflows/ci.yml@factory/work"), ".github/workflows/ci.yml");
   assert.equal(policy.isMetadataOnlyCiRun({
     event: "pull_request", path: ".github/workflows/ci.yml@factory/work",

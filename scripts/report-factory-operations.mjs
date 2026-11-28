@@ -5,7 +5,7 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import acceptancePolicy from "./pr-acceptance-policy.cjs";
 
-const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun, normalizeWorkflowPath } = acceptancePolicy;
+const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
@@ -86,12 +86,13 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
   });
   const lines = ["# 工廠每日巡檢", "", "- 採樣時間 " + timestamp(now), ""];
 
-  async function exactRun(file, sha, branch, event) {
+  async function exactRun(file, sha, branch, event, pull = null) {
     const query = new URLSearchParams({ head_sha: sha, branch, event, per_page: "100" });
     const data = await request("/actions/workflows/" + file + "/runs?" + query);
     if (!Array.isArray(data?.workflow_runs)) throw new Error("Workflow runs response is incomplete.");
     const runs = data.workflow_runs.filter((run) => run.head_sha === sha && run.head_branch === branch &&
-      run.event === event && normalizeWorkflowPath(run.path) === ".github/workflows/" + file && !isMetadataOnlyCiRun(run, sha))
+      run.event === event && normalizeWorkflowPath(run.path) === ".github/workflows/" + file &&
+      !isMetadataOnlyCiRun(run, sha) && (!pull || matchesPullRequestRun(run, pull)))
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
     const [run] = runs;
     if (!run) return null;
@@ -124,9 +125,9 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
         " · " + markdown(pull.mergeable_state) + flag);
       const reviews = await pages("/pulls/" + pull.number + "/reviews");
       lines.push("  - 目前 SHA 的獨立 GitHub 核准 " + (independentApproval(pull, reviews) ? "APPROVED" : "MISSING"));
-      const ci = await exactRun("ci.yml", head, pull.head.ref, "pull_request");
+      const ci = await exactRun("ci.yml", head, pull.head.ref, "pull_request", pull);
       lines.push("  " + renderRun("CI", ci, REQUIRED_CI_JOBS, repoUrl));
-      const preflight = await exactRun("agent-task-preflight.yml", head, pull.head.ref, "pull_request");
+      const preflight = await exactRun("agent-task-preflight.yml", head, pull.head.ref, "pull_request", pull);
       lines.push("  " + renderRun("Preflight", preflight, [PREFLIGHT_JOB], repoUrl));
       const checks = await pages("/commits/" + head + "/check-runs?filter=latest", "check_runs");
       const external = await pages("/commits/" + head + "/status", "statuses");

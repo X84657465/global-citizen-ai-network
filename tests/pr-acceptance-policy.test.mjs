@@ -164,21 +164,30 @@ test("superseded acceptance evaluations fail before writing advisory state", asy
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const start = source.indexOf("const currentPrResponse =");
   assert.ok(start >= 0);
-  const finalize = new Function("github", "core", "owner", "repo", "prNumber", "headSha", "evaluation",
+  const finalize = new Function("github", "core", "owner", "repo", "prNumber", "headSha", "pr", "evaluation",
     `return (async () => { ${source.slice(start)} })();`);
+  const pr = { head: { ref: "factory/work", sha }, base: { ref: "main" }, draft: false, state: "open" };
+  let current;
   const github = {
     rest: {
-      pulls: { get: async () => ({ data: { head: { sha: "b".repeat(40) } } }) },
+      pulls: { get: async () => ({ data: current }) },
       get issues() { assert.fail("superseded evaluation accessed issue operations"); },
     },
     paginate() { assert.fail("superseded evaluation read or wrote comments"); },
   };
-  for (const accepted of [false, true]) {
-    const failures = [];
-    const core = { setFailed: message => failures.push(message), notice() {} };
-    await finalize(github, core, "owner", "repo", 623, sha, { accepted });
-    assert.equal(failures.length, 1);
-    assert.match(failures[0], /skipping stale acceptance updates/);
+  for (const changed of [
+    { head: { ...pr.head, sha: "b".repeat(40) } },
+    { base: { ref: "other" } },
+    { draft: true },
+  ]) {
+    current = { ...pr, ...changed };
+    for (const accepted of [false, true]) {
+      const failures = [];
+      const core = { setFailed: message => failures.push(message), notice() {} };
+      await finalize(github, core, "owner", "repo", 623, sha, pr, { accepted });
+      assert.equal(failures.length, 1);
+      assert.match(failures[0], /skipping stale acceptance updates/);
+    }
   }
 });
 

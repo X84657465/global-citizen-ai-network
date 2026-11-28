@@ -57,11 +57,18 @@ jobs:
             const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
             // The workflow checks out trusted main policy; keep metadata-run filtering local
             // so an older default-branch policy export cannot crash the acceptance gate.
+            const normalizeWorkflowPath = policy.normalizeWorkflowPath ??
+              ((value) => typeof value === 'string' ? value.replace(/@.*$/, '') : null);
+            const matchesPullRequestRun = policy.matchesPullRequestRun ?? ((run, pull) =>
+              run.event === 'pull_request' && run.head_sha === pull.head.sha &&
+              run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
+              run.pull_requests.some(candidate => candidate.number === pull.number &&
+                candidate.head?.ref === pull.head.ref && candidate.head?.sha === pull.head.sha &&
+                candidate.base?.ref === pull.base.ref));
             const isMetadataOnlyCiRun = typeof policy.isMetadataOnlyCiRun === 'function'
               ? policy.isMetadataOnlyCiRun
               : (run, headSha) => run.event === 'pull_request' &&
-                typeof run.path === 'string' &&
-                run.path.replace(/@.*$/, '') === '.github/workflows/ci.yml' &&
+                normalizeWorkflowPath(run.path) === '.github/workflows/ci.yml' &&
                 run.head_sha === headSha &&
                 run.display_title === 'CI metadata-only — ' + headSha;
             const owner = context.repo.owner;
@@ -124,10 +131,9 @@ jobs:
               event: 'pull_request', per_page: 100
             });
             const matchingRuns = workflowRunsResponse.data.workflow_runs
-              .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
-                run.event === 'pull_request' && run.path === '.github/workflows/ci.yml' &&
+              .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/ci.yml' &&
                 !isMetadataOnlyCiRun(run, headSha))
-              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
             const selectedRun = matchingRuns[0] || null;
             let ci = { workflowId: workflow.id, workflowPath: workflow.path, event: 'pull_request',
               runId: selectedRun ? selectedRun.id : null,
@@ -214,9 +220,8 @@ jobs:
               event: 'pull_request', per_page: 100
             });
             const matchingPreflightRuns = preflightRunsResponse.data.workflow_runs
-              .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
-                run.event === 'pull_request' && run.path === '.github/workflows/agent-task-preflight.yml')
-              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+              .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/agent-task-preflight.yml')
+              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
             const selectedPreflightRun = matchingPreflightRuns[0] || null;
             preflight = {
               applicable: true, workflowId: preflightWorkflow.id,
@@ -303,9 +308,11 @@ jobs:
             const hasHoldLabel = labelResponse.data.some(label => label.name === holdLabel);
 
             const currentPrResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
-            if (currentPrResponse.data.head.sha !== headSha) {
-              core.setFailed('PR #' + prNumber + ' advanced from evaluated SHA ' + headSha + ' to ' +
-                currentPrResponse.data.head.sha + '; skipping stale acceptance updates.');
+            if (currentPrResponse.data.head.sha !== headSha || currentPrResponse.data.base.ref !== pr.base.ref ||
+                currentPrResponse.data.head.ref !== pr.head.ref || currentPrResponse.data.state !== 'open' ||
+                currentPrResponse.data.draft !== pr.draft) {
+              core.setFailed('PR #' + prNumber + ' changed while evaluating ' + headSha + ' against ' + pr.base.ref +
+                '; skipping stale acceptance updates.');
               return;
             }
             if (!evaluation.accepted) {

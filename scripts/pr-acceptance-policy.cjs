@@ -81,4 +81,12 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance, isMetadataOnlyCiRun, normalizeWorkflowPath };
+function matchesPullRequestRun(run, pull) {
+  return run.event === "pull_request" && run.head_sha === pull.head.sha &&
+    run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
+    run.pull_requests.some((candidate) => candidate.number === pull.number &&
+      candidate.head?.ref === pull.head.ref && candidate.head?.sha === pull.head.sha &&
+      candidate.base?.ref === pull.base.ref);
+}
+
+module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
