@@ -41,7 +41,7 @@ function jobState(run, name) {
   const matches = run.jobs.filter((job) => job.name === name);
   if (matches.length !== 1) return matches.length ? "DUPLICATE" : "MISSING";
   const [job] = matches;
-  if (job.run_id !== run.id || (job.run_attempt !== undefined && job.run_attempt !== run.run_attempt) || job.head_sha !== run.head_sha) return "WRONG_IDENTITY";
+  if (job.run_id !== run.id || (job.run_attempt !== undefined && job.run_attempt !== run.run_attempt)) return "WRONG_IDENTITY";
   if (job.status === "completed") {
     if (job.conclusion === "success" && (!Array.isArray(job.steps) || job.steps.length === 0)) return "0_STEPS";
     return (job.conclusion ?? "unknown").toUpperCase();
