@@ -98,7 +98,7 @@ function spawnHeldWorker(databasePath, workerId) {
     let settled = false;
     child.stdout.setEncoding("utf8").on("data", (chunk) => {
       stdout += chunk;
-      const newline = stdout.indexOf("\\n");
+      const newline = stdout.indexOf("\n");
       if (newline < 0 || settled) return;
       settled = true;
       try {
