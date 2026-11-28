@@ -32,10 +32,10 @@ permissions:
 
 # Never cancel an in-flight local E2E run: duplicate pushes/dispatches
 # previously interrupted the regression suite and converted the remaining
-# evidence steps into SKIPPED. The single self-hosted Runner serializes jobs.
+# evidence steps into SKIPPED. Keep only the latest pending revision so stale
+# SHA validations do not occupy the single Runner queue.
 concurrency:
   group: factory-local-loop-windows-validation
-  queue: max
   cancel-in-progress: false
 
 jobs:
