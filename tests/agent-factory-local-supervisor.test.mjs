@@ -1,0 +1,173 @@
+import assert from "node:assert/strict";
+import { fork, spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import test from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
+
+const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
+const supervisorPath = join(repositoryRoot, "scripts", "factory-local-supervisor.mjs");
+const workerPath = join(repositoryRoot, "scripts", "factory-local.mjs");
+const payload = { schema_version: 1, kind: "local-queue-tests" };
+
+function makeFixture() {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-factory-supervisor-"));
+  const databasePath = join(directory, "test queue.sqlite");
+  const env = {
+    ...process.env,
+    GCAN_FACTORY_DB: databasePath,
+    GCAN_FACTORY_COORDINATOR_URL: "",
+    GCAN_FACTORY_SPOOL_DIR: "",
+  };
+  return { directory, databasePath, env };
+}
+
+function observe(child) {
+  const events = [];
+  let stderr = "";
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  const lines = createInterface({ input: child.stdout });
+  lines.on("line", (line) => {
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+      stderr += `Unexpected child output: ${line}\n`;
+    }
+  });
+  const exited = new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+  });
+  const drained = new Promise((resolve) => lines.once("close", resolve));
+
+  return {
+    exited: Promise.all([exited, drained]).then(([result]) => result),
+    events,
+    async waitFor(predicate) {
+      const deadline = Date.now() + 10_000;
+      for (;;) {
+        const event = events.find(predicate);
+        if (event) return event;
+        if (Date.now() >= deadline || child.exitCode !== null || child.signalCode !== null) {
+          assert.fail(`Expected lifecycle event was not observed. Events: ${JSON.stringify(events)}\n${stderr}`);
+        }
+        await delay(25);
+      }
+    },
+  };
+}
+
+function addTask(databasePath, title) {
+  const queue = createLocalFactoryQueue({ databasePath });
+  try {
+    return queue.add({ title, payload }).id;
+  } finally {
+    queue.close();
+  }
+}
+
+test("supervisor requires an absolute queue path and rejects a directory as its database", () => {
+  const fixture = makeFixture();
+  try {
+    for (const [databasePath, expected] of [
+      ["relative.sqlite", /absolute SQLite database path/],
+      [fixture.directory, /writable file in a writable directory/],
+    ]) {
+      const result = spawnSync(process.execPath, [supervisorPath], {
+        cwd: fixture.directory,
+        encoding: "utf8",
+        env: { ...fixture.env, GCAN_FACTORY_DB: databasePath },
+        timeout: 10_000,
+      });
+      assert.ifError(result.error);
+      assert.equal(result.status, 1, result.stderr);
+      const event = JSON.parse(result.stdout);
+      assert.equal(event.event, "supervisor_failed");
+      assert.match(event.message, expected);
+    }
+  } finally {
+    rmSync(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test("serve handles a supervisor shutdown message or a lost IPC connection", { timeout: 15_000 }, async () => {
+  const fixture = makeFixture();
+  try {
+    for (const [waitForStartup, stop] of [
+      [true, (child) => child.send("factory-supervisor:stop")],
+      [true, (child) => child.disconnect()],
+      [false, (child) => child.disconnect()],
+    ]) {
+      const child = fork(workerPath, ["serve"], {
+        cwd: repositoryRoot,
+        env: fixture.env,
+        execArgv: [],
+        stdio: ["ignore", "pipe", "pipe", "ipc"],
+        windowsHide: true,
+      });
+      const trace = observe(child);
+      try {
+        if (waitForStartup) await trace.waitFor(({ event }) => event === "worker_started");
+        stop(child);
+        assert.deepEqual(await trace.exited, { code: 0, signal: null });
+        assert.ok(trace.events.some(({ event }) => event === "worker_stopped"));
+      } finally {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+        await trace.exited;
+      }
+    }
+  } finally {
+    rmSync(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test("supervisor restarts a crashed worker with the same queue and stops it gracefully", {
+  skip: process.platform === "win32" ? "Windows signals cannot exercise the supervisor's POSIX shutdown path" : false,
+  timeout: 20_000,
+}, async () => {
+  const fixture = makeFixture();
+  const firstTask = addTask(fixture.databasePath, "Before worker restart");
+  const child = spawn(process.execPath, [supervisorPath], {
+    cwd: fixture.directory,
+    env: fixture.env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const trace = observe(child);
+  try {
+    const firstWorker = await trace.waitFor(({ event }) => event === "supervisor_worker_started");
+    await trace.waitFor(({ event, task_id }) => event === "task_finished" && task_id === firstTask);
+    process.kill(firstWorker.worker_pid, "SIGKILL");
+    const exited = await trace.waitFor(({ event }) => event === "supervisor_worker_exited");
+    assert.equal(exited.signal, "SIGKILL");
+    const restart = await trace.waitFor(({ event }) => event === "supervisor_restart_scheduled");
+    assert.equal(restart.delay_ms, 1_000);
+
+    const secondTask = addTask(fixture.databasePath, "After worker restart");
+    const secondWorker = await trace.waitFor(({ event, worker_pid }) =>
+      event === "supervisor_worker_started" && worker_pid !== firstWorker.worker_pid
+    );
+    await trace.waitFor(({ event, task_id }) => event === "task_finished" && task_id === secondTask);
+
+    assert.equal(child.kill("SIGTERM"), true);
+    assert.deepEqual(await trace.exited, { code: 0, signal: null });
+    assert.deepEqual(trace.events.filter(({ event }) => event === "supervisor_worker_exited").map(({ worker_pid, code }) =>
+      [worker_pid, code]
+    ), [[firstWorker.worker_pid, null], [secondWorker.worker_pid, 0]]);
+    assert.equal(trace.events.at(-1).event, "supervisor_stopped");
+    const queue = createLocalFactoryQueue({ databasePath: fixture.databasePath });
+    try {
+      assert.deepEqual(queue.list().map(({ status }) => status), ["succeeded", "succeeded"]);
+    } finally {
+      queue.close();
+    }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await trace.exited;
+    rmSync(fixture.directory, { recursive: true, force: true });
+  }
+});

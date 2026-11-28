@@ -647,7 +647,6 @@ test("GitHub Issue intake is idempotent and rejects a changed source revision", 
   });
 });
 
-
 test("publication retry lane reserves capacity under sustained arrivals and SQLite reopen", () => {
   const directory = mkdtempSync(join(tmpdir(), "gcan-publication-sustained-fairness-"));
   const databasePath = join(directory, "factory.sqlite");
@@ -762,4 +761,83 @@ test("single-slot publication polling alternates retries and fresh arrivals acro
     try { queue.close(); } catch {}
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+function spoolTask(key = "factory_task-42") {
+  const sourceEnvelope = {
+    schema_version: 1,
+    kind: "local-spool-source",
+    key,
+    manifest_sha256: "a".repeat(64),
+  };
+  return {
+    id: "local-spool-" + key,
+    title: "Factory spool task",
+    sourceEnvelope,
+    payload: { source_envelope: sourceEnvelope },
+  };
+}
+
+test("local spool replay across SQLite connections preserves the original task and event", () => {
+  withQueue((queue, directory) => {
+    const input = spoolTask();
+    const first = queue.addFromSpool(input);
+    assert.equal(first.created, true);
+    assert.equal(first.task.status, "queued");
+
+    const reopened = createLocalFactoryQueue({ databasePath: join(directory, "factory.sqlite") });
+    try {
+      const { manifest_sha256, key, kind, schema_version } = input.sourceEnvelope;
+      const sourceEnvelope = { manifest_sha256, key, kind, schema_version };
+      const replay = reopened.addFromSpool({
+        ...input,
+        title: "A replay cannot rewrite the title",
+        sourceEnvelope,
+      });
+      assert.deepEqual(replay, { created: false, task: first.task });
+      assert.deepEqual(reopened.events(input.id).map(({ event_type, detail }) => ({ event_type, detail })), [
+        { event_type: "task_queued_from_local_spool", detail: { key, manifest_sha256 } },
+      ]);
+    } finally {
+      reopened.close();
+    }
+  });
+});
+
+test("local spool rejects changed digests and identity conflicts without modifying stored state", () => {
+  withQueue((queue) => {
+    const input = spoolTask();
+    const first = queue.addFromSpool(input);
+    const changedSource = { ...input.sourceEnvelope, manifest_sha256: "b".repeat(64) };
+    assert.throws(() => queue.addFromSpool({
+      ...input,
+      sourceEnvelope: changedSource,
+      payload: { source_envelope: changedSource },
+    }), /conflicts with an existing task/);
+    assert.deepEqual(queue.get(input.id), first.task);
+    assert.equal(queue.events(input.id).length, 1);
+
+    const occupied = spoolTask("already-used");
+    const manualTask = queue.add({ id: occupied.id, title: "Manual task", payload: {} });
+    assert.throws(() => queue.addFromSpool(occupied), /conflicts with an existing task/);
+    assert.deepEqual(queue.get(occupied.id), manualTask);
+    assert.deepEqual(queue.events(occupied.id).map((entry) => entry.event_type), ["task_queued"]);
+  });
+});
+
+test("local spool requires a valid source envelope bound to the exact task ID and payload", () => {
+  withQueue((queue) => {
+    const input = spoolTask();
+    assert.throws(() => queue.addFromSpool(spoolTask("Invalid")), /source envelope is malformed/);
+    assert.throws(() => queue.addFromSpool({ ...input, id: input.id + " " }), /source envelope is malformed/);
+    assert.throws(() => queue.addFromSpool({ ...input, payload: {} }), /source envelope is malformed/);
+    const invalidDigest = { ...input.sourceEnvelope, manifest_sha256: "A".repeat(64) };
+    assert.throws(() => queue.addFromSpool({
+      ...input,
+      sourceEnvelope: invalidDigest,
+      payload: { source_envelope: invalidDigest },
+    }), /source envelope is malformed/);
+    assert.deepEqual(queue.list(), []);
+    assert.deepEqual(queue.events(input.id), []);
+  });
 });
