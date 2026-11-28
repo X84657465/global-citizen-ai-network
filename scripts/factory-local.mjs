@@ -12,6 +12,7 @@ import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publ
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { intakeNextGitHubIssue } from "../lib/agent-factory-local-issue-intake.mjs";
 import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { summarizePublicationOutcomes, classifyUnclaimedRun } from "../lib/agent-factory-local-run-summary.mjs";
 
 const args = process.argv.slice(2);
 const databasePath = resolve(process.env.GCAN_FACTORY_DB ?? ".factory/factory-local.sqlite");
@@ -549,24 +550,13 @@ try {
     const attemptedTaskIds = new Set();
     for (let index = 0; index < maxTasks; index += 1) {
       const result = await runNextTask(queue, { excludeTaskIds: [...attemptedTaskIds], coordinatorClient: coordinator });
-      const publicationOutcomes = Array.isArray(result.recovered_publications)
-        ? result.recovered_publications
-        : [];
-      summary.publication_retry_attempts += publicationOutcomes.length;
-      summary.recovered_publications += publicationOutcomes.filter((outcome) =>
-        outcome?.state === "draft_pr_created"
-      ).length;
-      summary.publication_retry_pending += publicationOutcomes.filter((outcome) =>
-        outcome?.state === "pending"
-      ).length;
-      summary.publication_retry_failed += publicationOutcomes.filter((outcome) =>
-        outcome?.state === "failed"
-      ).length;
+      const publicationSummary = summarizePublicationOutcomes(result.recovered_publications);
+      summary.publication_retry_attempts += publicationSummary.attempts;
+      summary.recovered_publications += publicationSummary.recovered;
+      summary.publication_retry_pending += publicationSummary.pending;
+      summary.publication_retry_failed += publicationSummary.failed;
       if (!result.claimed) {
-        summary.stop_reason = result.coordinator_lease
-          ? "coordinator_lease_unavailable"
-          : "no_eligible_task";
-        if (result.coordinator_lease) summary.coordinator_lease_reason = result.coordinator_lease;
+        Object.assign(summary, classifyUnclaimedRun(result));
         break;
       }
       summary.processed += 1;
