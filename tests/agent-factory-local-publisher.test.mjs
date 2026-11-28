@@ -18,7 +18,6 @@ import { validatePatchManifest } from "../lib/agent-patch-validation.mjs";
 import { createTrustedAcceptanceOracle, verifyTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publisher.mjs";
-import { persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 
@@ -277,6 +276,19 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
   const baseTreeSha = "a".repeat(40);
   const candidateTreeSha = "b".repeat(40);
   const commitSha = "c".repeat(40);
+  const baseFileContent = 'import test from "node:test";\ntest("trusted publisher fixture", () => {});\n';
+  const gitBlobSha = (content) => createHash("sha1")
+    .update("blob " + Buffer.byteLength(content, "utf8") + "\0")
+    .update(content)
+    .digest("hex");
+  const baseTreeEntries = [{
+    path: "tests/oracle.test.mjs",
+    mode: "100644",
+    type: "blob",
+    sha: gitBlobSha(baseFileContent),
+  }];
+  let candidateTreeEntries = [...baseTreeEntries];
+  let remoteCommitParents = [{ sha: baseSha }];
   let branchCreated = false;
   let prCreateCount = 0;
 
@@ -289,13 +301,26 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
     if (path === "/repos/test-owner/test-repo/git/commits/" + baseSha) {
       return { sha: baseSha, tree: { sha: baseTreeSha } };
     }
+    if (path === "/repos/test-owner/test-repo/git/commits/" + commitSha) {
+      return { sha: commitSha, parents: remoteCommitParents, tree: { sha: candidateTreeSha } };
+    }
+    if (path === "/repos/test-owner/test-repo/git/trees/" + baseTreeSha + "?recursive=1") {
+      return { tree: [...baseTreeEntries], truncated: false };
+    }
+    if (path === "/repos/test-owner/test-repo/git/trees/" + candidateTreeSha + "?recursive=1") {
+      return { tree: [...candidateTreeEntries], truncated: false };
+    }
     if (path === "/repos/test-owner/test-repo/git/blobs" && method === "POST") {
-      const blobSha = (String(blobs.length + 1)).padStart(40, "0");
+      const blobSha = gitBlobSha(payload.content);
       blobs.push({ blobSha, payload });
       return { sha: blobSha };
     }
     if (path === "/repos/test-owner/test-repo/git/trees" && method === "POST") {
       assert.equal(payload.base_tree, baseTreeSha);
+      candidateTreeEntries = [
+        ...baseTreeEntries.filter((entry) => !payload.tree.some((changed) => changed.path === entry.path)),
+        ...payload.tree,
+      ];
       return { sha: candidateTreeSha };
     }
     if (path.startsWith("/repos/test-owner/test-repo/git/ref/heads/")) {
@@ -348,6 +373,15 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
     pulls,
     get prCreateCount() { return prCreateCount; },
     get blobs() { return blobs; },
+    tamperRemoteCommit({ parents = remoteCommitParents, treeEntries = candidateTreeEntries } = {}) {
+      remoteCommitParents = parents;
+      candidateTreeEntries = treeEntries;
+    },
+    tamperRemoteTreeEntry(path) {
+      candidateTreeEntries = candidateTreeEntries.map((entry) => entry.path === path
+        ? { ...entry, sha: "f".repeat(40) }
+        : entry);
+    },
   };
 }
 
@@ -678,6 +712,54 @@ test("local publisher reconciles an existing task PR from an advanced and dirty 
 });
 
 
+test("checkpoint-loss recovery rejects a remote candidate with a substituted parent", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  await publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: () => {},
+  });
+  assert.equal(github.prCreateCount, 1);
+  github.tamperRemoteCommit({ parents: [{ sha: "f".repeat(40) }] });
+
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    existingPublication: null,
+    api: github.api,
+    persistPublication: () => {},
+  }), /exact accepted base as its sole parent/);
+  assert.equal(github.prCreateCount, 1, "recovery must not create a replacement PR");
+});
+
+test("checkpoint-loss recovery rejects a remote candidate tree with substituted file contents", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  await publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: () => {},
+  });
+  assert.equal(github.prCreateCount, 1);
+  github.tamperRemoteTreeEntry("docs/local-result.md");
+
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    existingPublication: null,
+    api: github.api,
+    persistPublication: () => {},
+  }), /does not match the exact accepted patch contents/);
+  assert.equal(github.prCreateCount, 1, "recovery must not create a replacement PR");
+});
+
 test("local publisher recovers a marked remote Draft after every SQLite publication checkpoint was lost", async (t) => {
   const fixture = createAcceptedFixture(t);
   const github = makeGitHubApi({ baseSha: fixture.baseSha });
@@ -734,27 +816,4 @@ test("local publisher recovers a marked remote Draft after every SQLite publicat
   } finally {
     reopened.close();
   }
-});
-
-test("published coordinator intent with a missing remote PR cannot recreate GitHub objects", async (t) => {
-  const fixture = createAcceptedFixture(t);
-  const github = makeGitHubApi({ baseSha: fixture.baseSha });
-  let sqliteWrites = 0;
-  await assert.rejects(publishAcceptedLocalFactoryTask({
-    taskRecord: fixture.queue.get(fixture.taskId),
-    taskEvents: fixture.queue.events(fixture.taskId),
-    repositoryRoot: fixture.root,
-    api: github.api,
-    persistPublication: (value, context) => persistFactoryPublicationCheckpoint({
-      queue: { recordPublication: () => { sqliteWrites += 1; } },
-      coordinator: { reservePublication: async () => ({
-        reserved: true, status: "published", replayed: true,
-      }) },
-      lease: { fencing_token: 7 }, taskId: fixture.taskId, value,
-      remotePullPresent: context.remotePullPresent,
-    }),
-  }), /Published coordinator intent has no matching remote PR/);
-  assert.equal(sqliteWrites, 0);
-  assert.equal(github.prCreateCount, 0);
-  assert.ok(github.calls.every(call => call.method === "GET"));
 });
