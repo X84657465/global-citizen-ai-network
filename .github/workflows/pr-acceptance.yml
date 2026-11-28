@@ -139,22 +139,20 @@ jobs:
               const hasUniqueRequiredJobs = REQUIRED_CI_JOBS.every(name =>
                 candidateJobs.filter(job => job.name === name).length === 1
               );
-              const qualityJobName = 'Windows Runner quality gates — tests, types, lint, audit and production build';
-              const qualityJobs = candidateJobs.filter(job => job.name === qualityJobName);
-              const qualityActuallyRan = qualityJobs.length === 1 &&
-                !(qualityJobs[0].status === 'completed' && qualityJobs[0].conclusion === 'skipped');
-              // A live exact-HEAD CI run may expose only its resolver (or no
-              // downstream jobs yet). Select it so policy reports PENDING/HOLD.
-              // Completed metadata-only/all-skipped runs remain ineligible.
+              // Keep live attempts visible even before downstream jobs materialize.
+              // For completed attempts, require the unique required-job set, but
+              // never filter on job conclusions: a skipped/failed quality gate is
+              // evidence the policy must reject, not a reason to fall back to an
+              // older run for the same SHA.
               const isLiveAttempt = candidateRun.status !== 'completed';
-              if (isLiveAttempt || (hasUniqueRequiredJobs && qualityActuallyRan)) {
+              if (isLiveAttempt || hasUniqueRequiredJobs) {
                 selectedRun = candidateRun;
                 selectedJobs = candidateJobs;
                 break;
               }
               core.notice('Ignoring completed non-authoritative CI run ' + candidateRun.id +
                 ' at exact SHA ' + headSha +
-                ': required jobs are absent/duplicated or the quality-gate job was skipped.');
+                ': one or more required job identities are absent or duplicated.');
             }
             let ci = { workflowId: workflow.id, workflowPath: workflow.path, event: 'pull_request',
               runId: selectedRun ? selectedRun.id : null,
