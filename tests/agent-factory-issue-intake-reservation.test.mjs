@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { stageReservedIssueTask } from "../lib/agent-factory-issue-intake-reservation.mjs";
 
 function fixture() {
-  const payload = { kind: "local-agent-task", task_id: "github-issue-42", task: { title: "fixture" },
+  const payload = { kind: "local-agent-task", task_id: "github-issue-42", task: { repository: "owner/repo", issue: { number: 42, title: "fixture" } },
     source_envelope: { kind: "github-issue-source", issue_number: 42, repository: "owner/repo", source_state_version: 7 },
     trusted_oracle_contract: { contract_sha256: "a".repeat(64) } };
   const lease = { acquired: true, scope_key: "repo/owner/repo/factory-worker" };
@@ -20,7 +20,9 @@ function fixture() {
 
 test("reserve before SQLite; replay recovers the original state version without reserving again", async () => {
   const f = fixture();
-  assert.deepEqual((await stageReservedIssueTask(f)).payload, f.payload);
+  const staged = await stageReservedIssueTask(f);
+  assert.deepEqual(staged.payload, f.payload);
+  assert.equal(staged.title, f.payload.task.issue.title);
   assert.deepEqual(f.calls, ["assert", "get", "reserve", "assert", "sqlite"]);
   f.calls.length = 0;
   const later = { ...f.payload, source_envelope: { ...f.payload.source_envelope, source_state_version: 8 } };
@@ -61,4 +63,17 @@ test("malformed lookup and mismatched scope cannot write or reserve", async () =
   await assert.rejects(stageReservedIssueTask({ ...f, lease: { ...f.lease, scope_key: "other" } }), /shared coordinator lease/);
   assert.equal(f.calls.includes("sqlite"), false);
   assert.equal(f.calls.includes("reserve"), false);
+});
+
+test("detached or missing validated Issue identity is rejected before reservation", async () => {
+  for (const task of [
+    { title: "legacy flat title" },
+    { repository: "other/repo", issue: { number: 42, title: "fixture" } },
+    { repository: "owner/repo", issue: { number: 43, title: "fixture" } },
+    { repository: "owner/repo", issue: { number: 42, title: " " } },
+  ]) {
+    const f = fixture();
+    await assert.rejects(stageReservedIssueTask({ ...f, payload: { ...f.payload, task } }), /valid task/);
+    assert.deepEqual(f.calls, []);
+  }
 });
