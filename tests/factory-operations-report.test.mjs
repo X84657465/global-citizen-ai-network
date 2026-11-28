@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildFactoryOperationsReport } from "../scripts/report-factory-operations.mjs";
+import policy from "../scripts/pr-acceptance-policy.cjs";
+
+const repository = "test-owner/test-repo";
+const now = Date.parse("2026-11-28T01:00:00Z");
+const main = "a".repeat(40);
+const head = "b".repeat(40);
+const created = "2026-11-28T00:00:00Z";
+
+function fixture({ rateLimit = false } = {}) {
+  const called = [];
+  const api = { async request(suffix) {
+    const url = new URL("https://api.github.com" + suffix);
+    const path = url.pathname.replace("/repos/" + repository, "");
+    const query = url.searchParams;
+    called.push({ path, query });
+    if (path === "/branches/main") return { commit: { sha: main } };
+    if (path === "/actions/workflows/ci.yml/runs") {
+      const isMain = query.get("head_sha") === main;
+      assert.equal(query.get("event"), isMain ? "push" : "pull_request");
+      const run = { id: isMain ? 101 : 102, run_attempt: 2, head_sha: isMain ? main : head,
+        head_branch: isMain ? "main" : "factory/work", event: query.get("event"),
+        path: ".github/workflows/ci.yml", status: "completed", conclusion: "success", created_at: created };
+      return { workflow_runs: [{ ...run, id: 999, head_sha: "c".repeat(40) }, run] };
+    }
+    if (path === "/actions/runs/101/attempts/2/jobs") return { jobs: [] };
+    if (path === "/actions/runs/102/attempts/2/jobs") {
+      return { jobs: policy.REQUIRED_CI_JOBS.slice(0, 3).map((name, index) => ({
+        name, status: "completed", conclusion: index === 0 ? "skipped" : "success",
+        steps: index === 1 ? [] : [{ name: "test" }], run_id: 102, run_attempt: index === 2 ? 1 : 2,
+        head_sha: head,
+      })) };
+    }
+    if (path === "/pulls" && query.get("state") === "open") {
+      if (rateLimit) throw Object.assign(new Error("API rate limit"), { rateLimited: true, retryAfter: "120" });
+      return [{ number: 7 }];
+    }
+    if (path === "/pulls/7") return { number: 7, state: "open", draft: true, mergeable: null,
+      head: { sha: head, ref: "factory/work" }, base: { ref: "main" }, user: { login: "owner" }, updated_at: created };
+    if (path === "/pulls/7/reviews") return [
+      { state: "APPROVED", user: { login: "OWNER", type: "User" }, commit_id: head, submitted_at: created },
+      { state: "APPROVED", user: { login: "reviewer", type: "User" }, commit_id: main, submitted_at: created },
+      { state: "APPROVED", user: { login: "bot", type: "Bot" }, commit_id: head, submitted_at: created },
+    ];
+    if (path === "/actions/workflows/agent-task-preflight.yml/runs") return { workflow_runs: [] };
+    if (path === "/commits/" + head + "/check-runs") {
+      return { check_runs: [{ name: "Acceptance Gate", conclusion: "failure" }] };
+    }
+    if (path === "/commits/" + head + "/status") return { statuses: [{ context: "Preview", state: "pending" }] };
+    if (path === "/pulls" && query.get("state") === "closed") return [
+      { number: 6, updated_at: created, merged_at: created, merge_commit_sha: main, base: { ref: "main" } },
+      { number: 5, updated_at: created, merged_at: null },
+    ];
+    throw new Error("Unexpected request " + suffix);
+  } };
+  return { api, called };
+}
+
+test("daily report marks zero, skipped, stale attempt and missing required Jobs without counting self-review", async () => {
+  const { api, called } = fixture();
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true);
+  assert.match(report, /0_JOB \(SUCCESS\).*0 Job/);
+  assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*MISSING/);
+  assert.match(report, /DRAFT · UNKNOWN/);
+  assert.match(report, /獨立 GitHub 核准 MISSING/);
+  assert.match(report, /Preflight `NO_RUN`/);
+  assert.match(report, /Acceptance Gate `FAILURE`/);
+  assert.match(report, /Preview `PENDING`/);
+  assert.match(report, /2026-11-28 09:00:00 台北/);
+  assert.match(report, /過去 24 小時交付[\s\S]*\/pull\/6/);
+  assert.doesNotMatch(report, /\/pull\/5/);
+  assert.ok(called.every(({ path }) => !path.includes("999")));
+});
+
+test("daily report preserves gathered evidence and stops subsequent API reads on rate limit", async () => {
+  const { api, called } = fixture({ rateLimit: true });
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, false);
+  assert.match(report, /## main/);
+  assert.match(report, /RATE_LIMIT/);
+  assert.match(report, /Retry-After `120`/);
+  assert.equal(called.at(-1).query.get("state"), "open");
+});

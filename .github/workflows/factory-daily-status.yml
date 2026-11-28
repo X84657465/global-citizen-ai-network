@@ -1,0 +1,42 @@
+name: Factory Daily Status
+
+on:
+  schedule:
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  pull-requests: read
+  statuses: read
+
+concurrency:
+  group: factory-daily-status
+  cancel-in-progress: true
+
+jobs:
+  report:
+    name: Collect current Factory operations evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Write daily evidence and blockers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/report-factory-operations.mjs > factory-daily-status.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: factory-daily-status
+          path: factory-daily-status.md
+          if-no-files-found: error
+          retention-days: 14
