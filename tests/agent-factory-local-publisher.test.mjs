@@ -245,7 +245,13 @@ function createAcceptedFixture(t, { sourceEnvelope = null, taskId: suppliedTaskI
   const queued = sourceEnvelope?.kind === "local-spool-source"
     ? queue.addFromSpool({ ...input, sourceEnvelope }).task
     : queue.add(input);
-  const claim = queue.claim("publisher-test-worker");
+  const issueOrigin = sourceEnvelope?.kind === "github-issue-source";
+  if (issueOrigin) {
+    // Issue-origin tasks must never run on an unfenced local claim.
+    assert.equal(queue.claim("publisher-test-worker"), null);
+  }
+  const claim = queue.claim("publisher-test-worker", issueOrigin ? { coordinatorFencingToken: 1 } : {});
+  assert.ok(claim, "publisher fixture must acquire the appropriate lease");
   assert.equal(claim.id, queued.id);
   assert.equal(queue.complete(taskId, "publisher-test-worker", claim.lease_token, result).status, "succeeded");
 
