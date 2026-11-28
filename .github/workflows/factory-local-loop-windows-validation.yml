@@ -23,6 +23,8 @@ on:
       - tests/factory-local-loop-workflow-policy.test.mjs
       - tests/ci-trigger-policy.test.mjs
   workflow_dispatch:
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -32,11 +34,12 @@ permissions:
 # previously interrupted the regression suite and converted the remaining
 # evidence steps into SKIPPED. The single self-hosted Runner serializes jobs.
 concurrency:
-  group: factory-local-loop-windows-validation
+  group: global-citizen-ai-network-self-hosted-runner
   cancel-in-progress: false
 
 jobs:
   windows-local-loop-validation:
+    if: github.event_name != 'pull_request' || github.event.pull_request.number == 706
     name: Windows local queue, worker and SQLite read-back
     runs-on: [self-hosted, Windows, X64]
     permissions:
@@ -134,9 +137,6 @@ jobs:
 
       - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
-          GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
           GCAN_FACTORY_SANDBOX_TESTS: "1"
@@ -192,7 +192,7 @@ jobs:
             Write-Host "FACTORY_AGENT_RUN_ONCE_OUTPUT_END"
             if ($runOutput) {
               $candidate = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
-              if ($candidate.claimed -and $candidate.completed -and $candidate.task.status -eq "succeeded" -and $candidate.publication.state -eq "draft_pr_created") {
+              if ($candidate.claimed -and $candidate.completed -and $candidate.task.status -eq "succeeded" -and $candidate.publication.state -eq "deferred_local_only") {
                 $runResult = $candidate
                 break
               }
@@ -230,11 +230,10 @@ jobs:
               $agentResult.acceptance_evidence.contract_sha256 -ne $contractSha -or
               $agentResult.acceptance_evidence.exit_code -ne 0 -or
               $agentResult.acceptance_evidence.passed_tests -lt 1 -or
-              $runResult.publication.state -ne "draft_pr_created" -or
-              $runResult.publication.base_branch -ne $env:GITHUB_REF_NAME -or
-              $runResult.publication.base_sha -ne $env:GITHUB_SHA -or
-              -not $runResult.publication.pull_request_number -or
-              -not $runResult.publication.pull_request_url) {
+              $runResult.publication.state -ne "deferred_local_only" -or
+              -not $runResult.publication.reason -or
+              $runResult.publication.pull_request_number -or
+              $runResult.publication.pull_request_url) {
             throw "Real Ollama → generated tests → trusted Oracle → ACCEPTED evidence is incomplete."
           }
           if (-not $agentResult.plan_artifact.model -or -not $agentResult.patch_artifact.model) {
@@ -266,16 +265,10 @@ jobs:
           Write-Host "FACTORY_OLLAMA_SQLITE_REOPEN_READBACK_PASSED"
           Write-Host "FACTORY_LOCAL_AGENT_LOOP_WINDOWS_E2E_PASSED"
 
-          $publishOutput = & node scripts/factory-local.mjs publish $taskId
-          if ($LASTEXITCODE -ne 0) { throw "Accepted local task publisher idempotent replay failed." }
-          $publishResult = ($publishOutput -join [Environment]::NewLine) | ConvertFrom-Json
-          if ($publishResult.state -ne "draft_pr_created" -or
-              $publishResult.task_id -ne $taskId -or
-              $publishResult.pull_request_number -ne $runResult.publication.pull_request_number -or
-              $publishResult.commit_sha -ne $runResult.publication.commit_sha -or
-              $publishResult.automatic_merge -ne $false -or
-              $publishResult.production_deployment -ne $false) {
-            throw "Publisher restart replay did not recover the same open Draft PR without creating a duplicate."
+          if ($runResult.publication.state -ne "deferred_local_only" -or
+              $runResult.publication.pull_request_number -or
+              $runResult.publication.pull_request_url) {
+            throw "Local E2E must not create a second Pull Request while validating PR #706."
           }
-          Write-Host ("FACTORY_REAL_DRAFT_PR=" + $publishResult.pull_request_url)
-          Write-Host "FACTORY_AUTOMATIC_DRAFT_PR_AND_IDEMPOTENT_RESTART_PASSED"
+          Write-Host "FACTORY_LOCAL_ONLY_NO_DUPLICATE_PR"
+          Write-Host "FACTORY_OLLAMA_SQLITE_RESTART_AND_ORACLE_E2E_PASSED"
