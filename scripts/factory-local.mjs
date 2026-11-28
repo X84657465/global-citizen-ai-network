@@ -360,11 +360,16 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
           error: fencingError instanceof Error ? fencingError.message : "Factory fencing check failed.",
         };
       }
+      // Keep the strict SQLite contract even when a subprocess emits a long diagnostic.
+      const rawFailure = (error instanceof Error ? error.message : "Unknown worker error").trim();
+      const failureSummary = rawFailure.length > 1200
+        ? rawFailure.slice(0, 1186) + "… [truncated]"
+        : rawFailure || "Unknown worker error";
       const failed = queue.fail(
         task.id,
         workerId,
         task.lease_token,
-        error instanceof Error ? error.message : "Unknown worker error",
+        failureSummary,
         { scope },
       );
       activeTask = null;
