@@ -2,13 +2,26 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { stageReservedIssueTask } from "../lib/agent-factory-issue-intake-reservation.mjs";
+import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
+
+const digest = (s) => createHash("sha256").update(s).digest("hex");
+function contracts(taskId, baseSha = "c".repeat(40)) {
+  const files = [{ path: "tests/oracle.test.mjs", git_blob_sha: "d".repeat(40), sha256: "e".repeat(64) }];
+  const contract = { schema_version: 2, kind: "trusted-acceptance-oracle", task_id: taskId, base_sha: baseSha,
+    files, worker_allowed_paths: ["docs/result.md"],
+    oracle_sha256: digest(files.map(file => file.path + "\\0" + file.git_blob_sha + "\\0" + file.sha256).join("\\n")) };
+  contract.contract_sha256 = digest(JSON.stringify(contract));
+  return { trusted_oracle_contract: contract, publication_target: createLocalFactoryPublicationTarget({
+    taskId, repository: "owner/repo", baseBranch: "main", baseSha, contractSha256: contract.contract_sha256,
+  }) };
+}
 
 function fixture() {
-  const payload = { schema_version: 1, kind: "local-agent-task", task_id: "github-issue-42", task: { repository: "owner/repo", issue: { number: 42, title: "fixture" } },
+  const payload = { schema_version: 1, kind: "local-agent-task", task_id: "github-issue-42", task: { repository: "owner/repo", issue: { number: 42, title: "fixture" }, allowed_paths: ["docs/result.md"] },
     source_envelope: { schema_version: 1, kind: "github-issue-source", issue_number: 42, repository: "owner/repo", source_state_version: 7,
       canonical_url: "https://github.com/owner/repo/issues/42", updated_at: "2026-11-28T00:00:00Z",
       stable_dedupe_key: createHash("sha256").update("owner/repo#42").digest("hex"), issue_body_sha256: "b".repeat(64) },
-    trusted_oracle_contract: { contract_sha256: "a".repeat(64) } };
+    ...contracts("github-issue-42") };
   const lease = { acquired: true, scope_key: "repo/owner/repo/factory-worker" };
   const calls = [];
   let durable = null;
@@ -47,7 +60,7 @@ test("changed Oracle cannot replace a previously reserved contract", async () =>
   const f = fixture();
   await stageReservedIssueTask(f);
   f.calls.length = 0;
-  await assert.rejects(stageReservedIssueTask({ ...f, payload: { ...f.payload, trusted_oracle_contract: { contract_sha256: "b".repeat(64) } } }), /conflicts/);
+  await assert.rejects(stageReservedIssueTask({ ...f, payload: { ...f.payload, ...contracts("github-issue-42", "b".repeat(40)) } }), /conflicts/);
   assert.equal(f.calls.includes("sqlite"), false);
 });
 
@@ -116,5 +129,26 @@ test("valid full Issue timestamps remain accepted before reservation", async () 
     const payload = { ...f.payload, source_envelope: { ...f.payload.source_envelope, updated_at } };
     assert.deepEqual((await stageReservedIssueTask({ ...f, payload })).payload, payload);
     assert.deepEqual(f.calls, ["assert", "get", "reserve", "assert", "sqlite"]);
+  }
+});
+
+test("invalid immutable Oracle or publication identity never reaches the coordinator", async () => {
+  for (const mutate of [
+    p => { p.trusted_oracle_contract = {}; },
+    p => { p.publication_target = {}; },
+    p => { p.trusted_oracle_contract.files[0].sha256 = "a".repeat(64); },
+    p => { p.publication_target.target_sha256 = "a".repeat(64); },
+    p => { p.task.allowed_paths = ["docs/other.md"]; },
+    p => { p.publication_target = createLocalFactoryPublicationTarget({
+      taskId: p.task_id, repository: "other/repo", baseBranch: "main",
+      baseSha: p.trusted_oracle_contract.base_sha, contractSha256: p.trusted_oracle_contract.contract_sha256,
+    }); },
+  ]) {
+    const f = fixture();
+    const invalid = structuredClone(f.payload);
+    mutate(invalid);
+    await assert.rejects(stageReservedIssueTask({ ...f, payload: invalid }));
+    assert.deepEqual(f.calls, []);
+    assert.deepEqual((await stageReservedIssueTask(f)).payload, f.payload);
   }
 });
