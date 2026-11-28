@@ -12,11 +12,65 @@ function valid(overrides = {}) {
       runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
       jobs: REQUIRED_CI_JOBS.map(name => ({ name, runId, runAttempt, status: "completed", conclusion: "success" })) },
     preflight: { applicable: false, status: "not_applicable" },
+    factory: { applicable: false, status: "not_applicable" },
     hasCurrentHeadApproval: true, mergeable: true, draft: false, ...overrides,
   };
 }
 test("accepts four successful required jobs from one exact CI run and attempt", () => {
   assert.equal(evaluateAcceptance(valid()).accepted, true);
+});
+
+function validFactory(overrides = {}) {
+  const runId = 54321, runAttempt = 4;
+  return {
+    applicable: true, workflowId: 765,
+    workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
+    event: "pull_request", runId, runAttempt, headSha: sha,
+    status: "completed", conclusion: "success",
+    jobs: [{ name: "Windows local queue, worker and SQLite read-back",
+      runId, runAttempt, status: "completed", conclusion: "success" }],
+    ...overrides,
+  };
+}
+test("accepts Factory Windows E2E only from the exact successful workflow run and attempt", () => {
+  assert.equal(evaluateAcceptance(valid({ factory: validFactory() })).accepted, true);
+});
+test("rejects queued, failed and skipped Factory Windows E2E evidence", () => {
+  const cases = [
+    validFactory({ status: "queued", conclusion: null,
+      jobs: [{ name: "Windows local queue, worker and SQLite read-back", runId: 54321,
+        runAttempt: 4, status: "queued", conclusion: null }] }),
+    validFactory({ status: "completed", conclusion: "failure",
+      jobs: [{ name: "Windows local queue, worker and SQLite read-back", runId: 54321,
+        runAttempt: 4, status: "completed", conclusion: "failure" }] }),
+    validFactory({ jobs: [{ name: "Windows local queue, worker and SQLite read-back", runId: 54321,
+      runAttempt: 4, status: "completed", conclusion: "skipped" }] }),
+  ];
+  for (const factory of cases) {
+    const result = evaluateAcceptance(valid({ factory }));
+    assert.ok(result.failures.some(x => ["FACTORY_NOT_SUCCESS", "FACTORY_JOB_NOT_SUCCESS", "FACTORY_JOB_SKIPPED"].includes(x.code)));
+  }
+});
+test("rejects missing, duplicate, wrong-SHA, wrong-run and wrong-attempt Factory evidence", () => {
+  const missing = evaluateAcceptance(valid({ factory: { applicable: true, status: "missing" } }));
+  assert.ok(missing.failures.some(x => x.code === "FACTORY_RUN_IDENTITY_INVALID"));
+  assert.ok(missing.failures.some(x => x.code === "FACTORY_JOB_MISSING"));
+  const wrongSha = evaluateAcceptance(valid({ factory: validFactory({ headSha: "b".repeat(40) }) }));
+  assert.ok(wrongSha.failures.some(x => x.code === "FACTORY_RUN_IDENTITY_INVALID"));
+  const wrongRun = validFactory(); wrongRun.jobs[0].runId += 1;
+  assert.ok(evaluateAcceptance(valid({ factory: wrongRun })).failures.some(x => x.code === "FACTORY_JOB_NOT_SUCCESS"));
+  const wrongAttempt = validFactory(); wrongAttempt.jobs[0].runAttempt += 1;
+  assert.ok(evaluateAcceptance(valid({ factory: wrongAttempt })).failures.some(x => x.code === "FACTORY_JOB_NOT_SUCCESS"));
+  const duplicate = validFactory(); duplicate.jobs.push({ ...duplicate.jobs[0] });
+  assert.ok(evaluateAcceptance(valid({ factory: duplicate })).failures.some(x => x.code === "FACTORY_JOB_DUPLICATE"));
+});
+test("PR acceptance subscribes to Factory Windows E2E completion and evaluates its exact run", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /Factory Local Loop Windows Validation/);
+  assert.match(source, /factory-local-loop-windows-validation\.yml/);
+  assert.match(source, /factory\.jobs = factoryJobsResponse\.data\.jobs\.map/);
+  assert.match(source, /factory,\s*hasCurrentHeadApproval/);
 });
 test("rejects a required job with SKIPPED", () => {
   const input=valid(); input.ci.jobs[1].conclusion="skipped";
