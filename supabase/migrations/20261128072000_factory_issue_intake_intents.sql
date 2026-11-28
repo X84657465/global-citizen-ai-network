@@ -25,8 +25,6 @@ declare
   v_source jsonb;
   v_repository text;
   v_updated_at timestamptz;
-  v_state_version text;
-  v_task_title text;
 begin
   if p_issue_number is null or p_issue_number not between 1 and 9007199254740991 then
     raise exception 'invalid_factory_issue_number' using errcode = '22023';
@@ -82,14 +80,7 @@ begin
      or length(btrim(p_payload -> 'task' -> 'issue' ->> 'title')) = 0
      or length(p_payload -> 'task' -> 'issue' ->> 'title') > 300
      or jsonb_typeof(v_source -> 'source_state_version') is distinct from 'number'
-     or coalesce(v_source ->> 'source_state_version', '') !~ '^(0|[1-9][0-9]{0,15})(scope_key,issue_number,payload,initial_fencing_token)
-    values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
-  return query select true, false, p_payload;
-end;
-$$;
-revoke all on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) from public, anon, authenticated;
-grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid,bigint,bigint,jsonb) to service_role;
-
+     or coalesce(v_source ->> 'source_state_version', '') !~ '^(0|[1-9][0-9]{0,15})$'
      or length(v_source ->> 'source_state_version') > 16
      or (length(v_source ->> 'source_state_version') = 16 and v_source ->> 'source_state_version' > '9007199254740991')
      or coalesce(v_source ->> 'updated_at', '') = '' then
@@ -100,7 +91,6 @@ grant execute on function public.factory_issue_intake_intent(text,text,uuid,uuid
   exception when others then
     raise exception 'invalid_factory_issue_intake_payload' using errcode = '22023';
   end;
-  v_state_version := v_source ->> 'source_state_version';
   insert into factory_control.issue_intake_intents(scope_key,issue_number,payload,initial_fencing_token)
     values(p_scope_key,p_issue_number,p_payload,p_fencing_token);
   return query select true, false, p_payload;
