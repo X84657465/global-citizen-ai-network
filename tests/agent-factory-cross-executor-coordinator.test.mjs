@@ -226,6 +226,22 @@ test("publication branch and PR checkpoints include exact commit identity in coo
     "https://github.com/X84657465/global-citizen-ai-network/pull/777");
 });
 
+test("failed publication checkpoint omits optional v2 RPC fields for the deployed nine-argument schema", async () => {
+  const { calls, env, fetchImpl } = fixture();
+  const coordinator = createGitHubActionsFactoryCoordinator({ env, fetchImpl });
+  const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE);
+  assert.equal(await coordinator.recordPublication(lease, "a".repeat(64), "failed", null, null), true);
+
+  const request = JSON.parse(calls.at(-1).options.body);
+  assert.equal(request.action, "record_publication");
+  assert.equal(request.args.p_status, "failed");
+  assert.equal(request.args.p_branch_name, null);
+  assert.equal(request.args.p_pull_request_number, null);
+  assert.equal(Object.hasOwn(request.args, "p_commit_sha"), false);
+  assert.equal(Object.hasOwn(request.args, "p_pull_request_url"), false);
+  assert.equal(Object.keys(request.args).length, 9);
+});
+
 test("publication checkpoint replay repairs a SQLite failure after the durable coordinator write", async () => {
   const order = [];
   let failFinalSQLiteWrite = true;
