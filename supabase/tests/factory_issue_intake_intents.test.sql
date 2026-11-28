@@ -42,6 +42,34 @@ begin
   v_denied := false;
   begin
     perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
+      jsonb_set(v_payload,'{source_envelope,updated_at}','"2026-11-28T24:00:00Z"'));
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'invalid Issue time boundary accepted'; end if;
+  v_denied := false;
+  begin
+    perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
+      jsonb_set(v_payload,'{source_envelope,updated_at}','"2026-11-28T00:00:60Z"'));
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'invalid Issue time boundary accepted'; end if;
+  v_denied := false;
+  begin
+    perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
+      jsonb_set(v_payload,'{source_envelope,updated_at}','"2026-11-28T00:00:00+14:01"'));
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'invalid Issue time boundary accepted'; end if;
+  v_denied := false;
+  begin
+    perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
+      jsonb_set(v_payload,'{source_envelope,updated_at}','"2026-11-28T00:00:00-16:00"'));
+  exception when sqlstate '22023' then v_denied := true;
+  end;
+  if not v_denied then raise exception 'invalid Issue time boundary accepted'; end if;
+  v_denied := false;
+  begin
+    perform * from public.factory_issue_intake_intent(v_scope,'first',v_a,v_first.lease_token,v_first.fencing_token,42,
       jsonb_set(v_payload,'{source_envelope,source_state_version}','-1'));
   exception when sqlstate '22023' then v_denied := true;
   end;

@@ -103,7 +103,7 @@ test("missing payload schema and oversized SQLite title cannot poison reservatio
 });
 
 test("noncanonical or impossible Issue timestamps cannot poison a durable reservation", async () => {
-  for (const updated_at of ["2026-11-28", "2026-11-28T00:00:00", "2026-11-28T00:00:00Zjunk", "2026-02-30T00:00:00Z", "2025-02-29T00:00:00Z", "0000-01-01T00:00:00Z", null]) {
+  for (const updated_at of ["2026-11-28", "2026-11-28T00:00:00", "2026-11-28T00:00:00Zjunk", "2026-02-30T00:00:00Z", "2025-02-29T00:00:00Z", "0000-01-01T00:00:00Z", "2026-11-28T24:00:00Z", "2026-11-28T00:00:60Z", "2026-11-28T00:00:00+14:01", "2026-11-28T00:00:00-16:00", null]) {
     const f = fixture();
     await assert.rejects(stageReservedIssueTask({ ...f, payload: { ...f.payload, source_envelope: { ...f.payload.source_envelope, updated_at } } }), /valid task/);
     assert.deepEqual(f.calls, []);
@@ -111,7 +111,7 @@ test("noncanonical or impossible Issue timestamps cannot poison a durable reserv
 });
 
 test("valid full Issue timestamps remain accepted before reservation", async () => {
-  for (const updated_at of ["2026-11-28T00:00:00Z", "2026-11-28T00:00:00.123Z", "2026-11-28T08:00:00+08:00", "2024-02-29T00:00:00Z"]) {
+  for (const updated_at of ["2026-11-28T00:00:00Z", "2026-11-28T00:00:00.123Z", "2026-11-28T08:00:00+08:00", "2024-02-29T00:00:00Z", "2026-11-28T12:00:00+14:00"]) {
     const f = fixture();
     const payload = { ...f.payload, source_envelope: { ...f.payload.source_envelope, updated_at } };
     assert.deepEqual((await stageReservedIssueTask({ ...f, payload })).payload, payload);

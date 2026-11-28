@@ -83,7 +83,8 @@ begin
      or coalesce(v_source ->> 'source_state_version', '') !~ '^(0|[1-9][0-9]{0,15})$'
      or length(v_source ->> 'source_state_version') > 16
      or (length(v_source ->> 'source_state_version') = 16 and v_source ->> 'source_state_version' > '9007199254740991')
-     or coalesce(v_source ->> 'updated_at', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$' then
+     or jsonb_typeof(v_source -> 'updated_at') is distinct from 'string'
+     or coalesce(v_source ->> 'updated_at', '') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]([.][0-9]+)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))$' then
     raise exception 'invalid_factory_issue_intake_payload' using errcode = '22023';
   end if;
   begin
