@@ -610,3 +610,58 @@ test("a remote Draft PR survives checkpoint loss, main advancement and SQLite re
     reopened.close();
   }
 });
+
+test("local publisher reconciles an existing task PR from an advanced and dirty checkout", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  const input = {
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: (record) => {
+      if (record.state === "draft_pr_created") throw new Error("injected crash before final SQLite checkpoint");
+      return fixture.queue.recordPublication(fixture.taskId, record);
+    },
+  };
+  await assert.rejects(publishAcceptedLocalFactoryTask(input), /injected crash/);
+  assert.equal(github.prCreateCount, 1);
+  assert.equal(fixture.queue.getPublication(fixture.taskId).state, "branch_created");
+  fixture.closeQueue();
+
+  const reopened = createLocalFactoryQueue({ databasePath: fixture.databasePath });
+  try {
+    mkdirSync(join(fixture.root, "docs"), { recursive: true });
+    writeFileSync(join(fixture.root, "docs", "advanced-main.md"), "local main advanced after remote publication\\n");
+    git(fixture.root, ["add", "docs/advanced-main.md"]);
+    git(fixture.root, ["commit", "-m", "advance local main after remote publication"]);
+    writeFileSync(join(fixture.root, "unrelated-local-change.txt"), "uncommitted local work\\n");
+
+    const writes = [];
+    const advancedApi = async (path, method = "GET", payload = undefined) => {
+      if (method !== "GET") {
+        writes.push(path);
+        throw new Error("recovery must not mutate GitHub");
+      }
+      if (path === "/repos/test-owner/test-repo/branches/main") {
+        return { commit: { sha: "e".repeat(40) } };
+      }
+      return github.api(path, method, payload);
+    };
+    const replay = await publishAcceptedLocalFactoryTask({
+      taskRecord: reopened.get(fixture.taskId),
+      taskEvents: reopened.events(fixture.taskId),
+      repositoryRoot: fixture.root,
+      existingPublication: reopened.getPublication(fixture.taskId),
+      api: advancedApi,
+      persistPublication: (record) => reopened.recordPublication(fixture.taskId, record),
+      assertPublicationLease: async () => true,
+    });
+    assert.equal(replay.pull_request_number, 777);
+    assert.equal(reopened.getPublication(fixture.taskId).state, "draft_pr_created");
+    assert.equal(github.prCreateCount, 1);
+    assert.deepEqual(writes, []);
+  } finally {
+    reopened.close();
+  }
+});
