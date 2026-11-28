@@ -22,7 +22,7 @@ if (task?.mode !== "preflight_only" || task?.ai_execution_enabled !== false) {
   fail("Only a validated, AI-disabled preflight task can be planned.");
 }
 
-const baseUrl = (process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\\/+$/, "");
+const baseUrl = (process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434").replace(/\/+$/, "");
 const timeoutMs = 180000;
 
 let tagsResponse;
