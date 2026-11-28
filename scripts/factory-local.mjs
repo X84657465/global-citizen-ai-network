@@ -13,7 +13,7 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { intakeNextGitHubIssue } from "../lib/agent-factory-local-issue-intake.mjs";
 import { createLocalFactorySpool } from "../lib/agent-factory-local-spool.mjs";
 import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox } from "../lib/agent-factory-cross-executor-coordinator.mjs";
-import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt } from "../lib/agent-factory-local-run-summary.mjs";
+import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
 
 const args = process.argv.slice(2);
 const databasePath = resolve(process.env.GCAN_FACTORY_DB ?? ".factory/factory-local.sqlite");
@@ -185,6 +185,8 @@ async function publishAcceptedTask(queue, taskRecord, { coordinatorClient = null
     existingPublication: queue.getPublication(taskRecord.id),
     repositoryRoot: process.cwd(),
     persistPublication,
+    assertPublicationLease: async () => Boolean(coordinatorClient && lease) &&
+      await coordinatorClient.assertLease(lease) === true,
   });
 }
 
@@ -571,13 +573,13 @@ try {
       recoveredPublications = [{ state: "blocked", reason: "authenticated_coordinator_unavailable" }];
     }
     print({ recovered_leases: recoveredLeases, recovered_publications: recoveredPublications });
+    if (hasIncompletePublicationRecovery(recoveredPublications)) process.exitCode = 1;
   } else if (command === "serve" && args.length === 1) {
     await serve(queue, coordinator);
   } else if (command === "run-once") {
     const result = await runNextTask(queue, { coordinatorClient: coordinator });
     print(result);
-    const publicationAttempt = classifyPublicationAttempt(result);
-    if (result.coordinator_sync_error || (result.claimed && !result.completed) || publicationAttempt) process.exitCode = 1;
+    if (runOnceNeedsRetry(result)) process.exitCode = 1;
   } else if (command === "run-until-idle") {
     const maxTasks = parseMaxTasks(args.slice(1));
     const summary = {
@@ -635,7 +637,8 @@ try {
     }
     print(summary);
     if (summary.coordinator_sync_error || summary.failed > 0 || summary.publication_pending > 0 || summary.publication_failed > 0 ||
-        summary.publication_retry_pending > 0 || summary.publication_retry_failed > 0) process.exitCode = 1;
+        summary.publication_retry_pending > 0 || summary.publication_retry_failed > 0 ||
+        summary.stop_reason === "coordinator_lease_unavailable") process.exitCode = 1;
   } else {
     usage();
     throw new Error("Unknown command.");

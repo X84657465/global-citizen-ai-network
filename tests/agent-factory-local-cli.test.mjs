@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
-import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt } from "../lib/agent-factory-local-run-summary.mjs";
+import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const cli = join(repositoryRoot, "scripts", "factory-local.mjs");
@@ -229,4 +229,20 @@ test("local spool submit rejects oversized stdin with a bounded read", async (t)
   assert.equal(inputError, null, inputError?.message);
   assert.equal(result.code, 1, stderr || stdout || result.signal);
   assert.match(stderr, /Manifest exceeds 32 KiB/);
+});
+
+test("run-once reports recovery and coordinator failures even without a newly claimed task", () => {
+  assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "pending" }] }), true);
+  assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "failed" }] }), true);
+  assert.equal(runOnceNeedsRetry({ claimed: false, coordinator_lease: "lease_held" }), true);
+  assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "draft_pr_created" }] }), false);
+  assert.equal(runOnceNeedsRetry({ claimed: false }), false);
+  assert.equal(runOnceNeedsRetry({ claimed: true, completed: true, publication: { state: "deferred_local_only" } }), false);
+});
+
+test("blocked or unknown recovery outcomes cannot masquerade as completed", () => {
+  const outcomes = [{ state: "blocked" }, { state: "unexpected" }, null, { state: "draft_pr_created" }];
+  assert.deepEqual(summarizePublicationOutcomes(outcomes), { attempts: 4, recovered: 1, pending: 0, failed: 3 });
+  assert.equal(hasIncompletePublicationRecovery(outcomes), true);
+  assert.equal(hasIncompletePublicationRecovery([]), false);
 });
