@@ -63,7 +63,7 @@ jobs:
               run.event === 'pull_request' && run.head_sha === pull.head.sha &&
               run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
               run.pull_requests.some(candidate => candidate.number === pull.number &&
-                candidate.head?.ref === pull.head.ref && candidate.head?.sha === pull.head.sha &&
+                candidate.head?.ref === pull.head.ref &&
                 candidate.base?.ref === pull.base.ref));
             const isMetadataOnlyCiRun = typeof policy.isMetadataOnlyCiRun === 'function'
               ? policy.isMetadataOnlyCiRun
@@ -83,6 +83,7 @@ jobs:
             }
             if (context.eventName === 'workflow_run') {
               eventSha = context.payload.workflow_run && context.payload.workflow_run.head_sha;
+              const eventBranch = context.payload.workflow_run && context.payload.workflow_run.head_branch;
               const payloadPrs = context.payload.workflow_run && context.payload.workflow_run.pull_requests;
               if (Array.isArray(payloadPrs) && payloadPrs.length === 1) {
                 prNumber = payloadPrs[0].number;
@@ -94,7 +95,7 @@ jobs:
                 const matches = associated.data.filter(item =>
                   item.state === 'open' &&
                   item.base && item.base.ref === 'main' &&
-                  item.head && item.head.sha === eventSha &&
+                  item.head && item.head.ref === eventBranch &&
                   item.base.repo && item.base.repo.full_name === owner + '/' + repo
                 );
                 if (matches.length === 1) prNumber = matches[0].number;
