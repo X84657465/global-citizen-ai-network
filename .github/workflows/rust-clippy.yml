@@ -19,10 +19,31 @@ on:
     - cron: '30 20 * * 5'
 
 jobs:
+  detect-rust-project:
+    name: Detect Rust manifest
+    runs-on: ubuntu-latest
+    outputs:
+      has_rust: ${{ steps.detect.outputs.has_rust }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Detect Cargo manifest
+        id: detect
+        shell: bash
+        run: |
+          if find . -name Cargo.toml -not -path './.git/*' -print -quit | grep -q .; then
+            echo 'has_rust=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'has_rust=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::No Cargo.toml found; Rust Clippy job will be skipped.'
+          fi
+
   rust-clippy-analyze:
     name: Run rust-clippy analyzing
-    # Keep this check visibly SKIPPED until a Rust manifest exists.
-    if: ${{ hashFiles('**/Cargo.toml') != '' }}
+    needs: detect-rust-project
+    if: needs.detect-rust-project.outputs.has_rust == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
