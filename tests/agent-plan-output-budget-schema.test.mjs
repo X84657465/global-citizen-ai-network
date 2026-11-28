@@ -49,8 +49,8 @@ test("Ollama structured-output schema permits only numeric 16384 for every task 
     /max_output_bytes:\s*\{\s*type:\s*"integer",\s*enum:\s*\[16384\]\s*\}/,
   );
   assert.doesNotMatch(plannerSource, /max_output_bytes:\s*\{[^}]*minimum:\s*1[^}]*maximum:\s*65536/s);
-  assert.equal(16384 === 16384, true);
-  assert.equal(4096 === 16384, false);
+  assert.doesNotMatch(plannerSource, /enum:\\s*\\[\\s*4096\\s*\\]/);
+  assert.doesNotMatch(plannerSource, /max_output_bytes:\\s*\\{\\s*type:\\s*"integer",\\s*enum:\\s*\\[\\s*"16384"\\s*\\]/);
 });
 
 test("existing plan validator accepts 16384 patch budget and rejects 4096 without being weakened", () => {
