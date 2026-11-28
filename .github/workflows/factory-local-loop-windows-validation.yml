@@ -24,7 +24,7 @@ on:
       - tests/ci-trigger-policy.test.mjs
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [main, codex/factory-p0-local-loop-682]
 
 permissions:
   contents: read
