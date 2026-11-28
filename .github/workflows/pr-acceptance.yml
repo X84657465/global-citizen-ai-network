@@ -113,9 +113,11 @@ jobs:
               owner, repo, workflow_id: workflow.id, head_sha: headSha,
               event: 'pull_request', per_page: 100
             });
+            const normalizeWorkflowRunPath = workflowPath => workflowPath.split('@')[0];
             const matchingRuns = workflowRuns
               .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
-                run.event === 'pull_request' && run.path === '.github/workflows/ci.yml')
+                run.event === 'pull_request' &&
+                normalizeWorkflowRunPath(run.path) === '.github/workflows/ci.yml')
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
 
             // Ignore only the positively identified metadata-only run shape:
@@ -234,7 +236,8 @@ jobs:
             });
             const matchingPreflightRuns = preflightRuns
               .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
-                run.event === 'pull_request' && run.path === '.github/workflows/agent-task-preflight.yml')
+                run.event === 'pull_request' &&
+                normalizeWorkflowRunPath(run.path) === '.github/workflows/agent-task-preflight.yml')
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
             const selectedPreflightRun = matchingPreflightRuns[0] || null;
             preflight = {
