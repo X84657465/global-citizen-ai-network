@@ -1,5 +1,5 @@
 begin;
-select plan(34);
+select plan(41);
 
 create temporary table factory_publication_transition_fixture (
   regression_to_failed_rejected boolean,
@@ -10,6 +10,16 @@ create temporary table factory_publication_transition_fixture (
   branch_checkpoint_accepted boolean,
   branch_commit_replacement_rejected boolean,
   complete_identity_persisted boolean
+) on commit drop;
+
+create temporary table factory_publication_null_fixture (
+  null_scope_rejected boolean,
+  null_owner_rejected boolean,
+  null_request_rejected boolean,
+  null_token_rejected boolean,
+  null_fence_rejected boolean,
+  null_idempotency_rejected boolean,
+  unchanged boolean
 ) on commit drop;
 
 create temporary table factory_fencing_fixture (
@@ -531,6 +541,93 @@ begin
 end;
 $test$;
 
+do $test$
+declare
+  v_scope text := 'test/repo/factory-publication-null';
+  v_owner text := 'worker-null';
+  v_request uuid := gen_random_uuid();
+  v_lease record;
+  v_null_scope_rejected boolean := false;
+  v_null_owner_rejected boolean := false;
+  v_null_request_rejected boolean := false;
+  v_null_token_rejected boolean := false;
+  v_null_fence_rejected boolean := false;
+  v_null_idempotency_rejected boolean := false;
+  v_unchanged boolean := false;
+begin
+  select * into v_lease from public.factory_acquire_lease(v_scope, v_owner, v_request, 60000);
+  perform * from public.factory_reserve_publication(
+    v_scope, v_owner, v_request, v_lease.lease_token, v_lease.fencing_token,
+    repeat('1',64), repeat('2',64), '{"branch":"factory/local-task/null-fence"}'::jsonb
+  );
+
+  begin
+    perform public.factory_record_publication(
+      null, v_owner, v_request, v_lease.lease_token, v_lease.fencing_token,
+      repeat('1',64), 'branch_created', 'factory/local-task/null-fence', null, repeat('c',40), null
+    );
+  exception when sqlstate '22023' then
+    v_null_scope_rejected := true;
+  end;
+
+  begin
+    perform public.factory_record_publication(
+      v_scope, null, v_request, v_lease.lease_token, v_lease.fencing_token,
+      repeat('1',64), 'branch_created', 'factory/local-task/null-fence', null, repeat('c',40), null
+    );
+  exception when sqlstate '22023' then
+    v_null_owner_rejected := true;
+  end;
+
+  begin
+    perform public.factory_record_publication(
+      v_scope, v_owner, null, v_lease.lease_token, v_lease.fencing_token,
+      repeat('1',64), 'branch_created', 'factory/local-task/null-fence', null, repeat('c',40), null
+    );
+  exception when sqlstate '22023' then
+    v_null_request_rejected := true;
+  end;
+
+  begin
+    perform public.factory_record_publication(
+      v_scope, v_owner, v_request, null, v_lease.fencing_token,
+      repeat('1',64), 'branch_created', 'factory/local-task/null-fence', null, repeat('c',40), null
+    );
+  exception when sqlstate '22023' then
+    v_null_token_rejected := true;
+  end;
+
+  begin
+    perform public.factory_record_publication(
+      v_scope, v_owner, v_request, v_lease.lease_token, null,
+      repeat('1',64), 'branch_created', 'factory/local-task/null-fence', null, repeat('c',40), null
+    );
+  exception when sqlstate '22023' then
+    v_null_fence_rejected := true;
+  end;
+
+  begin
+    perform public.factory_record_publication(
+      v_scope, v_owner, v_request, v_lease.lease_token, v_lease.fencing_token,
+      null, 'branch_created', 'factory/local-task/null-fence', null, repeat('c',40), null
+    );
+  exception when sqlstate '22023' then
+    v_null_idempotency_rejected := true;
+  end;
+
+  select status = 'reserved' and branch_name is null and commit_sha is null
+     and pull_request_number is null and pull_request_url is null
+    into v_unchanged
+  from factory_control.publication_intents
+  where scope_key = v_scope and idempotency_key = repeat('1',64);
+
+  insert into factory_publication_null_fixture values (
+    v_null_scope_rejected, v_null_owner_rejected, v_null_request_rejected,
+    v_null_token_rejected, v_null_fence_rejected, v_null_idempotency_rejected, v_unchanged
+  );
+end;
+$test$;
+
 select ok(initial_token is not null and initial_fence = 1, 'first executor receives fencing generation one')
 from factory_fencing_fixture;
 select ok(competitor_denied, 'a second executor cannot acquire an unexpired lease')
@@ -603,6 +700,21 @@ select ok(branch_commit_replacement_rejected, 'a branch checkpoint commit cannot
 from factory_publication_transition_fixture;
 select ok(complete_identity_persisted, 'published checkpoint stores the exact commit and canonical PR URL')
 from factory_publication_transition_fixture;
+
+select ok(null_scope_rejected, 'publication checkpoint rejects a NULL scope key')
+from factory_publication_null_fixture;
+select ok(null_owner_rejected, 'publication checkpoint rejects a NULL owner identity')
+from factory_publication_null_fixture;
+select ok(null_request_rejected, 'publication checkpoint rejects a NULL request identity')
+from factory_publication_null_fixture;
+select ok(null_token_rejected, 'publication checkpoint rejects a NULL lease token')
+from factory_publication_null_fixture;
+select ok(null_fence_rejected, 'publication checkpoint rejects a NULL fencing token')
+from factory_publication_null_fixture;
+select ok(null_idempotency_rejected, 'publication checkpoint rejects a NULL idempotency key')
+from factory_publication_null_fixture;
+select ok(unchanged, 'rejected NULL publication identities leave the reserved intent unchanged')
+from factory_publication_null_fixture;
 
 select * from finish();
 rollback;
