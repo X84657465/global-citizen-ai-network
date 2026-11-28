@@ -22,10 +22,10 @@ function fixture({ rateLimit = false } = {}) {
       assert.equal(query.get("event"), isMain ? "push" : "pull_request");
       const run = { id: isMain ? 101 : 102, run_attempt: 2, head_sha: isMain ? main : head,
         head_branch: isMain ? "main" : "factory/work", event: query.get("event"),
-        path: ".github/workflows/ci.yml", status: "completed", conclusion: "success", created_at: created };
+        path: isMain ? ".github/workflows/ci.yml" : ".github/workflows/ci.yml@factory/work", status: "completed", conclusion: "success", created_at: created };
       return { workflow_runs: [
         { ...run, id: 999, head_sha: "c".repeat(40) },
-        ...(!isMain ? [{ ...run, id: 998, display_title: "CI metadata-only — " + head }] : []),
+        ...(!isMain ? [{ ...run, id: 998, path: ".github/workflows/ci.yml@factory/work", display_title: "CI metadata-only — " + head }] : []),
         run,
       ] };
     }
@@ -33,8 +33,8 @@ function fixture({ rateLimit = false } = {}) {
     if (path === "/actions/runs/102/attempts/2/jobs") {
       return { jobs: policy.REQUIRED_CI_JOBS.slice(0, 3).map((name, index) => ({
         name, status: "completed", conclusion: index === 0 ? "skipped" : "success",
-        steps: index === 1 ? [] : [{ name: "test" }], run_id: 102, run_attempt: index === 2 ? 1 : 2,
-        head_sha: head,
+        steps: index === 1 ? [] : [{ name: "test" }], run_id: 102,
+        ...(index !== 1 ? { run_attempt: index === 2 ? 1 : 2 } : {}), head_sha: head,
       })) };
     }
     if (path === "/pulls" && query.get("state") === "open") {
@@ -83,6 +83,11 @@ test("daily report marks zero, skipped, stale attempt and missing required Jobs 
   assert.match(report, /過去 24 小時交付[\s\S]*\/pull\/6/);
   assert.doesNotMatch(report, /\/pull\/5/);
   assert.ok(called.every(({ path }) => !/99[89]/.test(path)));
+  assert.equal(policy.normalizeWorkflowPath(".github/workflows/ci.yml@factory/work"), ".github/workflows/ci.yml");
+  assert.equal(policy.isMetadataOnlyCiRun({
+    event: "pull_request", path: ".github/workflows/ci.yml@factory/work",
+    head_sha: head, display_title: "CI metadata-only — " + head,
+  }, head), true);
 });
 
 test("daily report preserves gathered evidence and stops subsequent API reads on rate limit", async () => {
