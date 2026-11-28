@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
-import { summarizePublicationOutcomes, classifyUnclaimedRun } from "../lib/agent-factory-local-run-summary.mjs";
+import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt } from "../lib/agent-factory-local-run-summary.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const cli = join(repositoryRoot, "scripts", "factory-local.mjs");
@@ -43,6 +43,20 @@ test("publication retry outcomes count only confirmed Draft PR creation as recov
   assert.deepEqual(summarizePublicationOutcomes([
     { state: "pending" }, { state: "pending" },
   ]), { attempts: 2, recovered: 0, pending: 2, failed: 0 });
+});
+
+test("remote publication failures remain pending or failed instead of reporting full delivery", () => {
+  assert.deepEqual(classifyPublicationAttempt({ publication_error: "network unavailable" }), {
+    status: "failed", publication_state: null,
+  });
+  for (const state of ["prepared", "branch_created", "draft_pr_created"]) {
+    assert.deepEqual(classifyPublicationAttempt({
+      publication: { state }, publication_error: "coordinator write was not confirmed",
+    }), { status: "pending", publication_state: state });
+  }
+  assert.equal(classifyPublicationAttempt({
+    publication: { state: "deferred_local_only" },
+  }), null);
 });
 
 test("coordinator lease contention is not reported as an empty task queue", () => {
@@ -106,10 +120,10 @@ test("one batch runs multiple queued tasks and their evidence survives CLI resta
 
   assert.deepEqual(invoke(["run-until-idle", "--max-tasks", "101"], { exit: 1 }), null);
   assert.deepEqual(invoke(["run-until-idle", "--max-tasks", "2"]), {
-    processed: 2, completed: 2, failed: 0, publication_deferred: 0, publication_delivered: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "limit_reached",
+    processed: 2, completed: 2, failed: 0, publication_deferred: 0, publication_delivered: 0, publication_pending: 0, publication_failed: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "limit_reached",
   });
   assert.deepEqual(invoke(["run-until-idle"]), {
-    processed: 1, completed: 1, failed: 0, publication_deferred: 0, publication_delivered: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "no_eligible_task",
+    processed: 1, completed: 1, failed: 0, publication_deferred: 0, publication_delivered: 0, publication_pending: 0, publication_failed: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "no_eligible_task",
   });
 
   const tasks = invoke(["status"]);
@@ -137,7 +151,7 @@ test("a task failure is persisted and does not block the next ready task", (t) =
   invoke(["task", "add", "--title", "Next task"]);
 
   assert.deepEqual(invoke(["run-until-idle"], { exit: 1 }), {
-    processed: 2, completed: 1, failed: 1, publication_deferred: 0, publication_delivered: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "no_eligible_task",
+    processed: 2, completed: 1, failed: 1, publication_deferred: 0, publication_delivered: 0, publication_pending: 0, publication_failed: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "no_eligible_task",
   });
   assert.deepEqual(invoke(["status"]).map((task) => [task.status, task.attempts]), [
     ["quarantined", 1], ["succeeded", 1],
@@ -155,7 +169,7 @@ test("a system failure ends the batch and leaves the remaining task queued", (t)
   }
 
   assert.deepEqual(invoke(["run-until-idle"], { cwd: directory, exit: 1 }), {
-    processed: 1, completed: 0, failed: 1, publication_deferred: 0, publication_delivered: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "system_failure",
+    processed: 1, completed: 0, failed: 1, publication_deferred: 0, publication_delivered: 0, publication_pending: 0, publication_failed: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "system_failure",
   });
   assert.deepEqual(invoke(["status"]).map((task) => [task.status, task.attempts, task.system_failures]), [
     ["queued", 1, 1], ["queued", 0, 0],
