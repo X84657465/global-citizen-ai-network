@@ -43,10 +43,10 @@ function fixture({ rateLimit = false } = {}) {
         ...policy.REQUIRED_CI_JOBS.slice(0, 3).map((name, index) => ({
           name, status: "completed", conclusion: index === 0 ? "skipped" : "success",
           steps: index === 1 ? [] : [{ name: "test" }], run_id: 102,
-          ...(index !== 1 ? { run_attempt: index === 2 ? 1 : 2 } : {}), head_sha: head,
+          ...(index !== 1 ? { run_attempt: index === 2 ? 1 : 2 } : {}),
         })),
         { name: policy.REQUIRED_CI_JOBS[3], status: "completed", conclusion: "success",
-          steps: [{ name: "test" }], run_id: 102, run_attempt: null, head_sha: head },
+          steps: [{ name: "test" }], run_id: 102, run_attempt: null },
       ] };
     }
     if (path === "/pulls" && query.get("state") === "open") {
