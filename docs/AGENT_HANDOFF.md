@@ -5927,3 +5927,48 @@ All three are OPEN / DRAFT / unmerged. GitHub reports mergeable=true; that is me
 - No Draft removal, formal approval, merge or deployment is claimed.
 - Next independent action: continue exact-HEAD status checks without rerunning queued jobs; return Factory repair to GPT1, CI queue and scan authorization to their owners, independent review to GPT3, and server-side branch protection verification to the repository administrator.
 
+
+
+---
+
+# GPT5 live status refresh — 2026-11-29 follow-up
+
+This update supersedes the prior live snapshot above where run state has changed. Source: GitHub repository, PR, workflow-run, job, review and job-log APIs queried during this pass.
+
+## Main
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Combined status exposes only Vercel SUCCESS.
+- Commit workflow-run lookup returned no runs. Therefore full main CI is UNKNOWN / NOT VERIFIED, not GREEN.
+
+## Open PR inventory (4)
+
+| PR | Exact HEAD | Current observed CI / Gate | Reviews |
+|---|---|---|---|
+| #706 | `763f019def7b4f7c9cd33564a56bdce504cf0d32` | Core CI [46201532504](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532504) PENDING; exact run currently exposes 0 jobs. Local Loop [46201532468](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532468), job [141154618988](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532468/job/141154618988) IN_PROGRESS. Clippy [46201532542](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532542) SUCCESS. Preflight [46201532545](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532545) SUCCESS. Acceptance [46201530629](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201530629) attempt 2 IN_PROGRESS; attempt 1 HOLD. Debricked [46201528543](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201528543) SUCCESS. | 154 COMMENTED / 0 APPROVED |
+| #711 | `4b8b549d6036696dd511959d427838e738208865` | Core CI [46199356979](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199356979) QUEUED; resolver job SUCCESS, Windows quality-gates job QUEUED. Clippy [46199357071](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199357071) SUCCESS. Acceptance [46199355229](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199355229) FAILURE/HOLD. Debricked [46199353427](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199353427) FAILURE. | 2 COMMENTED / 0 APPROVED |
+| #712 | `8033cc4e719204f5c789cd26ca3bc433c34f5840` | Core CI [46196496146](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46196496146) SUCCESS. Clippy [46192173213](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46192173213) SUCCESS (Clippy execution intentionally SKIPPED when no Cargo manifest exists). Acceptance [46196496530](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46196496530) FAILURE/HOLD. Several earlier CI attempts for same SHA were CANCELLED; latest successful Core CI is the one cited. | 0 / 0 APPROVED |
+| #716 | `fc5572aff541fb3f6c9081ef1eb69cd5dc071c0c` | Core CI [46201825269](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201825269) QUEUED (metadata resolver queued). Clippy [46201825298](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201825298) SUCCESS. Acceptance [46201823431](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201823431) FAILURE/HOLD. Debricked [46201821361](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201821361) FAILURE. | 0 / 0 APPROVED |
+
+All four PRs are OPEN / DRAFT / unmerged. GitHub reports mergeable=true, which is not acceptance or authorization.
+
+## Newly verified root cause: Debricked credential unavailable
+- Retrieved the exact job log for #716 Debricked job [141155550442](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201821361/job/141155550442).
+- The job environment prints `DEBRICKED_TOKEN:` as empty; the CLI then fails with `Unauthorized. Specify access token.`
+- This is an external secret/configuration owner action, not a source-code vulnerability finding and not a successful scan. GPT5 must not request or expose the secret value, edit repository secrets, or repeatedly rerun the scan.
+- Hand off to repository secret administrator to restore/verify the authorized Debricked token and rerun once after confirmation. Until then security scan state is BLOCKED / NOT VALIDATED.
+
+## Corrected Factory P0 state
+- #706 Preflight run and its required Linux fixture job are SUCCESS; do not report PREFLIGHT_NOT_SUCCESS.
+- Exact #706 Core CI still has 0 jobs and PENDING; Local Loop's Windows queue/worker/SQLite read-back job is IN_PROGRESS. This remains incomplete, not a pass.
+- Acceptance run attempt 2 is still IN_PROGRESS at time of query; attempt 1's HOLD report is stale for the latest gate attempt, although the PR remains Draft and has no formal APPROVED review.
+- GPT1 remains the sole Factory DRI. GPT5 does not edit Factory implementation.
+
+## Ownership / next actions
+- GPT1: finish #706 local queue/worker/SQLite read-back, then exact-HEAD Core CI; provide real end-to-end Ollama/patch/scratch/real-test/restart evidence. No claim of full Factory autonomy until the complete Issue #682 DoD is evidenced.
+- CI owner / GPT2: #711 Windows queue and acceptance-selector contract; avoid redundant reruns while the exact Windows job is queued.
+- GPT3: independent formal review on final exact HEAD for #706/#712/#716 as appropriate; COMMENTED reviews and GPT5's own document work do not qualify.
+- Repository secret administrator: restore Debricked authorization; do not send token contents to GPT5 or commit them.
+- Repository administrator: verify actual server-side Branch Protection / Rulesets. Acceptance Gate explicitly says it is advisory absent server-side enforcement.
+- GPT5: documentation-only coordination update in existing PR #716; no Factory source, workflow, secrets, permissions, branch protection, production data or deployment changes.
+
+No Draft was removed, no review was fabricated, no PR merged, and no deployment performed.
