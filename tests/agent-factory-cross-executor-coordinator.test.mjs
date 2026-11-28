@@ -299,3 +299,33 @@ test("publication checkpoint replay repairs a SQLite failure after the durable c
     "coordinator:published", "sqlite:draft_pr_created",
   ]);
 });
+
+test("database rejection reports bounded upstream HTTP status without exposing response details", async () => {
+  for (const status of [404, 400, 500, "404", 200, 600, 404.5, null]) {
+    const { env, fetchImpl } = fixture();
+    const coordinator = createGitHubActionsFactoryCoordinator({
+      env,
+      fetchImpl: async (url, options) => {
+        if (String(url).startsWith("https://token.actions.githubusercontent.com/")) {
+          return fetchImpl(url, options);
+        }
+        const request = JSON.parse(options.body);
+        if (request.action !== "record_publication") return fetchImpl(url, options);
+        return {
+          ok: false, status: 409,
+          json: async () => ({
+            error: "factory_database_operation_rejected", status,
+            details: "private database details must not be logged",
+          }),
+        };
+      },
+    });
+    const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE);
+    const suffix = Number.isInteger(status) && status >= 400 && status <= 599
+      ? " (database HTTP " + status + ")" : "";
+    await assert.rejects(
+      coordinator.recordPublication(lease, "a".repeat(64), "failed"),
+      { message: "Factory coordinator record_publication failed: factory_database_operation_rejected" + suffix },
+    );
+  }
+});
