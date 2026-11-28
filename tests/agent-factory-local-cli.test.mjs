@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -167,6 +167,39 @@ test("a task failure is persisted and does not block the next ready task", (t) =
   assert.deepEqual(invoke(["status"]).map((task) => [task.status, task.attempts]), [
     ["quarantined", 1], ["succeeded", 1],
   ]);
+});
+
+test("long worker diagnostics persist a bounded failure and release the task lease", (t) => {
+  const { directory, invoke } = openFixture(t);
+  mkdirSync(join(directory, "lib"), { recursive: true });
+  mkdirSync(join(directory, "tests"), { recursive: true });
+  for (const filename of [
+    "agent-factory-local-queue.mjs",
+    "agent-factory-issue-intake-reservation.mjs",
+    "agent-factory-trusted-oracle.mjs",
+    "agent-factory-local-publication-contract.mjs",
+    "agent-factory-local-spool-contract.mjs",
+  ]) {
+    copyFileSync(join(repositoryRoot, "lib", filename), join(directory, "lib", filename));
+  }
+  writeFileSync(join(directory, "tests", "agent-factory-local-queue.test.mjs"),
+    'import test from "node:test"; test("long diagnostic fixture", () => { throw new Error("X".repeat(4000)); });');
+  writeFileSync(join(directory, "tests", "agent-factory-local-queue-regression.test.mjs"),
+    'import test from "node:test"; test("fixture passes", () => {});');
+  const env = { GCAN_FACTORY_COORDINATOR_URL: "" };
+  const id = invoke(["task", "add", "--title", "Long diagnostic"], { env }).task.id;
+  const result = invoke(["run-once"], { cwd: directory, exit: 1, env });
+  assert.equal(result.claimed, true);
+  assert.equal(result.completed, false);
+  assert.equal(result.failure_scope, "task");
+  const saved = invoke(["status"], { env }).find((task) => task.id === id);
+  assert.equal(saved.status, "retry_wait");
+  assert.equal(saved.failures, 1);
+  assert.ok(saved.last_error.length <= 1200);
+  assert.match(saved.last_error, /Allowlisted local queue tests failed/);
+  assert.match(saved.last_error, /\[truncated\]$/);
+  assert.equal(saved.lease_owner, null);
+  assert.ok(invoke(["logs", id], { env }).some((event) => event.event_type === "task_failure_recorded"));
 });
 
 test("a system failure ends the batch and leaves the remaining task queued", (t) => {
