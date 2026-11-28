@@ -319,10 +319,11 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
         state: "open",
         draft: true,
         body: payload.body,
-        base: { ref: baseBranch },
+        base: { ref: baseBranch, repo: { full_name: "test-owner/test-repo" } },
         head: {
           ref: payload.head.split(":")[1],
           sha: commitSha,
+          repo: { full_name: "test-owner/test-repo" },
         },
       };
       pulls.push(created);
@@ -399,6 +400,29 @@ test("a spool task needs its original intake event and publishes without a GitHu
   assert.equal(github.pulls.length, 1);
   assert.match(github.pulls[0].body, /<!-- gcan-local-task:local-spool-publish-test -->/);
   assert.doesNotMatch(github.pulls[0].body, /<!-- ai-task:/);
+});
+
+test("publisher refuses to adopt a Draft without the durable commit or canonical head repository", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  const input = {
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: (record) => fixture.queue.recordPublication(fixture.taskId, record),
+  };
+  const published = await publishAcceptedLocalFactoryTask(input);
+  assert.equal(published.state, "draft_pr_created");
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    ...input, persistPublication: null,
+  }), /persisted commit and canonical repository/);
+
+  github.pulls[0].head.repo.full_name = "foreign-owner/test-repo";
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    ...input, existingPublication: fixture.queue.getPublication(fixture.taskId),
+  }), /persisted commit and canonical repository/);
+  assert.equal(github.prCreateCount, 1);
 });
 
 test("accepted local task is published as one deterministic Draft PR and recovered after SQLite restart", async (t) => {

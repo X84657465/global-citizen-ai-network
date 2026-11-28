@@ -132,6 +132,7 @@ test("serve keeps spool intake durable across process restart and rejects bad or
   assert.match(malformed.error, /JSON/);
   const first = await worker.waitFor("spool_task_queued");
   assert.equal(first.key, "b-retained");
+  await worker.waitFor("task_finished", { matches: (event) => event.task_id === first.task_id });
   assert.equal(readFileSync(retained, "utf8"), original);
   assert.ok(existsSync(invalid));
   await worker.stop();
@@ -156,6 +157,7 @@ test("serve keeps spool intake durable across process restart and rejects bad or
     const tasks = queue.list({ limit: 10 });
     assert.equal(tasks.length, 2);
     assert.equal(queue.get(first.task_id).title, "First spool task");
+    assert.match(queue.get(first.task_id).last_error, /OLLAMA_BASE_URL must be a plain HTTP loopback origin/);
     assert.equal(queue.get(first.task_id).payload.source_envelope.manifest_sha256,
       createHash("sha256").update(original).digest("hex"));
     assert.equal(queue.get(second.task_id).title, "Second spool task");
