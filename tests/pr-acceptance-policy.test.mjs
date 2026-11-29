@@ -61,6 +61,19 @@ test("rejects skipped Factory jobs and missing, duplicate or failed critical ste
     assert.ok(evaluateAcceptance(valid({ factory })).failures.some(item => item.code === code), code);
   }
 });
+test("PR acceptance requires exact-head Factory E2E before evaluating the acceptance policy", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /const factoryApplicable = changedFiles\.some/);
+  assert.match(source, /head_sha: headSha/);
+  assert.match(source, /run\.head_sha === headSha && run\.head_branch === pr\.head\.ref/);
+  assert.match(source, /run\.status === 'completed' && run\.conclusion === 'success'/);
+  assert.match(source, /attempt_number: selectedFactoryRun\.run_attempt/);
+  assert.match(source, /headSha: job\.head_sha/);
+  assert.match(source, /factory,\s*hasCurrentHeadApproval/);
+  assert.match(source, /Factory Windows E2E:/);
+});
+
 test("post-merge audit binds Factory E2E to a pre-merge exact-head attempt and records its evidence", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
