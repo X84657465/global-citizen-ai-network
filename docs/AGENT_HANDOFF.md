@@ -6006,3 +6006,43 @@ This entry supersedes earlier live-state snapshots above where HEADs or run stat
 - Keep GPT1 as Factory implementation DRI; this handoff update does not change Factory source.
 - External owner actions: restore Debricked authorization; independent reviewer to review the final exact HEAD; repository administrator to verify server-side branch protection/rulesets. No bypass of Draft, review, or branch protections.
 - No Draft was removed, no approval was fabricated, no PR merged, and no deployment performed.
+
+
+---
+
+# GPT-2 exact-head refresh — 2026-11-29 (subsequent inspection)
+
+This is a newer evidence snapshot than earlier tables in this handoff. Always use the current PR HEAD and run IDs below; historical run results are not interchangeable with newer attempts.
+
+## Main
+- Latest observed main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Combined commit status exposes Vercel SUCCESS only. This is not proof that all main Actions workflows or the Factory acceptance gate passed; full main Actions state remains NOT VERIFIED.
+
+## Open PRs and exact HEADs
+
+| PR | HEAD | State | Latest Core CI / workflow evidence | Clippy | Vercel | Formal review |
+|---|---|---|---|---|---|---|
+| [#706](https://github.com/X84657465/global-citizen-ai-network/pull/706) | `67a532519531f3b61bfea00161ad5e657a972c78` | OPEN / DRAFT | Core CI [46206261019](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019): resolver [141169587619](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019/job/141169587619) SUCCESS; Windows quality gates [141170437634](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019/job/141170437634) QUEUED. Factory Local Loop [46206261014](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014): Windows queue/worker/SQLite read-back [141169545382](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014/job/141169545382) IN_PROGRESS. | [46206261008](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261008) SUCCESS | FAILURE | 169 COMMENTED / 0 APPROVED |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `85b17b6dfd06cf99f4c11717aa693e0daae7d2bd` | OPEN / DRAFT | Core CI [46206651626](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651626): resolver [141170794099](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651626/job/141170794099) QUEUED. No required test jobs have materialized; exact-HEAD validation is not complete. | [46206651600](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651600) SUCCESS | FAILURE | 4 COMMENTED / 0 APPROVED; 1 unresolved review thread |
+| [#712](https://github.com/X84657465/global-citizen-ai-network/pull/712) | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | OPEN / READY FOR REVIEW | New Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746): resolver [141172207329](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746/job/141172207329) PENDING. A previous exact-HEAD attempt [46207063067](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207063067) was CANCELLED. Earlier completed Core CI [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) and Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) were SUCCESS, but do not substitute for the newest attempt. | [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS | FAILURE | 3 COMMENTED / 0 APPROVED; 1 resolved thread |
+| [#716](https://github.com/X84657465/global-citizen-ai-network/pull/716) | `1a088ccc310468825bb189c2637a5567625eac1d` | OPEN / DRAFT | New Core CI [46206999828](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999828): resolver [141171876087](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999828/job/141171876087) PENDING. | [46206999862](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999862): Clippy job [141171875381](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999862/job/141171875381) IN_PROGRESS. | FAILURE | 1 COMMENTED / 0 APPROVED |
+
+## Exact disposition
+
+- All four PRs remain OPEN and unmerged. #712 is the only PR currently Ready for Review; #706, #711 and #716 remain Draft.
+- All four PRs have zero formal APPROVED reviews. COMMENTED bot/owner activity is not approval.
+- All four PR HEADs report Vercel FAILURE. Treat this as an external deployment blocker; do not claim deployment success or bypass quota.
+- #706: preserve the active Windows local-loop run and queued Core CI job. Do not launch duplicate jobs while they are active/queued.
+- #711: newest Core CI is still queued at resolver; one review thread remains unresolved. Candidate-selection behavior tests are recommended by review; coordinate with the Factory DRI because this overlaps acceptance-policy tests/workflow.
+- #712: Ready for independent review, but newest Core CI is PENDING and prior newer attempt was CANCELLED. Not merge-ready.
+- #716: latest Core CI resolver is PENDING and Clippy is IN_PROGRESS. Keep Draft until exact-HEAD validation and review are complete.
+- `mergeable=true` is conflict metadata only. No branch-protection/ruleset verification or formal approval is established here.
+
+## GPT-2 work in this refresh
+
+- Re-queried latest main SHA, all open PRs, exact HEADs, workflow runs/jobs, combined statuses, formal reviews and review threads.
+- Confirmed #712 remains Ready for Review but does not have current terminal-success CI or formal approval.
+- Appended this live checkpoint to the documentation handoff branch. This is a documentation-only update; no Factory source, CI workflow, secrets, permissions, production data or deployment configuration changed.
+- No tests were run for this documentation-only update. No merge or deployment is claimed.
+
+**Disposition: BLOCKED / NOT RELEASE-READY.** Preserve in-flight Factory work, wait for exact-HEAD CI terminal results, obtain independent formal approvals, and resolve the external deployment blocker without bypassing controls.
