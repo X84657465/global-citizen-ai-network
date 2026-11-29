@@ -241,6 +241,82 @@ jobs:
               completedAt: preflightAttempt.completedAt, jobs: preflightAttempt.jobs
             };
             }
+            // Factory execution/publisher changes require the trusted Windows local-loop E2E.
+            const factoryPathMatches = filename => typeof filename === 'string' && (
+              filename.startsWith('lib/agent-factory-local-') ||
+              filename === 'lib/agent-factory-trusted-oracle.mjs' ||
+              filename === 'lib/agent-factory-cross-executor-coordinator.mjs' ||
+              filename === 'scripts/factory-local.mjs' ||
+              filename === 'scripts/factory-coordinator-smoke-test.mjs' ||
+              filename.startsWith('tests/agent-factory-local-') ||
+              filename === 'tests/agent-factory-cross-executor-coordinator.test.mjs' ||
+              filename === 'tests/agent-factory-trusted-oracle.test.mjs' ||
+              filename === 'tests/factory-local-loop-e2e-oracle.test.mjs' ||
+              filename === '.github/workflows/factory-local-loop-windows-validation.yml' ||
+              filename.startsWith('supabase/functions/factory-coordinator/') ||
+              (filename.startsWith('supabase/migrations/') && /factory/i.test(filename))
+            );
+            const factoryApplicable = files.some(file =>
+              factoryPathMatches(file.filename) ||
+              (file.previous_filename && factoryPathMatches(file.previous_filename))
+            );
+            let factory = { applicable: false, status: 'not_applicable' };
+            if (factoryApplicable) {
+              const factoryWorkflowResponse = await github.request(
+                'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
+                { owner, repo, workflow_id: 'factory-local-loop-windows-validation.yml',
+                  headers: { accept: 'application/vnd.github+json' } }
+              );
+              const factoryWorkflow = factoryWorkflowResponse.data;
+              if (factoryWorkflow.path !== '.github/workflows/factory-local-loop-windows-validation.yml') {
+                throw new Error('Factory Windows E2E workflow path did not match the required trusted workflow.');
+              }
+              // This privileged Windows E2E uses push/workflow_dispatch, not pull_request.
+              // Only exact-HEAD, exact-branch attempts completed successfully before merge qualify.
+              const factoryObservations = [];
+              for (const event of ['push', 'workflow_dispatch']) {
+                const attempt = await selectPreMergeAttempt({
+                  workflow: factoryWorkflow,
+                  workflowPath: '.github/workflows/factory-local-loop-windows-validation.yml',
+                  event, headSha, headBranch: pr.head.ref,
+                  requiredJobNames: ['Windows local queue, worker and SQLite read-back']
+                });
+                factoryObservations.push({ ...attempt, event });
+              }
+              const eligibleFactory = factoryObservations.filter(item =>
+                item.status === 'completed' && item.conclusion === 'success' &&
+                item.runId && item.runAttempt
+              ).sort((a, b) => Date.parse(b.completedAt || '') - Date.parse(a.completedAt || ''));
+              const selectedFactory = eligibleFactory[0] ||
+                factoryObservations.filter(item => item.runId).sort((a, b) =>
+                  Date.parse(b.completedAt || '') - Date.parse(a.completedAt || '')
+                )[0] || null;
+              factory = {
+                applicable: true, workflowId: factoryWorkflow.id,
+                workflowPath: factoryWorkflow.path, event: selectedFactory ? selectedFactory.event : null,
+                runId: selectedFactory ? selectedFactory.runId : null,
+                runAttempt: selectedFactory ? selectedFactory.runAttempt : null,
+                headSha, status: selectedFactory ? selectedFactory.status : 'missing',
+                conclusion: selectedFactory ? selectedFactory.conclusion : null,
+                completedAt: selectedFactory ? selectedFactory.completedAt : null,
+                jobs: []
+              };
+              if (selectedFactory && selectedFactory.runId && selectedFactory.runAttempt) {
+                const factoryJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: selectedFactory.runId,
+                  attempt_number: selectedFactory.runAttempt, per_page: 100
+                });
+                factory.jobs = factoryJobsResponse.data.jobs.map(job => ({
+                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  completedAt: job.completed_at || null,
+                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                    name: step.name, status: step.status, conclusion: step.conclusion
+                  })) : []
+                }));
+              }
+            }
+
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
@@ -265,6 +341,7 @@ jobs:
               currentHeadSha: headSha,
               ci,
               preflight,
+              factory,
               hasCurrentHeadApproval: approved,
               mergeable: true,
               draft: false
@@ -279,12 +356,16 @@ jobs:
               '- Audited PR HEAD SHA: ' + headSha,
               '- Result: **' + (evaluation.accepted ? 'COMPLIANT' : 'ACCEPTANCE BREACH') + '**',
               '- Preflight: ' + evaluation.preflight,
+              '- Factory Windows E2E: ' + (factory.applicable ? factory.status + '/' + (factory.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
               '',
               '### Findings',
               failures || '- No acceptance-policy violation detected.',
               '',
               '### Required CI job evidence',
               ...ci.jobs.map(job => '- ' + job.name + ': ' + (job.conclusion || job.status)),
+              '',
+              '### Factory E2E job evidence',
+              ...factory.jobs.map(job => '- ' + job.name + ': ' + (job.conclusion || job.status)),
               '',
               '> This is a post-merge audit. It records violations; it does not automatically revert code or modify production.'
             ].join('\n');
