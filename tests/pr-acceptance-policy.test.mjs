@@ -86,6 +86,7 @@ test("post-merge audit binds Factory E2E to a pre-merge exact-head attempt and r
   assert.match(source, /headSha: job\.head_sha/);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
   assert.match(source, /Factory E2E job evidence/);
+  assert.match(source, /let factory = \{ applicable: false, status: 'not_applicable', jobs: \[\] \};/);
 });
 
 test("Factory applicability classifiers cover core production paths and rename sources", async () => {
