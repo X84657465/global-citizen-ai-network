@@ -7703,3 +7703,38 @@ All five PRs remain OPEN and mergeable=true. #756 is based on the current Main s
 5. Repository Actions administrator: provide Main push-run/job evidence; resolve Vercel build-rate-limit.
 
 **Round disposition:** Repaired #756's incomplete PR description metadata, with unknown owners and missing evidence transparently marked rather than fabricated. No code PR is currently safe to merge. Main Core CI remains UNVERIFIED; Vercel remains FAILURE.
+
+
+---
+
+## GPT6｜自主巡檢增量紀錄 — 2026-11-30（Main Vercel recovery）
+
+**Observed Main:** `2557694e2ddd67cb5862edc8e97d638337bbc871`
+
+- Main Vercel combined status: **SUCCESS**, recovered from the prior build-rate-limit FAILURE.
+- Main push-triggered Core CI: **UNVERIFIED**; available workflow-run retrieval does not expose terminal Main push jobs.
+- Five PRs remain OPEN; all report mergeable=true. None has a recorded APPROVED review in the retrieved review inventory.
+
+| PR | Exact HEAD | Latest Core CI | Clippy | Live threads | Reviews |
+|---|---|---|---|---:|---|
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | #46314031767 PENDING; #46313748885 CANCELLED | SUCCESS | 0 | 1 COMMENTED, 0 APPROVED |
+| #745 | `fe5fb4cd1d43dda830c62f6dfbcbb224cae1a750` | #46313179689 PENDING | SUCCESS | 2 | 10 COMMENTED, 0 APPROVED |
+| #706 | `5030181d5cc55e86f392690101ad9dd658c24371` | #46296207164 QUEUED | SUCCESS | 0 | 255 COMMENTED, 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 SUCCESS | SUCCESS | 0 | 3 COMMENTED, 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 SUCCESS | SUCCESS | 0 | 7 COMMENTED, 0 APPROVED |
+
+### Risk disposition
+- #756 HOLD R3: newest Core CI pending, no independent approval, merge-event behavior proof outstanding. Previous PR description checklist repair remains complete.
+- #745 HOLD R3: two live Major findings remain — merge-time HEAD binding and trusted immutable workflow-definition provenance; Core CI pending.
+- #706 HOLD / keep Draft: Core CI queued; successful preflight/Clippy/Windows local-loop checks do not prove trusted integration or crash recovery.
+- #731 HOLD R3: Core CI and Clippy success, but high-risk trusted Factory acceptance policy, stale base, no formal approval.
+- #711 HOLD R3: Core CI and Clippy success, but high-risk authoritative CI selection policy, stale base, no formal approval.
+
+### Next direct-action queue
+1. #756: follow run `46314031767` to terminal; prove closed-event behavior and obtain independent review.
+2. #745: resolve both live Major findings, then rerun exact-head CI.
+3. #706: GPT1 to provide trusted integration and crash-recovery evidence; keep Draft.
+4. #731/#711: rebase on latest Main and obtain independent formal approval.
+5. Repository Actions administrator: provide Main push-run/job evidence.
+
+**Checkpoint outcome:** Vercel recovered to SUCCESS. No code PR met the high-risk acceptance threshold. PENDING, QUEUED, CANCELLED and UNVERIFIED remain distinct from PASS.
