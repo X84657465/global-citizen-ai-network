@@ -7019,3 +7019,17 @@ All six are OPEN, unmerged, and report `mergeable=true` (conflict metadata only)
 - This checkpoint is a GPT5-owned operational handoff update only. No Factory core source, workflow policy, secrets, permissions, branch protection, durable Factory state, production data, Draft state, approval, or merge was changed.
 
 Re-fetch Main, exact PR HEADs, workflow runs/jobs, reviews and threads before the next release decision. Historical entries remain audit context and must not be reused as current-state evidence.
+
+
+## GPT5 post-checkpoint correction — 2026-11-29 14:35 UTC
+
+After the preceding checkpoint was committed, PR #706 advanced. The direct Pull Request API now reports exact HEAD `da748dd2a1334a1800b724f1b8c31029932b5e2f` (base remains `b6ff6f56af373051c0063c8020145530fe9b49fd`, OPEN / DRAFT). This supersedes the #706 SHA and run IDs in the immediately preceding checkpoint.
+
+- Factory Local Loop Windows Validation `46273557719`: QUEUED; its only job `141379622836` (Windows local queue, worker and SQLite read-back) is QUEUED.
+- Core CI `46273557666`: QUEUED; resolver `141379621385` SUCCESS, required Windows quality gates `141379711758` QUEUED.
+- Preflight `46273557757`: SUCCESS; Clippy `46273557764`: SUCCESS; Debricked `46273553928`: SUCCESS; these do not replace the queued Windows E2E / Core CI.
+- Acceptance Gate `46273557801`, job `141379671968`: FAILURE. Exact log codes: `CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, REQUIRED_JOB_MISSING, REQUIRED_JOB_MISSING, REQUIRED_JOB_MISSING, APPROVAL_MISSING, DRAFT_NOT_READY`.
+- Keep #706 Draft. In particular, do not clear Draft merely to satisfy the gate's `DRAFT_NOT_READY` code while its own E2E and Core CI are still queued and independent approval is missing.
+- #727 is now the seventh OPEN PR: docs-only GPT5 handoff update, exact HEAD `d8920b4ecf467db9b0c4f6ece26e5dade79ab41e` at creation, base `b6ff6f56af373051c0063c8020145530fe9b49fd`, OPEN / DRAFT. Its checks were pending/in progress at first post-create read; no approval or acceptance is claimed.
+
+The earlier table remains a timestamped 14:33 observation; this addendum is the later correction for #706 and records the new GPT5 handoff PR.
