@@ -406,8 +406,8 @@ test("local publisher rejects Trusted Oracle evidence-body drift between recover
     onListPulls: ({ readCount, pulls }) => {
       if (tamperAfterInitialPublication && readCount === 4 && pulls[0]) {
         pulls[0].body = pulls[0].body.replace(
-          /Trusted Oracle contract SHA-256: \`[a-f0-9]{64}\`/,
-          "Trusted Oracle contract SHA-256: \`" + "f".repeat(64) + "\`",
+          "Trusted Oracle contract SHA-256: " + String.fromCharCode(96) + "a".repeat(64) + String.fromCharCode(96),
+          "Trusted Oracle contract SHA-256: " + String.fromCharCode(96) + "f".repeat(64) + String.fromCharCode(96),
         );
       }
     },
