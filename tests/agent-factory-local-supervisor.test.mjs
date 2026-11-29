@@ -48,8 +48,8 @@ function observe(child) {
   return {
     exited: Promise.all([exited, drained]).then(([result]) => result),
     events,
-    async waitFor(predicate) {
-      const deadline = Date.now() + 30_000;
+    async waitFor(predicate, timeoutMs = 30_000) {
+      const deadline = Date.now() + timeoutMs;
       for (;;) {
         const event = events.find(predicate);
         if (event) return event;
@@ -198,7 +198,9 @@ function killWindowsProcessTree(pid) {
 
 test("Windows supervisor restarts a crashed worker and preserves completed SQLite tasks", {
   skip: process.platform !== "win32" ? "Windows-only process-tree recovery test" : false,
-  timeout: 60_000,
+  // Each real allowlisted queue task has a 300-second execution budget.
+  // Preserve a bounded end-to-end deadline for two tasks plus restart and teardown.
+  timeout: 720_000,
 }, async () => {
   const fixture = makeFixture();
   const firstTask = addValidQueueTask(fixture.databasePath, "Before Windows worker crash");
@@ -215,7 +217,8 @@ test("Windows supervisor restarts a crashed worker and preserves completed SQLit
   try {
     firstWorker = await trace.waitFor(({ event }) => event === "supervisor_worker_started");
     await trace.waitFor(({ event, task_id, status }) =>
-      event === "task_finished" && task_id === firstTask && status === "succeeded"
+      event === "task_finished" && task_id === firstTask && status === "succeeded",
+      330_000
     );
 
     killWindowsProcessTree(firstWorker.worker_pid);
@@ -229,7 +232,8 @@ test("Windows supervisor restarts a crashed worker and preserves completed SQLit
 
     secondTask = addValidQueueTask(fixture.databasePath, "After Windows worker restart");
     await trace.waitFor(({ event, task_id, status }) =>
-      event === "task_finished" && task_id === secondTask && status === "succeeded"
+      event === "task_finished" && task_id === secondTask && status === "succeeded",
+      330_000
     );
 
     killWindowsProcessTree(child.pid);
