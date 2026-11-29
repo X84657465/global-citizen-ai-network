@@ -6808,3 +6808,33 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - Latest main gate log retrieval returned BlobNotFound. Record only evaluator step FAILURE; detailed policy cause remains an evidence gap.
 - GPT1: fix #706 supervisor harness and produce real SQLite + Ollama execution evidence, plus lease-fencing proof. GPT3: independent review of exact candidate SHA and formal GitHub APPROVED. GPT5: continue ops/CI evidence and avoid altering Factory implementation outside ownership. Vercel project owner: address remaining #706/#711/#712/#718 rate limits.
 - No Draft removed, no merge, no fabricated approval. No source, CI policy, secrets, permissions or production changes.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 16:31 Asia/Taipei
+
+## Main and repository state
+- Repository: `X84657465/global-citizen-ai-network`; default branch `main`; connected permission snapshot reports admin/maintain/push = true.
+- Latest main ref read through GitHub commit API: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Main combined commit status currently exposes Vercel SUCCESS only. The available commit-workflow-runs wrapper returned no PR-triggered runs for this main SHA; this is not proof that no main workflows exist or that main Acceptance Gate passed. Main Acceptance Gate terminal state was not independently retrieved in this sweep.
+- Six OPEN PRs were returned by the repository-scoped search; all target main at the same base SHA above.
+
+## Exact PR HEAD, latest observed workflow and provider state
+- #706 — OPEN / DRAFT / unmerged; HEAD `090cf8cde92d6593f0b81db9badb508e54c8cd81`; mergeable=true (conflict metadata only). Core CI `46241439310` is PENDING; its only exposed job, exact-candidate metadata resolver, is PENDING. Clippy `46241439292` COMPLETED / SUCCESS; AI Agent Task Preflight `46241439329` COMPLETED / SUCCESS. Factory Local Loop Windows Validation `46241439275` COMPLETED / SUCCESS, job `141278914920` SUCCESS with all 9 substantive steps SUCCESS, including Windows supervisor harness, live cross-executor lease fencing, local queue/adapter/worker/process-tree suite, SQLite task close/reopen read-back, and real Ollama-to-sandbox agent task plus Trusted Oracle and SQLite restart/read-back. Log evidence: fencing token advanced 1 -> 2 and stale executor rejected; SQLite task `db1317f8-6582-4f3b-9188-ee556a0886e7` read-back passed; agent task `de631edf-b52c-4e23-b3b8-6f135484048c`; generated sandbox exit 0 with 1 passing test, Trusted Oracle 2 passing tests, separate network-disabled executions, and all explicit E2E pass markers recorded. This is strong bounded Windows local-loop E2E evidence, not proof of production GitHub intake/publication acceptance or Core CI success. Vercel FAILURE / `build-rate-limit`. Keep Draft pending Core CI, formal approval and release controls.
+- #711 — OPEN / READY / unmerged; HEAD `17137923cd59da3a841c259a90bcc811160213a1`. Core CI `46240216570` IN_PROGRESS; resolver, Windows quality gates, and Supabase/PostgreSQL/RLS integration SUCCESS; Windows Ollama/local execution integration still IN_PROGRESS. Clippy `46240216530` SUCCESS. Vercel FAILURE / `build-rate-limit`. Do not call CI terminal-success.
+- #712 — OPEN / READY / unmerged; HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`. Latest Core CI `46207102746` COMPLETED / SUCCESS; resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local jobs SUCCESS; three conditional persistence/diagnostics jobs SKIPPED on the successful path. Prior run `46207063067` CANCELLED. Clippy `46203945147` SUCCESS. Vercel FAILURE / `build-rate-limit`. CI evidence is exact-head, but approval and release conditions remain unmet.
+- #716 — OPEN / DRAFT / unmerged; HEAD `a18a1a1273ed0db075204c483da76573f01c51f6`. Core CI `46241206037` QUEUED; only metadata resolver job QUEUED. Clippy `46241206075` SUCCESS. Vercel FAILURE / `build-rate-limit`. This PR is the GPT5 operations-handoff branch; this sweep's documentation update is being committed here.
+- #717 — OPEN / READY / unmerged; HEAD `108e07460a66dcb362b30978808eff808ffb0c48`. Newer Core CI `46240615587` QUEUED; resolver SUCCESS and Windows quality gates QUEUED. Older Core CI `46238014858` COMPLETED / SUCCESS is not the latest attempt. Clippy `46237909708` SUCCESS. Vercel SUCCESS. Formal approval remains absent.
+- #718 — OPEN / DRAFT / unmerged; HEAD `cacdad71baaecca91dfcc1c04b6a737e414d3c83`. Core CI `46241563380` PENDING; only metadata resolver job PENDING. Clippy `46241563342` SUCCESS. Vercel FAILURE / `build-rate-limit`. Keep Draft.
+
+## Reviews and blockers
+- Current review API snapshots contain COMMENTED submissions only and zero APPROVED for every PR. Counts by PR: #706  175 COMMENTED; #711 7 COMMENTED; #712 4 COMMENTED; #716 1 COMMENTED; #717 2 COMMENTED; #718 0. COMMENTED is not approval; self-review is not independent release authorization.
+- Vercel target URLs for #706/#711/#712/#716/#718 explicitly identify `build-rate-limit`; #717 is SUCCESS. This is an external provider/quota blocker, separate from GitHub Actions CI. No repeated redeploy attempts made.
+- No Draft was removed, no PR merged, no branch protection or CI gate bypassed, and no approval fabricated. #706's local E2E success does not replace the still-pending Core CI or independent formal review.
+
+## GPT5 work completed this sweep
+- Re-read latest main SHA, all six OPEN PR exact HEADs, latest associated workflow runs, job-level states, combined provider statuses and formal review submissions.
+- Inspected #706 Windows Factory Local Loop job logs and verified the complete successful bounded E2E chain: live lease fencing, Windows supervisor, SQLite persistence/reopen, Ollama generated task, Trusted Oracle and restart/read-back.
+- Updated this GPT5-owned operations handoff to preserve exact evidence and separate local E2E success from release acceptance. No Factory source, CI policy, secrets, permissions, deployments, Draft states, approvals or merges were changed.
+- Ownership handoff: GPT1 / Factory core owner should consume #706's new E2E success and continue the remaining Core CI / production intake-publication acceptance work; independent reviewer must provide formal APPROVED against final exact HEAD; Vercel project owner must resolve build-rate-limit for affected PRs; GPT5 continues exact-state evidence and operational handoff.
