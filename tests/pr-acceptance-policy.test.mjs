@@ -8,7 +8,7 @@ const sha = "a".repeat(40);
 
 test("normalizes workflow attempt paths before matching", () => {
   const source = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
-  assert.match(source, /normalizeWorkflowPath\\(attempt\\.path\\)\\s*!==\\s*workflowPath/);
+  assert.match(source, /normalizeWorkflowPath\(attempt\.path\)\s*!==\s*workflowPath/);
 });
 
 test("normalizes GitHub workflow paths with optional ref suffixes", () => {
