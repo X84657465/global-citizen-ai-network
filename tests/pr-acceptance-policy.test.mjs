@@ -87,6 +87,10 @@ test("post-merge audit binds Factory E2E to a pre-merge exact-head attempt and r
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /const factoryApplicable = files\.some/);
+  assert.match(source, /^  pull_request_target:/m);
+  assert.doesNotMatch(source, /^  pull_request:/m);
+  assert.match(source, /context\.eventName !== 'pull_request_target'/);
+  assert.match(source, /context\.ref !== 'refs\/heads\/main'/);
   assert.match(source, /\['push', 'workflow_dispatch'\]/);
   assert.match(source, /factory-local-loop-windows-validation\.yml/);
   assert.match(source, /normalizeWorkflowPath\(run\.path\)/);
