@@ -275,7 +275,7 @@ function createAcceptedFixture(t, { sourceEnvelope = null, taskId: suppliedTaskI
   };
 }
 
-function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" }) {
+function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success", onListPulls = null }) {
   const calls = [];
   const blobs = [];
   const pulls = [];
@@ -298,6 +298,7 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
   let remoteCommitParents = [{ sha: baseSha }];
   let branchCreated = false;
   let prCreateCount = 0;
+  let pullListReads = 0;
 
   const api = async (path, method = "GET", payload = undefined) => {
     calls.push({ path, method, payload });
@@ -347,6 +348,8 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
       return { ref: payload.ref, object: { sha: commitSha } };
     }
     if (path.startsWith("/repos/test-owner/test-repo/pulls?state=all&per_page=100&page=")) {
+      pullListReads += 1;
+      if (typeof onListPulls === "function") onListPulls({ readCount: pullListReads, pulls });
       return [...pulls];
     }
     if (path === "/repos/test-owner/test-repo/pulls" && method === "POST") {
@@ -394,6 +397,48 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success" 
     },
   };
 }
+
+test("local publisher rejects Trusted Oracle evidence-body drift between recovery reads", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  let tamperAfterInitialPublication = false;
+  const github = makeGitHubApi({
+    baseSha: fixture.baseSha,
+    onListPulls: ({ readCount, pulls }) => {
+      if (tamperAfterInitialPublication && readCount === 4 && pulls[0]) {
+        pulls[0].body = pulls[0].body.replace(
+          /Trusted Oracle contract SHA-256: \`[a-f0-9]{64}\`/,
+          "Trusted Oracle contract SHA-256: \`" + "f".repeat(64) + "\`",
+        );
+      }
+    },
+  });
+  const first = await publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: (record) => fixture.queue.recordPublication(fixture.taskId, record),
+  });
+  assert.equal(first.state, "draft_pr_created");
+  assert.equal(github.prCreateCount, 1);
+
+  tamperAfterInitialPublication = true;
+  const beforeRecovery = github.calls.length;
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    existingPublication: fixture.queue.getPublication(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: (record) => fixture.queue.recordPublication(fixture.taskId, record),
+  }), /evidence/);
+
+  assert.equal(github.prCreateCount, 1, "evidence drift must not create a duplicate Draft PR");
+  assert.ok(github.calls.slice(beforeRecovery).every((call) => call.method === "GET"),
+    "evidence drift recovery must remain read-only against GitHub");
+  assert.equal(fixture.queue.getPublication(fixture.taskId).state, "prepared",
+    "a changed remote evidence body must not be checkpointed as draft_pr_created");
+});
 
 test("published Issue-origin Draft PR preserves the V2 ai-task marker", async (t) => {
   const sourceEnvelope = {
