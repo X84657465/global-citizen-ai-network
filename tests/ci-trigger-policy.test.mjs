@@ -217,10 +217,12 @@ test("PR title and body edits neither interrupt validation nor take a Windows Ru
   assert.ok(acceptance.includes("!isMetadataOnlyCiRun(run, headSha)"));
 });
 
-test("read-only PR metadata resolution uses a dedicated Windows Runner queue", () => {
+test("read-only PR metadata resolution uses hosted Linux and does not consume Windows Factory capacity", () => {
   const { start, end } = findJobSection(workflow, "resolve-candidate");
   const resolverJob = workflow.slice(start, end);
-  assert.ok(resolverJob.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(resolverJob.includes("runs-on: ubuntu-latest"));
+  assert.ok(resolverJob.includes("shell: pwsh"), "portable fallback diagnostics must explicitly use PowerShell Core on hosted Linux");
+  assert.doesNotMatch(resolverJob, /runs-on: \[self-hosted, Windows, X64\]/);
   assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}"),
     "read-only resolver runs must not serialize unrelated PRs behind one repository-wide concurrency group");
   assert.doesNotMatch(resolverJob, /group: global-citizen-ai-network-ci-resolver\s*$/m);
