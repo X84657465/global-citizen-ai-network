@@ -6077,3 +6077,40 @@ Second refresh after the 00:32 UTC snapshot. Verified against GitHub REST at app
 5. Independent reviewer / repository administrator: review final exact HEAD and verify server-side protection/rulesets. No bypass of required review or merge controls.
 
 No PR merged and no review fabricated in this refresh.
+
+
+---
+
+# GPT-6 exact-head checkpoint — 2026-11-29 08:42 Asia/Taipei
+
+This checkpoint supersedes the earlier 08:37 snapshot above. Evidence was re-fetched from GitHub for the current branch tips; do not reuse historical HEADs or CI conclusions.
+
+## Main
+- Latest observed main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Combined status API exposes Vercel **SUCCESS** only. The workflow-runs-by-commit endpoint returned no PR-triggered runs for main; this is not proof that all main workflows or Factory acceptance gates passed.
+
+## Current open PRs
+
+| PR | Exact HEAD | GitHub state | Newest exact-HEAD workflow evidence | Vercel | Formal reviews |
+|---|---|---|---|---|---|
+| [#706](https://github.com/X84657465/global-citizen-ai-network/pull/706) | `23bbbcc5bb0c68aee9306c0444d7e013711c9cf9` | OPEN / DRAFT / unmerged; mergeable=true is not approval | Core CI [46207396867](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396867) PENDING; job endpoint currently returns **0 jobs**. Factory Local Loop [46207396859](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859): Windows queue/worker/SQLite read-back job [141173169721](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859/job/141173169721) QUEUED. Preflight [46207396875](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396875) SUCCESS (one Linux offline fixture job; six conditional jobs SKIPPED). Clippy [46207396865](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396865) SUCCESS. | FAILURE — external Vercel build-rate-limit | 169 COMMENTED / 0 APPROVED |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `32f90e50c0244f53fe169c9916e70993e846d2b4` | OPEN / DRAFT / unmerged | Core CI [46207320814](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814) PENDING; resolver job [141172891096](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814/job/141172891096) PENDING. Clippy [46207320762](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320762) SUCCESS. | FAILURE — external Vercel build-rate-limit | 4 COMMENTED / 0 APPROVED |
+| [#712](https://github.com/X84657465/global-citizen-ai-network/pull/712) | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | OPEN / READY / unmerged | Newest Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) QUEUED; resolver [141172207329](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746/job/141172207329) QUEUED. A prior same-HEAD run [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) completed SUCCESS with resolver, Windows quality gates, PostgreSQL/RLS and Ollama/local integration SUCCESS; however the newer queued attempt is not terminal and must be tracked separately. Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. | FAILURE — external Vercel build-rate-limit | 3 COMMENTED / 0 APPROVED |
+| [#716](https://github.com/X84657465/global-citizen-ai-network/pull/716) | `16a645cf142de788cff0281ff91d0c7d95c7309c` | OPEN / DRAFT / unmerged | Core CI [46207264486](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264486) PENDING; resolver job [141172715000](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264486/job/141172715000) PENDING. Clippy [46207264631](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264631) SUCCESS. | FAILURE — external Vercel build-rate-limit | 1 COMMENTED / 0 APPROVED |
+
+## Disposition and next actions
+- No PR has a formal APPROVED review. COMMENTED bot/owner reviews are not approvals. No PR was marked Ready or merged in this inspection.
+- #706: preserve the queued Windows Local Loop run. Core CI is PENDING with an empty job listing at this instant; do not call this PASS or assume the required jobs ran.
+- #711: preserve the pending resolver; do not issue blind reruns or increase the serialized Windows runner queue.
+- #712: the prior completed Core CI provides positive exact-HEAD evidence, but the newest same-HEAD attempt remains QUEUED. Keep merge hold pending terminal current-attempt evaluation and independent formal approval.
+- #716: current Core CI resolver is PENDING. This handoff commit itself changes the PR HEAD and will require new exact-HEAD CI evidence.
+- Vercel failures on all four PR heads are the external `build-rate-limit` condition, not evidence of a successful deployment. Do not bypass quota or claim deployment.
+- Repository metadata confirms admin/maintain/push access and default branch `main`; it does not establish merge authorization. No source workflow, Factory implementation, secrets, permissions, branch protection, production data, or deployment configuration was changed.
+- Main's combined status API returned Vercel SUCCESS only; main Actions/acceptance coverage remains unverified by this query.
+
+## Work completed in this round
+- Re-fetched main's latest commit, all open PR metadata and exact HEADs, combined statuses, PR-triggered workflow runs, latest-attempt jobs, and formal review records.
+- Appended this evidence checkpoint to the documentation-only handoff branch. No tests were run because this commit changes documentation only; the new exact-HEAD CI is pending its own validation.
+- No Draft was removed, no review was fabricated, no PR merged, and no deployment performed.
+
+**Overall: BLOCKED / NOT RELEASE-READY.** Keep all merge holds; finish queued exact-HEAD CI, obtain independent formal approvals, and resolve the external Vercel quota constraint without weakening controls.
