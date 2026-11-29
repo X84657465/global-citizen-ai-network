@@ -53,8 +53,7 @@ jobs:
           script: |
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS } = require(policyPath);
-            const normalizeWorkflowRunPath = workflowPath => typeof workflowPath === 'string' ? workflowPath.split('@', 1)[0] : '';
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, normalizeWorkflowRunPath } = require(policyPath);
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const marker = '<!-- pr-acceptance-gate -->';
