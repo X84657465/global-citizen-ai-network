@@ -78,6 +78,9 @@ test("PR acceptance requires exact-head Factory E2E before evaluating the accept
   assert.match(source, /run\.status === 'completed' && run\.conclusion === 'success'/);
   assert.match(source, /attempt_number: selectedFactoryRun\.run_attempt/);
   assert.match(source, /normalizeWorkflowPath/);
+  assert.match(source, /candidateFactoryDefinitionSha === trustedFactoryDefinitionSha/);
+  assert.match(source, /ref: pr\.base\.sha/);
+  assert.match(source, /trustedFactoryWorkflowDefinition/);
   assert.match(source, /headSha: job\.head_sha/);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
   assert.match(source, /Factory Windows E2E:/);
