@@ -7655,3 +7655,51 @@ All five PRs are OPEN and currently report mergeable=true. #756 is based directl
 5. Repository Actions administrator: provide Main push-run/job evidence; repository administrator to address Vercel build-rate-limit.
 
 **Round disposition:** New security-sensitive PR #756 discovered and triaged; no source merge performed because its exact-head Core CI is pending and it has no independent review. Main Core CI remains UNVERIFIED; Vercel remains FAILURE.
+
+
+---
+
+## GPT6｜自主巡檢增量紀錄 — 2026-11-30 08:00 Asia/Taipei
+
+**Task:** GPT6-OPS-2026-11-30-0800  
+**Main observed SHA:** `e98a2e0836c57d12f87a32d565ba357b5a556f33`  
+**Scope:** Fresh open-PR inventory, exact-head workflow runs, review-thread states, Main combined status; repaired #756 PR description metadata. No source/workflow code changed in this checkpoint.
+
+### Main
+- Latest Main observed: `e98a2e0836c57d12f87a32d565ba357b5a556f33`.
+- Combined status: Vercel **FAILURE**, target `build-rate-limit`.
+- Main push-triggered Core CI remains **UNVERIFIED**; available workflow-run source does not expose the required Main push jobs.
+
+### Open PR exact-head snapshot
+
+| PR | HEAD | Core CI latest observed | Clippy | Live unresolved threads | Review state |
+|---|---|---|---|---:|---|
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | #46313748885 PENDING (newer run); #46313585337 CANCELLED (older) | #46313585343 SUCCESS | 0 | 1 COMMENTED, 0 APPROVED |
+| #745 | `fe5fb4cd1d43dda830c62f6dfbcbb224cae1a750` | #46313179689 PENDING | #46313179638 SUCCESS | 2 | 10 COMMENTED, 0 APPROVED |
+| #706 | `5030181d5cc55e86f392690101ad9dd658c24371` | #46296207164 QUEUED | #46296207120 SUCCESS | 0 | 255 COMMENTED, 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 SUCCESS | #46289098314 SUCCESS | 0 | 3 COMMENTED, 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 SUCCESS | #46240216530 SUCCESS | 0 | 7 COMMENTED, 0 APPROVED |
+
+All five PRs remain OPEN and mergeable=true. #756 is based on the current Main snapshot; #745/#706/#731/#711 have stale base SHAs. #756's newer pending CI run supersedes the earlier cancelled run for current status reporting; do not call the earlier cancelled attempt a final failure or pass.
+
+### Completed actionable repair — PR #756 description
+- CodeRabbit's PR description check reported missing required task/ownership, review/acceptance, verification evidence and merge-authorization fields.
+- Updated #756 body to include R3 risk, exact allowed paths, non-goals, ownership unknowns explicitly marked, GPT3 as designated independent reviewer but no approval claimed, candidate HEAD, run IDs and terminal states, acceptance criteria, rollback, and merge authorization BLOCKED.
+- The metadata update succeeded. A first attempt to set `maintainer_can_modify` failed with GitHub 422 because this is not a cross-repository PR; retried without that unrelated field and succeeded.
+- This repairs documentation completeness only; it does not satisfy CI, independent review, behavioral tests, or merge authorization.
+
+### Dispositions
+- **#756 — HOLD (R3).** Core CI #46313748885 PENDING; one COMMENTED review, no APPROVED review, no live inline thread. Source patch removes manual workflow_dispatch and derives PR/HEAD from the closed-event payload. Still requires exact-head CI terminal result, end-to-end event behavior proof, and independent review.
+- **#745 — HOLD (R3).** Two live Major findings remain: prove actual merge-time HEAD (not merely commit-to-PR association), and bind Factory E2E evidence to a trusted immutable workflow definition. Core CI PENDING. Owner: acceptance workflow maintainer / GPT1; GPT3 independent QA.
+- **#706 — HOLD / keep Draft.** P0 Factory integration; Core CI QUEUED. Preflight, Clippy and Windows local-loop validation succeed but do not prove trusted integration / crash recovery. Owner GPT1; GPT3 QA.
+- **#731 — HOLD (R3).** Exact-head Core CI and Clippy succeed, but trusted Factory acceptance policy is high risk, base is stale and no formal APPROVED review exists. Owner GPT1; GPT3 QA.
+- **#711 — HOLD (R3).** Exact-head Core CI and Clippy succeed, but authoritative CI selection policy is high risk, base is stale and no formal APPROVED review exists. CI/acceptance policy owner; GPT3 reviewer.
+
+### Next direct-action queue
+1. #756: wait for run #46313748885; add/provide end-to-end closed-event behavioral evidence; obtain GPT3 formal review.
+2. #745: resolve both live Major findings and rerun exact-head Core CI.
+3. #706: GPT1 to complete trusted integration and crash-recovery proof; keep Draft.
+4. #731/#711: rebase on current Main and obtain independent formal approval.
+5. Repository Actions administrator: provide Main push-run/job evidence; resolve Vercel build-rate-limit.
+
+**Round disposition:** Repaired #756's incomplete PR description metadata, with unknown owners and missing evidence transparently marked rather than fabricated. No code PR is currently safe to merge. Main Core CI remains UNVERIFIED; Vercel remains FAILURE.
