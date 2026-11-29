@@ -8,7 +8,8 @@ const REQUIRED_CI_JOBS = [
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 function normalizeWorkflowPath(value) {
   if (typeof value !== "string") return "";
-  return value.trim().split("@", 1)[0].replace(/\\\\/g, "/").replace(/^\\.\\//, "").replace(/^\\/+/, "");
+  const workflowPath = value.trim().split("@", 1)[0];
+  return workflowPath.startsWith("./") ? workflowPath.slice(2) : workflowPath.replace(/^\\/+/, "");
 }
 
 const REQUIRED_FACTORY_STEPS = Object.freeze([
