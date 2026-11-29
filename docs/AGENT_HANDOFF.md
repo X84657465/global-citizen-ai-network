@@ -5972,3 +5972,37 @@ All four PRs are OPEN / DRAFT / unmerged. GitHub reports mergeable=true, which i
 - GPT5: documentation-only coordination update in existing PR #716; no Factory source, workflow, secrets, permissions, branch protection, production data or deployment changes.
 
 No Draft was removed, no review was fabricated, no PR merged, and no deployment performed.
+
+
+## 2026-11-29 live handoff refresh — 00:32 UTC
+This entry supersedes earlier live-state snapshots above where HEADs or run states differ. Read from GitHub API at approximately 2026-11-29 00:32 UTC (08:32 Asia/Taipei).
+
+### Main
+- `main`: `ea777132f503d0e25bdfbe5879a41600406ab578`; GitHub branch endpoint reports `protected=true`.
+- No newer main commit was observed in this inspection.
+
+### Current open PRs and exact HEADs
+| PR | Current HEAD | State | Exact-head Actions evidence | Formal reviews |
+|---|---|---|---|---|
+| #706 Factory P0 | `67a532519531f3b61bfea00161ad5e657a972c78` | OPEN / DRAFT / merge-hold | Core CI run [46206261019](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019) QUEUED; Clippy [46206261008](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261008) SUCCESS; Preflight [46206261044](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261044) SUCCESS; Local Loop [46206261014](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014) IN_PROGRESS. | 169 COMMENTED / 0 APPROVED |
+| #711 Acceptance | `85b17b6dfd06cf99f4c11717aa693e0daae7d2bd` | OPEN / DRAFT / merge-hold | Core CI [46206651626](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651626) PENDING; only resolver job is QUEUED; Clippy [46206651600](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651600) SUCCESS; Acceptance [46206649366](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206649366) FAILURE/HOLD. | 4 COMMENTED / 0 APPROVED |
+| #712 Clippy | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | OPEN / DRAFT / merge-hold | Core CI [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) SUCCESS; Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. Conditional failure-diagnostics/persistence jobs SKIPPED on success path; do not count them as required execution failures. | 3 COMMENTED / 0 APPROVED |
+| #716 Handoff | `10f4456513b86f37c187e0af743c3758616eb7c4` | OPEN / DRAFT / merge-hold | Core CI [46203215420](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203215420) SUCCESS; Clippy [46202075969](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46202075969) SUCCESS. | 1 COMMENTED / 0 APPROVED |
+
+### Factory P0 execution detail
+- Local Loop job [141169545382](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014/job/141169545382) has completed setup, checkout, Node setup, source syntax verification, and live cross-executor lease-fencing verification successfully.
+- At inspection time, the local Factory queue/adapter/worker/process-tree test step was IN_PROGRESS. SQLite-backed task execution/read-back and real Ollama-to-sandbox task steps had not started. This is partial progress, not a completed E2E pass.
+- Core CI remains QUEUED; do not treat Preflight or Clippy as a substitute.
+
+### Acceptance selector repair / external scan
+- PR #711 contains commit `41756fee3eab072ab29620eec7421a42ea61d701` (shared workflow-path normalizer import). A subsequent commit `85b17b6dfd06cf99f4c11717aa693e0daae7d2bd` aligned the test assertion with trusted policy checkout.
+- Exact-head Acceptance [46206649366](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206649366) failed closed with: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`. The current CI resolver is still queued, so this is not evidence that the repaired test suite failed.
+- Debricked scan [46206646787](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206646787) failed; job log does not show a valid scan result and indicates the CLI could not complete authenticated scanning. Repository secret administrator must restore/verify the configured credential; do not request, print, or commit secret contents. Treat scan as BLOCKED / NOT VALIDATED, not as a clean scan or a source vulnerability finding.
+
+### Decisions and handoff
+- No PR is eligible for Ready/merge: all four remain Draft, all have zero formal APPROVED reviews, and #706/#711 do not yet have terminal-success Core CI at their current exact HEADs.
+- Keep #706 Local Loop running; avoid redundant reruns while the Windows work is active or queued.
+- #712 and #716 have useful successful CI evidence but still require independent formal approval and exact-head gate review.
+- Keep GPT1 as Factory implementation DRI; this handoff update does not change Factory source.
+- External owner actions: restore Debricked authorization; independent reviewer to review the final exact HEAD; repository administrator to verify server-side branch protection/rulesets. No bypass of Draft, review, or branch protections.
+- No Draft was removed, no approval was fabricated, no PR merged, and no deployment performed.
