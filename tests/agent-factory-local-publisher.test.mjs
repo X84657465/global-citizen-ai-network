@@ -424,6 +424,9 @@ test("local publisher rejects Trusted Oracle evidence-body drift between recover
 
   tamperAfterInitialPublication = true;
   const beforeRecovery = github.calls.length;
+  const beforeRecoveryPublication = fixture.queue.getPublication(fixture.taskId);
+  const beforeRecoveryEvents = fixture.queue.events(fixture.taskId);
+  assert.equal(beforeRecoveryPublication.state, "draft_pr_created");
   await assert.rejects(publishAcceptedLocalFactoryTask({
     taskRecord: fixture.queue.get(fixture.taskId),
     taskEvents: fixture.queue.events(fixture.taskId),
@@ -436,8 +439,10 @@ test("local publisher rejects Trusted Oracle evidence-body drift between recover
   assert.equal(github.prCreateCount, 1, "evidence drift must not create a duplicate Draft PR");
   assert.ok(github.calls.slice(beforeRecovery).every((call) => call.method === "GET"),
     "evidence drift recovery must remain read-only against GitHub");
-  assert.equal(fixture.queue.getPublication(fixture.taskId).state, "prepared",
-    "a changed remote evidence body must not be checkpointed as draft_pr_created");
+  assert.deepEqual(fixture.queue.getPublication(fixture.taskId), beforeRecoveryPublication,
+    "evidence rejection must preserve the previously durable Draft PR checkpoint");
+  assert.deepEqual(fixture.queue.events(fixture.taskId), beforeRecoveryEvents,
+    "evidence rejection must not add publication events");
 });
 
 test("published Issue-origin Draft PR preserves the V2 ai-task marker", async (t) => {
