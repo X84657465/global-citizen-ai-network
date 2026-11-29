@@ -260,14 +260,16 @@ test("incomplete or duplicate required jobs in a real CI run are preserved for f
 });
 
 
-test("PR acceptance uses the shared trusted workflow-path normalizer", async () => {
+test("PR acceptance uses trusted policy normalization with a backward-compatible fallback", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.ok(source.includes("const { evaluateAcceptance, REQUIRED_CI_JOBS, normalizeWorkflowRunPath } = require(policyPath);"));
-  assert.doesNotMatch(source, /const normalizeWorkflowRunPath =/);
+  assert.match(source, /const acceptancePolicy = require\(policyPath\)/);
+  assert.match(source, /typeof acceptancePolicy\.normalizeWorkflowRunPath === 'function'/);
+  assert.match(source, /workflowPath => typeof workflowPath === 'string' \? workflowPath\.split\('@', 1\)\[0\] : ''/);
   assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/ci.yml'"));
   assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/agent-task-preflight.yml'"));
   assert.match(source, /Checkout trusted policy from default branch/);
+  assert.doesNotMatch(source, /require\(['"].*head\.ref.*pr-acceptance-policy/);
 });
 
 
