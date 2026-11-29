@@ -17,7 +17,7 @@ const REQUIRED_FACTORY_STEPS = Object.freeze([
 const FACTORY_PATH_PATTERNS = Object.freeze([
   /^lib\/agent-factory-(?:local-|cross-executor-|trusted-oracle|issue-intake)/,
   /^scripts\/factory-(?:local|coordinator)/,
-  /^\.github\/workflows\/factory-local-loop-/ ,
+  /^\.github\/workflows\/factory-local-loop-/,
   /^tests\/(?:agent-factory-(?:local-|cross-executor-|trusted-oracle|issue-intake)|factory-local-loop-)/
 ]);
 
