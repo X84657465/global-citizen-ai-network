@@ -405,10 +405,10 @@ test("local publisher rejects Trusted Oracle evidence-body drift between recover
     baseSha: fixture.baseSha,
     onListPulls: ({ readCount, pulls }) => {
       if (tamperAfterInitialPublication && readCount === 4 && pulls[0]) {
-        pulls[0].body = pulls[0].body.replace(
-          "Trusted Oracle contract SHA-256: " + String.fromCharCode(96) + "a".repeat(64) + String.fromCharCode(96),
-          "Trusted Oracle contract SHA-256: " + String.fromCharCode(96) + "f".repeat(64) + String.fromCharCode(96),
-        );
+        const evidenceLine = pulls[0].body.split(/\r?\n/).find((line) => line.startsWith("- Trusted Oracle contract SHA-256: "));
+        assert.ok(evidenceLine, "the published PR must contain its Oracle contract evidence");
+        pulls[0].body = pulls[0].body.replace(evidenceLine,
+          "- Trusted Oracle contract SHA-256: " + String.fromCharCode(96) + "f".repeat(64) + String.fromCharCode(96));
       }
     },
   });
