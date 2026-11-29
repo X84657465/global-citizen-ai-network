@@ -320,6 +320,11 @@ jobs:
             "- Source SHA: " + (evidence.source?.headSha || "UNKNOWN"),
             "- Source conclusion: " + (evidence.source?.conclusion || "UNKNOWN"),
             "- Capture: " + evidence.captureStatus,
+            "- Recovery path: " + (evidence.recoveryPath || "UNKNOWN"),
+            "- Required recovery jobs: " + (evidence.requiredRecoveryJobs || []).map(job =>
+              job.role + "=" + job.status + "/" + job.conclusion +
+              (job.stepSucceeded ? " (controller step SUCCESS)" : " (controller step not verified)")
+            ).join("; "),
             "- Failure stage: " + evidence.failureStage,
             "- Classification: " + evidence.failureClassification,
             "- Failed steps captured: " + (evidence.failedSteps?.length ?? "UNKNOWN"),
