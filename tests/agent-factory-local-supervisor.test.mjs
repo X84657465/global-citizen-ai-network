@@ -172,3 +172,84 @@ test("supervisor restarts a crashed worker with the same queue and stops it grac
     rmSync(fixture.directory, { recursive: true, force: true });
   }
 });
+
+
+function addValidQueueTask(databasePath, title) {
+  const queue = createLocalFactoryQueue({ databasePath });
+  try {
+    return queue.add({
+      title,
+      payload: { schema_version: 1, kind: "local-queue-tests" },
+    }).id;
+  } finally {
+    queue.close();
+  }
+}
+
+function killWindowsProcessTree(pid) {
+  const result = spawnSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], {
+    encoding: "utf8",
+    windowsHide: true,
+    timeout: 10_000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+}
+
+test("Windows supervisor restarts a crashed worker and preserves completed SQLite tasks", {
+  skip: process.platform !== "win32" ? "Windows-only process-tree recovery test" : false,
+  timeout: 60_000,
+}, async () => {
+  const fixture = makeFixture();
+  const firstTask = addValidQueueTask(fixture.databasePath, "Before Windows worker crash");
+  const child = spawn(process.execPath, [supervisorPath], {
+    cwd: repositoryRoot,
+    env: fixture.env,
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const trace = observe(child);
+  let firstWorker = null;
+  let secondWorker = null;
+  let secondTask = null;
+  try {
+    firstWorker = await trace.waitFor(({ event }) => event === "supervisor_worker_started");
+    await trace.waitFor(({ event, task_id, status }) =>
+      event === "task_finished" && task_id === firstTask && status === "succeeded"
+    );
+
+    killWindowsProcessTree(firstWorker.worker_pid);
+    await trace.waitFor(({ event, worker_pid }) =>
+      event === "supervisor_worker_exited" && worker_pid === firstWorker.worker_pid
+    );
+    await trace.waitFor(({ event }) => event === "supervisor_restart_scheduled");
+    secondWorker = await trace.waitFor(({ event, worker_pid }) =>
+      event === "supervisor_worker_started" && worker_pid !== firstWorker.worker_pid
+    );
+
+    secondTask = addValidQueueTask(fixture.databasePath, "After Windows worker restart");
+    await trace.waitFor(({ event, task_id, status }) =>
+      event === "task_finished" && task_id === secondTask && status === "succeeded"
+    );
+
+    killWindowsProcessTree(child.pid);
+    await trace.exited;
+
+    const queue = createLocalFactoryQueue({ databasePath: fixture.databasePath });
+    try {
+      const restored = queue.list().filter(({ id }) => [firstTask, secondTask].includes(id));
+      assert.deepEqual(restored.map(({ id, status, attempts }) => [id, status, attempts]), [
+        [firstTask, "succeeded", 1],
+        [secondTask, "succeeded", 1],
+      ]);
+    } finally {
+      queue.close();
+    }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      try { killWindowsProcessTree(child.pid); } catch { /* the supervisor may already have exited */ }
+    }
+    await trace.exited;
+    rmSync(fixture.directory, { recursive: true, force: true });
+  }
+});
