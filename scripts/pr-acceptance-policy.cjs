@@ -5,6 +5,14 @@ const REQUIRED_CI_JOBS = [
   "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
+const REQUIRED_FACTORY_STEPS = Object.freeze([
+  "Verify local Factory source syntax",
+  "Exercise desktop one-click Windows supervisor harness",
+  "Verify cross-executor lease fencing against the live Factory control plane",
+  "Run local Factory queue, adapter, worker and process-tree tests",
+  "Execute one real SQLite-backed local queue task and reopen evidence",
+  "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+]);
 
 function evaluateAcceptance(input) {
   const failures = [];
@@ -88,10 +96,21 @@ function evaluateAcceptance(input) {
         detail: `Expected exactly one ${REQUIRED_FACTORY_JOB} job in Factory run ${factory.runId || "UNKNOWN"} attempt ${factory.runAttempt || "UNKNOWN"}; observed ${requiredFactoryJobs.length}.` });
     } else {
       const job = requiredFactoryJobs[0];
-      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt ||
+      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factory.headSha ||
           job.status !== "completed" || job.conclusion !== "success") {
         failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
           detail: `${REQUIRED_FACTORY_JOB}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and be completed/success; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
+      }
+      const steps = Array.isArray(job.steps) ? job.steps : [];
+      for (const name of REQUIRED_FACTORY_STEPS) {
+        const matches = steps.filter(step => step?.name === name);
+        if (matches.length !== 1) {
+          failures.push({ code: matches.length === 0 ? "FACTORY_STEP_MISSING" : "FACTORY_STEP_DUPLICATE",
+            detail: `${name}: expected exactly one critical step; observed ${matches.length}.` });
+        } else if (matches[0].status !== "completed" || matches[0].conclusion !== "success") {
+          failures.push({ code: "FACTORY_STEP_NOT_SUCCESS",
+            detail: `${name}: critical step must be completed/success; observed ${matches[0].status || "UNKNOWN"}/${matches[0].conclusion || "UNKNOWN"}.` });
+        }
       }
     }
   }

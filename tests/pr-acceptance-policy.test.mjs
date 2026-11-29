@@ -20,6 +20,14 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
+const factoryStepNames = [
+  "Verify local Factory source syntax",
+  "Exercise desktop one-click Windows supervisor harness",
+  "Verify cross-executor lease fencing against the live Factory control plane",
+  "Run local Factory queue, adapter, worker and process-tree tests",
+  "Execute one real SQLite-backed local queue task and reopen evidence",
+  "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+];
 function validFactory(overrides = {}) {
   const runId = 54321, runAttempt = 4;
   return {
@@ -28,7 +36,8 @@ function validFactory(overrides = {}) {
     event: "pull_request", runId, runAttempt, headSha: sha,
     status: "completed", conclusion: "success",
     jobs: [{ name: "Windows local queue, worker and SQLite read-back",
-      runId, runAttempt, status: "completed", conclusion: "success" }],
+      runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
+      steps: factoryStepNames.map(name => ({ name, status: "completed", conclusion: "success" })) }],
     ...overrides,
   };
 }
@@ -64,12 +73,37 @@ test("rejects missing, duplicate, wrong-SHA, wrong-run and wrong-attempt Factory
   const duplicate = validFactory(); duplicate.jobs.push({ ...duplicate.jobs[0] });
   assert.ok(evaluateAcceptance(valid({ factory: duplicate })).failures.some(x => x.code === "FACTORY_JOB_DUPLICATE"));
 });
+
+test("rejects incomplete, ambiguous or unsuccessful Factory critical step evidence", () => {
+  for (const [mutate, code] of [
+    [job => delete job.steps, "FACTORY_STEP_MISSING"],
+    [job => { job.steps = []; }, "FACTORY_STEP_MISSING"],
+    [job => job.steps.pop(), "FACTORY_STEP_MISSING"],
+    [job => job.steps.push({ ...job.steps[0] }), "FACTORY_STEP_DUPLICATE"],
+    [job => { job.steps[0].conclusion = "skipped"; }, "FACTORY_STEP_NOT_SUCCESS"],
+    [job => { job.steps[0].conclusion = "failure"; }, "FACTORY_STEP_NOT_SUCCESS"],
+    [job => { job.steps[0].status = "in_progress"; }, "FACTORY_STEP_NOT_SUCCESS"],
+    [job => { job.steps[0].conclusion = null; }, "FACTORY_STEP_NOT_SUCCESS"],
+    [job => { job.headSha = "b".repeat(40); }, "FACTORY_JOB_NOT_SUCCESS"],
+    [job => delete job.headSha, "FACTORY_JOB_NOT_SUCCESS"],
+  ]) {
+    const factory = validFactory();
+    mutate(factory.jobs[0]);
+    const result = evaluateAcceptance(valid({ factory }));
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(x => x.code === code), code);
+  }
+});
+
 test("PR acceptance subscribes to Factory Windows E2E completion and evaluates its exact run", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /Factory Local Loop Windows Validation/);
   assert.match(source, /factory-local-loop-windows-validation\.yml/);
   assert.match(source, /factory\.jobs = factoryJobsResponse\.data\.jobs\.map/);
+  assert.match(source, /headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,\s*steps: Array\.isArray\(job\.steps\)/);
+  const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
+  for (const name of factoryStepNames) assert.ok(localWorkflow.includes("- name: " + name), name);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
 });
 test("rejects a required job with SKIPPED", () => {
