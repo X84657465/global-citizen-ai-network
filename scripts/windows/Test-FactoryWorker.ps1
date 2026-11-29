@@ -14,7 +14,7 @@ $script:CliPath = Join-Path $script:RepoRoot "scripts\factory-local.mjs"
 $script:SupervisorPath = Join-Path $script:RepoRoot "scripts\factory-local-supervisor.mjs"
 $script:NodeExe = $null
 $script:NodeReady = $false
-$script:Checks = New-Object System.Collections.Generic.List[object]
+$script:Checks = @()
 $startedAt = (Get-Date).ToUniversalTime().ToString("o")
 $branch = ""
 $localRoot = Join-Path $env:LOCALAPPDATA "GCAN\Factory"
@@ -24,6 +24,7 @@ $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $reportPath = Join-Path $reportRoot ("one-click-test-" + $stamp + ".json")
 $latestPath = Join-Path $reportRoot "latest-one-click-test.json"
 $tempRoot = Join-Path $env:TEMP ("gcan-factory-one-click-" + [guid]::NewGuid().ToString("N"))
+$script:TempRoot = $tempRoot
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
 $originalEnv = @{}
 $envNames = @(
@@ -43,13 +44,13 @@ function Add-Check {
     detail = $Detail
     checked_at = (Get-Date).ToUniversalTime().ToString("o")
   }
-  $script:Checks.Add($item) | Out-Null
+  $script:Checks += $item
   Write-Host ("[" + $Status + "] " + $Name + " - " + $Detail)
 }
 
 function Invoke-FactoryJson {
   param([string[]]$Arguments, [switch]$AllowFailure)
-  $stderrPath = Join-Path $tempRoot ("cli-stderr-" + [guid]::NewGuid().ToString("N") + ".log")
+   $stderrPath = Join-Path $script:TempRoot ("cli-stderr-" + [guid]::NewGuid().ToString("N") + ".log")
   $output = & $script:NodeExe $script:CliPath @Arguments 2> $stderrPath
   $exitCode = $LASTEXITCODE
   $raw = ($output | Out-String).Trim()
@@ -70,15 +71,15 @@ function Invoke-FactoryJson {
 
 function Read-FactoryEvents {
   param([string]$Path)
-  $items = New-Object System.Collections.Generic.List[object]
+  $items = @()
   if (Test-Path -LiteralPath $Path) {
     foreach ($line in (Get-Content -LiteralPath $Path -ErrorAction SilentlyContinue)) {
       try {
-        $items.Add((ConvertFrom-Json -InputObject $line -ErrorAction Stop)) | Out-Null
+        $items += (ConvertFrom-Json -InputObject $line -ErrorAction Stop)
       } catch { }
     }
   }
-  return $items.ToArray()
+  return $items
 }
 
 function Wait-FactoryEvent {
@@ -107,7 +108,10 @@ function Stop-ProcessTree {
 
 function Restore-TestEnvironment {
   foreach ($name in $envNames) {
-    [Environment]::SetEnvironmentVariable($name, $originalEnv[$name], "Process")
+    try {
+      if ($null -eq $originalEnv[$name]) { Remove-Item -Path ("Env:" + $name) -ErrorAction SilentlyContinue }
+      else { Set-Item -Path ("Env:" + $name) -Value ([string]$originalEnv[$name]) }
+    } catch { Write-Host ("Could not restore process environment variable " + $name + ".") }
   }
 }
 
