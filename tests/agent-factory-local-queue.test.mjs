@@ -688,6 +688,23 @@ test("SQLite publication stages survive restart and recover idempotently", () =>
       branch,
       patch_sha256: patchSha,
     };
+    const eventsBeforePublication = first.events(id).length;
+    const commitSha = "1".repeat(40);
+    const pullUrl = "https://github.com/test-owner/test-repo/pull/777";
+    for (const invalid of [
+      { state: "prepared", commit_sha: commitSha },
+      { state: "prepared", pull_request_number: 777 },
+      { state: "branch_created", commit_sha: [commitSha] },
+      { state: "branch_created", commit_sha: commitSha, pull_request_url: pullUrl },
+      { state: "draft_pr_created", commit_sha: commitSha, pull_request_number: 777,
+        pull_request_url: "https://github.com/other/repo/pull/777" },
+      { state: "draft_pr_created", commit_sha: commitSha, pull_request_number: 777,
+        pull_request_url: "https://github.com/test-owner/test-repo/pull/778" },
+    ]) {
+      assert.throws(() => first.recordPublication(id, { ...identity, ...invalid }), TypeError);
+      assert.equal(first.getPublication(id), null);
+      assert.equal(first.events(id).length, eventsBeforePublication);
+    }
     assert.equal(first.recordPublication(id, { ...identity, state: "prepared" }).state, "prepared");
     assert.equal(first.recordPublication(id, {
       ...identity, state: "branch_created", commit_sha: "1".repeat(40),
