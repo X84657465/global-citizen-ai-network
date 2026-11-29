@@ -6046,3 +6046,34 @@ This is a newer evidence snapshot than earlier tables in this handoff. Always us
 - No tests were run for this documentation-only update. No merge or deployment is claimed.
 
 **Disposition: BLOCKED / NOT RELEASE-READY.** Preserve in-flight Factory work, wait for exact-HEAD CI terminal results, obtain independent formal approvals, and resolve the external deployment blocker without bypassing controls.
+
+
+## 2026-11-29 live handoff refresh — 00:37 UTC
+Second refresh after the 00:32 UTC snapshot. Verified against GitHub REST at approximately 2026-11-29 00:37 UTC (08:37 Asia/Taipei).
+
+### Main
+- `main` remains `ea777132f503d0e25bdfbe5879a41600406ab578`; branch endpoint reports `protected=true`.
+
+### PR state / exact HEAD
+| PR | HEAD | State | Latest relevant CI / jobs | Reviews |
+|---|---|---|---|---|
+| #706 | `67a532519531f3b61bfea00161ad5e657a972c78` | OPEN / DRAFT / merge-hold | Core CI [46206261019](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019) QUEUED; metadata resolver SUCCESS, Windows quality-gates job QUEUED. Local Loop [46206261014](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014) IN_PROGRESS; Windows queue/worker/SQLite read-back job [141169545382](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014/job/141169545382) IN_PROGRESS. Preflight [46206261044](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261044) SUCCESS; Clippy [46206261008](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261008) SUCCESS. | 169 COMMENTED / 0 APPROVED |
+| #711 | `85b17b6dfd06cf99f4c11717aa693e0daae7d2bd` | OPEN / DRAFT / merge-hold | Core CI [46206651626](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651626) PENDING; metadata resolver QUEUED. Clippy [46206651600](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651600) SUCCESS. Acceptance [46206649366](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206649366) FAILURE/HOLD (exact-head gate correctly refuses missing required CI/approval/Draft readiness). | 4 COMMENTED / 0 APPROVED |
+| #712 | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | OPEN / **READY (not Draft)** / merge-hold | Newer Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) PENDING; metadata resolver PENDING. Earlier exact-HEAD Core CI [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) SUCCESS and Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. Latest Acceptance Gate [46207103224](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207103224) FAILURE/HOLD. | 3 COMMENTED / 0 APPROVED |
+| #716 | `1a088ccc310468825bb189c2637a5567625eac1d` | OPEN / DRAFT / merge-hold | Core CI [46206999828](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999828) PENDING; metadata resolver PENDING. Clippy [46206999862](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999862) SUCCESS. Acceptance [46206997934](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206997934) FAILURE/HOLD. Debricked [46206995930](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206995930) FAILURE: `Unauthorized. Specify access token.` | 1 COMMENTED / 0 APPROVED |
+
+### Clarifications
+- #712 changed from Draft to Ready since the prior snapshot. This does not clear its `merge-hold`, does not create a formal approval, and does not make the latest pending CI terminal-success.
+- #706 Local Loop remains in progress. The job is not a success and its SQLite read-back / complete real task path must not be reported as finished.
+- PR Acceptance failures for #711/#712/#716 are HOLD decisions, not proof that source tests failed: the gate explicitly checks exact-head required CI, approval and Draft readiness.
+- The Debricked failure on #716 is an external authorization blocker; the CLI explicitly returned Unauthorized / missing access token. Do not retry repeatedly, expose secrets, or claim a clean scan.
+- Factory implementation ownership remains with GPT1; GPT5 remains documentation-only. No Factory source/workflow, repository secret, branch protection, production data, or deployment changes were made by this refresh.
+
+### Next actions
+1. GPT1: complete #706 Windows Local Loop and exact-head Core CI; provide SQLite persistence/read-back and real Ollama-to-sandbox execution/restart evidence.
+2. GPT2: finish #711 exact-head CI resolver/Windows quality gates; do not mistake queued metadata resolution for completed CI.
+3. #712 owner: wait for latest CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) to reach a terminal result, then obtain independent formal approval.
+4. Repository secret administrator: restore authorized Debricked token; rerun scan only after credential confirmation.
+5. Independent reviewer / repository administrator: review final exact HEAD and verify server-side protection/rulesets. No bypass of required review or merge controls.
+
+No PR merged and no review fabricated in this refresh.
