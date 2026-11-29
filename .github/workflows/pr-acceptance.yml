@@ -248,7 +248,24 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = [706, 710].includes(prNumber);
+            const factoryPathMatches = filename => typeof filename === 'string' && (
+  filename.startsWith('lib/agent-factory-local-') ||
+  filename === 'lib/agent-factory-trusted-oracle.mjs' ||
+  filename === 'lib/agent-factory-cross-executor-coordinator.mjs' ||
+  filename === 'scripts/factory-local.mjs' ||
+  filename === 'scripts/factory-coordinator-smoke-test.mjs' ||
+  filename.startsWith('tests/agent-factory-local-') ||
+  filename === 'tests/agent-factory-cross-executor-coordinator.test.mjs' ||
+  filename === 'tests/agent-factory-trusted-oracle.test.mjs' ||
+  filename === 'tests/factory-local-loop-e2e-oracle.test.mjs' ||
+  filename === '.github/workflows/factory-local-loop-windows-validation.yml' ||
+  filename.startsWith('supabase/functions/factory-coordinator/') ||
+  (filename.startsWith('supabase/migrations/') && /factory/i.test(filename))
+);
+const factoryApplicable = changedFiles.some(file =>
+  factoryPathMatches(file.filename) ||
+  (file.previous_filename && factoryPathMatches(file.previous_filename))
+);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
@@ -260,17 +277,20 @@ jobs:
                 throw new Error('Factory Windows E2E workflow path did not match the required trusted workflow.');
               }
               const factoryRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
-                owner, repo, workflow_id: factoryWorkflow.id, head_sha: headSha,
-                event: 'pull_request', per_page: 100
+                owner, repo, workflow_id: factoryWorkflow.id, head_sha: headSha, per_page: 100
               });
+              // The producer intentionally uses push/workflow_dispatch, not pull_request:
+              // it runs privileged Windows E2E work on a self-hosted Runner.
               const matchingFactoryRuns = factoryRuns
-                .filter(run => matchesPullRequestRun(run, pr) &&
+                .filter(run => ['push', 'workflow_dispatch'].includes(run.event) &&
+                  run.head_sha === headSha && run.head_branch === pr.head.ref &&
+                  pr.head.repo && pr.head.repo.full_name === owner + '/' + repo &&
                   normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml')
                 .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const selectedFactoryRun = matchingFactoryRuns[0] || null;
               factory = {
                 applicable: true, workflowId: factoryWorkflow.id,
-                workflowPath: factoryWorkflow.path, event: 'pull_request',
+                workflowPath: factoryWorkflow.path, event: selectedFactoryRun ? selectedFactoryRun.event : null,
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
                 headSha, status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
