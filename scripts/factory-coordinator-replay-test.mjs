@@ -186,12 +186,47 @@ async function verifyIssueReservationRecovery() {
     const claimed = newQueue.claim("successor-worker", { coordinatorFencingToken: takeover.fencing_token });
     assert.equal(claimed.id, taskId);
     assert.equal(claimed.attempts, 1);
+    const [originalStart] = newQueue.listPendingCoordinatorStates();
     await flushFactoryCoordinatorOutbox({ queue: newQueue, coordinator: successor, lease: takeover });
     assert.equal(newQueue.claim("duplicate-worker", { coordinatorFencingToken: takeover.fencing_token }), null);
     assert.equal(sql("select to_json(state->>'task_id') from factory_control.task_state where scope_key=" + quote(workerScope)), taskId);
     assert.equal(successor.release(takeover), true);
     takeover = null;
     console.log("FACTORY_ISSUE_RESERVATION_FRESH_SQLITE_REPLAY_PASSED");
+
+    // A later executor loses the previous disk after the start was persisted.
+    // It may stage the intent again, but may not execute a fresh attempt 1.
+    lease = first.acquire();
+    assert.equal(lease.acquired, true);
+    oldQueue = createLocalFactoryQueue({ databasePath: join(root, "first.sqlite") });
+    await stageReservedIssueTask({ queue: oldQueue, coordinator: first, lease, payload });
+    assert.equal(oldQueue.claim("fresh-disk-worker", { coordinatorFencingToken: lease.fencing_token }).attempts, 1);
+    const [duplicateStart] = oldQueue.listPendingCoordinatorStates();
+    await assert.rejects(flushFactoryCoordinatorOutbox({ queue: oldQueue, coordinator: first, lease }),
+      /factory_issue_dispatch_requires_reconciliation/);
+    assert.deepEqual(oldQueue.listPendingCoordinatorStates(), [duplicateStart]);
+    const replay = first.persistTaskState(lease, originalStart.event_id, originalStart.state);
+    assert.equal(replay.replayed, true);
+    assert.equal(sql("select count(*) from factory_control.task_state_events where scope_key=" + quote(workerScope)), 1);
+
+    // Synthetic terminal receipts exercise the SQL transition gate only:
+    // no AI task or real publication is claimed by this fixture.
+    const terminal = (start, status) => ({
+      task_id: taskId, status, attempts: start.state.attempts,
+      worker_id: start.state.worker_id, predecessor_event_id: start.event_id,
+    });
+    assert.equal(first.persistTaskState(lease, randomUUID(), terminal(originalStart, "failed")).persisted, true);
+    assert.throws(() => first.persistTaskState(lease, duplicateStart.event_id, duplicateStart.state),
+      /factory_issue_dispatch_requires_reconciliation/);
+    const retry = { event_id: randomUUID(), state: { ...duplicateStart.state, attempts: 2 } };
+    assert.equal(first.persistTaskState(lease, retry.event_id, retry.state).persisted, true);
+    assert.equal(first.persistTaskState(lease, randomUUID(), terminal(retry, "succeeded")).persisted, true);
+    assert.throws(() => first.persistTaskState(lease, randomUUID(), { ...retry.state, attempts: 3 }),
+      /factory_issue_dispatch_already_succeeded/);
+    assert.equal(sql("select count(*) from factory_control.task_state_events where scope_key=" + quote(workerScope)), 4);
+    assert.equal(first.release(lease), true);
+    lease = null;
+    console.log("FACTORY_ISSUE_DUPLICATE_DISPATCH_FENCE_PASSED");
   } finally {
     oldQueue?.close();
     newQueue?.close();
