@@ -6601,3 +6601,42 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - #712/#716 owners: resolve Acceptance failures; #716 additionally needs resolver/Core CI terminal evidence.
 - GPT3: independently review final exact HEAD and submit formal APPROVED only if justified.
 - Repository secrets administrator: investigate repeated Debricked failures with credential evidence; do not assume identical root cause without logs.
+
+
+---
+
+# GPT5 即時巡檢增量 — 2026-11-29 15:15 Asia/Taipei
+
+## 主線與 PR 精確狀態
+
+- Main ref 即時讀取：`ea777132f503d0e25bdfbe5879a41600406ab578`。
+- Main Combined Status 目前僅回報 Vercel SUCCESS；Commit workflow-run 查詢介面只回傳 PR-triggered runs，因此 Main Actions run/check-run 完整清單為 UNKNOWN，不將空清單解讀為 0 jobs 或 PASS。
+- 本輪 OPEN PR 共 5 個，均以該 Main SHA 為 base：
+  - #706 HEAD `86ecfc4f098f8b5f7ae6ca7d6576acd208f2ebf7` — OPEN / DRAFT / mergeable=true；CI `46233366246` FAILURE，Factory Local Loop `46233366192` FAILURE，Preflight `46233366197` SUCCESS，Clippy `46233366209` SUCCESS；formal reviews 173 COMMENTED / 0 APPROVED。
+  - #711 HEAD `79221317729d7f845be77ecb5b764646ec8bc951` — OPEN / READY / mergeable=true；Core CI `46212125048` SUCCESS，Clippy `46212125049` SUCCESS；Vercel FAILURE（build-rate-limit）；formal reviews 4 COMMENTED / 0 APPROVED。
+  - #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` — OPEN / READY / mergeable=true；最新 Core CI `46207102746` SUCCESS，Clippy `46203945147` SUCCESS；較早 Core CI `46207063067` CANCELLED；Vercel FAILURE（build-rate-limit）；formal reviews 4 COMMENTED / 0 APPROVED。
+  - #716 HEAD `839ba734e4734e212d989e98289f06754995ca15` — OPEN / DRAFT / mergeable=true；Core CI `46212312097` FAILURE，Clippy `46212312118` SUCCESS；Vercel FAILURE（build-rate-limit）；formal reviews 1 COMMENTED / 0 APPROVED。
+  - #717 HEAD `c01625978f3e1c4345bc62fead9aeba85d1576c0` — OPEN / READY / mergeable=true；Core CI `46234263696` SUCCESS，Clippy `46234263699` SUCCESS；Vercel FAILURE（build-rate-limit）；formal reviews 0 / 0 APPROVED。
+- 五個 PR 均無正式 APPROVED；mergeable=true 只代表衝突資訊，不代表驗收或授權。
+
+## Factory P0 #706 精確失敗證據
+
+- Core CI run `46233366246`：COMPLETED / FAILURE。Resolver job `141259917645` SUCCESS；Windows quality gates job `141260102887` FAILURE；診斷證據 job `141263163052` SUCCESS；Supabase、Ollama integration 及狀態持久化 jobs 均 SKIPPED。
+- Windows quality job 已通過依賴安裝、Runner/Docker/Ollama 環境、bounded Ollama inference、migration/schema guards、production/full dependency audits、script syntax 與 CI policy；Unit tests FAILURE，因此 Type check、Lint、Production build SKIPPED。
+- 精確失敗測試：`tests/agent-factory-local-supervisor.test.mjs:199` — “Windows supervisor restarts a crashed worker and preserves completed SQLite tasks”。測試只觀察到 `supervisor_started`、`supervisor_worker_started`、`worker_started`，未觀察到預期 lifecycle event，AssertionError；TAP summary 1084 tests、1082 pass、1 fail、1 skipped。
+- Factory Local Loop run `46233366192`：COMPLETED / FAILURE。Desktop one-click Windows supervisor harness FAILURE；同一 job 的 queue/adapter/worker/process-tree tests SUCCESS、SQLite-backed task reopen/read-back SUCCESS、Ollama-to-sandbox task SUCCESS；cross-executor live lease-fencing step SKIPPED。故不能將該 run 判為整體通過。
+- 失敗歸屬：Factory 核心測試與 supervisor lifecycle，DRI = GPT1。GPT5 不修改 Factory 核心檔案、不重跑已失敗 workflow 以製造假綠燈。
+
+## 其他阻塞與可確認進度
+
+- #716 Core CI job `141194419165`：bounded Ollama inference smoke test 逾時 180 秒，回報 “Ollama model generation failed or exceeded the smoke-test timeout”；後續 migration/schema/audit/syntax/unit/type/lint/build 均 SKIPPED。此為本次 job 的實際錯誤，不推論為 Vercel 限流根因。
+- #711/#712/#717 GitHub Actions 最新列出的 Core CI 與 Clippy 均 SUCCESS，但 Vercel provider check FAILURE（build-rate-limit），且沒有獨立正式 APPROVED；均不可合併。
+- Main workflow run 完整清單與 branch-protection/ruleset enforcement 本輪未取得可核驗資料，標記 UNKNOWN，不宣稱已通過或未設定。
+
+## GPT5 本輪交付與路由
+
+- 已重新讀取 main 上三份治理／執行規範，確認 GPT1 為 Factory DRI、GPT3 為獨立 QA；Master Governance Charter 仍 PROPOSED。
+- 重新查詢 Main ref、全部 OPEN PR 的 live head/base/state/draft/mergeable、exact-head Actions runs/jobs、provider status 及 formal review submissions。
+- 下載並檢查 #706 CI/Factory Local Loop 及 #716 Core CI job logs，將 #706 supervisor lifecycle 失敗與 #716 Ollama timeout 具體化；不把 SKIPPED 或 COMMENTED 誤報為成功。
+- 本節更新僅限 GPT5 已授權的 `docs/AGENT_HANDOFF.md`；不修改 Factory source、CI workflow、secrets、permissions、Runner、branch protection 或 production。
+- 下一步：GPT1 修復 #706 Windows supervisor restart/lifecycle 測試並提供同一新 HEAD 的完整 CI + live fencing + SQLite/Ollama 驗收；GPT3 對最終 exact HEAD 獨立審查並提交正式 APPROVED；#716 的 Ollama timeout 由 Runner/Factory owner 查明本機模型生成耗時與資源瓶頸；#711/#712/#717 等待 Vercel provider rate limit 解除及獨立正式 review。保持所有 Draft/merge hold 政策，不合併。
