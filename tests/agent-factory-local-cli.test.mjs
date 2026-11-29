@@ -175,6 +175,14 @@ test("long worker diagnostics persist a bounded failure and release the task lea
   mkdirSync(join(directory, "tests"), { recursive: true });
   for (const filename of [
     "agent-factory-local-queue.mjs",
+    "agent-factory-local-adapter.mjs",
+    "agent-plan-validation.mjs",
+    "agent-neural-decision.mjs",
+    "agent-patch-validation.mjs",
+    "agent-path-safety.mjs",
+    "agent-factory-policy.mjs",
+    "agent-write-policy.mjs",
+    "agent-generated-test-contract.mjs",
     "agent-factory-issue-intake-reservation.mjs",
     "agent-factory-trusted-oracle.mjs",
     "agent-factory-local-publication-contract.mjs",
