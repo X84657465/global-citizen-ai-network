@@ -280,6 +280,7 @@ jobs:
               filename === 'scripts/agent-factory-controller.mjs' ||
               filename === 'scripts/agent-factory-v2-controller.mjs' ||
               filename === 'scripts/generate-agent-plan.mjs' ||
+              filename === 'scripts/publish-agent-patch.mjs' ||
               filename === '.github/workflows/agent-task-preflight.yml' ||
               filename === 'tests/agent-publisher-branch.test.mjs' ||
               filename === 'tests/agent-task-queue.test.mjs' ||
