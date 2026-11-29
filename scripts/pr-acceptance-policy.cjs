@@ -78,11 +78,11 @@ function evaluateAcceptance(input) {
     if (factory.headSha !== input.currentHeadSha ||
         !Number.isSafeInteger(factory.workflowId) || factory.workflowId < 1 ||
         factory.workflowPath !== ".github/workflows/factory-local-loop-windows-validation.yml" ||
-        factory.event !== "pull_request" ||
+        !["push", "workflow_dispatch"].includes(factory.event) ||
         !Number.isSafeInteger(factory.runId) || factory.runId < 1 ||
         !Number.isSafeInteger(factory.runAttempt) || factory.runAttempt < 1) {
       failures.push({ code: "FACTORY_RUN_IDENTITY_INVALID",
-        detail: "Applicable Factory E2E requires the exact trusted workflow path, pull_request event, current HEAD SHA, run ID, and attempt." });
+        detail: "Applicable Factory E2E requires the exact trusted workflow path, supported push/workflow_dispatch event, current HEAD SHA, run ID, and attempt." });
     }
     if (factory.status !== "completed" || factory.conclusion !== "success") {
       failures.push({ code: "FACTORY_NOT_SUCCESS",
