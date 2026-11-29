@@ -81,7 +81,9 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
   "$matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })",
   "if ($matchingRows.Count -ne 1)",
   "$null -eq $restored.result.exit_code -or $restored.result.exit_code -ne 0",
-  "[string]$_.task_id -ceq $taskId -and $_.event_type -ceq \"task_succeeded\""
+  'const matches = events.filter(event => event.task_id === taskId && event.event_type === "task_succeeded");',
+  "if (matches.length !== 1) process.exit(1);",
+  'if ($LASTEXITCODE -ne 0) { throw "Persisted task_succeeded event is missing or ambiguous." }'
 ] ) {
     assert.ok(sqlite[1].includes(guard), "missing SQLite evidence guard: " + guard);
   }
