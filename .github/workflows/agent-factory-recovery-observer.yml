@@ -211,10 +211,6 @@ jobs:
           const resolverStepSucceeded = stepSucceeded(resolverJob, "Resolve and verify the unique exact-head main PR");
           const primaryControllerSucceeded = stepSucceeded(primaryJob, controllerStepName);
           const fallbackControllerSucceeded = stepSucceeded(fallbackJob, controllerStepName);
-          const primaryWasAttempted = Boolean(primaryJob && primaryJob.status !== "completed" ? true :
-            primaryJob && primaryJob.conclusion !== "skipped");
-          const fallbackWasAttempted = Boolean(fallbackJob && fallbackJob.status !== "completed" ? true :
-            fallbackJob && fallbackJob.conclusion !== "skipped");
           const requiredJobEvidence = [
             { role: "resolver", name: requiredRecoveryJobs.resolver, status: resolverJob?.status || "missing", conclusion: resolverJob?.conclusion || "missing", required: true, stepSucceeded: resolverStepSucceeded },
             { role: "primary_controller", name: requiredRecoveryJobs.primary, status: primaryJob?.status || "missing", conclusion: primaryJob?.conclusion || "missing", required: true, stepSucceeded: primaryControllerSucceeded },
@@ -237,6 +233,20 @@ jobs:
             (primaryJob?.conclusion === "failure" || primaryJob?.conclusion === "timed_out");
           const fallbackRequired = primaryFailed;
           const controllerSucceeded = primarySucceeded || (fallbackRequired && fallbackSucceeded);
+          const recoveryPathSucceeds = ({ resolver, primary, primaryFailure, fallback }) =>
+            resolver && (primary || (primaryFailure && fallback));
+          const regressionCases = [
+            { name: "hosted success with conditional fallback skipped", input: { resolver: true, primary: true, primaryFailure: false, fallback: false }, expected: true },
+            { name: "both controller paths skipped is not recovery", input: { resolver: true, primary: false, primaryFailure: false, fallback: false }, expected: false },
+            { name: "hosted failure recovered by Windows fallback", input: { resolver: true, primary: false, primaryFailure: true, fallback: true }, expected: true },
+            { name: "hosted failure without successful fallback", input: { resolver: true, primary: false, primaryFailure: true, fallback: false }, expected: false },
+            { name: "resolver failure blocks either controller path", input: { resolver: false, primary: true, primaryFailure: false, fallback: false }, expected: false }
+          ];
+          for (const test of regressionCases) {
+            if (recoveryPathSucceeds(test.input) !== test.expected) {
+              throw new Error("Recovery path regression fixture failed: " + test.name);
+            }
+          }
           const requiredMetadataAvailable = evidence.jobsAvailability === "SUCCESS" &&
             resolverJob && primaryJob && fallbackJob;
           const verifiedSuccessfulRecovery = runIdentityVerified &&
@@ -244,8 +254,12 @@ jobs:
             evidence.runMetadata?.conclusion === "success" &&
             evidence.source?.conclusion === "success" &&
             requiredMetadataAvailable &&
-            resolverSucceeded &&
-            controllerSucceeded;
+            recoveryPathSucceeds({
+              resolver: resolverSucceeded,
+              primary: primarySucceeded,
+              primaryFailure: primaryFailed,
+              fallback: fallbackSucceeded
+            });
           evidence.requiredRecoveryJobsComplete = Boolean(verifiedSuccessfulRecovery);
           evidence.recoveryPath = primarySucceeded ? "hosted_controller" :
             fallbackSucceeded ? "windows_fallback" :
