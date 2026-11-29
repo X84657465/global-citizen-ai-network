@@ -1,9 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, normalizeWorkflowPath } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
+
+test("normalizes workflow attempt paths before matching", () => {
+  const source = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /normalizeWorkflowPath\\(attempt\\.path\\)\\s*!==\\s*workflowPath/);
+});
 
 test("normalizes GitHub workflow paths with optional ref suffixes", () => {
   assert.equal(normalizeWorkflowPath(".github/workflows/factory.yml"), ".github/workflows/factory.yml");
