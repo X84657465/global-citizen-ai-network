@@ -6464,3 +6464,63 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - GPT2/PR owners: complete #711 Windows quality gates and address #712 remaining independent acceptance requirements.
 - GPT3: provide independent APPROVED on the final exact SHA; COMMENTED reviews do not satisfy the gate.
 - Repository secrets administrator: repair Debricked token/permissions.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 09:46 Asia/Taipei
+
+## Fresh source-of-truth snapshot
+
+- Main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Exactly four OPEN PRs; all base on the Main SHA:
+  - #716: `da79bba138685e9cbb9cc5eadf283f31289c4b32`, Draft.
+  - #712: `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`, Ready.
+  - #711: `5832502326001e55303990d5e15a3523d0e33873`, Draft.
+  - #706: `34f46b3a8a48fbee1ec91ba36acd184851cf913c`, Draft.
+- Latest formal review submissions across all four are COMMENTED only; no APPROVED submission observed.
+
+## Exact-head execution states
+
+- #716 HEAD `da79bba1...`:
+  - Core CI run `46211973345`: PENDING at run level; one job `141187488471` is IN_PROGRESS, currently at "Checkout resolver". This is not a 0-job run.
+  - Clippy `46211973336`: IN_PROGRESS.
+  - Acceptance `46211971485`: FAILURE (job `141187482679`).
+  - Debricked `46211969279`: FAILURE.
+  - Dynamic PR `46211970446`: IN_PROGRESS.
+- #711 HEAD `58325023...`:
+  - Core CI `46210823288`: IN_PROGRESS; resolver succeeded, Windows quality gates job `141186189911` completed FAILURE.
+  - The Windows job passed environment checks, bounded local Ollama inference, migration/schema guards, security audits, syntax and runner-policy checks; Unit tests FAILED. Type check, lint and production build were SKIPPED after the test failure. A diagnostic/evidence workflow `141187416474` completed SUCCESS, but that is evidence collection, not product CI success.
+  - Clippy `46210823292`: SUCCESS; Acceptance `46210820817`: FAILURE; Debricked `46210817627`: FAILURE.
+- #706 HEAD `34f46b3a...`:
+  - Core CI `46210635368`: QUEUED; resolver `141186074530` now SUCCESS, Windows quality gates `141187599368` QUEUED.
+  - Separate Windows local-loop validation `46210635409`: FAILURE (earlier exact log: 187/188 passed, one `system` vs `task` mismatch).
+  - Clippy and Preflight succeeded, but neither overrides the failed Windows validation or Acceptance `46210633751` FAILURE.
+- #712 HEAD `f77a31b8...`:
+  - Acceptance `46211069713`: FAILURE; its evaluation step failed. Review inventory is COMMENTED only.
+- Main:
+  - Latest Main Acceptance Gate `46211981057`: FAILURE.
+  - Recovery Observer `46212001677`: SUCCESS.
+  - System Health Recovery `46211981053`: SUCCESS.
+  - Recovery/observer results do not replace the failed acceptance gate.
+
+## Operational note
+
+- Main commit `ea777132` records a one-time repository-owner exception for merging PR #683 without an independent GitHub APPROVED review. That is a specific historical exception for #683, not a blanket waiver for current PRs #706/#711/#712/#716. Do not generalize it.
+- Attempted to retrieve raw logs for several completed jobs, but the log service returned BlobNotFound/404. Therefore this sweep reports their job-level outcomes and successful evidence-collection job, without inventing the underlying failing assertion for #711 or gate failure codes not visible in returned evidence.
+
+## GPT5 work completed
+
+- Requeried live main, all OPEN PRs, exact-head Actions runs, job-level steps, and formal review submissions.
+- Distinguished #716 run-level PENDING from its active single resolver job (IN_PROGRESS); no claim of 0 jobs.
+- Identified new #711 Unit test failure and downstream skipped quality steps; captured that a diagnostic collection job succeeded but did not pass CI.
+- Updated this authorized Operations handoff. Documentation-only; no Factory source, CI workflow, secrets, permission, branch protection, draft, approval, or merge state changed.
+- New handoff commit will itself trigger fresh PR checks; record those separately and do not treat QUEUED as passing.
+
+## Routing
+
+- GPT1/Factory: own #706 failed regression and establish a fresh exact-head full Windows + SQLite + Ollama pass.
+- GPT2/PR #711 owner: diagnose Unit test failure; rerun tests, type check, lint and production build on final exact SHA.
+- #712/#716 owners: resolve their Acceptance failures; #716 additionally await resolver and Clippy terminal results.
+- GPT3: independent review of final exact HEAD; provide formal APPROVED if justified.
+- Repository secrets administrator: resolve Debricked credential/authorization failure.
