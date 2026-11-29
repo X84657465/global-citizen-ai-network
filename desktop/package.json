@@ -6,7 +6,7 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "test": "node --check main.cjs && node --check preload.cjs && node --check build-server.cjs && node --check prepare-windows-server.cjs",
+    "test": "node --check main.cjs && node --check preload.cjs && node --check build-server.cjs && node --check prepare-windows-server.cjs && node --check verify-packaged-server.cjs",
     "build:server": "node build-server.cjs",
     "dist:win": "npm run build:server && npm run package:win",
     "package:win": "node prepare-windows-server.cjs && electron-builder --win nsis --x64 --publish never"
@@ -24,10 +24,15 @@
       "preload.cjs",
       "package.json"
     ],
+    "afterPack": "./verify-packaged-server.cjs",
     "extraResources": [
       {
         "from": ".build/windows-server",
         "to": "factory-server"
+      },
+      {
+        "from": ".build/windows-server/node_modules",
+        "to": "factory-server/node_modules"
       }
     ],
     "win": {
