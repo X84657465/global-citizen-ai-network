@@ -10,9 +10,10 @@ const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
 function matchesJobIdentity(run, job) {
-  // GitHub workflow-job records expose both fields; absence is not identity evidence.
+  // The attempt-specific jobs endpoint scopes records to this attempt. GitHub
+  // may omit run_attempt; an explicitly present value must still match.
   return job.run_id === run.id &&
-    job.run_attempt === run.run_attempt &&
+    (job.run_attempt === undefined || job.run_attempt === run.run_attempt) &&
     job.head_sha === run.head_sha;
 }
 
