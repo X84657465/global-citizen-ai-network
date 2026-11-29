@@ -708,6 +708,13 @@ test("GitHub Issue intake is idempotent and rejects a changed source revision", 
       task_id: "github-issue-42",
       source_envelope: sourceEnvelope,
     };
+    const arrayDigest = { ...sourceEnvelope, issue_body_sha256: [sourceEnvelope.issue_body_sha256] };
+    assert.throws(() => queue.addFromSource({
+      id: payload.task_id, title: "Issue 42 task",
+      sourceEnvelope: arrayDigest, payload: { ...payload, source_envelope: arrayDigest },
+    }), /malformed or detached/);
+    assert.equal(queue.get(payload.task_id), null);
+    assert.deepEqual(queue.events(payload.task_id), []);
     for (const updated_at of ["2026-11-28","2026-11-28T24:00:00Z","2026-11-28T00:00:60Z","2026-11-28T00:00:00+14:01","2026-11-28T00:00:00-16:00"]) {
       const invalidSource = { ...sourceEnvelope, updated_at };
       assert.throws(() => queue.addFromSource({
