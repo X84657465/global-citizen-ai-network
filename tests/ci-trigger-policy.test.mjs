@@ -222,6 +222,8 @@ test("read-only PR metadata resolution uses hosted Linux and does not consume Wi
   const resolverJob = workflow.slice(start, end);
   assert.ok(resolverJob.includes("runs-on: ubuntu-latest"));
   assert.ok(resolverJob.includes("shell: pwsh"), "portable fallback diagnostics must explicitly use PowerShell Core on hosted Linux");
+  assert.match(resolverJob, /- name: Resolve current PR head and task marker[\\s\\S]*?shell: bash/,
+    "Node resolver must override the repository's Windows PowerShell default on hosted Linux");
   assert.doesNotMatch(resolverJob, /runs-on: \[self-hosted, Windows, X64\]/);
   assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}"),
     "read-only resolver runs must not serialize unrelated PRs behind one repository-wide concurrency group");
