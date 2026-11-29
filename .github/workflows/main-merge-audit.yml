@@ -12,7 +12,7 @@ on:
         type: number
 
 concurrency:
-  group: merge-audit-pr-${{ github.event.pull_request.number || github.event.inputs.pr_number || github.run_id }}
+  group: merge-audit-pr-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -26,7 +26,7 @@ permissions:
 jobs:
   audit-merged-pr:
     name: Audit merged PR against exact-head acceptance evidence
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
+    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
