@@ -697,6 +697,50 @@ test("accepted local task is published as one deterministic Draft PR and recover
   }
 });
 
+test("durable branch checkpoint is recovered without recreating Git objects", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  const args = {
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    persistPublication: (record) => fixture.queue.recordPublication(fixture.taskId, record),
+  };
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    ...args,
+    api: async (path, method = "GET", payload) => {
+      if (path.endsWith("/pulls") && method === "POST") throw new Error("simulated interruption before PR creation");
+      return github.api(path, method, payload);
+    },
+  }), /simulated interruption before PR creation/);
+  const checkpoint = fixture.queue.getPublication(fixture.taskId);
+  assert.equal(checkpoint.state, "branch_created");
+  assert.equal(checkpoint.commit_sha, "c".repeat(40));
+  for (const scenario of ["missing", "substituted"]) {
+    const writes = [];
+    await assert.rejects(publishAcceptedLocalFactoryTask({
+      ...args,
+      existingPublication: checkpoint,
+      api: async (path, method = "GET", payload) => {
+        if (method !== "GET") writes.push(path);
+        if (path.includes("/git/ref/heads/")) {
+          if (scenario === "missing") throw Object.assign(new Error("Reference not found"), { status: 404 });
+          return { object: { sha: "d".repeat(40) } };
+        }
+        return github.api(path, method, payload);
+      },
+    }), /Reference not found|Remote branch differs from the durable branch checkpoint/);
+    assert.deepEqual(writes, []);
+    assert.equal(fixture.queue.getPublication(fixture.taskId).commit_sha, checkpoint.commit_sha);
+  }
+  const start = github.calls.length;
+  const replay = await publishAcceptedLocalFactoryTask({ ...args, existingPublication: checkpoint, api: github.api });
+  assert.equal(replay.commit_sha, checkpoint.commit_sha);
+  assert.equal(replay.state, "draft_pr_created");
+  assert.deepEqual(github.calls.slice(start).filter((call) => call.method === "POST").map((call) => call.path),
+    ["/repos/test-owner/test-repo/pulls"]);
+});
+
 test("local publisher refuses a base SHA that differs from the intake checkout before any GitHub write", async (t) => {
   const fixture = createAcceptedFixture(t);
   const github = makeGitHubApi({ baseSha: "d".repeat(40) });
