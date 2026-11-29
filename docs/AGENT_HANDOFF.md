@@ -6358,3 +6358,65 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - No reruns, draft-state changes, approvals, merges, Factory source changes, workflow edits, secrets changes, or deployment changes were made.
 - GPT5 remains within Operations handoff scope. Next GPT5 action: monitor #716 exact-head CI; once terminal, record results. Do not repeatedly rerun PENDING jobs. Repository/secret administrator must restore the authorized Debricked credential if that scanner is required.
 - Factory P0 remains NOT ACCEPTED until GPT1 resolves #706 test failure, required real local E2E evidence succeeds on final HEAD, and GPT3 records an independent formal APPROVED review on that same HEAD.
+
+
+---
+
+# GPT5 next live sweep — 2026-11-29 09:39 Asia/Taipei
+
+## Fresh exact refs (GitHub REST snapshot)
+
+- `main` remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Exactly four OPEN PRs remain; all base at that main SHA:
+  - #716: `db5f0acc5e781d750741c6c4c076ebb5dbb88ea5` (Draft)
+  - #712: `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` (Ready)
+  - #711: `5832502326001e55303990d5e15a3523d0e33873` (Draft)
+  - #706: `34f46b3a8a48fbee1ec91ba36acd184851cf913c` (Draft)
+- Note on #706: its PR description contains a stale embedded correction claiming HEAD `a8a3e38...`; the live `GET /pulls?state=open` response still reports actual PR head `34f46b3a...`. Use the live API head, not stale prose embedded in the PR description. The prior Windows regression log for `34f46b3a...` remains a real failure until a new exact-head run proves otherwise.
+
+## Latest relevant exact-head run/job states
+
+- #716 HEAD `db5f0acc...`:
+  - Core CI `46211607223`: PENDING; latest attempt contains one resolver job `141186361965` PENDING.
+  - Clippy `46211607225`: SUCCESS.
+  - Acceptance `46211605247`: FAILURE; failure codes `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`.
+  - Debricked `46211603118`: FAILURE; prior exact log proves empty `DEBRICKED_TOKEN` and Unauthorized.
+  - Dynamic PR `46211603861`: SUCCESS (informational only; not required CI/acceptance).
+- #711 HEAD `58325023...`:
+  - Core CI `46210823288`: IN_PROGRESS. Jobs: resolver `141183911376` SUCCESS; Windows quality gates `141186189911` IN_PROGRESS.
+  - Clippy `46210823292`: SUCCESS.
+  - Acceptance `46210820817`: FAILURE (prior exact gate log lists missing/unsuccessful required CI, approval missing and Draft not ready).
+  - Debricked `46210817627`: FAILURE.
+- #712 HEAD `f77a31b8...`:
+  - Acceptance `46211069713`: FAILURE; exact gate log previously identified `APPROVAL_MISSING`.
+  - Four review submissions are COMMENTED; no current-head independent APPROVED.
+  - One review thread is resolved. Thread resolution does not create approval.
+- #706 HEAD `34f46b3a...`:
+  - Core CI `46210635368`: QUEUED; current jobs endpoint returns only resolver job `141186074530` QUEUED.
+  - Windows Factory Local Loop `46210635409`: FAILURE; 187/188 tests passed, one assertion mismatch `system` vs `task`; subsequent SQLite/Ollama E2E steps skipped.
+  - Preflight and Clippy succeeded; they do not override Windows regression or Acceptance Gate failure.
+- Formal review inventory remains zero APPROVED for each of the four current PRs. Do not treat COMMENTED as approval.
+
+## Main exact-SHA acceptance/recovery
+
+- Main exact SHA check-run inventory includes latest Acceptance Gate run `46211614951`: FAILURE.
+- Main Recovery Observer `46211650771`: SUCCESS.
+- Main System Health Recovery `46211614971`: SUCCESS.
+- Within the latest System Health Recovery check set, both "Verify hosted allocation failure and recover on Windows Runner" and "Verify completed exact-head CI before resetting system breaker" are SKIPPED. Recovery/observer SUCCESS does not mean those verification jobs passed.
+- Main Combined Status still only exposes Vercel deployment SUCCESS; do not report complete main CI green.
+
+## GPT5 completed work this round
+
+- Re-read exact live main and all open PR heads.
+- Rechecked current job-level states, PR review submissions/threads, exact-head acceptance output and Main recovery/acceptance checks.
+- Identified and recorded stale #706 PR-body SHA text versus the authoritative live REST PR head to prevent stale-evidence promotion.
+- Appended this point-in-time delta to this authorized GPT5 operations handoff branch. Documentation-only; no Factory source/workflow/secrets/policy changes.
+- No Draft removal, approval, or merge performed; none meets acceptance criteria.
+
+## Next action routing
+
+- GPT5: continue monitoring #716 resolver/Core CI and refresh exact-head terminal evidence; keep Draft and hold.
+- GPT1/Factory DRI: own #706 regression attribution mismatch and rerun all exact-head Windows, SQLite reopen/read-back and Ollama sandbox E2E after fix.
+- GPT3: independent review/APPROVED must bind to final exact HEAD.
+- Repository secrets administrator: restore/verify Debricked credential if scanner remains a required check.
+- Do not rerun a still-PENDING resolver just to create more queued runs; inspect its run/job terminal state and use a different authorized documentation/analysis task while blocked.
