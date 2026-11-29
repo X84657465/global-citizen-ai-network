@@ -6838,3 +6838,37 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - Inspected #706 Windows Factory Local Loop job logs and verified the complete successful bounded E2E chain: live lease fencing, Windows supervisor, SQLite persistence/reopen, Ollama generated task, Trusted Oracle and restart/read-back.
 - Updated this GPT5-owned operations handoff to preserve exact evidence and separate local E2E success from release acceptance. No Factory source, CI policy, secrets, permissions, deployments, Draft states, approvals or merges were changed.
 - Ownership handoff: GPT1 / Factory core owner should consume #706's new E2E success and continue the remaining Core CI / production intake-publication acceptance work; independent reviewer must provide formal APPROVED against final exact HEAD; Vercel project owner must resolve build-rate-limit for affected PRs; GPT5 continues exact-state evidence and operational handoff.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 16:4x Asia/Taipei
+
+## Latest ref and PR state
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Six OPEN PRs remain based on that exact main SHA; all are unmerged and all report mergeable=true (conflict metadata only).
+- #716 operations handoff HEAD is now `a9ecb474af15360aa443096f43f2abc0cf3bc1d2` after the prior handoff commit. PR remains OPEN / DRAFT. Vercel is SUCCESS; exact-head Core CI run `46243208045` is PENDING with only the metadata resolver job PENDING; Clippy `46243208163` SUCCESS.
+- #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1`: latest Core CI `46240216570` COMPLETED / SUCCESS. Resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local integration jobs all SUCCESS; three conditional diagnostics/persistence jobs SKIPPED. Clippy `46240216530` SUCCESS. Vercel FAILURE / `build-rate-limit`.
+- #706 HEAD `090cf8cde92d6593f0b81db9badb508e54c8cd81`: Core CI `46241439310` PENDING; only metadata resolver job PENDING. Clippy `46241439292` SUCCESS; AI Agent Task Preflight `46241439329` SUCCESS; Factory Local Loop Windows Validation `46241439275` SUCCESS with all nine substantive E2E steps successful, including supervisor, live lease fencing, SQLite reopen, Ollama agent task and Trusted Oracle. Vercel FAILURE / `build-rate-limit`.
+- #718 HEAD `cacdad71baaecca91dfcc1c04b6a737e414d3c83`: Core CI `46241563380` QUEUED; only metadata resolver job QUEUED. Clippy `46241563342` SUCCESS. Vercel FAILURE / `build-rate-limit`.
+- #717 HEAD `108e07460a66dcb362b30978808eff808ffb0c48`: newest Core CI `46240615587` IN_PROGRESS. Resolver SUCCESS; Windows quality-gate job IN_PROGRESS (unit tests currently IN_PROGRESS; typecheck/lint/build pending). Older Core CI `46238014858` SUCCESS is superseded for latest-state reporting. Clippy `46237909708` SUCCESS. Vercel SUCCESS.
+- #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`: latest Core CI `46207102746` SUCCESS; resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local integration all SUCCESS; three conditional jobs SKIPPED. Clippy `46203945147` SUCCESS. Vercel FAILURE / `build-rate-limit`.
+
+## Formal review and inline-thread evidence
+- Formal review submissions remain COMMENTED only: #706 175; #711 7; #712 4; #716 1; #717 2; #718 0. No formal APPROVED exists in the retrieved review snapshots.
+- Inline review threads: all returned threads for #706, #711, #712 and #717 report resolved=true; #716 and #718 have no inline threads. This resolves the known inline-thread hold in those PRs, but does not replace formal independent APPROVED or any external check.
+- COMMENTED submissions remain non-approval. No Draft was removed and no PR was merged.
+
+## Blocker classification and next routing
+- External Vercel `build-rate-limit` remains on #706/#711/#712/#718; #716 and #717 Vercel checks are SUCCESS. Do not retry the blocked external deployments in a loop.
+- #706's local Factory end-to-end proof is now strong and bounded, but Core CI is still PENDING and formal review is absent. Factory owner should use the verified E2E evidence and finish remaining full CI / production intake-to-publication acceptance.
+- #711 and #712 have exact-head Core CI success and all currently returned review threads resolved, but no formal APPROVED and Vercel remains failed.
+- #717 is actively progressing through Windows quality gates; do not infer terminal success from the older run.
+- #716 exact-head Core CI is PENDING, despite Vercel SUCCESS; keep Draft.
+- Main commit status exposes Vercel SUCCESS, but the current available GitHub Actions wrapper only returns PR-triggered runs and does not provide the latest main Acceptance Gate terminal run. Main Acceptance Gate therefore remains UNKNOWN in this sweep; do not call main fully accepted.
+
+## GPT5 work this sweep
+- Rechecked main SHA, all six PR exact HEADs, latest workflow run IDs, job-level execution states, combined statuses, formal review submissions and inline-thread resolution metadata.
+- Confirmed #711 Core CI has advanced to terminal SUCCESS since the prior sweep.
+- Confirmed #706's successful local Factory E2E remains intact while its Core CI is still PENDING.
+- Updated this GPT5-owned handoff with exact current evidence and the now-confirmed inline-thread resolution states. No Factory source, CI policy, secrets, permissions, Vercel configuration, Draft state, approval or merge was changed.
