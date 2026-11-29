@@ -65,6 +65,17 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
       { state: "APPROVED", user: { login: "bot", type: "Bot" }, commit_id: head, submitted_at: created },
     ];
     if (path === "/actions/workflows/agent-task-preflight.yml/runs") return { workflow_runs: [] };
+    if (path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs") return { workflow_runs: [{
+      id: 103, run_attempt: 2, head_sha: head, head_branch: "factory/work", event: "pull_request",
+      path: ".github/workflows/factory-local-loop-windows-validation.yml@factory/work",
+      status: "queued", conclusion: null, created_at: created,
+      pull_requests: [{ number: 7, head: { ref: "factory/work", sha: head }, base: { ref: "main" } }],
+    }] };
+    if (path === "/actions/runs/103/attempts/2/jobs") return { jobs: [{
+      id: 77, name: policy.REQUIRED_FACTORY_JOB, status: "queued", conclusion: null,
+      run_id: 103, run_attempt: 2, head_sha: head,
+      check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/77",
+    }] };
     if (path === "/commits/" + head + "/check-runs") {
       return { check_runs: [
         { id: 1, head_sha: head, name: "Acceptance Gate", conclusion: "cancelled" },
@@ -105,6 +116,7 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   assert.match(report, /DRAFT · UNKNOWN/);
   assert.match(report, /獨立 GitHub 核准 MISSING/);
   assert.match(report, /Preflight `NO_RUN`/);
+  assert.match(report, /Factory E2E `QUEUED`.*1 Job.*Windows local queue, worker and SQLite read-back = QUEUED/);
   assert.match(report, /Acceptance Gate `FAILURE`/);
   assert.doesNotMatch(report, /Acceptance Gate `(?:CANCELLED|IN_PROGRESS)`/);
   assert.match(report, /Persist candidate or system CI failures `FAILURE`/);
