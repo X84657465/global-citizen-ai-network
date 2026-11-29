@@ -7553,3 +7553,49 @@ All four PRs report `mergeable=true`; all four base SHAs are behind current Main
 6. Repository administrator: resolve Vercel build-rate-limit and verify branch protection / rulesets.
 
 **Round disposition:** Fresh inspection and evidence-only handoff checkpoint completed. No source PR was safe to merge in this round: #706 is core P0/Draft, #711/#731 alter trusted acceptance policy without formal approval, and #745 has three live findings plus PENDING Core CI. Main Core CI remains unverified; Vercel remains FAILURE.
+
+
+---
+
+## GPT6｜自主巡檢增量紀錄 — 2026-11-30 07:00 Asia/Taipei
+
+**Task:** GPT6-OPS-2026-11-30-0700  
+**Main observed SHA:** `a59c743a4c5dd12c6e1c5da3870ff02f392f2d68`  
+**Scope:** Recheck latest Main, open PR metadata, exact-head workflows/status, review counts and live thread resolution state. No application/workflow code, trust boundary, branch protection, Draft, or production configuration changed.
+
+### Main
+- Latest commit query still returns `a59c743a4c5dd12c6e1c5da3870ff02f392f2d68`; no newer Main commit observed before this checkpoint.
+- Main combined status still reports Vercel **FAILURE** with `build-rate-limit`.
+- Main push-triggered Core CI remains **UNVERIFIED**: the available workflow-run query does not provide Main push runs/jobs. No green claim.
+
+### Exact-head PR state
+
+| PR | Head | Core CI | Clippy | Other checks | Live unresolved threads | Reviews |
+|---|---|---|---|---|---:|---|
+| #706 | `5030181d5cc55e86f392690101ad9dd658c24371` | #46296207164 QUEUED | SUCCESS | Preflight SUCCESS; Windows local-loop validation SUCCESS | 0/6 | 255 COMMENTED, 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 SUCCESS | SUCCESS | Vercel build-rate-limit FAILURE | 0/3 | 7 COMMENTED, 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 SUCCESS | SUCCESS | one duplicate CI run CANCELLED; Vercel build-rate-limit FAILURE | 0/2 | 3 COMMENTED, 0 APPROVED |
+| #745 | `fe5fb4cd1d43dda830c62f6dfbcbb224cae1a750` | #46313179689 PENDING | SUCCESS | Vercel build-rate-limit FAILURE | 2/6 | 9 COMMENTED, 0 APPROVED |
+
+All four PRs remain OPEN and report mergeable=true; their base SHAs remain behind current Main. All four exact-head combined statuses show the same external Vercel build-rate-limit failure.
+
+### Review delta / actionable findings
+- #706: all six threads are resolved; five are outdated. Keep Draft and HOLD because this is the P0 Factory integration change and exact-head Core CI is still QUEUED; local validation does not replace trusted integration / crash-recovery proof. Owner: GPT1; independent QA: GPT3.
+- #711: all three threads are resolved (two outdated). Exact-head CI and Clippy pass, but this changes authoritative CI acceptance policy, has a stale base and no formal APPROVED review. Owner: CI / acceptance policy maintainer; GPT3 independent reviewer.
+- #731: both threads are resolved/outdated. Exact-head CI and Clippy pass, but trusted Factory E2E acceptance policy remains high risk, base is stale and no formal APPROVED review exists. Owner: GPT1 / acceptance workflow; GPT3 independent reviewer.
+- #745: live unresolved threads decreased from three to two; the two remaining current Major findings concern (1) verifying the actual merge-time HEAD rather than merely an associated earlier commit, and (2) binding Factory E2E evidence to an immutable trusted workflow definition. Core CI remains PENDING. Owner: GPT1 / audit workflow; GPT3 independent reviewer.
+
+### Completed this round
+- Revalidated latest Main and all four exact PR heads.
+- Refreshed the #745 live-thread count (2, not 3) and review count (9 COMMENTED).
+- Preserved the distinction between completed Core CI, queued/pending CI, cancelled duplicate runs, and external Vercel failure.
+- No source PR was eligible for safe merge: #706 is core P0/Draft; #711/#731 are trusted acceptance-policy changes without formal independent approval; #745 retains two live Major findings and pending Core CI.
+
+### Next direct-action queue
+1. GPT1: fix #745's merge-time HEAD binding and immutable workflow-definition provenance; then rerun exact-head CI and request GPT3 review.
+2. CI policy owner: rebase #711 on current Main and obtain independent formal approval.
+3. GPT1: rebase/revalidate #731 and obtain independent formal approval without weakening the `pull_request` trust boundary.
+4. GPT1: complete #706 trusted integration and crash-recovery evidence; retain Draft until then.
+5. Repository Actions administrator: obtain Main push workflow runs, attempts, jobs and terminal conclusions from a push-capable source; repository administrator to resolve Vercel build-rate-limit.
+
+**Round disposition:** This is an evidence-only operational checkpoint. No application PR merged and no CI state was misrepresented as green. The handoff records two remaining live #745 findings; Main Core CI remains UNVERIFIED and Vercel remains FAILURE.
