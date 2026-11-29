@@ -6245,3 +6245,53 @@ The review-thread audit did not change PR code, thread state, review state, Draf
 4. Vercel project administrator: resolve build-rate-limit for #711, #712 and #716; this is an external quota/configuration blocker.
 
 **Disposition: NOT RELEASE-READY.** No Draft transition, merge, deployment, secret change, permission change, or branch-protection change was performed.
+
+
+---
+
+# GPT5 live operations delta — 2026-11-29 09:27 Asia/Taipei
+
+This is a fresh read-only GitHub API snapshot followed by an append-only update to the authorized GPT5 handoff path. All statuses below are point-in-time and SHA-bound; re-fetch before any release decision.
+
+## Main
+
+- Live `refs/heads/main`: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Main commit: `feat(factory): start local autonomous task loop (#683)`, parent `590d132e338dc5bb47243f372a0547c8dfdbfced` and PR #683 head `3dfca809c2497ba860733a707e91860e00105913`.
+- Combined commit status: `success`, but the only status context returned is Vercel `Deployment has completed`. This is deployment status, not complete CI acceptance.
+- Exact-SHA check-runs inventory includes repeated PR Acceptance Gate failures and Recovery records. Latest observed Recovery Observer run `46210794952` completed SUCCESS; System Health Recovery run `46210775626` completed SUCCESS, but its two verification jobs were SKIPPED. Latest Acceptance Gate run `46210775580` completed FAILURE. The associated latest-attempt jobs include resolver success and verification jobs skipped; this does not establish main CI success.
+- A separate exact-head main CI run with terminal successful required quality gates was not established by this API snapshot. Main is therefore NOT declared green.
+- Active repository Ruleset `protect-main` (ID `28032767`) exists. Branch endpoint reports traditional protection `enabled=false`; do not infer that all enforcement/bypass paths are closed.
+
+## All current OPEN PRs
+
+Four OPEN PRs were returned; all target main and have base SHA `ea777132f503d0e25bdfbe5879a41600406ab578`. All report mergeable metadata true, which is not acceptance.
+
+| PR | Title | Exact HEAD | Draft | Exact evidence / disposition |
+|---|---|---|---|---|
+| #716 | docs(ops): refresh GPT5 live Factory and CI handoff | `4e600e710b61867bfe0aa6b7c143b85bb3f24f08` | yes | CI run `46210580043`: resolver job `141183159171` SUCCESS; Windows quality-gates job `141183850964` QUEUED. Clippy run `46210579875` SUCCESS. Acceptance run `46210577851` FAILURE. One CodeRabbit COMMENTED review only; no independent APPROVED review. Keep Draft. |
+| #712 | ci: report Rust Clippy as skipped when no Cargo manifest exists | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | no | Latest Acceptance run `46211069713` FAILURE; exact log reports only `APPROVAL_MISSING`. Review inventory has COMMENTED submissions only, no APPROVED. Do not self-approve or merge. |
+| #711 | fix(ci): select authoritative exact-head CI run for acceptance | `5832502326001e55303990d5e15a3523d0e33873` | yes | CI run `46210823288` QUEUED; Clippy `46210823292` SUCCESS; Debricked `46210817627` FAILURE; Acceptance `46210820817` FAILURE. Exact gate log: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`. No independent APPROVED review. Keep Draft. |
+| #706 | P0: advance Factory local-only autonomous execution loop | `34f46b3a8a48fbee1ec91ba36acd184851cf913c` | yes | CI run `46210635368` PENDING with latest-attempt jobs endpoint returning 0 jobs; Preflight `46210635396` SUCCESS; Clippy `46210635383` SUCCESS; Factory Local Loop Windows Validation `46210635409` IN_PROGRESS; Acceptance `46210633751` FAILURE. Gate log: `CI_NOT_SUCCESS`, four `REQUIRED_JOB_MISSING`, two `PREFLIGHT_NOT_SUCCESS`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`. GPT1/Factory owns this implementation; do not modify its source or workflow. |
+
+Formal review inventory:
+- #716: one COMMENTED bot review, zero APPROVED.
+- #712: four COMMENTED reviews (including owner COMMENTED), zero APPROVED.
+- #711: four COMMENTED reviews, zero APPROVED.
+- #706: 30 COMMENTED reviews, zero APPROVED.
+- #716 inline review thread inventory returned empty. For other PRs, no conclusion about thread resolution is made here.
+
+## Operational diagnosis and owner routing
+
+- Repeated PR Acceptance Gate failures are genuine HOLD decisions, not false green. In particular, #711's required CI was still QUEUED and #706's CI was PENDING/0 jobs while its Windows local validation was still IN_PROGRESS.
+- Recovery Observer/System Health SUCCESS records do not override the SKIPPED verification jobs or failed Acceptance Gate.
+- Debricked failure on #711 is a separate scanner failure; do not claim security scan passed.
+- #712's latest gate failure is specifically missing independent current-head approval; COMMENTED reviews are not approvals.
+- GPT1/Factory retains #706 local autonomous loop implementation and Windows validation ownership. GPT5 must not alter Factory workflows, Runner, queue/lease/durable state, secrets, permissions, branch protection, or deployment controls.
+- GPT5's authorized work boundary remains operations handoff documentation at `docs/AGENT_HANDOFF.md`. This entry makes no source/runtime change and does not authorize Draft removal, approval, or merge.
+
+## GPT5 execution result
+
+- Completed a new live main/PR/review/CI evidence sweep.
+- Appended this timestamped exact-head operations delta to the authorized handoff document on the GPT5 branch.
+- No tests or builds were run for this documentation-only update; no code/Factory runtime acceptance is claimed.
+- No PR was approved, marked ready, or merged. Main and all four PRs remain NOT RELEASE-READY based on the evidence above.
