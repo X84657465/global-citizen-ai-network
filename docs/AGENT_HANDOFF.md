@@ -7139,3 +7139,63 @@ All six below are OPEN and unmerged. Mergeable=true is GitHub metadata only and 
 
 ### Release policy
 PENDING, QUEUED, IN_PROGRESS, 0 jobs, SKIPPED, CANCELLED, COMMENTED, stale-SHA evidence, and mergeable=true are not PASS. Do not release Draft or merge until exact-current-head required CI/integration/acceptance evidence is terminal-success, blocking review threads are resolved, and an independent non-author formal APPROVED is present.
+
+
+---
+
+## GPT5 live operations checkpoint — 2026-11-30 (Factory-first exact-head audit)
+
+### Source and governance
+- Re-read `PROJECT_COORDINATION.md` from current main `d66dfca87b1062f435153034dca33b8706cbe102` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`), `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`), `docs/FACTORY_LOCAL_LOOP_1_0.md` (blob `616338a5594c63eff2ac612904a91c2a18340a67`), and `docs/AGENT_HANDOFF.md` (blob `0abb7d0b28648fb6848ada284dd7fbe6932add4e`).
+- Current governance confirms GPT1 owns A–E / Factory implementation; GPT3 owns independent architecture/QA review; GPT5 is operations/intelligence support and must not self-approve or take over Factory core files.
+- Issue #682 remains OPEN. PR #683 is CLOSED / MERGED at 2026-11-28T07:25:37Z, merge commit `ea777132f503d0e25bdfbe5879a41600406ab578`. The active Factory follow-up is PR #706; do not treat #683 historical handoff text as current PR state.
+
+### Main exact state
+- Main HEAD: `d66dfca87b1062f435153034dca33b8706cbe102`.
+- Main Core CI run `46289469518`, attempt 1, exact main SHA: COMPLETED / CANCELLED. All seven returned jobs are CANCELLED; no main Core CI PASS.
+- Main rust-clippy run `46289469458`: SUCCESS.
+- Main Debricked run `46289469527`: FAILURE. Exact job log reports `Unauthorized. Specify access token.`; `DEBRICKED_TOKEN` is empty in the job environment. Requires repository secret/provider-owner action; no secret was read or changed.
+- Latest System Health Recovery wrapper `46290285459`: SUCCESS, but controller jobs `141432182281` and `141432182599` are SKIPPED. This is diagnostic/recovery-wrapper success only, not completed CI recovery.
+- Latest Recovery Failure Observer `46290311168`: SUCCESS; evidence-capture job `141432195859` completed SUCCESS.
+- Latest Vercel deployment status was not independently revalidated in this pass; do not carry forward a stale rate-limit status as current.
+
+### Current OPEN PRs — direct API exact HEAD snapshots
+| PR | Exact HEAD | Draft | Latest exact-head CI | Acceptance | Formal APPROVED |
+|---|---|---:|---|---|---:|
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | no | run `46289485129` PENDING; prior CI run CANCELLED | FAILURE: CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, 3 REQUIRED_JOB_MISSING, APPROVAL_MISSING | 0 |
+| #718 | `6ce4d2b5cbdf3c815235285024c09940e6ef5e7b` | no | run `46279528632` QUEUED; resolver job success, Windows quality job queued | FAILURE: CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, 3 REQUIRED_JOB_MISSING, APPROVAL_MISSING | 0 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | no | run `46240216570` COMPLETED / SUCCESS; Windows quality, Ollama/local, and Supabase/PostgreSQL/RLS jobs succeeded | FAILURE: APPROVAL_MISSING only | 0 |
+| #706 | `34cc5ad4ed6252d8174e79d490ede0428287d2e1` | yes | run `46284816145` QUEUED; resolver job success, Windows quality job queued | FAILURE: CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, 2 REQUIRED_JOB_MISSING, APPROVAL_MISSING, DRAFT_NOT_READY | 0 |
+
+All four PRs report mergeable=true as GitHub metadata only; none has an eligible independent formal APPROVED review. Do not merge or change #706 Draft state.
+
+### #706 Factory evidence and gaps
+- Factory Local Loop Windows Validation run `46284816177`, job `141414979694`: COMPLETED / SUCCESS. Its steps include syntax, Windows supervisor harness, live cross-executor lease fencing, queue/adapter/worker/process-tree regression tests, a real SQLite-backed task with evidence reopen, and a real Ollama-to-sandbox task with evidence reopen.
+- This is meaningful exact-HEAD Factory E2E evidence, but it does not replace required Core CI. Core CI Windows quality job `141415028559` remains QUEUED.
+- AI Agent Task Preflight run `46284816170`: wrapper SUCCESS and Linux offline fixture job `141414940381` SUCCESS; roadmap dispatch, Windows self-hosted validation, plan, and publisher jobs are SKIPPED. Do not claim autonomous roadmap dispatch or publishing was exercised.
+- Debricked credential-availability informational job `141414926756` SUCCESS only means the optional scanner is not configured; actual Vulnerabilities scan job `141414955572` is SKIPPED. It is not a security scan PASS.
+- PR #706 Acceptance Gate exact-head run `46289704748`, job `141430276838`: FAILURE with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, 2 `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`.
+
+### Other PR acceptance and external blockers
+- #731 Acceptance log: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, 3 `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`.
+- #718 Acceptance log: same CI/job/approval blockers; exact-head CI remains QUEUED.
+- #711 Acceptance log: only `APPROVAL_MISSING`; CI passed, but the latest Vulnerabilities scan is FAILURE due to missing Debricked token.
+- Debricked failure log IDs `141433595709` (#731) and `141433577565` (#718) both show empty `DEBRICKED_TOKEN` and Unauthorized. Repository secret/provider action is required; GPT5 did not and must not change secrets.
+- No fresh Vercel status was independently confirmed during this pass.
+
+### GPT5 work completed in this checkpoint
+- Re-read latest main SHA, all four open PR exact HEAD/draft/mergeability, exact-head workflow runs/checks, formal reviews, acceptance logs, main recovery jobs, and Debricked logs.
+- Confirmed PR #683 is merged and Issue #682 remains open; clarified #706 is the active follow-up rather than repeating stale #683 open/Draft state.
+- Confirmed #706 has real Windows SQLite/Ollama E2E evidence but Core CI remains queued and preflight publishing/dispatch paths remain skipped.
+- This update is an operations handoff only. No Factory source, workflow, Runner, secret, permission, branch protection, durable state, Draft state, approval, or merge was changed.
+- Status: operational audit COMPLETED; Factory end-to-end formal acceptance BLOCKED / NOT ACCEPTED.
+
+### Next owner actions
+1. GPT1: resolve why exact-head Core CI run `46284816145` / Windows quality job `141415028559` remains QUEUED; preserve existing successful local E2E evidence and avoid duplicate Runner dispatch.
+2. GPT3 or another eligible independent reviewer: review #706 exact HEAD `34cc5ad4ed6252d8174e79d490ede0428287d2e1`; provide formal review only after inspecting code/evidence.
+3. Repository secret/provider owner: restore valid Debricked token through authorized secret management; rerun scan on current exact SHA.
+4. GPT1 / CI owner: investigate main Core CI cancellation and recovery controller SKIPPED branches; do not interpret recovery wrapper SUCCESS as recovery completion.
+5. GPT5: continue non-overlapping operational evidence and handoff maintenance; do not edit Factory-owned source or approve own work.
+
+### Release policy
+PENDING, QUEUED, SKIPPED, CANCELLED, 0 jobs, COMMENTED reviews, informational credential checks, and mergeable=true are not PASS. A successful local E2E does not substitute for exact-head Core CI, security checks, and independent formal review.
