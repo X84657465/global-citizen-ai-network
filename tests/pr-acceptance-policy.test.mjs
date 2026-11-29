@@ -111,6 +111,7 @@ test("Factory applicability classifiers cover core production paths and rename s
     "scripts/agent-factory-controller.mjs",
     "scripts/agent-factory-v2-controller.mjs",
     "scripts/generate-agent-plan.mjs",
+    "scripts/publish-agent-patch.mjs",
     ".github/workflows/agent-task-preflight.yml",
     "tests/agent-publisher-branch.test.mjs",
     "tests/agent-task-queue.test.mjs",
