@@ -8,7 +8,7 @@ on:
   pull_request_review:
     types: [submitted, edited, dismissed]
   workflow_run:
-    workflows: ["CI", "AI Agent Task Preflight"]
+    workflows: ["CI", "AI Agent Task Preflight", "Factory Local Loop Windows Validation"]
     types: [completed]
   workflow_dispatch:
     inputs:
