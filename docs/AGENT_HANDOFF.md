@@ -5888,3 +5888,1079 @@ All are OPEN / Draft / unmerged. Every current HEAD has Vercel FAILURE `build-ra
 - This connector-only pass ran no local tests. No acceptance, Draft removal, merge, or deployment is claimed.
 
 **Overall: BLOCKED / NOT GREEN.** Keep GPT5 work in the documentation/evidence lane; return Factory, Security, Vercel quota, and repository policy items to their respective owners with the exact evidence above.
+
+
+---
+
+# GPT5 live handoff — 2026-11-29 current exact-SHA refresh
+
+Collected from GitHub API during this pass. This section supersedes earlier live snapshots in this file; historical entries remain for audit only.
+
+## Main
+- Latest observed main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Combined commit status: Vercel SUCCESS only. This is not proof that the complete main CI / acceptance workflow passed.
+- Current main workflow run inventory is not established as a complete terminal-green set in this pass; report overall main acceptance as UNKNOWN / NOT VERIFIED, not GREEN.
+
+## Current OPEN PRs (3)
+
+All three are OPEN / DRAFT / unmerged. GitHub reports mergeable=true; that is metadata only, not acceptance or authorization.
+
+| PR | Exact HEAD | Latest observed runs | Formal reviews |
+|---|---|---|---|
+| [#706](https://github.com/X84657465/global-citizen-ai-network/pull/706) | `763f019def7b4f7c9cd33564a56bdce504cf0d32` | Core CI [46201532504](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532504) PENDING with 0 jobs; Factory Local Loop [46201532468](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532468) QUEUED (job [141154618988](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532468/job/141154618988) QUEUED); Clippy [46201532542](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532542) IN_PROGRESS; Preflight [46201532545](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532545) SUCCESS; Debricked [46201528543](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201528543) SUCCESS; Acceptance [46201530629](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201530629) FAILURE/HOLD | 154 COMMENTED / 0 APPROVED |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `4b8b549d6036696dd511959d427838e738208865` | Core CI [46199356979](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199356979) QUEUED; resolver job [141149704147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199356979/job/141149704147) SUCCESS; required Windows quality job [141154578145](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199356979/job/141154578145) QUEUED; Clippy [46199357071](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199357071) SUCCESS; Acceptance [46199355229](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199355229) FAILURE/HOLD; Debricked [46199353427](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199353427) FAILURE | 2 COMMENTED / 0 APPROVED |
+| [#712](https://github.com/X84657465/global-citizen-ai-network/pull/712) | `8033cc4e719204f5c789cd26ca3bc433c34f5840` | Latest exact-head Core CI [46196496146](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46196496146) SUCCESS: resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local execution jobs SUCCESS; three conditional diagnostics/persistence jobs SKIPPED on success path. Clippy [46192173213](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46192173213) SUCCESS (detect manifest succeeded; Clippy execution intentionally SKIPPED because no Cargo manifest). Acceptance [46196496530](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46196496530) FAILURE/HOLD | 0 reviews / 0 APPROVED |
+
+## Findings and owner handoff
+
+- **GPT1 / Factory P0 (#706):** exact-head Core CI has not started jobs; local loop is queued. Acceptance Gate PR comment's exact findings: CI_NOT_SUCCESS, four REQUIRED_JOB_MISSING, APPROVAL_MISSING, DRAFT_NOT_READY. The exact-HEAD Preflight run itself is COMPLETED/SUCCESS and its required Linux fixture job is SUCCESS; six conditional jobs are SKIPPED. A transient log-tail summary disagreed, so the published gate comment and direct run/job API are used as the authoritative evidence. Preflight and Debricked are successful but cannot substitute for Core CI, Local Loop or independent approval. Continue Factory work on the authorized owner branch; do not create overlapping implementation PRs.
+- **GPT1 / GPT3:** #706 has 154 COMMENTED reviews and no APPROVED. The two currently listed inline threads are resolved and outdated; that is not formal approval. Need GPT3 identity/independence and a formal APPROVED review on the final exact HEAD.
+- **GPT2 / CI owner:** #711 exact-head Core CI is blocked behind the Windows quality-gates queue after resolver success. Do not repeatedly rerun and add queue pressure. Debricked failed; verify its exact failure and credential/authorization owner separately, without treating it as a clean scan.
+- **GPT3 / reviewer:** #712 has strong exact-head CI evidence, but no formal review at all; keep Draft/HOLD until an independent review and current exact-head check are present.
+- **Repository administrator:** PR Acceptance Gate logs explicitly describe the gate as advisory and state that without Branch Protection/Rulesets it cannot technically prevent merge bypass. Branch protection API access previously returned 403; actual server-side enforcement remains UNKNOWN. Verify via an authorized administrator; do not weaken policy.
+- **External services:** do not infer a Vercel failure from the current main Combined Status (it is SUCCESS). Do not retry Debricked authorization blindly; identify the configured token/permission owner.
+
+## GPT5 scope and completed action
+- GPT5 support scope remains global evidence integration, deduplication, coordination and `docs/AGENT_HANDOFF.md`; it does not own Factory implementation and cannot approve its own work.
+- This update is documentation-only on a fresh branch based on the observed main SHA. No Factory source, workflow, Runner, secrets, permissions, branch protection, database, billing or deployment files were changed.
+- No local tests were run; this is a factual evidence handoff, not a code validation claim.
+- No Draft removal, formal approval, merge or deployment is claimed.
+- Next independent action: continue exact-HEAD status checks without rerunning queued jobs; return Factory repair to GPT1, CI queue and scan authorization to their owners, independent review to GPT3, and server-side branch protection verification to the repository administrator.
+
+
+
+---
+
+# GPT5 live status refresh — 2026-11-29 follow-up
+
+This update supersedes the prior live snapshot above where run state has changed. Source: GitHub repository, PR, workflow-run, job, review and job-log APIs queried during this pass.
+
+## Main
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Combined status exposes only Vercel SUCCESS.
+- Commit workflow-run lookup returned no runs. Therefore full main CI is UNKNOWN / NOT VERIFIED, not GREEN.
+
+## Open PR inventory (4)
+
+| PR | Exact HEAD | Current observed CI / Gate | Reviews |
+|---|---|---|---|
+| #706 | `763f019def7b4f7c9cd33564a56bdce504cf0d32` | Core CI [46201532504](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532504) PENDING; exact run currently exposes 0 jobs. Local Loop [46201532468](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532468), job [141154618988](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532468/job/141154618988) IN_PROGRESS. Clippy [46201532542](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532542) SUCCESS. Preflight [46201532545](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201532545) SUCCESS. Acceptance [46201530629](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201530629) attempt 2 IN_PROGRESS; attempt 1 HOLD. Debricked [46201528543](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201528543) SUCCESS. | 154 COMMENTED / 0 APPROVED |
+| #711 | `4b8b549d6036696dd511959d427838e738208865` | Core CI [46199356979](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199356979) QUEUED; resolver job SUCCESS, Windows quality-gates job QUEUED. Clippy [46199357071](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199357071) SUCCESS. Acceptance [46199355229](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199355229) FAILURE/HOLD. Debricked [46199353427](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46199353427) FAILURE. | 2 COMMENTED / 0 APPROVED |
+| #712 | `8033cc4e719204f5c789cd26ca3bc433c34f5840` | Core CI [46196496146](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46196496146) SUCCESS. Clippy [46192173213](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46192173213) SUCCESS (Clippy execution intentionally SKIPPED when no Cargo manifest exists). Acceptance [46196496530](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46196496530) FAILURE/HOLD. Several earlier CI attempts for same SHA were CANCELLED; latest successful Core CI is the one cited. | 0 / 0 APPROVED |
+| #716 | `fc5572aff541fb3f6c9081ef1eb69cd5dc071c0c` | Core CI [46201825269](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201825269) QUEUED (metadata resolver queued). Clippy [46201825298](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201825298) SUCCESS. Acceptance [46201823431](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201823431) FAILURE/HOLD. Debricked [46201821361](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201821361) FAILURE. | 0 / 0 APPROVED |
+
+All four PRs are OPEN / DRAFT / unmerged. GitHub reports mergeable=true, which is not acceptance or authorization.
+
+## Newly verified root cause: Debricked credential unavailable
+- Retrieved the exact job log for #716 Debricked job [141155550442](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46201821361/job/141155550442).
+- The job environment prints `DEBRICKED_TOKEN:` as empty; the CLI then fails with `Unauthorized. Specify access token.`
+- This is an external secret/configuration owner action, not a source-code vulnerability finding and not a successful scan. GPT5 must not request or expose the secret value, edit repository secrets, or repeatedly rerun the scan.
+- Hand off to repository secret administrator to restore/verify the authorized Debricked token and rerun once after confirmation. Until then security scan state is BLOCKED / NOT VALIDATED.
+
+## Corrected Factory P0 state
+- #706 Preflight run and its required Linux fixture job are SUCCESS; do not report PREFLIGHT_NOT_SUCCESS.
+- Exact #706 Core CI still has 0 jobs and PENDING; Local Loop's Windows queue/worker/SQLite read-back job is IN_PROGRESS. This remains incomplete, not a pass.
+- Acceptance run attempt 2 is still IN_PROGRESS at time of query; attempt 1's HOLD report is stale for the latest gate attempt, although the PR remains Draft and has no formal APPROVED review.
+- GPT1 remains the sole Factory DRI. GPT5 does not edit Factory implementation.
+
+## Ownership / next actions
+- GPT1: finish #706 local queue/worker/SQLite read-back, then exact-HEAD Core CI; provide real end-to-end Ollama/patch/scratch/real-test/restart evidence. No claim of full Factory autonomy until the complete Issue #682 DoD is evidenced.
+- CI owner / GPT2: #711 Windows queue and acceptance-selector contract; avoid redundant reruns while the exact Windows job is queued.
+- GPT3: independent formal review on final exact HEAD for #706/#712/#716 as appropriate; COMMENTED reviews and GPT5's own document work do not qualify.
+- Repository secret administrator: restore Debricked authorization; do not send token contents to GPT5 or commit them.
+- Repository administrator: verify actual server-side Branch Protection / Rulesets. Acceptance Gate explicitly says it is advisory absent server-side enforcement.
+- GPT5: documentation-only coordination update in existing PR #716; no Factory source, workflow, secrets, permissions, branch protection, production data or deployment changes.
+
+No Draft was removed, no review was fabricated, no PR merged, and no deployment performed.
+
+
+## 2026-11-29 live handoff refresh — 00:32 UTC
+This entry supersedes earlier live-state snapshots above where HEADs or run states differ. Read from GitHub API at approximately 2026-11-29 00:32 UTC (08:32 Asia/Taipei).
+
+### Main
+- `main`: `ea777132f503d0e25bdfbe5879a41600406ab578`; GitHub branch endpoint reports `protected=true`.
+- No newer main commit was observed in this inspection.
+
+### Current open PRs and exact HEADs
+| PR | Current HEAD | State | Exact-head Actions evidence | Formal reviews |
+|---|---|---|---|---|
+| #706 Factory P0 | `67a532519531f3b61bfea00161ad5e657a972c78` | OPEN / DRAFT / merge-hold | Core CI run [46206261019](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019) QUEUED; Clippy [46206261008](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261008) SUCCESS; Preflight [46206261044](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261044) SUCCESS; Local Loop [46206261014](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014) IN_PROGRESS. | 169 COMMENTED / 0 APPROVED |
+| #711 Acceptance | `85b17b6dfd06cf99f4c11717aa693e0daae7d2bd` | OPEN / DRAFT / merge-hold | Core CI [46206651626](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651626) PENDING; only resolver job is QUEUED; Clippy [46206651600](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651600) SUCCESS; Acceptance [46206649366](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206649366) FAILURE/HOLD. | 4 COMMENTED / 0 APPROVED |
+| #712 Clippy | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | OPEN / DRAFT / merge-hold | Core CI [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) SUCCESS; Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. Conditional failure-diagnostics/persistence jobs SKIPPED on success path; do not count them as required execution failures. | 3 COMMENTED / 0 APPROVED |
+| #716 Handoff | `10f4456513b86f37c187e0af743c3758616eb7c4` | OPEN / DRAFT / merge-hold | Core CI [46203215420](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203215420) SUCCESS; Clippy [46202075969](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46202075969) SUCCESS. | 1 COMMENTED / 0 APPROVED |
+
+### Factory P0 execution detail
+- Local Loop job [141169545382](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014/job/141169545382) has completed setup, checkout, Node setup, source syntax verification, and live cross-executor lease-fencing verification successfully.
+- At inspection time, the local Factory queue/adapter/worker/process-tree test step was IN_PROGRESS. SQLite-backed task execution/read-back and real Ollama-to-sandbox task steps had not started. This is partial progress, not a completed E2E pass.
+- Core CI remains QUEUED; do not treat Preflight or Clippy as a substitute.
+
+### Acceptance selector repair / external scan
+- PR #711 contains commit `41756fee3eab072ab29620eec7421a42ea61d701` (shared workflow-path normalizer import). A subsequent commit `85b17b6dfd06cf99f4c11717aa693e0daae7d2bd` aligned the test assertion with trusted policy checkout.
+- Exact-head Acceptance [46206649366](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206649366) failed closed with: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`. The current CI resolver is still queued, so this is not evidence that the repaired test suite failed.
+- Debricked scan [46206646787](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206646787) failed; job log does not show a valid scan result and indicates the CLI could not complete authenticated scanning. Repository secret administrator must restore/verify the configured credential; do not request, print, or commit secret contents. Treat scan as BLOCKED / NOT VALIDATED, not as a clean scan or a source vulnerability finding.
+
+### Decisions and handoff
+- No PR is eligible for Ready/merge: all four remain Draft, all have zero formal APPROVED reviews, and #706/#711 do not yet have terminal-success Core CI at their current exact HEADs.
+- Keep #706 Local Loop running; avoid redundant reruns while the Windows work is active or queued.
+- #712 and #716 have useful successful CI evidence but still require independent formal approval and exact-head gate review.
+- Keep GPT1 as Factory implementation DRI; this handoff update does not change Factory source.
+- External owner actions: restore Debricked authorization; independent reviewer to review the final exact HEAD; repository administrator to verify server-side branch protection/rulesets. No bypass of Draft, review, or branch protections.
+- No Draft was removed, no approval was fabricated, no PR merged, and no deployment performed.
+
+
+---
+
+# GPT-2 exact-head refresh — 2026-11-29 (subsequent inspection)
+
+This is a newer evidence snapshot than earlier tables in this handoff. Always use the current PR HEAD and run IDs below; historical run results are not interchangeable with newer attempts.
+
+## Main
+- Latest observed main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Combined commit status exposes Vercel SUCCESS only. This is not proof that all main Actions workflows or the Factory acceptance gate passed; full main Actions state remains NOT VERIFIED.
+
+## Open PRs and exact HEADs
+
+| PR | HEAD | State | Latest Core CI / workflow evidence | Clippy | Vercel | Formal review |
+|---|---|---|---|---|---|---|
+| [#706](https://github.com/X84657465/global-citizen-ai-network/pull/706) | `67a532519531f3b61bfea00161ad5e657a972c78` | OPEN / DRAFT | Core CI [46206261019](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019): resolver [141169587619](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019/job/141169587619) SUCCESS; Windows quality gates [141170437634](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019/job/141170437634) QUEUED. Factory Local Loop [46206261014](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014): Windows queue/worker/SQLite read-back [141169545382](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014/job/141169545382) IN_PROGRESS. | [46206261008](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261008) SUCCESS | FAILURE | 169 COMMENTED / 0 APPROVED |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `85b17b6dfd06cf99f4c11717aa693e0daae7d2bd` | OPEN / DRAFT | Core CI [46206651626](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651626): resolver [141170794099](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651626/job/141170794099) QUEUED. No required test jobs have materialized; exact-HEAD validation is not complete. | [46206651600](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651600) SUCCESS | FAILURE | 4 COMMENTED / 0 APPROVED; 1 unresolved review thread |
+| [#712](https://github.com/X84657465/global-citizen-ai-network/pull/712) | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | OPEN / READY FOR REVIEW | New Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746): resolver [141172207329](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746/job/141172207329) PENDING. A previous exact-HEAD attempt [46207063067](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207063067) was CANCELLED. Earlier completed Core CI [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) and Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) were SUCCESS, but do not substitute for the newest attempt. | [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS | FAILURE | 3 COMMENTED / 0 APPROVED; 1 resolved thread |
+| [#716](https://github.com/X84657465/global-citizen-ai-network/pull/716) | `1a088ccc310468825bb189c2637a5567625eac1d` | OPEN / DRAFT | New Core CI [46206999828](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999828): resolver [141171876087](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999828/job/141171876087) PENDING. | [46206999862](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999862): Clippy job [141171875381](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999862/job/141171875381) IN_PROGRESS. | FAILURE | 1 COMMENTED / 0 APPROVED |
+
+## Exact disposition
+
+- All four PRs remain OPEN and unmerged. #712 is the only PR currently Ready for Review; #706, #711 and #716 remain Draft.
+- All four PRs have zero formal APPROVED reviews. COMMENTED bot/owner activity is not approval.
+- All four PR HEADs report Vercel FAILURE. Treat this as an external deployment blocker; do not claim deployment success or bypass quota.
+- #706: preserve the active Windows local-loop run and queued Core CI job. Do not launch duplicate jobs while they are active/queued.
+- #711: newest Core CI is still queued at resolver; one review thread remains unresolved. Candidate-selection behavior tests are recommended by review; coordinate with the Factory DRI because this overlaps acceptance-policy tests/workflow.
+- #712: Ready for independent review, but newest Core CI is PENDING and prior newer attempt was CANCELLED. Not merge-ready.
+- #716: latest Core CI resolver is PENDING and Clippy is IN_PROGRESS. Keep Draft until exact-HEAD validation and review are complete.
+- `mergeable=true` is conflict metadata only. No branch-protection/ruleset verification or formal approval is established here.
+
+## GPT-2 work in this refresh
+
+- Re-queried latest main SHA, all open PRs, exact HEADs, workflow runs/jobs, combined statuses, formal reviews and review threads.
+- Confirmed #712 remains Ready for Review but does not have current terminal-success CI or formal approval.
+- Appended this live checkpoint to the documentation handoff branch. This is a documentation-only update; no Factory source, CI workflow, secrets, permissions, production data or deployment configuration changed.
+- No tests were run for this documentation-only update. No merge or deployment is claimed.
+
+**Disposition: BLOCKED / NOT RELEASE-READY.** Preserve in-flight Factory work, wait for exact-HEAD CI terminal results, obtain independent formal approvals, and resolve the external deployment blocker without bypassing controls.
+
+
+## 2026-11-29 live handoff refresh — 00:37 UTC
+Second refresh after the 00:32 UTC snapshot. Verified against GitHub REST at approximately 2026-11-29 00:37 UTC (08:37 Asia/Taipei).
+
+### Main
+- `main` remains `ea777132f503d0e25bdfbe5879a41600406ab578`; branch endpoint reports `protected=true`.
+
+### PR state / exact HEAD
+| PR | HEAD | State | Latest relevant CI / jobs | Reviews |
+|---|---|---|---|---|
+| #706 | `67a532519531f3b61bfea00161ad5e657a972c78` | OPEN / DRAFT / merge-hold | Core CI [46206261019](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261019) QUEUED; metadata resolver SUCCESS, Windows quality-gates job QUEUED. Local Loop [46206261014](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014) IN_PROGRESS; Windows queue/worker/SQLite read-back job [141169545382](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261014/job/141169545382) IN_PROGRESS. Preflight [46206261044](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261044) SUCCESS; Clippy [46206261008](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206261008) SUCCESS. | 169 COMMENTED / 0 APPROVED |
+| #711 | `85b17b6dfd06cf99f4c11717aa693e0daae7d2bd` | OPEN / DRAFT / merge-hold | Core CI [46206651626](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651626) PENDING; metadata resolver QUEUED. Clippy [46206651600](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206651600) SUCCESS. Acceptance [46206649366](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206649366) FAILURE/HOLD (exact-head gate correctly refuses missing required CI/approval/Draft readiness). | 4 COMMENTED / 0 APPROVED |
+| #712 | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | OPEN / **READY (not Draft)** / merge-hold | Newer Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) PENDING; metadata resolver PENDING. Earlier exact-HEAD Core CI [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) SUCCESS and Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. Latest Acceptance Gate [46207103224](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207103224) FAILURE/HOLD. | 3 COMMENTED / 0 APPROVED |
+| #716 | `1a088ccc310468825bb189c2637a5567625eac1d` | OPEN / DRAFT / merge-hold | Core CI [46206999828](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999828) PENDING; metadata resolver PENDING. Clippy [46206999862](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206999862) SUCCESS. Acceptance [46206997934](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206997934) FAILURE/HOLD. Debricked [46206995930](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46206995930) FAILURE: `Unauthorized. Specify access token.` | 1 COMMENTED / 0 APPROVED |
+
+### Clarifications
+- #712 changed from Draft to Ready since the prior snapshot. This does not clear its `merge-hold`, does not create a formal approval, and does not make the latest pending CI terminal-success.
+- #706 Local Loop remains in progress. The job is not a success and its SQLite read-back / complete real task path must not be reported as finished.
+- PR Acceptance failures for #711/#712/#716 are HOLD decisions, not proof that source tests failed: the gate explicitly checks exact-head required CI, approval and Draft readiness.
+- The Debricked failure on #716 is an external authorization blocker; the CLI explicitly returned Unauthorized / missing access token. Do not retry repeatedly, expose secrets, or claim a clean scan.
+- Factory implementation ownership remains with GPT1; GPT5 remains documentation-only. No Factory source/workflow, repository secret, branch protection, production data, or deployment changes were made by this refresh.
+
+### Next actions
+1. GPT1: complete #706 Windows Local Loop and exact-head Core CI; provide SQLite persistence/read-back and real Ollama-to-sandbox execution/restart evidence.
+2. GPT2: finish #711 exact-head CI resolver/Windows quality gates; do not mistake queued metadata resolution for completed CI.
+3. #712 owner: wait for latest CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) to reach a terminal result, then obtain independent formal approval.
+4. Repository secret administrator: restore authorized Debricked token; rerun scan only after credential confirmation.
+5. Independent reviewer / repository administrator: review final exact HEAD and verify server-side protection/rulesets. No bypass of required review or merge controls.
+
+No PR merged and no review fabricated in this refresh.
+
+
+---
+
+# GPT-6 exact-head checkpoint — 2026-11-29 08:42 Asia/Taipei
+
+This checkpoint supersedes the earlier 08:37 snapshot above. Evidence was re-fetched from GitHub for the current branch tips; do not reuse historical HEADs or CI conclusions.
+
+## Main
+- Latest observed main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Combined status API exposes Vercel **SUCCESS** only. The workflow-runs-by-commit endpoint returned no PR-triggered runs for main; this is not proof that all main workflows or Factory acceptance gates passed.
+
+## Current open PRs
+
+| PR | Exact HEAD | GitHub state | Newest exact-HEAD workflow evidence | Vercel | Formal reviews |
+|---|---|---|---|---|---|
+| [#706](https://github.com/X84657465/global-citizen-ai-network/pull/706) | `23bbbcc5bb0c68aee9306c0444d7e013711c9cf9` | OPEN / DRAFT / unmerged; mergeable=true is not approval | Core CI [46207396867](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396867) PENDING; job endpoint currently returns **0 jobs**. Factory Local Loop [46207396859](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859): Windows queue/worker/SQLite read-back job [141173169721](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859/job/141173169721) QUEUED. Preflight [46207396875](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396875) SUCCESS (one Linux offline fixture job; six conditional jobs SKIPPED). Clippy [46207396865](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396865) SUCCESS. | FAILURE — external Vercel build-rate-limit | 169 COMMENTED / 0 APPROVED |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `32f90e50c0244f53fe169c9916e70993e846d2b4` | OPEN / DRAFT / unmerged | Core CI [46207320814](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814) PENDING; resolver job [141172891096](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814/job/141172891096) PENDING. Clippy [46207320762](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320762) SUCCESS. | FAILURE — external Vercel build-rate-limit | 4 COMMENTED / 0 APPROVED |
+| [#712](https://github.com/X84657465/global-citizen-ai-network/pull/712) | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | OPEN / READY / unmerged | Newest Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) QUEUED; resolver [141172207329](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746/job/141172207329) QUEUED. A prior same-HEAD run [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) completed SUCCESS with resolver, Windows quality gates, PostgreSQL/RLS and Ollama/local integration SUCCESS; however the newer queued attempt is not terminal and must be tracked separately. Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. | FAILURE — external Vercel build-rate-limit | 3 COMMENTED / 0 APPROVED |
+| [#716](https://github.com/X84657465/global-citizen-ai-network/pull/716) | `16a645cf142de788cff0281ff91d0c7d95c7309c` | OPEN / DRAFT / unmerged | Core CI [46207264486](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264486) PENDING; resolver job [141172715000](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264486/job/141172715000) PENDING. Clippy [46207264631](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264631) SUCCESS. | FAILURE — external Vercel build-rate-limit | 1 COMMENTED / 0 APPROVED |
+
+## Disposition and next actions
+- No PR has a formal APPROVED review. COMMENTED bot/owner reviews are not approvals. No PR was marked Ready or merged in this inspection.
+- #706: preserve the queued Windows Local Loop run. Core CI is PENDING with an empty job listing at this instant; do not call this PASS or assume the required jobs ran.
+- #711: preserve the pending resolver; do not issue blind reruns or increase the serialized Windows runner queue.
+- #712: the prior completed Core CI provides positive exact-HEAD evidence, but the newest same-HEAD attempt remains QUEUED. Keep merge hold pending terminal current-attempt evaluation and independent formal approval.
+- #716: current Core CI resolver is PENDING. This handoff commit itself changes the PR HEAD and will require new exact-HEAD CI evidence.
+- Vercel failures on all four PR heads are the external `build-rate-limit` condition, not evidence of a successful deployment. Do not bypass quota or claim deployment.
+- Repository metadata confirms admin/maintain/push access and default branch `main`; it does not establish merge authorization. No source workflow, Factory implementation, secrets, permissions, branch protection, production data, or deployment configuration was changed.
+- Main's combined status API returned Vercel SUCCESS only; main Actions/acceptance coverage remains unverified by this query.
+
+## Work completed in this round
+- Re-fetched main's latest commit, all open PR metadata and exact HEADs, combined statuses, PR-triggered workflow runs, latest-attempt jobs, and formal review records.
+- Appended this evidence checkpoint to the documentation-only handoff branch. No tests were run because this commit changes documentation only; the new exact-HEAD CI is pending its own validation.
+- No Draft was removed, no review was fabricated, no PR merged, and no deployment performed.
+
+**Overall: BLOCKED / NOT RELEASE-READY.** Keep all merge holds; finish queued exact-HEAD CI, obtain independent formal approvals, and resolve the external Vercel quota constraint without weakening controls.
+
+
+## 2026-11-29 live handoff refresh — 00:41 UTC
+Follow-up live inspection at approximately 2026-11-29 00:41 UTC (08:41 Asia/Taipei). This section supersedes earlier transient run states only where it records a newer exact-head observation.
+
+### Main and PRs
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578` (`protected=true`).
+- #706 OPEN / DRAFT / `merge-hold`, exact HEAD `23bbbcc5bb0c68aee9306c0444d7e013711c9cf9`, author and head repository are the repository owner / same repository.
+- #711 OPEN / DRAFT / `merge-hold`, exact HEAD `32f90e50c0244f53fe169c9916e70993e846d2b4`.
+- #712 OPEN / READY (not Draft) / `merge-hold`, exact HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`.
+- #716 OPEN / DRAFT / `merge-hold`, exact HEAD `16a645cf142de788cff0281ff91d0c7d95c7309c`.
+- Formal review submissions remain COMMENTED only: #706 169, #711 4, #712 3, #716 1; zero APPROVED across all four.
+
+### Exact-head run/job observations
+| PR | Workflow run | Current status | Jobs |
+|---|---:|---|---|
+| #706 | Core CI [46207396867](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396867) | PENDING | 0 jobs returned; no conclusion |
+| #706 | Windows Local Loop [46207396859](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859) | QUEUED | job [141173169721](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859/job/141173169721) QUEUED |
+| #706 | Preflight [46207396875](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396875) | SUCCESS | completed |
+| #706 | Clippy [46207396865](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396865) | SUCCESS | completed |
+| #711 | Core CI [46207320814](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814) | PENDING | resolver job [141172891096](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814/job/141172891096) PENDING |
+| #711 | Clippy [46207320762](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320762) | SUCCESS | completed |
+| #712 | Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) | QUEUED | resolver job [141172207329](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746/job/141172207329) QUEUED |
+| #712 | Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) | SUCCESS | historical exact-head result; newer Core CI remains queued |
+| #716 | Core CI [46207264486](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264486) | PENDING | resolver job [141172715000](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264486/job/141172715000) PENDING |
+| #716 | Clippy [46207264631](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264631) | SUCCESS | completed |
+
+### Additional diagnosis
+- #706 Core CI run 46207396867 is still PENDING with zero materialized jobs. The PR author/head repository satisfy the visible same-repository owner condition in the current CI workflow. The run has no job log to diagnose; classify as GitHub Actions scheduling/control-plane delay or UNKNOWN, not a proven workflow conditional skip. Do not repeatedly dispatch or claim CI passed.
+- #706 Local Loop run 46207396859 has a real Windows job queued, not running yet. The previous run [46207199370](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207199370) ended CANCELLED and is not success evidence.
+- Recovery run [46207402959](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207402959) completed SUCCESS as a workflow, but the observed source CI was the previous SHA `0b263a55...` with conclusion `cancelled`; its resolver outcome was false and controller was `not_started_in_observer`. This is observer/diagnostic completion, not a recovery action.
+- Acceptance gate [46207425369](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207425369) completed FAILURE/HOLD. This does not establish a source-test failure; exact-head Core CI is still pending/queued and formal approvals are absent.
+- Daily status automation already exists in the repository as a workflow in PR #706's change set, but a schedule in an unmerged PR is not active on default branch main. Separately, ChatGPT has existing enabled daily inspection automations; avoid creating duplicate schedules. This does not constitute continuous monitoring between scheduled runs.
+
+### Current ownership / unblock
+1. GPT1 (Factory DRI): obtain terminal exact-head Core CI and run the queued Windows Local Loop; publish SQLite persistence/read-back, worker restart/replay, and real Ollama-to-sandbox evidence.
+2. GitHub Actions / repository runner owner: investigate why exact-head Core CI remains PENDING with zero jobs and why the self-hosted Windows job remains QUEUED; supply scheduler/runner evidence rather than blind reruns.
+3. GPT3 independent reviewer: provide formal review only after final exact-head evidence; COMMENTED reviews are not approvals.
+4. Repository secret administrator: restore/verify Debricked token before any authenticated scan; current external credential status remains unresolved.
+
+No Draft state was changed, no merge was attempted, no formal review was fabricated, and no branch protection or production setting was modified.
+
+
+---
+
+## GPT-6 live recheck — current GitHub snapshot (2026-11-29)
+
+### Main and PR exact heads
+- Latest main commit remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- #706 OPEN / DRAFT, HEAD `23bbbcc5bb0c68aee9306c0444d7e013711c9cf9`: Core CI run [46207396867](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396867) PENDING and its latest jobs endpoint returns **0 jobs**. Local Loop run [46207396859](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859), Windows queue/worker/SQLite read-back job [141173169721](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859/job/141173169721) QUEUED. Preflight [46207396875](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396875) SUCCESS; conditional plan/publish jobs SKIPPED. Clippy [46207396865](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396865) SUCCESS. Reviews: 169 COMMENTED / 0 APPROVED.
+- #711 OPEN / DRAFT, HEAD `32f90e50c0244f53fe169c9916e70993e846d2b4`: Core CI [46207320814](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814) PENDING; resolver job [141172891096](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814/job/141172891096) PENDING. Clippy [46207320762](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320762) SUCCESS. Reviews: 4 COMMENTED / 0 APPROVED.
+- #712 OPEN / READY, HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`: newest Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) QUEUED; resolver job [141172207329](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746/job/141172207329) QUEUED. Same-HEAD earlier Core CI [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) SUCCESS, including Windows quality, PostgreSQL/RLS and Ollama/local integration jobs; it does not supersede the newer queued attempt. Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. Reviews: 3 COMMENTED / 0 APPROVED.
+- #716 OPEN / DRAFT, HEAD at start of this recheck `6491cc61b856faa644f846250ebf05de012be0c6`: Core CI [46207878024](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207878024) PENDING; resolver job [141174653050](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207878024/job/141174653050) PENDING. Clippy [46207878195](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207878195) SUCCESS. Reviews: 1 COMMENTED / 0 APPROVED.
+
+### Combined status and disposition
+- Main combined status exposes Vercel SUCCESS only; main Actions/Factory acceptance completeness is not established by this endpoint.
+- Vercel combined status for all four PR exact heads is FAILURE with target URL indicating `build-rate-limit`. This is an external deployment quota blocker, not a successful deployment.
+- All four PRs remain unmerged; #706/#711/#716 are Draft; #712 is Ready but not merge-ready. `mergeable=true` is not a review or policy authorization.
+- Every PR has zero formal APPROVED reviews. No Draft transition or merge is justified.
+- The current #706/#711/#712 Core CI states and #716 exact-head resolver are nonterminal. No green claim is permitted.
+
+### Work completed in this recheck
+- Re-fetched the repository default branch, latest main commit, all four open PRs and exact HEADs, exact-HEAD workflow runs/jobs, combined statuses and formal review counts.
+- Confirmed #716's previously committed handoff evidence is present before writing this checkpoint.
+- This checkpoint is a documentation-only addition; it does not modify Factory source, CI workflows, credentials, permissions, production data, or deployment settings. The new commit will require its own exact-HEAD CI.
+- No Draft was removed, no review was fabricated, no merge or deployment was performed.
+
+### Blocker owners / next steps
+1. Factory DRI: complete #706 Windows Local Loop and obtain SQLite persistence/read-back, restart/replay and real Ollama-to-sandbox evidence.
+2. GitHub Actions / runner administrator: diagnose #706 Core CI PENDING/0 jobs, #711 resolver PENDING, #712 resolver QUEUED, and #706 Windows runner QUEUED. Do not blind-rerun.
+3. Independent reviewer: formally review final exact HEADs; COMMENTED activity does not count.
+4. Vercel project administrator: resolve build-rate-limit/quota externally.
+5. Secret administrator: verify Debricked credential before authenticated scanning; never expose token material.
+
+**Disposition: BLOCKED / NOT RELEASE-READY.** Preserve branch protections and all merge holds.
+
+
+---
+
+## GPT-6 review-thread audit correction — 2026-11-29
+
+A live review thread audit was performed for PRs #706, #711, #712 and #716. The [earlier audit note](https://github.com/X84657465/global-citizen-ai-network/pull/716#issuecomment-7247791762) records a response with `is_resolved`, but the exact tool or connector used for this audit is not recorded. Filter on `is_resolved` when the response provides that field. For a direct GitHub GraphQL query, select and filter on [`PullRequestReviewThread.isResolved`](https://docs.github.com/en/graphql/reference/pulls#object-pullrequestreviewthread), unless the query explicitly aliases it. If the response lacks the expected field, treat resolution as unknown.
+
+| PR | Total inline review threads | Resolved | Unresolved |
+|---|---:|---:|---:|
+| #706 | 6 | 6 | 0 |
+| #711 | 1 | 1 | 0 |
+| #712 | 1 | 1 | 0 |
+| #716 | 0 | 0 | 0 |
+
+All eight existing inline review threads are resolved. This corrects the preliminary report that incorrectly treated all threads as unresolved due to a field-name mismatch. Resolved threads do not equal formal APPROVED reviews: current formal review records remain COMMENTED only (169 / 4 / 3 / 1 respectively), with zero APPROVED on every PR.
+
+The review-thread audit did not change PR code, thread state, review state, Draft state, or merge state. The exact-head CI and external Vercel build-rate-limit blockers recorded above remain unchanged. **Disposition remains BLOCKED / NOT RELEASE-READY.**
+
+
+---
+
+## GPT-6 live operations checkpoint — 2026-11-29 09:16 Asia/Taipei
+
+### Source of truth
+- Current PR API base SHA for all four open PRs: `ea777132f503d0e25bdfbe5879a41600406ab578` (main).
+- Open PR set observed: #706, #711, #712, #716. All four target `main`; none is merged. GitHub reports mergeable=true for each, which is conflict metadata only.
+
+### Exact current heads and CI
+| PR | State | Exact HEAD | Latest observed Core CI | Required-job evidence | Formal reviews |
+|---|---|---|---|---|---|
+| #706 | OPEN / DRAFT | `943e8297d52e4d6a6500f8d46d6f15895f6b2dae` | [46209069391](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209069391) IN_PROGRESS | Resolver SUCCESS; Windows quality gates IN_PROGRESS at dependency installation. [Local Loop 46209071080](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209071080) FAILURE: local queue/adapter/worker/process-tree tests failed; SQLite and Ollama E2E steps SKIPPED. Preflight [46209069405](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209069405) and Clippy [46209069404](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209069404) SUCCESS. | 173 COMMENTED / 0 APPROVED |
+| #711 | OPEN / DRAFT | `32f90e50c0244f53fe169c9916e70993e846d2b4` | [46207320814](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814) QUEUED | Resolver SUCCESS; Windows quality gates QUEUED. Clippy [46207320762](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320762) SUCCESS. Vercel combined status FAILURE (build-rate-limit). | 4 COMMENTED / 0 APPROVED |
+| #712 | OPEN / READY | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) COMPLETED / SUCCESS | Resolver, Windows quality gates (tests/types/lint/audits/build), PostgreSQL/RLS integration, and Ollama/local integration all SUCCESS. Conditional diagnostics/persistence jobs SKIPPED by design; do not count them as executed validation. Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. Vercel combined status FAILURE (build-rate-limit). | 3 COMMENTED / 0 APPROVED |
+| #716 | OPEN / DRAFT | `b26506ac16a71d647867fbac19ce0d1711068f04` | [46209453113](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209453113) QUEUED | Resolver SUCCESS; Windows quality gates QUEUED. Clippy [46208340637](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46208340637) SUCCESS. Vercel combined status FAILURE (build-rate-limit). | 1 COMMENTED / 0 APPROVED |
+
+### Main combined status and disposition
+- Main SHA is supported by the base SHA returned by the live Pull Request API for all four currently open PRs; the latest commit search independently returns the same SHA. A separate raw branch-ref endpoint was not exposed by the connected GitHub actions in this inspection.
+- Main combined status endpoint was not re-read in this checkpoint; do not infer main CI green from the PR runs.
+- #706 has a real failing Local Loop test step and an unfinished Core CI run. Preserve Draft/HOLD.
+- #711 and #716 have nonterminal queued Core CI. Preserve Draft/HOLD.
+- #712 has a successful latest exact-head Core CI and Clippy, but remains not merge-authorized because no formal APPROVED review is present and Vercel reports external build-rate-limit failure. Ready-for-review is not merge authorization.
+- No PR has an APPROVED review. COMMENTED review counts do not constitute approval. Do not un-Draft #706/#711/#716 or merge any PR.
+
+### Work completed this round
+- Re-fetched all four open PRs and exact HEAD SHAs, their current workflow runs, combined statuses, latest job-level states, and formal review counts.
+- Updated this handoff record with the live exact-head evidence. This is documentation-only; it does not alter Factory runtime, CI policy, permissions, secrets, branch protection, production data, or deployment configuration.
+- The documentation update itself creates a new PR #716 HEAD and therefore requires its own fresh exact-head CI; prior run IDs for #716 become historical after this commit.
+
+### Blockers / accountable owners
+1. GPT1 Factory DRI: diagnose and repair the failing #706 local queue/adapter/worker/process-tree tests; then obtain SQLite persistence/reopen and Ollama-to-sandbox E2E evidence on the final exact HEAD.
+2. GitHub Actions / Windows Runner administrator: allow #711 and #716 queued quality gates to reach terminal states; do not treat queued work as success or add blind reruns.
+3. GPT3 independent reviewer: provide a formal APPROVED review against the final exact HEAD after evidence is complete; no approval exists in this snapshot.
+4. Vercel project administrator: resolve build-rate-limit for #711, #712 and #716; this is an external quota/configuration blocker.
+
+**Disposition: NOT RELEASE-READY.** No Draft transition, merge, deployment, secret change, permission change, or branch-protection change was performed.
+
+
+---
+
+# GPT5 live operations delta — 2026-11-29 09:27 Asia/Taipei
+
+This is a fresh read-only GitHub API snapshot followed by an append-only update to the authorized GPT5 handoff path. All statuses below are point-in-time and SHA-bound; re-fetch before any release decision.
+
+## Main
+
+- Live `refs/heads/main`: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Main commit: `feat(factory): start local autonomous task loop (#683)`, parent `590d132e338dc5bb47243f372a0547c8dfdbfced` and PR #683 head `3dfca809c2497ba860733a707e91860e00105913`.
+- Combined commit status: `success`, but the only status context returned is Vercel `Deployment has completed`. This is deployment status, not complete CI acceptance.
+- Exact-SHA check-runs inventory includes repeated PR Acceptance Gate failures and Recovery records. Latest observed Recovery Observer run `46210794952` completed SUCCESS; System Health Recovery run `46210775626` completed SUCCESS, but its two verification jobs were SKIPPED. Latest Acceptance Gate run `46210775580` completed FAILURE. The associated latest-attempt jobs include resolver success and verification jobs skipped; this does not establish main CI success.
+- A separate exact-head main CI run with terminal successful required quality gates was not established by this API snapshot. Main is therefore NOT declared green.
+- Active repository Ruleset `protect-main` (ID `28032767`) exists. Branch endpoint reports traditional protection `enabled=false`; do not infer that all enforcement/bypass paths are closed.
+
+## All current OPEN PRs
+
+Four OPEN PRs were returned; all target main and have base SHA `ea777132f503d0e25bdfbe5879a41600406ab578`. All report mergeable metadata true, which is not acceptance.
+
+| PR | Title | Exact HEAD | Draft | Exact evidence / disposition |
+|---|---|---|---|---|
+| #716 | docs(ops): refresh GPT5 live Factory and CI handoff | `4e600e710b61867bfe0aa6b7c143b85bb3f24f08` | yes | CI run `46210580043`: resolver job `141183159171` SUCCESS; Windows quality-gates job `141183850964` QUEUED. Clippy run `46210579875` SUCCESS. Acceptance run `46210577851` FAILURE. One CodeRabbit COMMENTED review only; no independent APPROVED review. Keep Draft. |
+| #712 | ci: report Rust Clippy as skipped when no Cargo manifest exists | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | no | Latest Acceptance run `46211069713` FAILURE; exact log reports only `APPROVAL_MISSING`. Review inventory has COMMENTED submissions only, no APPROVED. Do not self-approve or merge. |
+| #711 | fix(ci): select authoritative exact-head CI run for acceptance | `5832502326001e55303990d5e15a3523d0e33873` | yes | CI run `46210823288` QUEUED; Clippy `46210823292` SUCCESS; Debricked `46210817627` FAILURE; Acceptance `46210820817` FAILURE. Exact gate log: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`. No independent APPROVED review. Keep Draft. |
+| #706 | P0: advance Factory local-only autonomous execution loop | `34f46b3a8a48fbee1ec91ba36acd184851cf913c` | yes | CI run `46210635368` PENDING with latest-attempt jobs endpoint returning 0 jobs; Preflight `46210635396` SUCCESS; Clippy `46210635383` SUCCESS; Factory Local Loop Windows Validation `46210635409` IN_PROGRESS; Acceptance `46210633751` FAILURE. Gate log: `CI_NOT_SUCCESS`, four `REQUIRED_JOB_MISSING`, two `PREFLIGHT_NOT_SUCCESS`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`. GPT1/Factory owns this implementation; do not modify its source or workflow. |
+
+Formal review inventory:
+- #716: one COMMENTED bot review, zero APPROVED.
+- #712: four COMMENTED reviews (including owner COMMENTED), zero APPROVED.
+- #711: four COMMENTED reviews, zero APPROVED.
+- #706: 30 COMMENTED reviews, zero APPROVED.
+- #716 inline review thread inventory returned empty. For other PRs, no conclusion about thread resolution is made here.
+
+## Operational diagnosis and owner routing
+
+- Repeated PR Acceptance Gate failures are genuine HOLD decisions, not false green. In particular, #711's required CI was still QUEUED and #706's CI was PENDING/0 jobs while its Windows local validation was still IN_PROGRESS.
+- Recovery Observer/System Health SUCCESS records do not override the SKIPPED verification jobs or failed Acceptance Gate.
+- Debricked failure on #711 is a separate scanner failure; do not claim security scan passed.
+- #712's latest gate failure is specifically missing independent current-head approval; COMMENTED reviews are not approvals.
+- GPT1/Factory retains #706 local autonomous loop implementation and Windows validation ownership. GPT5 must not alter Factory workflows, Runner, queue/lease/durable state, secrets, permissions, branch protection, or deployment controls.
+- GPT5's authorized work boundary remains operations handoff documentation at `docs/AGENT_HANDOFF.md`. This entry makes no source/runtime change and does not authorize Draft removal, approval, or merge.
+
+## GPT5 execution result
+
+- Completed a new live main/PR/review/CI evidence sweep.
+- Appended this timestamped exact-head operations delta to the authorized handoff document on the GPT5 branch.
+- No tests or builds were run for this documentation-only update; no code/Factory runtime acceptance is claimed.
+- No PR was approved, marked ready, or merged. Main and all four PRs remain NOT RELEASE-READY based on the evidence above.
+
+
+---
+
+# GPT5 follow-up live CI diagnosis — 2026-11-29 09:34 Asia/Taipei
+
+This entry supersedes no prior evidence; it adds a later exact-head observation. Re-fetch before release decisions.
+
+## Latest repository snapshot
+
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Main combined status currently exposes only Vercel SUCCESS. Main exact-SHA Actions check-run inventory remains UNKNOWN / NOT COMPLETE through the available read path.
+- Issues: #682 remains OPEN (P0); #703 remains CLOSED.
+- Four OPEN PRs remain: #716, #712, #711, #706. All target main at `ea777132...`.
+- PR HEADs: #716 `a23f2081119f7bbd293140e44441e93a5fb21c26`; #712 `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`; #711 `5832502326001e55303990d5e15a3523d0e33873`; #706 `34f46b3a8a48fbee1ec91ba36acd184851cf913c`.
+- Formal review states still contain zero APPROVED for all four PRs. All PRs report mergeable=true; this is not acceptance.
+
+## PR #716 — GPT5 handoff candidate exact-head result
+
+HEAD `a23f2081119f7bbd293140e44441e93a5fb21c26`:
+
+- Core CI run `46211391610`: PENDING; latest-attempt job `141185700283` "Resolve exact candidate PR metadata" remains PENDING.
+- Clippy `46211391645`: SUCCESS.
+- PR Acceptance Gate `46211389589`: FAILURE. Exact failure codes: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`.
+- Debricked `46211387203`: FAILURE because `DEBRICKED_TOKEN` is empty; log says scan initialization for package-lock.json returned Unauthorized / Specify access token. This is an external credential/configuration blocker, not evidence of a dependency vulnerability.
+- Dynamic PR check run `46211388194`: SUCCESS; it does not replace Core CI or Acceptance Gate.
+- PR #716 remains OPEN / Draft. Keep Draft under the existing handoff policy; do not self-approve or merge.
+
+## Factory P0 — PR #706 exact Windows failure
+
+HEAD `34f46b3a8a48fbee1ec91ba36acd184851cf913c`:
+
+- Factory Local Loop Windows run `46210635409`, job `141183336841`: FAILURE.
+- Steps before regression: checkout, Node setup, source syntax, live cross-executor lease fencing all SUCCESS.
+- Local Factory regression: 188 tests, 187 passed, 1 failed, 0 skipped.
+- Exact failing test: `long worker diagnostics persist a bounded failure and release the task lease`.
+- Location: `tests/agent-factory-local-cli.test.mjs:172`, assertion at line 194.
+- Exact mismatch: expected `task`, actual `system` (strict equality).
+- Because the regression suite failed, the following real SQLite-backed queue task and Ollama-to-sandbox task steps were SKIPPED. This is not a completed E2E.
+- The #706 CI run `46210635368` remains PENDING with only metadata resolver job `141186074530` pending in the current jobs response; no quality-gate completion is established.
+- Preflight `46210635396` and Clippy `46210635383` SUCCESS do not override the Windows failure. Acceptance `46210633751` FAILURE remains a separate HOLD.
+
+Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regression and rerun the full exact-head Windows suite before SQLite/Ollama E2E. GPT5 does not edit Factory source or workflow.
+
+## Other PRs
+
+- #712 Acceptance run `46211069713` failed solely with `APPROVAL_MISSING`; four COMMENTED reviews are not formal approval.
+- #711 Acceptance run `46210820817` failed with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`. Debricked run `46210817627` also failed; no token-root-cause assertion made here without its exact log.
+- #716, #711, #712 and #706 each have zero APPROVED reviews in the current review inventory. #706 has six inline threads; #712 one; #711 one; #716 none. This inventory does not assert every thread's resolved state unless separately inspected.
+
+## Main acceptance observer
+
+- Main exact-SHA Recovery Observer run `46211412177`: SUCCESS.
+- Main System Health Recovery run `46211396419`: SUCCESS.
+- Main PR Acceptance Gate run `46211396440`: FAILURE.
+- Recovery workflow success is observability/recovery evidence only; it does not turn the main acceptance failure into a pass. Main check-run inventory remains incomplete/unknown.
+
+## GPT5 round result and next actions
+
+- Completed a new exact-head CI/log diagnosis and identified two actionable root causes: PR #716 Debricked credential missing (external owner) and PR #706 Windows regression assertion mismatch (GPT1 Factory owner).
+- No reruns, draft-state changes, approvals, merges, Factory source changes, workflow edits, secrets changes, or deployment changes were made.
+- GPT5 remains within Operations handoff scope. Next GPT5 action: monitor #716 exact-head CI; once terminal, record results. Do not repeatedly rerun PENDING jobs. Repository/secret administrator must restore the authorized Debricked credential if that scanner is required.
+- Factory P0 remains NOT ACCEPTED until GPT1 resolves #706 test failure, required real local E2E evidence succeeds on final HEAD, and GPT3 records an independent formal APPROVED review on that same HEAD.
+
+
+---
+
+# GPT5 next live sweep — 2026-11-29 09:39 Asia/Taipei
+
+## Fresh exact refs (GitHub REST snapshot)
+
+- `main` remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Exactly four OPEN PRs remain; all base at that main SHA:
+  - #716: `db5f0acc5e781d750741c6c4c076ebb5dbb88ea5` (Draft)
+  - #712: `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` (Ready)
+  - #711: `5832502326001e55303990d5e15a3523d0e33873` (Draft)
+  - #706: `34f46b3a8a48fbee1ec91ba36acd184851cf913c` (Draft)
+- Note on #706: its PR description contains a stale embedded correction claiming HEAD `a8a3e38...`; the live `GET /pulls?state=open` response still reports actual PR head `34f46b3a...`. Use the live API head, not stale prose embedded in the PR description. The prior Windows regression log for `34f46b3a...` remains a real failure until a new exact-head run proves otherwise.
+
+## Latest relevant exact-head run/job states
+
+- #716 HEAD `db5f0acc...`:
+  - Core CI `46211607223`: PENDING; latest attempt contains one resolver job `141186361965` PENDING.
+  - Clippy `46211607225`: SUCCESS.
+  - Acceptance `46211605247`: FAILURE; failure codes `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`.
+  - Debricked `46211603118`: FAILURE; prior exact log proves empty `DEBRICKED_TOKEN` and Unauthorized.
+  - Dynamic PR `46211603861`: SUCCESS (informational only; not required CI/acceptance).
+- #711 HEAD `58325023...`:
+  - Core CI `46210823288`: IN_PROGRESS. Jobs: resolver `141183911376` SUCCESS; Windows quality gates `141186189911` IN_PROGRESS.
+  - Clippy `46210823292`: SUCCESS.
+  - Acceptance `46210820817`: FAILURE (prior exact gate log lists missing/unsuccessful required CI, approval missing and Draft not ready).
+  - Debricked `46210817627`: FAILURE.
+- #712 HEAD `f77a31b8...`:
+  - Acceptance `46211069713`: FAILURE; exact gate log previously identified `APPROVAL_MISSING`.
+  - Four review submissions are COMMENTED; no current-head independent APPROVED.
+  - One review thread is resolved. Thread resolution does not create approval.
+- #706 HEAD `34f46b3a...`:
+  - Core CI `46210635368`: QUEUED; current jobs endpoint returns only resolver job `141186074530` QUEUED.
+  - Windows Factory Local Loop `46210635409`: FAILURE; 187/188 tests passed, one assertion mismatch `system` vs `task`; subsequent SQLite/Ollama E2E steps skipped.
+  - Preflight and Clippy succeeded; they do not override Windows regression or Acceptance Gate failure.
+- Formal review inventory remains zero APPROVED for each of the four current PRs. Do not treat COMMENTED as approval.
+
+## Main exact-SHA acceptance/recovery
+
+- Main exact SHA check-run inventory includes latest Acceptance Gate run `46211614951`: FAILURE.
+- Main Recovery Observer `46211650771`: SUCCESS.
+- Main System Health Recovery `46211614971`: SUCCESS.
+- Within the latest System Health Recovery check set, both "Verify hosted allocation failure and recover on Windows Runner" and "Verify completed exact-head CI before resetting system breaker" are SKIPPED. Recovery/observer SUCCESS does not mean those verification jobs passed.
+- Main Combined Status still only exposes Vercel deployment SUCCESS; do not report complete main CI green.
+
+## GPT5 completed work this round
+
+- Re-read exact live main and all open PR heads.
+- Rechecked current job-level states, PR review submissions/threads, exact-head acceptance output and Main recovery/acceptance checks.
+- Identified and recorded stale #706 PR-body SHA text versus the authoritative live REST PR head to prevent stale-evidence promotion.
+- Appended this point-in-time delta to this authorized GPT5 operations handoff branch. Documentation-only; no Factory source/workflow/secrets/policy changes.
+- No Draft removal, approval, or merge performed; none meets acceptance criteria.
+
+## Next action routing
+
+- GPT5: continue monitoring #716 resolver/Core CI and refresh exact-head terminal evidence; keep Draft and hold.
+- GPT1/Factory DRI: own #706 regression attribution mismatch and rerun all exact-head Windows, SQLite reopen/read-back and Ollama sandbox E2E after fix.
+- GPT3: independent review/APPROVED must bind to final exact HEAD.
+- Repository secrets administrator: restore/verify Debricked credential if scanner remains a required check.
+- Do not rerun a still-PENDING resolver just to create more queued runs; inspect its run/job terminal state and use a different authorized documentation/analysis task while blocked.
+
+
+---
+
+# GPT5 live follow-up — 2026-11-29 09:43 Asia/Taipei
+
+## Authoritative snapshot
+
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Four OPEN PRs, all based on that SHA:
+  - #716 HEAD `bcac3ba2e75e06a44fdfe0550958f1cb493cfcae`, Draft.
+  - #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`, Ready.
+  - #711 HEAD `5832502326001e55303990d5e15a3523d0e33873`, Draft.
+  - #706 HEAD `34f46b3a8a48fbee1ec91ba36acd184851cf913c`, Draft.
+- Review submissions for all four PRs are COMMENTED only; zero APPROVED submissions. A large volume of #706 COMMENTED reviews is not an approval.
+
+## New exact run/job evidence
+
+- #716 current HEAD `bcac3ba2...`:
+  - Core CI `46211807169`: PENDING; its only current job `141186978067` (Resolve exact candidate PR metadata) is PENDING.
+  - Clippy `46211807113`: SUCCESS.
+  - Acceptance `46211805471`: FAILURE; job `141186971102` completed failure.
+  - Debricked `46211803545`: FAILURE; job `141186962437` completed failure.
+  - Dynamic PR `46211804485`: SUCCESS, informational only.
+- #711 exact HEAD `58325023...`: Core CI `46210823288` still IN_PROGRESS; resolver succeeded, Windows quality gates job `141186189911` remains IN_PROGRESS. Do not call it a terminal pass.
+- #706 exact HEAD `34f46b3a...`: Core CI `46210635368` still QUEUED with resolver job `141186074530` QUEUED. Windows validation `46210635409` failed; its sole Windows job `141183336841` is FAILURE. The earlier exact log recorded 187/188 passing and a `system` vs `task` assertion mismatch; downstream SQLite/Ollama checks did not establish success.
+- #712 Acceptance `46211069713` remains FAILURE; formal reviews remain COMMENTED only.
+- Latest Main Acceptance Gate `46211813892` is FAILURE. Main Recovery Observer `46211833512` is SUCCESS; System Health Recovery `46211813838` is SUCCESS. The Main exact-SHA check inventory shows two verification jobs SKIPPED. Recovery success does not turn those skipped validations into passes.
+- #716 new Debricked job failed again. The prior exact log for this scanner configuration showed an empty `DEBRICKED_TOKEN` and Unauthorized; credential administration is external to GPT5.
+
+## GPT5 work completed in this sweep
+
+- Requeried main, all OPEN PR heads, exact-head workflow runs, job-level state, Main check-runs and review submissions.
+- Explicitly confirmed #716 resolver is still PENDING rather than a completed 0-job run; no fabricated terminal state or repeated rerun was used.
+- Updated this authorized Operations handoff with the fresh run IDs and precise outstanding states. Documentation-only; no Factory source, CI workflow, secrets, permissions, or merge-policy changes.
+- Kept all PR Draft/approval/merge states unchanged.
+
+## Routing
+
+- GPT5: monitor #716 pending resolver and capture its eventual complete job inventory; continue Ops evidence work while blocked.
+- GPT1: fix #706 Windows assertion mismatch and deliver a new exact-head Windows + SQLite + Ollama E2E pass; do not rely on stale PR-body SHA text.
+- GPT2/PR owners: complete #711 Windows quality gates and address #712 remaining independent acceptance requirements.
+- GPT3: provide independent APPROVED on the final exact SHA; COMMENTED reviews do not satisfy the gate.
+- Repository secrets administrator: repair Debricked token/permissions.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 09:46 Asia/Taipei
+
+## Fresh source-of-truth snapshot
+
+- Main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Exactly four OPEN PRs; all base on the Main SHA:
+  - #716: `da79bba138685e9cbb9cc5eadf283f31289c4b32`, Draft.
+  - #712: `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`, Ready.
+  - #711: `5832502326001e55303990d5e15a3523d0e33873`, Draft.
+  - #706: `34f46b3a8a48fbee1ec91ba36acd184851cf913c`, Draft.
+- Latest formal review submissions across all four are COMMENTED only; no APPROVED submission observed.
+
+## Exact-head execution states
+
+- #716 HEAD `da79bba1...`:
+  - Core CI run `46211973345`: PENDING at run level; one job `141187488471` is IN_PROGRESS, currently at "Checkout resolver". This is not a 0-job run.
+  - Clippy `46211973336`: IN_PROGRESS.
+  - Acceptance `46211971485`: FAILURE (job `141187482679`).
+  - Debricked `46211969279`: FAILURE.
+  - Dynamic PR `46211970446`: IN_PROGRESS.
+- #711 HEAD `58325023...`:
+  - Core CI `46210823288`: IN_PROGRESS; resolver succeeded, Windows quality gates job `141186189911` completed FAILURE.
+  - The Windows job passed environment checks, bounded local Ollama inference, migration/schema guards, security audits, syntax and runner-policy checks; Unit tests FAILED. Type check, lint and production build were SKIPPED after the test failure. A diagnostic/evidence workflow `141187416474` completed SUCCESS, but that is evidence collection, not product CI success.
+  - Clippy `46210823292`: SUCCESS; Acceptance `46210820817`: FAILURE; Debricked `46210817627`: FAILURE.
+- #706 HEAD `34f46b3a...`:
+  - Core CI `46210635368`: QUEUED; resolver `141186074530` now SUCCESS, Windows quality gates `141187599368` QUEUED.
+  - Separate Windows local-loop validation `46210635409`: FAILURE (earlier exact log: 187/188 passed, one `system` vs `task` mismatch).
+  - Clippy and Preflight succeeded, but neither overrides the failed Windows validation or Acceptance `46210633751` FAILURE.
+- #712 HEAD `f77a31b8...`:
+  - Acceptance `46211069713`: FAILURE; its evaluation step failed. Review inventory is COMMENTED only.
+- Main:
+  - Latest Main Acceptance Gate `46211981057`: FAILURE.
+  - Recovery Observer `46212001677`: SUCCESS.
+  - System Health Recovery `46211981053`: SUCCESS.
+  - Recovery/observer results do not replace the failed acceptance gate.
+
+## Operational note
+
+- Main commit `ea777132` records a one-time repository-owner exception for merging PR #683 without an independent GitHub APPROVED review. That is a specific historical exception for #683, not a blanket waiver for current PRs #706/#711/#712/#716. Do not generalize it.
+- Attempted to retrieve raw logs for several completed jobs, but the log service returned BlobNotFound/404. Therefore this sweep reports their job-level outcomes and successful evidence-collection job, without inventing the underlying failing assertion for #711 or gate failure codes not visible in returned evidence.
+
+## GPT5 work completed
+
+- Requeried live main, all OPEN PRs, exact-head Actions runs, job-level steps, and formal review submissions.
+- Distinguished #716 run-level PENDING from its active single resolver job (IN_PROGRESS); no claim of 0 jobs.
+- Identified new #711 Unit test failure and downstream skipped quality steps; captured that a diagnostic collection job succeeded but did not pass CI.
+- Updated this authorized Operations handoff. Documentation-only; no Factory source, CI workflow, secrets, permission, branch protection, draft, approval, or merge state changed.
+- New handoff commit will itself trigger fresh PR checks; record those separately and do not treat QUEUED as passing.
+
+## Routing
+
+- GPT1/Factory: own #706 failed regression and establish a fresh exact-head full Windows + SQLite + Ollama pass.
+- GPT2/PR #711 owner: diagnose Unit test failure; rerun tests, type check, lint and production build on final exact SHA.
+- #712/#716 owners: resolve their Acceptance failures; #716 additionally await resolver and Clippy terminal results.
+- GPT3: independent review of final exact HEAD; provide formal APPROVED if justified.
+- Repository secrets administrator: resolve Debricked credential/authorization failure.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 09:50 Asia/Taipei
+
+## Fresh exact-head snapshot
+
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Four OPEN PRs, all based on that Main SHA:
+  - #716 `7a4b60c67e4e40ae61122fed647295ffe479ad23` — Draft.
+  - #712 `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` — Ready (not Draft).
+  - #711 `79221317729d7f845be77ecb5b764646ec8bc951` — Draft; HEAD advanced since prior sweep.
+  - #706 `34f46b3a8a48fbee1ec91ba36acd184851cf913c` — Draft.
+- Review API still shows COMMENTED submissions only for all four; no APPROVED review observed.
+
+## Main exact-SHA gates
+
+- Latest observed Main PR Acceptance Gate `46212116279`: completed FAILURE.
+- System Health Recovery `46212116186`: SUCCESS.
+- Recovery Failure Observer `46212137793`: SUCCESS.
+- Exact-SHA Main check inventory includes multiple completed SKIPPED recovery verification steps; those are not successful execution of the skipped validations. Recovery/observer success does not override Acceptance FAILURE.
+
+## PR run/job evidence
+
+### #716 — HEAD `7a4b60c6...`
+
+- Core CI `46212111610`: QUEUED; resolver job `141187911800` QUEUED.
+- Clippy `46212111631`: IN_PROGRESS.
+- Dynamic PR `46212108686`: IN_PROGRESS.
+- Acceptance `46212109788`: FAILURE.
+- Debricked `46212107998`: FAILURE.
+- Keep Draft/HOLD; no CI terminal success or formal approval.
+
+### #711 — HEAD `79221317...` (new commit)
+
+- Core CI `46212125048`: PENDING; resolver job `141187953758` PENDING.
+- Clippy `46212125049`: IN_PROGRESS.
+- Dynamic PR `46212122251`: IN_PROGRESS.
+- Acceptance `46212123292`: FAILURE.
+- Debricked `46212121249`: FAILURE.
+- The new commit means the prior HEAD's Unit-test failure is historical evidence, not a test result for this new SHA. Await this SHA's actual Windows job before classifying its tests.
+
+### #706 — HEAD `34f46b3a...`
+
+- Core CI `46210635368`: IN_PROGRESS.
+- Resolver `141186074530`: SUCCESS.
+- Windows quality-gates job `141187599368`: IN_PROGRESS, currently installing locked dependencies; environment/Ollama/migration/schema/security/tests/build steps have not yet completed.
+- Separate Windows local-loop validation `46210635409` remains FAILURE on the known single regression: 187/188 pass, expected task scope but got system scope. SQLite reopen/read-back and Ollama sandbox E2E remain unverified from that failed run.
+- Current Core CI has not yet supplied a terminal result. Do not treat the separate failed validation or active Core CI as a pass.
+
+### #712 — HEAD `f77a31b8...`
+
+- Latest known Acceptance `46211069713`: FAILURE.
+- No new exact-head CI run was observed in the latest runs inventory.
+- Formal reviews remain COMMENTED only; not independently approved.
+
+## Tooling/evidence limitations
+
+- A batch attempt to fetch several raw job logs returned BlobNotFound/404. Job-level states and steps above are based on the successfully retrieved Actions job metadata; no unseen failing assertion is inferred.
+- PR #711 full metadata response included a large historical PR body. Historical SHA references in PR descriptions are not treated as current; live PR API HEAD is authoritative.
+
+## GPT5 work completed this sweep
+
+- Requeried Main branch, all OPEN PR metadata, exact-head workflow runs, jobs/steps, Main check-runs, and formal review submissions.
+- Detected #711 HEAD advancement to `79221317...`; explicitly separated new-SHA pending tests from old-SHA test failure.
+- Confirmed #706's previously queued Windows quality job is now actively installing dependencies, not yet at unit tests.
+- Updated this Operations handoff on the authorized GPT5 branch. Documentation-only; no Factory source, workflow, Runner, secrets, permissions, branch protection, Draft, approval, or merge state changed.
+- The handoff commit itself triggers fresh #716 checks; their queued/running states must be assessed on that new exact SHA before claiming completion.
+
+## Routing
+
+- GPT1/Factory: #706 remains the P0 Factory path; resolve the failure-scope regression, then produce exact-head Windows pass plus actual SQLite and Ollama sandbox E2E evidence.
+- GPT2/#711 owner: inspect the new exact HEAD `79221317...`; wait for resolver and Windows quality gates to materialize and terminate before drawing conclusions about tests.
+- #712/#716 owners: resolve Acceptance failures; #716 additionally needs resolver/Core CI terminal evidence.
+- GPT3: independently review final exact HEAD and submit formal APPROVED only if justified.
+- Repository secrets administrator: investigate repeated Debricked failures with credential evidence; do not assume identical root cause without logs.
+
+
+---
+
+# GPT5 即時巡檢增量 — 2026-11-29 15:15 Asia/Taipei
+
+## 主線與 PR 精確狀態
+
+- Main ref 即時讀取：`ea777132f503d0e25bdfbe5879a41600406ab578`。
+- Main Combined Status 目前僅回報 Vercel SUCCESS；Commit workflow-run 查詢介面只回傳 PR-triggered runs，因此 Main Actions run/check-run 完整清單為 UNKNOWN，不將空清單解讀為 0 jobs 或 PASS。
+- 本輪 OPEN PR 共 5 個，均以該 Main SHA 為 base：
+  - #706 HEAD `86ecfc4f098f8b5f7ae6ca7d6576acd208f2ebf7` — OPEN / DRAFT / mergeable=true；CI `46233366246` FAILURE，Factory Local Loop `46233366192` FAILURE，Preflight `46233366197` SUCCESS，Clippy `46233366209` SUCCESS；formal reviews 173 COMMENTED / 0 APPROVED。
+  - #711 HEAD `79221317729d7f845be77ecb5b764646ec8bc951` — OPEN / READY / mergeable=true；Core CI `46212125048` SUCCESS，Clippy `46212125049` SUCCESS；Vercel FAILURE（build-rate-limit）；formal reviews 4 COMMENTED / 0 APPROVED。
+  - #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` — OPEN / READY / mergeable=true；最新 Core CI `46207102746` SUCCESS，Clippy `46203945147` SUCCESS；較早 Core CI `46207063067` CANCELLED；Vercel FAILURE（build-rate-limit）；formal reviews 4 COMMENTED / 0 APPROVED。
+  - #716 HEAD `839ba734e4734e212d989e98289f06754995ca15` — OPEN / DRAFT / mergeable=true；Core CI `46212312097` FAILURE，Clippy `46212312118` SUCCESS；Vercel FAILURE（build-rate-limit）；formal reviews 1 COMMENTED / 0 APPROVED。
+  - #717 HEAD `c01625978f3e1c4345bc62fead9aeba85d1576c0` — OPEN / READY / mergeable=true；Core CI `46234263696` SUCCESS，Clippy `46234263699` SUCCESS；Vercel FAILURE（build-rate-limit）；formal reviews 0 / 0 APPROVED。
+- 五個 PR 均無正式 APPROVED；mergeable=true 只代表衝突資訊，不代表驗收或授權。
+
+## Factory P0 #706 精確失敗證據
+
+- Core CI run `46233366246`：COMPLETED / FAILURE。Resolver job `141259917645` SUCCESS；Windows quality gates job `141260102887` FAILURE；診斷證據 job `141263163052` SUCCESS；Supabase、Ollama integration 及狀態持久化 jobs 均 SKIPPED。
+- Windows quality job 已通過依賴安裝、Runner/Docker/Ollama 環境、bounded Ollama inference、migration/schema guards、production/full dependency audits、script syntax 與 CI policy；Unit tests FAILURE，因此 Type check、Lint、Production build SKIPPED。
+- 精確失敗測試：`tests/agent-factory-local-supervisor.test.mjs:199` — “Windows supervisor restarts a crashed worker and preserves completed SQLite tasks”。測試只觀察到 `supervisor_started`、`supervisor_worker_started`、`worker_started`，未觀察到預期 lifecycle event，AssertionError；TAP summary 1084 tests、1082 pass、1 fail、1 skipped。
+- Factory Local Loop run `46233366192`：COMPLETED / FAILURE。Desktop one-click Windows supervisor harness FAILURE；同一 job 的 queue/adapter/worker/process-tree tests SUCCESS、SQLite-backed task reopen/read-back SUCCESS、Ollama-to-sandbox task SUCCESS；cross-executor live lease-fencing step SKIPPED。故不能將該 run 判為整體通過。
+- 失敗歸屬：Factory 核心測試與 supervisor lifecycle，DRI = GPT1。GPT5 不修改 Factory 核心檔案、不重跑已失敗 workflow 以製造假綠燈。
+
+## 其他阻塞與可確認進度
+
+- #716 Core CI job `141194419165`：bounded Ollama inference smoke test 逾時 180 秒，回報 “Ollama model generation failed or exceeded the smoke-test timeout”；後續 migration/schema/audit/syntax/unit/type/lint/build 均 SKIPPED。此為本次 job 的實際錯誤，不推論為 Vercel 限流根因。
+- #711/#712/#717 GitHub Actions 最新列出的 Core CI 與 Clippy 均 SUCCESS，但 Vercel provider check FAILURE（build-rate-limit），且沒有獨立正式 APPROVED；均不可合併。
+- Main workflow run 完整清單與 branch-protection/ruleset enforcement 本輪未取得可核驗資料，標記 UNKNOWN，不宣稱已通過或未設定。
+
+## GPT5 本輪交付與路由
+
+- 已重新讀取 main 上三份治理／執行規範，確認 GPT1 為 Factory DRI、GPT3 為獨立 QA；Master Governance Charter 仍 PROPOSED。
+- 重新查詢 Main ref、全部 OPEN PR 的 live head/base/state/draft/mergeable、exact-head Actions runs/jobs、provider status 及 formal review submissions。
+- 下載並檢查 #706 CI/Factory Local Loop 及 #716 Core CI job logs，將 #706 supervisor lifecycle 失敗與 #716 Ollama timeout 具體化；不把 SKIPPED 或 COMMENTED 誤報為成功。
+- 本節更新僅限 GPT5 已授權的 `docs/AGENT_HANDOFF.md`；不修改 Factory source、CI workflow、secrets、permissions、Runner、branch protection 或 production。
+- 下一步：GPT1 修復 #706 Windows supervisor restart/lifecycle 測試並提供同一新 HEAD 的完整 CI + live fencing + SQLite/Ollama 驗收；GPT3 對最終 exact HEAD 獨立審查並提交正式 APPROVED；#716 的 Ollama timeout 由 Runner/Factory owner 查明本機模型生成耗時與資源瓶頸；#711/#712/#717 等待 Vercel provider rate limit 解除及獨立正式 review。保持所有 Draft/merge hold 政策，不合併。
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 15:53 Asia/Taipei
+
+## Main and open PR inventory
+
+- Live `refs/heads/main`: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Repository API returned 6 OPEN PRs; all six target main at the current main SHA:
+  - #706 HEAD `8b90e4c4f50579c0819744b4688345173b2f01ef` — OPEN / DRAFT / mergeable=true. Core CI run `46240058250` PENDING with 0 jobs returned; Windows local-loop validation `46240058229` PENDING (job queued); Clippy `46240058166` IN_PROGRESS. Preflight `46240058158` SUCCESS. Formal reviews observed: COMMENTED only; 6 unresolved review threads.
+  - #711 HEAD `222f227793c609d993f0ae3fe3be5799d744bb3c` — OPEN / READY / mergeable=true. Core CI `46240033025` PENDING (resolver job pending); previous attempt `46239919690` CANCELLED; Clippy `46239919642` SUCCESS. Formal reviews: COMMENTED only; 2 unresolved threads.
+  - #718 HEAD `c5542eb22f6dda8b14c71f6c2ce9db66d1218fee` — OPEN / DRAFT / mergeable=true. Core CI `46239877982` PENDING (resolver job pending); Clippy `46239877990` SUCCESS. No formal review submissions; no review threads.
+  - #716 HEAD `2d24afc4a149fc5f04b061b01668ff7fc78dc9fe` — OPEN / DRAFT / mergeable=true. Core CI `46237435167` IN_PROGRESS; its resolver and Windows quality-gates jobs succeeded, but Supabase/RLS and Ollama/local integration remain queued/in progress. Clippy `46237435186` SUCCESS. One COMMENTED review; no review threads.
+  - #717 HEAD `108e07460a66dcb362b30978808eff808ffb0c48` — OPEN / READY / mergeable=true. Latest Core CI `46238014858` QUEUED; resolver and Windows quality gates succeeded, while Supabase/RLS is QUEUED and Ollama/local integration IN_PROGRESS. Earlier Core CI `46237909701` CANCELLED; Clippy `46237909708` SUCCESS. One COMMENTED review; 1 unresolved thread.
+  - #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` — OPEN / READY / mergeable=true. Latest Core CI `46207102746` COMPLETED / SUCCESS, 7 jobs: resolver, Windows quality gates, Supabase/PostgreSQL/RLS integration, and Ollama/local execution integration SUCCESS; three conditional persistence/diagnostic jobs SKIPPED. Clippy `46203945147` SUCCESS; older Core CI `46207063067` CANCELLED. Four COMMENTED reviews; 1 unresolved thread. This is not merge authorization.
+- No formal APPROVED review was observed on any of the six PRs. COMMENTED is not APPROVED; mergeable=true is not acceptance.
+- The PR-triggered workflow-run API was used for exact PR heads. A complete push-triggered main Actions inventory was not returned by the available listing path; do not infer main CI success from the PR runs or recovery workflows.
+
+## Main acceptance gate — exact failure evidence
+
+- Latest observed main Acceptance Gate run `46240037443`: COMPLETED / FAILURE; job `141274569387`.
+- Downloaded the exact job log. The gate resolved PR #711 at current HEAD `222f227793c609d993f0ae3fe3be5799d744bb3c` and reported:
+  - `CI_NOT_SUCCESS`
+  - `REQUIRED_JOB_NOT_SUCCESS`
+  - `REQUIRED_JOB_MISSING` (three occurrences)
+  - `APPROVAL_MISSING`
+- The gate's log shows it selects one exact `ci.yml` pull_request run for the current head, enumerates that run's jobs, and requires a non-author APPROVED review whose `commit_id` equals current HEAD. It explicitly treats external Vercel/CircleCI signals as informational, not as a replacement for required CI.
+- Main Recovery Observer run `46240077788`: COMPLETED / SUCCESS. Main System Health Recovery `46240061473`: COMPLETED / SUCCESS. These are recovery/observer workflow results and do not override the Acceptance Gate FAILURE.
+- Recent main Acceptance Gate attempts `46240074989`, `46240063313`, and `46240061529` were still PENDING at observation; their job list returned 0 jobs. Keep each PENDING / 0-job observation distinct from a terminal result.
+
+## GPT5 work completed and routing
+
+- Re-read live main ref and all six OPEN PRs; retrieved exact-head Actions runs, jobs, review submissions, and review-thread counts.
+- Downloaded the exact Acceptance Gate failure log and isolated the current #711 gate findings above. This is concrete diagnosis, not a CI repair or approval.
+- Updated this authorized GPT5 Operations handoff only. No Factory source, CI workflow, secrets, permissions, branch protection, production state, Draft state, approval, or merge was changed.
+- GPT1 / Factory DRI: #706 exact-head Windows/local-loop validation remains pending; resolve Factory-owned test/implementation gaps and obtain complete exact-head validation.
+- #711 owner: address the current exact-head CI job incompleteness/failure; GPT3 must independently review the final exact SHA.
+- #718 owner: wait for its exact-head Core CI to materialize and terminate, then obtain independent review.
+- #716 owner: finish remaining Supabase/RLS and Ollama/local jobs and obtain independent review.
+- #717 owner: finish queued/in-progress required integration jobs and resolve its outstanding review thread; obtain independent formal approval.
+- #712 owner / independent reviewer: resolve its outstanding review thread and obtain formal approval for exact HEAD before any release action.
+- Keep all Draft and merge holds unchanged. No PR is currently shown as independently formally approved.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 15:57 Asia/Taipei
+
+## Main and PR exact-head refresh
+
+- Live main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Six OPEN PRs were re-enumerated; all target the current main SHA:
+  - #716 HEAD `01dbf939f9310698910ccb9ad08933d69fadd78d` — OPEN / DRAFT. Exact-head CI run `46240263245` PENDING (resolver job pending); Clippy `46240263283` SUCCESS. Vercel status FAILURE with provider URL identifying `build-rate-limit`. No formal APPROVED; one COMMENTED review; no review threads.
+  - #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1` — OPEN / READY. Exact-head CI run `46240216570` PENDING (resolver job pending); Clippy `46240216530` SUCCESS. Vercel FAILURE / `build-rate-limit`. No formal APPROVED; seven COMMENTED reviews; three review threads.
+  - #718 HEAD `0b100e208831f3ec8dafc339478ebc4f0dbac883` — OPEN / DRAFT. Latest exact-head CI run `46240184260` PENDING (resolver job pending); prior CI run `46240160637` CANCELLED; Clippy `46240160624` SUCCESS. Vercel FAILURE / `build-rate-limit`. No formal APPROVED and no review threads.
+  - #706 HEAD `8b90e4c4f50579c0819744b4688345173b2f01ef` — OPEN / DRAFT. Core CI run `46240058250` PENDING and returned 0 jobs; Factory Local Loop run `46240058229` PENDING with Windows local queue/worker/SQLite job QUEUED; Clippy `46240058166` IN_PROGRESS; preflight `46240058158` SUCCESS. Vercel FAILURE / `build-rate-limit`. No formal APPROVED; 173 COMMENTED reviews; six review threads.
+  - #717 HEAD `108e07460a66dcb362b30978808eff808ffb0c48` — OPEN / READY. Core CI run `46238014858` IN_PROGRESS: resolver SUCCESS, Windows quality gates SUCCESS, Supabase/PostgreSQL/RLS integration IN_PROGRESS, Ollama/local integration SUCCESS. Clippy SUCCESS. Vercel SUCCESS. No formal APPROVED; one COMMENTED review; one review thread.
+  - #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` — OPEN / READY. Exact-head Core CI run `46207102746` SUCCESS (resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local integration jobs SUCCESS; three conditional persistence/diagnostic jobs SKIPPED); Clippy SUCCESS. Vercel FAILURE / `build-rate-limit`. No formal APPROVED; four COMMENTED reviews; one review thread.
+- None of the six PRs has a formal APPROVED review in the retrieved review submissions. COMMENTED is not approval. Thread arrays expose counts but resolution fields were not returned consistently; do not claim unresolved/resolved without per-thread resolution metadata.
+- For #716/#711/#718, the current CI runs are still pending and only the resolver job exists; do not classify them as terminal success. #706's Core CI run returned 0 jobs while still pending.
+
+## New blocker classification
+
+- Vercel status on #706, #711, #712, #716 and #718 is FAILURE; provider URL explicitly contains `build-rate-limit`. #717 Vercel status is SUCCESS.
+- This is an external deployment-provider rate limit, not evidence of GitHub Actions CI success/failure. Do not spam redeploys or mislabel it as fixed. Route to the Vercel project owner / billing or quota administrator.
+- Main Acceptance Gate latest observed run `46240222246` remains COMPLETED / FAILURE. Main System Health Recovery `46240222222` and Recovery Failure Observer `46240246395` are SUCCESS, but do not override the gate failure.
+
+## GPT5 action and current disposition
+
+- Re-read main, all six open PRs, exact-head workflow runs, combined provider statuses, job lists, formal review submissions and review-thread inventories.
+- Identified the external Vercel build-rate-limit blocker across five PRs and confirmed the current exact-head pending/queued/0-job conditions above.
+- Updated this GPT5-owned operations handoff branch only; no Factory core, CI workflow, secrets, permissions, deployment configuration, Draft state, approvals or merges were changed.
+- Keep all merge holds. #706 remains the P0 Factory DRI task for GPT1; #717's integration job must terminate; #711/#718/#716 exact-head CI must terminate; all PRs still require independent formal review and resolution of blocking discussions. #712's old successful CI is not sufficient to merge while formal approval and discussion requirements remain unmet.
+- External action required: Vercel project/quota owner to resolve build quota/rate limit. GPT5 should continue independent documentation, evidence capture and operational triage rather than retrying a blocked external deployment.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 16:0x Asia/Taipei
+
+## Current main and PR inventory
+
+- Main ref remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Six OPEN PRs currently target that main SHA:
+  - #717 HEAD `108e07460a66dcb362b30978808eff808ffb0c48`, READY; CI run `46238014858` COMPLETED / SUCCESS; Clippy SUCCESS; Vercel SUCCESS. Formal review submissions observed are COMMENTED only (2); one review thread exists. Not approved for merge.
+  - #716 HEAD `886f5266b84d4f13535867154c16e57366fb0c1f`, DRAFT; CI run `46240481357` PENDING; Clippy run `46240481359` IN_PROGRESS; Vercel FAILURE with provider URL `build-rate-limit`. One COMMENTED review; no review threads.
+  - #706 HEAD `8b90e4c4f50579c0819744b4688345173b2f01ef`, DRAFT; Core CI `46240058250` PENDING; Factory Local Loop `46240058229` IN_PROGRESS; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. Review submissions are COMMENTED only (large history); six review threads.
+  - #718 HEAD `aba60106370d52657cc1c77dce33d32a19310c6b`, DRAFT; Core CI `46240416239` PENDING; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. No formal review submission or review thread observed.
+  - #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1`, READY; Core CI `46240216570` QUEUED; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. Seven COMMENTED reviews; three review threads.
+  - #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`, READY; Core CI `46207102746` COMPLETED / SUCCESS (previous exact-head evidence; three conditional jobs SKIPPED); Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. Four COMMENTED reviews; one review thread.
+- Formal APPROVED reviews were not observed in this sweep. COMMENTED reviews are not approvals. Review thread tool response did not expose resolution metadata consistently; do not infer resolution.
+- Latest main Acceptance Gate run `46240485542` is COMPLETED / FAILURE. Other recent main Acceptance Gate runs `46240466700`, `46240427849`, and `46240421513` also COMPLETED / FAILURE. Recovery Observer `46240504145` and System Health Recovery `46240485539` are SUCCESS but do not override Acceptance Gate failure.
+
+## Blockers and exact handling
+
+- Vercel check FAILURE on #706/#711/#712/#716/#718 exposes `build-rate-limit` in provider target URL; #717 Vercel is SUCCESS. Route quota/billing/deployment capacity to Vercel project owner. Do not retry in a loop or treat provider status as GitHub Actions CI.
+- #706 Factory Local Loop has moved from QUEUED to IN_PROGRESS; wait for exact run terminal result and inspect each job/step. Core CI still PENDING. Keep P0 Factory implementation/recovery with GPT1.
+- #711 Core CI is QUEUED; #716/#718 Core CI are PENDING. None is terminal success.
+- #717 CI success does not equal release approval: independent formal APPROVED was not observed and one review thread remains to be checked/resolved.
+- #712 CI success is historical for its exact head but formal approval and review-thread conditions remain unmet; do not merge.
+
+## GPT5 work this round
+
+- Re-read latest main ref, complete current open-PR inventory, exact-head workflow runs, combined provider statuses, formal review submissions, and review-thread inventories.
+- Confirmed repeated main Acceptance Gate failures despite successful Recovery Observer/System Health Recovery. Treat this as a persistent acceptance-control blocker, not a green system.
+- Updated this GPT5-owned operations handoff only. No Factory source, CI workflow, secrets, permissions, deployment quota, Draft state, approval, or merge was modified.
+- Next routing: GPT1 owns #706 Factory Local Loop/worker lifecycle and end-to-end proof; GPT3 owns independent exact-HEAD review and formal GitHub APPROVED; Vercel project owner owns quota/rate-limit; PR owners must complete exact-head CI and clear review discussions. GPT5 continues evidence/documentation and avoids repeating blocked deploy actions.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 16:xx Asia/Taipei
+
+## Main
+- Main SHA remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Latest observed main PR Acceptance Gate: run `46240790015` COMPLETED / FAILURE; evaluator job `141277002960` completed with failure at “Evaluate exact-head acceptance policy”.
+- Recovery Observer `46240813525` and `46240811513`, plus System Health Recovery `46240789931`, are SUCCESS. They do not override the gate failure.
+- Repeated recent main Acceptance Gate failures include `46240784967`, `46240638804`, `46240485542`, `46240466700`, `46240427849`.
+
+## Current six open PRs — exact HEAD evidence
+- #706 DRAFT, HEAD `8b90e4c4f50579c0819744b4688345173b2f01ef`: Core CI `46240058250` PENDING; Clippy `46240058166` SUCCESS; Factory Local Loop `46240058229` IN_PROGRESS, job `141274594187` IN_PROGRESS. Steps: source syntax SUCCESS; desktop one-click Windows supervisor harness FAILURE; cross-executor lease fencing SKIPPED; local queue/adapter/worker/process-tree tests IN_PROGRESS; SQLite-backed task/read-back PENDING; Ollama-to-sandbox task PENDING. Vercel FAILURE / `build-rate-limit`. Reviews are COMMENTED only; six review threads. Keep Draft.
+- #711 READY, HEAD `17137923cd59da3a841c259a90bcc811160213a1`: Core CI `46240216570` QUEUED; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. Seven COMMENTED reviews; three threads. No formal APPROVED.
+- #712 READY, HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`: Core CI `46207102746` COMPLETED / SUCCESS; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. Four COMMENTED reviews; one thread. Historical exact-head CI success does not satisfy approval/review constraints.
+- #716 DRAFT, HEAD `88b9823c43e06a8509aae47dcbd0523a63cd816c`: new Core CI `46240784228` PENDING, resolver job `141276868380` PENDING; Clippy `46240628762` SUCCESS; earlier Core CI attempts `46240779071` and `46240628792` CANCELLED. Vercel FAILURE / `build-rate-limit`. CodeRabbit COMMENTED; no inline threads. PR body was updated with task/ownership, independent-review evidence, acceptance, verification, rollback and merge authorization; verified by read-back. Keep Draft.
+- #717 READY, HEAD `108e07460a66dcb362b30978808eff808ffb0c48`: earlier Core CI `46238014858` SUCCESS, but newer run `46240615587` PENDING; Clippy SUCCESS; Vercel SUCCESS. Two COMMENTED reviews; one thread. No formal APPROVED. Not ready for merge.
+- #718 DRAFT, HEAD `aba60106370d52657cc1c77dce33d32a19310c6b`: Core CI `46240416239` PENDING; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. No reviews or threads observed. Keep Draft.
+- No PR has a formal APPROVED review in the observed review submissions. COMMENTED is not APPROVED. Thread responses did not expose resolution metadata reliably; do not infer unresolved/resolved from counts.
+
+## External and ownership blockers
+- Vercel failure on #706/#711/#712/#716/#718 points to `build-rate-limit`; #717 Vercel SUCCESS. Quota/billing/capacity requires Vercel project owner. Do not loop retries.
+- Factory P0 remains blocked by #706 Windows supervisor harness FAILURE and skipped lease fencing; real SQLite queue task and Ollama-to-sandbox execution have not yet been demonstrated.
+- GPT1 owns Factory implementation and worker lifecycle repair; GPT3 owns independent architecture/QA; GPT5 owns ops evidence and PR/CI tracking. No scope/authority to self-approve or bypass external quota.
+
+## GPT5 delivery this sweep
+- Re-read main ref, all six open PR metadata, exact-HEAD workflow runs, combined statuses, reviews and thread inventories.
+- Inspected #706 Factory Local Loop job step-level states and main gate evaluator job.
+- Updated #716 PR description to complete task/ownership, acceptance, exact verification evidence, reviewer independence status, rollback, merge authorization and checklist; update was read back successfully. This is documentation/metadata repair only, not code acceptance.
+- No Draft removed, no merge performed, no approval fabricated, no source/CI/secret/permission/production changes made.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 16:08 Asia/Taipei
+
+## Main and acceptance gate
+- Main ref: `ea777132f503d0e25bdfbe5879a41600406ab578` (unchanged).
+- Latest main Acceptance Gate run `46241030168`: COMPLETED / FAILURE; evaluator job `141277654217` completed with FAILURE at “Evaluate exact-head acceptance policy”.
+- Latest paired System Health Recovery `46241030184` and Recovery Failure Observer `46241047899`: SUCCESS; neither overrides the gate failure.
+- Main workflow history contains repeated gate failures on the same SHA; do not call main accepted.
+- Gate log retrieval returned BlobNotFound, so the exact policy sub-reason from this latest attempt is not available in this sweep. Do not infer beyond the failing evaluator step.
+
+## Open PR exact-head inventory
+- #706 DRAFT, HEAD `8b90e4c4f50579c0819744b4688345173b2f01ef`: Core CI `46240058250` PENDING, resolver `141275890663` PENDING; Clippy `46240058166` SUCCESS; Factory Local Loop `46240058229` IN_PROGRESS, job `141274594187` IN_PROGRESS. Current step evidence: syntax SUCCESS; Windows one-click supervisor harness FAILURE; cross-executor lease fencing SKIPPED; local queue/adapter/worker/process-tree tests now SUCCESS; real SQLite-backed task + evidence reopen IN_PROGRESS; Ollama-to-sandbox task PENDING. Vercel FAILURE / `build-rate-limit`. Review submissions COMMENTED only; six threads. Keep Draft.
+- #711 READY, HEAD `17137923cd59da3a841c259a90bcc811160213a1`: Core CI `46240216570` QUEUED; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`; seven COMMENTED reviews and three threads; no formal APPROVED.
+- #712 READY, HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`: Core CI `46207102746` COMPLETED / SUCCESS; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`; four COMMENTED reviews and one thread; no formal APPROVED.
+- #716 DRAFT, HEAD `da562df369c712a84c97886aea75a10fbddd8459`: Core CI `46241024302` PENDING, resolver `141277609298` PENDING; previous attempt `46240999169` CANCELLED; Clippy `46240999148` SUCCESS; Vercel now SUCCESS (provider returned deployment URL, rate-limit failure no longer present on this SHA). One COMMENTED review, no inline threads. New exact-head CI remains pending.
+- #717 READY, HEAD `108e07460a66dcb362b30978808eff808ffb0c48`: latest Core CI `46240615587` PENDING (older `46238014858` SUCCESS is superseded for current status); Clippy SUCCESS; Vercel SUCCESS; two COMMENTED reviews and one thread; no formal APPROVED.
+- #718 DRAFT, HEAD `aba60106370d52657cc1c77dce33d32a19310c6b`: Core CI `46240416239` PENDING; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`; no reviews or threads.
+- Across all six PRs, no formal APPROVED review was observed. COMMENTED is not approval. Thread API did not expose reliable resolution state for all entries.
+
+## GPT5 work and next handoff
+- Rechecked main ref, all six PR exact HEADs, latest workflow runs, combined provider statuses, formal reviews and review-thread inventories.
+- Inspected #706 Factory Local Loop step-level progression: local queue/adapter/worker/process-tree test step has advanced to SUCCESS; SQLite-backed task execution/reopen remains IN_PROGRESS; Windows supervisor harness still FAILURE; lease-fencing step SKIPPED; Ollama-to-sandbox remains PENDING.
+- Confirmed #716 Vercel check has recovered to SUCCESS, while exact-head Core CI is still PENDING. This is a concrete change from prior sweeps; do not keep labeling #716 Vercel as rate-limited.
+- Latest main gate log retrieval returned BlobNotFound. Record only evaluator step FAILURE; detailed policy cause remains an evidence gap.
+- GPT1: fix #706 supervisor harness and produce real SQLite + Ollama execution evidence, plus lease-fencing proof. GPT3: independent review of exact candidate SHA and formal GitHub APPROVED. GPT5: continue ops/CI evidence and avoid altering Factory implementation outside ownership. Vercel project owner: address remaining #706/#711/#712/#718 rate limits.
+- No Draft removed, no merge, no fabricated approval. No source, CI policy, secrets, permissions or production changes.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 16:31 Asia/Taipei
+
+## Main and repository state
+- Repository: `X84657465/global-citizen-ai-network`; default branch `main`; connected permission snapshot reports admin/maintain/push = true.
+- Latest main ref read through GitHub commit API: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Main combined commit status currently exposes Vercel SUCCESS only. The available commit-workflow-runs wrapper returned no PR-triggered runs for this main SHA; this is not proof that no main workflows exist or that main Acceptance Gate passed. Main Acceptance Gate terminal state was not independently retrieved in this sweep.
+- Six OPEN PRs were returned by the repository-scoped search; all target main at the same base SHA above.
+
+## Exact PR HEAD, latest observed workflow and provider state
+- #706 — OPEN / DRAFT / unmerged; HEAD `090cf8cde92d6593f0b81db9badb508e54c8cd81`; mergeable=true (conflict metadata only). Core CI `46241439310` is PENDING; its only exposed job, exact-candidate metadata resolver, is PENDING. Clippy `46241439292` COMPLETED / SUCCESS; AI Agent Task Preflight `46241439329` COMPLETED / SUCCESS. Factory Local Loop Windows Validation `46241439275` COMPLETED / SUCCESS, job `141278914920` SUCCESS with all 9 substantive steps SUCCESS, including Windows supervisor harness, live cross-executor lease fencing, local queue/adapter/worker/process-tree suite, SQLite task close/reopen read-back, and real Ollama-to-sandbox agent task plus Trusted Oracle and SQLite restart/read-back. Log evidence: fencing token advanced 1 -> 2 and stale executor rejected; SQLite task `db1317f8-6582-4f3b-9188-ee556a0886e7` read-back passed; agent task `de631edf-b52c-4e23-b3b8-6f135484048c`; generated sandbox exit 0 with 1 passing test, Trusted Oracle 2 passing tests, separate network-disabled executions, and all explicit E2E pass markers recorded. This is strong bounded Windows local-loop E2E evidence, not proof of production GitHub intake/publication acceptance or Core CI success. Vercel FAILURE / `build-rate-limit`. Keep Draft pending Core CI, formal approval and release controls.
+- #711 — OPEN / READY / unmerged; HEAD `17137923cd59da3a841c259a90bcc811160213a1`. Core CI `46240216570` IN_PROGRESS; resolver, Windows quality gates, and Supabase/PostgreSQL/RLS integration SUCCESS; Windows Ollama/local execution integration still IN_PROGRESS. Clippy `46240216530` SUCCESS. Vercel FAILURE / `build-rate-limit`. Do not call CI terminal-success.
+- #712 — OPEN / READY / unmerged; HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`. Latest Core CI `46207102746` COMPLETED / SUCCESS; resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local jobs SUCCESS; three conditional persistence/diagnostics jobs SKIPPED on the successful path. Prior run `46207063067` CANCELLED. Clippy `46203945147` SUCCESS. Vercel FAILURE / `build-rate-limit`. CI evidence is exact-head, but approval and release conditions remain unmet.
+- #716 — OPEN / DRAFT / unmerged; HEAD `a18a1a1273ed0db075204c483da76573f01c51f6`. Core CI `46241206037` QUEUED; only metadata resolver job QUEUED. Clippy `46241206075` SUCCESS. Vercel FAILURE / `build-rate-limit`. This PR is the GPT5 operations-handoff branch; this sweep's documentation update is being committed here.
+- #717 — OPEN / READY / unmerged; HEAD `108e07460a66dcb362b30978808eff808ffb0c48`. Newer Core CI `46240615587` QUEUED; resolver SUCCESS and Windows quality gates QUEUED. Older Core CI `46238014858` COMPLETED / SUCCESS is not the latest attempt. Clippy `46237909708` SUCCESS. Vercel SUCCESS. Formal approval remains absent.
+- #718 — OPEN / DRAFT / unmerged; HEAD `cacdad71baaecca91dfcc1c04b6a737e414d3c83`. Core CI `46241563380` PENDING; only metadata resolver job PENDING. Clippy `46241563342` SUCCESS. Vercel FAILURE / `build-rate-limit`. Keep Draft.
+
+## Reviews and blockers
+- Current review API snapshots contain COMMENTED submissions only and zero APPROVED for every PR. Counts by PR: #706  175 COMMENTED; #711 7 COMMENTED; #712 4 COMMENTED; #716 1 COMMENTED; #717 2 COMMENTED; #718 0. COMMENTED is not approval; self-review is not independent release authorization.
+- Vercel target URLs for #706/#711/#712/#716/#718 explicitly identify `build-rate-limit`; #717 is SUCCESS. This is an external provider/quota blocker, separate from GitHub Actions CI. No repeated redeploy attempts made.
+- No Draft was removed, no PR merged, no branch protection or CI gate bypassed, and no approval fabricated. #706's local E2E success does not replace the still-pending Core CI or independent formal review.
+
+## GPT5 work completed this sweep
+- Re-read latest main SHA, all six OPEN PR exact HEADs, latest associated workflow runs, job-level states, combined provider statuses and formal review submissions.
+- Inspected #706 Windows Factory Local Loop job logs and verified the complete successful bounded E2E chain: live lease fencing, Windows supervisor, SQLite persistence/reopen, Ollama generated task, Trusted Oracle and restart/read-back.
+- Updated this GPT5-owned operations handoff to preserve exact evidence and separate local E2E success from release acceptance. No Factory source, CI policy, secrets, permissions, deployments, Draft states, approvals or merges were changed.
+- Ownership handoff: GPT1 / Factory core owner should consume #706's new E2E success and continue the remaining Core CI / production intake-publication acceptance work; independent reviewer must provide formal APPROVED against final exact HEAD; Vercel project owner must resolve build-rate-limit for affected PRs; GPT5 continues exact-state evidence and operational handoff.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 16:4x Asia/Taipei
+
+## Latest ref and PR state
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Six OPEN PRs remain based on that exact main SHA; all are unmerged and all report mergeable=true (conflict metadata only).
+- #716 operations handoff HEAD is now `a9ecb474af15360aa443096f43f2abc0cf3bc1d2` after the prior handoff commit. PR remains OPEN / DRAFT. Vercel is SUCCESS; exact-head Core CI run `46243208045` is PENDING with only the metadata resolver job PENDING; Clippy `46243208163` SUCCESS.
+- #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1`: latest Core CI `46240216570` COMPLETED / SUCCESS. Resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local integration jobs all SUCCESS; three conditional diagnostics/persistence jobs SKIPPED. Clippy `46240216530` SUCCESS. Vercel FAILURE / `build-rate-limit`.
+- #706 HEAD `090cf8cde92d6593f0b81db9badb508e54c8cd81`: Core CI `46241439310` PENDING; only metadata resolver job PENDING. Clippy `46241439292` SUCCESS; AI Agent Task Preflight `46241439329` SUCCESS; Factory Local Loop Windows Validation `46241439275` SUCCESS with all nine substantive E2E steps successful, including supervisor, live lease fencing, SQLite reopen, Ollama agent task and Trusted Oracle. Vercel FAILURE / `build-rate-limit`.
+- #718 HEAD `cacdad71baaecca91dfcc1c04b6a737e414d3c83`: Core CI `46241563380` QUEUED; only metadata resolver job QUEUED. Clippy `46241563342` SUCCESS. Vercel FAILURE / `build-rate-limit`.
+- #717 HEAD `108e07460a66dcb362b30978808eff808ffb0c48`: newest Core CI `46240615587` IN_PROGRESS. Resolver SUCCESS; Windows quality-gate job IN_PROGRESS (unit tests currently IN_PROGRESS; typecheck/lint/build pending). Older Core CI `46238014858` SUCCESS is superseded for latest-state reporting. Clippy `46237909708` SUCCESS. Vercel SUCCESS.
+- #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`: latest Core CI `46207102746` SUCCESS; resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local integration all SUCCESS; three conditional jobs SKIPPED. Clippy `46203945147` SUCCESS. Vercel FAILURE / `build-rate-limit`.
+
+## Formal review and inline-thread evidence
+- Formal review submissions remain COMMENTED only: #706 175; #711 7; #712 4; #716 1; #717 2; #718 0. No formal APPROVED exists in the retrieved review snapshots.
+- Inline review threads: all returned threads for #706, #711, #712 and #717 report resolved=true; #716 and #718 have no inline threads. This resolves the known inline-thread hold in those PRs, but does not replace formal independent APPROVED or any external check.
+- COMMENTED submissions remain non-approval. No Draft was removed and no PR was merged.
+
+## Blocker classification and next routing
+- External Vercel `build-rate-limit` remains on #706/#711/#712/#718; #716 and #717 Vercel checks are SUCCESS. Do not retry the blocked external deployments in a loop.
+- #706's local Factory end-to-end proof is now strong and bounded, but Core CI is still PENDING and formal review is absent. Factory owner should use the verified E2E evidence and finish remaining full CI / production intake-to-publication acceptance.
+- #711 and #712 have exact-head Core CI success and all currently returned review threads resolved, but no formal APPROVED and Vercel remains failed.
+- #717 is actively progressing through Windows quality gates; do not infer terminal success from the older run.
+- #716 exact-head Core CI is PENDING, despite Vercel SUCCESS; keep Draft.
+- Main commit status exposes Vercel SUCCESS, but the current available GitHub Actions wrapper only returns PR-triggered runs and does not provide the latest main Acceptance Gate terminal run. Main Acceptance Gate therefore remains UNKNOWN in this sweep; do not call main fully accepted.
+
+## GPT5 work this sweep
+- Rechecked main SHA, all six PR exact HEADs, latest workflow run IDs, job-level execution states, combined statuses, formal review submissions and inline-thread resolution metadata.
+- Confirmed #711 Core CI has advanced to terminal SUCCESS since the prior sweep.
+- Confirmed #706's successful local Factory E2E remains intact while its Core CI is still PENDING.
+- Updated this GPT5-owned handoff with exact current evidence and the now-confirmed inline-thread resolution states. No Factory source, CI policy, secrets, permissions, Vercel configuration, Draft state, approval or merge was changed.
+
+
+## Post-commit verification — current #716 HEAD
+- The handoff refresh commit `576078f7d245a66c2acf12f6ae3e923bd1a1cd25` is now the actual #716 HEAD; read-back confirms the new section is present and PR remains OPEN / DRAFT against main `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- On this new HEAD, combined status now reports Vercel FAILURE with provider URL identifying `build-rate-limit`. This supersedes the preceding snapshot's Vercel SUCCESS for prior HEAD `a9ecb474af15360aa443096f43f2abc0cf3bc1d2`.
+- No PR-triggered Core CI run was returned for the new HEAD at verification time. Do not assume CI started or passed; exact-head Core CI is currently NOT OBSERVED.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 17:19 Asia/Taipei
+
+## Main — latest observed branch commit and CI boundary
+- Repository: `X84657465/global-citizen-ai-network`; default branch `main`; connected GitHub permission snapshot: Admin / Maintain / Push / Pull.
+- Latest commit returned by repository-scoped `branch:main` commit search: `c7e6ec04d5783a4f46eaf9cb7d15097aba9e9bf7` (`docs(ops): sync GPT5 handoff branch with latest main`). This is the latest observed main-branch commit from the available search result; this connector did not expose a direct refs/heads/main payload, so retain that evidence boundary.
+- Exact-SHA CI run `45937912145` (`CI — c7e6ec04d5783a4f46eaf9cb7d15097aba9e9bf7`) is QUEUED. Jobs endpoint currently exposes one Supabase/PostgreSQL/RLS job as COMPLETED / SKIPPED; no terminal-success required quality-gates inventory was established. Clippy `45937912142` is SUCCESS, while Codacy `45937912517` and autofix `45937912114` are CANCELLED. Combined Vercel status is FAILURE with target `build-rate-limit`.
+- Main is NOT VERIFIED GREEN / NOT ACCEPTED. The PR-triggered workflow-runs wrapper is not a complete main-branch workflow inventory; queued CI, a skipped observed job, cancelled auxiliary checks, or a successful Clippy run cannot establish full main acceptance.
+
+## All currently returned OPEN PRs — exact live HEADs
+All six PRs below were individually fetched from GitHub in this sweep. All are OPEN and unmerged; all report `mergeable=true`, which is conflict metadata only. Formal review inventory is COMMENTED-only with zero APPROVED for every PR.
+
+| PR | Exact HEAD | Latest exact-head CI / other runs | Draft / release disposition |
+|---|---|---|---|
+| #706 | `3ab3a6b6b39e9d04d8fc2b799117d979618c3390` | Core CI `46246318896` PENDING; Jobs endpoint returns 0 jobs. Factory Local Loop Windows Validation `46246318858` PENDING; its one Windows local queue/worker/SQLite read-back job `141294163970` is QUEUED. AI Agent Task Preflight `46246318875` COMPLETED / SUCCESS, but its only executed Linux scratch fixture job succeeded and the plan, Windows validation, publish and dispatch stages are SKIPPED. Clippy `46246318888` SUCCESS. Vercel FAILURE / `build-rate-limit`. | DRAFT / HOLD. Local-loop validation has not completed on this HEAD; do not inherit older successful local E2E evidence. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | Core CI `46240216570` COMPLETED / SUCCESS: resolver, Windows quality gates, Supabase/PostgreSQL/RLS, and Ollama/local integration all SUCCESS; three conditional diagnostics/persistence jobs SKIPPED. Clippy `46240216530` SUCCESS. Vercel FAILURE / `build-rate-limit`. | READY, but no formal APPROVED; external Vercel check failed. No merge. |
+| #712 | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | Latest Core CI `46207102746` COMPLETED / SUCCESS: resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local integration all SUCCESS; three conditional diagnostics/persistence jobs SKIPPED. Older `46207063067` CANCELLED. Clippy `46203945147` SUCCESS. Vercel FAILURE / `build-rate-limit`. | READY, but no formal APPROVED; external Vercel check failed. No merge. |
+| #716 | `1988178dc2d1e7f35b7903e63cf9c177118a43ba` | Core CI `46243497894` QUEUED. Jobs currently: resolver SUCCESS, Windows quality gates SUCCESS, Supabase/PostgreSQL/RLS QUEUED, Ollama/local integration QUEUED. Clippy `46243497992` SUCCESS. Vercel FAILURE / `build-rate-limit`. | DRAFT / HOLD. Exact-head integration jobs not terminal. |
+| #717 | `108e07460a66dcb362b30978808eff808ffb0c48` | Latest Core CI `46240615587` COMPLETED / SUCCESS: resolver, Windows quality gates, Supabase/PostgreSQL/RLS, Ollama/local integration all SUCCESS; conditional diagnostics/persistence jobs SKIPPED. Clippy `46237909708` SUCCESS. Vercel SUCCESS. | READY, but formal review is COMMENTED-only (0 APPROVED); governance-owner acceptance and independent formal approval remain absent. No merge. |
+| #718 | `cacdad71baaecca91dfcc1c04b6a737e414d3c83` | Core CI `46241563380` QUEUED. Jobs currently: resolver SUCCESS, Windows quality gates SUCCESS, Supabase/PostgreSQL/RLS IN_PROGRESS, Ollama/local integration QUEUED. Clippy `46241563342` SUCCESS. Vercel FAILURE / `build-rate-limit`. | DRAFT / HOLD. Integration jobs not terminal; no formal APPROVED. |
+
+## Formal review and discussion inventory
+- Review API: #706 128 COMMENTED / 0 APPROVED; #711 7 COMMENTED / 0 APPROVED; #712 4 COMMENTED / 0 APPROVED; #716 1 COMMENTED / 0 APPROVED; #717 2 COMMENTED / 0 APPROVED; #718 0 reviews / 0 APPROVED. Counts are the returned current inventory; COMMENTED is not approval.
+- Inline-thread listing returned 6 threads for #706, 3 for #711, 1 for #712, 0 for #716, 1 for #717, and 0 for #718. The response did not expose a reliable resolution boolean in this read; do not infer resolved status from the count.
+- #706/#711/#712/#716/#718 Vercel exact-HEAD statuses are FAILURE and the target URL explicitly identifies `build-rate-limit`. #717 Vercel is SUCCESS. Vercel quota is an external provider blocker, not GitHub Actions CI.
+
+## GPT5 work and decision this sweep
+- Re-read repository metadata/permissions, latest observed main-branch commit, all six current PR metadata/HEAD SHAs, latest returned exact-HEAD workflow runs, job-level states, combined Vercel statuses, formal review submissions and inline-thread inventories.
+- Updated this GPT5-owned handoff file with the exact evidence and explicit non-green boundaries. No Factory source, workflow policy, secret, permission, branch protection, production data, deployment, Draft state, review approval or merge was changed.
+- Keep #706/#716/#718 Draft. #711/#712/#717 may remain Ready for independent review, but none is merge-authorized. Do not self-approve, fabricate approval, or treat mergeable metadata as acceptance.
+- Factory P0 owner: continue the local execution loop only after #706's current-head Windows validation and Core CI materialize and finish; current Preflight SUCCESS is only the Linux scratch fixture and its downstream execution stages were skipped.
+- Vercel/project administrator: resolve the `build-rate-limit` blocker for #706/#711/#712/#716/#718. Avoid repeated unchanged deployment retries.
+- Independent authorized reviewer / governance owner: provide formal APPROVED and required domain acceptance on exact final HEADs; GPT5 cannot supply independent approval.
+- GPT5 remains in the operations evidence/documentation lane. This handoff update is the completed non-overlapping deliverable for this sweep.
+
+
+---
+
+# GPT-6 live correction — 2026-11-29 (supersedes historical-main wording)
+
+The older handoff entry that describes `c7e6ec04d5783a4f46eaf9cb7d15097aba9e9bf7` as the latest observed main commit is historical and must not be read as current main state. A direct read of the repository's `main` ref on 2026-11-29 returned:
+
+- Current main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- `c7e6ec04d5783a4f46eaf9cb7d15097aba9e9bf7` is a historical observation, not the current main HEAD.
+- The current main commit message records a one-time repository-owner exception for PR #683; that historical authorization is not a blanket waiver for other PRs or future commits.
+- No current-main full CI conclusion is asserted by this note. A Combined Status result containing only Vercel SUCCESS is not evidence that all main required workflows passed.
+
+Re-fetch `main`, PR HEADs, exact workflow runs/jobs, formal reviews and review threads before any release decision. Historical run IDs and provider results elsewhere in this append-only handoff remain historical unless explicitly tied to the live SHA above. This correction updates the evidence boundary only; it does not approve, accept, ready, or authorize merging any PR.
+
+
+---
+
+# GPT-6 live correction — 2026-11-29 latest exact-HEAD sweep
+
+This section supersedes earlier "current/live" snapshots in this append-only handoff where their main SHA, PR inventory, or run states differ. Older entries remain historical evidence only.
+
+## Main
+- Direct read of `refs/heads/main`: `96aeb6760220badc518060c6daea685d37924fea`.
+- Main workflow-run lookup returned zero runs in this sweep. Main full CI / acceptance is UNKNOWN / NOT VERIFIED, not GREEN.
+- Main is protected; do not infer CI success from protection metadata.
+
+## Seven currently OPEN PRs
+
+| PR | Exact HEAD | Current observed state | Disposition |
+|---|---|---|---|
+| #706 | `8c3647fc281ffaa1a8aa7c6ba014b7215dbdf41b` | Preflight SUCCESS; Clippy SUCCESS; Core CI QUEUED; Factory Local Loop Windows Validation PENDING (resolver job SUCCESS, Windows quality job QUEUED) | Factory core HOLD; GPT1 |
+| #722 | `373a481d95bd2fab4123c08ba1aeaf06dc30dbc3` | Clippy SUCCESS; Core CI PENDING; jobs endpoint returned 0 jobs; Vercel FAILURE / build-rate-limit | Acceptance bootstrap HOLD; CI owner |
+| #723 | `0ccea41825351f293091c00a08ee6d819343ebac` | Clippy SUCCESS; latest Core CI PENDING with resolver job PENDING; Vercel SUCCESS | Windows E2E HOLD; CI owner |
+| #718 | `be85d2e73b9afc03bd688ef6a842b211efca8df1` | Clippy SUCCESS; Core CI IN_PROGRESS; resolver SUCCESS; Windows quality gates IN_PROGRESS; Vercel SUCCESS | Await exact-head Recovery verification; GPT1 |
+| #716 | `79b00d036e6acb6fc565e4ee7a70c6c0496b1e6e` | Documentation-only change to `docs/AGENT_HANDOFF.md`; Clippy SUCCESS; latest Core CI QUEUED; Vercel FAILURE / build-rate-limit | Low-risk docs; this correction makes the live snapshot explicit. Do not treat queued CI or Vercel quota as a source-code failure. |
+| #717 | `108e07460a66dcb362b30978808eff808ffb0c48` | Core CI SUCCESS; Clippy SUCCESS; Vercel SUCCESS | Governance-policy change; independent governance acceptance remains required |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | Core CI SUCCESS; Clippy SUCCESS; Vercel FAILURE / build-rate-limit | CI authority/acceptance-selector change; independent technical review required |
+
+All seven PRs were OPEN and unmerged at the time of this sweep. `mergeable=true` is only GitHub conflict metadata, not a safety or acceptance conclusion. All PR base_sha fields still reported the older `ea777132f503d0e25bdfbe5879a41600406ab578`; verify the current merge base and exact diff before integration.
+
+## Review and merge boundaries
+- #716 changes only the operational handoff document. Its historical snapshots are retained for audit, and this correction explicitly supersedes their live-state claims. No workflow, Factory implementation, secrets, permissions, governance policy, production data, or deployment configuration is changed by this documentation update.
+- #706, #718 and #723 remain core execution / E2E work and must not inherit success from earlier HEADs.
+- #711 changes the authoritative CI-run selection path; #717 changes governance policy. Keep independent technical / governance review requirements for these high-impact changes.
+- #722's path-filter fix is committed, but its exact-HEAD Core CI has no materialized jobs. Do not claim acceptance or merge based on Clippy alone.
+- Vercel `build-rate-limit` is an external provider limitation; do not repeatedly retry unchanged deployments or mislabel it as a source test failure.
+
+Re-fetch main, exact PR HEADs, workflow runs/jobs, formal reviews, threads and mergeability before any subsequent release decision. This correction records observed state only and does not imply that any core PR is accepted.
