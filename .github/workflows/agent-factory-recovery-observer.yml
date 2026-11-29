@@ -170,6 +170,8 @@ jobs:
               conclusion: job.conclusion,
               startedAt: job.started_at,
               completedAt: job.completed_at,
+              failedBeforeRunnerAllocation: job.status === "completed" && job.conclusion === "failure" &&
+                job.runner_id === 0 && Array.isArray(job.steps) && job.steps.length === 0,
               steps: (job.steps || []).map(step => ({
                 name: step.name,
                 number: step.number,
@@ -277,38 +279,36 @@ jobs:
             fallbackJob?.conclusion === "success" && fallbackControllerSucceeded;
           const primaryFailed = primaryJob?.status === "completed" &&
             (primaryJob?.conclusion === "failure" || primaryJob?.conclusion === "timed_out");
-          const fallbackRequired = primaryFailed;
-          const controllerSucceeded = primarySucceeded || (fallbackRequired && fallbackSucceeded);
-          const recoveryPathSucceeds = ({ resolver, primary, primaryFailure, fallback }) =>
-            resolver && (primary || (primaryFailure && fallback));
-          const regressionCases = [
-            { name: "hosted success with conditional fallback skipped", input: { resolver: true, primary: true, primaryFailure: false, fallback: false }, expected: true },
-            { name: "both controller paths skipped is not recovery", input: { resolver: true, primary: false, primaryFailure: false, fallback: false }, expected: false },
-            { name: "hosted failure recovered by Windows fallback", input: { resolver: true, primary: false, primaryFailure: true, fallback: true }, expected: true },
-            { name: "hosted failure without successful fallback", input: { resolver: true, primary: false, primaryFailure: true, fallback: false }, expected: false },
-            { name: "resolver failure blocks either controller path", input: { resolver: false, primary: true, primaryFailure: false, fallback: false }, expected: false }
-          ];
-          for (const test of regressionCases) {
-            if (recoveryPathSucceeds(test.input) !== test.expected) {
-              throw new Error("Recovery path regression fixture failed: " + test.name);
-            }
-          }
-          const requiredMetadataAvailable = evidence.jobsAvailability === "SUCCESS" &&
-            resolverJob && primaryJob && fallbackJob;
-          const verifiedSuccessfulRecovery = runIdentityVerified &&
-            evidence.runMetadata?.availability === "SUCCESS" &&
-            evidence.runMetadata?.conclusion === "success" &&
-            evidence.source?.conclusion === "success" &&
-            requiredMetadataAvailable &&
-            recoveryPathSucceeds({
-              resolver: resolverSucceeded,
-              primary: primarySucceeded,
-              primaryFailure: primaryFailed,
-              fallback: fallbackSucceeded
-            });
-          evidence.requiredRecoveryJobsComplete = Boolean(verifiedSuccessfulRecovery);
+          const fallbackRecovered = primaryJob?.failedBeforeRunnerAllocation === true && fallbackSucceeded;
+          const controllerSucceeded = primarySucceeded || fallbackRecovered;
+          const requiredMetadataAvailable = evidence.runMetadata?.availability === "SUCCESS" &&
+            evidence.jobsAvailability === "SUCCESS" && Boolean(resolverJob && primaryJob && fallbackJob);
+          const hasOtherFailure = evidence.jobs.some(job =>
+            job !== primaryJob && (isFailureStep(job) || job.steps.some(isFailureStep))
+          );
+          // GitHub can leave the workflow failed after Windows recovers the
+          // allocation failure. Allow only that failure, with both sources agreeing.
+          const recoverySucceeded = ({
+            runIdentityVerified, requiredMetadataAvailable, resolverSucceeded, primarySucceeded,
+            fallbackRecovered, runConclusion, sourceConclusion, hasOtherFailure
+          }) => runIdentityVerified && requiredMetadataAvailable && resolverSucceeded &&
+            runConclusion === sourceConclusion &&
+            ((runConclusion === "success" && (primarySucceeded || fallbackRecovered)) ||
+              (runConclusion === "failure" && fallbackRecovered && !hasOtherFailure));
+          const recoveryEvidence = {
+            runIdentityVerified,
+            requiredMetadataAvailable,
+            resolverSucceeded,
+            primarySucceeded,
+            fallbackRecovered,
+            runConclusion: evidence.runMetadata?.conclusion,
+            sourceConclusion: evidence.source?.conclusion,
+            hasOtherFailure
+          };
+          const verifiedSuccessfulRecovery = recoverySucceeded(recoveryEvidence);
+          evidence.requiredRecoveryJobsComplete = verifiedSuccessfulRecovery;
           evidence.recoveryPath = primarySucceeded ? "hosted_controller" :
-            fallbackSucceeded ? "windows_fallback" :
+            fallbackRecovered ? "windows_fallback" :
             primaryFailed ? "fallback_incomplete" : "no_controller_execution";
 
           const failedRequiredJobs = [resolverJob, primaryJob, fallbackJob].filter(job =>
@@ -328,6 +328,35 @@ jobs:
           assert.equal(classifyFailure(failedJobFixture), "FAILED_STEP_IDENTIFIED");
           assert.equal(classifyFailure({ ...failedStepFixture, runIdentityVerified: false }), "UNKNOWN");
           assert.equal(classifyFailure({ ...failedJobFixture, runIdentityVerified: false }), "UNKNOWN");
+          const hostedFixture = {
+            runIdentityVerified: true, requiredMetadataAvailable: true, resolverSucceeded: true,
+            primarySucceeded: true, fallbackRecovered: false, runConclusion: "success", sourceConclusion: "success",
+            hasOtherFailure: false
+          };
+          const recoveredFixture = {
+            ...hostedFixture, primarySucceeded: false, fallbackRecovered: true,
+            runConclusion: "failure", sourceConclusion: "failure"
+          };
+          const regressionCases = [
+            { name: "hosted success with fallback skipped", recovery: hostedFixture, expected: "NONE" },
+            { name: "both controllers skipped", recovery: { ...hostedFixture, primarySucceeded: false }, expected: "UNKNOWN" },
+            { name: "allocation failure recovered on Windows", recovery: recoveredFixture, failedJob: true, expected: "NONE" },
+            { name: "hosted failure without verified fallback", recovery: { ...recoveredFixture, fallbackRecovered: false }, failedJob: true, expected: "FAILED_STEP_IDENTIFIED" },
+            { name: "unrelated failure", recovery: { ...recoveredFixture, hasOtherFailure: true }, failedJob: true, expected: "FAILED_STEP_IDENTIFIED" },
+            { name: "resolver failure", recovery: { ...recoveredFixture, resolverSucceeded: false }, failedJob: true, expected: "FAILED_STEP_IDENTIFIED" },
+            { name: "missing metadata", recovery: { ...recoveredFixture, requiredMetadataAvailable: false }, failedJob: true, expected: "FAILED_STEP_IDENTIFIED" },
+            { name: "unverified source", recovery: { ...recoveredFixture, runIdentityVerified: false }, failedJob: true, expected: "UNKNOWN" },
+            { name: "mismatched conclusions", recovery: { ...recoveredFixture, sourceConclusion: "success" }, failedJob: true, expected: "FAILED_STEP_IDENTIFIED" },
+            { name: "cancelled workflow", recovery: { ...recoveredFixture, runConclusion: "cancelled", sourceConclusion: "cancelled" }, failedJob: true, expected: "FAILED_STEP_IDENTIFIED" }
+          ];
+          for (const { name, recovery, failedJob, expected } of regressionCases) {
+            assert.equal(classifyFailure({
+              runIdentityVerified: recovery.runIdentityVerified,
+              verifiedSuccessfulRecovery: recoverySucceeded(recovery),
+              failedSteps: [],
+              failedRequiredJobs: failedJob ? failedJobFixture.failedRequiredJobs : []
+            }), expected, name);
+          }
           evidence.failureClassification = classifyFailure({
             runIdentityVerified,
             verifiedSuccessfulRecovery,
