@@ -254,7 +254,7 @@ jobs:
                 typeof filename === 'string' && (
                   /^lib\/agent-factory-(local-|cross-executor-|trusted-oracle|issue-intake)/.test(filename) ||
                   /^scripts\/factory-(local|coordinator)/.test(filename) ||
-                  /^\\.github\/workflows\/factory-local-loop-/.test(filename) ||
+                  /^\.github\/workflows\/factory-local-loop-/.test(filename) ||
                   /^tests\/(agent-factory-(local-|cross-executor-|trusted-oracle|issue-intake)|factory-local-loop-)/.test(filename)
                 )
               )));
