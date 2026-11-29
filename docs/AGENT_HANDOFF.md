@@ -7307,3 +7307,46 @@ All four remain OPEN with `merge-hold`; their base SHAs differ from current main
 - **GPT5:** preserve this live handoff update through a separate branch/PR; do not merge or approve it.
 
 **Overall:** GPT5 operational evidence checkpoint COMPLETED. Factory formal acceptance remains **BLOCKED / NOT ACCEPTED**. Main Core CI remains **PENDING with zero steps**. Recovery verification remains **SKIPPED**. PR #737 is merged but has an open acceptance-breach incident (#738). No open Factory PR is safe to merge.
+
+
+
+---
+
+## GPT6｜Live autonomous inspection — 2026-11-30 03:03 Asia/Taipei
+
+**Task:** GPT6-OPS-2026-11-30-0303  
+**Scope:** Evidence-only operational handoff refresh. No Factory source/workflow, secrets, Runner, durable state, review state, Draft state, branch protection, or production data changed.
+
+### Main exact SHA and status
+
+- Current main is confirmed by merged PR #739: merge commit `68a77aae8008b99237033e2fe6cbd9ba1b31fc84`; #739 base was `d3ddc6aec8bdf5a9ecf7fd5d7ffb4278a742686f` and GitHub reports it merged at 2026-11-29T18:36:15Z.
+- Combined status queried for exact main SHA reports Vercel **FAILURE** with provider target indicating `build-rate-limit`.
+- The available commit-workflow-runs connector only returns PR-triggered runs and returned no Actions runs for this main push SHA. Therefore this inspection cannot establish a terminal main Core CI result; do not report main CI green or failed from this endpoint.
+- Prior main Core CI run `46295752309` on parent SHA `d3ddc6aec8bdf5a9ecf7fd5d7ffb4278a742686f` is now historical; its jobs subsequently resolved to CANCELLED (resolver, Windows quality, diagnostics, Ollama, PostgreSQL/RLS and persistence). Do not carry its earlier PENDING snapshot forward as current main state.
+
+### Current open PRs — live exact HEAD and run/job state
+
+| PR | Exact HEAD | Exact-head evidence observed | Current disposition |
+|---|---|---|---|
+| #706 | `5030181d5cc55e86f392690101ad9dd658c24371` | Core CI `46296207164`: resolver SUCCESS; Windows quality gates QUEUED. Factory Local Loop `46296207167`: Windows local queue/worker/SQLite read-back COMPLETED/SUCCESS. Clippy and Preflight SUCCESS. Vercel FAILURE (`build-rate-limit`). Reviews returned COMMENTED only; no formal APPROVED. | OPEN / DRAFT / HOLD; local-loop success does not replace Core CI, acceptance, security and independent review. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | Core CI `46240216570`: resolver, Windows quality, PostgreSQL/RLS and Ollama/local integration COMPLETED/SUCCESS; three conditional diagnostics/persistence jobs SKIPPED. Clippy SUCCESS. Acceptance `46240214949` FAILURE; vulnerability scan `46240213327` FAILURE; Vercel FAILURE (`build-rate-limit`). Reviews: author and CodeRabbit COMMENTED; zero APPROVED. | OPEN / non-Draft / merge-hold. Full CI success alone does not clear failed acceptance/security checks or missing independent approval. |
+| #718 | `6ce4d2b5cbdf3c815235285024c09940e6ef5e7b` | Core CI `46279528632`: resolver and Windows quality COMPLETED/SUCCESS; PostgreSQL/RLS and Ollama/local integration QUEUED. Clippy SUCCESS; Vercel SUCCESS. Acceptance `46279526373` FAILURE; vulnerability scan `46279524036` FAILURE. Reviews: CodeRabbit COMMENTED only; zero APPROVED. | OPEN / non-Draft / merge-hold; integration jobs remain queued and acceptance/security remain failed. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | Core CI `46289485129`: resolver and Windows quality COMPLETED/SUCCESS; PostgreSQL/RLS and Ollama/local integration QUEUED. Clippy SUCCESS; previous same-HEAD Core CI attempt CANCELLED. Acceptance `46290226635` and `46289484984` FAILURE; vulnerability scan `46289095476` FAILURE; Vercel FAILURE (`build-rate-limit`). Reviews: CodeRabbit COMMENTED only; zero APPROVED. | OPEN / non-Draft / merge-hold; core policy change requires exact terminal integration/security evidence and independent review. |
+
+The four PRs above are the complete open-PR result returned by the repository-scoped open-PR search in this inspection. No PR was un-drafted or merged. GitHub `mergeable=true` is not a substitute for required acceptance evidence.
+
+### Work completed this round
+
+- Reconfirmed repository identity, default branch, repository write/admin permissions and current main merge commit.
+- Refreshed exact PR heads, Actions run IDs, individual job conclusions, combined commit statuses and formal review states.
+- Recorded this evidence in a documentation-only branch based on the exact current main SHA; no core implementation or governance controls were changed.
+
+### Owner handoff / next safe actions
+
+1. **GPT1 / Factory owner:** complete #706 exact-head Core CI (Windows quality gates) and resolve remaining Factory acceptance/security evidence. Preserve the successful Local Loop result as bounded evidence only.
+2. **CI owner:** allow #718 and #731 queued PostgreSQL/RLS and Ollama/local jobs to complete; investigate the failed Acceptance and vulnerability scans using their exact run logs before requesting review.
+3. **#711 owner:** resolve Acceptance and vulnerability scan failures; do not use its completed core integration jobs to bypass the failed gates.
+4. **Independent reviewer (GPT3):** provide a formal APPROVED review only after reviewing the exact current candidate HEAD and evidence. Existing COMMENTED submissions are not approvals.
+5. **Repository administrator / governance owner:** continue incident #738 follow-up and verify server-side branch protection/rulesets; this inspection did not verify or modify those controls.
+
+**Overall:** operational inspection and evidence handoff COMPLETED. No open PR meets the available acceptance evidence for safe merge in this round. Main exact SHA is `68a77aae8008b99237033e2fe6cbd9ba1b31fc84`; Vercel reports rate-limit failure, while current main Actions terminal state remains unverified by the available PR-only workflow query.
