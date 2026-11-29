@@ -32,6 +32,7 @@ function fakeApi(options = {}) {
     }
     if (path.startsWith("/repos/owner/repo/git/commits/") && method === "GET") {
       return {
+        sha: ref ? (Object.hasOwn(options, "refCommitSha") ? options.refCommitSha : path.split("/").at(-1)) : (Object.hasOwn(options, "newCommitSha") ? options.newCommitSha : path.split("/").at(-1)),
         tree: { sha: options.commitTreeSha ?? options.existingTreeSha ?? treeSha },
         parents: [{ sha: options.commitBaseSha ?? options.existingBaseSha ?? baseSha }],
       };
@@ -127,4 +128,32 @@ test("rejects same-tree commit substitution after acknowledged ref creation", as
     /New deterministic branch does not point to the commit created/,
   );
   assert.equal(fake.calls.filter((call) => call.path === refPath && call.method === "GET").length, 2);
+});
+
+test("rejects missing or substituted commit SHA before creating a ref", async () => {
+  for (const newCommitSha of [undefined, "d".repeat(40)]) {
+    const fake = fakeApi({ newCommitSha });
+    await assert.rejects(
+      ensureDeterministicBranch(fake.api, repository, branch, baseSha, treeSha, "test patch"),
+      /New deterministic commit did not return the requested commit SHA/,
+    );
+    assert.equal(fake.calls.some((call) => call.path.endsWith("/git/refs") && call.method === "POST"), false);
+  }
+});
+
+test("rejects missing or substituted commit SHA on existing and raced ref recovery", async () => {
+  for (const refCommitSha of [undefined, "d".repeat(40)]) {
+    const existing = fakeApi({ ref: { object: { sha: commitSha } }, refCommitSha });
+    await assert.rejects(
+      ensureDeterministicBranch(existing.api, repository, branch, baseSha, treeSha, "test patch"),
+      /Existing deterministic branch did not return the requested commit SHA/,
+    );
+    assert.equal(existing.calls.some((call) => call.method === "POST"), false);
+    const raced = fakeApi({ ambiguousCreate: true, refCommitSha });
+    await assert.rejects(
+      ensureDeterministicBranch(raced.api, repository, branch, baseSha, treeSha, "test patch"),
+      /Existing deterministic branch did not return the requested commit SHA/,
+    );
+    assert.equal(raced.calls.filter((call) => call.path.endsWith("/git/refs") && call.method === "POST").length, 1);
+  }
 });
