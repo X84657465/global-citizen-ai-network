@@ -248,24 +248,24 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryPathMatches = filename => typeof filename === 'string' && (
-  filename.startsWith('lib/agent-factory-local-') ||
-  filename === 'lib/agent-factory-trusted-oracle.mjs' ||
-  filename === 'lib/agent-factory-cross-executor-coordinator.mjs' ||
-  filename === 'scripts/factory-local.mjs' ||
-  filename === 'scripts/factory-coordinator-smoke-test.mjs' ||
-  filename.startsWith('tests/agent-factory-local-') ||
-  filename === 'tests/agent-factory-cross-executor-coordinator.test.mjs' ||
-  filename === 'tests/agent-factory-trusted-oracle.test.mjs' ||
-  filename === 'tests/factory-local-loop-e2e-oracle.test.mjs' ||
-  filename === '.github/workflows/factory-local-loop-windows-validation.yml' ||
-  filename.startsWith('supabase/functions/factory-coordinator/') ||
-  (filename.startsWith('supabase/migrations/') && /factory/i.test(filename))
-);
-const factoryApplicable = changedFiles.some(file =>
-  factoryPathMatches(file.filename) ||
-  (file.previous_filename && factoryPathMatches(file.previous_filename))
-);
+                        const factoryPathMatches = filename => typeof filename === 'string' && (
+              filename.startsWith('lib/agent-factory-local-') ||
+              filename === 'lib/agent-factory-trusted-oracle.mjs' ||
+              filename === 'lib/agent-factory-cross-executor-coordinator.mjs' ||
+              filename === 'scripts/factory-local.mjs' ||
+              filename === 'scripts/factory-coordinator-smoke-test.mjs' ||
+              filename.startsWith('tests/agent-factory-local-') ||
+              filename === 'tests/agent-factory-cross-executor-coordinator.test.mjs' ||
+              filename === 'tests/agent-factory-trusted-oracle.test.mjs' ||
+              filename === 'tests/factory-local-loop-e2e-oracle.test.mjs' ||
+              filename === '.github/workflows/factory-local-loop-windows-validation.yml' ||
+              filename.startsWith('supabase/functions/factory-coordinator/') ||
+              (filename.startsWith('supabase/migrations/') && /factory/i.test(filename))
+            );
+            const factoryApplicable = changedFiles.some(file =>
+              factoryPathMatches(file.filename) ||
+              (file.previous_filename && factoryPathMatches(file.previous_filename))
+            );
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
