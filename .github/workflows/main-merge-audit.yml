@@ -278,7 +278,7 @@ jobs:
               factoryPathMatches(file.filename) ||
               (file.previous_filename && factoryPathMatches(file.previous_filename))
             );
-            let factory = { applicable: false, status: 'not_applicable' };
+            let factory = { applicable: false, status: 'not_applicable', jobs: [] };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
                 'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
