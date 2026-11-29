@@ -166,12 +166,12 @@ test("daily report requires the exact workflow run ID and rejects mismatched, nu
   }
 });
 
-test("daily report requires the exact job run attempt and rejects mismatched, null or omitted identity", async () => {
+test("daily report rejects mismatched or explicitly null job attempts but accepts an omitted attempt from the attempt-scoped endpoint", async () => {
   for (const [options, expected] of [
     [{ jobAttempt: 1 }, "WRONG_IDENTITY"],
     [{ jobAttempt: null }, "WRONG_IDENTITY"],
     [{ jobAttempt: 2 }, "SKIPPED"],
-    [{ omitJobAttempt: true }, "WRONG_IDENTITY"],
+    [{ omitJobAttempt: true }, "SKIPPED"],
   ]) {
     const { api } = fixture(options);
     const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
