@@ -715,6 +715,14 @@ test("SQLite publication stages survive restart and recover idempotently", () =>
     const replay = reopened.recordPublication(id, { ...identity, state: "prepared" });
     assert.equal(replay.state, "draft_pr_created");
     assert.equal(reopened.events(id).length, before);
+    assert.deepEqual(reopened.recordPublication(id, {
+      ...identity, state: "branch_created", commit_sha: "1".repeat(40),
+    }), restored);
+    assert.throws(() => reopened.recordPublication(id, {
+      ...identity, state: "branch_created", commit_sha: "2".repeat(40),
+    }), /different commit/);
+    assert.deepEqual(reopened.getPublication(id), restored);
+    assert.equal(reopened.events(id).length, before);
     assert.throws(() => reopened.recordPublication(id, {
       ...identity,
       patch_sha256: "9".repeat(64),
