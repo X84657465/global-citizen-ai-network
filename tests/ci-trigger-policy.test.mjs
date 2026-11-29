@@ -215,10 +215,13 @@ test("read-only PR metadata resolution uses a dedicated Windows Runner queue", (
   const { start, end } = findJobSection(workflow, "resolve-candidate");
   const resolverJob = workflow.slice(start, end);
   assert.ok(resolverJob.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver"));
+  assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}"),
+    "read-only resolver runs must not serialize unrelated PRs behind one repository-wide concurrency group");
+  assert.doesNotMatch(resolverJob, /group: global-citizen-ai-network-ci-resolver\s*$/m);
   assert.doesNotMatch(resolverJob, /group: global-citizen-ai-network-self-hosted-runner/);
+  assert.doesNotMatch(resolverJob, /queue: max/,
+    "read-only resolver work must use the native Runner queue rather than a shared pending-work cap");
   assert.doesNotMatch(resolverJob, /:\s*write\b/);
-  assert.ok(resolverJob.includes("queue: max"));
   assert.ok(resolverJob.includes("cancel-in-progress: false"));
   assert.equal(resolverJob.includes("shell: bash"), false);
   assert.ok(resolverJob.includes("contents: read"));
