@@ -2,8 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, normalizeWorkflowPath } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
+
+test("normalizes GitHub workflow paths with optional ref suffixes", () => {
+  assert.equal(normalizeWorkflowPath(".github/workflows/factory.yml"), ".github/workflows/factory.yml");
+  assert.equal(normalizeWorkflowPath(".github/workflows/factory.yml@refs/heads/main"), ".github/workflows/factory.yml");
+  assert.equal(normalizeWorkflowPath("./.github/workflows/factory.yml"), ".github/workflows/factory.yml");
+  assert.equal(normalizeWorkflowPath(null), "");
+});
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
   return {
@@ -70,6 +77,7 @@ test("PR acceptance requires exact-head Factory E2E before evaluating the accept
   assert.match(source, /run\.head_sha === headSha && run\.head_branch === pr\.head\.ref/);
   assert.match(source, /run\.status === 'completed' && run\.conclusion === 'success'/);
   assert.match(source, /attempt_number: selectedFactoryRun\.run_attempt/);
+  assert.match(source, /normalizeWorkflowPath/);
   assert.match(source, /headSha: job\.head_sha/);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
   assert.match(source, /Factory Windows E2E:/);
