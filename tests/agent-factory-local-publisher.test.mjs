@@ -583,7 +583,7 @@ test("publisher recovers a canonical Draft without a local checkpoint but reject
   github.pulls[0].head.repo.full_name = "foreign-owner/test-repo";
   await assert.rejects(publishAcceptedLocalFactoryTask({
     ...input, existingPublication: fixture.queue.getPublication(fixture.taskId),
-  }), /persisted or recoverable commit and canonical repository branches/);
+  }), /persisted commit, canonical repository branches, or immutable publication evidence/);
   assert.equal(github.prCreateCount, 1);
 });
 
