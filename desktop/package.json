@@ -5,7 +5,8 @@
   "description": "Windows desktop shell for the existing GCAN Factory web control center.",
   "main": "main.cjs",
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "test": "node --check main.cjs && node --check preload.cjs"
   },
   "devDependencies": {
     "electron": "^40.0.0"
