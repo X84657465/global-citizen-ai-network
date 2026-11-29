@@ -252,10 +252,10 @@ jobs:
               (pull.labels || []).some(label => label.name === 'agent-factory') ||
               files.some(file => [file.filename, file.previous_filename].some(filename =>
                 typeof filename === 'string' && (
-                  /^lib\\/agent-factory-(local-|cross-executor-|trusted-oracle|issue-intake)/.test(filename) ||
-                  /^scripts\\/factory-(local|coordinator)/.test(filename) ||
-                  /^\\.github\\/workflows\\/factory-local-loop-/.test(filename) ||
-                  /^tests\\/(agent-factory-(local-|cross-executor-|trusted-oracle|issue-intake)|factory-local-loop-)/.test(filename)
+                  /^lib\/agent-factory-(local-|cross-executor-|trusted-oracle|issue-intake)/.test(filename) ||
+                  /^scripts\/factory-(local|coordinator)/.test(filename) ||
+                  /^\\.github\/workflows\/factory-local-loop-/.test(filename) ||
+                  /^tests\/(agent-factory-(local-|cross-executor-|trusted-oracle|issue-intake)|factory-local-loop-)/.test(filename)
                 )
               )));
             const factoryApplicable = isFactoryApplicable(pr, changedFiles);
