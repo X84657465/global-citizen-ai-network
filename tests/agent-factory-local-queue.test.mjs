@@ -193,7 +193,11 @@ test("a coordinated lease expiry stages failure before any successor can claim w
       assert.equal(reopened.get(id).status, "quarantined");
       assert.throws(() => reopened.complete(id, "first-worker", first.lease_token, {}), /lease is not owned/);
       assert.equal(reopened.recoverExpiredLeases(), 0);
+      assert.equal(reopened.acknowledgeCoordinatorState(expired.event_id), false);
+      assert.deepEqual(reopened.listPendingCoordinatorStates(), [running, expired]);
+      assert.equal(reopened.claim("next-worker", { coordinatorFencingToken: 8 }), null);
       assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), true);
+      assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), false);
       assert.equal(reopened.claim("next-worker", { coordinatorFencingToken: 8 }), null);
       assert.equal(reopened.acknowledgeCoordinatorState(expired.event_id), true);
       const second = reopened.claim("next-worker", { coordinatorFencingToken: 8 });
