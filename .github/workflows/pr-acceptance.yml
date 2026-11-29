@@ -53,7 +53,15 @@ jobs:
           script: |
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, normalizeWorkflowRunPath } = require(policyPath);
+            const acceptancePolicy = require(policyPath);
+            const { evaluateAcceptance, REQUIRED_CI_JOBS } = acceptancePolicy;
+            // Manual dispatch may run this PR-branch workflow against the trusted
+            // default-branch policy before that branch exports this helper. Keep
+            // path normalization backward-compatible without changing acceptance
+            // criteria or loading policy code from the candidate PR.
+            const normalizeWorkflowRunPath = typeof acceptancePolicy.normalizeWorkflowRunPath === 'function'
+              ? acceptancePolicy.normalizeWorkflowRunPath
+              : workflowPath => typeof workflowPath === 'string' ? workflowPath.split('@', 1)[0] : '';
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const marker = '<!-- pr-acceptance-gate -->';
