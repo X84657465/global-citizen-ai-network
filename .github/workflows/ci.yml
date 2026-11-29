@@ -34,8 +34,9 @@ jobs:
        github.event.pull_request.head.repo.full_name == github.repository &&
        (github.event.pull_request.user.login == github.repository_owner ||
         github.event.pull_request.user.login == 'github-actions[bot]'))
-    runs-on: [self-hosted, Windows, X64]
-    # Resolver work is read-only; isolate concurrency per run so unrelated PRs
+    runs-on: ubuntu-latest
+    # Resolver work is read-only; keep metadata lookup off the scarce Windows Factory Runner pool.
+    # Isolate concurrency per run so unrelated PRs
     # are queued by the native Runner scheduler instead of a repository-wide lock.
     concurrency:
       group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}
@@ -60,6 +61,7 @@ jobs:
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || github.sha }}
           WORKFLOW_EVENT: ${{ github.event_name }}
           WORKFLOW_REF: ${{ github.ref }}
+        shell: pwsh
         run: |
           $fallback = [ordered]@{
             schemaVersion = 1
