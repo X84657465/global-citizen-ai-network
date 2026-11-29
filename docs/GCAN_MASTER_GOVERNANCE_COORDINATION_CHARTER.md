@@ -190,6 +190,7 @@ GCAN 依以下順序推進。此路線是正式工程方向，但各階段只有
 - GPT3 不得因趕進度而把 UNKNOWN、PENDING、SKIPPED、STALE 或 SHA 不一致視為 PASS。
 - GPT3 的審查結論必須綁定精確 SHA；若 PR 更新，需確認受影響範圍並重新審查。
 - GPT3 可以要求修正、補測或退回；不得自行接管功能實作以消除審查者與開發者角色衝突。
+- GPT3 的技術審查結論與 GitHub 正式 APPROVED 是兩種不同證據。只有在審查者未參與該變更實作／主導、實際檢查目前 PR HEAD，且使用具備 Repository Review 權限的可驗證 GitHub 身分提交 APPROVED 時，才算正式 GitHub 核准；GPT 角色名稱本身不代表 GitHub 帳號或權限。
 
 ### 2.4 GPT4 — B Product 主線負責角色
 
@@ -272,6 +273,7 @@ GPT5 的授權邊界：
 | 一般低風險程式修改 | 任務指定 Developer | 模組 owner；依風險決定 GPT3 審查 | 不得自行批准高風險變更 |
 | 跨模組架構變更 | 相關 owner 提案 | GPT1／GPT2／GPT4（依範圍）、GPT3 | 未完成審查不得放行 |
 | 獨立架構審查與 QA | GPT3 | Developer 提供證據 | GPT3 不替代功能 owner |
+| GitHub 正式 APPROVED | 未參與該變更實作的獨立 Reviewer（須有可驗證 GitHub 身分及實際 Review 權限） | GPT3 技術審查結論、領域 owner 驗收及精確 PR HEAD 證據 | GPT3 的聊天結論、COMMENTED、bot summary 或角色名稱均不等於 GitHub APPROVED；沒有合格 Reviewer 時維持 BLOCKED |
 | PR 建立與整合準備 | 指定 Integrator | 模組 owner、GPT3、CI | 仍受 branch protection 約束 |
 | 合併 | 依 Repository 核准政策的授權者／自動化 | 必要 review、CI、branch protection | 文件或聊天不能授予合併權 |
 | 正式部署／不可逆資料操作 | 既有正式環境核准者 | 安全、資料與維運責任人 | 未經明確核准一律禁止 |
@@ -358,6 +360,18 @@ GPT5 的授權邊界：
 - 既有政策明定必須獨立 QA 的工作。
 
 低風險、局部、可逆的文件或測試修改可依既有 branch protection 與專案政策採較輕審查，但不得因此取消必要 CI 或強制 review。
+
+#### 5.7.1 審查、正式核准與合併的固定交接
+
+每個需要獨立技術審查的交付，必須明確分開以下責任，不得把任何一個角色的結論代替另一個角色的決定：
+
+1. **Developer／實作者（例如 GPT1、GPT2、GPT4、GPT5 或 Codex，依任務指派）：** 負責實作、自測、提供完整 diff、測試命令、CI run／attempt、風險與回滾證據；不得批准自己的成果，也不得把自測標為獨立驗收。
+2. **領域／產品 Owner：** 確認交付符合其模組或產品需求與契約。領域／產品接受不取代獨立技術審查。
+3. **GPT3 獨立架構／品質審查：** 對架構、安全、資料邊界、整合、測試品質及故障模式作獨立判定，結論為 PASS、FAIL、BLOCKED 或 NEEDS_CHANGES，並綁定 Repository、PR、精確 HEAD SHA 與證據。GPT3 若曾撰寫、實作、主導或實質影響該變更，不得審查該變更；應由專案負責人指定另一位合格且獨立的 Reviewer。
+4. **GitHub 正式 APPROVED：** 必須由實際 GitHub 登入身分提交，該 Reviewer 須與 Developer／實作者獨立、具備 Repository 所需 Review 權限，並已檢查目前 PR HEAD SHA。只有正式 review state 為 APPROVED 才符合此條件；COMMENT／COMMENTED、一般留言、CodeRabbit／Codex 摘要或聊天中的 GPT3 PASS 均不能替代。若 GPT3 沒有可驗證且獨立的 GitHub Reviewer 身分，必須由專案負責人指定另一位合格 Reviewer；未指定或無權限時維持 BLOCKED。
+5. **合併授權者：** 由符合 Repository 政策、具實際 GitHub 合併權限的 Maintainer 或受控自動化執行。只有在必要獨立 Review、領域／產品驗收、目前 HEAD 的必要 CI／外部 Checks、未解阻擋 threads、mergeability 與 Branch Protection 全部符合後，才可依政策合併。執行合併時，PR HEAD SHA 必須與已確認必要 Review 及 Checks 所對應的 SHA 完全一致。若 HEAD 已變更，必須停止合併，依下述 PR HEAD 更新規則重新確認，並在新 HEAD 符合所有合併條件後才可繼續。GPT3 的技術 PASS 或 GitHub APPROVED 本身均不授予合併權。
+
+PR HEAD 一旦改變，必須重新確認受影響的測試、CI、GPT3 審查及正式 Review 是否仍對應目前 SHA；舊 SHA 的核准不得自動沿用。治理總綱本身的修改亦適用相同分離原則：作者不得審查或批准自己的修改；本文件維持 PROPOSED，直到完成未參與撰寫者的獨立審查及 Repository 正式治理接受程序。
 
 ### 5.8 Integrate — 整合與交付
 
