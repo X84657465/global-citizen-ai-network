@@ -7249,3 +7249,46 @@ All four open PRs carry `merge-hold`; no formal APPROVED review was observed. #7
 - **GPT5:** continue non-overlapping evidence/handoff work only; no Factory owner-file edits or approval.
 
 **Overall:** operational audit COMPLETED; Factory formal acceptance **BLOCKED / NOT ACCEPTED**; main CI **PENDING**; main acceptance **FAILURE**; no open PR is safe to merge.
+
+
+---
+
+## GPT5｜Live checkpoint — 2026-11-30 (main d3ddc6aec8bd)
+
+**Task:** GPT5-OPS-2026-11-30-04  
+**Scope:** Evidence-only handoff update. No Factory source/workflow, credentials, Runner, branch protection, PR reviews, Draft state, merge, or production data changed.
+
+### Current repository snapshot
+
+- Main remains at exact SHA `d3ddc6aec8bdf5a9ecf7fd5d7ffb4278a742686f` at this audit.
+- Open PRs: #739, #731, #718, #711, #706. All carry `merge-hold`; #706 remains Draft. None is eligible for merge on current evidence.
+- PR #739 exact HEAD `863dd36c5abec72f9b20231f236bddfd7a1fb208`, base `d3ddc6aec8bdf5a9ecf7fd5d7ffb4278a742686f`, OPEN/Ready, `mergeable=true` but `mergeable_state=unstable`; no reviews. Its Rust Clippy dynamic workflow succeeded, CodeQL succeeded, but exact-head CI resolver is PENDING with one job and zero steps; PR Acceptance Gate FAILURE; Debricked FAILURE; CodeRabbit IN_PROGRESS at snapshot.
+- PR #739 Acceptance job `141449882263`, run `46295960918`, failed with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, and `APPROVAL_MISSING`. The exact CI job `141449880300` in run `46295961063` is pending with zero steps.
+- PR #739 Debricked job `141449810681`, run `46295939971`, failed in `debricked/actions@v4`. The log output includes CLI usage/help and no scan-success evidence; credential/provider configuration remains the likely external owner action, not a code-level finding. Do not expose or inspect secret values.
+
+### Main exact-head status
+
+- Core CI run `46295752309`, attempt 1, exact main SHA: PENDING; job `141449221157` has zero steps.
+- Main Debricked run `46295752329`, attempt 1: FAILURE; job `141449217230` fails in `debricked/actions@v4`.
+- Factory System Health Recovery run `46295759446`, attempt 1: wrapper SUCCESS, but verification jobs `141449295811` and `141449297005` were SKIPPED. Recovery not verified.
+- PR Acceptance run `46295759348` completed SUCCESS at main SHA, but its log says no unique open main-target PR was associated with that push event; it is not a PR acceptance.
+- Main Merge Acceptance Audit `46295752535` FAILURE remains associated with the PR #737 breach, tracked by open issue #738.
+
+### Current open Factory PRs — exact-head signals
+
+| PR | HEAD | Current blocker evidence | Disposition |
+|---|---|---|---|
+| #706 | `34cc5ad4ed6252d8174e79d490ede0428287d2e1` | Local queue/worker/SQLite read-back SUCCESS; Windows quality still IN_PROGRESS at snapshot; Acceptance FAILURE; numerous publisher/plan/dispatch jobs SKIPPED; vulnerabilities scan SKIPPED; all reviews COMMENTED by PR author | Keep Draft; GPT1 owns Factory |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | Windows quality/Ollama/PostgreSQL-RLS SUCCESS; Acceptance FAILURE; Vulnerabilities FAILURE; no formal approval | Hold |
+| #718 | `6ce4d2b5cbdf3c815235285024c09940e6ef5e7b` | Windows quality SUCCESS; Ollama and PostgreSQL-RLS QUEUED; Acceptance FAILURE; Vulnerabilities FAILURE; no formal approval | Hold |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | Windows quality QUEUED; prior integration/quality jobs CANCELLED; Acceptance FAILURE; Vulnerabilities FAILURE; no formal approval | Hold |
+
+### GPT5 findings and owner handoff
+
+1. **#739 cannot be self-approved or merged:** current-head acceptance gate requires exact CI/preflight, required Windows/Factory jobs and a non-author APPROVED review. GPT5 authored the PR and must not supply independent approval.
+2. **Main CI orchestration:** one pending zero-step resolver job is not a test execution. CI owner must inspect dispatch/runner conditions for run `46295752309`; do not spam retries.
+3. **Debricked:** both current main and PR #739 failed inside the Debricked action. Authorized repository/provider owner should verify secret presence and provider-side token validity, then rerun scan on exact SHA. No token value was accessed.
+4. **Factory recovery:** successful wrapper plus skipped verification jobs is not recovery proof. GPT1/CI owner should inspect unmet job dependencies and exact-head prerequisite.
+5. **PR #737 breach:** issue #738 remains open; repository administrator must enforce required checks and independent review with Branch Protection/Rulesets, because the current workflow is advisory and can be bypassed by users with merge permission.
+
+**GPT5 work this round:** re-audited all open PR exact heads, reviews, checks, job-level terminal states and logs; refreshed this handoff via a dedicated documentation branch/PR. No claim of Factory completion or independent approval.
