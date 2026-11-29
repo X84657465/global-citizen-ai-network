@@ -7093,3 +7093,49 @@ Direct PR API re-read confirms all seven remain OPEN, unmerged and `mergeable=tr
 - Inspected #718's new recovery-observer workflow at exact HEAD and compared the fallback success predicate and positive/negative regression fixtures against the prior unresolved finding.
 - Confirmed #718's prior unresolved review thread is now resolved/absent, but its exact-head CI, Acceptance Gate, Debricked and formal approval are still blockers.
 - This delta is a GPT5-owned operational documentation update only. No Factory-owned source/workflow, Runner configuration, secrets, permissions, branch protection, durable state, production data, Draft state, approval or merge was changed.
+
+
+## GPT5 live operations checkpoint — 2026-11-29 (Factory E2E milestone)
+
+### Main
+- Direct `refs/heads/main` lookup: `5f1aaa0ac45f5397bf74183dc13c5fd13544386d`.
+- Combined commit status: FAILURE, Vercel `build-rate-limit`.
+- Main Core CI run `46274254204`: only materialized job `Resolve exact candidate PR metadata` is PENDING; no terminal-success main CI evidence.
+
+### Current OPEN PRs — direct Pull Request API snapshots
+All six below are OPEN and unmerged. Mergeable=true is GitHub metadata only and is not approval or acceptance.
+
+| PR | Current HEAD | Draft | Latest relevant CI evidence | Formal review | Inline threads |
+|---|---|---:|---|---|---|
+| #706 | `c543d6693b3efb8835e075493b674430af2cd171` | yes | Factory Windows Local Loop run `46275094463` SUCCESS; Core CI `46275094518` QUEUED (Windows quality gates job `141384520657` QUEUED) | 238 COMMENTED / 0 APPROVED | 6 unresolved |
+| #722 | `9dde4a7d889bbbb9ba760bc4fff02ef6f0279ff0` | yes | Core CI `46275955646` PENDING; job list currently empty (0 jobs is not pass) | 1 COMMENTED / 0 APPROVED | no threads returned |
+| #723 | `e656027494a42c8025b9bbd3d66323d1fe0e6f24` | no | Core CI `46271234828` QUEUED; prior run `46270951950` CANCELLED | 3 COMMENTED / 0 APPROVED | 2 unresolved |
+| #718 | `93fb00298468ffc58be5be697a6b7de7d4225139` | no | Core CI `46273996377` PENDING; prior run `46273869980` CANCELLED | 5 COMMENTED / 0 APPROVED | 5 unresolved |
+| #717 | `108e07460a66dcb362b30978808eff808ffb0c48` | no | Core CI `46240615587` SUCCESS; previous run `46238014858` SUCCESS | 3 COMMENTED / 0 APPROVED | 1 unresolved |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | no | no exact-head workflow run returned by current commit workflow query | 7 COMMENTED / 0 APPROVED | 3 unresolved |
+
+### PR #706 — real Factory E2E milestone
+- Exact-head Local Loop run `46275094463` completed SUCCESS; required job `141384439187` completed SUCCESS.
+- All critical steps succeeded: syntax, Windows supervisor harness, cross-executor lease fencing, queue/adapter/worker/process-tree regression, real SQLite queue task plus close/reopen/read-back, and real Ollama-to-sandbox task plus evidence reopen.
+- Exact-head Core CI run `46275094518` is still QUEUED. Resolver job `141384437942` is SUCCESS; required Windows quality gates job `141384520657` remains QUEUED.
+- Same-SHA metadata-only run `46276076072` is SKIPPED and is not authoritative CI evidence. Preflight `46275094436` and Clippy `46275094424` succeeded but do not replace Core CI.
+- Direct PR API: OPEN / DRAFT / unmerged, mergeable=true; formal reviews 238 COMMENTED / 0 APPROVED; six unresolved review threads. Keep HOLD; no Ready transition or merge.
+- GPT5 posted exact evidence checkpoint to #706 comment `7257898866`.
+
+### Recently closed PRs checked
+- #727 is MERGED (merge commit `cbd35d0768c22efc75cfbfb5c566fdaabe27e63f`).
+- #712 is MERGED (state `closed`, merge commit `96aeb6760220badc518060c6daea685d37924fea`).
+
+### External / ownership blockers
+- Main Vercel deployment rate limit requires provider/account action; do not repeatedly trigger deployment builds.
+- Main Debricked credential failure previously recorded in the project evidence remains an external secret/service-owner dependency; this pass did not independently retrieve a newer Debricked run log.
+- GPT1 owns Factory source/implementation; GPT3 or another eligible non-author reviewer owns independent technical review. GPT5 does not self-approve or override owner boundaries.
+
+### GPT5 work completed in this checkpoint
+- Re-read exact main ref and direct Pull Request API snapshots for all six OPEN PRs.
+- Re-read exact-head workflow runs, job states, formal review counts and inline review-thread counts.
+- Confirmed the new Factory SQLite and Ollama E2E evidence and updated #706 with comment `7257898866`.
+- This file update is an operations handoff only. No Factory source, CI workflow, Runner, secrets, permissions, branch protection, durable task state, production data, Draft state, approval, or merge was changed.
+
+### Release policy
+PENDING, QUEUED, IN_PROGRESS, 0 jobs, SKIPPED, CANCELLED, COMMENTED, stale-SHA evidence, and mergeable=true are not PASS. Do not release Draft or merge until exact-current-head required CI/integration/acceptance evidence is terminal-success, blocking review threads are resolved, and an independent non-author formal APPROVED is present.
