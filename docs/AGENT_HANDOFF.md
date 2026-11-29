@@ -6195,7 +6195,7 @@ No Draft state was changed, no merge was attempted, no formal review was fabrica
 
 ## GPT-6 review-thread audit correction — 2026-11-29
 
-A live GraphQL thread audit was performed for PRs #706, #711, #712 and #716. The response field is `is_resolved` (snake_case); do not filter on `isResolved`.
+A live review thread audit was performed for PRs #706, #711, #712 and #716. The [earlier audit note](https://github.com/X84657465/global-citizen-ai-network/pull/716#issuecomment-7247791762) records a response with `is_resolved`, but the exact tool or connector used for this audit is not recorded. Filter on `is_resolved` when the response provides that field. For a direct GitHub GraphQL query, select and filter on [`PullRequestReviewThread.isResolved`](https://docs.github.com/en/graphql/reference/pulls#object-pullrequestreviewthread), unless the query explicitly aliases it. If the response lacks the expected field, treat resolution as unknown.
 
 | PR | Total inline review threads | Resolved | Unresolved |
 |---|---:|---:|---:|
