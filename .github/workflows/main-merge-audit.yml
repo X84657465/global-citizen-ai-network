@@ -132,10 +132,21 @@ jobs:
                       attempt.event !== event || attempt.run_attempt !== attemptNumber) continue;
                   const attemptCompletedAt = Date.parse(attempt.completed_at || '');
                   const attemptStartedAt = Date.parse(attempt.run_started_at || attempt.created_at || '');
+                  const eligibilityReason = !Number.isFinite(attemptStartedAt)
+                    ? 'missing_start_timestamp'
+                    : !Number.isFinite(attemptCompletedAt)
+                      ? 'missing_completion_timestamp'
+                      : attemptCompletedAt > evidenceCutoff
+                        ? 'completed_after_merge'
+                        : attempt.status !== 'completed'
+                          ? 'attempt_not_completed'
+                          : attempt.conclusion !== 'success'
+                            ? 'attempt_not_success'
+                            : 'required_job_evidence_not_success';
                   const summary = {
                     runId: run.id, runAttempt: attemptNumber, headSha,
                     status: attempt.status || 'unknown', conclusion: attempt.conclusion || null,
-                    completedAt: attempt.completed_at || null, jobs: []
+                    completedAt: attempt.completed_at || null, eligibilityReason, jobs: []
                   };
                   const selectedJobs = requiredJobNames.map(name => {
                     const matches = jobs.filter(job => job.name === name);
@@ -164,7 +175,11 @@ jobs:
               eligible.sort((a, b) => b.completedAt - a.completedAt);
               if (eligible.length) return eligible[0].summary;
               if (latestObserved) {
-                return { ...latestObserved, status: 'not_completed_by_merge', conclusion: null,
+                const timingIndeterminate = ['missing_start_timestamp', 'missing_completion_timestamp']
+                  .includes(latestObserved.eligibilityReason);
+                return { ...latestObserved,
+                  status: timingIndeterminate ? 'indeterminate' : 'not_completed_by_merge',
+                  conclusion: null,
                   jobs: latestObserved.jobs.map(job => ({ ...job,
                     status: job.status === 'completed' && Date.parse(job.completedAt || '') > evidenceCutoff
                       ? 'completed_after_merge' : job.status
@@ -372,6 +387,7 @@ jobs:
                 headSha, status: selectedFactory ? selectedFactory.status : 'missing',
                 conclusion: selectedFactory ? selectedFactory.conclusion : null,
                 completedAt: selectedFactory ? selectedFactory.completedAt : null,
+                eligibilityReason: selectedFactory ? selectedFactory.eligibilityReason : 'no_matching_attempt',
                 workflowDefinitionTrusted: trustedFactoryWorkflowDefinition,
                 workflowDefinitionSha: candidateFactoryDefinitionSha,
                 trustedWorkflowDefinitionSha: trustedFactoryDefinitionSha,
@@ -433,6 +449,7 @@ jobs:
               '- Result: **' + (evaluation.accepted ? 'COMPLIANT' : 'ACCEPTANCE BREACH') + '**',
               '- Preflight: ' + evaluation.preflight,
               '- Factory Windows E2E: ' + (factory.applicable ? factory.status + '/' + (factory.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
+              '- Factory E2E evidence eligibility: ' + (factory.eligibilityReason || 'eligible'),
               '',
               '### Findings',
               failures || '- No acceptance-policy violation detected.',
