@@ -402,6 +402,44 @@ function makeGitHubApi({ baseSha, baseBranch = "main", onCreatePull = "success",
   };
 }
 
+test("checkpoint-loss recovery rejects PR identity substitution between remote reads", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  let substitute = false;
+  const github = makeGitHubApi({
+    baseSha: fixture.baseSha,
+    onListPulls: ({ readCount, pulls }) => {
+      if (substitute && readCount === 4 && pulls[0]) {
+        pulls[0] = { ...pulls[0], number: 778,
+          html_url: "https://github.com/test-owner/test-repo/pull/778" };
+      }
+    },
+  });
+  const first = await publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: () => {},
+  });
+  assert.equal(first.pull_request_number, 777);
+  assert.equal(fixture.queue.getPublication(fixture.taskId), null);
+  substitute = true;
+  const before = github.calls.length;
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    existingPublication: null,
+    repositoryRoot: fixture.root,
+    api: github.api,
+    persistPublication: (record) => fixture.queue.recordPublication(fixture.taskId, record),
+  }), /PR identity changed during recovery/);
+  assert.equal(github.prCreateCount, 1);
+  assert.ok(github.calls.slice(before).every((call) => call.method === "GET"));
+  const checkpoint = fixture.queue.getPublication(fixture.taskId);
+  assert.equal(checkpoint.state, "prepared");
+  assert.equal(checkpoint.pull_request_number, null);
+});
+
 test("local publisher rejects Trusted Oracle evidence-body drift between recovery reads", async (t) => {
   const fixture = createAcceptedFixture(t);
   let tamperAfterInitialPublication = false;
