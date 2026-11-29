@@ -445,6 +445,57 @@ test("local publisher rejects Trusted Oracle evidence-body drift between recover
     "evidence rejection must not add publication events");
 });
 
+for (const [label, conflictingLine] of [
+  ["Oracle digest", "- Trusted Oracle contract SHA-256: `" + "f".repeat(64) + "`"],
+  ["candidate commit", "- Candidate commit: `" + "f".repeat(40) + "`"],
+  ["task marker", "<!-- gcan-local-task:another-task -->"],
+]) {
+  test("local publisher rejects contradictory " + label + " on recovery", async (t) => {
+    const fixture = createAcceptedFixture(t);
+    const github = makeGitHubApi({ baseSha: fixture.baseSha });
+    const publish = (existingPublication = null) => publishAcceptedLocalFactoryTask({
+      taskRecord: fixture.queue.get(fixture.taskId),
+      taskEvents: fixture.queue.events(fixture.taskId),
+      existingPublication,
+      repositoryRoot: fixture.root,
+      api: github.api,
+      persistPublication: (record) => fixture.queue.recordPublication(fixture.taskId, record),
+    });
+    assert.equal((await publish()).state, "draft_pr_created");
+    const checkpoint = fixture.queue.getPublication(fixture.taskId);
+    const events = fixture.queue.events(fixture.taskId);
+    const before = github.calls.length;
+    github.pulls[0].body += "\n" + conflictingLine;
+    await assert.rejects(publish(checkpoint), /evidence/);
+    assert.equal(github.prCreateCount, 1);
+    assert.ok(github.calls.slice(before).every((call) => call.method === "GET"));
+    assert.deepEqual(fixture.queue.getPublication(fixture.taskId), checkpoint);
+    assert.deepEqual(fixture.queue.events(fixture.taskId), events);
+  });
+}
+
+test("local publisher does not persist terminal checkpoint for ambiguous creation response", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  const api = async (path, method = "GET", payload) => {
+    const response = await github.api(path, method, payload);
+    if (method === "POST" && path.endsWith("/pulls")) {
+      return { ...response, body: response.body + "\n- Candidate commit: `" + "f".repeat(40) + "`" };
+    }
+    return response;
+  };
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+    api,
+    persistPublication: (record) => fixture.queue.recordPublication(fixture.taskId, record),
+  }), /evidence/);
+  assert.equal(github.prCreateCount, 1);
+  assert.equal(fixture.queue.getPublication(fixture.taskId).state, "branch_created");
+  assert.ok(!fixture.queue.events(fixture.taskId).some((event) => event.event_type === "publication_draft_pr_created"));
+});
+
 test("published Issue-origin Draft PR preserves the V2 ai-task marker", async (t) => {
   const sourceEnvelope = {
     schema_version: 1,
