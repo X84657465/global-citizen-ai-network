@@ -126,7 +126,13 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
 
 test("CI reserves the shared Runner queue for durable state writers, not read-only quality gates", () => {
   assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-"));
-  assert.ok(workflowLevelConcurrency.includes("${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}"));
+  assert.ok(workflowLevelConcurrency.includes("format('task-run-{0}', github.run_id)"),
+    "protected durable task runs must not queue the entire workflow behind an older run for the same PR");
+  for (const prefix of ["ai-task/issue-", "codex/issue-", "factory/local-task/", "codex/factory-"]) {
+    assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, '" + prefix + "')"));
+    assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, '" + prefix + "')"));
+  }
+  assert.ok(workflowLevelConcurrency.includes("github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref"));
   assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "durable task PR runs must be protected from superseded-run cancellation");
   assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, 'codex/factory-')"),
     "Factory task PR refs in the codex/factory namespace must never be cancelled");
