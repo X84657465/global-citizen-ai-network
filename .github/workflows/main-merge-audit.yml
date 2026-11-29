@@ -4,12 +4,6 @@ on:
   pull_request:
     branches: [main]
     types: [closed]
-  workflow_dispatch:
-    inputs:
-      pr_number:
-        description: "Merged PR number to audit"
-        required: true
-        type: number
 
 concurrency:
   group: merge-audit-pr-${{ github.event.pull_request.number || github.run_id }}
@@ -46,9 +40,8 @@ jobs:
             );
             const owner = context.repo.owner;
             const repo = context.repo.repo;
-            const prNumber = context.eventName === 'workflow_dispatch'
-              ? Number(context.payload.inputs && context.payload.inputs.pr_number)
-              : context.payload.pull_request.number;
+            // Only the closed-event payload proves the source HEAD at merge time.
+            const prNumber = context.payload.pull_request.number;
             if (!prNumber) throw new Error('A valid merged PR number is required.');
 
             const prResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
@@ -57,7 +50,8 @@ jobs:
               core.notice('PR #' + prNumber + ' is not merged; merge audit is not applicable.');
               return;
             }
-            const headSha = pr.head.sha;
+            const headSha = String(context.payload.pull_request.head && context.payload.pull_request.head.sha || '').trim();
+            if (!/^[0-9a-f]{40}$/i.test(headSha)) throw new Error('Merged PR event is missing its immutable source HEAD SHA.');
             const mergedAt = Date.parse(pr.merged_at || '');
             if (!Number.isFinite(mergedAt)) {
               throw new Error('PR merged_at is missing or invalid; historical acceptance evidence cannot be established.');
