@@ -212,6 +212,43 @@ test("a coordinated lease expiry stages failure before any successor can claim w
   }, { now: () => current, leaseMs: 1_000 });
 });
 
+test("coordinator acknowledgement rolls back deletion when delivery journaling fails", () => {
+  withQueue((queue, directory) => {
+    const { id } = queue.add({ title: "Durable coordinator receipt", payload: {} });
+    queue.claim("worker", { coordinatorFencingToken: 7 });
+    const pending = queue.listPendingCoordinatorStates();
+    assert.equal(pending.length, 1);
+    const [running] = pending;
+    const eventsBefore = queue.events(id);
+    const databasePath = join(directory, "factory.sqlite");
+    const sql = new DatabaseSync(databasePath);
+    try {
+      sql.exec(`
+        CREATE TRIGGER fixture_fail_delivery BEFORE INSERT ON factory_local_events
+        WHEN NEW.event_type = 'coordinator_state_delivered'
+        BEGIN SELECT RAISE(ABORT, 'fixture delivery journal unavailable'); END;
+      `);
+      assert.throws(() => queue.acknowledgeCoordinatorState(running.event_id), /fixture delivery journal unavailable/);
+      const reopened = createLocalFactoryQueue({ databasePath });
+      try {
+        assert.deepEqual(reopened.listPendingCoordinatorStates(), pending);
+        assert.deepEqual(reopened.events(id), eventsBefore);
+        sql.exec("DROP TRIGGER fixture_fail_delivery");
+        assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), true);
+        assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), false);
+        assert.deepEqual(reopened.listPendingCoordinatorStates(), []);
+        const delivered = reopened.events(id).filter(({ event_type }) => event_type === "coordinator_state_delivered");
+        assert.equal(delivered.length, 1);
+        assert.equal(delivered[0].detail.coordinator_event_id, running.event_id);
+      } finally {
+        reopened.close();
+      }
+    } finally {
+      sql.close();
+    }
+  });
+});
+
 test("a legacy queue adds coordinated claims and rolls back a claim if its outbox write fails", () => {
   withQueue((queue, directory) => {
     const { id } = queue.add({ title: "Legacy SQLite record", payload: {} });
