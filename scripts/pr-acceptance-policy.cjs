@@ -14,6 +14,22 @@ const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ]);
 
+const FACTORY_PATH_PATTERNS = Object.freeze([
+  /^lib\\/agent-factory-(?:local-|cross-executor-|trusted-oracle|issue-intake)/,
+  /^scripts\\/factory-(?:local|coordinator)/,
+  /^\\.github\\/workflows\\/factory-local-loop-/,
+  /^tests\\/(?:agent-factory-(?:local-|cross-executor-|trusted-oracle|issue-intake)|factory-local-loop-)/
+]);
+
+function isFactoryApplicable(pull, changedFiles) {
+  const labels = Array.isArray(pull?.labels) ? pull.labels : [];
+  if (labels.some(label => label?.name === "agent-factory")) return true;
+  const files = Array.isArray(changedFiles) ? changedFiles : [];
+  return files.some(file => [file?.filename, file?.previous_filename].some(filename =>
+    typeof filename === "string" && FACTORY_PATH_PATTERNS.some(pattern => pattern.test(filename))
+  ));
+}
+
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -144,4 +160,4 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
