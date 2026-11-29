@@ -6,6 +6,11 @@ const REQUIRED_CI_JOBS = [
 ];
 
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
+function normalizeWorkflowPath(value) {
+  if (typeof value !== "string") return "";
+  return value.trim().split("@", 1)[0].replace(/\\\\/g, "/").replace(/^\\.\\//, "").replace(/^\\/+/, "");
+}
+
 const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Verify local Factory source syntax",
   "Verify cross-executor lease fencing against the live Factory control plane",
@@ -130,4 +135,4 @@ function evaluateAcceptance(input) {
     factory: factory.applicable ? "REQUIRED" : "NOT_APPLICABLE", failures, requiredCiJobs: REQUIRED_CI_JOBS,
     requiredFactoryJob: factory.applicable ? REQUIRED_FACTORY_JOB : null };
 }
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, evaluateAcceptance };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, normalizeWorkflowPath, evaluateAcceptance };
