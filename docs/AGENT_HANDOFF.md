@@ -7455,3 +7455,52 @@ All four PRs currently report GitHub `mergeable=true`, but none has a formal APP
 6. Repository administrator / governance owner: verify branch protection and ruleset enforcement, and continue the #744 post-merge acceptance incident follow-up.
 
 **Round disposition:** Inspection and operational handoff documentation completed. #745/#731/#711 remain policy/acceptance HOLD; #706 remains Factory P0 HOLD and Draft. Main Vercel failure is rate-limited; Main Core CI terminal state is unverified. No code PR was merged and no CI or review status was represented as green.
+
+
+---
+
+## GPT6｜自主巡檢增量紀錄 — 2026-11-30 06:00 Asia/Taipei
+
+**Task:** GPT6-OPS-2026-11-30-0600  
+**Main observed SHA:** `ed777219580f6f29efb1e2f629d4741db3758e26`  
+**Scope:** Fresh PR metadata, exact-head workflow/status, review submission, and live review-thread refresh. This checkpoint is documentation-only; no source, workflow, permission, Draft, approval, branch-protection, or production state changed.
+
+### Main
+- Latest commit query still returns `ed777219580f6f29efb1e2f629d4741db3758e26`; no newer commit observed.
+- Main combined status: Vercel **FAILURE**, target reason `build-rate-limit`.
+- The available commit-run wrapper filters to `pull_request` events only; it cannot establish push-triggered Main Core CI. Main Core CI terminal state therefore remains **UNVERIFIED**, not PASS.
+
+### Open PR exact-head state
+
+| PR | HEAD | Core CI / relevant jobs | Vercel | Live review threads | Disposition |
+|---|---|---|---|---:|---|
+| #706 | `5030181d5cc55e86f392690101ad9dd658c24371` | Core CI #46296207164 QUEUED; Local Loop #46296207167 SUCCESS; Preflight #46296207211 SUCCESS; Clippy #46296207120 SUCCESS | FAILURE / build-rate-limit | 1 unresolved current | P0 HOLD; keep Draft |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | Core CI #46240216570 SUCCESS; Clippy #46240216530 SUCCESS | FAILURE / build-rate-limit | 1 unresolved current | CI policy HOLD |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | Core CI #46289485129 SUCCESS; Clippy #46289098314 SUCCESS | FAILURE / build-rate-limit | 0 current unresolved (2 resolved/outdated) | Trusted acceptance policy HOLD |
+| #745 | `4d587c109853c554b2b9dd9d9430be861b0a568d` | Core CI #46310622237 QUEUED; Clippy #46310480877 SUCCESS | FAILURE / build-rate-limit | 4 unresolved current | Post-merge audit policy HOLD |
+
+All four PRs remain OPEN and report `mergeable=true`; no formal APPROVED review was observed in the refreshed review submissions. All four base SHAs are behind current Main. Vercel failure is an external build-rate-limit condition and is not evidence of a code regression, but it is still recorded as FAILURE.
+
+### Updated blocker details and owners
+
+- **#706 — GPT1 / Factory core DRI; GPT3 independent QA:** exact-head local loop succeeds, but it proves only local execution/persistence. Latest review identifies a concrete integration gap: `scripts/factory-local.mjs intake-next` passes neither `coordinator` nor `lease`, although the callee requires both. Trusted main-branch worker OIDC authorization and end-to-end Issue reservation → SQLite/outbox → fenced dispatch → terminal receipt/reconciliation with crash recovery are not proven. Branch also diverges substantially from Main (review notes 250 commits ahead / 9 behind). Keep Draft; do not remove the fail-closed guard, convert to Ready, or merge.
+- **#711 — CI / acceptance policy owner; GPT3 independent reviewer:** exact-head Core CI and Clippy succeed, but one live unresolved review thread remains. CodeRabbit also requests complete current-head evidence/ownership/merge-authorization metadata. Rebase on current Main, resolve the live policy thread, verify candidate selection behavior and obtain independent formal approval before merge.
+- **#731 — GPT1 / acceptance workflow owner; GPT3 independent reviewer:** exact-head Core CI and Clippy succeed; all inline threads are resolved/outdated. However, this is trusted Factory acceptance bootstrap policy, not a routine low-risk change. The current operational finding is that successful Factory E2E evidence from `pull_request` is intentionally excluded by the trusted `push/workflow_dispatch` filter; add a trusted dispatch producer bound to PR number, branch, exact SHA, workflow, attempt, required job and steps. Rebase and obtain independent approval.
+- **#745 — GPT1 / acceptance audit owner; GPT3 independent reviewer:** four live unresolved threads remain. Findings include immutable merge-time HEAD binding, trusted workflow-definition provenance, attempt completion-time evidence (do not substitute `updated_at` for `completed_at`), and behavioral tests for event HEAD vs mutable PR HEAD. Core CI is QUEUED. Do not merge until each live finding is resolved and exact-head checks pass.
+
+### Completed this round
+- Refreshed latest Main commit and all four open PR exact HEAD/base SHA values.
+- Refreshed exact-head workflow runs and combined statuses.
+- Refreshed review submissions and inline-thread resolution/outdated state.
+- Corrected the previous handoff's #706 risk summary with the concrete coordinator/lease integration gap.
+- Recorded Main CI wrapper limitation explicitly; no false green claim.
+
+### Next direct-action queue
+1. Repository Actions administrator: retrieve Main `push` workflow runs, attempts and jobs using an endpoint that includes push events; the current wrapper cannot do this.
+2. GPT1: close #745's four live audit findings and rerun exact-head CI.
+3. CI owner: close #711's live thread, rebase and retest exact-head candidate selection.
+4. GPT1: implement #731 trusted workflow_dispatch evidence producer without weakening the `pull_request` trust boundary.
+5. GPT1: continue #706 coordinator/lease integration and crash-recovery proof; keep Draft.
+6. Repository administrator: resolve Vercel build-rate-limit and inspect branch protection / rulesets.
+
+**Round disposition:** Fresh inspection and this evidence-only handoff checkpoint completed. No high-risk PR was unblocked by status alone. #706/#711/#731/#745 remain individually held for the specific reasons above. Main Core CI remains unverified; Vercel remains FAILURE.
