@@ -6114,3 +6114,44 @@ This checkpoint supersedes the earlier 08:37 snapshot above. Evidence was re-fet
 - No Draft was removed, no review was fabricated, no PR merged, and no deployment performed.
 
 **Overall: BLOCKED / NOT RELEASE-READY.** Keep all merge holds; finish queued exact-HEAD CI, obtain independent formal approvals, and resolve the external Vercel quota constraint without weakening controls.
+
+
+## 2026-11-29 live handoff refresh — 00:41 UTC
+Follow-up live inspection at approximately 2026-11-29 00:41 UTC (08:41 Asia/Taipei). This section supersedes earlier transient run states only where it records a newer exact-head observation.
+
+### Main and PRs
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578` (`protected=true`).
+- #706 OPEN / DRAFT / `merge-hold`, exact HEAD `23bbbcc5bb0c68aee9306c0444d7e013711c9cf9`, author and head repository are the repository owner / same repository.
+- #711 OPEN / DRAFT / `merge-hold`, exact HEAD `32f90e50c0244f53fe169c9916e70993e846d2b4`.
+- #712 OPEN / READY (not Draft) / `merge-hold`, exact HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`.
+- #716 OPEN / DRAFT / `merge-hold`, exact HEAD `16a645cf142de788cff0281ff91d0c7d95c7309c`.
+- Formal review submissions remain COMMENTED only: #706 169, #711 4, #712 3, #716 1; zero APPROVED across all four.
+
+### Exact-head run/job observations
+| PR | Workflow run | Current status | Jobs |
+|---|---:|---|---|
+| #706 | Core CI [46207396867](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396867) | PENDING | 0 jobs returned; no conclusion |
+| #706 | Windows Local Loop [46207396859](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859) | QUEUED | job [141173169721](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859/job/141173169721) QUEUED |
+| #706 | Preflight [46207396875](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396875) | SUCCESS | completed |
+| #706 | Clippy [46207396865](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396865) | SUCCESS | completed |
+| #711 | Core CI [46207320814](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814) | PENDING | resolver job [141172891096](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814/job/141172891096) PENDING |
+| #711 | Clippy [46207320762](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320762) | SUCCESS | completed |
+| #712 | Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) | QUEUED | resolver job [141172207329](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746/job/141172207329) QUEUED |
+| #712 | Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) | SUCCESS | historical exact-head result; newer Core CI remains queued |
+| #716 | Core CI [46207264486](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264486) | PENDING | resolver job [141172715000](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264486/job/141172715000) PENDING |
+| #716 | Clippy [46207264631](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207264631) | SUCCESS | completed |
+
+### Additional diagnosis
+- #706 Core CI run 46207396867 is still PENDING with zero materialized jobs. The PR author/head repository satisfy the visible same-repository owner condition in the current CI workflow. The run has no job log to diagnose; classify as GitHub Actions scheduling/control-plane delay or UNKNOWN, not a proven workflow conditional skip. Do not repeatedly dispatch or claim CI passed.
+- #706 Local Loop run 46207396859 has a real Windows job queued, not running yet. The previous run [46207199370](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207199370) ended CANCELLED and is not success evidence.
+- Recovery run [46207402959](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207402959) completed SUCCESS as a workflow, but the observed source CI was the previous SHA `0b263a55...` with conclusion `cancelled`; its resolver outcome was false and controller was `not_started_in_observer`. This is observer/diagnostic completion, not a recovery action.
+- Acceptance gate [46207425369](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207425369) completed FAILURE/HOLD. This does not establish a source-test failure; exact-head Core CI is still pending/queued and formal approvals are absent.
+- Daily status automation already exists in the repository as a workflow in PR #706's change set, but a schedule in an unmerged PR is not active on default branch main. Separately, ChatGPT has existing enabled daily inspection automations; avoid creating duplicate schedules. This does not constitute continuous monitoring between scheduled runs.
+
+### Current ownership / unblock
+1. GPT1 (Factory DRI): obtain terminal exact-head Core CI and run the queued Windows Local Loop; publish SQLite persistence/read-back, worker restart/replay, and real Ollama-to-sandbox evidence.
+2. GitHub Actions / repository runner owner: investigate why exact-head Core CI remains PENDING with zero jobs and why the self-hosted Windows job remains QUEUED; supply scheduler/runner evidence rather than blind reruns.
+3. GPT3 independent reviewer: provide formal review only after final exact-head evidence; COMMENTED reviews are not approvals.
+4. Repository secret administrator: restore/verify Debricked token before any authenticated scan; current external credential status remains unresolved.
+
+No Draft state was changed, no merge was attempted, no formal review was fabricated, and no branch protection or production setting was modified.
