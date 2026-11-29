@@ -20,10 +20,8 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
-const desktopSupervisorStep = "Exercise desktop one-click Windows supervisor harness";
 const factoryStepNames = [
   "Verify local Factory source syntax",
-  desktopSupervisorStep,
   "Verify cross-executor lease fencing against the live Factory control plane",
   "Run local Factory queue, adapter, worker and process-tree tests",
   "Execute one real SQLite-backed local queue task and reopen evidence",
@@ -109,7 +107,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
   // Add the desktop supervisor to the producer check when its harness lands.
   // The acceptance policy still requires successful evidence for all six steps.
-  for (const name of factoryStepNames.filter(name => name !== desktopSupervisorStep)) {
+  for (const name of factoryStepNames) {
     assert.ok(localWorkflow.includes("- name: " + name), name);
   }
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
