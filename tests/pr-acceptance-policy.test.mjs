@@ -88,6 +88,38 @@ test("post-merge audit binds Factory E2E to a pre-merge exact-head attempt and r
   assert.match(source, /Factory E2E job evidence/);
 });
 
+test("Factory applicability classifiers cover core production paths and rename sources", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const requiredPaths = [
+    "lib/agent-factory-issue-intake-reservation.mjs",
+    "lib/agent-factory-policy.mjs",
+    "lib/agent-factory-controller.mjs",
+    "lib/agent-factory-state-machine.mjs",
+    "lib/agent-factory-state-store.mjs",
+    "lib/agent-task-queue.mjs",
+    "lib/agent-publisher-branch.mjs",
+    "scripts/agent-factory-controller.mjs",
+    "scripts/agent-factory-v2-controller.mjs",
+    "scripts/generate-agent-plan.mjs",
+    ".github/workflows/agent-task-preflight.yml",
+    "tests/agent-publisher-branch.test.mjs",
+    "tests/agent-task-queue.test.mjs",
+    "tests/agent-factory-policy.test.mjs"
+  ];
+  for (const workflow of ["pr-acceptance.yml", "main-merge-audit.yml"]) {
+    const source = await readFile(new URL("../.github/workflows/" + workflow, import.meta.url), "utf8");
+    const start = source.indexOf("const factoryPathMatches =");
+    const end = source.indexOf("const factoryApplicable =", start);
+    assert.ok(start >= 0 && end > start, workflow + " must define a Factory classifier");
+    const classifier = source.slice(start, end);
+    for (const path of requiredPaths) assert.ok(classifier.includes(path), workflow + " misses " + path);
+    assert.match(source.slice(end, end + 250), /previous_filename/);
+    for (const unrelated of ["docs/README.md", "lib/user-profile.mjs", "src/random-feature.ts"]) {
+      assert.ok(!classifier.includes(unrelated), workflow + " must not classify unrelated path " + unrelated);
+    }
+  }
+});
+
 test("rejects a required job with SKIPPED", () => {
   const input=valid(); input.ci.jobs[1].conclusion="skipped";
   assert.ok(evaluateAcceptance(input).failures.some(x=>x.code==="REQUIRED_JOB_SKIPPED"));
