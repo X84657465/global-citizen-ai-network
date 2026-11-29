@@ -191,3 +191,67 @@ test("publication target branch validation rejects dotted path components like P
   });
   assert.equal(valid.base_branch, "release/v2");
 });
+test("reserved Issue survives a crash before SQLite write and reopens with one immutable queue event", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createLocalFactoryQueue } = await import("../lib/agent-factory-local-queue.mjs");
+  const directory = mkdtempSync(join(tmpdir(), "factory-intake-replay-"));
+  const databasePath = join(directory, "factory.sqlite");
+  const f = fixture();
+  let queue = createLocalFactoryQueue({ databasePath });
+  try {
+    await assert.rejects(stageReservedIssueTask({ ...f, queue: {
+      addFromSource() { throw new Error("simulated crash before SQLite write"); },
+    } }), /simulated crash/);
+    assert.equal(queue.get(f.payload.task_id), null);
+    queue.close();
+    queue = createLocalFactoryQueue({ databasePath });
+    const recovered = await stageReservedIssueTask({ ...f, queue });
+    assert.equal(recovered.created, true);
+    assert.deepEqual(recovered.task.payload, f.payload);
+    assert.equal(f.calls.filter(x => x === "reserve").length, 1);
+    assert.equal(queue.events(f.payload.task_id).filter(x => x.event_type === "task_queued_from_github_issue").length, 1);
+    assert.equal(queue.claim("unfenced-worker"), null);
+  } finally {
+    queue.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("lost SQLite acknowledgement replays the original reservation after reopening without duplicate dispatch", async () => {
+  const { mkdtempSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createLocalFactoryQueue } = await import("../lib/agent-factory-local-queue.mjs");
+  const directory = mkdtempSync(join(tmpdir(), "factory-intake-ack-"));
+  const databasePath = join(directory, "factory.sqlite");
+  const f = fixture();
+  let queue = createLocalFactoryQueue({ databasePath });
+  try {
+    await assert.rejects(stageReservedIssueTask({ ...f, queue: {
+      addFromSource(value) {
+        queue.addFromSource(value);
+        throw new Error("simulated lost SQLite acknowledgement");
+      },
+    } }), /lost SQLite acknowledgement/);
+    queue.close();
+    queue = createLocalFactoryQueue({ databasePath });
+    const payload = { ...f.payload, source_envelope: { ...f.payload.source_envelope, source_state_version: 8 } };
+    const recovered = await stageReservedIssueTask({ ...f, queue, payload });
+    assert.equal(recovered.created, false);
+    assert.deepEqual(recovered.task.payload, f.payload);
+    assert.equal(f.calls.filter(x => x === "reserve").length, 1);
+    assert.equal(queue.events(f.payload.task_id).filter(x => x.event_type === "task_queued_from_github_issue").length, 1);
+    assert.equal(queue.claim("unfenced-worker"), null);
+    const claimed = queue.claim("fenced-worker", { coordinatorFencingToken: 8 });
+    assert.equal(claimed.id, f.payload.task_id);
+    assert.equal(queue.claim("second-worker", { coordinatorFencingToken: 8 }), null);
+    const pending = queue.listPendingCoordinatorStates();
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].state.started_fencing_token, 8);
+  } finally {
+    queue.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
