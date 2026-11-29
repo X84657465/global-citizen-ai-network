@@ -274,9 +274,23 @@ jobs:
               if (factoryWorkflow.path !== '.github/workflows/factory-local-loop-windows-validation.yml') {
                 throw new Error('Factory Windows E2E workflow path did not match the required trusted workflow.');
               }
-              const factoryRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
-                owner, repo, workflow_id: factoryWorkflow.id, head_sha: headSha, per_page: 100
-              });
+              // Workflow ID/path alone cannot prove that candidate-controlled workflow
+              // contents produced the E2E result. Require the candidate blob to equal
+              // the immutable base-branch definition before considering any run.
+              const [candidateFactoryDefinition, trustedFactoryDefinition] = await Promise.all([
+                github.rest.repos.getContent({ owner, repo, path: factoryWorkflow.path, ref: headSha }),
+                github.rest.repos.getContent({ owner, repo, path: factoryWorkflow.path, ref: pr.base.sha })
+              ]);
+              const candidateFactoryDefinitionSha = candidateFactoryDefinition.data && candidateFactoryDefinition.data.sha;
+              const trustedFactoryDefinitionSha = trustedFactoryDefinition.data && trustedFactoryDefinition.data.sha;
+              const trustedFactoryWorkflowDefinition = Boolean(
+                trustedFactoryDefinitionSha && candidateFactoryDefinitionSha === trustedFactoryDefinitionSha
+              );
+              const factoryRuns = trustedFactoryWorkflowDefinition
+                ? await github.paginate(github.rest.actions.listWorkflowRuns, {
+                    owner, repo, workflow_id: factoryWorkflow.id, head_sha: headSha, per_page: 100
+                  })
+                : [];
               // This privileged Windows workflow uses push/workflow_dispatch rather than pull_request.
               const matchingFactoryRuns = factoryRuns.filter(run =>
                 ['push', 'workflow_dispatch'].includes(run.event) &&
@@ -297,8 +311,16 @@ jobs:
                 workflowPath: factoryWorkflow.path, event: selectedFactoryRun ? selectedFactoryRun.event : null,
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
-                headSha, status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
-                conclusion: selectedFactoryRun ? selectedFactoryRun.conclusion : null,
+                headSha,
+                status: trustedFactoryWorkflowDefinition
+                  ? (selectedFactoryRun ? selectedFactoryRun.status : 'missing')
+                  : 'completed',
+                conclusion: trustedFactoryWorkflowDefinition
+                  ? (selectedFactoryRun ? selectedFactoryRun.conclusion : null)
+                  : 'failure',
+                workflowDefinitionTrusted: trustedFactoryWorkflowDefinition,
+                workflowDefinitionSha: candidateFactoryDefinitionSha || null,
+                trustedWorkflowDefinitionSha: trustedFactoryDefinitionSha || null,
                 jobs: []
               };
               if (selectedFactoryRun) {
