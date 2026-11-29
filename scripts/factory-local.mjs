@@ -520,18 +520,38 @@ try {
     const skippedIssueNumbers = (process.env.AGENT_FACTORY_SKIPPED_ISSUES ?? "")
       .split(",").map((value) => Number(value))
       .filter((value) => Number.isSafeInteger(value) && value > 0);
-    const result = await intakeNextGitHubIssue({
-      api,
-      queue,
-      repository,
-      repositoryRoot: process.cwd(),
-      oracleTestFiles,
-      baseSha,
-      baseBranch,
-      stateIssueNumber: process.env.AGENT_FACTORY_STATE_ISSUE_NUMBER,
-      skippedIssueNumbers,
-    });
-    print(result);
+    if (!coordinator) {
+      throw new Error("intake-next requires the authenticated GitHub Actions OIDC cross-executor coordinator; local-only intake is disabled.");
+    }
+    const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
+    if (!lease?.acquired) {
+      throw new Error("intake-next could not acquire the durable Factory worker lease; no Issue was reserved.");
+    }
+    try {
+      if (await coordinator.assertLease(lease) !== true) {
+        throw new Error("intake-next worker lease is not current; no Issue was reserved.");
+      }
+      await flushFactoryCoordinatorOutbox({ queue, coordinator, lease });
+      const result = await intakeNextGitHubIssue({
+        api,
+        queue,
+        coordinator,
+        lease,
+        repository,
+        repositoryRoot: process.cwd(),
+        oracleTestFiles,
+        baseSha,
+        baseBranch,
+        stateIssueNumber: process.env.AGENT_FACTORY_STATE_ISSUE_NUMBER,
+        skippedIssueNumbers,
+      });
+      if (await coordinator.assertLease(lease) !== true) {
+        throw new Error("intake-next worker lease was lost after durable reservation; retry will replay the same Issue intent.");
+      }
+      print(result);
+    } finally {
+      try { await coordinator.releaseLease(lease); } catch { /* lease expiry safely reclaims an unreleased reservation */ }
+    }
   } else if (command === "publish") {
     const taskId = args[1];
     const dryRun = args.length === 3 && args[2] === "--dry-run";
