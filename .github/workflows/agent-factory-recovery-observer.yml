@@ -347,7 +347,7 @@ jobs:
             { name: "missing metadata", recovery: { ...recoveredFixture, requiredMetadataAvailable: false }, failedJob: true, expected: "FAILED_STEP_IDENTIFIED" },
             { name: "unverified source", recovery: { ...recoveredFixture, runIdentityVerified: false }, failedJob: true, expected: "UNKNOWN" },
             { name: "mismatched conclusions", recovery: { ...recoveredFixture, sourceConclusion: "success" }, failedJob: true, expected: "FAILED_STEP_IDENTIFIED" },
-            { name: "cancelled workflow", recovery: { ...recoveredFixture, runConclusion: "cancelled", sourceConclusion: "cancelled" }, failedJob: true, expected: "FAILED_STEP_IDENTIFIED" }
+            { name: "cancelled workflow", recovery: { ...recoveredFixture, runConclusion: "cancelled", sourceConclusion: "cancelled" }, failedJob: false, expected: "UNKNOWN" }
           ];
           for (const { name, recovery, failedJob, expected } of regressionCases) {
             assert.equal(classifyFailure({
