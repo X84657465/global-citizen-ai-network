@@ -183,6 +183,8 @@ jobs:
               'lib/agent-path-safety.mjs',
               'lib/agent-scratch-evidence.mjs',
               'lib/agent-publisher-branch.mjs',
+              'lib/agent-factory-local-publisher.mjs',
+              'tests/agent-factory-local-publisher.test.mjs',
               'lib/agent-task-pr-metadata.mjs',
               'scripts/resolve-agent-task-pr.mjs',
               'lib/agent-factory-policy.mjs',
