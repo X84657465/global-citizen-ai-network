@@ -32,6 +32,48 @@ test("selects the smallest installed model and validates a real structured gener
   assert.equal(request.options.num_predict, 32);
 });
 
+test("uses an explicitly requested installed model instead of selecting by size", async () => {
+  const calls = [];
+  const selected = [];
+  const fetchImpl = async (url, options = {}) => {
+    calls.push({ url, options });
+    if (url.endsWith("/api/tags")) {
+      return response({
+        models: [
+          { name: "small", size: 100 },
+          { name: "qwen3:8b", size: 900 },
+        ],
+      });
+    }
+    return response({ done: true, response: '{"status":"ok"}' });
+  };
+
+  const result = await runOllamaSmokeTest({
+    modelName: "qwen3:8b",
+    onModelSelected: (model) => selected.push(model),
+    fetchImpl,
+  });
+
+  assert.equal(result.model, "qwen3:8b");
+  assert.deepEqual(selected, ["qwen3:8b"]);
+  assert.equal(JSON.parse(calls[1].options.body).model, "qwen3:8b");
+});
+
+test("fails closed when the explicitly requested model is not installed", async () => {
+  let calls = 0;
+  await assert.rejects(
+    runOllamaSmokeTest({
+      modelName: "qwen3:8b",
+      fetchImpl: async () => {
+        calls += 1;
+        return response({ models: [{ name: "other-model", size: 100 }] });
+      },
+    }),
+    /Requested Ollama model is not installed: qwen3:8b/,
+  );
+  assert.equal(calls, 1, "generation must not run when the requested model is unavailable");
+});
+
 test("normalizes a trailing slash from the Ollama base URL", async () => {
   const urls = [];
   await runOllamaSmokeTest({
