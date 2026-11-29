@@ -32,7 +32,7 @@ function validFactory(overrides = {}) {
   return {
     applicable: true, workflowId: 765,
     workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
-    event: "pull_request", runId, runAttempt, headSha: sha,
+    event: "workflow_dispatch", runId, runAttempt, headSha: sha,
     status: "completed", conclusion: "success",
     jobs: [{ name: "Windows local queue, worker and SQLite read-back",
       runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
@@ -42,6 +42,13 @@ function validFactory(overrides = {}) {
 }
 test("accepts Factory Windows E2E only from the exact successful workflow run and attempt", () => {
   assert.equal(evaluateAcceptance(valid({ factory: validFactory() })).accepted, true);
+});
+test("accepts Factory evidence from supported producer events and rejects pull_request runs", () => {
+  for (const event of ["push", "workflow_dispatch"]) {
+    assert.equal(evaluateAcceptance(valid({ factory: validFactory({ event }) })).accepted, true, event);
+  }
+  const unsupported = evaluateAcceptance(valid({ factory: validFactory({ event: "pull_request" }) }));
+  assert.ok(unsupported.failures.some(x => x.code === "FACTORY_RUN_IDENTITY_INVALID"));
 });
 test("rejects queued, failed and skipped Factory Windows E2E evidence", () => {
   const cases = [
@@ -102,6 +109,8 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /Factory Local Loop Windows Validation/);
   assert.match(source, /factory-local-loop-windows-validation\.yml/);
+  assert.match(source, /const factoryApplicable = changedFiles\.some/);
+  assert.match(source, /\['push', 'workflow_dispatch'\]\.includes\(run\.event\)/);
   assert.match(source, /factory\.jobs = factoryJobsResponse\.data\.jobs\.map/);
   assert.match(source, /headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,\s*steps: Array\.isArray\(job\.steps\)/);
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
