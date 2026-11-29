@@ -71,18 +71,18 @@ jobs:
               core.notice('PR #' + prNumber + ' is not merged; merge audit is not applicable.');
               return;
             }
-            // The PR object's head.sha is mutable after merge. Prove that the immutable
-            // event/dispatch SHA is associated with this merged PR before using it.
-            const associatedPullsResponse = await github.request(
-              'GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls',
-              { owner, repo, commit_sha: headSha,
-                headers: { accept: 'application/vnd.github+json' } }
-            );
-            const isAssociatedMergedPr = associatedPullsResponse.data.some(item =>
-              item.number === prNumber && Boolean(item.merged_at)
-            );
-            if (!isAssociatedMergedPr) {
-              throw new Error('Expected source HEAD SHA is not associated with the specified merged PR.');
+            // The PR object's head.sha is mutable after merge. Verify the immutable
+            // event/dispatch SHA against the final commit in the merged PR's commit list.
+            // Commit-to-PR association alone is insufficient: an earlier commit in the
+            // same PR is also associated with that PR and must not be accepted as its HEAD.
+            const mergedPrCommits = await github.paginate(github.rest.pulls.listCommits, {
+              owner, repo, pull_number: prNumber, per_page: 100
+            });
+            const mergedPrHeadSha = mergedPrCommits.length
+              ? mergedPrCommits[mergedPrCommits.length - 1].sha
+              : null;
+            if (mergedPrHeadSha !== headSha) {
+              throw new Error('Expected source HEAD SHA does not match the final commit of the specified merged PR.');
             }
             const mergedAt = Date.parse(pr.merged_at || '');
             if (!Number.isFinite(mergedAt)) {
