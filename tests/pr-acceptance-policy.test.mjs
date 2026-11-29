@@ -82,9 +82,6 @@ test("PR acceptance requires exact-head Factory E2E before evaluating the accept
   assert.match(source, /ref: pr\.base\.sha/);
   assert.match(source, /trustedFactoryWorkflowDefinition/);
   assert.match(source, /headSha: job\.head_sha/);
-  assert.match(source, /candidateFactoryDefinitionSha === trustedFactoryDefinitionSha/);
-  assert.match(source, /ref: trustedFactoryBaseSha/);
-  assert.match(source, /trustedFactoryWorkflowDefinition \? \['push', 'workflow_dispatch'\]/);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
   assert.match(source, /Factory Windows E2E:/);
 });
@@ -103,6 +100,9 @@ test("post-merge audit binds Factory E2E to a pre-merge exact-head attempt and r
   assert.match(source, /requiredJobNames: \['Windows local queue, worker and SQLite read-back'\]/);
   assert.match(source, /attemptCompletedAt <= evidenceCutoff/);
   assert.match(source, /completedAt <= evidenceCutoff/);
+  assert.match(source, /candidateFactoryDefinitionSha === trustedFactoryDefinitionSha/);
+  assert.match(source, /ref: trustedFactoryBaseSha/);
+  assert.match(source, /trustedFactoryWorkflowDefinition \? \['push', 'workflow_dispatch'\]/);
   assert.match(source, /headSha: job\.head_sha/);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
   assert.match(source, /Factory E2E job evidence/);
