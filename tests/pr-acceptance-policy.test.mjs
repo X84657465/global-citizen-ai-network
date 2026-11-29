@@ -89,6 +89,7 @@ test("post-merge audit binds Factory E2E to a pre-merge exact-head attempt and r
   assert.match(source, /const factoryApplicable = files\.some/);
   assert.match(source, /\['push', 'workflow_dispatch'\]/);
   assert.match(source, /factory-local-loop-windows-validation\.yml/);
+  assert.match(source, /normalizeWorkflowPath\\(run\\.path\\)/);
   assert.match(source, /requiredJobNames: \['Windows local queue, worker and SQLite read-back'\]/);
   assert.match(source, /attemptCompletedAt <= evidenceCutoff/);
   assert.match(source, /completedAt <= evidenceCutoff/);
