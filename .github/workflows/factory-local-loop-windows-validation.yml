@@ -90,6 +90,13 @@ jobs:
         id: desktop_one_click
         run: |
           $ErrorActionPreference = "Stop"
+          $scriptPaths = @("scripts/windows/Test-FactoryWorker.ps1", "scripts/windows/Start-FactoryWorker.ps1")
+          foreach ($scriptPath in $scriptPaths) {
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $scriptPath).Path, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) { throw ("PowerShell syntax error in " + $scriptPath + ": " + ($parseErrors | Out-String)) }
+          }
           powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/windows/Test-FactoryWorker.ps1 -NoInstall -SkipUnitTests -SkipAI -CI
           if ($LASTEXITCODE -ne 0) { throw "Desktop one-click Windows supervisor harness failed." }
 

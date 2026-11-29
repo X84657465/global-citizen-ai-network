@@ -49,11 +49,16 @@ function Add-Check {
 
 function Invoke-FactoryJson {
   param([string[]]$Arguments, [switch]$AllowFailure)
-  $output = & $script:NodeExe $script:CliPath @Arguments 2>&1
+  $stderrPath = Join-Path $tempRoot ("cli-stderr-" + [guid]::NewGuid().ToString("N") + ".log")
+  $output = & $script:NodeExe $script:CliPath @Arguments 2> $stderrPath
   $exitCode = $LASTEXITCODE
   $raw = ($output | Out-String).Trim()
+  $stderr = ""
+  if (Test-Path -LiteralPath $stderrPath) {
+    $stderr = (Get-Content -LiteralPath $stderrPath -Raw -ErrorAction SilentlyContinue | Out-String).Trim()
+  }
   if ($exitCode -ne 0 -and -not $AllowFailure) {
-    throw ("Factory CLI failed (" + $exitCode + "): " + $raw)
+    throw ("Factory CLI failed (" + $exitCode + "): " + $raw + " " + $stderr)
   }
   try {
     $value = ConvertFrom-Json -InputObject $raw -ErrorAction Stop
@@ -80,8 +85,8 @@ function Wait-FactoryEvent {
   param([string]$Path, [scriptblock]$Predicate, [int]$TimeoutSeconds = 30)
   $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
   do {
-    foreach ($event in (Read-FactoryEvents -Path $Path)) {
-      if (& $Predicate $event) { return $event }
+    foreach ($entry in (Read-FactoryEvents -Path $Path)) {
+      if (& $Predicate $entry) { return $entry }
     }
     Start-Sleep -Milliseconds 250
   } while ((Get-Date) -lt $deadline)
@@ -245,25 +250,25 @@ try {
       $supervisorProcess = Start-Process -FilePath $script:NodeExe -ArgumentList ('"' + $script:SupervisorPath + '"') -WorkingDirectory $script:RepoRoot -PassThru -WindowStyle Hidden -RedirectStandardOutput $outLog -RedirectStandardError $errLog
 
       $firstWorker = Wait-FactoryEvent -Path $outLog -TimeoutSeconds 30 -Predicate {
-        param($event) $event.event -eq "supervisor_worker_started"
+        param($entry) $entry.event -eq "supervisor_worker_started"
       }
       [void](Wait-FactoryEvent -Path $outLog -TimeoutSeconds 180 -Predicate {
-        param($event) $event.event -eq "task_finished" -and $event.task_id -eq $firstTask.id -and $event.status -eq "succeeded"
+        param($entry) $entry.event -eq "task_finished" -and $entry.task_id -eq $firstTask.id -and $entry.status -eq "succeeded"
       })
 
       Stop-Process -Id ([int]$firstWorker.worker_pid) -Force -ErrorAction Stop
       [void](Wait-FactoryEvent -Path $outLog -TimeoutSeconds 30 -Predicate {
-        param($event) $event.event -eq "supervisor_worker_exited" -and $event.worker_pid -eq $firstWorker.worker_pid
+        param($entry) $entry.event -eq "supervisor_worker_exited" -and $entry.worker_pid -eq $firstWorker.worker_pid
       })
       [void](Wait-FactoryEvent -Path $outLog -TimeoutSeconds 30 -Predicate {
-        param($event) $event.event -eq "supervisor_restart_scheduled"
+        param($entry) $entry.event -eq "supervisor_restart_scheduled"
       })
       $secondWorker = Wait-FactoryEvent -Path $outLog -TimeoutSeconds 45 -Predicate {
-        param($event) $event.event -eq "supervisor_worker_started" -and $event.worker_pid -ne $firstWorker.worker_pid
+        param($entry) $entry.event -eq "supervisor_worker_started" -and $entry.worker_pid -ne $firstWorker.worker_pid
       }
       $secondTask = (Invoke-FactoryJson @("task", "add", "--title", "After Worker automatic restart")).Value.task
       [void](Wait-FactoryEvent -Path $outLog -TimeoutSeconds 180 -Predicate {
-        param($event) $event.event -eq "task_finished" -and $event.task_id -eq $secondTask.id -and $event.status -eq "succeeded"
+        param($entry) $entry.event -eq "task_finished" -and $entry.task_id -eq $secondTask.id -and $entry.status -eq "succeeded"
       })
 
       Stop-ProcessTree -ProcessId $supervisorProcess.Id
