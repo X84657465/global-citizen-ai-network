@@ -128,7 +128,7 @@ jobs:
                       ': ' + (error && error.message ? error.message : String(error)));
                     continue;
                   }
-                  if (attempt.head_sha !== headSha || attempt.path !== workflowPath ||
+                  if (attempt.head_sha !== headSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
                       attempt.event !== event || attempt.run_attempt !== attemptNumber) continue;
                   const attemptCompletedAt = Date.parse(attempt.completed_at || '');
                   const attemptStartedAt = Date.parse(attempt.run_started_at || attempt.created_at || '');
