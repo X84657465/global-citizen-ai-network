@@ -1167,3 +1167,34 @@ test("publication checkpoint rejects unknown and non-string states", () => {
       /Unsupported local publication checkpoint state/);
   }
 });
+
+test("initial publication rejects incorrect remote object identity before branch creation", async (t) => {
+  for (const scenario of ["base", "blob", "tree", "truncated", "tree-sha"]) {
+    await t.test(scenario, async (t) => {
+      const fixture = createAcceptedFixture(t);
+      const github = makeGitHubApi({ baseSha: fixture.baseSha });
+      const api = async (path, method = "GET", payload) => {
+        const response = await github.api(path, method, payload);
+        if (scenario === "base" && path.endsWith("/git/commits/" + fixture.baseSha)) return { ...response, sha: "f".repeat(40) };
+        if (scenario === "blob" && path.endsWith("/git/blobs") && method === "POST") return { ...response, sha: "f".repeat(40) };
+        if (path.includes("/git/trees/") && path.endsWith("?recursive=1")) {
+          if (scenario === "tree") return { ...response, tree: response.tree.slice(1) };
+          if (scenario === "truncated") return { ...response, truncated: true };
+          if (scenario === "tree-sha") return { ...response, sha: "f".repeat(40) };
+        }
+        return response;
+      };
+      await assert.rejects(publishAcceptedLocalFactoryTask({
+        taskRecord: fixture.queue.get(fixture.taskId),
+        taskEvents: fixture.queue.events(fixture.taskId),
+        repositoryRoot: fixture.root,
+        api,
+        persistPublication: (record) => fixture.queue.recordPublication(fixture.taskId, record),
+      }), /exact base commit tree|exact accepted blob SHA|candidate tree/);
+      assert.equal(github.prCreateCount, 0);
+      assert.ok(!github.calls.some((call) => call.method === "POST" &&
+        (call.path.endsWith("/git/commits") || call.path.endsWith("/git/refs"))));
+      assert.equal(fixture.queue.getPublication(fixture.taskId).state, "prepared");
+    });
+  }
+});
