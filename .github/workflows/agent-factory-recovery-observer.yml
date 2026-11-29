@@ -323,6 +323,7 @@ jobs:
           const failedStepFixture = { ...classificationFixture, failedSteps: [{ conclusion: "failure" }] };
           const failedJobFixture = { ...classificationFixture, failedRequiredJobs: [{ conclusion: "timed_out" }] };
           assert.equal(classifyFailure(classificationFixture), "UNKNOWN");
+          assert.equal(classifyFailure({ ...classificationFixture, runIdentityVerified: false }), "UNKNOWN");
           assert.equal(classifyFailure(failedStepFixture), "FAILED_STEP_IDENTIFIED");
           assert.equal(classifyFailure(failedJobFixture), "FAILED_STEP_IDENTIFIED");
           assert.equal(classifyFailure({ ...failedStepFixture, runIdentityVerified: false }), "UNKNOWN");
