@@ -6878,3 +6878,40 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - The handoff refresh commit `576078f7d245a66c2acf12f6ae3e923bd1a1cd25` is now the actual #716 HEAD; read-back confirms the new section is present and PR remains OPEN / DRAFT against main `ea777132f503d0e25bdfbe5879a41600406ab578`.
 - On this new HEAD, combined status now reports Vercel FAILURE with provider URL identifying `build-rate-limit`. This supersedes the preceding snapshot's Vercel SUCCESS for prior HEAD `a9ecb474af15360aa443096f43f2abc0cf3bc1d2`.
 - No PR-triggered Core CI run was returned for the new HEAD at verification time. Do not assume CI started or passed; exact-head Core CI is currently NOT OBSERVED.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 17:19 Asia/Taipei
+
+## Main — latest observed branch commit and CI boundary
+- Repository: `X84657465/global-citizen-ai-network`; default branch `main`; connected GitHub permission snapshot: Admin / Maintain / Push / Pull.
+- Latest commit returned by repository-scoped `branch:main` commit search: `c7e6ec04d5783a4f46eaf9cb7d15097aba9e9bf7` (`docs(ops): sync GPT5 handoff branch with latest main`). This is the latest observed main-branch commit from the available search result; this connector did not expose a direct refs/heads/main payload, so retain that evidence boundary.
+- Exact-SHA CI run `45937912145` (`CI — c7e6ec04d5783a4f46eaf9cb7d15097aba9e9bf7`) is QUEUED. Jobs endpoint currently exposes one Supabase/PostgreSQL/RLS job as COMPLETED / SKIPPED; no terminal-success required quality-gates inventory was established. Clippy `45937912142` is SUCCESS, while Codacy `45937912517` and autofix `45937912114` are CANCELLED. Combined Vercel status is FAILURE with target `build-rate-limit`.
+- Main is NOT VERIFIED GREEN / NOT ACCEPTED. The PR-triggered workflow-runs wrapper is not a complete main-branch workflow inventory; queued CI, a skipped observed job, cancelled auxiliary checks, or a successful Clippy run cannot establish full main acceptance.
+
+## All currently returned OPEN PRs — exact live HEADs
+All six PRs below were individually fetched from GitHub in this sweep. All are OPEN and unmerged; all report `mergeable=true`, which is conflict metadata only. Formal review inventory is COMMENTED-only with zero APPROVED for every PR.
+
+| PR | Exact HEAD | Latest exact-head CI / other runs | Draft / release disposition |
+|---|---|---|---|
+| #706 | `3ab3a6b6b39e9d04d8fc2b799117d979618c3390` | Core CI `46246318896` PENDING; Jobs endpoint returns 0 jobs. Factory Local Loop Windows Validation `46246318858` PENDING; its one Windows local queue/worker/SQLite read-back job `141294163970` is QUEUED. AI Agent Task Preflight `46246318875` COMPLETED / SUCCESS, but its only executed Linux scratch fixture job succeeded and the plan, Windows validation, publish and dispatch stages are SKIPPED. Clippy `46246318888` SUCCESS. Vercel FAILURE / `build-rate-limit`. | DRAFT / HOLD. Local-loop validation has not completed on this HEAD; do not inherit older successful local E2E evidence. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | Core CI `46240216570` COMPLETED / SUCCESS: resolver, Windows quality gates, Supabase/PostgreSQL/RLS, and Ollama/local integration all SUCCESS; three conditional diagnostics/persistence jobs SKIPPED. Clippy `46240216530` SUCCESS. Vercel FAILURE / `build-rate-limit`. | READY, but no formal APPROVED; external Vercel check failed. No merge. |
+| #712 | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | Latest Core CI `46207102746` COMPLETED / SUCCESS: resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local integration all SUCCESS; three conditional diagnostics/persistence jobs SKIPPED. Older `46207063067` CANCELLED. Clippy `46203945147` SUCCESS. Vercel FAILURE / `build-rate-limit`. | READY, but no formal APPROVED; external Vercel check failed. No merge. |
+| #716 | `1988178dc2d1e7f35b7903e63cf9c177118a43ba` | Core CI `46243497894` QUEUED. Jobs currently: resolver SUCCESS, Windows quality gates SUCCESS, Supabase/PostgreSQL/RLS QUEUED, Ollama/local integration QUEUED. Clippy `46243497992` SUCCESS. Vercel FAILURE / `build-rate-limit`. | DRAFT / HOLD. Exact-head integration jobs not terminal. |
+| #717 | `108e07460a66dcb362b30978808eff808ffb0c48` | Latest Core CI `46240615587` COMPLETED / SUCCESS: resolver, Windows quality gates, Supabase/PostgreSQL/RLS, Ollama/local integration all SUCCESS; conditional diagnostics/persistence jobs SKIPPED. Clippy `46237909708` SUCCESS. Vercel SUCCESS. | READY, but formal review is COMMENTED-only (0 APPROVED); governance-owner acceptance and independent formal approval remain absent. No merge. |
+| #718 | `cacdad71baaecca91dfcc1c04b6a737e414d3c83` | Core CI `46241563380` QUEUED. Jobs currently: resolver SUCCESS, Windows quality gates SUCCESS, Supabase/PostgreSQL/RLS IN_PROGRESS, Ollama/local integration QUEUED. Clippy `46241563342` SUCCESS. Vercel FAILURE / `build-rate-limit`. | DRAFT / HOLD. Integration jobs not terminal; no formal APPROVED. |
+
+## Formal review and discussion inventory
+- Review API: #706 128 COMMENTED / 0 APPROVED; #711 7 COMMENTED / 0 APPROVED; #712 4 COMMENTED / 0 APPROVED; #716 1 COMMENTED / 0 APPROVED; #717 2 COMMENTED / 0 APPROVED; #718 0 reviews / 0 APPROVED. Counts are the returned current inventory; COMMENTED is not approval.
+- Inline-thread listing returned 6 threads for #706, 3 for #711, 1 for #712, 0 for #716, 1 for #717, and 0 for #718. The response did not expose a reliable resolution boolean in this read; do not infer resolved status from the count.
+- #706/#711/#712/#716/#718 Vercel exact-HEAD statuses are FAILURE and the target URL explicitly identifies `build-rate-limit`. #717 Vercel is SUCCESS. Vercel quota is an external provider blocker, not GitHub Actions CI.
+
+## GPT5 work and decision this sweep
+- Re-read repository metadata/permissions, latest observed main-branch commit, all six current PR metadata/HEAD SHAs, latest returned exact-HEAD workflow runs, job-level states, combined Vercel statuses, formal review submissions and inline-thread inventories.
+- Updated this GPT5-owned handoff file with the exact evidence and explicit non-green boundaries. No Factory source, workflow policy, secret, permission, branch protection, production data, deployment, Draft state, review approval or merge was changed.
+- Keep #706/#716/#718 Draft. #711/#712/#717 may remain Ready for independent review, but none is merge-authorized. Do not self-approve, fabricate approval, or treat mergeable metadata as acceptance.
+- Factory P0 owner: continue the local execution loop only after #706's current-head Windows validation and Core CI materialize and finish; current Preflight SUCCESS is only the Linux scratch fixture and its downstream execution stages were skipped.
+- Vercel/project administrator: resolve the `build-rate-limit` blocker for #706/#711/#712/#716/#718. Avoid repeated unchanged deployment retries.
+- Independent authorized reviewer / governance owner: provide formal APPROVED and required domain acceptance on exact final HEADs; GPT5 cannot supply independent approval.
+- GPT5 remains in the operations evidence/documentation lane. This handoff update is the completed non-overlapping deliverable for this sweep.
