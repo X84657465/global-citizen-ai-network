@@ -20,7 +20,7 @@ The existing read-adapter proposal specifies server-side authorization but leave
 
 1. **Identity:** dedicated service principal per environment; explicit issuer, audience, subject, and narrowly scoped read permission. Human user tokens and browser-held credentials MUST NOT be accepted as adapter service credentials.
 2. **Credential lifetime:** short-lived credentials, bounded clock skew, rotation without downtime, emergency revocation, and documented key ownership. No long-lived static shared secret in application config or client bundles.
-3. **Replay and transport:** TLS; reject expired/not-yet-valid tokens, wrong issuer/audience, missing scope, malformed signatures, and replay where the chosen token mechanism supports replay binding. Never log bearer material.
+3. **Replay and transport:** TLS is mandatory. The adapter MUST enforce request-level replay resistance for every accepted credential; a token mechanism without an enforceable replay defense MUST NOT be accepted. Bind each authorization to a unique request nonce or equivalent one-time request identifier, enforce uniqueness atomically within a documented retention window that covers credential validity and maximum accepted clock skew, and reject duplicate/replayed requests (including a still-valid credential replayed with the same or a different request). A and B MUST define nonce generation, scope, uniqueness, retention, and expiry behavior before implementation. Also reject expired/not-yet-valid tokens, wrong issuer/audience, missing scope, malformed signatures, and revoked credentials. Never log bearer material.
 4. **Least privilege:** read-only operation scope limited to the required projection and task references. No create, claim, retry, cancel, lease, publish, state-transition, or arbitrary URL/log retrieval endpoint.
 5. **Tenant binding:** B authenticates the end user, derives workspace membership, and sends only a server-authorized request. A verifies the trusted integration identity and the server-created task-to-workspace binding. A caller-provided `workspaceRef` cannot grant access.
 6. **Reference lifecycle:** opaque references must be unguessable, tenant-bound, non-sequential, non-enumerable, expiring or revocable, and safe against substitution between task/candidate/evidence types. A reference is not a bearer authorization token.
@@ -29,9 +29,9 @@ The exact token technology is an implementation choice; these invariants are not
 
 ## 3. Exact evidence and freshness contract
 
-A candidate terminal result is valid only when the projection verifies this tuple as one coherent record:
+A candidate terminal result is valid only when the projection verifies this trust-anchored record as one coherent record:
 
-`(repository, pull_request_number, full_head_sha, ci_run_id, run_attempt)`
+`(repository_id, repository_full_name, workflow_id, workflow_path, event, pull_request_number, head_ref, base_ref, full_head_sha, ci_run_id, run_attempt, required_checks)`\n\nThe trust anchor MUST be an explicitly allowlisted workflow identity and path (for standard PR CI, `.github/workflows/ci.yml`) executing on the `pull_request` event. Bind the run to the same repository ID and canonical full name, PR number, head ref, base ref (`main` for this repository), and full candidate SHA. Verify workflow identity/path from GitHub trusted workflow metadata; do not trust workflow names, paths, or run identifiers supplied by the candidate or client. The required check set MUST be an explicit version-controlled policy, not inferred from whichever jobs happened to report success. For the current standard CI acceptance contract it includes `Windows Runner quality gates — tests, types, lint, audit and production build`, `Windows Supabase migrations, PostgreSQL and RLS integration`, and `Windows Ollama and local execution integration`. Factory-scoped PRs additionally require the exact-head `Factory Local Loop Windows Validation` run and its required Windows local queue/worker/SQLite read-back job and critical steps.\n\nFor a given trusted workflow, select the newest matching run for the exact PR/ref/SHA by `created_at` (use run ID as deterministic tie-breaker), then evaluate that run's latest attempt. A newer pending, failed, skipped, cancelled, or incomplete authoritative run MUST NOT fall back to an older successful run. The selected run and every required job must belong to the same repository, workflow, event, PR, SHA, run ID, and attempt.
 
 - SHA must be the full 40-character commit identifier, not a branch name or abbreviated prefix.
 - Run ID and attempt must refer to the same PR candidate SHA. A later attempt supersedes an earlier attempt for the same candidate.
@@ -62,13 +62,13 @@ Every projection response must carry a monotonic projection version or equivalen
 | AUTH-02 | Expired, not-yet-valid, malformed, revoked, wrong-issuer, or wrong-audience credential | Denied; no task data disclosed |
 | AUTH-03 | Missing read scope or write/privileged scope presented to read endpoint | Denied; no mutation endpoint exists |
 | AUTH-04 | Credential rotation overlap and emergency revocation | New credential works; revoked credential fails within documented bound |
-| AUTH-05 | Replay of expired or request-bound credential | Denied |
+| AUTH-05 | Replay of expired or request-bound credential | Denied |\n| AUTH-06 | Replay an otherwise valid, unexpired credential/request (same nonce or duplicated request identifier) | Denied; nonce uniqueness is enforced atomically for the documented retention window |
 | TENANT-01 | Workspace A user requests task owned by workspace B | Denied without existence disclosure |
 | TENANT-02 | Client changes `workspaceRef` while keeping another task reference | Denied; workspace derived from B session |
 | TENANT-03 | Substitute taskRef, candidateRef, or evidenceRef across tenants/resource types | Denied |
 | REF-01 | Enumerate sequential/guessed references | No enumeration; unguessable opaque refs and uniform denial |
 | REF-02 | Expired or revoked reference | Denied; audit event emitted |
-| EVID-01 | Exact tuple matches current PR head and terminal successful run attempt | Success projection permitted |
+| EVID-01 | Exact trust-anchored tuple matches current PR head and terminal successful run attempt, with every configured required check passed | Success projection permitted |\n| EVID-07 | Otherwise matching tuple comes from an untrusted workflow or event, wrong repository/ref/PR association, or lacks any configured required check | Never success; unavailable/unknown |\n| EVID-08 | Newer authoritative run for the same PR/ref/SHA is pending, failed, skipped, cancelled, or incomplete while an older run succeeded | Newer run governs; never fall back to stale success |
 | EVID-02 | Same run ID but wrong SHA, PR number, repository, or attempt | No success; unavailable/unknown |
 | EVID-03 | New SHA exists while prior SHA had successful CI | Prior success invalidated for new candidate |
 | EVID-04 | Earlier attempt succeeded, later attempt is pending/failure/cancelled | Latest authoritative attempt governs; no stale success |
