@@ -35,9 +35,10 @@ jobs:
        (github.event.pull_request.user.login == github.repository_owner ||
         github.event.pull_request.user.login == 'github-actions[bot]'))
     runs-on: [self-hosted, Windows, X64]
+    # Resolver work is read-only; isolate concurrency per run so unrelated PRs
+    # are queued by the native Runner scheduler instead of a repository-wide lock.
     concurrency:
-      group: global-citizen-ai-network-ci-resolver
-      queue: max
+      group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}
       cancel-in-progress: false
     timeout-minutes: 10
     permissions:
