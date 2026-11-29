@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "test:unit": "node scripts/validate-workstream-versions.mjs && node scripts/run-unit-tests.mjs",
-    "factory:local": "node scripts/factory-local.mjs"
+    "factory:local": "node scripts/factory-local.mjs",
+    "desktop": "npm --prefix desktop start"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
