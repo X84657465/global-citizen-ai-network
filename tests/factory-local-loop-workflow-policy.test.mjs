@@ -89,5 +89,5 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
 ] ) {
     assert.ok(sqlite[1].includes(guard), "missing SQLite evidence guard: " + guard);
   }
-  assert.doesNotMatch(sqlite[1], /\\bnode\\s+-e\\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
+  assert.doesNotMatch(sqlite[1], /\bnode\s+-e\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
 });
