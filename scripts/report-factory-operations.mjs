@@ -159,6 +159,7 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       const linkedJobs = new Map([
         ...presentedJobs(ci, REQUIRED_CI_JOBS, repository),
         ...presentedJobs(preflight, [PREFLIGHT_JOB], repository),
+        ...presentedJobs(factory, [acceptancePolicy.REQUIRED_FACTORY_JOB], repository),
       ]);
       const blockers = [...currentChecks(checks, head, linkedJobs), ...external].filter((entry) =>
         /^(action_required|cancelled|error|failure|timed_out|stale|startup_failure|queued|requested|pending|in_progress|waiting)$/

@@ -199,3 +199,28 @@ test("daily report suppresses only the linked check and retains another Actions 
   const line = "  - " + policy.REQUIRED_CI_JOBS[0] + " `FAILURE`";
   assert.equal(report.split("\n").filter((value) => value === line).length, 1, report);
 });
+
+test("daily report deduplicates the exact Factory job but preserves another Actions suite failure", async () => {
+  const { api } = fixture();
+  const request = api.request.bind(api);
+  api.request = async (suffix) => {
+    const response = await request(suffix);
+    if (suffix.includes("/check-runs?")) {
+      const linked = {
+        id: 77, head_sha: head, name: policy.REQUIRED_FACTORY_JOB,
+        status: "queued", conclusion: null,
+        app: { id: 15368, slug: "github-actions" }, check_suite: { id: 21 },
+      };
+      response.check_runs.push(linked, {
+        ...linked, id: 78, check_suite: { id: 22 }, status: "completed", conclusion: "failure",
+      });
+    }
+    return response;
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true);
+  assert.match(report, /Factory E2E `QUEUED`/);
+  const prefix = "  - " + policy.REQUIRED_FACTORY_JOB;
+  assert.ok(!report.split("\n").includes(prefix + " `QUEUED`"), report);
+  assert.equal(report.split("\n").filter(line => line === prefix + " `FAILURE`").length, 1, report);
+});
