@@ -62,10 +62,9 @@ test("rejects skipped Factory jobs and missing, duplicate or failed critical ste
   }
 });
 test("PR acceptance requires exact-head Factory E2E before evaluating the acceptance policy", async () => {
-  assert.match(source, /workflows:\s*\["CI", "AI Agent Task Preflight", "Factory Local Loop Windows Validation"\]/);
-
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /workflows:\s*\["CI", "AI Agent Task Preflight", "Factory Local Loop Windows Validation"\]/);
   assert.match(source, /const factoryApplicable = changedFiles\.some/);
   assert.match(source, /head_sha: headSha/);
   assert.match(source, /run\.head_sha === headSha && run\.head_branch === pr\.head\.ref/);
