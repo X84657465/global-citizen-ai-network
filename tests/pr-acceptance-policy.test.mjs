@@ -45,7 +45,6 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
 
 const factoryStepNames = [
   "Verify local Factory source syntax",
-  "Exercise desktop one-click Windows supervisor harness",
   "Verify cross-executor lease fencing against the live Factory control plane",
   "Run local Factory queue, adapter, worker and process-tree tests",
   "Execute one real SQLite-backed local queue task and reopen evidence",
