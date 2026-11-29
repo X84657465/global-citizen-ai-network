@@ -329,3 +329,23 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
   assert.doesNotMatch(source, /convertPullRequestToDraft/);
   assert.match(source, /merge-hold/);
 });
+
+test("merge audit binds closed-event evidence to the immutable event HEAD, not mutable PR metadata", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /context\.payload\.pull_request[\s\S]*?\.head\.sha/);
+  assert.match(source, /const headSha = isManualDispatch[\s\S]*?context\.payload\.pull_request/);
+  assert.doesNotMatch(source, /const headSha = pr\.head\.sha/);
+  assert.match(source, /associatedPullsResponse\.data\.some/);
+  assert.match(source, /item\.number === prNumber && Boolean\(item\.merged_at\)/);
+  assert.match(source, /Expected source HEAD SHA is not associated with the specified merged PR/);
+});
+
+test("manual merge audit requires an explicit expected source HEAD SHA and validates its PR association", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /expected_head_sha:[\s\S]*?required: true[\s\S]*?type: string/);
+  assert.match(source, /context\.payload\.inputs && context\.payload\.inputs\.expected_head_sha/);
+  assert.match(source, /\^\[0-9a-f\]\{40\}\$/i);
+  assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/commits\/\{commit_sha\}\/pulls/);
+});
