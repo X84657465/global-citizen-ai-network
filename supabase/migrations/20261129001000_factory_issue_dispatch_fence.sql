@@ -1,6 +1,4 @@
--- Preserve the existing fenced journal and reject duplicate authoritative Issue starts.
--- A reservation is not proof of dispatch. A missing terminal receipt requires reconciliation,
--- not an automatic reset of attempts on a different SQLite host.
+-- Preserve fenced journal replay, authoritative Issue starts and explicit retry decisions.
 create or replace function public.factory_persist_task_state(
   p_scope_key text, p_owner_id text, p_request_id uuid, p_lease_token uuid,
   p_fencing_token bigint, p_event_id uuid, p_state jsonb
@@ -81,6 +79,25 @@ begin
     end if;
   end if;
 
+  -- A terminal Issue receipt must identify its exact start and be immutable.
+  -- Legacy failure receipts without an explicit retry decision never authorize
+  -- another attempt. A conflicting second terminal event is not a retry.
+  if (p_state ->> 'task_id') like 'github-issue-%'
+     and (p_state ->> 'status') in ('succeeded', 'failed') then
+    if v_predecessor_event_id is null or
+       ((p_state ->> 'status') = 'failed' and
+        coalesce(p_state ->> 'next_status', '') not in ('queued', 'retry_wait', 'quarantined', 'failed')) then
+      raise exception 'invalid_factory_issue_terminal_receipt' using errcode = '22023';
+    end if;
+    if exists (
+      select 1 from factory_control.task_state_events e
+      where e.scope_key = p_scope_key
+        and e.state ->> 'predecessor_event_id' = v_predecessor_event_id::text
+    ) then
+      raise exception 'factory_issue_terminal_receipt_conflict' using errcode = '23505';
+    end if;
+  end if;
+
   -- Only a live-fence start may authorize Issue execution. Older starts remain
   -- history-only for outbox recovery; exact event replay returned above.
   if (p_state ->> 'status') = 'running' and
@@ -88,49 +105,9 @@ begin
       (p_state -> 'source_issue_number') is not null and (p_state -> 'source_issue_number') <> 'null'::jsonb) then
     if not (p_state ? 'started_fencing_token')
        or jsonb_typeof(p_state -> 'source_issue_number') is distinct from 'number'
-       or coalesce(p_state ->> 'source_issue_number','') !~ '^[1-9][0-9]{0,15}
-  select coalesce(max(e.version), 0) + 1 into v_version
-    from factory_control.task_state_events e where e.scope_key = p_scope_key;
-  insert into factory_control.task_state_events(scope_key,event_id,version,fencing_token,state_hash,state)
-    values(p_scope_key,p_event_id,v_version,p_fencing_token,v_hash,p_state);
-  insert into factory_control.task_state(scope_key,version,fencing_token,state,last_event_id,updated_at)
-    select p_scope_key,v_version,p_fencing_token,p_state,p_event_id,clock_timestamp()
-    where v_project_start
-      and (v_predecessor_event_id is null or exists (
-        select 1 from factory_control.task_state s
-        where s.scope_key = p_scope_key and s.last_event_id = v_predecessor_event_id
-      ))
-  on conflict(scope_key) do update set
-    version = excluded.version, fencing_token = excluded.fencing_token,
-    state = excluded.state, last_event_id = excluded.last_event_id, updated_at = excluded.updated_at
-  where factory_control.task_state.fencing_token <= excluded.fencing_token
-    and (v_predecessor_event_id is null or factory_control.task_state.last_event_id = v_predecessor_event_id);
-  return query select true, v_version, false;
-end;
-$$;
-
+       or coalesce(p_state ->> 'source_issue_number','') !~ '^[1-9][0-9]{0,15}$'
        or jsonb_typeof(p_state -> 'attempts') is distinct from 'number'
-       or coalesce(p_state ->> 'attempts','') !~ '^[1-9][0-9]{0,15}
-  select coalesce(max(e.version), 0) + 1 into v_version
-    from factory_control.task_state_events e where e.scope_key = p_scope_key;
-  insert into factory_control.task_state_events(scope_key,event_id,version,fencing_token,state_hash,state)
-    values(p_scope_key,p_event_id,v_version,p_fencing_token,v_hash,p_state);
-  insert into factory_control.task_state(scope_key,version,fencing_token,state,last_event_id,updated_at)
-    select p_scope_key,v_version,p_fencing_token,p_state,p_event_id,clock_timestamp()
-    where v_project_start
-      and (v_predecessor_event_id is null or exists (
-        select 1 from factory_control.task_state s
-        where s.scope_key = p_scope_key and s.last_event_id = v_predecessor_event_id
-      ))
-  on conflict(scope_key) do update set
-    version = excluded.version, fencing_token = excluded.fencing_token,
-    state = excluded.state, last_event_id = excluded.last_event_id, updated_at = excluded.updated_at
-  where factory_control.task_state.fencing_token <= excluded.fencing_token
-    and (v_predecessor_event_id is null or factory_control.task_state.last_event_id = v_predecessor_event_id);
-  return query select true, v_version, false;
-end;
-$$;
- then
+       or coalesce(p_state ->> 'attempts','') !~ '^[1-9][0-9]{0,15}$' then
       raise exception 'invalid_factory_issue_dispatch_identity' using errcode = '22023';
     end if;
     v_issue_number := (p_state ->> 'source_issue_number')::bigint;
@@ -163,6 +140,7 @@ $$;
            or not exists (
              select 1 from factory_control.task_state_events e
              where e.scope_key = p_scope_key and e.state ->> 'status' = 'failed'
+               and e.state ->> 'next_status' in ('queued', 'retry_wait')
                and e.state ->> 'predecessor_event_id' = v_prior_start.event_id::text
            ) then
           raise exception 'factory_issue_dispatch_requires_reconciliation' using errcode = '55000';

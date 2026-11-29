@@ -76,9 +76,29 @@ test("a coordinated failure is staged together with its local retry count", () =
     assert.notEqual(running.event_id, claimed.lease_token);
     assert.equal(failed.state.predecessor_event_id, running.event_id);
     assert.equal(failed.state.status, "failed");
+    assert.equal(failed.state.next_status, "retry_wait");
   } finally {
     queue.close();
   }
+});
+
+test("coordinator failure receipts distinguish quarantine from recoverable expiry", () => {
+  let now = Date.now();
+  const queue = createLocalFactoryQueue({ databasePath: ":memory:", now: () => now, leaseMs: 1000 });
+  try {
+    const task = queue.add({ title: "terminal fixture", payload: { kind: "local-queue-tests" }, maxFailures: 1 });
+    const claimed = queue.claim("worker", { coordinatorFencingToken: 1 });
+    assert.equal(queue.fail(task.id, "worker", claimed.lease_token, "fixture failure").status, "quarantined");
+    assert.equal(queue.listPendingCoordinatorStates().at(-1).state.next_status, "quarantined");
+  } finally { queue.close(); }
+  const expiryQueue = createLocalFactoryQueue({ databasePath: ":memory:", now: () => now, leaseMs: 1000 });
+  try {
+    expiryQueue.add({ title: "expiry fixture", payload: { kind: "local-queue-tests" }, maxFailures: 2 });
+    expiryQueue.claim("worker", { coordinatorFencingToken: 1 });
+    now += 1001;
+    assert.equal(expiryQueue.recoverExpiredLeases(), 1);
+    assert.equal(expiryQueue.listPendingCoordinatorStates().at(-1).state.next_status, "queued");
+  } finally { expiryQueue.close(); }
 });
 
 function jwt(claims) {

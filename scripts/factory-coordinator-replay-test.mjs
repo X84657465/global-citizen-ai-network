@@ -215,7 +215,14 @@ async function verifyIssueReservationRecovery() {
       task_id: taskId, status, attempts: start.state.attempts,
       worker_id: start.state.worker_id, predecessor_event_id: start.event_id,
     });
-    assert.equal(first.persistTaskState(lease, randomUUID(), terminal(originalStart, "failed")).persisted, true);
+    assert.throws(() => first.persistTaskState(lease, randomUUID(), terminal(originalStart, "failed")),
+      /invalid_factory_issue_terminal_receipt/);
+    const retryReceipt = { ...terminal(originalStart, "failed"), next_status: "retry_wait" };
+    const retryReceiptId = randomUUID();
+    assert.equal(first.persistTaskState(lease, retryReceiptId, retryReceipt).persisted, true);
+    assert.equal(first.persistTaskState(lease, retryReceiptId, retryReceipt).replayed, true);
+    assert.throws(() => first.persistTaskState(lease, randomUUID(), { ...retryReceipt, next_status: "quarantined" }),
+      /factory_issue_terminal_receipt_conflict/);
     assert.throws(() => first.persistTaskState(lease, duplicateStart.event_id, duplicateStart.state),
       /factory_issue_dispatch_requires_reconciliation/);
     const retry = { event_id: randomUUID(), state: { ...duplicateStart.state, attempts: 2 } };
@@ -224,6 +231,22 @@ async function verifyIssueReservationRecovery() {
     assert.throws(() => first.persistTaskState(lease, randomUUID(), { ...retry.state, attempts: 3 }),
       /factory_issue_dispatch_already_succeeded/);
     assert.equal(sql("select count(*) from factory_control.task_state_events where scope_key=" + quote(workerScope)), 4);
+
+    const otherId = "github-issue-43";
+    const otherUrl = "https://github.com/" + repository + "/issues/43";
+    const otherPayload = { ...payload, task_id: otherId,
+      task: { ...payload.task, issue: { ...payload.task.issue, number: 43, url: otherUrl } },
+      source_envelope: { ...payload.source_envelope, issue_number: 43, canonical_url: otherUrl,
+        stable_dedupe_key: digest(repository.toLowerCase() + "#43") },
+      ...contracts(otherId, repository),
+    };
+    assert.equal(first.reserveIssueIntakeIntent(lease, 43, otherPayload).reserved, true);
+    const otherStart = { event_id: randomUUID(), state: { ...retry.state, task_id: otherId, source_issue_number: 43, attempts: 1 } };
+    assert.equal(first.persistTaskState(lease, otherStart.event_id, otherStart.state).persisted, true);
+    const quarantined = { ...terminal(otherStart, "failed"), task_id: otherId, next_status: "quarantined" };
+    assert.equal(first.persistTaskState(lease, randomUUID(), quarantined).persisted, true);
+    assert.throws(() => first.persistTaskState(lease, randomUUID(), { ...otherStart.state, attempts: 2 }),
+      /factory_issue_dispatch_requires_reconciliation/);
     assert.equal(first.release(lease), true);
     lease = null;
     console.log("FACTORY_ISSUE_DUPLICATE_DISPATCH_FENCE_PASSED");
