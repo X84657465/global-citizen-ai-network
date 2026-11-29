@@ -16,7 +16,10 @@ import { validateAgentPlan } from "../lib/agent-plan-validation.mjs";
 import { evaluateAgentDecision } from "../lib/agent-neural-decision.mjs";
 import { validatePatchManifest } from "../lib/agent-patch-validation.mjs";
 import { createTrustedAcceptanceOracle, verifyTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
-import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
+import {
+  createLocalFactoryPublicationTarget,
+  verifyLocalFactoryPublicationTarget,
+} from "../lib/agent-factory-local-publication-contract.mjs";
 import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publisher.mjs";
 import { persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
@@ -1060,4 +1063,53 @@ test("reconciled coordinator intent rehydrates SQLite only after exact remote Dr
   assert.equal(github.prCreateCount, 1, "reconciled recovery must not create a duplicate Draft PR");
   assert.ok(github.calls.slice(beforeRecovery).every(call => call.method === "GET"),
     "reconciled recovery must be read-only against GitHub");
+});
+
+
+test("publication target constructor rejects non-string repository and digest identities", () => {
+  const valid = {
+    taskId: "strict-string-contract",
+    repository: "owner/repo",
+    baseBranch: "main",
+    baseSha: "a".repeat(40),
+    contractSha256: "b".repeat(64),
+  };
+  assert.doesNotThrow(() => createLocalFactoryPublicationTarget(valid));
+  for (const field of ["repository", "baseSha", "contractSha256"]) {
+    assert.throws(
+      () => createLocalFactoryPublicationTarget({ ...valid, [field]: [valid[field]] }),
+      /valid task, repository, base branch, exact base SHA and Trusted Oracle contract digest/,
+      field,
+    );
+  }
+});
+
+test("publication target verifier rejects non-string identity and digest fields", () => {
+  const input = {
+    taskId: "strict-string-verifier",
+    repository: "owner/repo",
+    baseBranch: "main",
+    baseSha: "c".repeat(40),
+    contractSha256: "d".repeat(64),
+  };
+  const target = createLocalFactoryPublicationTarget(input);
+  const contract = {
+    task_id: input.taskId,
+    base_sha: input.baseSha,
+    contract_sha256: input.contractSha256,
+  };
+  assert.equal(verifyLocalFactoryPublicationTarget(target, {
+    taskId: input.taskId,
+    contract,
+  }).valid, true);
+  for (const field of ["task_id", "repository", "base_sha", "contract_sha256", "target_sha256"]) {
+    assert.throws(
+      () => verifyLocalFactoryPublicationTarget({
+        ...target,
+        [field]: [target[field]],
+      }, { taskId: input.taskId, contract }),
+      /malformed, modified, or detached/,
+      field,
+    );
+  }
 });
