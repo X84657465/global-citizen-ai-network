@@ -5888,17 +5888,3 @@ All are OPEN / Draft / unmerged. Every current HEAD has Vercel FAILURE `build-ra
 - This connector-only pass ran no local tests. No acceptance, Draft removal, merge, or deployment is claimed.
 
 **Overall: BLOCKED / NOT GREEN.** Keep GPT5 work in the documentation/evidence lane; return Factory, Security, Vercel quota, and repository policy items to their respective owners with the exact evidence above.
-
-
----
-
-# GPT-6 live correction — 2026-11-29 (supersedes historical-main wording)
-
-The older handoff entry that describes `c7e6ec04d5783a4f46eaf9cb7d15097aba9e9bf7` as the latest observed main commit is historical and must not be read as current main state. A direct read of the repository's `main` ref on 2026-11-29 returned:
-
-- Current main SHA: `ea777132f503d0e25bdfbe5879a41600406ab578`.
-- `c7e6ec04d5783a4f46eaf9cb7d15097aba9e9bf7` is an ancestor/historical observation, not the current main HEAD.
-- The current main commit message records the one-time repository-owner exception for PR #683; that historical authorization is not a blanket waiver for other PRs or future commits.
-- No current-main full CI conclusion is asserted by this note. A Combined Status result containing only Vercel SUCCESS is not evidence that all main required workflows passed.
-
-Re-fetch `main`, PR HEADs, exact workflow runs/jobs, formal reviews and review threads before any release decision. Historical run IDs and provider results elsewhere in this append-only handoff remain historical unless explicitly tied to the live SHA above. This correction updates the evidence boundary only; it does not approve, accept, ready, or authorize merging any PR.
