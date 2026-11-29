@@ -19,6 +19,7 @@ import { createTrustedAcceptanceOracle, verifyTrustedAcceptanceOracle } from "..
 import {
   createLocalFactoryPublicationTarget,
   verifyLocalFactoryPublicationTarget,
+  validateLocalPublicationCheckpointShape,
 } from "../lib/agent-factory-local-publication-contract.mjs";
 import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publisher.mjs";
 import { persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
@@ -1111,5 +1112,20 @@ test("publication target verifier rejects non-string identity and digest fields"
       /malformed, modified, or detached/,
       field,
     );
+  }
+});
+
+test("publication checkpoint rejects unknown and non-string states", () => {
+  const repository = "owner/repo";
+  const commit_sha = "a".repeat(40);
+  assert.doesNotThrow(() => validateLocalPublicationCheckpointShape({ repository, state: "prepared" }));
+  assert.doesNotThrow(() => validateLocalPublicationCheckpointShape({ repository, state: "branch_created", commit_sha }));
+  assert.doesNotThrow(() => validateLocalPublicationCheckpointShape({
+    repository, state: "draft_pr_created", commit_sha, pull_request_number: 12,
+    pull_request_url: "https://github.com/owner/repo/pull/12",
+  }));
+  for (const state of ["unknown", "constructor", "__proto__", null, ["branch_created"]]) {
+    assert.throws(() => validateLocalPublicationCheckpointShape({ repository, state, commit_sha }),
+      /Unsupported local publication checkpoint state/);
   }
 });
