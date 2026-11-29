@@ -35,7 +35,9 @@ const first = executor("executor-first");
 const second = executor("executor-successor");
 const root = mkdtempSync(join(tmpdir(), "gcan-coordinator-replay-"));
 const databasePath = join(root, "queue.sqlite");
-let queue = createLocalFactoryQueue({ databasePath });
+let time = Date.now();
+const openQueue = () => createLocalFactoryQueue({ databasePath, now: () => time, leaseMs: 1_000 });
+let queue = openQueue();
 try {
   const lease = first.acquire();
   assert.equal(lease.acquired, true);
@@ -47,10 +49,10 @@ try {
   const [pending] = queue.listPendingCoordinatorStates();
   const original = first.persistTaskState(lease, pending.event_id, pending.state);
   assert.equal(original.persisted, true);
-  const next = queue.add({ title: "Next eligible task", payload: { kind: "local-queue-tests" } });
+  const next = queue.add({ title: "Next eligible task", payload: { kind: "local-queue-tests" }, maxFailures: 1 });
   // Simulate committed delivery followed by process loss before SQLite receives the acknowledgment.
   queue.close();
-  queue = createLocalFactoryQueue({ databasePath });
+  queue = openQueue();
   assert.equal(first.release(lease), true);
   const takeover = second.acquire();
   assert.equal(takeover.acquired, true);
@@ -74,8 +76,32 @@ try {
     " and event_id=" + quote(pending.event_id)), 1);
   assert.equal(queue.get(task.id).status, "succeeded");
   assert.equal(queue.get(task.id).attempts, 1);
+  // Crash before sending the next running event. Its delayed arrival must not replace newer state.
   assert.equal(second.release(takeover), true);
-  console.log("Cross-executor handoff replayed the original terminal receipt and did not dispatch the task twice.");
+  queue.close();
+  queue = openQueue();
+  time += 1_001;
+  const fresh = first.acquire();
+  assert.equal(fresh.acquired, true);
+  assert.equal(fresh.fencing_token, takeover.fencing_token + 1);
+  const newerEventId = randomUUID();
+  assert.equal(first.persistTaskState(fresh, newerEventId, {
+    task_id: randomUUID(), status: "running", attempts: 1, worker_id: "newer-worker",
+    started_fencing_token: fresh.fencing_token,
+  }).persisted, true);
+  assert.equal(queue.recoverExpiredLeases(), 1);
+  const late = queue.listPendingCoordinatorStates();
+  assert.deepEqual(late.map(({ state }) => state.status), ["running", "failed"]);
+  assert.equal(late[1].state.predecessor_event_id, late[0].event_id);
+  await flushFactoryCoordinatorOutbox({ queue, coordinator: first, lease: fresh });
+  const projection = sql("select to_json(last_event_id) from factory_control.task_state where scope_key=" + quote(scope));
+  assert.equal(projection, newerEventId);
+  assert.deepEqual(queue.listPendingCoordinatorStates(), []);
+  assert.equal(queue.get(next.id).status, "quarantined");
+  assert.equal(queue.get(next.id).attempts, 1);
+  assert.equal(queue.claim("first-local-worker", { coordinatorFencingToken: fresh.fencing_token }), null);
+  assert.equal(first.release(fresh), true);
+  console.log("Terminal replay and crash-before-running recovery passed under successor fences without duplicate dispatch or projection rewind.");
 } finally {
   queue.close();
   rmSync(root, { force: true, recursive: true });
