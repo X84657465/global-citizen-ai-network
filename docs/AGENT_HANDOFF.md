@@ -6683,3 +6683,35 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - #717 owner: finish queued/in-progress required integration jobs and resolve its outstanding review thread; obtain independent formal approval.
 - #712 owner / independent reviewer: resolve its outstanding review thread and obtain formal approval for exact HEAD before any release action.
 - Keep all Draft and merge holds unchanged. No PR is currently shown as independently formally approved.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 15:57 Asia/Taipei
+
+## Main and PR exact-head refresh
+
+- Live main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Six OPEN PRs were re-enumerated; all target the current main SHA:
+  - #716 HEAD `01dbf939f9310698910ccb9ad08933d69fadd78d` — OPEN / DRAFT. Exact-head CI run `46240263245` PENDING (resolver job pending); Clippy `46240263283` SUCCESS. Vercel status FAILURE with provider URL identifying `build-rate-limit`. No formal APPROVED; one COMMENTED review; no review threads.
+  - #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1` — OPEN / READY. Exact-head CI run `46240216570` PENDING (resolver job pending); Clippy `46240216530` SUCCESS. Vercel FAILURE / `build-rate-limit`. No formal APPROVED; seven COMMENTED reviews; three review threads.
+  - #718 HEAD `0b100e208831f3ec8dafc339478ebc4f0dbac883` — OPEN / DRAFT. Latest exact-head CI run `46240184260` PENDING (resolver job pending); prior CI run `46240160637` CANCELLED; Clippy `46240160624` SUCCESS. Vercel FAILURE / `build-rate-limit`. No formal APPROVED and no review threads.
+  - #706 HEAD `8b90e4c4f50579c0819744b4688345173b2f01ef` — OPEN / DRAFT. Core CI run `46240058250` PENDING and returned 0 jobs; Factory Local Loop run `46240058229` PENDING with Windows local queue/worker/SQLite job QUEUED; Clippy `46240058166` IN_PROGRESS; preflight `46240058158` SUCCESS. Vercel FAILURE / `build-rate-limit`. No formal APPROVED; 173 COMMENTED reviews; six review threads.
+  - #717 HEAD `108e07460a66dcb362b30978808eff808ffb0c48` — OPEN / READY. Core CI run `46238014858` IN_PROGRESS: resolver SUCCESS, Windows quality gates SUCCESS, Supabase/PostgreSQL/RLS integration IN_PROGRESS, Ollama/local integration SUCCESS. Clippy SUCCESS. Vercel SUCCESS. No formal APPROVED; one COMMENTED review; one review thread.
+  - #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` — OPEN / READY. Exact-head Core CI run `46207102746` SUCCESS (resolver, Windows quality, Supabase/PostgreSQL/RLS and Ollama/local integration jobs SUCCESS; three conditional persistence/diagnostic jobs SKIPPED); Clippy SUCCESS. Vercel FAILURE / `build-rate-limit`. No formal APPROVED; four COMMENTED reviews; one review thread.
+- None of the six PRs has a formal APPROVED review in the retrieved review submissions. COMMENTED is not approval. Thread arrays expose counts but resolution fields were not returned consistently; do not claim unresolved/resolved without per-thread resolution metadata.
+- For #716/#711/#718, the current CI runs are still pending and only the resolver job exists; do not classify them as terminal success. #706's Core CI run returned 0 jobs while still pending.
+
+## New blocker classification
+
+- Vercel status on #706, #711, #712, #716 and #718 is FAILURE; provider URL explicitly contains `build-rate-limit`. #717 Vercel status is SUCCESS.
+- This is an external deployment-provider rate limit, not evidence of GitHub Actions CI success/failure. Do not spam redeploys or mislabel it as fixed. Route to the Vercel project owner / billing or quota administrator.
+- Main Acceptance Gate latest observed run `46240222246` remains COMPLETED / FAILURE. Main System Health Recovery `46240222222` and Recovery Failure Observer `46240246395` are SUCCESS, but do not override the gate failure.
+
+## GPT5 action and current disposition
+
+- Re-read main, all six open PRs, exact-head workflow runs, combined provider statuses, job lists, formal review submissions and review-thread inventories.
+- Identified the external Vercel build-rate-limit blocker across five PRs and confirmed the current exact-head pending/queued/0-job conditions above.
+- Updated this GPT5-owned operations handoff branch only; no Factory core, CI workflow, secrets, permissions, deployment configuration, Draft state, approvals or merges were changed.
+- Keep all merge holds. #706 remains the P0 Factory DRI task for GPT1; #717's integration job must terminate; #711/#718/#716 exact-head CI must terminate; all PRs still require independent formal review and resolution of blocking discussions. #712's old successful CI is not sufficient to merge while formal approval and discussion requirements remain unmet.
+- External action required: Vercel project/quota owner to resolve build quota/rate limit. GPT5 should continue independent documentation, evidence capture and operational triage rather than retrying a blocked external deployment.
