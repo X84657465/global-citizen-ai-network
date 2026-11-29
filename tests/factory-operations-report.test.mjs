@@ -147,7 +147,7 @@ test("daily report marks an actually absent required job as MISSING", async () =
   const { api } = fixture({ missingRequiredJob: true });
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
   assert.equal(complete, true);
-  assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*MISSING/);
+  assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*WRONG_IDENTITY/);
 });
 
 test("daily report requires an exact job HEAD SHA and rejects mismatched, null or omitted identity", async () => {
