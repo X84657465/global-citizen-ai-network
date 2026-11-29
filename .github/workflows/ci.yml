@@ -165,6 +165,7 @@ jobs:
       - name: Verify bounded local Ollama inference
         env:
           OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+          GCAN_OLLAMA_MODEL: "qwen3:8b"
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
       - name: Migration filename safety guard
@@ -314,6 +315,7 @@ jobs:
       - name: Verify bounded local Ollama inference
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
+          GCAN_OLLAMA_MODEL: qwen3:8b
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
       - name: Classify Windows integration failure
