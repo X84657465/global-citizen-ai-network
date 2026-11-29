@@ -244,20 +244,20 @@ jobs:
             // Factory execution/publisher changes require the trusted Windows local-loop E2E.
             const factoryPathMatches = filename => typeof filename === 'string' && (
               filename.startsWith('lib/agent-factory-local-') ||
-              filename === 'lib/agent-factory-issue-intake-reservation.mjs'
-              filename === 'lib/agent-factory-policy.mjs'
-              filename === 'lib/agent-factory-controller.mjs'
-              filename === 'lib/agent-factory-state-machine.mjs'
-              filename === 'lib/agent-factory-state-store.mjs'
-              filename === 'lib/agent-task-queue.mjs'
-              filename === 'lib/agent-publisher-branch.mjs'
-              filename === 'scripts/agent-factory-controller.mjs'
-              filename === 'scripts/agent-factory-v2-controller.mjs'
-              filename === 'scripts/generate-agent-plan.mjs'
-              filename === '.github/workflows/agent-task-preflight.yml'
-              filename === 'tests/agent-publisher-branch.test.mjs'
-              filename === 'tests/agent-task-queue.test.mjs'
-              filename === 'tests/agent-factory-policy.test.mjs'
+              filename === 'lib/agent-factory-issue-intake-reservation.mjs' ||
+              filename === 'lib/agent-factory-policy.mjs' ||
+              filename === 'lib/agent-factory-controller.mjs' ||
+              filename === 'lib/agent-factory-state-machine.mjs' ||
+              filename === 'lib/agent-factory-state-store.mjs' ||
+              filename === 'lib/agent-task-queue.mjs' ||
+              filename === 'lib/agent-publisher-branch.mjs' ||
+              filename === 'scripts/agent-factory-controller.mjs' ||
+              filename === 'scripts/agent-factory-v2-controller.mjs' ||
+              filename === 'scripts/generate-agent-plan.mjs' ||
+              filename === '.github/workflows/agent-task-preflight.yml' ||
+              filename === 'tests/agent-publisher-branch.test.mjs' ||
+              filename === 'tests/agent-task-queue.test.mjs' ||
+              filename === 'tests/agent-factory-policy.test.mjs' ||
               filename === 'lib/agent-factory-trusted-oracle.mjs' ||
               filename === 'lib/agent-factory-cross-executor-coordinator.mjs' ||
               filename === 'scripts/factory-local.mjs' ||
