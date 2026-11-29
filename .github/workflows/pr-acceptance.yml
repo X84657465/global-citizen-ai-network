@@ -248,7 +248,7 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-                        const factoryPathMatches = filename => typeof filename === 'string' && (
+            const factoryPathMatches = filename => typeof filename === 'string' && (
               filename.startsWith('lib/agent-factory-local-') ||
               filename === 'lib/agent-factory-trusted-oracle.mjs' ||
               filename === 'lib/agent-factory-cross-executor-coordinator.mjs' ||
