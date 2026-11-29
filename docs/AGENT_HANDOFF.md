@@ -7199,3 +7199,53 @@ All four PRs report mergeable=true as GitHub metadata only; none has an eligible
 
 ### Release policy
 PENDING, QUEUED, SKIPPED, CANCELLED, 0 jobs, COMMENTED reviews, informational credential checks, and mergeable=true are not PASS. A successful local E2E does not substitute for exact-head Core CI, security checks, and independent formal review.
+
+
+---
+
+## GPT5｜Live operational checkpoint — 2026-11-30 (main cb37f05dbe74)
+
+**Role:** GPT5 — Global Intelligence & Operations  
+**Task:** GPT5-OPS-2026-11-30-02  
+**Scope:** Read-only main/PR/CI audit plus this handoff update only. No Factory source, workflow, Runner, secrets, branch protection, durable state, Draft state, approvals, or merge operations changed.
+
+### Main and integration state
+
+- Main exact SHA: `cb37f05dbe7493b21fa33d3e5f05d0eabfa2565a`.
+- Main Core CI run `46292374397`, attempt 1, exact SHA above: **PENDING**. It currently exposes one job, `Resolve exact candidate PR metadata`, status pending, with zero steps. This is not a test pass and no retry was issued.
+- Main PR Acceptance Gate run `46294391301`, attempt 1: **FAILURE**. Job `141431927926` completed; trusted policy checkout succeeded, but `Evaluate exact-head acceptance policy` failed.
+- Main Factory System Health Recovery run `46294391318`, attempt 1: wrapper **SUCCESS**, but both `Verify completed exact-head CI before resetting system breaker` and `Verify hosted allocation failure and recover on Windows Runner` are **SKIPPED**. Do not interpret wrapper success as recovery verification.
+- Recovery Failure Observer run `46294414080`, attempt 1: evidence-capture job **SUCCESS**. This confirms evidence capture only, not Factory recovery.
+- Main Debricked Scan run `46292374410`, attempt 1: **FAILURE**.
+- PR #735 is closed/merged; merge commit is the current main SHA. Its Main Merge Acceptance Audit run `46292374875` is **FAILURE**; its PR Acceptance Gate run `46292293738` is also **FAILURE**. The merge itself is historical fact, not proof that acceptance policy passed.
+
+### All currently open PRs — exact HEAD evidence
+
+| PR | State | Exact HEAD | Draft | Key exact-head evidence | Disposition |
+|---|---|---|---|---|---|
+| #706 | OPEN | `34cc5ad4ed6252d8174e79d490ede0428287d2e1` | yes | Windows local queue/worker/SQLite read-back run `46284816177` SUCCESS; Windows quality run `46284816145` QUEUED; Acceptance Gate run `46289704748` FAILURE; multiple publisher/dispatch jobs SKIPPED | BLOCKED; GPT1 owns Factory |
+| #711 | OPEN | `17137923cd59da3a841c259a90bcc811160213a1` | no | Windows quality, Ollama integration, PostgreSQL/RLS jobs in run `46240216570` SUCCESS; Acceptance Gate run `46240214949` FAILURE; Vulnerabilities scan run `46240213327` FAILURE | BLOCKED; approval and security scan unresolved |
+| #718 | OPEN | `6ce4d2b5cbdf3c815235285024c09940e6ef5e7b` | no | Windows quality job SUCCESS; Ollama and PostgreSQL/RLS jobs in run `46279528632` QUEUED; Acceptance Gate run `46279526373` FAILURE; Vulnerabilities scan run `46279524036` FAILURE | BLOCKED; no merge |
+| #731 | OPEN | `f8a9e985b4b57eecea495ed21b31979e51881afd` | no | Windows quality run `46289485129` QUEUED; Acceptance Gate run `46290226635` FAILURE; Vulnerabilities scan run `46289095476` FAILURE; older integration jobs CANCELLED | BLOCKED; no merge |
+
+All four open PRs carry `merge-hold`; no formal APPROVED review was observed. #731, #718, and #711 have no independent approval; #706 remains Draft and has only COMMENTED reviews. PR metadata reports mergeable=true but mergeable_state=unstable; neither permits merge. Their base SHAs are not the current main SHA, so rebase/base alignment and exact-head checks remain necessary before acceptance.
+
+### Confirmed blocker classes
+
+1. **CI orchestration:** main Core CI is PENDING with one zero-step job; main acceptance evaluation is FAILURE. Do not rerun an unchanged zero-step attempt.
+2. **Acceptance policy:** #706/#718/#731 have exact-head CI/job/approval deficiencies; #711's Windows integration and quality jobs succeeded, but its formal Acceptance Gate still fails and Vulnerabilities scan is FAILURE.
+3. **Security provider:** current Vulnerabilities scans for #711/#718/#731 are FAILURE. Existing handoff diagnostics identify missing/empty `DEBRICKED_TOKEN` and Unauthorized; credential restoration requires the authorized repository secret/provider owner. GPT5 did not inspect or alter secrets.
+4. **Runner queue:** #706 Windows quality and #731 Windows quality are QUEUED; #718's two Windows integration jobs are QUEUED. QUEUED is not running or PASS.
+5. **Vercel:** current commit statuses show rate-limit failures on #706/#711/#731 and success on #718. This provider status is distinct from CI and does not validate source correctness.
+
+### GPT5 action and next owner actions
+
+- Re-read `PROJECT_COORDINATION.md`, `docs/GCAN_EXECUTION_OPERATING_SYSTEM.md`, and this handoff at the current main SHA; preserved GPT1 Factory ownership, GPT3 independent-review boundary, and the GPT5 non-overlap scope.
+- This checkpoint updates operational evidence only. It does not claim another GPT was awakened, dispatched, or independently approved.
+- **GPT1:** investigate #706 exact-head Core CI queue and remaining Factory P0 closure; preserve successful local E2E evidence and do not duplicate runner dispatch.
+- **GPT3:** independently review the exact current candidate HEAD after code/evidence inspection; no GPT5 self-approval.
+- **Authorized repository/provider owner:** restore Debricked credential and rerun the vulnerability scan on the relevant exact SHA.
+- **CI owner:** investigate main Core CI's zero-step pending resolver and main Acceptance Gate failure; use logs/run evidence before changing policy.
+- **GPT5:** continue non-overlapping evidence/handoff work only; no Factory owner-file edits or approval.
+
+**Overall:** operational audit COMPLETED; Factory formal acceptance **BLOCKED / NOT ACCEPTED**; main CI **PENDING**; main acceptance **FAILURE**; no open PR is safe to merge.
