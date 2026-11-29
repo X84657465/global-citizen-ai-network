@@ -142,7 +142,9 @@ jobs:
 
           $statusOutput = & node scripts/factory-local.mjs status
           if ($LASTEXITCODE -ne 0) { throw "Factory status read-back failed." }
-          $statusRows = @(($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json)
+          # Windows PowerShell 5.1 emits a JSON array as a single pipeline object.
+          # Assign it first, then enumerate its items when filtering.
+          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
           $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })
           if ($matchingRows.Count -ne 1) { throw "Expected exactly one matching persisted Factory task." }
           $restored = $matchingRows[0]
@@ -152,8 +154,9 @@ jobs:
 
           $logsOutput = & node scripts/factory-local.mjs logs $taskId
           if ($LASTEXITCODE -ne 0) { throw "Factory event read-back failed." }
-          $events = @(($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json)
-          if (-not ($events | Where-Object { [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded" })) {
+          $events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingEvents = @($events | Where-Object { [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded" })
+          if ($matchingEvents.Count -ne 1) {
             throw "Persisted task_succeeded event is missing."
           }
 
@@ -274,8 +277,12 @@ jobs:
 
           $statusOutput = & node scripts/factory-local.mjs status
           if ($LASTEXITCODE -ne 0) { throw "Agent task SQLite read-back failed." }
-          $statusRows = @(($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json)
-          $restored = $statusRows | Where-Object { $_.id -eq $taskId } | Select-Object -First 1
+          # Windows PowerShell 5.1 emits a JSON array as a single pipeline object.
+          # Assign it first, then enumerate its items when filtering.
+          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })
+          if ($matchingRows.Count -ne 1) { throw "Expected exactly one matching persisted agent task." }
+          $restored = $matchingRows[0]
           if (-not $restored -or $restored.status -ne "succeeded" -or
               $restored.result.outcome -ne "accepted" -or
               $restored.result.acceptance_status -ne "ACCEPTED" -or
@@ -287,8 +294,9 @@ jobs:
 
           $logsOutput = & node scripts/factory-local.mjs logs $taskId
           if ($LASTEXITCODE -ne 0) { throw "Agent task event read-back failed." }
-          $events = @(($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json)
-          if (-not ($events | Where-Object { $_.event_type -eq "task_succeeded" })) {
+          $events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingEvents = @($events | Where-Object { [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded" })
+          if ($matchingEvents.Count -ne 1) {
             throw "Persisted agent task_succeeded event is missing."
           }
 
