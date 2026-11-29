@@ -6524,3 +6524,80 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - #712/#716 owners: resolve their Acceptance failures; #716 additionally await resolver and Clippy terminal results.
 - GPT3: independent review of final exact HEAD; provide formal APPROVED if justified.
 - Repository secrets administrator: resolve Debricked credential/authorization failure.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 09:50 Asia/Taipei
+
+## Fresh exact-head snapshot
+
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Four OPEN PRs, all based on that Main SHA:
+  - #716 `7a4b60c67e4e40ae61122fed647295ffe479ad23` — Draft.
+  - #712 `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` — Ready (not Draft).
+  - #711 `79221317729d7f845be77ecb5b764646ec8bc951` — Draft; HEAD advanced since prior sweep.
+  - #706 `34f46b3a8a48fbee1ec91ba36acd184851cf913c` — Draft.
+- Review API still shows COMMENTED submissions only for all four; no APPROVED review observed.
+
+## Main exact-SHA gates
+
+- Latest observed Main PR Acceptance Gate `46212116279`: completed FAILURE.
+- System Health Recovery `46212116186`: SUCCESS.
+- Recovery Failure Observer `46212137793`: SUCCESS.
+- Exact-SHA Main check inventory includes multiple completed SKIPPED recovery verification steps; those are not successful execution of the skipped validations. Recovery/observer success does not override Acceptance FAILURE.
+
+## PR run/job evidence
+
+### #716 — HEAD `7a4b60c6...`
+
+- Core CI `46212111610`: QUEUED; resolver job `141187911800` QUEUED.
+- Clippy `46212111631`: IN_PROGRESS.
+- Dynamic PR `46212108686`: IN_PROGRESS.
+- Acceptance `46212109788`: FAILURE.
+- Debricked `46212107998`: FAILURE.
+- Keep Draft/HOLD; no CI terminal success or formal approval.
+
+### #711 — HEAD `79221317...` (new commit)
+
+- Core CI `46212125048`: PENDING; resolver job `141187953758` PENDING.
+- Clippy `46212125049`: IN_PROGRESS.
+- Dynamic PR `46212122251`: IN_PROGRESS.
+- Acceptance `46212123292`: FAILURE.
+- Debricked `46212121249`: FAILURE.
+- The new commit means the prior HEAD's Unit-test failure is historical evidence, not a test result for this new SHA. Await this SHA's actual Windows job before classifying its tests.
+
+### #706 — HEAD `34f46b3a...`
+
+- Core CI `46210635368`: IN_PROGRESS.
+- Resolver `141186074530`: SUCCESS.
+- Windows quality-gates job `141187599368`: IN_PROGRESS, currently installing locked dependencies; environment/Ollama/migration/schema/security/tests/build steps have not yet completed.
+- Separate Windows local-loop validation `46210635409` remains FAILURE on the known single regression: 187/188 pass, expected task scope but got system scope. SQLite reopen/read-back and Ollama sandbox E2E remain unverified from that failed run.
+- Current Core CI has not yet supplied a terminal result. Do not treat the separate failed validation or active Core CI as a pass.
+
+### #712 — HEAD `f77a31b8...`
+
+- Latest known Acceptance `46211069713`: FAILURE.
+- No new exact-head CI run was observed in the latest runs inventory.
+- Formal reviews remain COMMENTED only; not independently approved.
+
+## Tooling/evidence limitations
+
+- A batch attempt to fetch several raw job logs returned BlobNotFound/404. Job-level states and steps above are based on the successfully retrieved Actions job metadata; no unseen failing assertion is inferred.
+- PR #711 full metadata response included a large historical PR body. Historical SHA references in PR descriptions are not treated as current; live PR API HEAD is authoritative.
+
+## GPT5 work completed this sweep
+
+- Requeried Main branch, all OPEN PR metadata, exact-head workflow runs, jobs/steps, Main check-runs, and formal review submissions.
+- Detected #711 HEAD advancement to `79221317...`; explicitly separated new-SHA pending tests from old-SHA test failure.
+- Confirmed #706's previously queued Windows quality job is now actively installing dependencies, not yet at unit tests.
+- Updated this Operations handoff on the authorized GPT5 branch. Documentation-only; no Factory source, workflow, Runner, secrets, permissions, branch protection, Draft, approval, or merge state changed.
+- The handoff commit itself triggers fresh #716 checks; their queued/running states must be assessed on that new exact SHA before claiming completion.
+
+## Routing
+
+- GPT1/Factory: #706 remains the P0 Factory path; resolve the failure-scope regression, then produce exact-head Windows pass plus actual SQLite and Ollama sandbox E2E evidence.
+- GPT2/#711 owner: inspect the new exact HEAD `79221317...`; wait for resolver and Windows quality gates to materialize and terminate before drawing conclusions about tests.
+- #712/#716 owners: resolve Acceptance failures; #716 additionally needs resolver/Core CI terminal evidence.
+- GPT3: independently review final exact HEAD and submit formal APPROVED only if justified.
+- Repository secrets administrator: investigate repeated Debricked failures with credential evidence; do not assume identical root cause without logs.
