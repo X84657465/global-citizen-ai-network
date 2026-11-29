@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -12,12 +12,69 @@ function valid(overrides = {}) {
       runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
       jobs: REQUIRED_CI_JOBS.map(name => ({ name, runId, runAttempt, status: "completed", conclusion: "success" })) },
     preflight: { applicable: false, status: "not_applicable" },
+    factory: { applicable: false, status: "not_applicable" },
     hasCurrentHeadApproval: true, mergeable: true, draft: false, ...overrides,
   };
 }
 test("accepts four successful required jobs from one exact CI run and attempt", () => {
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
+function validFactory(overrides = {}) {
+  const runId = 54321, runAttempt = 4;
+  return {
+    applicable: true, workflowId: 765,
+    workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
+    event: "workflow_dispatch", runId, runAttempt, headSha: sha,
+    status: "completed", conclusion: "success",
+    jobs: [{
+      name: REQUIRED_FACTORY_JOB, runId, runAttempt, headSha: sha,
+      status: "completed", conclusion: "success",
+      steps: REQUIRED_FACTORY_STEPS.map(name => ({ name, status: "completed", conclusion: "success" }))
+    }],
+    ...overrides,
+  };
+}
+test("accepts Factory evidence only from the exact successful workflow run, attempt and HEAD", () => {
+  assert.equal(evaluateAcceptance(valid({ factory: validFactory() })).accepted, true);
+});
+test("rejects missing or unsupported Factory run identity and incomplete jobs", () => {
+  const missing = evaluateAcceptance(valid({ factory: { applicable: true, status: "missing" } }));
+  assert.ok(missing.failures.some(item => item.code === "FACTORY_RUN_IDENTITY_INVALID"));
+  assert.ok(missing.failures.some(item => item.code === "FACTORY_JOB_MISSING"));
+  const wrongEvent = evaluateAcceptance(valid({ factory: validFactory({ event: "pull_request" }) }));
+  assert.ok(wrongEvent.failures.some(item => item.code === "FACTORY_RUN_IDENTITY_INVALID"));
+  const wrongSha = evaluateAcceptance(valid({ factory: validFactory({ headSha: "b".repeat(40) }) }));
+  assert.ok(wrongSha.failures.some(item => item.code === "FACTORY_RUN_IDENTITY_INVALID"));
+});
+test("rejects skipped Factory jobs and missing, duplicate or failed critical steps", () => {
+  const skipped = validFactory();
+  skipped.jobs[0].conclusion = "skipped";
+  assert.ok(evaluateAcceptance(valid({ factory: skipped })).failures.some(item => item.code === "FACTORY_JOB_SKIPPED"));
+  for (const [mutate, code] of [
+    [job => { job.steps = []; }, "FACTORY_STEP_MISSING"],
+    [job => job.steps.push({ ...job.steps[0] }), "FACTORY_STEP_DUPLICATE"],
+    [job => { job.steps[0].conclusion = "failure"; }, "FACTORY_STEP_NOT_SUCCESS"],
+    [job => { job.headSha = "b".repeat(40); }, "FACTORY_JOB_NOT_SUCCESS"],
+  ]) {
+    const factory = validFactory();
+    mutate(factory.jobs[0]);
+    assert.ok(evaluateAcceptance(valid({ factory })).failures.some(item => item.code === code), code);
+  }
+});
+test("post-merge audit binds Factory E2E to a pre-merge exact-head attempt and records its evidence", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /const factoryApplicable = files\.some/);
+  assert.match(source, /\['push', 'workflow_dispatch'\]/);
+  assert.match(source, /factory-local-loop-windows-validation\.yml/);
+  assert.match(source, /requiredJobNames: \['Windows local queue, worker and SQLite read-back'\]/);
+  assert.match(source, /attemptCompletedAt <= evidenceCutoff/);
+  assert.match(source, /completedAt <= evidenceCutoff/);
+  assert.match(source, /headSha: job\.head_sha/);
+  assert.match(source, /factory,\s*hasCurrentHeadApproval/);
+  assert.match(source, /Factory E2E job evidence/);
+});
+
 test("rejects a required job with SKIPPED", () => {
   const input=valid(); input.ci.jobs[1].conclusion="skipped";
   assert.ok(evaluateAcceptance(input).failures.some(x=>x.code==="REQUIRED_JOB_SKIPPED"));
