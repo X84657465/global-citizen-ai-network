@@ -5,7 +5,7 @@ run-name: CI — ${{ github.event.pull_request.head.sha || github.sha }}
 
 concurrency:
   group: global-citizen-ai-network-ci-${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
-  cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/')) }}
+  cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/factory-p0-local-loop-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/factory-p0-local-loop-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/')) }}
 
 on:
   push:
