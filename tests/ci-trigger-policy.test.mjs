@@ -222,8 +222,11 @@ test("read-only PR metadata resolution uses hosted Linux and does not consume Wi
   const resolverJob = workflow.slice(start, end);
   assert.ok(resolverJob.includes("runs-on: ubuntu-latest"));
   assert.ok(resolverJob.includes("shell: pwsh"), "portable fallback diagnostics must explicitly use PowerShell Core on hosted Linux");
-  assert.match(resolverJob, /- name: Resolve current PR head and task marker[\\s\\S]*?shell: bash/,
-    "Node resolver must override the repository's Windows PowerShell default on hosted Linux");
+  const resolverStepStart = resolverJob.indexOf("- name: Resolve current PR head and task marker");
+  assert.notEqual(resolverStepStart, -1, "Node resolver step must be present");
+  const nextStepStart = resolverJob.indexOf("\n      - name:", resolverStepStart + 1);
+  const resolverStep = resolverJob.slice(resolverStepStart, nextStepStart === -1 ? undefined : nextStepStart);
+  assert.ok(resolverStep.includes("shell: bash"), "Node resolver must override the repository's Windows PowerShell default on hosted Linux");
   assert.doesNotMatch(resolverJob, /runs-on: \[self-hosted, Windows, X64\]/);
   assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}"),
     "read-only resolver runs must not serialize unrelated PRs behind one repository-wide concurrency group");
@@ -233,7 +236,7 @@ test("read-only PR metadata resolution uses hosted Linux and does not consume Wi
     "read-only resolver work must use the native Runner queue rather than a shared pending-work cap");
   assert.doesNotMatch(resolverJob, /:\s*write\b/);
   assert.ok(resolverJob.includes("cancel-in-progress: false"));
-  assert.equal(resolverJob.includes("shell: bash"), false);
+  assert.ok(resolverJob.includes("shell: bash"), "Only the Node metadata resolver needs the explicit Bash override");
   assert.ok(resolverJob.includes("contents: read"));
   assert.ok(resolverJob.includes("issues: read"));
   assert.ok(resolverJob.includes("pull-requests: read"));
