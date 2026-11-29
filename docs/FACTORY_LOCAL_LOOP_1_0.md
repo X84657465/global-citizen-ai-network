@@ -255,7 +255,9 @@ Added:
 
 ### 本機提交與讀回
 
-本機將 manifest 透過既有受信任的 SSH 連線送給工廠主機上的 `node scripts/factory-local-submit.mjs <key>`。由主機設定 `GCAN_FACTORY_SPOOL_DIR`，輸入從 stdin 傳入，回傳的 `task_id` 可用於同一主機上的 `factory-local logs <task-id>`。結果以 Worker 的 SQLite 紀錄為準，提交回執只代表檔案已送達。
+本機將 manifest 透過既有受信任的 SSH 連線送給工廠主機上的 `node scripts/factory-local-submit.mjs <key>`。由主機設定 `GCAN_FACTORY_SPOOL_DIR`，輸入從 stdin 傳入。提交回執代表檔案已送達。
+
+使用回傳的 `task_id` 在同一主機執行 `node scripts/factory-local-receipt.mjs <task-id>`，取得唯讀 JSON，查看本機驗收、協調器待送狀態與 Draft PR 紀錄。主機以 `GCAN_FACTORY_DB` 指向 Worker 的 SQLite。若尚未入列，回執回傳 `not_found`。
 
 重試時沿用相同 key 與相同檔案內容。若內容有變更，使用新 key。提交端與 Worker 使用同一個支援硬連結的任務目錄。
 
