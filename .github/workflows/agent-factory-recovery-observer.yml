@@ -195,38 +195,65 @@ jobs:
           // workflow-level success while required verification jobs were skipped.
           // Only classify recovery as NONE after every required controller/verify
           // job has completed successfully for the verified source run attempt.
-          const requiredRecoveryJobs = [
-            "Resolve completed exact-head CI before resetting system breaker",
-            "Verify hosted allocation failure and recover on Windows Runner",
-            "Verify completed exact-head CI before resetting system breaker"
-          ];
+          const requiredRecoveryJobs = {
+            resolver: "Resolve completed exact-head CI before resetting system breaker",
+            primary: "Verify completed exact-head CI before resetting system breaker",
+            fallback: "Verify hosted allocation failure and recover on Windows Runner"
+          };
           const jobsByName = new Map(evidence.jobs.map(job => [job.name, job]));
-          const requiredJobEvidence = requiredRecoveryJobs.map(name => {
-            const job = jobsByName.get(name);
-            return {
-              name,
-              status: job?.status || "missing",
-              conclusion: job?.conclusion || "missing"
-            };
-          });
-          const missingRequiredJobs = requiredJobEvidence
-            .filter(job => job.status === "missing" || job.conclusion === "missing")
-            .map(job => job.name);
-          const failedRequiredJobs = requiredJobEvidence
-            .filter(job => job.conclusion === "failure" || job.conclusion === "timed_out")
-            .map(job => job.name);
-          const allRequiredJobsSucceeded = requiredJobEvidence.length === requiredRecoveryJobs.length &&
-            requiredJobEvidence.every(job => job.status === "completed" && job.conclusion === "success");
+          const resolverJob = jobsByName.get(requiredRecoveryJobs.resolver);
+          const primaryJob = jobsByName.get(requiredRecoveryJobs.primary);
+          const fallbackJob = jobsByName.get(requiredRecoveryJobs.fallback);
+          const stepSucceeded = (job, name) => Boolean(job?.steps?.some(step =>
+            step.name === name && step.status === "completed" && step.conclusion === "success"
+          ));
+          const controllerStepName = "Verify completed CI provenance and reset global breaker";
+          const resolverStepSucceeded = stepSucceeded(resolverJob, "Resolve and verify the unique exact-head main PR");
+          const primaryControllerSucceeded = stepSucceeded(primaryJob, controllerStepName);
+          const fallbackControllerSucceeded = stepSucceeded(fallbackJob, controllerStepName);
+          const primaryWasAttempted = Boolean(primaryJob && primaryJob.status !== "completed" ? true :
+            primaryJob && primaryJob.conclusion !== "skipped");
+          const fallbackWasAttempted = Boolean(fallbackJob && fallbackJob.status !== "completed" ? true :
+            fallbackJob && fallbackJob.conclusion !== "skipped");
+          const requiredJobEvidence = [
+            { role: "resolver", name: requiredRecoveryJobs.resolver, status: resolverJob?.status || "missing", conclusion: resolverJob?.conclusion || "missing", required: true, stepSucceeded: resolverStepSucceeded },
+            { role: "primary_controller", name: requiredRecoveryJobs.primary, status: primaryJob?.status || "missing", conclusion: primaryJob?.conclusion || "missing", required: true, stepSucceeded: primaryControllerSucceeded },
+            { role: "windows_fallback", name: requiredRecoveryJobs.fallback, status: fallbackJob?.status || "missing", conclusion: fallbackJob?.conclusion || "missing", required: false, stepSucceeded: fallbackControllerSucceeded }
+          ];
           evidence.requiredRecoveryJobs = requiredJobEvidence;
-          evidence.requiredRecoveryJobsComplete = allRequiredJobsSucceeded;
 
+          // The Windows fallback is conditional: it must run only after the hosted
+          // controller fails before runner allocation. Requiring it on every healthy
+          // primary path would make a valid recovery impossible to classify as success.
+          // Conversely, workflow-level success with both controller paths skipped is
+          // a no-op, not proof that recovery was performed.
+          const resolverSucceeded = resolverJob?.status === "completed" &&
+            resolverJob?.conclusion === "success" && resolverStepSucceeded;
+          const primarySucceeded = primaryJob?.status === "completed" &&
+            primaryJob?.conclusion === "success" && primaryControllerSucceeded;
+          const fallbackSucceeded = fallbackJob?.status === "completed" &&
+            fallbackJob?.conclusion === "success" && fallbackControllerSucceeded;
+          const primaryFailed = primaryJob?.status === "completed" &&
+            (primaryJob?.conclusion === "failure" || primaryJob?.conclusion === "timed_out");
+          const fallbackRequired = primaryFailed;
+          const controllerSucceeded = primarySucceeded || (fallbackRequired && fallbackSucceeded);
+          const requiredMetadataAvailable = evidence.jobsAvailability === "SUCCESS" &&
+            resolverJob && primaryJob && fallbackJob;
           const verifiedSuccessfulRecovery = runIdentityVerified &&
-            evidence.jobsAvailability === "SUCCESS" &&
             evidence.runMetadata?.availability === "SUCCESS" &&
             evidence.runMetadata?.conclusion === "success" &&
             evidence.source?.conclusion === "success" &&
-            allRequiredJobsSucceeded;
+            requiredMetadataAvailable &&
+            resolverSucceeded &&
+            controllerSucceeded;
+          evidence.requiredRecoveryJobsComplete = Boolean(verifiedSuccessfulRecovery);
+          evidence.recoveryPath = primarySucceeded ? "hosted_controller" :
+            fallbackSucceeded ? "windows_fallback" :
+            primaryFailed ? "fallback_incomplete" : "no_controller_execution";
 
+          const failedRequiredJobs = [resolverJob, primaryJob, fallbackJob].filter(job =>
+            job && (job.conclusion === "failure" || job.conclusion === "timed_out")
+          );
           evidence.failureClassification = verifiedSuccessfulRecovery ? "NONE" :
             (evidence.failedSteps.length || failedRequiredJobs.length) ? "FAILED_STEP_IDENTIFIED" : "UNKNOWN";
 
@@ -234,15 +261,18 @@ jobs:
             evidence.failureStage = "completed_success";
           } else if (!runIdentityVerified) {
             evidence.failureStage = "RUN_IDENTITY_UNVERIFIED";
-          } else if (evidence.jobsAvailability !== "SUCCESS") {
+          } else if (evidence.jobsAvailability !== "SUCCESS" || !resolverJob || !primaryJob || !fallbackJob) {
             evidence.failureStage = "REQUIRED_JOB_METADATA_UNAVAILABLE";
-          } else if (missingRequiredJobs.length) {
-            evidence.failureStage = "REQUIRED_RECOVERY_JOBS_MISSING: " + missingRequiredJobs.join(", ");
-          } else if (!allRequiredJobsSucceeded) {
-            const incomplete = requiredJobEvidence
-              .filter(job => job.status !== "completed" || job.conclusion !== "success")
-              .map(job => job.name + " [" + job.status + "/" + job.conclusion + "]");
-            evidence.failureStage = "REQUIRED_RECOVERY_JOBS_NOT_SUCCESS: " + incomplete.join(", ");
+          } else if (!resolverSucceeded) {
+            evidence.failureStage = "EXACT_HEAD_RESOLVER_NOT_SUCCESS";
+          } else if (primaryFailed && !fallbackSucceeded) {
+            evidence.failureStage = "WINDOWS_FALLBACK_NOT_SUCCESS";
+          } else if (!primarySucceeded && !fallbackSucceeded) {
+            evidence.failureStage = "NO_CONTROLLER_EXECUTION: primary=" +
+              (primaryJob.status + "/" + primaryJob.conclusion) + "; fallback=" +
+              (fallbackJob.status + "/" + fallbackJob.conclusion);
+          } else if (!controllerSucceeded) {
+            evidence.failureStage = "CONTROLLER_PATH_NOT_VERIFIED";
           }
           evidence.captureStatus = "complete";
           evidence.capturedAt = new Date().toISOString();
