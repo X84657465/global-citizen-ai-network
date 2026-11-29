@@ -71,3 +71,18 @@ test("Windows E2E validates both the Factory loop PR and its stacked publisher r
 test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {
   assert.match(workflow, /\$runExitCode = \$LASTEXITCODE[\s\S]*?if \(\$null -eq \$candidate -or \$null -eq \$candidate\.task -or \[string\]\$candidate\.task\.id -cne \$taskId\) \{\s*throw "[^"]+"\s*\}\s*if \(\$runExitCode -eq 0 -and \$candidate\.claimed -eq \$true -and \$candidate\.completed -eq \$true -and \$candidate\.task\.status -ceq "succeeded" -and \$candidate\.publication\.state -ceq "deferred_local_only"\) \{\s*\$runResult = \$candidate\s*break/, "reject a missing or wrong task ID before classifying retry, and require zero exit before accepting a receipt");
 });
+
+test("SQLite E2E binds execution, unique readback and success event to the same task", () => {
+  const sqlite = /- name: Execute one real SQLite-backed local queue task and reopen evidence\n([\s\S]*?)(?=\n      - name:)/.exec(workflow);
+  assert.ok(sqlite);
+  for (const guard of [
+  "[string]$runResult.task.id -cne $taskId",
+  "$null -eq $runResult.task.result.exit_code -or $runResult.task.result.exit_code -ne 0",
+  "$matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })",
+  "if ($matchingRows.Count -ne 1)",
+  "$null -eq $restored.result.exit_code -or $restored.result.exit_code -ne 0",
+  "[string]$_.task_id -ceq $taskId -and $_.event_type -ceq \"task_succeeded\""
+] ) {
+    assert.ok(sqlite[1].includes(guard), "missing SQLite evidence guard: " + guard);
+  }
+});
