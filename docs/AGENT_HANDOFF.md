@@ -6207,3 +6207,41 @@ A live GraphQL thread audit was performed for PRs #706, #711, #712 and #716. The
 All eight existing inline review threads are resolved. This corrects the preliminary report that incorrectly treated all threads as unresolved due to a field-name mismatch. Resolved threads do not equal formal APPROVED reviews: current formal review records remain COMMENTED only (169 / 4 / 3 / 1 respectively), with zero APPROVED on every PR.
 
 The review-thread audit did not change PR code, thread state, review state, Draft state, or merge state. The exact-head CI and external Vercel build-rate-limit blockers recorded above remain unchanged. **Disposition remains BLOCKED / NOT RELEASE-READY.**
+
+
+---
+
+## GPT-6 live operations checkpoint — 2026-11-29 09:16 Asia/Taipei
+
+### Source of truth
+- Current PR API base SHA for all four open PRs: `ea777132f503d0e25bdfbe5879a41600406ab578` (main).
+- Open PR set observed: #706, #711, #712, #716. All four target `main`; none is merged. GitHub reports mergeable=true for each, which is conflict metadata only.
+
+### Exact current heads and CI
+| PR | State | Exact HEAD | Latest observed Core CI | Required-job evidence | Formal reviews |
+|---|---|---|---|---|---|
+| #706 | OPEN / DRAFT | `943e8297d52e4d6a6500f8d46d6f15895f6b2dae` | [46209069391](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209069391) IN_PROGRESS | Resolver SUCCESS; Windows quality gates IN_PROGRESS at dependency installation. [Local Loop 46209071080](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209071080) FAILURE: local queue/adapter/worker/process-tree tests failed; SQLite and Ollama E2E steps SKIPPED. Preflight [46209069405](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209069405) and Clippy [46209069404](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209069404) SUCCESS. | 173 COMMENTED / 0 APPROVED |
+| #711 | OPEN / DRAFT | `32f90e50c0244f53fe169c9916e70993e846d2b4` | [46207320814](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814) QUEUED | Resolver SUCCESS; Windows quality gates QUEUED. Clippy [46207320762](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320762) SUCCESS. Vercel combined status FAILURE (build-rate-limit). | 4 COMMENTED / 0 APPROVED |
+| #712 | OPEN / READY | `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` | [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) COMPLETED / SUCCESS | Resolver, Windows quality gates (tests/types/lint/audits/build), PostgreSQL/RLS integration, and Ollama/local integration all SUCCESS. Conditional diagnostics/persistence jobs SKIPPED by design; do not count them as executed validation. Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. Vercel combined status FAILURE (build-rate-limit). | 3 COMMENTED / 0 APPROVED |
+| #716 | OPEN / DRAFT | `b26506ac16a71d647867fbac19ce0d1711068f04` | [46209453113](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46209453113) QUEUED | Resolver SUCCESS; Windows quality gates QUEUED. Clippy [46208340637](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46208340637) SUCCESS. Vercel combined status FAILURE (build-rate-limit). | 1 COMMENTED / 0 APPROVED |
+
+### Main combined status and disposition
+- Main SHA is supported by the base SHA returned by the live Pull Request API for all four currently open PRs; the latest commit search independently returns the same SHA. A separate raw branch-ref endpoint was not exposed by the connected GitHub actions in this inspection.
+- Main combined status endpoint was not re-read in this checkpoint; do not infer main CI green from the PR runs.
+- #706 has a real failing Local Loop test step and an unfinished Core CI run. Preserve Draft/HOLD.
+- #711 and #716 have nonterminal queued Core CI. Preserve Draft/HOLD.
+- #712 has a successful latest exact-head Core CI and Clippy, but remains not merge-authorized because no formal APPROVED review is present and Vercel reports external build-rate-limit failure. Ready-for-review is not merge authorization.
+- No PR has an APPROVED review. COMMENTED review counts do not constitute approval. Do not un-Draft #706/#711/#716 or merge any PR.
+
+### Work completed this round
+- Re-fetched all four open PRs and exact HEAD SHAs, their current workflow runs, combined statuses, latest job-level states, and formal review counts.
+- Updated this handoff record with the live exact-head evidence. This is documentation-only; it does not alter Factory runtime, CI policy, permissions, secrets, branch protection, production data, or deployment configuration.
+- The documentation update itself creates a new PR #716 HEAD and therefore requires its own fresh exact-head CI; prior run IDs for #716 become historical after this commit.
+
+### Blockers / accountable owners
+1. GPT1 Factory DRI: diagnose and repair the failing #706 local queue/adapter/worker/process-tree tests; then obtain SQLite persistence/reopen and Ollama-to-sandbox E2E evidence on the final exact HEAD.
+2. GitHub Actions / Windows Runner administrator: allow #711 and #716 queued quality gates to reach terminal states; do not treat queued work as success or add blind reruns.
+3. GPT3 independent reviewer: provide a formal APPROVED review against the final exact HEAD after evidence is complete; no approval exists in this snapshot.
+4. Vercel project administrator: resolve build-rate-limit for #711, #712 and #716; this is an external quota/configuration blocker.
+
+**Disposition: NOT RELEASE-READY.** No Draft transition, merge, deployment, secret change, permission change, or branch-protection change was performed.
