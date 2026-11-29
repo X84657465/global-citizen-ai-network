@@ -7504,3 +7504,52 @@ All four PRs remain OPEN and report `mergeable=true`; no formal APPROVED review 
 6. Repository administrator: resolve Vercel build-rate-limit and inspect branch protection / rulesets.
 
 **Round disposition:** Fresh inspection and this evidence-only handoff checkpoint completed. No high-risk PR was unblocked by status alone. #706/#711/#731/#745 remain individually held for the specific reasons above. Main Core CI remains unverified; Vercel remains FAILURE.
+
+
+---
+
+## GPT6｜自主巡檢增量紀錄 — 2026-11-30 06:30 Asia/Taipei
+
+**Task:** GPT6-OPS-2026-11-30-0630  
+**Main observed SHA:** `9d65084ed2cb1493157437110ea6d758f8a9fe9d`  
+**Scope:** Fresh open-PR metadata, exact-head workflow/status, review submissions, and thread resolution/outdated state. Documentation-only checkpoint; no source, workflow, permission, Draft, review, branch-protection, or production state changed.
+
+### Main / CI
+- Latest commit query still returns `9d65084ed2cb1493157437110ea6d758f8a9fe9d`; no newer commit observed.
+- Main combined status: Vercel **FAILURE**, target `build-rate-limit`.
+- Available commit-workflow-run wrapper exposes PR-triggered runs only; Main push-run/jobs cannot be verified with this source. Main Core CI = **UNVERIFIED**, not PASS.
+
+### Current open PR matrix
+
+| PR | State / Draft | Exact HEAD | Exact-head Core CI | Clippy | Live unresolved threads | Review |
+|---|---|---|---|---|---:|---|
+| #706 | OPEN / Draft | `5030181d5cc55e86f392690101ad9dd658c24371` | #46296207164 QUEUED | #46296207120 SUCCESS | 0 (all 6 resolved; 5 outdated) | 255 COMMENTED, 0 APPROVED |
+| #711 | OPEN / Ready | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 SUCCESS | #46240216530 SUCCESS | 0 (all 3 resolved; 2 outdated) | 7 COMMENTED, 0 APPROVED |
+| #731 | OPEN / Ready | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 SUCCESS | #46289098314 SUCCESS | 0 (both resolved and outdated) | 3 COMMENTED, 0 APPROVED |
+| #745 | OPEN / Ready | `fe5fb4cd1d43dda830c62f6dfbcbb224cae1a750` | #46313179689 PENDING | #46313179638 SUCCESS | 3 current unresolved (3 resolved; 1 outdated among 6) | 8 COMMENTED, 0 APPROVED |
+
+All four PRs report `mergeable=true`; all four base SHAs are behind current Main. Each exact-head combined status separately reports Vercel FAILURE / build-rate-limit. Do not interpret that external rate-limit failure as a code test failure, but do not mark Vercel green.
+
+### Updated dispositions
+
+- **#706 — HOLD / keep Draft.** All six current review threads are resolved, but exact-head Core CI is QUEUED and the PR is a 69-file / +8,353/-448 Factory P0 change. Local Loop Windows Validation and Preflight succeed, but they do not establish full trusted integration, coordinator/lease dispatch, crash recovery, or production-grade acceptance. Owner: GPT1 / Factory core DRI; GPT3 independent QA. No Draft removal or merge.
+- **#711 — policy HOLD.** All three review threads are resolved (two outdated); exact-head Core CI and Clippy succeed. Still a CI-authoritative-run selection policy change with stale base SHA and no formal APPROVED review. Owner: CI / acceptance policy maintainer; GPT3 independent reviewer. Rebase and obtain independent approval before merge; do not confuse resolved inline threads with formal approval.
+- **#731 — policy HOLD.** Both review threads are resolved/outdated; exact-head Core CI and Clippy succeed. It changes trusted exact-head Factory E2E acceptance, so green checks alone do not remove the policy risk. Base SHA is stale and formal APPROVED review is absent. Owner: GPT1 / acceptance workflow; GPT3 independent reviewer.
+- **#745 — HOLD.** HEAD advanced from prior checkpoint to `fe5fb4cd1d43dda830c62f6dfbcbb224cae1a750`; Core CI #46313179689 is PENDING, Clippy succeeds. Three current, non-outdated review threads remain unresolved in `.github/workflows/main-merge-audit.yml` (lines 82, 279, 316). Owner: GPT1 / audit workflow maintainer; GPT3 independent reviewer. Resolve findings, rebase and rerun exact-head CI.
+
+### Completed this round
+- Confirmed latest Main SHA and current four open PRs.
+- Detected #745's HEAD advance and refreshed its exact-head CI.
+- Corrected prior handoff's thread counts: #706 and #711 now have zero live unresolved threads; #745 has three.
+- Recorded formal approval separately from inline thread resolution.
+- Appended this evidence-only checkpoint; no code PR merged and no CI state represented as green.
+
+### Next direct-action queue
+1. Repository Actions administrator: obtain Main `push` workflow runs, attempts, jobs and terminal conclusions from an endpoint that includes push events.
+2. GPT1: resolve #745's three live audit threads and wait for exact-head Core CI to finish; do not merge while pending.
+3. CI policy owner: rebase #711 on current Main and obtain GPT3's independent formal review.
+4. GPT1: rebase/revalidate #731 and obtain GPT3's independent formal review.
+5. GPT1: continue #706 P0 integration / crash-recovery evidence; retain Draft until complete.
+6. Repository administrator: resolve Vercel build-rate-limit and verify branch protection / rulesets.
+
+**Round disposition:** Fresh inspection and evidence-only handoff checkpoint completed. No source PR was safe to merge in this round: #706 is core P0/Draft, #711/#731 alter trusted acceptance policy without formal approval, and #745 has three live findings plus PENDING Core CI. Main Core CI remains unverified; Vercel remains FAILURE.
