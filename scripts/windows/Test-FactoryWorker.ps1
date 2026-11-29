@@ -172,6 +172,7 @@ try {
 
   $localQueuePassed = $false
   $supervisorPassed = $false
+  $aiPassed = $false
   if ($script:NodeReady -and (Test-Path -LiteralPath $script:CliPath)) {
     $env:GCAN_FACTORY_DB = Join-Path $tempRoot "queue-smoke.sqlite"
     $env:GCAN_FACTORY_COORDINATOR_URL = ""
@@ -331,6 +332,7 @@ try {
         if (@($agentEvents | Where-Object { $_.event_type -eq "task_succeeded" }).Count -lt 1) {
           throw "Accepted Ollama task success event was not persisted."
         }
+        $aiPassed = $true
         Add-Check "Ollama AI + isolated tests + Trusted Oracle" "PASS" ("Model " + $result.plan_artifact.model + " generated code; sandbox tests and Trusted Oracle passed; SQLite evidence reopened.")
       } catch {
         Add-Check "Ollama AI + isolated tests + Trusted Oracle" "FAIL" $_.Exception.Message
@@ -362,7 +364,7 @@ try {
     Add-Check "Draft PR publication" "BLOCKED" "Cross-executor coordinator source was not found."
   }
 
-  if (@($script:reportLines | Where-Object { $_ -like "[PASS] Ollama AI + isolated tests + Trusted Oracle -*" }).Count -gt 0) {
+  if ($aiPassed) {
     Add-Check "Trusted Oracle technical QA" "PASS" "Independent Trusted Oracle ran in a separate network-disabled sandbox and its evidence was persisted."
   } else {
     Add-Check "Trusted Oracle technical QA" "BLOCKED" "A real Ollama task and separate Trusted Oracle run were not verified."

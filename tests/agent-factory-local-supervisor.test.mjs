@@ -238,10 +238,9 @@ test("Windows supervisor restarts a crashed worker and preserves completed SQLit
     const queue = createLocalFactoryQueue({ databasePath: fixture.databasePath });
     try {
       const restored = queue.list().filter(({ id }) => [firstTask, secondTask].includes(id));
-      assert.deepEqual(restored.map(({ id, status, attempts }) => [id, status, attempts]), [
-        [firstTask, "succeeded", 1],
-        [secondTask, "succeeded", 1],
-      ]);
+      const byId = new Map(restored.map(({ id, status, attempts }) => [id, { status, attempts }]));
+      assert.deepEqual(byId.get(firstTask), { status: "succeeded", attempts: 1 });
+      assert.deepEqual(byId.get(secondTask), { status: "succeeded", attempts: 1 });
     } finally {
       queue.close();
     }
