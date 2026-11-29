@@ -369,7 +369,7 @@ GPT5 的授權邊界：
 2. **領域／產品 Owner：** 確認交付符合其模組或產品需求與契約。領域／產品接受不取代獨立技術審查。
 3. **GPT3 獨立架構／品質審查：** 對架構、安全、資料邊界、整合、測試品質及故障模式作獨立判定，結論為 PASS、FAIL、BLOCKED 或 NEEDS_CHANGES，並綁定 Repository、PR、精確 HEAD SHA 與證據。GPT3 若曾撰寫、實作、主導或實質影響該變更，不得審查該變更；應由專案負責人指定另一位合格且獨立的 Reviewer。
 4. **GitHub 正式 APPROVED：** 必須由實際 GitHub 登入身分提交，該 Reviewer 須與 Developer／實作者獨立、具備 Repository 所需 Review 權限，並已檢查目前 PR HEAD SHA。只有正式 review state 為 APPROVED 才符合此條件；COMMENT／COMMENTED、一般留言、CodeRabbit／Codex 摘要或聊天中的 GPT3 PASS 均不能替代。若 GPT3 沒有可驗證且獨立的 GitHub Reviewer 身分，必須由專案負責人指定另一位合格 Reviewer；未指定或無權限時維持 BLOCKED。
-5. **合併授權者：** 由符合 Repository 政策、具實際 GitHub 合併權限的 Maintainer 或受控自動化執行。只有在必要獨立 Review、領域／產品驗收、目前 HEAD 的必要 CI／外部 Checks、未解阻擋 threads、mergeability 與 Branch Protection 全部符合後，才可依政策合併。GPT3 的技術 PASS 或 GitHub APPROVED 本身均不授予合併權。
+5. **合併授權者：** 由符合 Repository 政策、具實際 GitHub 合併權限的 Maintainer 或受控自動化執行。只有在必要獨立 Review、領域／產品驗收、目前 HEAD 的必要 CI／外部 Checks、未解阻擋 threads、mergeability 與 Branch Protection 全部符合後，才可依政策合併。執行合併時，PR HEAD SHA 必須與已確認必要 Review 及 Checks 所對應的 SHA 完全一致。若 HEAD 已變更，必須停止合併，依下述 PR HEAD 更新規則重新確認，並在新 HEAD 符合所有合併條件後才可繼續。GPT3 的技術 PASS 或 GitHub APPROVED 本身均不授予合併權。
 
 PR HEAD 一旦改變，必須重新確認受影響的測試、CI、GPT3 審查及正式 Review 是否仍對應目前 SHA；舊 SHA 的核准不得自動沿用。治理總綱本身的修改亦適用相同分離原則：作者不得審查或批准自己的修改；本文件維持 PROPOSED，直到完成未參與撰寫者的獨立審查及 Repository 正式治理接受程序。
 
