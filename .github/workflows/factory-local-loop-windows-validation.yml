@@ -215,7 +215,10 @@ jobs:
             Write-Host "FACTORY_AGENT_RUN_ONCE_OUTPUT_END"
             if ($runOutput) {
               $candidate = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
-              if ($candidate.claimed -and $candidate.completed -and $candidate.task.status -eq "succeeded" -and $candidate.publication.state -eq "deferred_local_only") {
+              if ($null -eq $candidate -or $null -eq $candidate.task -or [string]$candidate.task.id -cne $taskId) {
+                throw "Local agent run-once returned missing or mismatched task identity."
+              }
+              if ($runExitCode -eq 0 -and $candidate.claimed -eq $true -and $candidate.completed -eq $true -and $candidate.task.status -ceq "succeeded" -and $candidate.publication.state -ceq "deferred_local_only") {
                 $runResult = $candidate
                 break
               }
