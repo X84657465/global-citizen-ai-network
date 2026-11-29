@@ -247,14 +247,18 @@ jobs:
               filename === 'lib/agent-factory-trusted-oracle.mjs' ||
               filename === 'lib/agent-factory-cross-executor-coordinator.mjs' ||
               filename === 'scripts/factory-local.mjs' ||
+              filename.startsWith('scripts/factory-local-') ||
               filename === 'scripts/factory-coordinator-smoke-test.mjs' ||
+              filename.startsWith('scripts/windows/') ||
               filename.startsWith('tests/agent-factory-local-') ||
+              filename.startsWith('tests/agent-factory-') ||
               filename === 'tests/agent-factory-cross-executor-coordinator.test.mjs' ||
               filename === 'tests/agent-factory-trusted-oracle.test.mjs' ||
               filename === 'tests/factory-local-loop-e2e-oracle.test.mjs' ||
               filename === '.github/workflows/factory-local-loop-windows-validation.yml' ||
               filename.startsWith('supabase/functions/factory-coordinator/') ||
-              (filename.startsWith('supabase/migrations/') && /factory/i.test(filename))
+              (filename.startsWith('supabase/migrations/') && /factory/i.test(filename)) ||
+              (filename.startsWith('supabase/tests/') && /factory/i.test(filename))
             );
             const factoryApplicable = files.some(file =>
               factoryPathMatches(file.filename) ||
