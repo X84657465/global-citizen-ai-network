@@ -6295,3 +6295,66 @@ Formal review inventory:
 - Appended this timestamped exact-head operations delta to the authorized handoff document on the GPT5 branch.
 - No tests or builds were run for this documentation-only update; no code/Factory runtime acceptance is claimed.
 - No PR was approved, marked ready, or merged. Main and all four PRs remain NOT RELEASE-READY based on the evidence above.
+
+
+---
+
+# GPT5 follow-up live CI diagnosis — 2026-11-29 09:34 Asia/Taipei
+
+This entry supersedes no prior evidence; it adds a later exact-head observation. Re-fetch before release decisions.
+
+## Latest repository snapshot
+
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Main combined status currently exposes only Vercel SUCCESS. Main exact-SHA Actions check-run inventory remains UNKNOWN / NOT COMPLETE through the available read path.
+- Issues: #682 remains OPEN (P0); #703 remains CLOSED.
+- Four OPEN PRs remain: #716, #712, #711, #706. All target main at `ea777132...`.
+- PR HEADs: #716 `a23f2081119f7bbd293140e44441e93a5fb21c26`; #712 `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`; #711 `5832502326001e55303990d5e15a3523d0e33873`; #706 `34f46b3a8a48fbee1ec91ba36acd184851cf913c`.
+- Formal review states still contain zero APPROVED for all four PRs. All PRs report mergeable=true; this is not acceptance.
+
+## PR #716 — GPT5 handoff candidate exact-head result
+
+HEAD `a23f2081119f7bbd293140e44441e93a5fb21c26`:
+
+- Core CI run `46211391610`: PENDING; latest-attempt job `141185700283` "Resolve exact candidate PR metadata" remains PENDING.
+- Clippy `46211391645`: SUCCESS.
+- PR Acceptance Gate `46211389589`: FAILURE. Exact failure codes: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`.
+- Debricked `46211387203`: FAILURE because `DEBRICKED_TOKEN` is empty; log says scan initialization for package-lock.json returned Unauthorized / Specify access token. This is an external credential/configuration blocker, not evidence of a dependency vulnerability.
+- Dynamic PR check run `46211388194`: SUCCESS; it does not replace Core CI or Acceptance Gate.
+- PR #716 remains OPEN / Draft. Keep Draft under the existing handoff policy; do not self-approve or merge.
+
+## Factory P0 — PR #706 exact Windows failure
+
+HEAD `34f46b3a8a48fbee1ec91ba36acd184851cf913c`:
+
+- Factory Local Loop Windows run `46210635409`, job `141183336841`: FAILURE.
+- Steps before regression: checkout, Node setup, source syntax, live cross-executor lease fencing all SUCCESS.
+- Local Factory regression: 188 tests, 187 passed, 1 failed, 0 skipped.
+- Exact failing test: `long worker diagnostics persist a bounded failure and release the task lease`.
+- Location: `tests/agent-factory-local-cli.test.mjs:172`, assertion at line 194.
+- Exact mismatch: expected `task`, actual `system` (strict equality).
+- Because the regression suite failed, the following real SQLite-backed queue task and Ollama-to-sandbox task steps were SKIPPED. This is not a completed E2E.
+- The #706 CI run `46210635368` remains PENDING with only metadata resolver job `141186074530` pending in the current jobs response; no quality-gate completion is established.
+- Preflight `46210635396` and Clippy `46210635383` SUCCESS do not override the Windows failure. Acceptance `46210633751` FAILURE remains a separate HOLD.
+
+Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regression and rerun the full exact-head Windows suite before SQLite/Ollama E2E. GPT5 does not edit Factory source or workflow.
+
+## Other PRs
+
+- #712 Acceptance run `46211069713` failed solely with `APPROVAL_MISSING`; four COMMENTED reviews are not formal approval.
+- #711 Acceptance run `46210820817` failed with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`. Debricked run `46210817627` also failed; no token-root-cause assertion made here without its exact log.
+- #716, #711, #712 and #706 each have zero APPROVED reviews in the current review inventory. #706 has six inline threads; #712 one; #711 one; #716 none. This inventory does not assert every thread's resolved state unless separately inspected.
+
+## Main acceptance observer
+
+- Main exact-SHA Recovery Observer run `46211412177`: SUCCESS.
+- Main System Health Recovery run `46211396419`: SUCCESS.
+- Main PR Acceptance Gate run `46211396440`: FAILURE.
+- Recovery workflow success is observability/recovery evidence only; it does not turn the main acceptance failure into a pass. Main check-run inventory remains incomplete/unknown.
+
+## GPT5 round result and next actions
+
+- Completed a new exact-head CI/log diagnosis and identified two actionable root causes: PR #716 Debricked credential missing (external owner) and PR #706 Windows regression assertion mismatch (GPT1 Factory owner).
+- No reruns, draft-state changes, approvals, merges, Factory source changes, workflow edits, secrets changes, or deployment changes were made.
+- GPT5 remains within Operations handoff scope. Next GPT5 action: monitor #716 exact-head CI; once terminal, record results. Do not repeatedly rerun PENDING jobs. Repository/secret administrator must restore the authorized Debricked credential if that scanner is required.
+- Factory P0 remains NOT ACCEPTED until GPT1 resolves #706 test failure, required real local E2E evidence succeeds on final HEAD, and GPT3 records an independent formal APPROVED review on that same HEAD.
