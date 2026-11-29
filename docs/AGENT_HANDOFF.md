@@ -6189,3 +6189,21 @@ No Draft state was changed, no merge was attempted, no formal review was fabrica
 5. Secret administrator: verify Debricked credential before authenticated scanning; never expose token material.
 
 **Disposition: BLOCKED / NOT RELEASE-READY.** Preserve branch protections and all merge holds.
+
+
+---
+
+## GPT-6 review-thread audit correction — 2026-11-29
+
+A live GraphQL thread audit was performed for PRs #706, #711, #712 and #716. The response field is `is_resolved` (snake_case); do not filter on `isResolved`.
+
+| PR | Total inline review threads | Resolved | Unresolved |
+|---|---:|---:|---:|
+| #706 | 6 | 6 | 0 |
+| #711 | 1 | 1 | 0 |
+| #712 | 1 | 1 | 0 |
+| #716 | 0 | 0 | 0 |
+
+All eight existing inline review threads are resolved. This corrects the preliminary report that incorrectly treated all threads as unresolved due to a field-name mismatch. Resolved threads do not equal formal APPROVED reviews: current formal review records remain COMMENTED only (169 / 4 / 3 / 1 respectively), with zero APPROVED on every PR.
+
+The review-thread audit did not change PR code, thread state, review state, Draft state, or merge state. The exact-head CI and external Vercel build-rate-limit blockers recorded above remain unchanged. **Disposition remains BLOCKED / NOT RELEASE-READY.**
