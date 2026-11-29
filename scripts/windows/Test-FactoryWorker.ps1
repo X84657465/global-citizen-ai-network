@@ -76,7 +76,152 @@ function Invoke-FactoryJson {
   } catch {
     throw ("Factory CLI did not return valid JSON: " + $raw)
   }
-  return [pscustomobject]@{ Value = $value; ExitCode = $exitCode; Raw = $raw }
+  return [pscustomobject]@{ Value = $value; ExitCode = $exitCode; Raw = $raw; Stderr = $stderr }
+}
+
+
+function Invoke-FactoryTestPipeline {
+  param([string[]]$Arguments, [string]$LogPath)
+  # Windows PowerShell 5.1 can surface native stderr as a terminating error
+  # when Stop is active. Keep it in the TAP log and trust the process exit code.
+  $previousErrorAction = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    & $script:NodeExe @Arguments 2>&1 | Tee-Object -FilePath $LogPath | Out-Host
+    $exitCode = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previousErrorAction
+  }
+  return [int]$exitCode
+}
+
+function Assert-FactoryAgentTaskIdentity {
+  param([object]$Candidate, [string]$ExpectedTaskId)
+  if ($null -eq $Candidate -or $null -eq $Candidate.Value -or
+      $null -eq $Candidate.Value.task -or
+      [string]$Candidate.Value.task.id -cne $ExpectedTaskId) {
+    throw "Ollama run-once response did not identify the submitted task."
+  }
+}
+
+function Test-FactoryAgentRunSuccess {
+  param([object]$Candidate, [string]$ExpectedTaskId)
+  if ($null -eq $Candidate -or $Candidate.ExitCode -ne 0 -or
+      $null -eq $Candidate.Value -or $null -eq $Candidate.Value.task -or
+      [string]$Candidate.Value.task.id -cne $ExpectedTaskId) {
+    return $false
+  }
+  return ($Candidate.Value.claimed -eq $true -and
+    $Candidate.Value.completed -eq $true -and
+    $Candidate.Value.task.status -ceq "succeeded" -and
+    $Candidate.Value.publication.state -ceq "deferred_local_only")
+}
+
+function Test-FactoryProcessGuards {
+  $previousNodeExe = $script:NodeExe
+  $previousCliPath = $script:CliPath
+  $testRoot = Join-Path $script:TempRoot "native-process-guards"
+  New-Item -ItemType Directory -Path $testRoot -Force | Out-Null
+  try {
+    $cmd = Get-Command cmd.exe -ErrorAction Stop
+    $script:NodeExe = $cmd.Source
+    $script:CliPath = "/c"
+
+    $jsonSuccessPath = Join-Path $testRoot "json-success.cmd"
+    $jsonSuccess = @'
+@echo off
+echo {"ok":true}
+1>&2 echo diagnostic stderr
+exit /b 0
+'@
+    [System.IO.File]::WriteAllText($jsonSuccessPath, $jsonSuccess.Trim() + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
+    $good = Invoke-FactoryJson @($jsonSuccessPath) -AllowFailure
+    if ($good.ExitCode -ne 0 -or $good.Value.ok -ne $true -or $good.Stderr -notmatch "diagnostic stderr") {
+      throw "Valid JSON with diagnostic stderr and exit 0 was not preserved."
+    }
+
+    $jsonFailurePath = Join-Path $testRoot "json-success-nonzero.cmd"
+    $jsonFailure = @'
+@echo off
+echo {"claimed":true,"completed":true,"task":{"id":"expected-task","status":"succeeded"},"publication":{"state":"deferred_local_only"}}
+1>&2 echo diagnostic stderr
+exit /b 1
+'@
+    [System.IO.File]::WriteAllText($jsonFailurePath, $jsonFailure.Trim() + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
+    $bad = Invoke-FactoryJson @($jsonFailurePath) -AllowFailure
+    if ($bad.ExitCode -ne 1 -or (Test-FactoryAgentRunSuccess -Candidate $bad -ExpectedTaskId "expected-task")) {
+      throw "Success-looking JSON with a nonzero native exit code was accepted."
+    }
+    $strictRejected = $false
+    try {
+      $null = Invoke-FactoryJson @($jsonFailurePath)
+    } catch {
+      $strictRejected = $true
+    }
+    if (-not $strictRejected) {
+      throw "The strict Factory CLI wrapper did not reject a nonzero native exit code."
+    }
+
+    $goodCandidate = [pscustomobject]@{ ExitCode = 0; Value = $bad.Value }
+    if (-not (Test-FactoryAgentRunSuccess -Candidate $goodCandidate -ExpectedTaskId "expected-task")) {
+      throw "A valid same-task exit-0 success result was rejected."
+    }
+    $wrongValue = [pscustomobject]@{
+      claimed = $true
+      completed = $true
+      task = [pscustomobject]@{ id = "different-task"; status = "retry_wait" }
+      publication = [pscustomobject]@{ state = "deferred_local_only" }
+    }
+    $wrongCandidate = [pscustomobject]@{ ExitCode = 0; Value = $wrongValue }
+    $wrongRejected = $false
+    try {
+      Assert-FactoryAgentTaskIdentity -Candidate $wrongCandidate -ExpectedTaskId "expected-task"
+    } catch {
+      $wrongRejected = $true
+    }
+    if (-not $wrongRejected -or (Test-FactoryAgentRunSuccess -Candidate $wrongCandidate -ExpectedTaskId "expected-task")) {
+      throw "A response for a different task was not rejected before retry classification."
+    }
+
+    $tapSuccessPath = Join-Path $testRoot "tap-warning-success.cmd"
+    $tapSuccess = @'
+@echo off
+echo TAP version 13
+1>&2 echo Native TAP stderr warning
+echo # tests 1
+echo # pass 1
+echo # fail 0
+exit /b 0
+'@
+    [System.IO.File]::WriteAllText($tapSuccessPath, $tapSuccess.Trim() + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
+    $tapSuccessLog = Join-Path $testRoot "tap-warning-success.log"
+    $tapSuccessExit = Invoke-FactoryTestPipeline -Arguments @("/c", $tapSuccessPath) -LogPath $tapSuccessLog
+    $tapSuccessText = [System.IO.File]::ReadAllText($tapSuccessLog)
+    if ($tapSuccessExit -ne 0 -or $tapSuccessText -notmatch "Native TAP stderr warning") {
+      throw "Native TAP stderr warning with exit 0 was not captured without changing success."
+    }
+
+    $tapFailurePath = Join-Path $testRoot "tap-warning-failure.cmd"
+    $tapFailure = @'
+@echo off
+echo TAP version 13
+1>&2 echo Native TAP stderr warning
+echo # tests 1
+echo # pass 0
+echo # fail 1
+exit /b 1
+'@
+    [System.IO.File]::WriteAllText($tapFailurePath, $tapFailure.Trim() + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
+    $tapFailureLog = Join-Path $testRoot "tap-warning-failure.log"
+    $tapFailureExit = Invoke-FactoryTestPipeline -Arguments @("/c", $tapFailurePath) -LogPath $tapFailureLog
+    $tapFailureText = [System.IO.File]::ReadAllText($tapFailureLog)
+    if ($tapFailureExit -ne 1 -or $tapFailureText -notmatch "Native TAP stderr warning") {
+      throw "Native TAP stderr warning with exit 1 was not captured with the failure preserved."
+    }
+  } finally {
+    $script:NodeExe = $previousNodeExe
+    $script:CliPath = $previousCliPath
+  }
 }
 
 Write-Host ""
@@ -89,6 +234,15 @@ try {
     Add-Check "Windows host" "FAIL" "This launcher must run on Windows."
   } else {
     Add-Check "Windows host" "PASS" "Windows PowerShell execution environment detected."
+  }
+
+  if ($env:OS -eq "Windows_NT") {
+    try {
+      Test-FactoryProcessGuards
+      Add-Check "Windows PowerShell native process guards" "PASS" "JSON stderr/exit-code handling, task identity, and TAP stderr/exit-code capture passed."
+    } catch {
+      Add-Check "Windows PowerShell native process guards" "FAIL" $_.Exception.Message
+    }
   }
 
   $nodeCommand = Get-Command node.exe -ErrorAction SilentlyContinue
@@ -177,8 +331,7 @@ try {
       $testLog = Join-Path $evidenceRoot "factory-regression.tap.log"
       Push-Location $script:RepoRoot
       try {
-        & $script:NodeExe --test $testFiles 2>&1 | Tee-Object -FilePath $testLog
-        $testExit = $LASTEXITCODE
+        $testExit = Invoke-FactoryTestPipeline -Arguments (@("--test") + $testFiles) -LogPath $testLog
       } finally { Pop-Location }
       if ($testExit -eq 0) {
         $unitTestsPassed = $true
@@ -227,8 +380,7 @@ try {
       $supervisorLog = Join-Path $evidenceRoot "supervisor-recovery.tap.log"
       Push-Location $script:RepoRoot
       try {
-        & $script:NodeExe --test tests/agent-factory-local-supervisor.test.mjs 2>&1 | Tee-Object -FilePath $supervisorLog
-        $supervisorExit = $LASTEXITCODE
+        $supervisorExit = Invoke-FactoryTestPipeline -Arguments @("--test", "tests/agent-factory-local-supervisor.test.mjs") -LogPath $supervisorLog
       } finally { Pop-Location }
       if ($supervisorExit -ne 0) {
         throw ("Windows supervisor restart test failed with exit code " + $supervisorExit + ". Log: " + $supervisorLog)
@@ -314,9 +466,8 @@ try {
         $agentRun = $null
         for ($attempt = 1; $attempt -le 3; $attempt++) {
           $candidate = Invoke-FactoryJson @("run-once") -AllowFailure
-          if ($candidate.Value.claimed -and $candidate.Value.completed -and
-              $candidate.Value.task.status -eq "succeeded" -and
-              $candidate.Value.publication.state -eq "deferred_local_only") {
+          Assert-FactoryAgentTaskIdentity -Candidate $candidate -ExpectedTaskId $agentTaskResult.task.id
+          if (Test-FactoryAgentRunSuccess -Candidate $candidate -ExpectedTaskId $agentTaskResult.task.id) {
             $agentRun = $candidate.Value
             break
           }
