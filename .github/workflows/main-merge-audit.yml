@@ -10,6 +10,10 @@ on:
         description: "Merged PR number to audit"
         required: true
         type: number
+      expected_head_sha:
+        description: "Immutable source HEAD SHA from the merged PR"
+        required: true
+        type: string
 
 concurrency:
   group: merge-audit-pr-${{ github.event.pull_request.number || github.event.inputs.pr_number || github.run_id }}
@@ -46,10 +50,20 @@ jobs:
             );
             const owner = context.repo.owner;
             const repo = context.repo.repo;
-            const prNumber = context.eventName === 'workflow_dispatch'
+            const isManualDispatch = context.eventName === 'workflow_dispatch';
+            const prNumber = isManualDispatch
               ? Number(context.payload.inputs && context.payload.inputs.pr_number)
               : context.payload.pull_request.number;
-            if (!prNumber) throw new Error('A valid merged PR number is required.');
+            const headSha = isManualDispatch
+              ? String(context.payload.inputs && context.payload.inputs.expected_head_sha || '').trim()
+              : String(context.payload.pull_request && context.payload.pull_request.head &&
+                  context.payload.pull_request.head.sha || '').trim();
+            if (!Number.isSafeInteger(prNumber) || prNumber <= 0) {
+              throw new Error('A valid merged PR number is required.');
+            }
+            if (!/^[0-9a-f]{40}$/i.test(headSha)) {
+              throw new Error('An explicit immutable merged source HEAD SHA is required.');
+            }
 
             const prResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             const pr = prResponse.data;
@@ -57,7 +71,19 @@ jobs:
               core.notice('PR #' + prNumber + ' is not merged; merge audit is not applicable.');
               return;
             }
-            const headSha = pr.head.sha;
+            // The PR object's head.sha is mutable after merge. Prove that the immutable
+            // event/dispatch SHA is associated with this merged PR before using it.
+            const associatedPullsResponse = await github.request(
+              'GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls',
+              { owner, repo, commit_sha: headSha,
+                headers: { accept: 'application/vnd.github+json' } }
+            );
+            const isAssociatedMergedPr = associatedPullsResponse.data.some(item =>
+              item.number === prNumber && Boolean(item.merged_at)
+            );
+            if (!isAssociatedMergedPr) {
+              throw new Error('Expected source HEAD SHA is not associated with the specified merged PR.');
+            }
             const mergedAt = Date.parse(pr.merged_at || '');
             if (!Number.isFinite(mergedAt)) {
               throw new Error('PR merged_at is missing or invalid; historical acceptance evidence cannot be established.');
