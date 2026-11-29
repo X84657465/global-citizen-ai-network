@@ -3,7 +3,13 @@ import { runOllamaSmokeTest } from "../lib/ollama-smoke-test.mjs";
 const baseUrl = process.env.OLLAMA_BASE_URL || "http://127.0.0.1:11434";
 const timeoutMs = Number(process.env.OLLAMA_SMOKE_TIMEOUT_MS ?? 180000);
 try {
-  const result = await runOllamaSmokeTest({ baseUrl, timeoutMs });
+  const modelName = process.env.GCAN_OLLAMA_MODEL?.trim() || null;
+  const result = await runOllamaSmokeTest({
+    baseUrl,
+    timeoutMs,
+    modelName,
+    onModelSelected: (model) => console.log("Selected Ollama model: " + model),
+  });
   console.log("Ollama inference smoke test passed.");
   console.log("Model: " + result.model);
   console.log("Response bytes: " + result.response_bytes);
