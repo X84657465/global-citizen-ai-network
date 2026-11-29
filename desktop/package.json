@@ -1,0 +1,13 @@
+{
+  "name": "gcan-factory-commander-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Windows desktop shell for the existing GCAN Factory web control center.",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^40.0.0"
+  }
+}
