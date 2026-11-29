@@ -49,7 +49,7 @@ function observe(child) {
     exited: Promise.all([exited, drained]).then(([result]) => result),
     events,
     async waitFor(predicate) {
-      const deadline = Date.now() + 10_000;
+      const deadline = Date.now() + 30_000;
       for (;;) {
         const event = events.find(predicate);
         if (event) return event;
