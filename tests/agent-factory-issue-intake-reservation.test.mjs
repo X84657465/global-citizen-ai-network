@@ -177,3 +177,17 @@ test("Worker-incompatible Issue contracts never reach immutable reservation", as
     assert.equal(f.calls.filter(x => x === "reserve").length, 1);
   }
 });
+
+test("publication target branch validation rejects dotted path components like PostgreSQL", () => {
+  for (const baseBranch of ["release./main", "feature/segment.", "feature/.hidden"]) {
+    assert.throws(() => createLocalFactoryPublicationTarget({
+      taskId: "github-issue-42", repository: "owner/repo", baseBranch,
+      baseSha: "c".repeat(40), contractSha256: "d".repeat(64),
+    }), /valid task, repository, base branch/);
+  }
+  const valid = createLocalFactoryPublicationTarget({
+    taskId: "github-issue-42", repository: "owner/repo", baseBranch: "release/v2",
+    baseSha: "c".repeat(40), contractSha256: "d".repeat(64),
+  });
+  assert.equal(valid.base_branch, "release/v2");
+});
