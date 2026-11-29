@@ -314,12 +314,21 @@ jobs:
           const failedRequiredJobs = [resolverJob, primaryJob, fallbackJob].filter(job =>
             job && (job.conclusion === "failure" || job.conclusion === "timed_out")
           );
-          const classifyFailure = ({ verifiedSuccessfulRecovery, failedSteps, failedRequiredJobs }) =>
-            verifiedSuccessfulRecovery ? "NONE" :
-              (failedSteps.length || failedRequiredJobs.length) ? "FAILED_STEP_IDENTIFIED" : "UNKNOWN";
-          assert.equal(classifyFailure({ verifiedSuccessfulRecovery: false, failedSteps: [], failedRequiredJobs: [] }), "UNKNOWN");
-          assert.equal(classifyFailure({ verifiedSuccessfulRecovery: false, failedSteps: [{ conclusion: "failure" }], failedRequiredJobs: [] }), "FAILED_STEP_IDENTIFIED");
+          const classifyFailure = ({ runIdentityVerified, verifiedSuccessfulRecovery, failedSteps, failedRequiredJobs }) => {
+            if (!runIdentityVerified) return "UNKNOWN";
+            if (verifiedSuccessfulRecovery) return "NONE";
+            return (failedSteps.length || failedRequiredJobs.length) ? "FAILED_STEP_IDENTIFIED" : "UNKNOWN";
+          };
+          const classificationFixture = { runIdentityVerified: true, verifiedSuccessfulRecovery: false, failedSteps: [], failedRequiredJobs: [] };
+          const failedStepFixture = { ...classificationFixture, failedSteps: [{ conclusion: "failure" }] };
+          const failedJobFixture = { ...classificationFixture, failedRequiredJobs: [{ conclusion: "timed_out" }] };
+          assert.equal(classifyFailure(classificationFixture), "UNKNOWN");
+          assert.equal(classifyFailure(failedStepFixture), "FAILED_STEP_IDENTIFIED");
+          assert.equal(classifyFailure(failedJobFixture), "FAILED_STEP_IDENTIFIED");
+          assert.equal(classifyFailure({ ...failedStepFixture, runIdentityVerified: false }), "UNKNOWN");
+          assert.equal(classifyFailure({ ...failedJobFixture, runIdentityVerified: false }), "UNKNOWN");
           evidence.failureClassification = classifyFailure({
+            runIdentityVerified,
             verifiedSuccessfulRecovery,
             failedSteps: evidence.failedSteps,
             failedRequiredJobs
