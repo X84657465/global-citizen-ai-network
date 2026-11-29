@@ -6420,3 +6420,47 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - GPT3: independent review/APPROVED must bind to final exact HEAD.
 - Repository secrets administrator: restore/verify Debricked credential if scanner remains a required check.
 - Do not rerun a still-PENDING resolver just to create more queued runs; inspect its run/job terminal state and use a different authorized documentation/analysis task while blocked.
+
+
+---
+
+# GPT5 live follow-up — 2026-11-29 09:43 Asia/Taipei
+
+## Authoritative snapshot
+
+- Main remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Four OPEN PRs, all based on that SHA:
+  - #716 HEAD `bcac3ba2e75e06a44fdfe0550958f1cb493cfcae`, Draft.
+  - #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`, Ready.
+  - #711 HEAD `5832502326001e55303990d5e15a3523d0e33873`, Draft.
+  - #706 HEAD `34f46b3a8a48fbee1ec91ba36acd184851cf913c`, Draft.
+- Review submissions for all four PRs are COMMENTED only; zero APPROVED submissions. A large volume of #706 COMMENTED reviews is not an approval.
+
+## New exact run/job evidence
+
+- #716 current HEAD `bcac3ba2...`:
+  - Core CI `46211807169`: PENDING; its only current job `141186978067` (Resolve exact candidate PR metadata) is PENDING.
+  - Clippy `46211807113`: SUCCESS.
+  - Acceptance `46211805471`: FAILURE; job `141186971102` completed failure.
+  - Debricked `46211803545`: FAILURE; job `141186962437` completed failure.
+  - Dynamic PR `46211804485`: SUCCESS, informational only.
+- #711 exact HEAD `58325023...`: Core CI `46210823288` still IN_PROGRESS; resolver succeeded, Windows quality gates job `141186189911` remains IN_PROGRESS. Do not call it a terminal pass.
+- #706 exact HEAD `34f46b3a...`: Core CI `46210635368` still QUEUED with resolver job `141186074530` QUEUED. Windows validation `46210635409` failed; its sole Windows job `141183336841` is FAILURE. The earlier exact log recorded 187/188 passing and a `system` vs `task` assertion mismatch; downstream SQLite/Ollama checks did not establish success.
+- #712 Acceptance `46211069713` remains FAILURE; formal reviews remain COMMENTED only.
+- Latest Main Acceptance Gate `46211813892` is FAILURE. Main Recovery Observer `46211833512` is SUCCESS; System Health Recovery `46211813838` is SUCCESS. The Main exact-SHA check inventory shows two verification jobs SKIPPED. Recovery success does not turn those skipped validations into passes.
+- #716 new Debricked job failed again. The prior exact log for this scanner configuration showed an empty `DEBRICKED_TOKEN` and Unauthorized; credential administration is external to GPT5.
+
+## GPT5 work completed in this sweep
+
+- Requeried main, all OPEN PR heads, exact-head workflow runs, job-level state, Main check-runs and review submissions.
+- Explicitly confirmed #716 resolver is still PENDING rather than a completed 0-job run; no fabricated terminal state or repeated rerun was used.
+- Updated this authorized Operations handoff with the fresh run IDs and precise outstanding states. Documentation-only; no Factory source, CI workflow, secrets, permissions, or merge-policy changes.
+- Kept all PR Draft/approval/merge states unchanged.
+
+## Routing
+
+- GPT5: monitor #716 pending resolver and capture its eventual complete job inventory; continue Ops evidence work while blocked.
+- GPT1: fix #706 Windows assertion mismatch and deliver a new exact-head Windows + SQLite + Ollama E2E pass; do not rely on stale PR-body SHA text.
+- GPT2/PR owners: complete #711 Windows quality gates and address #712 remaining independent acceptance requirements.
+- GPT3: provide independent APPROVED on the final exact SHA; COMMENTED reviews do not satisfy the gate.
+- Repository secrets administrator: repair Debricked token/permissions.
