@@ -8,7 +8,7 @@ on:
   pull_request_review:
     types: [submitted, edited, dismissed]
   workflow_run:
-    workflows: ["CI", "AI Agent Task Preflight"]
+    workflows: ["CI", "AI Agent Task Preflight", "Factory Local Loop Windows Validation"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -53,7 +53,24 @@ jobs:
           script: |
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS } = require(policyPath);
+            const policy = require(policyPath);
+            const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
+            // The workflow checks out trusted main policy; keep metadata-run filtering local
+            // so an older default-branch policy export cannot crash the acceptance gate.
+            const normalizeWorkflowPath = policy.normalizeWorkflowPath ??
+              ((value) => typeof value === 'string' ? value.replace(/@.*$/, '') : null);
+            const matchesPullRequestRun = policy.matchesPullRequestRun ?? ((run, pull) =>
+              run.event === 'pull_request' && run.head_sha === pull.head.sha &&
+              run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
+              run.pull_requests.some(candidate => candidate.number === pull.number &&
+                candidate.head?.ref === pull.head.ref &&
+                candidate.base?.ref === pull.base.ref));
+            const isMetadataOnlyCiRun = typeof policy.isMetadataOnlyCiRun === 'function'
+              ? policy.isMetadataOnlyCiRun
+              : (run, headSha) => run.event === 'pull_request' &&
+                normalizeWorkflowPath(run.path) === '.github/workflows/ci.yml' &&
+                run.head_sha === headSha &&
+                run.display_title === 'CI metadata-only — ' + headSha;
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const marker = '<!-- pr-acceptance-gate -->';
@@ -66,6 +83,7 @@ jobs:
             }
             if (context.eventName === 'workflow_run') {
               eventSha = context.payload.workflow_run && context.payload.workflow_run.head_sha;
+              const eventBranch = context.payload.workflow_run && context.payload.workflow_run.head_branch;
               const payloadPrs = context.payload.workflow_run && context.payload.workflow_run.pull_requests;
               if (Array.isArray(payloadPrs) && payloadPrs.length === 1) {
                 prNumber = payloadPrs[0].number;
@@ -77,7 +95,7 @@ jobs:
                 const matches = associated.data.filter(item =>
                   item.state === 'open' &&
                   item.base && item.base.ref === 'main' &&
-                  item.head && item.head.sha === eventSha &&
+                  item.head && item.head.ref === eventBranch &&
                   item.base.repo && item.base.repo.full_name === owner + '/' + repo
                 );
                 if (matches.length === 1) prNumber = matches[0].number;
@@ -109,14 +127,14 @@ jobs:
             if (workflow.path !== '.github/workflows/ci.yml') {
               throw new Error('CI workflow path did not match the required trusted workflow.');
             }
-            const workflowRunsResponse = await github.rest.actions.listWorkflowRuns({
+            const workflowRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
               owner, repo, workflow_id: workflow.id, head_sha: headSha,
               event: 'pull_request', per_page: 100
             });
-            const matchingRuns = workflowRunsResponse.data.workflow_runs
-              .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
-                run.event === 'pull_request' && run.path === '.github/workflows/ci.yml')
-              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+            const matchingRuns = workflowRuns
+              .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/ci.yml' &&
+                !isMetadataOnlyCiRun(run, headSha))
+              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
             const selectedRun = matchingRuns[0] || null;
             let ci = { workflowId: workflow.id, workflowPath: workflow.path, event: 'pull_request',
               runId: selectedRun ? selectedRun.id : null,
@@ -132,7 +150,7 @@ jobs:
                 status: job.status, conclusion: job.conclusion
               }));
             }
-            // Check runs remain informational only; Preflight acceptance is bound to its exact workflow run/attempt.
+            // Check runs remain informational only; Preflight and Factory E2E acceptance are bound to exact workflow runs/attempts.
             const checkRuns = await github.paginate(github.rest.checks.listForRef, {
               owner, repo, ref: headSha, per_page: 100
             });
@@ -155,6 +173,8 @@ jobs:
               'lib/agent-path-safety.mjs',
               'lib/agent-scratch-evidence.mjs',
               'lib/agent-publisher-branch.mjs',
+              'lib/agent-factory-local-publisher.mjs',
+              'tests/agent-factory-local-publisher.test.mjs',
               'lib/agent-task-pr-metadata.mjs',
               'scripts/resolve-agent-task-pr.mjs',
               'lib/agent-factory-policy.mjs',
@@ -198,14 +218,13 @@ jobs:
             if (preflightWorkflow.path !== '.github/workflows/agent-task-preflight.yml') {
               throw new Error('Preflight workflow path did not match the required trusted workflow.');
             }
-            const preflightRunsResponse = await github.rest.actions.listWorkflowRuns({
+            const preflightRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
               owner, repo, workflow_id: preflightWorkflow.id, head_sha: headSha,
               event: 'pull_request', per_page: 100
             });
-            const matchingPreflightRuns = preflightRunsResponse.data.workflow_runs
-              .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
-                run.event === 'pull_request' && run.path === '.github/workflows/agent-task-preflight.yml')
-              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+            const matchingPreflightRuns = preflightRuns
+              .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/agent-task-preflight.yml')
+              .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
             const selectedPreflightRun = matchingPreflightRuns[0] || null;
             preflight = {
               applicable: true, workflowId: preflightWorkflow.id,
@@ -227,6 +246,52 @@ jobs:
               }));
             }
             }
+            // Factory execution and publisher-integrity changes both require the
+            // real Windows local-loop E2E bound to this PR head and exact attempt.
+            const factoryApplicable = [706, 710].includes(prNumber);
+            let factory = { applicable: false, status: 'not_applicable' };
+            if (factoryApplicable) {
+              const factoryWorkflowResponse = await github.request(
+                'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
+                { owner, repo, workflow_id: 'factory-local-loop-windows-validation.yml', headers: { accept: 'application/vnd.github+json' } }
+              );
+              const factoryWorkflow = factoryWorkflowResponse.data;
+              if (factoryWorkflow.path !== '.github/workflows/factory-local-loop-windows-validation.yml') {
+                throw new Error('Factory Windows E2E workflow path did not match the required trusted workflow.');
+              }
+              const factoryRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                owner, repo, workflow_id: factoryWorkflow.id, head_sha: headSha,
+                event: 'pull_request', per_page: 100
+              });
+              const matchingFactoryRuns = factoryRuns
+                .filter(run => matchesPullRequestRun(run, pr) &&
+                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml')
+                .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+              const selectedFactoryRun = matchingFactoryRuns[0] || null;
+              factory = {
+                applicable: true, workflowId: factoryWorkflow.id,
+                workflowPath: factoryWorkflow.path, event: 'pull_request',
+                runId: selectedFactoryRun ? selectedFactoryRun.id : null,
+                runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
+                headSha, status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
+                conclusion: selectedFactoryRun ? selectedFactoryRun.conclusion : null,
+                jobs: []
+              };
+              if (selectedFactoryRun) {
+                const factoryJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: selectedFactoryRun.id,
+                  attempt_number: selectedFactoryRun.run_attempt, per_page: 100
+                });
+                factory.jobs = factoryJobsResponse.data.jobs.map(job => ({
+                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                    name: step.name, status: step.status, conclusion: step.conclusion
+                  })) : []
+                }));
+              }
+            }
+
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
@@ -258,6 +323,7 @@ jobs:
               currentHeadSha: headSha,
               ci,
               preflight,
+              factory,
               hasCurrentHeadApproval,
               mergeable: pr.mergeable,
               draft: pr.draft
@@ -276,6 +342,7 @@ jobs:
               '- Evaluated HEAD SHA: ' + headSha,
               '- Result: **' + (evaluation.accepted ? 'ACCEPTED' : 'HOLD') + '**',
               '- Preflight: ' + evaluation.preflight,
+              '- Factory Windows E2E: ' + (factory.applicable ? factory.status + '/' + (factory.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
               '',
               '### Acceptance findings',
               failureSummary,
@@ -292,9 +359,11 @@ jobs:
             const hasHoldLabel = labelResponse.data.some(label => label.name === holdLabel);
 
             const currentPrResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
-            if (currentPrResponse.data.head.sha !== headSha) {
-              core.setFailed('PR #' + prNumber + ' advanced from evaluated SHA ' + headSha + ' to ' +
-                currentPrResponse.data.head.sha + '; skipping stale acceptance updates.');
+            if (currentPrResponse.data.head.sha !== headSha || currentPrResponse.data.base.ref !== pr.base.ref ||
+                currentPrResponse.data.head.ref !== pr.head.ref || currentPrResponse.data.state !== 'open' ||
+                currentPrResponse.data.draft !== pr.draft) {
+              core.setFailed('PR #' + prNumber + ' changed while evaluating ' + headSha + ' against ' + pr.base.ref +
+                '; skipping stale acceptance updates.');
               return;
             }
             if (!evaluation.accepted) {
