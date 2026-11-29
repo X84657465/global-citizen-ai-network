@@ -51,11 +51,11 @@ jobs:
               run.workflow_id === workflow.id &&
               actualPath === trustedWorkflowPath &&
               workflow.path === trustedWorkflowPath &&
-              run.event === "workflow_run";
+              run.event === "pull_request";
           };
           const identityFixture = {
             id: 42, run_attempt: 2, head_sha: "a".repeat(40), workflow_id: 7,
-            path: trustedWorkflowPath + "@refs/heads/main", event: "workflow_run"
+            path: trustedWorkflowPath + "@refs/heads/main", event: "pull_request"
           };
           const sourceFixture = { runId: "42", runAttempt: "2", headSha: "a".repeat(40) };
           const workflowFixture = { id: 7, path: trustedWorkflowPath };
@@ -63,7 +63,7 @@ jobs:
           assert.equal(identityMatches({ ...identityFixture, workflow_id: 8 }, sourceFixture, workflowFixture), false);
           assert.equal(identityMatches({ ...identityFixture, path: ".github/workflows/untrusted.yml@refs/heads/main" }, sourceFixture, workflowFixture), false);
           assert.equal(identityMatches({ ...identityFixture, event: "push" }, sourceFixture, workflowFixture), false);
-          assert.equal(identityMatches({ ...identityFixture, event: "pull_request" }, sourceFixture, workflowFixture), false);
+          assert.equal(identityMatches({ ...identityFixture, event: "workflow_run" }, sourceFixture, workflowFixture), false);
           assert.equal(identityMatches({ ...identityFixture, id: 43 }, sourceFixture, workflowFixture), false);
 
           // Regression fixture: JSON serialization must preserve quotes and backslashes
