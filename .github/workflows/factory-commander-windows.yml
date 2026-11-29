@@ -1,0 +1,56 @@
+name: Factory Commander Windows Installer
+
+on:
+  push:
+    branches: [codex/factory-commander-desktop-shell]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    if: github.ref == 'refs/heads/codex/factory-commander-desktop-shell'
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 25
+    concurrency:
+      group: global-citizen-ai-network-self-hosted-runner
+      queue: max
+      cancel-in-progress: false
+    env:
+      ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/gcan-electron-builder
+      ELECTRON_CACHE: ${{ runner.temp }}/gcan-electron
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      npm_config_cache: ${{ runner.temp }}/gcan-desktop-npm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Install desktop dependencies and check entrypoints
+        shell: powershell
+        run: |
+          npm --prefix desktop ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw "Desktop dependency installation failed." }
+          npm --prefix desktop test
+          if ($LASTEXITCODE -ne 0) { throw "Desktop entrypoint checks failed." }
+      - name: Build the Windows x64 NSIS installer
+        id: package
+        shell: powershell
+        run: npm --prefix desktop run dist:win
+      - name: Install, render Factory, and verify server shutdown
+        shell: powershell
+        run: |
+          $installers = @(Get-ChildItem desktop/dist -Filter '*-x64-Setup.exe' -File)
+          if ($installers.Count -ne 1) { throw "Expected exactly one Windows x64 setup executable." }
+          .\desktop\windows-smoke.ps1 -Installer $installers[0].FullName
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.package.outcome == 'success'
+        with:
+          name: GCAN-Factory-Commander-Windows-x64
+          path: |
+            desktop/dist/*-x64-Setup.exe
+            desktop/dist/factory-desktop-smoke.log
+          if-no-files-found: error

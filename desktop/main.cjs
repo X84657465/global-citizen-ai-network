@@ -1,69 +1,78 @@
-const { app, BrowserWindow, shell } = require("electron");
-const { spawn } = require("node:child_process");
-const { setTimeout: delay } = require("node:timers/promises");
+const { app, BrowserWindow, dialog, shell, utilityProcess } = require("electron");
+const fs = require("node:fs");
 const path = require("node:path");
 
-const projectRoot = path.resolve(__dirname, "..");
 const host = "127.0.0.1";
-const port = Number(process.env.GCAN_FACTORY_PORT || 3100);
-const factoryUrl = `http://${host}:${port}/factory`;
-let serverProcess;
-let mainWindow;
-let stopping = false;
+const smoke = process.argv.includes("--gcan-desktop-smoke");
+let server;
+let window;
+let closing = false;
+let logPath;
+
+function log(message) {
+  const line = "[" + new Date().toISOString() + "] " + String(message).trimEnd() + "\n";
+  if (logPath) {
+    try {
+      fs.appendFileSync(logPath, line);
+    } catch {
+      console.error("Unable to write the Factory desktop log.");
+      logPath = undefined;
+    }
+  }
+  if (smoke) process.stdout.write(line);
+}
 
 function startFactoryServer() {
-  const isWindows = process.platform === "win32";
-  const command = isWindows ? "cmd.exe" : "npm";
-  const args = isWindows
-    ? ["/d", "/s", "/c", "npm run dev -- --hostname 127.0.0.1 --port " + port]
-    : ["run", "dev", "--", "--hostname", host, "--port", String(port)];
-
-  serverProcess = spawn(command, args, {
-    cwd: projectRoot,
-    windowsHide: true,
-    shell: false,
-    stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, HOSTNAME: host, PORT: String(port) },
+  const directory = app.isPackaged
+    ? path.join(process.resourcesPath, "factory-server")
+    : path.join(__dirname, ".build", "server");
+  const entry = path.join(directory, "server.js");
+  if (!fs.existsSync(entry)) throw new Error("Production Factory server missing. Run npm --prefix desktop run build:server.");
+  const allowed = /^(PATH|SystemRoot|WINDIR|TEMP|TMP|TMPDIR|USERPROFILE|HOME)$/i;
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => allowed.test(key)));
+  const child = utilityProcess.fork(entry, [], {
+    cwd: directory,
+    env: { ...env, NODE_ENV: "production", HOSTNAME: host, NEXT_TELEMETRY_DISABLED: "1" },
+    serviceName: "GCAN Factory",
+    stdio: "pipe",
   });
-  serverProcess.stdout.on("data", (chunk) => process.stdout.write("[factory] " + chunk));
-  serverProcess.stderr.on("data", (chunk) => process.stderr.write("[factory] " + chunk));
-  serverProcess.once("error", (error) => {
-    console.error("Unable to start the existing Next.js Factory app:", error);
-  });
-  serverProcess.once("exit", (code, signal) => {
-    if (!stopping && mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send("factory-server-exited", { code, signal });
-    }
+  server = child;
+  child.stdout.on("data", log);
+  child.stderr.on("data", log);
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Factory server did not become ready within 45 seconds.")), 45_000);
+    child.on("message", (message) => {
+      if (message?.type !== "gcan-ready" || !Number.isInteger(message.port) || message.port < 1 || message.port > 65535) return;
+      clearTimeout(timer);
+      resolve("http://" + host + ":" + message.port + "/factory");
+    });
+    child.once("exit", (code) => {
+      clearTimeout(timer);
+      if (server === child) server = null;
+      if (closing) return;
+      reject(new Error("Factory server exited with code " + code + "."));
+      if (window) handleFailure(new Error("Factory server stopped with code " + code + "."));
+    });
   });
 }
 
-async function waitForFactoryServer(timeoutMs = 90_000) {
-  const deadline = Date.now() + timeoutMs;
-  let lastError;
-  while (Date.now() < deadline) {
-    if (serverProcess?.exitCode !== null && serverProcess?.exitCode !== undefined) {
-      throw new Error("Factory web server exited before becoming ready (code " + serverProcess.exitCode + ").");
+function openExternal(value) {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" && !url.username && !url.password) {
+      shell.openExternal(url.href).catch(log);
     }
-    try {
-      const response = await fetch(`http://${host}:${port}/factory`, {
-        signal: AbortSignal.timeout(2_000),
-      });
-      if (response.ok) return;
-      lastError = new Error("Factory server returned HTTP " + response.status);
-    } catch (error) {
-      lastError = error;
-    }
-    await delay(500);
+  } catch {
+    // Ignore malformed renderer navigation.
   }
-  throw new Error("Factory web server did not become ready within " + timeoutMs + "ms: " + String(lastError));
 }
 
-function createWindow() {
-  mainWindow = new BrowserWindow({
+async function createWindow(factoryUrl) {
+  window = new BrowserWindow({
     width: 1440,
     height: 920,
-    minWidth: 980,
-    minHeight: 680,
+    minWidth: 800,
+    minHeight: 600,
     title: "GCAN Factory Commander",
     backgroundColor: "#101827",
     show: false,
@@ -76,50 +85,86 @@ function createWindow() {
       webSecurity: true,
     },
   });
-
-  mainWindow.once("ready-to-show", () => mainWindow.show());
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://")) shell.openExternal(url);
+  if (!smoke) window.once("ready-to-show", () => window?.show());
+  const localOrigin = new URL(factoryUrl).origin;
+  function permitted(value) {
+    try {
+      const url = new URL(value);
+      return url.origin === localOrigin && (url.pathname === "/factory" || url.pathname.startsWith("/factory/"));
+    } catch {
+      return false;
+    }
+  }
+  const contents = window.webContents;
+  contents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  contents.session.setPermissionCheckHandler(() => false);
+  contents.setWindowOpenHandler(({ url }) => {
+    openExternal(url);
     return { action: "deny" };
   });
-  mainWindow.webContents.on("will-navigate", (event, url) => {
-    const destination = new URL(url);
-    const localOrigin = new URL(factoryUrl).origin;
-    const isFactoryRoute = destination.origin === localOrigin &&
-      (destination.pathname === "/factory" || destination.pathname.startsWith("/factory/"));
-    if (!isFactoryRoute) event.preventDefault();
+  contents.on("will-navigate", (event, url) => {
+    if (!permitted(url)) {
+      event.preventDefault();
+      openExternal(url);
+    }
   });
-  mainWindow.loadURL(factoryUrl);
-}
-
-function stopFactoryServer() {
-  stopping = true;
-  if (!serverProcess || serverProcess.killed) return;
-  if (process.platform === "win32" && serverProcess.pid) {
-    spawn("taskkill.exe", ["/pid", String(serverProcess.pid), "/T", "/F"], {
-      windowsHide: true,
-      stdio: "ignore",
-    });
-  } else {
-    serverProcess.kill("SIGTERM");
-  }
-}
-
-app.whenReady().then(async () => {
-  startFactoryServer();
-  try {
-    await waitForFactoryServer();
-    createWindow();
-  } catch (error) {
-    console.error(error);
+  contents.on("will-redirect", (event, url) => {
+    if (!permitted(url)) event.preventDefault();
+  });
+  await window.loadURL(factoryUrl);
+  if (smoke) {
+    const rendered = await contents.executeJavaScript(
+      "Boolean(document.querySelector('main') && document.body.innerText.includes('AGENT FACTORY') && window.gcanDesktop && typeof require === 'undefined')",
+    );
+    if (!rendered) throw new Error("Rendered Factory page or sandbox bridge check failed.");
+    log("GCAN_DESKTOP_SMOKE_PASS " + factoryUrl + " PID=" + server.pid);
     app.quit();
   }
-});
+}
 
-app.on("before-quit", stopFactoryServer);
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+function handleFailure(error) {
+  if (closing) return;
+  log(error.stack ?? error);
+  if (!smoke) dialog.showErrorBox("GCAN Factory Commander", error.message + (logPath ? "\n\nLog: " + logPath : ""));
+  process.exitCode = 1;
+  app.quit();
+}
+
+if (smoke && path.isAbsolute(process.env.GCAN_DESKTOP_SMOKE_PROFILE ?? "")) {
+  app.setPath("userData", process.env.GCAN_DESKTOP_SMOKE_PROFILE);
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (!window || window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.focus();
+  });
+  app.whenReady().then(async () => {
+    logPath = path.join(app.getPath("userData"), "factory-desktop.log");
+    fs.mkdirSync(path.dirname(logPath), { recursive: true });
+    if (fs.existsSync(logPath) && fs.statSync(logPath).size > 1_000_000) {
+      fs.renameSync(logPath, logPath + ".previous");
+    }
+    await createWindow(await startFactoryServer());
+  }).catch(handleFailure);
+}
+
+app.on("before-quit", (event) => {
+  if (closing && server) {
+    event.preventDefault();
+    return;
+  }
+  closing = true;
+  if (!server) return;
+  event.preventDefault();
+  const child = server;
+  child.once("exit", () => app.quit());
+  child.kill();
 });
-app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0 && serverProcess && !serverProcess.killed) createWindow();
+app.on("window-all-closed", () => app.quit());
+app.on("will-quit", () => {
+  if (process.exitCode) app.exit(process.exitCode);
 });
