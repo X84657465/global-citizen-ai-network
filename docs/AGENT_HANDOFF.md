@@ -6155,3 +6155,37 @@ Follow-up live inspection at approximately 2026-11-29 00:41 UTC (08:41 Asia/Taip
 4. Repository secret administrator: restore/verify Debricked token before any authenticated scan; current external credential status remains unresolved.
 
 No Draft state was changed, no merge was attempted, no formal review was fabricated, and no branch protection or production setting was modified.
+
+
+---
+
+## GPT-6 live recheck — current GitHub snapshot (2026-11-29)
+
+### Main and PR exact heads
+- Latest main commit remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- #706 OPEN / DRAFT, HEAD `23bbbcc5bb0c68aee9306c0444d7e013711c9cf9`: Core CI run [46207396867](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396867) PENDING and its latest jobs endpoint returns **0 jobs**. Local Loop run [46207396859](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859), Windows queue/worker/SQLite read-back job [141173169721](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396859/job/141173169721) QUEUED. Preflight [46207396875](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396875) SUCCESS; conditional plan/publish jobs SKIPPED. Clippy [46207396865](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207396865) SUCCESS. Reviews: 169 COMMENTED / 0 APPROVED.
+- #711 OPEN / DRAFT, HEAD `32f90e50c0244f53fe169c9916e70993e846d2b4`: Core CI [46207320814](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814) PENDING; resolver job [141172891096](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320814/job/141172891096) PENDING. Clippy [46207320762](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207320762) SUCCESS. Reviews: 4 COMMENTED / 0 APPROVED.
+- #712 OPEN / READY, HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`: newest Core CI [46207102746](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746) QUEUED; resolver job [141172207329](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207102746/job/141172207329) QUEUED. Same-HEAD earlier Core CI [46203945188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945188) SUCCESS, including Windows quality, PostgreSQL/RLS and Ollama/local integration jobs; it does not supersede the newer queued attempt. Clippy [46203945147](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46203945147) SUCCESS. Reviews: 3 COMMENTED / 0 APPROVED.
+- #716 OPEN / DRAFT, HEAD at start of this recheck `6491cc61b856faa644f846250ebf05de012be0c6`: Core CI [46207878024](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207878024) PENDING; resolver job [141174653050](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207878024/job/141174653050) PENDING. Clippy [46207878195](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46207878195) SUCCESS. Reviews: 1 COMMENTED / 0 APPROVED.
+
+### Combined status and disposition
+- Main combined status exposes Vercel SUCCESS only; main Actions/Factory acceptance completeness is not established by this endpoint.
+- Vercel combined status for all four PR exact heads is FAILURE with target URL indicating `build-rate-limit`. This is an external deployment quota blocker, not a successful deployment.
+- All four PRs remain unmerged; #706/#711/#716 are Draft; #712 is Ready but not merge-ready. `mergeable=true` is not a review or policy authorization.
+- Every PR has zero formal APPROVED reviews. No Draft transition or merge is justified.
+- The current #706/#711/#712 Core CI states and #716 exact-head resolver are nonterminal. No green claim is permitted.
+
+### Work completed in this recheck
+- Re-fetched the repository default branch, latest main commit, all four open PRs and exact HEADs, exact-HEAD workflow runs/jobs, combined statuses and formal review counts.
+- Confirmed #716's previously committed handoff evidence is present before writing this checkpoint.
+- This checkpoint is a documentation-only addition; it does not modify Factory source, CI workflows, credentials, permissions, production data, or deployment settings. The new commit will require its own exact-HEAD CI.
+- No Draft was removed, no review was fabricated, no merge or deployment was performed.
+
+### Blocker owners / next steps
+1. Factory DRI: complete #706 Windows Local Loop and obtain SQLite persistence/read-back, restart/replay and real Ollama-to-sandbox evidence.
+2. GitHub Actions / runner administrator: diagnose #706 Core CI PENDING/0 jobs, #711 resolver PENDING, #712 resolver QUEUED, and #706 Windows runner QUEUED. Do not blind-rerun.
+3. Independent reviewer: formally review final exact HEADs; COMMENTED activity does not count.
+4. Vercel project administrator: resolve build-rate-limit/quota externally.
+5. Secret administrator: verify Debricked credential before authenticated scanning; never expose token material.
+
+**Disposition: BLOCKED / NOT RELEASE-READY.** Preserve branch protections and all merge holds.
