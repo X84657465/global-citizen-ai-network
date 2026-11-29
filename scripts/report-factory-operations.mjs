@@ -152,6 +152,8 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       lines.push("  " + renderRun("CI", ci, REQUIRED_CI_JOBS, repoUrl));
       const preflight = await exactRun("agent-task-preflight.yml", head, pull.head.ref, "pull_request", pull);
       lines.push("  " + renderRun("Preflight", preflight, [PREFLIGHT_JOB], repoUrl));
+      const factory = await exactRun("factory-local-loop-windows-validation.yml", head, pull.head.ref, "pull_request", pull);
+      lines.push("  " + renderRun("Factory E2E", factory, [acceptancePolicy.REQUIRED_FACTORY_JOB], repoUrl));
       const checks = await pages("/commits/" + head + "/check-runs?filter=latest", "check_runs");
       const external = await pages("/commits/" + head + "/status", "statuses");
       const linkedJobs = new Map([
