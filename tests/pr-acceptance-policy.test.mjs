@@ -263,7 +263,7 @@ test("incomplete or duplicate required jobs in a real CI run are preserved for f
 test("PR acceptance uses the shared trusted workflow-path normalizer", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(source, /const \\{ evaluateAcceptance, REQUIRED_CI_JOBS, normalizeWorkflowRunPath \\} = require\\(policyPath\\);/);
+  assert.ok(source.includes("const { evaluateAcceptance, REQUIRED_CI_JOBS, normalizeWorkflowRunPath } = require(policyPath);"));
   assert.doesNotMatch(source, /const normalizeWorkflowRunPath =/);
   assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/ci.yml'"));
   assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/agent-task-preflight.yml'"));
