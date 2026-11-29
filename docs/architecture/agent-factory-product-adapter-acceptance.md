@@ -102,6 +102,13 @@ Every projection response must carry a monotonic projection version or equivalen
 3. A and B owners approve the service identity, tenant binding, reference lifecycle, freshness, and failure mapping design.
 4. Implement the read-only adapter and B consumer only after the preceding gates.
 5. Pass all applicable tests in Section 5 against the exact release candidate; attach exact SHA and run evidence.
+   <!-- coderabbit-ai-generated:v1 -->
+
+   <!-- coderabbit-ai-generated-section:v1:e7b746de9a01766d1c297838169e53663abad47550887b5867442fcf1f5b7f06 -->
+
+   Before release, complete independent security and product review of the implemented adapter; the Factory review and A/B owners' design approval do not replace this review.
+
+   <!-- /coderabbit-ai-generated:v1 -->
 6. Keep B Runtime disabled until the authorized release gate explicitly accepts it.
 
 **Current disposition:** design/test criteria only. No adapter implementation, Factory state access, B Runtime activation, merge authorization, or replacement for GPT3 independent review is implied.
