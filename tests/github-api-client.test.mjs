@@ -207,3 +207,81 @@ test("falls back to the rate-limit reset when Retry-After is an invalid date", a
   assert.equal(calls, 2);
   assert.deepEqual(delays, [2000]);
 });
+
+test("non-JSON HTTP errors preserve retry semantics", async () => {
+  for (const [status, headers, delay] of [
+    [502, {}, 500],
+    [429, {"retry-after": "2"}, 2000],
+    [403, {"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1002"}, 2000],
+    [403, {"retry-after": "1"}, 1000],
+  ]) {
+    let calls = 0;
+    const delays = [];
+    const client = createGitHubApiClient({
+      now: () => 1_000_000,
+      fetchImpl: async () => ++calls === 1 ? response(status, "<html>gateway</html>", headers) : response(200, {recovered: true}),
+      sleep: async ms => delays.push(ms),
+    });
+    assert.deepEqual(await client.request("/fixture"), {recovered: true});
+    assert.equal(calls, 2);
+    assert.deepEqual(delays, [delay]);
+  }
+});
+
+test("403 Retry-After works for JSON, HEAD and unreadable bodies", async () => {
+  for (const mode of ["json", "head", "body-error"]) {
+    let calls = 0;
+    const delays = [];
+    const client = createGitHubApiClient({
+      fetchImpl: async () => {
+        if (++calls !== 1) return response(200, {recovered: true});
+        const reply = response(403, {message: "Forbidden"}, {"retry-after": "1"});
+        if (mode === "body-error") reply.text = async () => { throw new Error("body read failed"); };
+        return reply;
+      },
+      sleep: async ms => delays.push(ms),
+    });
+    assert.deepEqual(await client.request("/fixture", {method: mode === "head" ? "HEAD" : "GET"}), mode === "head" ? null : {recovered: true});
+    assert.equal(calls, 2);
+    assert.deepEqual(delays, [1000]);
+  }
+});
+
+test("non-JSON POST failures retain HTTP evidence without retrying writes", async () => {
+  for (const [status, body, rateLimited] of [
+    [429, "<html>limited</html>", true],
+    [403, {message: "Forbidden"}, true],
+    [502, "<html>gateway</html>", false],
+  ]) {
+    let calls = 0;
+    const delays = [];
+    const client = createGitHubApiClient({
+      fetchImpl: async () => { calls++; return response(status, body, {"retry-after": "1"}); },
+      sleep: async ms => delays.push(ms),
+    });
+    await assert.rejects(client.request("/fixture", {method: "POST", retrySafe: true}), error =>
+      error instanceof GitHubApiError && error.status === status && error.rateLimited === rateLimited && error.retryAfter === "1");
+    assert.equal(calls, 1);
+    assert.deepEqual(delays, []);
+  }
+});
+
+test("invalid Retry-After alone does not turn a permission denial into a retry", async () => {
+  let calls = 0;
+  const client = createGitHubApiClient({
+    fetchImpl: async () => { calls++; return response(403, "<html>Forbidden</html>", {"retry-after": "invalid"}); },
+    sleep: async () => { throw new Error("unexpected retry"); },
+  });
+  await assert.rejects(client.request("/fixture"), error => error.status === 403 && !error.rateLimited);
+  assert.equal(calls, 1);
+});
+
+test("non-JSON rate-limit errors honor the inline delay cap", async () => {
+  let calls = 0;
+  const client = createGitHubApiClient({
+    fetchImpl: async () => { calls++; return response(429, "<html>limited</html>", {"retry-after": "300"}); },
+    sleep: async () => { throw new Error("unexpected sleep"); },
+  });
+  await assert.rejects(client.request("/fixture"), error => error.rateLimited && error.retryAfterMs === 300000);
+  assert.equal(calls, 1);
+});
