@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryApplicable, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -16,6 +16,29 @@ function valid(overrides = {}) {
     hasCurrentHeadApproval: true, mergeable: true, draft: false, ...overrides,
   };
 }
+
+test("Factory E2E applicability follows trusted Factory labels and changed paths, not PR numbers", () => {
+  assert.equal(isFactoryApplicable({ number: 999, labels: [{ name: "agent-factory" }] }, []), true);
+  assert.equal(isFactoryApplicable({ number: 999, labels: [] }, [
+    { filename: "lib/agent-factory-local-worker.mjs" }
+  ]), true);
+  assert.equal(isFactoryApplicable({ number: 999, labels: [] }, [
+    { filename: "scripts/factory-local.mjs" }
+  ]), true);
+  assert.equal(isFactoryApplicable({ number: 999, labels: [] }, [
+    { filename: ".github/workflows/factory-local-loop-windows-validation.yml" }
+  ]), true);
+  assert.equal(isFactoryApplicable({ number: 999, labels: [] }, [
+    { filename: "tests/factory-local-loop-e2e.test.mjs" }
+  ]), true);
+  assert.equal(isFactoryApplicable({ number: 999, labels: [] }, [
+    { filename: "docs/README.md", previous_filename: "lib/agent-factory-local-worker.mjs" }
+  ]), true);
+  assert.equal(isFactoryApplicable({ number: 999, labels: [] }, [
+    { filename: "docs/README.md" }
+  ]), false);
+});
+
 test("accepts four successful required jobs from one exact CI run and attempt", () => {
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
