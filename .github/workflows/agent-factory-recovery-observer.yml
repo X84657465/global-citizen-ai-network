@@ -314,12 +314,16 @@ jobs:
           const failedRequiredJobs = [resolverJob, primaryJob, fallbackJob].filter(job =>
             job && (job.conclusion === "failure" || job.conclusion === "timed_out")
           );
-          const classifyFailure = ({ verifiedSuccessfulRecovery, failedSteps, failedRequiredJobs }) =>
+          const classifyFailure = ({ runIdentityVerified, verifiedSuccessfulRecovery, failedSteps, failedRequiredJobs }) =>
             verifiedSuccessfulRecovery ? "NONE" :
-              (failedSteps.length || failedRequiredJobs.length) ? "FAILED_STEP_IDENTIFIED" : "UNKNOWN";
-          assert.equal(classifyFailure({ verifiedSuccessfulRecovery: false, failedSteps: [], failedRequiredJobs: [] }), "UNKNOWN");
-          assert.equal(classifyFailure({ verifiedSuccessfulRecovery: false, failedSteps: [{ conclusion: "failure" }], failedRequiredJobs: [] }), "FAILED_STEP_IDENTIFIED");
+              !runIdentityVerified ? "UNKNOWN" :
+                (failedSteps.length || failedRequiredJobs.length) ? "FAILED_STEP_IDENTIFIED" : "UNKNOWN";
+          assert.equal(classifyFailure({ runIdentityVerified: false, verifiedSuccessfulRecovery: false, failedSteps: [], failedRequiredJobs: [] }), "UNKNOWN");
+          assert.equal(classifyFailure({ runIdentityVerified: false, verifiedSuccessfulRecovery: false, failedSteps: [{ conclusion: "failure" }], failedRequiredJobs: [] }), "UNKNOWN");
+          assert.equal(classifyFailure({ runIdentityVerified: true, verifiedSuccessfulRecovery: false, failedSteps: [], failedRequiredJobs: [] }), "UNKNOWN");
+          assert.equal(classifyFailure({ runIdentityVerified: true, verifiedSuccessfulRecovery: false, failedSteps: [{ conclusion: "failure" }], failedRequiredJobs: [] }), "FAILED_STEP_IDENTIFIED");
           evidence.failureClassification = classifyFailure({
+            runIdentityVerified,
             verifiedSuccessfulRecovery,
             failedSteps: evidence.failedSteps,
             failedRequiredJobs
