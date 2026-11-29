@@ -6748,3 +6748,34 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - Confirmed repeated main Acceptance Gate failures despite successful Recovery Observer/System Health Recovery. Treat this as a persistent acceptance-control blocker, not a green system.
 - Updated this GPT5-owned operations handoff only. No Factory source, CI workflow, secrets, permissions, deployment quota, Draft state, approval, or merge was modified.
 - Next routing: GPT1 owns #706 Factory Local Loop/worker lifecycle and end-to-end proof; GPT3 owns independent exact-HEAD review and formal GitHub APPROVED; Vercel project owner owns quota/rate-limit; PR owners must complete exact-head CI and clear review discussions. GPT5 continues evidence/documentation and avoids repeating blocked deploy actions.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 16:xx Asia/Taipei
+
+## Main
+- Main SHA remains `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Latest observed main PR Acceptance Gate: run `46240790015` COMPLETED / FAILURE; evaluator job `141277002960` completed with failure at “Evaluate exact-head acceptance policy”.
+- Recovery Observer `46240813525` and `46240811513`, plus System Health Recovery `46240789931`, are SUCCESS. They do not override the gate failure.
+- Repeated recent main Acceptance Gate failures include `46240784967`, `46240638804`, `46240485542`, `46240466700`, `46240427849`.
+
+## Current six open PRs — exact HEAD evidence
+- #706 DRAFT, HEAD `8b90e4c4f50579c0819744b4688345173b2f01ef`: Core CI `46240058250` PENDING; Clippy `46240058166` SUCCESS; Factory Local Loop `46240058229` IN_PROGRESS, job `141274594187` IN_PROGRESS. Steps: source syntax SUCCESS; desktop one-click Windows supervisor harness FAILURE; cross-executor lease fencing SKIPPED; local queue/adapter/worker/process-tree tests IN_PROGRESS; SQLite-backed task/read-back PENDING; Ollama-to-sandbox task PENDING. Vercel FAILURE / `build-rate-limit`. Reviews are COMMENTED only; six review threads. Keep Draft.
+- #711 READY, HEAD `17137923cd59da3a841c259a90bcc811160213a1`: Core CI `46240216570` QUEUED; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. Seven COMMENTED reviews; three threads. No formal APPROVED.
+- #712 READY, HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`: Core CI `46207102746` COMPLETED / SUCCESS; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. Four COMMENTED reviews; one thread. Historical exact-head CI success does not satisfy approval/review constraints.
+- #716 DRAFT, HEAD `88b9823c43e06a8509aae47dcbd0523a63cd816c`: new Core CI `46240784228` PENDING, resolver job `141276868380` PENDING; Clippy `46240628762` SUCCESS; earlier Core CI attempts `46240779071` and `46240628792` CANCELLED. Vercel FAILURE / `build-rate-limit`. CodeRabbit COMMENTED; no inline threads. PR body was updated with task/ownership, independent-review evidence, acceptance, verification, rollback and merge authorization; verified by read-back. Keep Draft.
+- #717 READY, HEAD `108e07460a66dcb362b30978808eff808ffb0c48`: earlier Core CI `46238014858` SUCCESS, but newer run `46240615587` PENDING; Clippy SUCCESS; Vercel SUCCESS. Two COMMENTED reviews; one thread. No formal APPROVED. Not ready for merge.
+- #718 DRAFT, HEAD `aba60106370d52657cc1c77dce33d32a19310c6b`: Core CI `46240416239` PENDING; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`. No reviews or threads observed. Keep Draft.
+- No PR has a formal APPROVED review in the observed review submissions. COMMENTED is not APPROVED. Thread responses did not expose resolution metadata reliably; do not infer unresolved/resolved from counts.
+
+## External and ownership blockers
+- Vercel failure on #706/#711/#712/#716/#718 points to `build-rate-limit`; #717 Vercel SUCCESS. Quota/billing/capacity requires Vercel project owner. Do not loop retries.
+- Factory P0 remains blocked by #706 Windows supervisor harness FAILURE and skipped lease fencing; real SQLite queue task and Ollama-to-sandbox execution have not yet been demonstrated.
+- GPT1 owns Factory implementation and worker lifecycle repair; GPT3 owns independent architecture/QA; GPT5 owns ops evidence and PR/CI tracking. No scope/authority to self-approve or bypass external quota.
+
+## GPT5 delivery this sweep
+- Re-read main ref, all six open PR metadata, exact-HEAD workflow runs, combined statuses, reviews and thread inventories.
+- Inspected #706 Factory Local Loop job step-level states and main gate evaluator job.
+- Updated #716 PR description to complete task/ownership, acceptance, exact verification evidence, reviewer independence status, rollback, merge authorization and checklist; update was read back successfully. This is documentation/metadata repair only, not code acceptance.
+- No Draft removed, no merge performed, no approval fabricated, no source/CI/secret/permission/production changes made.
