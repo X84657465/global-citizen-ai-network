@@ -227,3 +227,14 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
   assert.doesNotMatch(source, /convertPullRequestToDraft/);
   assert.match(source, /merge-hold/);
 });
+
+
+test("main merge audit accepts only the immutable merged pull_request closed-event HEAD", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /pull_request:\\s*branches: \\[main\\]\\s*types: \\[closed\\]/);
+  assert.doesNotMatch(source, /^  workflow_dispatch:/m);
+  assert.match(source, /const prNumber = context\\.payload\\.pull_request\\.number;/);
+  assert.match(source, /context\\.payload\\.pull_request\\.head[\\s\\S]{0,120}\\.sha/);
+  assert.doesNotMatch(source, /expected_head_sha|commits\\/\\{commit_sha\\}\\/pulls/);
+});
