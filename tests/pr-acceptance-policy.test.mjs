@@ -267,7 +267,7 @@ test("PR acceptance normalizes trusted workflow paths locally without importing 
   assert.match(source, /typeof workflowPath === 'string' \? workflowPath\.split\('@', 1\)\[0\] : ''/);
   assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/ci.yml'"));
   assert.ok(source.includes("normalizeWorkflowRunPath(run.path) === '.github/workflows/agent-task-preflight.yml'"));
-  assert.match(source, /checks out trusted policy from the default branch/);
+  assert.match(source, /Checkout trusted policy from default branch/);
   assert.doesNotMatch(source, /normalizeWorkflowRunPath } = require\(policyPath\);/);
 });
 
