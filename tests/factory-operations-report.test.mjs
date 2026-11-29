@@ -9,7 +9,7 @@ const main = "a".repeat(40);
 const head = "b".repeat(40);
 const created = "2026-11-28T00:00:00Z";
 
-function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha, collision = false } = {}) {
+function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, collision = false } = {}) {
   const called = [];
   const api = { async request(suffix) {
     const url = new URL("https://api.github.com" + suffix);
@@ -42,10 +42,11 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha, co
       return { jobs: [
         ...policy.REQUIRED_CI_JOBS.slice(0, 3).map((name, index) => ({
           name, status: "completed", conclusion: index === 0 ? (collision ? "failure" : "skipped") : "success",
-          steps: index === 1 ? [] : [{ name: "test" }], run_id: 102,
+          steps: index === 1 ? [] : [{ name: "test" }], run_id: 102, head_sha: head,
           ...(index === 0 ? { id: 7, check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/7",
-            ...(jobHeadSha !== undefined ? { head_sha: jobHeadSha } : {}) } : {}),
-          ...(index !== 1 ? { run_attempt: index === 2 ? 1 : 2 } : {}),
+            ...(omitJobHeadSha ? { head_sha: undefined } : { head_sha: jobHeadSha }),
+            ...(omitJobAttempt ? { run_attempt: undefined } : { run_attempt: jobAttempt }) } :
+            { run_attempt: index === 2 ? 1 : 2 }),
         })),
         ...(!missingRequiredJob ? [{ name: policy.REQUIRED_CI_JOBS[3], status: "completed", conclusion: "success",
           steps: [{ name: "test" }], run_id: 102, run_attempt: null }] : []),
@@ -99,7 +100,7 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
   assert.equal(complete, true);
   assert.match(report, /0_JOB \(SUCCESS\).*0 Job/);
-  assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*WRONG_IDENTITY/);
+  assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*SUCCESS/);
   assert.match(report, /DRAFT · UNKNOWN/);
   assert.match(report, /獨立 GitHub 核准 MISSING/);
   assert.match(report, /Preflight `NO_RUN`/);
@@ -136,9 +137,28 @@ test("daily report marks an actually absent required job as MISSING", async () =
   assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*MISSING/);
 });
 
-test("daily report rejects explicit mismatched or null job SHA but accepts omitted and matching SHA", async () => {
-  for (const [jobHeadSha, expected] of [[main, "WRONG_IDENTITY"], [null, "WRONG_IDENTITY"], [head, "SKIPPED"], [undefined, "SKIPPED"]]) {
-    const { api } = fixture({ jobHeadSha });
+test("daily report requires an exact job HEAD SHA and rejects mismatched, null or omitted identity", async () => {
+  for (const options of [
+    [{ jobHeadSha: main }, "WRONG_IDENTITY"],
+    [{ jobHeadSha: null }, "WRONG_IDENTITY"],
+    [{ jobHeadSha: head }, "SKIPPED"],
+    [{ omitJobHeadSha: true }, "WRONG_IDENTITY"],
+  ]) {
+    const { api } = fixture(options[0]);
+    const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.equal(complete, true);
+    assert.ok(report.includes(policy.REQUIRED_CI_JOBS[0] + " = " + options[1]), report);
+  }
+});
+
+test("daily report requires the exact job run attempt and rejects mismatched, null or omitted identity", async () => {
+  for (const [options, expected] of [
+    [{ jobAttempt: 1 }, "WRONG_IDENTITY"],
+    [{ jobAttempt: null }, "WRONG_IDENTITY"],
+    [{ jobAttempt: 2 }, "SKIPPED"],
+    [{ omitJobAttempt: true }, "WRONG_IDENTITY"],
+  ]) {
+    const { api } = fixture(options);
     const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
     assert.equal(complete, true);
     assert.ok(report.includes(policy.REQUIRED_CI_JOBS[0] + " = " + expected), report);
