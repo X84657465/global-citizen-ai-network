@@ -190,10 +190,60 @@ jobs:
             };
           }
           evidence.runIdentityVerified = runIdentityVerified;
-          evidence.failureClassification = evidence.source?.conclusion === "success" ? "NONE" :
-            runIdentityVerified && evidence.failedSteps.length ? "FAILED_STEP_IDENTIFIED" : "UNKNOWN";
-          if (evidence.source?.conclusion === "success") evidence.failureStage = "completed_success";
-          else if (!runIdentityVerified) evidence.failureStage = "RUN_IDENTITY_UNVERIFIED";
+
+          // A successful workflow conclusion is not sufficient: GitHub can report
+          // workflow-level success while required verification jobs were skipped.
+          // Only classify recovery as NONE after every required controller/verify
+          // job has completed successfully for the verified source run attempt.
+          const requiredRecoveryJobs = [
+            "Resolve completed exact-head CI before resetting system breaker",
+            "Verify hosted allocation failure and recover on Windows Runner",
+            "Verify completed exact-head CI before resetting system breaker"
+          ];
+          const jobsByName = new Map(evidence.jobs.map(job => [job.name, job]));
+          const requiredJobEvidence = requiredRecoveryJobs.map(name => {
+            const job = jobsByName.get(name);
+            return {
+              name,
+              status: job?.status || "missing",
+              conclusion: job?.conclusion || "missing"
+            };
+          });
+          const missingRequiredJobs = requiredJobEvidence
+            .filter(job => job.status === "missing" || job.conclusion === "missing")
+            .map(job => job.name);
+          const failedRequiredJobs = requiredJobEvidence
+            .filter(job => job.conclusion === "failure" || job.conclusion === "timed_out")
+            .map(job => job.name);
+          const allRequiredJobsSucceeded = requiredJobEvidence.length === requiredRecoveryJobs.length &&
+            requiredJobEvidence.every(job => job.status === "completed" && job.conclusion === "success");
+          evidence.requiredRecoveryJobs = requiredJobEvidence;
+          evidence.requiredRecoveryJobsComplete = allRequiredJobsSucceeded;
+
+          const verifiedSuccessfulRecovery = runIdentityVerified &&
+            evidence.jobsAvailability === "SUCCESS" &&
+            evidence.runMetadata?.availability === "SUCCESS" &&
+            evidence.runMetadata?.conclusion === "success" &&
+            evidence.source?.conclusion === "success" &&
+            allRequiredJobsSucceeded;
+
+          evidence.failureClassification = verifiedSuccessfulRecovery ? "NONE" :
+            (evidence.failedSteps.length || failedRequiredJobs.length) ? "FAILED_STEP_IDENTIFIED" : "UNKNOWN";
+
+          if (verifiedSuccessfulRecovery) {
+            evidence.failureStage = "completed_success";
+          } else if (!runIdentityVerified) {
+            evidence.failureStage = "RUN_IDENTITY_UNVERIFIED";
+          } else if (evidence.jobsAvailability !== "SUCCESS") {
+            evidence.failureStage = "REQUIRED_JOB_METADATA_UNAVAILABLE";
+          } else if (missingRequiredJobs.length) {
+            evidence.failureStage = "REQUIRED_RECOVERY_JOBS_MISSING: " + missingRequiredJobs.join(", ");
+          } else if (!allRequiredJobsSucceeded) {
+            const incomplete = requiredJobEvidence
+              .filter(job => job.status !== "completed" || job.conclusion !== "success")
+              .map(job => job.name + " [" + job.status + "/" + job.conclusion + "]");
+            evidence.failureStage = "REQUIRED_RECOVERY_JOBS_NOT_SUCCESS: " + incomplete.join(", ");
+          }
           evidence.captureStatus = "complete";
           evidence.capturedAt = new Date().toISOString();
           writeFileSync(path, JSON.stringify(evidence, null, 2) + "\n");
