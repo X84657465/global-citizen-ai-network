@@ -284,6 +284,31 @@ test("run-once reports recovery and coordinator failures even without a newly cl
   assert.equal(runOnceNeedsRetry({ claimed: true, completed: true, publication: { state: "deferred_local_only" } }), false);
 });
 
+test("run-once returns nonzero for an accepted task whose required publication is pending or failed", () => {
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "prepared" },
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "branch_created" },
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "pending" },
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "failed" },
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "draft_pr_created" },
+    publication_error: "required post-publication recovery is incomplete",
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "draft_pr_created" },
+  }), false);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "deferred_local_only" },
+  }), false);
+});
+
 test("blocked or unknown recovery outcomes cannot masquerade as completed", () => {
   const outcomes = [{ state: "blocked" }, { state: "unexpected" }, null, { state: "draft_pr_created" }];
   assert.deepEqual(summarizePublicationOutcomes(outcomes), { attempts: 4, recovered: 1, pending: 0, failed: 3 });
