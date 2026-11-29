@@ -106,6 +106,9 @@ test("post-merge audit binds Factory E2E to a pre-merge exact-head attempt and r
   assert.match(source, /requiredJobNames: \['Windows local queue, worker and SQLite read-back'\]/);
   assert.match(source, /attemptCompletedAt <= evidenceCutoff/);
   assert.match(source, /completedAt <= evidenceCutoff/);
+  assert.match(source, /missing_completion_timestamp/);
+  assert.match(source, /status: timingIndeterminate \? 'indeterminate' : 'not_completed_by_merge'/);
+  assert.match(source, /Factory E2E evidence eligibility/);
   assert.match(source, /candidateFactoryDefinitionSha === trustedFactoryDefinitionSha/);
   assert.match(source, /ref: trustedFactoryBaseSha/);
   assert.match(source, /trustedFactoryWorkflowDefinition \? \['push', 'workflow_dispatch'\]/);
