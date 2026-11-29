@@ -227,6 +227,80 @@ jobs:
               }));
             }
             }
+            // Factory execution and publisher-integrity changes require the real Windows E2E.
+            const factoryPathMatches = filename => typeof filename === 'string' && (
+              filename.startsWith('lib/agent-factory-local-') ||
+              filename === 'lib/agent-factory-trusted-oracle.mjs' ||
+              filename === 'lib/agent-factory-cross-executor-coordinator.mjs' ||
+              filename === 'scripts/factory-local.mjs' ||
+              filename.startsWith('scripts/factory-local-') ||
+              filename === 'scripts/factory-coordinator-smoke-test.mjs' ||
+              filename.startsWith('scripts/windows/') ||
+              filename.startsWith('tests/agent-factory-local-') ||
+              filename.startsWith('tests/agent-factory-') ||
+              filename === 'tests/factory-local-loop-e2e-oracle.test.mjs' ||
+              filename === '.github/workflows/factory-local-loop-windows-validation.yml' ||
+              filename.startsWith('supabase/functions/factory-coordinator/') ||
+              (filename.startsWith('supabase/migrations/') && /factory/i.test(filename)) ||
+              (filename.startsWith('supabase/tests/') && /factory/i.test(filename))
+            );
+            const factoryApplicable = changedFiles.some(file =>
+              factoryPathMatches(file.filename) ||
+              (file.previous_filename && factoryPathMatches(file.previous_filename))
+            );
+            let factory = { applicable: false, status: 'not_applicable' };
+            if (factoryApplicable) {
+              const factoryWorkflowResponse = await github.request(
+                'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
+                { owner, repo, workflow_id: 'factory-local-loop-windows-validation.yml',
+                  headers: { accept: 'application/vnd.github+json' } }
+              );
+              const factoryWorkflow = factoryWorkflowResponse.data;
+              if (factoryWorkflow.path !== '.github/workflows/factory-local-loop-windows-validation.yml') {
+                throw new Error('Factory Windows E2E workflow path did not match the required trusted workflow.');
+              }
+              const factoryRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                owner, repo, workflow_id: factoryWorkflow.id, head_sha: headSha, per_page: 100
+              });
+              // This privileged Windows workflow uses push/workflow_dispatch rather than pull_request.
+              const matchingFactoryRuns = factoryRuns.filter(run =>
+                ['push', 'workflow_dispatch'].includes(run.event) &&
+                run.head_sha === headSha && run.head_branch === pr.head.ref &&
+                pr.head.repo && pr.head.repo.full_name === owner + '/' + repo &&
+                normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
+                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
+              );
+              const sortFactoryRuns = (a, b) =>
+                new Date(b.created_at) - new Date(a.created_at) || b.id - a.id;
+              const successfulFactoryRuns = matchingFactoryRuns.filter(run =>
+                run.status === 'completed' && run.conclusion === 'success'
+              ).sort(sortFactoryRuns);
+              const selectedFactoryRun = successfulFactoryRuns[0] ||
+                matchingFactoryRuns.sort(sortFactoryRuns)[0] || null;
+              factory = {
+                applicable: true, workflowId: factoryWorkflow.id,
+                workflowPath: factoryWorkflow.path, event: selectedFactoryRun ? selectedFactoryRun.event : null,
+                runId: selectedFactoryRun ? selectedFactoryRun.id : null,
+                runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
+                headSha, status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
+                conclusion: selectedFactoryRun ? selectedFactoryRun.conclusion : null,
+                jobs: []
+              };
+              if (selectedFactoryRun) {
+                const factoryJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: selectedFactoryRun.id,
+                  attempt_number: selectedFactoryRun.run_attempt, per_page: 100
+                });
+                factory.jobs = factoryJobsResponse.data.jobs.map(job => ({
+                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                    name: step.name, status: step.status, conclusion: step.conclusion
+                  })) : []
+                }));
+              }
+            }
+
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
@@ -258,6 +332,7 @@ jobs:
               currentHeadSha: headSha,
               ci,
               preflight,
+              factory,
               hasCurrentHeadApproval,
               mergeable: pr.mergeable,
               draft: pr.draft
@@ -276,6 +351,7 @@ jobs:
               '- Evaluated HEAD SHA: ' + headSha,
               '- Result: **' + (evaluation.accepted ? 'ACCEPTED' : 'HOLD') + '**',
               '- Preflight: ' + evaluation.preflight,
+              '- Factory Windows E2E: ' + (factory.applicable ? factory.status + '/' + (factory.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
               '',
               '### Acceptance findings',
               failureSummary,
