@@ -53,8 +53,16 @@ function Add-Check {
 function Invoke-FactoryJson {
   param([string[]]$Arguments, [switch]$AllowFailure)
   $stderrPath = Join-Path $script:TempRoot ("cli-stderr-" + [guid]::NewGuid().ToString("N") + ".log")
-  $output = & $script:NodeExe $script:CliPath @Arguments 2> $stderrPath
-  $exitCode = $LASTEXITCODE
+  # Windows PowerShell 5.1 can turn native stderr (including SQLite warnings)
+  # into terminating errors under Stop. Capture it and judge the native exit code.
+  $previousErrorAction = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    $output = & $script:NodeExe $script:CliPath @Arguments 2> $stderrPath
+    $exitCode = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previousErrorAction
+  }
   $raw = ($output | Out-String).Trim()
   $stderr = ""
   if (Test-Path -LiteralPath $stderrPath) {
