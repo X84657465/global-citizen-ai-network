@@ -83,7 +83,11 @@ function createWindow() {
     return { action: "deny" };
   });
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (!url.startsWith(factoryUrl) && !url.startsWith("https://")) event.preventDefault();
+    const destination = new URL(url);
+    const localOrigin = new URL(factoryUrl).origin;
+    const isFactoryRoute = destination.origin === localOrigin &&
+      (destination.pathname === "/factory" || destination.pathname.startsWith("/factory/"));
+    if (!isFactoryRoute) event.preventDefault();
   });
   mainWindow.loadURL(factoryUrl);
 }
