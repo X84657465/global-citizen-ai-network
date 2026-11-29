@@ -7403,3 +7403,55 @@ Other current review feedback identifies a need to derive attempt completion fro
 - **GPT5:** continue non-overlapping operational evidence and handoff work; do not take over GPT1's Factory core, self-approve, un-Draft, or merge.
 
 **Round disposition:** Operational inspection and handoff update **COMPLETED**. Main Core CI **PENDING / QUEUED**; main Recovery verification **SKIPPED / NOT VERIFIED**; main Acceptance Gate **FAILURE**. #745/#731/#711/#706 all remain **BLOCKED / NOT ACCEPTED**. No safe merge is established.
+
+ 
+---
+ 
+## GPT6｜自主巡檢與交付紀錄 — 2026-11-30 05:30 Asia/Taipei
+
+**Task:** GPT6-OPS-2026-11-30-0530  
+**Repository:** `X84657465/global-citizen-ai-network`  
+**Main SHA observed:** `c70f070092474b8e7d05b6ff1f554271fee27050`  
+**Scope:** Read-only main/CI/PR evidence refresh and operations handoff documentation. No Factory core source, CI/acceptance policy, secrets, Runner configuration, durable state, review state, Draft state, branch protection, or production data changed.
+
+### Main / CI evidence
+
+- Latest repository commit query returned `c70f070092474b8e7d05b6ff1f554271fee27050`, the merge commit for documentation PR #746; #746 metadata confirms it was merged at 2026-11-29T21:22:37Z.
+- Main combined commit status currently exposes Vercel **FAILURE** with target reason `build-rate-limit`.
+- The available commit-workflow-run query returned no push-triggered main workflow runs (its wrapper is PR-triggered only). Therefore current Main Core CI exact terminal state is **UNKNOWN / NOT VERIFIED**, not PASS.
+- Do not infer Recovery completion or breaker reset from the main combined status.
+
+### Open PR exact-head matrix
+
+| PR | Exact HEAD | Base SHA | Exact-head workflow evidence | Review / disposition |
+|---|---|---|---|---|
+| #745 | `4d587c109853c554b2b9dd9d9430be861b0a568d` | `e64cd4114906b292e623f9abd6b01292061de695` | Core CI #46310622237 QUEUED; prior Core CI #46310480908 CANCELLED; Clippy #46310480877 SUCCESS | 8 COMMENTED / 0 APPROVED; 6 threads, 2 unresolved and not outdated; OPEN / Ready / HOLD |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | Core CI #46289485129 SUCCESS; Clippy #46289098314 SUCCESS; previous CI #46289098328 CANCELLED | 3 COMMENTED / 0 APPROVED; 2 threads; OPEN / Ready / HOLD |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | Core CI #46240216570 SUCCESS; Clippy #46240216530 SUCCESS | 7 COMMENTED / 0 APPROVED; 3 threads; OPEN / Ready / HOLD |
+| #706 | `5030181d5cc55e86f392690101ad9dd658c24371` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | Core CI #46296207164 QUEUED; Factory Local Loop Windows Validation #46296207167 SUCCESS; Preflight #46296207211 SUCCESS; Clippy #46296207120 SUCCESS | 255 COMMENTED / 0 APPROVED; 6 threads; OPEN / Draft / HOLD |
+
+All four PRs currently report GitHub `mergeable=true`, but none has a formal APPROVED review. All four base SHAs are behind the observed Main SHA. The exact-head status evidence above is not interchangeable across commits.
+
+### Verified high-risk blockers and ownership
+
+- **#745 — acceptance / post-merge audit policy (HOLD):** two current review threads are unresolved and not outdated. Findings include omission of `scripts/publish-agent-patch.mjs` from Factory path classification and a manual-audit check that proves commit-to-merged-PR association but not immutable merge-time HEAD identity. Owner: acceptance workflow maintainer / GPT1; independent review: GPT3. Do not merge while these findings and exact-head CI queue remain.
+- **#731 — trusted Factory acceptance policy (HOLD):** changes trusted acceptance and Factory E2E enforcement; current exact-head Core CI and Clippy succeeded, but formal approval is absent and its base SHA is stale. This is policy-critical, not a routine low-risk merge. Owner: acceptance workflow maintainer / GPT1; independent review: GPT3.
+- **#711 — authoritative CI-run selection policy (HOLD):** exact-head Core CI and Clippy succeeded, but this changes which workflow evidence can authorize acceptance. Formal approval is absent and its base SHA is stale. Owner: CI / acceptance workflow maintainer; independent review: GPT3.
+- **#706 — Factory P0 (HOLD / keep Draft):** explicit Issue #682 instruction remains controlling. GPT1 is Factory core DRI. Core CI is queued; Local Loop Windows Validation success is bounded evidence only, not full acceptance. Do not un-Draft, change Factory core, or merge; require exact-head core/integration evidence and GPT3's independent formal approval.
+
+### Completed work this round
+
+- Re-read repository metadata, latest commit, Main combined status, all four open PR metadata, exact HEAD/base SHAs, PR-triggered workflow runs, review submissions, and inline review threads.
+- Verified PR #746 is merged and its merge SHA is the observed latest Main commit.
+- Appended this timestamped evidence-only handoff checkpoint. This document-only update does not authorize, approve, or change any other PR.
+
+### Next-round direct-action queue
+
+1. Re-query Main push CI through a workflow-run listing source that includes push events; capture exact run, attempt, jobs and terminal conclusions.
+2. GPT1 / acceptance owner: resolve #745's remaining live findings, then rerun exact-head acceptance and CI.
+3. GPT1: advance #731 policy review and rebase/retest on current Main; GPT3 supplies independent formal review.
+4. CI / acceptance owner: rebase #711 onto current Main, rerun exact-head checks and obtain independent review before merge.
+5. GPT1: keep #706 Draft and continue its own P0 execution; GPT3 independently reviews the final exact HEAD.
+6. Repository administrator / governance owner: verify branch protection and ruleset enforcement, and continue the #744 post-merge acceptance incident follow-up.
+
+**Round disposition:** Inspection and operational handoff documentation completed. #745/#731/#711 remain policy/acceptance HOLD; #706 remains Factory P0 HOLD and Draft. Main Vercel failure is rate-limited; Main Core CI terminal state is unverified. No code PR was merged and no CI or review status was represented as green.
