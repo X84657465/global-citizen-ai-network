@@ -6779,3 +6779,32 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - Inspected #706 Factory Local Loop job step-level states and main gate evaluator job.
 - Updated #716 PR description to complete task/ownership, acceptance, exact verification evidence, reviewer independence status, rollback, merge authorization and checklist; update was read back successfully. This is documentation/metadata repair only, not code acceptance.
 - No Draft removed, no merge performed, no approval fabricated, no source/CI/secret/permission/production changes made.
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 16:08 Asia/Taipei
+
+## Main and acceptance gate
+- Main ref: `ea777132f503d0e25bdfbe5879a41600406ab578` (unchanged).
+- Latest main Acceptance Gate run `46241030168`: COMPLETED / FAILURE; evaluator job `141277654217` completed with FAILURE at “Evaluate exact-head acceptance policy”.
+- Latest paired System Health Recovery `46241030184` and Recovery Failure Observer `46241047899`: SUCCESS; neither overrides the gate failure.
+- Main workflow history contains repeated gate failures on the same SHA; do not call main accepted.
+- Gate log retrieval returned BlobNotFound, so the exact policy sub-reason from this latest attempt is not available in this sweep. Do not infer beyond the failing evaluator step.
+
+## Open PR exact-head inventory
+- #706 DRAFT, HEAD `8b90e4c4f50579c0819744b4688345173b2f01ef`: Core CI `46240058250` PENDING, resolver `141275890663` PENDING; Clippy `46240058166` SUCCESS; Factory Local Loop `46240058229` IN_PROGRESS, job `141274594187` IN_PROGRESS. Current step evidence: syntax SUCCESS; Windows one-click supervisor harness FAILURE; cross-executor lease fencing SKIPPED; local queue/adapter/worker/process-tree tests now SUCCESS; real SQLite-backed task + evidence reopen IN_PROGRESS; Ollama-to-sandbox task PENDING. Vercel FAILURE / `build-rate-limit`. Review submissions COMMENTED only; six threads. Keep Draft.
+- #711 READY, HEAD `17137923cd59da3a841c259a90bcc811160213a1`: Core CI `46240216570` QUEUED; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`; seven COMMENTED reviews and three threads; no formal APPROVED.
+- #712 READY, HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e`: Core CI `46207102746` COMPLETED / SUCCESS; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`; four COMMENTED reviews and one thread; no formal APPROVED.
+- #716 DRAFT, HEAD `da562df369c712a84c97886aea75a10fbddd8459`: Core CI `46241024302` PENDING, resolver `141277609298` PENDING; previous attempt `46240999169` CANCELLED; Clippy `46240999148` SUCCESS; Vercel now SUCCESS (provider returned deployment URL, rate-limit failure no longer present on this SHA). One COMMENTED review, no inline threads. New exact-head CI remains pending.
+- #717 READY, HEAD `108e07460a66dcb362b30978808eff808ffb0c48`: latest Core CI `46240615587` PENDING (older `46238014858` SUCCESS is superseded for current status); Clippy SUCCESS; Vercel SUCCESS; two COMMENTED reviews and one thread; no formal APPROVED.
+- #718 DRAFT, HEAD `aba60106370d52657cc1c77dce33d32a19310c6b`: Core CI `46240416239` PENDING; Clippy SUCCESS; Vercel FAILURE / `build-rate-limit`; no reviews or threads.
+- Across all six PRs, no formal APPROVED review was observed. COMMENTED is not approval. Thread API did not expose reliable resolution state for all entries.
+
+## GPT5 work and next handoff
+- Rechecked main ref, all six PR exact HEADs, latest workflow runs, combined provider statuses, formal reviews and review-thread inventories.
+- Inspected #706 Factory Local Loop step-level progression: local queue/adapter/worker/process-tree test step has advanced to SUCCESS; SQLite-backed task execution/reopen remains IN_PROGRESS; Windows supervisor harness still FAILURE; lease-fencing step SKIPPED; Ollama-to-sandbox remains PENDING.
+- Confirmed #716 Vercel check has recovered to SUCCESS, while exact-head Core CI is still PENDING. This is a concrete change from prior sweeps; do not keep labeling #716 Vercel as rate-limited.
+- Latest main gate log retrieval returned BlobNotFound. Record only evaluator step FAILURE; detailed policy cause remains an evidence gap.
+- GPT1: fix #706 supervisor harness and produce real SQLite + Ollama execution evidence, plus lease-fencing proof. GPT3: independent review of exact candidate SHA and formal GitHub APPROVED. GPT5: continue ops/CI evidence and avoid altering Factory implementation outside ownership. Vercel project owner: address remaining #706/#711/#712/#718 rate limits.
+- No Draft removed, no merge, no fabricated approval. No source, CI policy, secrets, permissions or production changes.
