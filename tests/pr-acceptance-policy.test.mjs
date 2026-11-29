@@ -115,7 +115,7 @@ test("Factory applicability classifiers cover core production paths and rename s
     for (const unrelated of ["docs/README.md", "lib/user-profile.mjs", "src/random-feature.ts"]) {
       assert.equal(factoryPathMatches(unrelated), false, workflow + " must not classify " + unrelated);
     }
-    assert.match(source, /file\.previous_filename && factoryPathMatches\\(file\.previous_filename\\)/);
+    assert.ok(source.includes("file.previous_filename && factoryPathMatches(file.previous_filename)"));
   }
 });
 
