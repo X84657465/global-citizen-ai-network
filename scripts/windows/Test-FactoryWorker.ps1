@@ -19,6 +19,8 @@ $script:failedCount = 0
 $script:reportLines = @()
 $startedAt = (Get-Date).ToUniversalTime().ToString("o")
 $branch = ""
+$repoHead = ""
+$repoVerified = $false
 $localRoot = Join-Path $env:LOCALAPPDATA "GCAN\Factory"
 $reportRoot = Join-Path $localRoot "reports"
 New-Item -ItemType Directory -Path $reportRoot -Force | Out-Null
@@ -28,6 +30,13 @@ $latestPath = Join-Path $reportRoot "latest-one-click-test.txt"
 $tempRoot = Join-Path $env:TEMP ("gcan-factory-one-click-" + [guid]::NewGuid().ToString("N"))
 $script:TempRoot = $tempRoot
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
+# Keep only the local diagnostic TAP logs outside the disposable task databases.
+# CI already captures the same output in the workflow log.
+$evidenceRoot = $tempRoot
+if (-not $CI) {
+  $evidenceRoot = Join-Path $reportRoot ("evidence-" + $stamp + "-" + [guid]::NewGuid().ToString("N"))
+  New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
+}
 
 function Add-Check {
   param([string]$Name, [string]$Status, [string]$Detail)
@@ -106,7 +115,13 @@ try {
     }
     $remote = (& $git.Source -C $script:RepoRoot remote get-url origin 2>$null | Out-String).Trim()
     if ($LASTEXITCODE -eq 0 -and $remote -match "github\.com[:/]X84657465/global-citizen-ai-network(?:\.git)?$") {
-      Add-Check "GCAN repository" "PASS" ("Correct repository; branch " + $branch + ".")
+      $repoHead = (& $git.Source -C $script:RepoRoot rev-parse --verify HEAD 2>$null | Out-String).Trim()
+      if ($LASTEXITCODE -ne 0 -or $repoHead -notmatch "^[0-9a-f]{40}$") {
+        Add-Check "GCAN repository" "FAIL" "The exact checked-out Git revision could not be verified."
+      } else {
+        $repoVerified = $true
+        Add-Check "GCAN repository" "PASS" ("Correct repository; branch " + $branch + "; HEAD " + $repoHead + ".")
+      }
     } else {
       Add-Check "GCAN repository" "FAIL" "The launcher is not running inside X84657465/global-citizen-ai-network."
     }
@@ -151,7 +166,7 @@ try {
     if ($missing.Count -gt 0) {
       Add-Check "Factory regression suite" "FAIL" ("Missing test files: " + ($missing -join ", "))
     } else {
-      $testLog = Join-Path $tempRoot "factory-regression.tap.log"
+      $testLog = Join-Path $evidenceRoot "factory-regression.tap.log"
       Push-Location $script:RepoRoot
       try {
         & $script:NodeExe --test $testFiles 2>&1 | Tee-Object -FilePath $testLog
@@ -201,7 +216,7 @@ try {
 
     try {
       $env:GCAN_FACTORY_DB = Join-Path $tempRoot "supervisor-test.sqlite"
-      $supervisorLog = Join-Path $tempRoot "supervisor-recovery.tap.log"
+      $supervisorLog = Join-Path $evidenceRoot "supervisor-recovery.tap.log"
       Push-Location $script:RepoRoot
       try {
         & $script:NodeExe --test tests/agent-factory-local-supervisor.test.mjs 2>&1 | Tee-Object -FilePath $supervisorLog
@@ -378,7 +393,10 @@ try {
   }
 
   if ($InstallStartup -and -not $NoInstall) {
-    if ($supervisorPassed -and $script:NodeReady) {
+    # Installing a resident process is a separate gate from testing it.
+    if (-not $CI -and $repoVerified -and -not [string]::IsNullOrWhiteSpace($branch) -and
+        $script:NodeReady -and $unitTestsPassed -and $localQueuePassed -and
+        $supervisorPassed -and $aiPassed -and $script:failedCount -eq 0) {
       try {
         $startupScript = Join-Path $script:RepoRoot "scripts\windows\Start-FactoryWorker.ps1"
         $powershellExe = (Get-Command powershell.exe -ErrorAction Stop).Source
@@ -400,7 +418,7 @@ try {
         Add-Check "Windows logon startup and resident supervisor" "FAIL" $_.Exception.Message
       }
     } else {
-      Add-Check "Windows logon startup and resident supervisor" "BLOCKED" "Crash-recovery validation must pass before persistent startup is installed."
+      Add-Check "Windows logon startup and resident supervisor" "BLOCKED" "Verified repository, complete regression, SQLite read-back, Windows crash recovery and real Ollama/Oracle tests must all pass before persistent startup is installed. CI never installs startup."
     }
   } elseif ($NoInstall) {
     Add-Check "Windows logon startup and resident supervisor" "NOT RUN" "Startup installation disabled by caller."
@@ -420,12 +438,15 @@ finally {
   $script:reportLines += ("Completed: " + $completedAt)
   $script:reportLines += ("Repository: X84657465/global-citizen-ai-network")
   $script:reportLines += ("Branch: " + $branch)
+  $script:reportLines += ("HEAD: " + $repoHead)
+  if (-not $CI) { $script:reportLines += ("Retained test logs: " + $evidenceRoot) }
   try {
     [System.IO.File]::WriteAllLines($reportPath, [string[]]$script:reportLines, [System.Text.UTF8Encoding]::new($false))
     [System.IO.File]::WriteAllLines($latestPath, [string[]]$script:reportLines, [System.Text.UTF8Encoding]::new($false))
   } catch {
     Write-Host ("Could not write report file: " + $_.Exception.Message)
     $script:failedCount++
+    $overall = "FAIL"
   }
   Write-Host ""
   Write-Host ("OVERALL: " + $overall + " | PASS " + $script:passedCount + " | BLOCKED/PENDING/NOT RUN " + $script:blockedCount + " | FAIL " + $script:failedCount)
