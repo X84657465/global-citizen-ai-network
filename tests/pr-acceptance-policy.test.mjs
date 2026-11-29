@@ -108,7 +108,7 @@ test("Factory applicability classifiers cover core production paths and rename s
   ];
   for (const workflow of ["pr-acceptance.yml", "main-merge-audit.yml"]) {
     const source = await readFile(new URL("../.github/workflows/" + workflow, import.meta.url), "utf8");
-    const matcher = source.match(/const factoryPathMatches = ([\s\\S]*?);\s*const factoryApplicable =/);
+    const matcher = source.match(/const factoryPathMatches = ([\s\S]*?);\s*const factoryApplicable =/);
     assert.ok(matcher, workflow + " must define a Factory classifier");
     const factoryPathMatches = new Function("return (" + matcher[1] + ");")();
     for (const path of requiredPaths) assert.equal(factoryPathMatches(path), true, workflow + " misses " + path);
