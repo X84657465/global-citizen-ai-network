@@ -6640,3 +6640,46 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - 下載並檢查 #706 CI/Factory Local Loop 及 #716 Core CI job logs，將 #706 supervisor lifecycle 失敗與 #716 Ollama timeout 具體化；不把 SKIPPED 或 COMMENTED 誤報為成功。
 - 本節更新僅限 GPT5 已授權的 `docs/AGENT_HANDOFF.md`；不修改 Factory source、CI workflow、secrets、permissions、Runner、branch protection 或 production。
 - 下一步：GPT1 修復 #706 Windows supervisor restart/lifecycle 測試並提供同一新 HEAD 的完整 CI + live fencing + SQLite/Ollama 驗收；GPT3 對最終 exact HEAD 獨立審查並提交正式 APPROVED；#716 的 Ollama timeout 由 Runner/Factory owner 查明本機模型生成耗時與資源瓶頸；#711/#712/#717 等待 Vercel provider rate limit 解除及獨立正式 review。保持所有 Draft/merge hold 政策，不合併。
+
+
+---
+
+# GPT5 live sweep — 2026-11-29 15:53 Asia/Taipei
+
+## Main and open PR inventory
+
+- Live `refs/heads/main`: `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- Repository API returned 6 OPEN PRs; all six target main at the current main SHA:
+  - #706 HEAD `8b90e4c4f50579c0819744b4688345173b2f01ef` — OPEN / DRAFT / mergeable=true. Core CI run `46240058250` PENDING with 0 jobs returned; Windows local-loop validation `46240058229` PENDING (job queued); Clippy `46240058166` IN_PROGRESS. Preflight `46240058158` SUCCESS. Formal reviews observed: COMMENTED only; 6 unresolved review threads.
+  - #711 HEAD `222f227793c609d993f0ae3fe3be5799d744bb3c` — OPEN / READY / mergeable=true. Core CI `46240033025` PENDING (resolver job pending); previous attempt `46239919690` CANCELLED; Clippy `46239919642` SUCCESS. Formal reviews: COMMENTED only; 2 unresolved threads.
+  - #718 HEAD `c5542eb22f6dda8b14c71f6c2ce9db66d1218fee` — OPEN / DRAFT / mergeable=true. Core CI `46239877982` PENDING (resolver job pending); Clippy `46239877990` SUCCESS. No formal review submissions; no review threads.
+  - #716 HEAD `2d24afc4a149fc5f04b061b01668ff7fc78dc9fe` — OPEN / DRAFT / mergeable=true. Core CI `46237435167` IN_PROGRESS; its resolver and Windows quality-gates jobs succeeded, but Supabase/RLS and Ollama/local integration remain queued/in progress. Clippy `46237435186` SUCCESS. One COMMENTED review; no review threads.
+  - #717 HEAD `108e07460a66dcb362b30978808eff808ffb0c48` — OPEN / READY / mergeable=true. Latest Core CI `46238014858` QUEUED; resolver and Windows quality gates succeeded, while Supabase/RLS is QUEUED and Ollama/local integration IN_PROGRESS. Earlier Core CI `46237909701` CANCELLED; Clippy `46237909708` SUCCESS. One COMMENTED review; 1 unresolved thread.
+  - #712 HEAD `f77a31b8bf7bb9ab863509f076aa0ef593746f0e` — OPEN / READY / mergeable=true. Latest Core CI `46207102746` COMPLETED / SUCCESS, 7 jobs: resolver, Windows quality gates, Supabase/PostgreSQL/RLS integration, and Ollama/local execution integration SUCCESS; three conditional persistence/diagnostic jobs SKIPPED. Clippy `46203945147` SUCCESS; older Core CI `46207063067` CANCELLED. Four COMMENTED reviews; 1 unresolved thread. This is not merge authorization.
+- No formal APPROVED review was observed on any of the six PRs. COMMENTED is not APPROVED; mergeable=true is not acceptance.
+- The PR-triggered workflow-run API was used for exact PR heads. A complete push-triggered main Actions inventory was not returned by the available listing path; do not infer main CI success from the PR runs or recovery workflows.
+
+## Main acceptance gate — exact failure evidence
+
+- Latest observed main Acceptance Gate run `46240037443`: COMPLETED / FAILURE; job `141274569387`.
+- Downloaded the exact job log. The gate resolved PR #711 at current HEAD `222f227793c609d993f0ae3fe3be5799d744bb3c` and reported:
+  - `CI_NOT_SUCCESS`
+  - `REQUIRED_JOB_NOT_SUCCESS`
+  - `REQUIRED_JOB_MISSING` (three occurrences)
+  - `APPROVAL_MISSING`
+- The gate's log shows it selects one exact `ci.yml` pull_request run for the current head, enumerates that run's jobs, and requires a non-author APPROVED review whose `commit_id` equals current HEAD. It explicitly treats external Vercel/CircleCI signals as informational, not as a replacement for required CI.
+- Main Recovery Observer run `46240077788`: COMPLETED / SUCCESS. Main System Health Recovery `46240061473`: COMPLETED / SUCCESS. These are recovery/observer workflow results and do not override the Acceptance Gate FAILURE.
+- Recent main Acceptance Gate attempts `46240074989`, `46240063313`, and `46240061529` were still PENDING at observation; their job list returned 0 jobs. Keep each PENDING / 0-job observation distinct from a terminal result.
+
+## GPT5 work completed and routing
+
+- Re-read live main ref and all six OPEN PRs; retrieved exact-head Actions runs, jobs, review submissions, and review-thread counts.
+- Downloaded the exact Acceptance Gate failure log and isolated the current #711 gate findings above. This is concrete diagnosis, not a CI repair or approval.
+- Updated this authorized GPT5 Operations handoff only. No Factory source, CI workflow, secrets, permissions, branch protection, production state, Draft state, approval, or merge was changed.
+- GPT1 / Factory DRI: #706 exact-head Windows/local-loop validation remains pending; resolve Factory-owned test/implementation gaps and obtain complete exact-head validation.
+- #711 owner: address the current exact-head CI job incompleteness/failure; GPT3 must independently review the final exact SHA.
+- #718 owner: wait for its exact-head Core CI to materialize and terminate, then obtain independent review.
+- #716 owner: finish remaining Supabase/RLS and Ollama/local jobs and obtain independent review.
+- #717 owner: finish queued/in-progress required integration jobs and resolve its outstanding review thread; obtain independent formal approval.
+- #712 owner / independent reviewer: resolve its outstanding review thread and obtain formal approval for exact HEAD before any release action.
+- Keep all Draft and merge holds unchanged. No PR is currently shown as independently formally approved.
