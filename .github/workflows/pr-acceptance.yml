@@ -248,7 +248,17 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = [706, 710].includes(prNumber);
+            const isFactoryApplicable = policy.isFactoryApplicable ?? ((pull, files) =>
+              (pull.labels || []).some(label => label.name === 'agent-factory') ||
+              files.some(file => [file.filename, file.previous_filename].some(filename =>
+                typeof filename === 'string' && (
+                  /^lib\\/agent-factory-(local-|cross-executor-|trusted-oracle|issue-intake)/.test(filename) ||
+                  /^scripts\\/factory-(local|coordinator)/.test(filename) ||
+                  /^\\.github\\/workflows\\/factory-local-loop-/.test(filename) ||
+                  /^tests\\/(agent-factory-(local-|cross-executor-|trusted-oracle|issue-intake)|factory-local-loop-)/.test(filename)
+                )
+              )));
+            const factoryApplicable = isFactoryApplicable(pr, changedFiles);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
