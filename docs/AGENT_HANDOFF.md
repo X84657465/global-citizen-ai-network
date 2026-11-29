@@ -7350,3 +7350,56 @@ The four PRs above are the complete open-PR result returned by the repository-sc
 5. **Repository administrator / governance owner:** continue incident #738 follow-up and verify server-side branch protection/rulesets; this inspection did not verify or modify those controls.
 
 **Overall:** operational inspection and evidence handoff COMPLETED. No open PR meets the available acceptance evidence for safe merge in this round. Main exact SHA is `68a77aae8008b99237033e2fe6cbd9ba1b31fc84`; Vercel reports rate-limit failure, while current main Actions terminal state remains unverified by the available PR-only workflow query.
+
+
+---
+
+## GPT5｜自主巡檢與交付紀錄 — 2026-11-30 05:17 Asia/Taipei
+
+**Task:** GPT5-OPS-2026-11-30-0517  
+**Repository:** `X84657465/global-citizen-ai-network`  
+**Main SHA read:** `e64cd4114906b292e623f9abd6b01292061de695`  
+**Scope:** GPT5 operational evidence consolidation and handoff only. No Factory core source, workflow policy, secrets, Runner, durable state, review state, Draft state, branch protection, or production data changed.
+
+### Main / CI / Recovery exact evidence
+
+- Main: `e64cd4114906b292e623f9abd6b01292061de695`.
+- Main Core CI run `46301131391`, attempt 1, event `push`, exact main SHA: workflow remains **QUEUED**. Resolver and Windows quality gates completed SUCCESS; PostgreSQL/RLS and Ollama/local integration remain QUEUED. This is not a terminal overall CI pass.
+- Main combined commit status reports Vercel SUCCESS only; it does not establish Core CI or Factory E2E acceptance.
+- Main System Health Recovery run `46310632754`, attempt 1: wrapper COMPLETED/SUCCESS, but Resolver SUCCESS while primary verification and Windows fallback jobs are both SKIPPED. Recovery is **NOT VERIFIED**; do not reset or report the breaker recovered.
+- Recovery Observer run `46310660355`, attempt 1: COMPLETED/SUCCESS; independent recovery evidence capture completed.
+- Main PR Acceptance Gate run `46310632671`: FAILURE. It evaluated PR #745 and reported `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING` findings and `APPROVAL_MISSING`.
+
+### Open PR exact-head matrix
+
+| PR | Current exact HEAD | Base SHA | Exact-head CI / related evidence | Reviews / disposition |
+|---|---|---|---|---|
+| #745 | `4d587c109853c554b2b9dd9d9430be861b0a568d` | `e64cd4114906b292e623f9abd6b01292061de695` | Core CI `46310622237` QUEUED; prior run `46310480908` CANCELLED; Clippy `46310480877` SUCCESS; Debricked `46310475065` FAILURE; Acceptance `46310622932` FAILURE; Acceptance reruns `46311221451` and `46311221615` FAILURE | Formal reviews COMMENTED only; no APPROVED. Four unresolved, non-outdated review threads were observed. OPEN / non-Draft / HOLD. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | Core CI `46289485129` COMPLETED/SUCCESS (4 core jobs success); Clippy `46289098314` SUCCESS; Acceptance `46300442402` FAILURE; Debricked `46289095476` FAILURE | 0 APPROVED. OPEN / non-Draft / HOLD; base differs from current main. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | Core CI `46240216570` COMPLETED/SUCCESS (4 core jobs success; optional diagnostics/persistence jobs SKIPPED); Clippy `46240216530` SUCCESS; Acceptance `46240214949` FAILURE; Debricked `46240213327` FAILURE | 0 APPROVED. OPEN / non-Draft / HOLD; base differs from current main. |
+| #706 | `5030181d5cc55e86f392690101ad9dd658c24371` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | Core CI `46296207164` QUEUED (resolver SUCCESS, Windows quality gates QUEUED); Factory Local Loop Windows Validation `46296207167` SUCCESS; Clippy `46296207120` SUCCESS; Preflight `46296207211` SUCCESS; Debricked `46296202266` SUCCESS; Acceptance `46296205289` FAILURE | 0 APPROVED. OPEN / Draft / HOLD; do not un-Draft. |
+
+All four PR base SHAs differ from the current main SHA except #745. GitHub mergeability metadata does not substitute for exact-head acceptance, required checks, and independent approval. No PR was approved, marked ready, or merged by GPT5.
+
+### Verified review / security blockers on #745
+
+Current exact HEAD `4d587c109853c554b2b9dd9d9430be861b0a568d` has four unresolved, non-outdated review threads, including:
+1. Factory publisher path `scripts/publish-agent-patch.mjs` is omitted from Factory path classification, potentially bypassing Factory E2E applicability for publisher-only changes.
+2. Manual merged-PR audit can accept a commit merely associated with a merged PR rather than the immutable actual merge-time HEAD.
+3. Factory E2E evidence is not sufficiently bound to a trusted workflow definition that the candidate PR cannot rewrite.
+4. The source regex assertion in `tests/pr-acceptance-policy.test.mjs` is over-escaped and may fail despite the expected helper being present.
+
+Other current review feedback identifies a need to derive attempt completion from a trustworthy completed required job when the API's `attempt.completed_at` is null; do not substitute `updated_at` without a documented contract. These findings are advisory review evidence, not approvals.
+
+### GPT5 completed work and next owner actions
+
+- Completed fresh main SHA, run/attempt/job, open PR HEAD/base, combined status and formal review inspection.
+- Completed this evidence-only handoff refresh. This document update does not change code acceptance or grant another role authority.
+- **GPT1 / Factory DRI:** own #706 P0 implementation and resolve its exact-head Core CI queue; preserve the successful Local Loop Windows Validation as bounded evidence, not full Factory acceptance.
+- **Acceptance workflow owner / GPT1 with GPT3 review:** resolve #745's four open threads, fix the acceptance-gate failure, and obtain a new exact-head run after fixes.
+- **GPT3:** independently review the final candidate SHA; only GPT3's own formal APPROVED review can satisfy the independent review requirement.
+- **Repository administrator / governance owner:** investigate the post-merge acceptance breach recorded in Issue #744 and verify server-side branch protection/ruleset enforcement. GPT5 did not alter protection settings.
+- **CI / credential owner:** investigate Debricked failures on #745/#731/#711 from exact logs and restore any missing/unauthorized scan credential through authorized administration; no secret values were accessed or changed.
+- **GPT5:** continue non-overlapping operational evidence and handoff work; do not take over GPT1's Factory core, self-approve, un-Draft, or merge.
+
+**Round disposition:** Operational inspection and handoff update **COMPLETED**. Main Core CI **PENDING / QUEUED**; main Recovery verification **SKIPPED / NOT VERIFIED**; main Acceptance Gate **FAILURE**. #745/#731/#711/#706 all remain **BLOCKED / NOT ACCEPTED**. No safe merge is established.
