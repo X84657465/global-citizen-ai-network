@@ -119,3 +119,12 @@ test("rejects an existing branch whose parent is not the validated base commit",
     /exact validated base commit/,
   );
 });
+
+test("rejects same-tree commit substitution after acknowledged ref creation", async () => {
+  const fake = fakeApi({ createdRefSha: "d".repeat(40) });
+  await assert.rejects(
+    ensureDeterministicBranch(fake.api, repository, branch, baseSha, treeSha, "test patch"),
+    /New deterministic branch does not point to the commit created/,
+  );
+  assert.equal(fake.calls.filter((call) => call.path === refPath && call.method === "GET").length, 2);
+});
