@@ -5,6 +5,15 @@ const REQUIRED_CI_JOBS = [
   "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
 
+const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
+const REQUIRED_FACTORY_STEPS = Object.freeze([
+  "Verify local Factory source syntax",
+  "Verify cross-executor lease fencing against the live Factory control plane",
+  "Run local Factory queue, adapter, worker and process-tree tests",
+  "Execute one real SQLite-backed local queue task and reopen evidence",
+  "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+]);
+
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -65,11 +74,60 @@ function evaluateAcceptance(input) {
       }
     }
   }
+  const factory = input.factory || { applicable: false, status: "not_applicable" };
+  if (factory.applicable) {
+    if (factory.headSha !== input.currentHeadSha ||
+        !Number.isSafeInteger(factory.workflowId) || factory.workflowId < 1 ||
+        factory.workflowPath !== ".github/workflows/factory-local-loop-windows-validation.yml" ||
+        !["push", "workflow_dispatch"].includes(factory.event) ||
+        !Number.isSafeInteger(factory.runId) || factory.runId < 1 ||
+        !Number.isSafeInteger(factory.runAttempt) || factory.runAttempt < 1) {
+      failures.push({ code: "FACTORY_RUN_IDENTITY_INVALID",
+        detail: "Applicable Factory E2E requires the exact trusted workflow path, supported event, current HEAD SHA, run ID, and attempt." });
+    }
+    if (factory.status !== "completed" || factory.conclusion !== "success") {
+      failures.push({ code: "FACTORY_NOT_SUCCESS",
+        detail: "Factory Windows E2E run must be completed/success before merge; observed " +
+          (factory.status || "UNKNOWN") + "/" + (factory.conclusion || "UNKNOWN") + "." });
+    }
+    const factoryJobs = Array.isArray(factory.jobs) ? factory.jobs : [];
+    const requiredFactoryJobs = factoryJobs.filter(job => job.name === REQUIRED_FACTORY_JOB);
+    if (requiredFactoryJobs.length !== 1) {
+      failures.push({ code: requiredFactoryJobs.length === 0 ? "FACTORY_JOB_MISSING" : "FACTORY_JOB_DUPLICATE",
+        detail: "Expected exactly one " + REQUIRED_FACTORY_JOB + " job in Factory run " +
+          (factory.runId || "UNKNOWN") + " attempt " + (factory.runAttempt || "UNKNOWN") +
+          "; observed " + requiredFactoryJobs.length + "." });
+    } else {
+      const job = requiredFactoryJobs[0];
+      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt ||
+          job.headSha !== factory.headSha || job.status !== "completed" || job.conclusion !== "success") {
+        failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
+          detail: REQUIRED_FACTORY_JOB + ": job must belong to the exact Factory run/attempt/HEAD and be completed/success; observed run=" +
+            (job.runId || "UNKNOWN") + ", attempt=" + (job.runAttempt || "UNKNOWN") +
+            ", SHA=" + (job.headSha || "UNKNOWN") + ", " + (job.status || "UNKNOWN") +
+            "/" + (job.conclusion || "UNKNOWN") + "." });
+      }
+      const steps = Array.isArray(job.steps) ? job.steps : [];
+      for (const name of REQUIRED_FACTORY_STEPS) {
+        const matches = steps.filter(step => step && step.name === name);
+        if (matches.length !== 1) {
+          failures.push({ code: matches.length === 0 ? "FACTORY_STEP_MISSING" : "FACTORY_STEP_DUPLICATE",
+            detail: name + ": expected exactly one critical Factory E2E step; observed " + matches.length + "." });
+        } else if (matches[0].status !== "completed" || matches[0].conclusion !== "success") {
+          failures.push({ code: "FACTORY_STEP_NOT_SUCCESS",
+            detail: name + ": critical Factory E2E step must be completed/success; observed " +
+              (matches[0].status || "UNKNOWN") + "/" + (matches[0].conclusion || "UNKNOWN") + "." });
+        }
+      }
+    }
+  }
   if (input.hasCurrentHeadApproval !== true) failures.push({ code: "APPROVAL_MISSING", detail: "No APPROVED review by someone other than the PR author is recorded against the current HEAD SHA." });
   if (input.mergeable !== true) failures.push({ code: input.mergeable === false ? "NOT_MERGEABLE" : "MERGEABILITY_UNKNOWN", detail: "GitHub must explicitly report mergeable=true; false or unknown is rejected." });
   if (input.draft !== false) failures.push({ code: "DRAFT_NOT_READY", detail: "Pull request must be Ready for review, not Draft." });
   return { accepted: failures.length === 0, currentHeadSha: input.currentHeadSha || "UNKNOWN",
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
-    preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE", failures, requiredCiJobs: REQUIRED_CI_JOBS };
+    preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE",
+    factory: factory.applicable ? "REQUIRED" : "NOT_APPLICABLE", failures, requiredCiJobs: REQUIRED_CI_JOBS,
+    requiredFactoryJob: factory.applicable ? REQUIRED_FACTORY_JOB : null };
 }
-module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, evaluateAcceptance };
