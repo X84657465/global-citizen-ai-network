@@ -705,6 +705,14 @@ test("SQLite publication stages survive restart and recover idempotently", () =>
       assert.equal(first.getPublication(id), null);
       assert.equal(first.events(id).length, eventsBeforePublication);
     }
+    for (const state of ["constructor", "toString", "__proto__", ["branch_created"]]) {
+      assert.throws(
+        () => first.recordPublication(id, { ...identity, state, commit_sha: commitSha }),
+        /Unsupported local publication state/,
+      );
+      assert.equal(first.getPublication(id), null);
+      assert.equal(first.events(id).length, eventsBeforePublication);
+    }
     assert.equal(first.recordPublication(id, { ...identity, state: "prepared" }).state, "prepared");
     assert.equal(first.recordPublication(id, {
       ...identity, state: "branch_created", commit_sha: "1".repeat(40),
