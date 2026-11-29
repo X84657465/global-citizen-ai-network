@@ -31,7 +31,19 @@ The exact token technology is an implementation choice; these invariants are not
 
 A candidate terminal result is valid only when the projection verifies this trust-anchored record as one coherent record:
 
-`(repository_id, repository_full_name, workflow_id, workflow_path, event, pull_request_number, head_ref, base_ref, full_head_sha, ci_run_id, run_attempt, required_checks)`\n\nThe trust anchor MUST be an explicitly allowlisted workflow identity and path (for standard PR CI, `.github/workflows/ci.yml`) executing on the `pull_request` event. Bind the run to the same repository ID and canonical full name, PR number, head ref, base ref (`main` for this repository), and full candidate SHA. Verify workflow identity/path from GitHub trusted workflow metadata; do not trust workflow names, paths, or run identifiers supplied by the candidate or client. The required check set MUST be an explicit version-controlled policy, not inferred from whichever jobs happened to report success. For the current standard CI acceptance contract it includes `Windows Runner quality gates — tests, types, lint, audit and production build`, `Windows Supabase migrations, PostgreSQL and RLS integration`, and `Windows Ollama and local execution integration`. Factory-scoped PRs additionally require the exact-head `Factory Local Loop Windows Validation` run and its required Windows local queue/worker/SQLite read-back job and critical steps.\n\nFor a given trusted workflow, select the newest matching run for the exact PR/ref/SHA by `created_at` (use run ID as deterministic tie-breaker), then evaluate that run's latest attempt. A newer pending, failed, skipped, cancelled, or incomplete authoritative run MUST NOT fall back to an older successful run. The selected run and every required job must belong to the same repository, workflow, event, PR, SHA, run ID, and attempt.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ae3c8c49bce0057c8dd2c20a7b41e085ec2dce45819ac64bc8df3746c6760152 -->
+
+`(repository_id, repository_full_name, workflow_id, workflow_path, event, pull_request_number, head_ref, base_ref, full_head_sha, ci_run_id, run_attempt, required_checks)`
+
+The trust anchor MUST be an explicitly allowlisted workflow identity and path (for standard PR CI, `.github/workflows/ci.yml`) executing on the `pull_request` event. Bind the run to the same repository ID and canonical full name, PR number, head ref, base ref (`main` for this repository), and full candidate SHA. Verify workflow identity/path from GitHub trusted workflow metadata; do not trust workflow names, paths, or run identifiers supplied by the candidate or client. The required check set MUST be an explicit version-controlled policy, not inferred from whichever jobs happened to report success. For the current standard CI acceptance contract it includes `Windows Runner quality gates — tests, types, lint, audit and production build`, `Windows Supabase migrations, PostgreSQL and RLS integration`, and `Windows Ollama and local execution integration`. Factory-scoped PRs additionally require the exact-head `Factory Local Loop Windows Validation` run and its required Windows local queue/worker/SQLite read-back job and critical steps.
+
+Workflow identity and path do not establish content trust. Before projecting success, the adapter MUST verify that each required run executed workflow definitions (including reusable workflows it invokes) from an approved, immutable revision or that an independent policy verified the executed definitions match that trusted revision. If the candidate PR modifies any workflow definition covered by the trust anchor, or if the executed definitions cannot be verified, the projection MUST treat that run as unverifiable and MUST NOT project success. As part of the design approval in Section 7, the A and B owners MUST select and document the trusted source, covered definitions, and verification method before adapter implementation. The candidate PR cannot control the trusted source or the policy.
+
+For a given trusted workflow, select the newest matching run for the exact PR/ref/SHA by `created_at` (use run ID as deterministic tie-breaker), then evaluate that run's latest attempt. A newer pending, failed, skipped, cancelled, or incomplete authoritative run MUST NOT fall back to an older successful run. The selected run and every required job must belong to the same repository, workflow, event, PR, SHA, run ID, and attempt.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 - SHA must be the full 40-character commit identifier, not a branch name or abbreviated prefix.
 - Run ID and attempt must refer to the same PR candidate SHA. A later attempt supersedes an earlier attempt for the same candidate.
@@ -62,13 +74,16 @@ Every projection response must carry a monotonic projection version or equivalen
 | AUTH-02 | Expired, not-yet-valid, malformed, revoked, wrong-issuer, or wrong-audience credential | Denied; no task data disclosed |
 | AUTH-03 | Missing read scope or write/privileged scope presented to read endpoint | Denied; no mutation endpoint exists |
 | AUTH-04 | Credential rotation overlap and emergency revocation | New credential works; revoked credential fails within documented bound |
-| AUTH-05 | Replay of expired or request-bound credential | Denied |\n| AUTH-06 | Replay an otherwise valid, unexpired credential/request (same nonce or duplicated request identifier) | Denied; nonce uniqueness is enforced atomically for the documented retention window |
+| AUTH-05 | Replay of expired or request-bound credential | Denied |
+| AUTH-06 | Replay an otherwise valid, unexpired credential/request (same nonce or duplicated request identifier) | Denied; nonce uniqueness is enforced atomically for the documented retention window |
 | TENANT-01 | Workspace A user requests task owned by workspace B | Denied without existence disclosure |
 | TENANT-02 | Client changes `workspaceRef` while keeping another task reference | Denied; workspace derived from B session |
 | TENANT-03 | Substitute taskRef, candidateRef, or evidenceRef across tenants/resource types | Denied |
 | REF-01 | Enumerate sequential/guessed references | No enumeration; unguessable opaque refs and uniform denial |
 | REF-02 | Expired or revoked reference | Denied; audit event emitted |
-| EVID-01 | Exact trust-anchored tuple matches current PR head and terminal successful run attempt, with every configured required check passed | Success projection permitted |\n| EVID-07 | Otherwise matching tuple comes from an untrusted workflow or event, wrong repository/ref/PR association, or lacks any configured required check | Never success; unavailable/unknown |\n| EVID-08 | Newer authoritative run for the same PR/ref/SHA is pending, failed, skipped, cancelled, or incomplete while an older run succeeded | Newer run governs; never fall back to stale success |
+| EVID-01 | Exact trust-anchored tuple matches current PR head and terminal successful run attempt, with every configured required check passed | Success projection permitted |
+| EVID-07 | Otherwise matching tuple comes from an untrusted workflow or event, wrong repository/ref/PR association, or lacks any configured required check | Never success; unavailable/unknown |
+| EVID-08 | Newer authoritative run for the same PR/ref/SHA is pending, failed, skipped, cancelled, or incomplete while an older run succeeded | Newer run governs; never fall back to stale success |
 | EVID-02 | Same run ID but wrong SHA, PR number, repository, or attempt | No success; unavailable/unknown |
 | EVID-03 | New SHA exists while prior SHA had successful CI | Prior success invalidated for new candidate |
 | EVID-04 | Earlier attempt succeeded, later attempt is pending/failure/cancelled | Latest authoritative attempt governs; no stale success |
