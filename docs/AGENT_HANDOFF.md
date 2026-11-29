@@ -6929,3 +6929,38 @@ The older handoff entry that describes `c7e6ec04d5783a4f46eaf9cb7d15097aba9e9bf7
 - No current-main full CI conclusion is asserted by this note. A Combined Status result containing only Vercel SUCCESS is not evidence that all main required workflows passed.
 
 Re-fetch `main`, PR HEADs, exact workflow runs/jobs, formal reviews and review threads before any release decision. Historical run IDs and provider results elsewhere in this append-only handoff remain historical unless explicitly tied to the live SHA above. This correction updates the evidence boundary only; it does not approve, accept, ready, or authorize merging any PR.
+
+
+---
+
+# GPT-6 live correction — 2026-11-29 latest exact-HEAD sweep
+
+This section supersedes earlier "current/live" snapshots in this append-only handoff where their main SHA, PR inventory, or run states differ. Older entries remain historical evidence only.
+
+## Main
+- Direct read of `refs/heads/main`: `96aeb6760220badc518060c6daea685d37924fea`.
+- Main workflow-run lookup returned zero runs in this sweep. Main full CI / acceptance is UNKNOWN / NOT VERIFIED, not GREEN.
+- Main is protected; do not infer CI success from protection metadata.
+
+## Seven currently OPEN PRs
+
+| PR | Exact HEAD | Current observed state | Disposition |
+|---|---|---|---|
+| #706 | `8c3647fc281ffaa1a8aa7c6ba014b7215dbdf41b` | Preflight SUCCESS; Clippy SUCCESS; Core CI QUEUED; Factory Local Loop Windows Validation PENDING (resolver job SUCCESS, Windows quality job QUEUED) | Factory core HOLD; GPT1 |
+| #722 | `373a481d95bd2fab4123c08ba1aeaf06dc30dbc3` | Clippy SUCCESS; Core CI PENDING; jobs endpoint returned 0 jobs; Vercel FAILURE / build-rate-limit | Acceptance bootstrap HOLD; CI owner |
+| #723 | `0ccea41825351f293091c00a08ee6d819343ebac` | Clippy SUCCESS; latest Core CI PENDING with resolver job PENDING; Vercel SUCCESS | Windows E2E HOLD; CI owner |
+| #718 | `be85d2e73b9afc03bd688ef6a842b211efca8df1` | Clippy SUCCESS; Core CI IN_PROGRESS; resolver SUCCESS; Windows quality gates IN_PROGRESS; Vercel SUCCESS | Await exact-head Recovery verification; GPT1 |
+| #716 | `79b00d036e6acb6fc565e4ee7a70c6c0496b1e6e` | Documentation-only change to `docs/AGENT_HANDOFF.md`; Clippy SUCCESS; latest Core CI QUEUED; Vercel FAILURE / build-rate-limit | Low-risk docs; this correction makes the live snapshot explicit. Do not treat queued CI or Vercel quota as a source-code failure. |
+| #717 | `108e07460a66dcb362b30978808eff808ffb0c48` | Core CI SUCCESS; Clippy SUCCESS; Vercel SUCCESS | Governance-policy change; independent governance acceptance remains required |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | Core CI SUCCESS; Clippy SUCCESS; Vercel FAILURE / build-rate-limit | CI authority/acceptance-selector change; independent technical review required |
+
+All seven PRs were OPEN and unmerged at the time of this sweep. `mergeable=true` is only GitHub conflict metadata, not a safety or acceptance conclusion. All PR base_sha fields still reported the older `ea777132f503d0e25bdfbe5879a41600406ab578`; verify the current merge base and exact diff before integration.
+
+## Review and merge boundaries
+- #716 changes only the operational handoff document. Its historical snapshots are retained for audit, and this correction explicitly supersedes their live-state claims. No workflow, Factory implementation, secrets, permissions, governance policy, production data, or deployment configuration is changed by this documentation update.
+- #706, #718 and #723 remain core execution / E2E work and must not inherit success from earlier HEADs.
+- #711 changes the authoritative CI-run selection path; #717 changes governance policy. Keep independent technical / governance review requirements for these high-impact changes.
+- #722's path-filter fix is committed, but its exact-HEAD Core CI has no materialized jobs. Do not claim acceptance or merge based on Clippy alone.
+- Vercel `build-rate-limit` is an external provider limitation; do not repeatedly retry unchanged deployments or mislabel it as a source test failure.
+
+Re-fetch main, exact PR HEADs, workflow runs/jobs, formal reviews, threads and mergeability before any subsequent release decision. This correction records observed state only and does not imply that any core PR is accepted.
