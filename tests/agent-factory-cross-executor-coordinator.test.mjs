@@ -246,6 +246,34 @@ test("publication branch and PR checkpoints include exact commit identity in coo
     "https://github.com/X84657465/global-citizen-ai-network/pull/777");
 });
 
+test("publication RPC rejects malformed and mismatched checkpoint identities before network writes", async () => {
+  const { calls, env, fetchImpl } = fixture();
+  const coordinator = createGitHubActionsFactoryCoordinator({ env, fetchImpl });
+  const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE);
+  const key = "a".repeat(64);
+  const commit = "b".repeat(40);
+  const branch = "factory/local-task/github-issue-42";
+  const url = "https://github.com/" + env.GITHUB_REPOSITORY + "/pull/777";
+  const before = calls.length;
+  for (const args of [
+    [[key], "published", branch, 777, commit, url],
+    [key, "published", branch, 777, [commit], url],
+    [key, "branch_created", branch, null, [commit], null],
+    [key, "published", branch, 778, commit, url],
+    [key, "published", branch, 777, commit, "https://github.com/other/repo/pull/777"],
+    [key, "reconciled", branch, 778, commit, url],
+    [key, "published", branch, 777, commit, "not-a-url"],
+  ]) {
+    await assert.rejects(coordinator.recordPublication(lease, ...args), TypeError);
+    assert.equal(calls.length, before, "invalid checkpoint must not reach network");
+  }
+  assert.equal(await coordinator.recordPublication(lease, key, "branch_created", branch, null, commit), true);
+  assert.equal(await coordinator.recordPublication(lease, key, "published", branch, 777, commit, url), true);
+  assert.equal(await coordinator.recordPublication(lease, key, "reconciled", branch, 777, commit, url), true);
+  assert.equal(await coordinator.recordPublication(lease, key, "failed"), true);
+  assert.equal(calls.length, before + 4);
+});
+
 test("failed publication checkpoint omits optional v2 RPC fields for the deployed nine-argument schema", async () => {
   const { calls, env, fetchImpl } = fixture();
   const coordinator = createGitHubActionsFactoryCoordinator({ env, fetchImpl });
