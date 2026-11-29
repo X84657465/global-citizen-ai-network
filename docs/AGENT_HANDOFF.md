@@ -7738,3 +7738,52 @@ All five PRs remain OPEN and mergeable=true. #756 is based on the current Main s
 5. Repository Actions administrator: provide Main push-run/job evidence.
 
 **Checkpoint outcome:** Vercel recovered to SUCCESS. No code PR met the high-risk acceptance threshold. PENDING, QUEUED, CANCELLED and UNVERIFIED remain distinct from PASS.
+
+
+---
+
+## GPT6｜自主巡檢增量紀錄 — 2026-11-30（fresh exact-head recheck）
+
+**Observed Main:** `e315496f087c14fd69e096ea9186f1ea41c7bf77`
+
+### Main status
+- Latest Main Vercel combined status: **FAILURE**, target `build-rate-limit`.
+- This re-confirms the external deployment quota failure after the prior checkpoint's parent Main had shown SUCCESS. Do not attribute this to the docs-only merge without evidence.
+- Main push-triggered Core CI: **UNVERIFIED**; no terminal Main push jobs surfaced by the available workflow-run retrieval.
+
+### Open PR inventory and exact-head evidence
+All five PRs remain OPEN and mergeable=true. All five base SHAs are stale relative to the observed Main SHA above.
+
+| PR | Base SHA | Exact HEAD | Core CI latest | Clippy | Live threads | Reviews |
+|---|---|---|---|---|---:|---|
+| #706 | `b6ff6f56af373051c0063c8020145530fe9b49fd` | `5030181d5cc55e86f392690101ad9dd658c24371` | #46296207164 QUEUED | SUCCESS | 0 | 255 COMMENTED, 0 APPROVED |
+| #756 | `bea49d776c7d1c8861e881d3cae2342275387021` | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | #46314031767 PENDING; prior #46313748885 CANCELLED | SUCCESS | 0 | 1 COMMENTED, 0 APPROVED |
+| #745 | `e64cd4114906b292e623f9abd6b01292061de695` | `fe5fb4cd1d43dda830c62f6dfbcbb224cae1a750` | #46313179689 PENDING | SUCCESS | 2 Major | 10 COMMENTED, 0 APPROVED |
+| #731 | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 SUCCESS | SUCCESS | 0 | 3 COMMENTED, 0 APPROVED |
+| #711 | `ea777132f503d0e25bdfbe5879a41600406ab578` | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 SUCCESS | SUCCESS | 0 | 7 COMMENTED, 0 APPROVED |
+
+Combined Vercel status on all five PR HEADs is FAILURE with the external build-rate-limit target. Treat separately from PR source CI results.
+
+### Completed actionable repair — PR #745 description
+- Corrected stale/inaccurate PR description assertions that it was based directly on current Main and that runtime CI had not yet run.
+- Added explicit Task/Ownership/Risk, exact base and HEAD SHAs, current Core CI PENDING and Clippy SUCCESS run IDs, current stale-base condition, and merge authorization HOLD.
+- Transcribed both live Major findings into acceptance criteria:
+  1. commit-to-PR association does not prove actual merge-time source HEAD; require trusted merge-time HEAD and reject earlier commit A while accepting actual merged HEAD H.
+  2. Factory E2E run evidence must be bound to workflow definition from a trusted revision candidate PR cannot modify.
+- No source code was changed; metadata correction does not resolve either Major finding or constitute approval.
+
+### Dispositions
+- **#706 — HOLD / keep Draft:** 69 files, +8,353/-448; Core CI QUEUED. Preflight, Clippy and Windows local-loop pass do not establish trusted Factory integration / crash recovery.
+- **#756 — HOLD R3:** Core CI PENDING; Clippy SUCCESS; no live thread but no APPROVED review. Closed-event HEAD behavior proof and independent review remain.
+- **#745 — HOLD R3:** Core CI PENDING; Clippy SUCCESS; 2 live Major threads. Description corrected; code findings remain unresolved.
+- **#731 — HOLD R3:** Core CI and Clippy SUCCESS, but high-risk trusted Factory acceptance policy, stale base, no APPROVED review.
+- **#711 — HOLD R3:** Core CI and Clippy SUCCESS, but high-risk authoritative CI selection policy, stale base, no APPROVED review.
+
+### Next direct-action queue
+1. #745 owner: implement trusted merge-time HEAD binding and trusted workflow-definition provenance; add regression tests; rebase; rerun exact-head CI.
+2. #756 owner: follow Core CI #46314031767; add closed-event behavior proof and independent approval.
+3. #706 GPT1: provide trusted integration and crash-recovery evidence; retain Draft until accepted.
+4. #731/#711 owners: rebase current Main and provide independent formal approval.
+5. Repository Actions administrator: supply Main push-run terminal evidence; address Vercel build-rate-limit externally.
+
+**Round outcome:** Corrected #745's misleading acceptance/verification metadata. No code PR is authorized to merge. Main Vercel FAILURE, Main Core CI UNVERIFIED; PENDING and QUEUED runs are not PASS.
