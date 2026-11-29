@@ -324,10 +324,30 @@ jobs:
               if (factoryWorkflow.path !== '.github/workflows/factory-local-loop-windows-validation.yml') {
                 throw new Error('Factory Windows E2E workflow path did not match the required trusted workflow.');
               }
-              // This privileged Windows E2E uses push/workflow_dispatch, not pull_request.
-              // Only exact-HEAD, exact-branch attempts completed successfully before merge qualify.
+              // Workflow ID/path are mutable metadata, not proof of workflow provenance.
+              // Compare the candidate workflow blob with the PR base revision before using its run.
+              const trustedFactoryBaseSha = context.eventName === 'pull_request_target'
+                ? String(context.payload.pull_request && context.payload.pull_request.base &&
+                    context.payload.pull_request.base.sha || '')
+                : String(pr.base && pr.base.sha || '');
+              let candidateFactoryDefinitionSha = null;
+              let trustedFactoryDefinitionSha = null;
+              let trustedFactoryWorkflowDefinition = false;
+              if (/^[0-9a-f]{40}$/i.test(trustedFactoryBaseSha)) {
+                const [candidateDefinition, trustedDefinition] = await Promise.all([
+                  github.rest.repos.getContent({ owner, repo, path: factoryWorkflow.path, ref: headSha }),
+                  github.rest.repos.getContent({ owner, repo, path: factoryWorkflow.path, ref: trustedFactoryBaseSha })
+                ]);
+                candidateFactoryDefinitionSha = candidateDefinition.data && candidateDefinition.data.sha;
+                trustedFactoryDefinitionSha = trustedDefinition.data && trustedDefinition.data.sha;
+                trustedFactoryWorkflowDefinition = Boolean(
+                  trustedFactoryDefinitionSha && candidateFactoryDefinitionSha === trustedFactoryDefinitionSha
+                );
+              }
+              // Only exact-HEAD, exact-branch attempts completed successfully before merge,
+              // and produced by the unchanged base-branch workflow definition, can qualify.
               const factoryObservations = [];
-              for (const event of ['push', 'workflow_dispatch']) {
+              for (const event of (trustedFactoryWorkflowDefinition ? ['push', 'workflow_dispatch'] : [])) {
                 const attempt = await selectPreMergeAttempt({
                   workflow: factoryWorkflow,
                   workflowPath: '.github/workflows/factory-local-loop-windows-validation.yml',
@@ -352,6 +372,9 @@ jobs:
                 headSha, status: selectedFactory ? selectedFactory.status : 'missing',
                 conclusion: selectedFactory ? selectedFactory.conclusion : null,
                 completedAt: selectedFactory ? selectedFactory.completedAt : null,
+                workflowDefinitionTrusted: trustedFactoryWorkflowDefinition,
+                workflowDefinitionSha: candidateFactoryDefinitionSha,
+                trustedWorkflowDefinitionSha: trustedFactoryDefinitionSha,
                 jobs: []
               };
               if (selectedFactory && selectedFactory.runId && selectedFactory.runAttempt) {
