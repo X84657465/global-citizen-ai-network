@@ -186,7 +186,7 @@ test("a coordinated lease expiry stages failure before any successor can claim w
       assert.equal(running.state.status, "running");
       assert.deepEqual(expired.state, {
         task_id: id, attempts: 1, worker_id: "first-worker", status: "failed", predecessor_event_id: running.event_id,
-        failure_scope: "system", error: "Worker lease expired; recovery is bounded and does not count as a task failure.",
+        failure_scope: "system", error: "Worker lease expired; recovery is bounded and does not count as a task failure.", next_status: "quarantined",
       });
       assert.equal(reopened.get(id).lease_expiries, 1);
       assert.equal(reopened.get(id).failures, 0);
