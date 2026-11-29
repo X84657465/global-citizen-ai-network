@@ -1,7 +1,7 @@
 name: Main Merge Acceptance Audit
 
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
     types: [closed]
   workflow_dispatch:
@@ -51,6 +51,14 @@ jobs:
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const isManualDispatch = context.eventName === 'workflow_dispatch';
+            // The audit must execute only from a trusted base-branch workflow definition.
+            // pull_request_target loads the base-branch workflow; manual dispatch is restricted to main.
+            if (!isManualDispatch && context.eventName !== 'pull_request_target') {
+              throw new Error('Merge audit requires the trusted pull_request_target event.');
+            }
+            if (isManualDispatch && context.ref !== 'refs/heads/main') {
+              throw new Error('Manual merge audit must be dispatched from the trusted main branch.');
+            }
             const prNumber = isManualDispatch
               ? Number(context.payload.inputs && context.payload.inputs.pr_number)
               : context.payload.pull_request.number;
