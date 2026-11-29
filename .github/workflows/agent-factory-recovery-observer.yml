@@ -40,6 +40,31 @@ jobs:
             event: process.env.SOURCE_EVENT
           };
 
+          // The recovery observer must bind evidence to the trusted mainline workflow,
+          // not merely to a same-HEAD run or a duplicate workflow display name.
+          const trustedWorkflowPath = ".github/workflows/agent-factory-system-health.yml";
+          const identityMatches = (run, expectedSource, workflow) => {
+            const actualPath = typeof run.path === "string" ? run.path.split("@", 1)[0] : "";
+            return run.id === Number(expectedSource.runId) &&
+              run.run_attempt === Number(expectedSource.runAttempt) &&
+              run.head_sha === expectedSource.headSha &&
+              run.workflow_id === workflow.id &&
+              actualPath === trustedWorkflowPath &&
+              workflow.path === trustedWorkflowPath &&
+              run.event === "workflow_run";
+          };
+          const identityFixture = {
+            id: 42, run_attempt: 2, head_sha: "a".repeat(40), workflow_id: 7,
+            path: trustedWorkflowPath + "@refs/heads/main", event: "workflow_run"
+          };
+          const sourceFixture = { runId: "42", runAttempt: "2", headSha: "a".repeat(40) };
+          const workflowFixture = { id: 7, path: trustedWorkflowPath };
+          assert.equal(identityMatches(identityFixture, sourceFixture, workflowFixture), true);
+          assert.equal(identityMatches({ ...identityFixture, workflow_id: 8 }, sourceFixture, workflowFixture), false);
+          assert.equal(identityMatches({ ...identityFixture, path: ".github/workflows/untrusted.yml@refs/heads/main" }, sourceFixture, workflowFixture), false);
+          assert.equal(identityMatches({ ...identityFixture, event: "push" }, sourceFixture, workflowFixture), false);
+          assert.equal(identityMatches({ ...identityFixture, id: 43 }, sourceFixture, workflowFixture), false);
+
           // Regression fixture: JSON serialization must preserve quotes and backslashes
           // in externally influenced branch names without corrupting the evidence document.
           const hostileBranch = 'fixture-"quoted"-and-\\-backslash';
@@ -95,9 +120,23 @@ jobs:
           }
           let runIdentityVerified = false;
           try {
+            const expectedWorkflowPath = ".github/workflows/agent-factory-system-health.yml";
+            const trustedWorkflow = await getJson(base + "/actions/workflows/agent-factory-system-health.yml");
             const run = await getJson(base + "/actions/runs/" + process.env.SOURCE_RUN_ID + "/attempts/" + process.env.SOURCE_RUN_ATTEMPT);
-            if (run.run_attempt !== Number(process.env.SOURCE_RUN_ATTEMPT) || run.head_sha !== process.env.SOURCE_HEAD_SHA) {
-              throw new Error("Run attempt or HEAD SHA does not match the workflow_run event; evidence remains UNKNOWN.");
+            const actualWorkflowPath = typeof run.path === "string" ? run.path.split("@", 1)[0] : "";
+            const sourceIdentityChecks = {
+              runId: run.id === Number(source.runId),
+              runAttempt: run.run_attempt === Number(process.env.SOURCE_RUN_ATTEMPT),
+              headSha: run.head_sha === process.env.SOURCE_HEAD_SHA,
+              workflowId: run.workflow_id === trustedWorkflow.id,
+              workflowPath: actualWorkflowPath === expectedWorkflowPath && trustedWorkflow.path === expectedWorkflowPath,
+              event: run.event === "workflow_run"
+            };
+            const failedIdentityChecks = Object.entries(sourceIdentityChecks)
+              .filter(([, passed]) => !passed)
+              .map(([name]) => name);
+            if (failedIdentityChecks.length) {
+              throw new Error("Trusted source workflow identity mismatch (" + failedIdentityChecks.join(", ") + "); evidence remains UNKNOWN.");
             }
             runIdentityVerified = true;
             evidence.runMetadata = {
