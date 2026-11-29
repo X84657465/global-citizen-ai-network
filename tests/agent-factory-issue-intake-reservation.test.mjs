@@ -17,7 +17,11 @@ function contracts(taskId, baseSha = "c".repeat(40)) {
 }
 
 function fixture() {
-  const payload = { schema_version: 1, kind: "local-agent-task", task_id: "github-issue-42", task: { repository: "owner/repo", issue: { number: 42, title: "fixture" }, allowed_paths: ["docs/result.md"] },
+  const payload = { schema_version: 1, kind: "local-agent-task", task_id: "github-issue-42", task: { schema_version: 1, mode: "preflight_only", ai_execution_enabled: false, repository: "owner/repo",
+      issue: { number: 42, title: "fixture", url: "https://github.com/owner/repo/issues/42" },
+      goal: "Produce a bounded local fixture result.", allowed_paths: ["docs/result.md"],
+      acceptance_criteria: ["The fixture result is verified."], explicit_exclusions: [], required_patch_paths: [],
+      forbidden_content: [], additional_context: {}, control_plane_authorized: false, supabase_auth_path_authorized: false },
     source_envelope: { schema_version: 1, kind: "github-issue-source", issue_number: 42, repository: "owner/repo", source_state_version: 7,
       canonical_url: "https://github.com/owner/repo/issues/42", updated_at: "2026-11-28T00:00:00Z",
       stable_dedupe_key: createHash("sha256").update("owner/repo#42").digest("hex"), issue_body_sha256: "b".repeat(64) },
@@ -150,5 +154,26 @@ test("invalid immutable Oracle or publication identity never reaches the coordin
     await assert.rejects(stageReservedIssueTask({ ...f, payload: invalid }));
     assert.deepEqual(f.calls, []);
     assert.deepEqual((await stageReservedIssueTask(f)).payload, f.payload);
+  }
+});
+
+test("Worker-incompatible Issue contracts never reach immutable reservation", async () => {
+  for (const mutate of [
+    p => { delete p.task.goal; },
+    p => { p.task.issue.url = "https://github.com/owner/repo/issues/43"; },
+    p => { p.task.mode = "local_only"; },
+    p => { p.task.control_plane_authorized = true; },
+    p => { p.task.required_patch_paths = ["docs/result.md"]; },
+    p => { p.task.forbidden_content = ["reserved"]; },
+    p => { p.task.additional_context = { Scope: "unsupported" }; },
+    p => { p.task.issue.title = "x".repeat(121); },
+  ]) {
+    const f = fixture();
+    const invalid = structuredClone(f.payload);
+    mutate(invalid);
+    await assert.rejects(stageReservedIssueTask({ ...f, payload: invalid }));
+    assert.deepEqual(f.calls, []);
+    assert.deepEqual((await stageReservedIssueTask(f)).payload, f.payload);
+    assert.equal(f.calls.filter(x => x === "reserve").length, 1);
   }
 });
