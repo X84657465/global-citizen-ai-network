@@ -6872,3 +6872,9 @@ Owner routing: GPT1 / Factory DRI must fix the failure-class attribution regress
 - Confirmed #711 Core CI has advanced to terminal SUCCESS since the prior sweep.
 - Confirmed #706's successful local Factory E2E remains intact while its Core CI is still PENDING.
 - Updated this GPT5-owned handoff with exact current evidence and the now-confirmed inline-thread resolution states. No Factory source, CI policy, secrets, permissions, Vercel configuration, Draft state, approval or merge was changed.
+
+
+## Post-commit verification — current #716 HEAD
+- The handoff refresh commit `576078f7d245a66c2acf12f6ae3e923bd1a1cd25` is now the actual #716 HEAD; read-back confirms the new section is present and PR remains OPEN / DRAFT against main `ea777132f503d0e25bdfbe5879a41600406ab578`.
+- On this new HEAD, combined status now reports Vercel FAILURE with provider URL identifying `build-rate-limit`. This supersedes the preceding snapshot's Vercel SUCCESS for prior HEAD `a9ecb474af15360aa443096f43f2abc0cf3bc1d2`.
+- No PR-triggered Core CI run was returned for the new HEAD at verification time. Do not assume CI started or passed; exact-head Core CI is currently NOT OBSERVED.
