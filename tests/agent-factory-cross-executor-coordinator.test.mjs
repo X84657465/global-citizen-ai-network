@@ -431,3 +431,36 @@ test("prepared checkpoint requires valid reservations and remote evidence for te
     }
   }
 });
+
+
+test("malformed publication stages are rejected before any shared or local write", async () => {
+  const base = {
+    state: "prepared", idempotency_key: "a".repeat(64),
+    repository: "X84657465/global-citizen-ai-network", base_branch: "main",
+    base_sha: "c".repeat(40), contract_sha256: "d".repeat(64),
+    target_sha256: "e".repeat(64), branch: "factory/local-task/github-issue-42",
+    patch_sha256: "f".repeat(64),
+  };
+  const commit = "b".repeat(40);
+  const draft = { ...base, state: "draft_pr_created", commit_sha: commit,
+    pull_request_number: 777, pull_request_url: "https://github.com/X84657465/global-citizen-ai-network/pull/777" };
+  for (const value of [
+    { ...base, commit_sha: commit },
+    { ...base, pull_request_number: 777 },
+    { ...base, state: "branch_created", commit_sha: [commit] },
+    { ...base, state: "branch_created", commit_sha: commit, pull_request_number: 777 },
+    { ...draft, pull_request_url: "https://github.com/other/repo/pull/777" },
+    { ...draft, pull_request_url: "https://github.com/X84657465/global-citizen-ai-network/pull/778" },
+  ]) {
+    const calls = [];
+    await assert.rejects(persistFactoryPublicationCheckpoint({
+      queue: { recordPublication: () => { calls.push("sqlite"); } },
+      coordinator: {
+        reservePublication: async () => { calls.push("reserve"); return { reserved: true, status: "reserved", replayed: false }; },
+        recordPublication: async () => { calls.push("shared"); return true; },
+      },
+      lease: { fencing_token: 7 }, taskId: "github-issue-42", value, remotePullPresent: true,
+    }), TypeError);
+    assert.deepEqual(calls, []);
+  }
+});
