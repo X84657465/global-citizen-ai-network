@@ -6964,3 +6964,132 @@ All seven PRs were OPEN and unmerged at the time of this sweep. `mergeable=true`
 - Vercel `build-rate-limit` is an external provider limitation; do not repeatedly retry unchanged deployments or mislabel it as a source test failure.
 
 Re-fetch main, exact PR HEADs, workflow runs/jobs, formal reviews, threads and mergeability before any subsequent release decision. This correction records observed state only and does not imply that any core PR is accepted.
+
+
+
+---
+
+# GPT5 live operations checkpoint — 2026-11-29 14:33 UTC
+
+This checkpoint is a new exact-HEAD observation and supersedes older live-state snapshots above where they conflict. It is operations evidence only; it does not change Factory ownership, acceptance policy, review state, Draft state, or merge authorization.
+
+## Main
+
+- Direct `refs/heads/main` read: `b6ff6f56af373051c0063c8020145530fe9b49fd`.
+- Exact-head Core CI run `46272654676`: QUEUED; not a terminal result.
+- Main combined commit status is FAILURE solely because Vercel reports `Deployment rate limited — retry in 24 hours` (status context `Vercel`, status id `60147001837`). This is an external provider quota blocker, not a code-test result.
+- Latest observed Main System Health Recovery `46273333348`: workflow SUCCESS; its hosted-allocation fallback job `141378977277` and completed-CI verification job `141378977318` are SKIPPED. Do not interpret workflow-level SUCCESS as successful Windows fallback or complete CI recovery.
+- Latest observed Main Recovery Failure Observer `46273359410`: SUCCESS; evidence-capture job `141379004479` succeeded. This records observer execution, not full Factory acceptance.
+- Latest observed Main PR Acceptance Gate `46273333403`: FAILURE (job `141378962635`).
+
+## All six OPEN PRs — direct Pull Request API HEADs
+
+All six are OPEN, unmerged, and report `mergeable=true` (conflict metadata only). The PR body's embedded historical status text is not authoritative over the live Pull Request API. In particular, #706's body contains an older different HEAD; the current API HEAD below is authoritative for this checkpoint.
+
+| PR | Exact HEAD | Draft | Latest exact-head CI / gate evidence | Disposition |
+|---|---|---|---|---|
+| #706 | `6e692261466b405497b04e63a2c3783c70e19bb8` | YES | Core CI `46272606404` QUEUED; Windows Local Loop `46272606363` PENDING; sole Windows queue/worker/SQLite job `141376645395` QUEUED; Preflight `46272606413` SUCCESS (Linux fixture only); Clippy `46272606373` SUCCESS; Acceptance Gate `46272605250` FAILURE | Factory P0 HOLD; GPT1 owns implementation. No current-head Windows E2E proof. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | Core CI `46240216570` SUCCESS, including Windows quality gates, Supabase/PostgreSQL/RLS and Ollama/local integration; Acceptance Gate `46240214949` FAILURE; Debricked `46240213327` FAILURE | CI-selector change; independent review and gate/security resolution remain. |
+| #717 | `108e07460a66dcb362b30978808eff808ffb0c48` | NO | Core CI `46240615587` SUCCESS, including Windows quality gates, Supabase/PostgreSQL/RLS and Ollama/local integration; latest Acceptance Gate `46249678877` FAILURE; Debricked `46237905795` FAILURE | Governance change; independent governance acceptance still required. |
+| #718 | `ed6f08972c961996b5ad3aa1e3e53e2627abc00d` | NO | New Core CI `46273324129` PENDING (metadata resolver pending; downstream jobs cancelled in superseded run); Acceptance Gate `46273324453` FAILURE; Clippy `46273097768` SUCCESS; CodeQL SUCCESS; CodeRabbit IN_PROGRESS; Debricked `46273093525` FAILURE | Recovery observer HOLD; GPT1 owns Factory workflow repair. |
+| #722 | `373a481d95bd2fab4123c08ba1aeaf06dc30dbc3` | YES | Core CI `46267704769` PENDING; Clippy `46267704795` SUCCESS; Acceptance Gate `46267701079` FAILURE; Debricked `46267698848` FAILURE | Acceptance bootstrap HOLD; do not remove Draft. |
+| #723 | `e656027494a42c8025b9bbd3d66323d1fe0e6f24` | NO | Newer Core CI `46271234828` QUEUED; previous attempt `46270951950` CANCELLED; Acceptance Gate `46271358577` FAILURE; Clippy `46270952018` SUCCESS; Debricked `46270948828` FAILURE | Exact-head Windows E2E gate HOLD. |
+
+## Formal review and inline findings
+
+- Formal review API inventory: #706 235 COMMENTED / 0 APPROVED; #711 7 COMMENTED / 0 APPROVED; #717 3 COMMENTED / 0 APPROVED; #718 4 COMMENTED / 0 APPROVED; #722 1 COMMENTED / 0 APPROVED; #723 3 COMMENTED / 0 APPROVED.
+- No PR has a formal APPROVED review on the returned review inventory. COMMENTED is not approval.
+- Unresolved review threads: #718 has one unresolved thread `PRRT_kwDOVxQ_vs69PAzB` on `.github/workflows/agent-factory-recovery-observer.yml`; the other five PRs have no unresolved threads in the current response.
+- The #718 unresolved finding is valid: top-level `verifiedSuccessfulRecovery` still requires source workflow conclusion `success`, while the Windows fallback path is intentionally launched after hosted-controller failure. The source workflow can retain failure even when the fallback controller succeeds. GPT5 posted a technical owner handoff in comment `7257363669`; no Factory-owned source file was changed by GPT5. Keep the thread unresolved until GPT1 fixes and verifies the exact-head path.
+
+## Factory-first decisions and ownership handoff
+
+1. GPT1 / Factory DRI: resolve #718 fallback-success classification with end-to-end regression coverage; preserve trusted run identity, hosted-allocation evidence, exact resolver metadata and negative tests.
+2. GPT1 / Factory DRI: #706 current exact-head Windows Local Loop must actually execute queue → worker → SQLite read-back; current job is QUEUED, so no E2E acceptance is established.
+3. CI / Runner owner: resolve the serialized Windows Runner queue without blind duplicate dispatch. Main Core CI and #723 are queued; #718 resolver is pending.
+4. Security / provider owner: investigate Debricked failures and Vercel quota independently. Do not conflate provider availability with source test results; do not repeatedly retry unchanged Vercel deployments.
+5. GPT3 / independent reviewer: submit formal APPROVED only after reviewing the final exact HEAD and evidence. GPT5 cannot approve its own operational work or substitute for GPT3.
+6. Keep #706 and #722 Draft. Do not merge any PR based only on `mergeable=true`, successful partial jobs, or a successful wrapper workflow.
+
+## GPT5 work this sweep
+
+- Re-read current Main ref, all six live PR metadata, exact-head check-runs/workflow-runs, job-level states for Main recovery, #706 Windows validation and acceptance gates, formal review submissions, and unresolved inline threads.
+- Identified and recorded the stale #706 PR-body HEAD discrepancy; used the direct PR API HEAD `6e692261466b405497b04e63a2c3783c70e19bb8` as the current candidate identity.
+- Confirmed #718's fallback-success review finding remains unresolved and recorded the owner handoff in PR comment `7257363669`.
+- This checkpoint is a GPT5-owned operational handoff update only. No Factory core source, workflow policy, secrets, permissions, branch protection, durable Factory state, production data, Draft state, approval, or merge was changed.
+
+Re-fetch Main, exact PR HEADs, workflow runs/jobs, reviews and threads before the next release decision. Historical entries remain audit context and must not be reused as current-state evidence.
+
+
+## GPT5 post-checkpoint correction — 2026-11-29 14:35 UTC
+
+After the preceding checkpoint was committed, PR #706 advanced. The direct Pull Request API now reports exact HEAD `da748dd2a1334a1800b724f1b8c31029932b5e2f` (base remains `b6ff6f56af373051c0063c8020145530fe9b49fd`, OPEN / DRAFT). This supersedes the #706 SHA and run IDs in the immediately preceding checkpoint.
+
+- Factory Local Loop Windows Validation `46273557719`: QUEUED; its only job `141379622836` (Windows local queue, worker and SQLite read-back) is QUEUED.
+- Core CI `46273557666`: QUEUED; resolver `141379621385` SUCCESS, required Windows quality gates `141379711758` QUEUED.
+- Preflight `46273557757`: SUCCESS; Clippy `46273557764`: SUCCESS; Debricked `46273553928`: SUCCESS; these do not replace the queued Windows E2E / Core CI.
+- Acceptance Gate `46273557801`, job `141379671968`: FAILURE. Exact log codes: `CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, REQUIRED_JOB_MISSING, REQUIRED_JOB_MISSING, REQUIRED_JOB_MISSING, APPROVAL_MISSING, DRAFT_NOT_READY`.
+- Keep #706 Draft. In particular, do not clear Draft merely to satisfy the gate's `DRAFT_NOT_READY` code while its own E2E and Core CI are still queued and independent approval is missing.
+- #727 is now the seventh OPEN PR: docs-only GPT5 handoff update, exact HEAD `d8920b4ecf467db9b0c4f6ece26e5dade79ab41e` at creation, base `b6ff6f56af373051c0063c8020145530fe9b49fd`, OPEN / DRAFT. Its checks were pending/in progress at first post-create read; no approval or acceptance is claimed.
+
+The earlier table remains a timestamped 14:33 observation; this addendum is the later correction for #706 and records the new GPT5 handoff PR.
+
+
+---
+
+# GPT5 live delta checkpoint — 2026-11-29 14:40 UTC
+
+This is a later exact-HEAD delta. It supersedes earlier rows only for fields explicitly updated below.
+
+## Main — exact ref unchanged
+
+- Main remains `b6ff6f56af373051c0063c8020145530fe9b49fd`.
+- Combined commit status remains FAILURE only from Vercel context: `Deployment rate limited — retry in 24 hours` (status id `60147001837`, created 13:35:20Z).
+- Latest System Health Recovery observed: `46273876350` SUCCESS. Job `141380607490` (resolve completed exact-head CI) SUCCESS, but `141380676013` (verify completed exact-head CI) SKIPPED and `141380676136` (hosted allocation failure / Windows fallback) SKIPPED. Wrapper SUCCESS is not a successful controller recovery.
+- Latest Recovery Failure Observer: `46273904205` SUCCESS; evidence capture job `141380694259` SUCCESS.
+- Latest PR Acceptance Gate on Main: `46273876459` FAILURE.
+- Main Core CI `46272654676` remained QUEUED at last earlier exact-head observation; latest job-list retrieval returned 404, so its job-level terminal state is UNKNOWN / NOT RETRIEVED, not PASS.
+
+## Live PR metadata — seven OPEN PRs
+
+Direct PR API re-read confirms all seven remain OPEN, unmerged and `mergeable=true` (conflict metadata only).
+
+| PR | Exact HEAD | Base | Draft | Latest observed exact-head state |
+|---|---|---|---|---|
+| #706 | `da748dd2a1334a1800b724f1b8c31029932b5e2f` | Main `b6ff6f5...` | YES | Core CI QUEUED; Windows Local Loop QUEUED; Gate FAILURE |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | old `ea77713...` | NO | Core CI SUCCESS; Windows Ollama/local + Supabase/PostgreSQL/RLS + Windows quality jobs SUCCESS; Gate FAILURE; Debricked FAILURE |
+| #717 | `108e07460a66dcb362b30978808eff808ffb0c48` | old `ea77713...` | NO | Core CI SUCCESS; Windows Ollama/local + Supabase/PostgreSQL/RLS + Windows quality jobs SUCCESS; Gate FAILURE; Debricked FAILURE |
+| #718 | `93fb00298468ffc58be5be697a6b7de7d4225139` | old `ea77713...` | NO | Core CI run `46273869980` PENDING; Acceptance Gate FAILURE; Debricked FAILURE; CodeQL SUCCESS; CodeRabbit IN_PROGRESS |
+| #722 | `373a481d95bd2fab4123c08ba1aeaf06dc30dbc3` | old `ea77713...` | YES | Core CI `46267704769` PENDING; Gate FAILURE; Debricked FAILURE |
+| #723 | `e656027494a42c8025b9bbd3d66323d1fe0e6f24` | old `ea77713...` | NO | Core CI `46271234828` QUEUED; Gate FAILURE; Debricked FAILURE |
+| #727 | `27640f012a131f6495559a18486988c2ea403c80` | Main `b6ff6f5...` | YES | Documentation PR; Core CI `46273736569` PENDING; Gate FAILURE; Debricked FAILURE |
+
+## #718 recovery observer — code moved forward, verification still blocked
+
+- PR #718 advanced from prior HEAD `ed6f089...` to `93fb00298468ffc58be5be697a6b7de7d4225139`.
+- The direct review-thread API now returns **zero unresolved threads** for #718; prior fallback classification thread is no longer unresolved.
+- Read-only inspection of the exact new workflow file confirms the former source-conclusion-only restriction has been changed. The recovery predicate now accepts either verified hosted success, or a verified Windows fallback after a primary job explicitly failed before runner allocation (`runner_id === 0` and zero steps), with trusted run identity, resolver success, required job metadata, matching source/run conclusions, and no unrelated failure.
+- The same workflow includes positive/negative regression fixtures: hosted success with fallback skipped; both controller paths skipped; verified allocation failure recovered on Windows; missing/unverified fallback; unrelated failure; resolver failure; missing metadata; unverified source; mismatched conclusions; cancelled workflow.
+- This is a meaningful code-level correction and the earlier finding appears addressed. However, the exact-head Core CI remains PENDING, Acceptance Gate is FAILURE with `CI_NOT_SUCCESS`, missing required jobs and `APPROVAL_MISSING`; Debricked is FAILURE. No formal APPROVED review exists. Do not call #718 accepted, green, or mergeable for release purposes.
+- GPT5 has not submitted a formal APPROVED review and does not claim to replace GPT3. The earlier owner handoff remains at comment `7257363669`.
+
+## Formal reviews and inline threads
+
+- Formal APPROVED count remains 0 on all seven PRs (#706, #711, #717, #718, #722, #723, #727). COMMENTED reviews remain non-approval.
+- Latest review-thread query returned zero unresolved threads on all seven PRs.
+- #706 and #722 remain Draft by design / pending acceptance. #727 remains Draft pending its own exact-head checks. Do not change Draft state or merge solely because GitHub reports `mergeable=true`.
+
+## #706 latest exact-head execution
+
+- #706 current HEAD remains `da748dd2a1334a1800b724f1b8c31029932b5e2f`.
+- Windows Local Loop run `46273557719` remains QUEUED; sole job `141379622836` (Windows local queue, worker and SQLite read-back) remains QUEUED.
+- Core CI `46273557666` remains QUEUED; Windows quality job `141379711758` remains QUEUED.
+- Preflight `46273557757`, Clippy `46273557764`, CodeQL and Debricked `46273553928` succeeded; Acceptance Gate `46273557801` failed.
+- No true Windows queue → worker → SQLite read-back evidence is present at this HEAD.
+
+## GPT5 action this delta
+
+- Re-read main, all seven exact PR HEAD/base/draft/state/mergeable fields, exact-head check-runs/workflow-runs, formal reviews, review threads, main status and latest recovery jobs.
+- Inspected #718's new recovery-observer workflow at exact HEAD and compared the fallback success predicate and positive/negative regression fixtures against the prior unresolved finding.
+- Confirmed #718's prior unresolved review thread is now resolved/absent, but its exact-head CI, Acceptance Gate, Debricked and formal approval are still blockers.
+- This delta is a GPT5-owned operational documentation update only. No Factory-owned source/workflow, Runner configuration, secrets, permissions, branch protection, durable state, production data, Draft state, approval or merge was changed.
