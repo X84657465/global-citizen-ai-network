@@ -238,14 +238,19 @@ function createAcceptedFixture(t, { sourceEnvelope = null, taskId: suppliedTaskI
       kind: "local-agent-task",
       task_id: taskId,
       ...(sourceEnvelope ? { source_envelope: sourceEnvelope } : {}),
-      task,
+      task: sourceEnvelope?.kind === "github-issue-source" ? {
+        ...task, mode: "preflight_only", ai_execution_enabled: false, repository: sourceEnvelope.repository,
+        issue: { title: task.title, number: sourceEnvelope.issue_number, url: sourceEnvelope.canonical_url },
+      } : task,
       trusted_oracle_contract: contract,
       publication_target: target,
     },
   };
   const queued = sourceEnvelope?.kind === "local-spool-source"
     ? queue.addFromSpool({ ...input, sourceEnvelope }).task
-    : queue.add(input);
+    : sourceEnvelope?.kind === "github-issue-source"
+      ? queue.addFromSource({ ...input, sourceEnvelope }).task
+      : queue.add(input);
   const issueOrigin = sourceEnvelope?.kind === "github-issue-source";
   if (issueOrigin) {
     // Issue-origin tasks must never run on an unfenced local claim.

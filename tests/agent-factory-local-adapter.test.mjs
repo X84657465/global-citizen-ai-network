@@ -9,6 +9,7 @@ import { validatePlannerGenerationContract } from "../lib/agent-factory-policy.m
 import {
   validateLocalFactoryTask,
   restoreLocalFactoryTask,
+  restoreFactoryExecutionTask,
   generateLocalFactoryPlan,
   applyLocalFactoryPatchToScratch,
 } from "../lib/agent-factory-local-adapter.mjs";
@@ -24,6 +25,32 @@ function task(overrides = {}) {
     ...overrides,
   };
 }
+
+test("a staged Issue preserves the bounded execution fields and rejects broader Issue constraints", () => {
+  const local = task();
+  const source = {
+    schema_version: 1, kind: "github-issue-source", repository: "owner/repo", issue_number: 42,
+    canonical_url: "https://github.com/owner/repo/issues/42",
+  };
+  const staged = {
+    ...validateLocalFactoryTask(local), repository: source.repository,
+    issue: { number: 42, title: local.title, url: source.canonical_url },
+    mode: "preflight_only", ai_execution_enabled: false,
+  };
+  const payload = { task_id: "github-issue-42", source_envelope: source, task: staged };
+  assert.deepEqual(restoreFactoryExecutionTask(payload), local);
+  assert.throws(() => restoreFactoryExecutionTask({ ...payload, task_id: "github-issue-43" }), /identity/);
+  for (const constraint of [
+    { required_patch_paths: local.allowed_paths },
+    { forbidden_content: ["reserved value"] },
+    { additional_context: { Scope: "extra context" } },
+    { control_plane_authorized: true },
+    { supabase_auth_path_authorized: true },
+  ]) {
+    assert.throws(() => restoreFactoryExecutionTask({ ...payload, task: { ...staged, ...constraint } }),
+      /constraints that the local execution adapter does not support/);
+  }
+});
 
 test("local task accepts only the explicit schema and never fabricates GitHub Issue identity", () => {
   const validated = validateLocalFactoryTask(task());
