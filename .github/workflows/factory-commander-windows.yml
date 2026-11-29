@@ -17,11 +17,6 @@ jobs:
       group: global-citizen-ai-network-self-hosted-runner
       queue: max
       cancel-in-progress: false
-    env:
-      ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/gcan-electron-builder
-      ELECTRON_CACHE: ${{ runner.temp }}/gcan-electron
-      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
-      npm_config_cache: ${{ runner.temp }}/gcan-desktop-npm
     steps:
       - uses: actions/checkout@v5
         with:
@@ -29,6 +24,15 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
+      - name: Configure build caches
+        shell: powershell
+        run: |
+          @(
+            "ELECTRON_BUILDER_CACHE=$env:RUNNER_TEMP\gcan-electron-builder"
+            "ELECTRON_CACHE=$env:RUNNER_TEMP\gcan-electron"
+            "ELECTRON_SKIP_BINARY_DOWNLOAD=1"
+            "npm_config_cache=$env:RUNNER_TEMP\gcan-desktop-npm"
+          ) | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Install desktop dependencies and check entrypoints
         shell: powershell
         run: |
