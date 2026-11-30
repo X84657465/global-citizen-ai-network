@@ -279,6 +279,14 @@ test("superseded acceptance evaluations fail before writing advisory state", asy
   }
 });
 
+test("merge audit only updates an existing incident created by the trusted GitHub Actions bot", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /issue\.user && issue\.user\.login === 'github-actions\[bot\]'/);
+  assert.match(source, /issue\.body\.includes\(marker\)/);
+  assert.match(source, /github\.rest\.issues\.create\(/);
+});
+
 test("merge audit uses isolated concurrency and effective review decisions", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");

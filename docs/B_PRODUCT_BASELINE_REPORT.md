@@ -364,3 +364,73 @@ Follow-up to section 18. The PR #430 report commit `b53ccf48edc021a5bdca6aac49eb
 - This exact-head result supersedes any implication that the new documentation commit's CI was merely pending without a known quality-gate outcome. It does not provide a formal PR approval or permission to merge.
 
 No application, Factory, API, schema, RLS, workflow, secrets, permissions, production data, deployment or Runtime changes were made by this report update.
+
+
+---
+
+## 21. Superseding B Product baseline — 2026-11-30 (GPT4 round 137)
+
+> This section supersedes all earlier current-state claims in this report. Earlier sections remain historical evidence and must not be reused as live status.
+
+### 21.1 Exact repository and version baseline
+
+- Default branch: `main`.
+- Exact Main SHA observed from the latest commit: `0226866d538df75ba32ef34ee19d92edbe341f23`.
+- Latest Main commit message: `docs(ops): record round 136 exact main and factory blockers`.
+- Overall release: `0.3.138`.
+- Agent Factory A: `2.0.84`.
+- GCAN Product B: `0.1.20`.
+- `versions/manifest.json` and README release metadata agree on these versions.
+- This report update is documentation-only. It does not change B application code, migrations, RLS, provider configuration, secrets, workflows, Runner permissions, production data, or deployment.
+
+### 21.2 B source inventory rechecked at current Main
+
+The following source files were fetched from current Main during this inspection:
+
+| Area | Current source evidence | Disposition |
+|---|---|---|
+| Login / signup UI | `app/login/page.tsx` | SOURCE PRESENT; signup UI remains configuration-gated; live auth lifecycle not re-executed in this round |
+| Auth-gated workspace entry | `app/workspace/page.tsx` | SOURCE PRESENT; redirects to setup/login when configuration or user session is absent |
+| Workspace client | `app/workspace/workspace-client.tsx` | SOURCE PRESENT; manages projects, conversations, pending-AI recovery and chat state; no browser E2E run in this round |
+| Projects API | `app/api/projects/route.ts` | SOURCE PRESENT; authenticated GET/POST; owner scope is enforced by authenticated Supabase context and database policies; live cross-user RLS test NOT RUN in this round |
+| Conversations API | `app/api/conversations/route.ts` | SOURCE PRESENT; authenticated GET/POST; project ownership is checked before creating a linked conversation; live cross-user RLS test NOT RUN in this round |
+| AI chat API | `app/api/ai/chat/route.ts` | SOURCE PRESENT; authenticated conversation access, idempotency key, budget preflight, atomic claim RPC, bounded provider flow and safe pending recovery paths |
+| AI runtime configuration | `lib/ai/config.ts` | SOURCE PRESENT; requires explicit provider, URL, key, model and positive cost limits; only HTTPS or loopback HTTP is accepted; missing/invalid config returns unavailable |
+| Database migrations | `supabase/migrations/` | MIGRATIONS PRESENT; includes identity/member RLS, project/conversation foundations, AI budgets, hard stops, idempotency, rate limits, retention and contribution review/appeal lifecycle changes |
+
+**Evidence boundary:** source presence and migration files do not prove migrations were applied to production, RLS is deployed, live auth works, provider billing works, or the user journey passed end-to-end. No secrets or secret values were read.
+
+### 21.3 Current B issue / PR disposition
+
+- B end-to-end acceptance tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479): OPEN. It still requires exact-candidate unit/integration tests, TypeScript, lint, production build, auth and cross-user isolation, project/conversation flows, fail-closed AI behavior, controlled provider test, required Actions terminal success and independent review.
+- Previous implementation PR [#478](https://github.com/X84657465/global-citizen-ai-network/pull/478): CLOSED / NOT MERGED / UNMERGEABLE because its base is obsolete. Do not treat its candidate work or CI as current Main delivery; selectively rebuild only if a still-needed scope is confirmed.
+- Issues #84 (provider adapter/budget integration), #86 (auth lifecycle verification) and #74 (contribution filters) are now CLOSED. Their closure is not a substitute for rechecking the acceptance criteria in #479 against the current Main candidate.
+- The current open PR inventory contains seven PRs (#789, #756, #786, #745, #766, #731, #711); none is a B Product implementation PR. Do not create a duplicate B feature PR from an old candidate without first reconciling its changes against current Main.
+
+### 21.4 A → B dependency and current readiness
+
+- Factory-first remains in force. Main currently has a Vercel combined status FAILURE at the external `build-rate-limit` target. The available Main commit-workflow lookup returned no PR-triggered runs; Main push-triggered Core CI terminal status is UNKNOWN / NOT VERIFIED from this inspection.
+- Factory PR #789 remains OPEN / DRAFT at exact HEAD `a2735662f757b7cbd6fdbc64b346411ae660dac3`; its Core CI is QUEUED, Factory Local Loop validation is SKIPPED, Clippy is SUCCESS, and formal APPROVED review count is zero.
+- The seven open PRs have no formal APPROVED review. Exact-head queued/pending/skipped/cancelled checks are not PASS. Acceptance/security-boundary PRs remain subject to their own exact-head evidence and independent review.
+- The B report does not establish an accepted, versioned A→B Read Adapter or Factory completion. B Runtime therefore remains **PREPARATION ONLY / BLOCKED**.
+- No live paid AI request, public signup enablement, production migration, production deployment, payout or distributed-compute activation is performed or authorized by this report.
+
+### 21.5 Next B-owned actions
+
+1. Keep Issue #479 as the single B MVP acceptance tracker; avoid duplicating Issue #84/#86/#74 now that they are closed.
+2. Reconcile the closed/unmerged #478 changes against current Main only if a concrete B requirement remains unmet; do not reopen or transplant its obsolete branch wholesale.
+3. Build an exact-current-main B acceptance matrix for login/signup gating, workspace, project/conversation ownership, AI disabled/unconfigured behavior, pending-request recovery and cost/idempotency behavior.
+4. Obtain executable isolated tests for cross-user / cross-tenant denial and migration/RLS behavior; report NOT RUN until a real environment executes them.
+5. Define the minimum A→B public, versioned, redacted, read-only projection contract with GPT1; do not consume Factory-private state.
+6. Keep live provider traffic, B Runtime and production data operations disabled until the Factory and B-specific gates in the B charter are met.
+
+### 21.6 Verification record
+
+- Files read: `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, `docs/GCAN_PRODUCT_NORTH_STAR.md`, `README.md`, `versions/manifest.json`, `docs/AGENT_HANDOFF.md`, B application/API/config files and migration directory listing.
+- Exact Main used for this report: `0226866d538df75ba32ef34ee19d92edbe341f23`.
+- B application tests executed in this round: NOT RUN.
+- B end-to-end browser/auth/provider/RLS tests executed in this round: NOT RUN.
+- Main push-triggered CI: UNKNOWN / NOT VERIFIED.
+- Vercel combined status: FAILURE — external build-rate-limit target.
+- Product acceptance: BLOCKED / NOT ACCEPTED.
+- B Runtime: PREPARATION ONLY / BLOCKED.
