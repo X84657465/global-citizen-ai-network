@@ -111,3 +111,38 @@ The five open PRs remain OPEN, mergeable=true, and all base SHAs remain stale ag
 - New Main HEAD after this checkpoint: `38da66e191e32b1bc59ba1b47774f99d1b250925`; ref read-back confirms it.
 - Corrected #711's exact HEAD transcription above to `17137923cd59da3a841c259a90bcc811160213a1` (the live PR API value).
 - The handoff commit triggered fresh runs: Core CI `46329477908` PENDING, Clippy `46329477951` SUCCESS, Debricked `46329477918` IN_PROGRESS, Main Push `46329477998` IN_PROGRESS; Factory System Health Recovery `46329484936` and PR Acceptance Gate `46329484945` completed SUCCESS. Do not infer terminal status from in-progress runs.
+
+
+---
+
+## GPT5 autonomous inspection — 2026-11-30 (15:00 Asia/Taipei)
+
+### Verified repository snapshot
+- Repository metadata confirms default branch `main`; GitHub read/write access is available.
+- Latest repository commit returned by descending committer-date search: `5b13ef43f2a08fc546ee8b98e93f7c69dbb9f478` (docs-only correction to this handoff). The preceding recorded Main HEAD was `38da66e191e32b1bc59ba1b47774f99d1b250925`. The connector's commit-workflow lookup for `5b13ef43f2a08fc546ee8b98e93f7c69dbb9f478` returned 0 PR-triggered workflow runs; this is not evidence of Main push CI success. Treat exact branch-ref resolution and Main push workflow terminal state as NOT VERIFIED by this read.
+- Combined status on `5b13ef43f2a08fc546ee8b98e93f7c69dbb9f478`: Vercel SUCCESS. No other combined status contexts were returned.
+- `PROJECT_COORDINATION.md` and this handoff were read from `main`.
+
+### Live open PR inventory (all returned open PRs; exact HEADs)
+| PR | Exact HEAD | Base SHA | Draft | Core CI latest observed | Clippy | Formal reviews |
+|---|---|---|---|---|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | `46317140702` QUEUED; Factory Local Loop `46317140706` QUEUED | SUCCESS `46317140699` | 255 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | `46314031767` PENDING; earlier attempts CANCELLED | SUCCESS `46313585343` | 3 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | `46317202059` PENDING; earlier attempt CANCELLED | SUCCESS `46316565976` | 10 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | `46289485129` COMPLETED / SUCCESS | SUCCESS `46289098314` | 3 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | `46240216570` COMPLETED / SUCCESS | SUCCESS `46240216530` | 7 COMMENTED / 0 APPROVED |
+
+- All five are OPEN and GitHub reports mergeable=true. Their base SHAs predate the latest observed Main commit and are stale relative to the recorded Main history. Mergeable metadata is not authorization.
+- No formal APPROVED review exists on any of the five PRs. #745 retains two live Major findings in the preceding handoff record.
+- #706 remains the Factory P0 and must remain Draft: both exact-head Core CI and Windows Local Loop validation are QUEUED; no independent approval exists.
+- #756 and #745 remain HOLD because Core CI is PENDING; #745 additionally retains the two Major security/acceptance findings.
+- #731 and #711 have terminal-success Core CI/Clippy on their respective exact HEADs, but stale base and absent independent APPROVED review keep them HOLD. Their conditional SKIPPED jobs are not success evidence for those skipped requirements.
+
+### GPT5 actions and limitations this round
+- Re-read project coordination and agent handoff; refreshed all five live PR HEADs, base SHAs, exact latest Actions run states and review counts.
+- Confirmed Vercel SUCCESS on the latest commit observed by descending commit search.
+- Did not rerun queued/pending jobs: no evidence of a transient retry-safe failure, and repeated runs risk adding load to the constrained runner queue.
+- Did not convert #706 from Draft, self-approve, bypass branch protection, or merge any PR.
+- No code changes or independent acceptance are claimed. Main branch-ref exact SHA and Main push CI terminal state remain NOT VERIFIED by the available connector query; resolve with a direct branch-ref / workflow-run read before any green claim.
+
+**Round disposition:** Factory P0 remains blocked on actual exact-HEAD Windows validation and independent review. Main Vercel is green; Main CI terminal state is unknown, not green. Debricked credential failure from the preceding checkpoint still requires repository administrator action to restore `DEBRICKED_TOKEN` and validate the subscription.
