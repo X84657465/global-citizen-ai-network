@@ -1918,7 +1918,7 @@ All six are OPEN / NOT MERGED. `mergeable=true` is GitHub's mergeability metadat
 - 本輪開始時 Main exact SHA：`a6751000b28f4d82cc95dfd8458baa4fc00645a3`，commit message `docs(ops): record forty-second live main and PR audit`。
 - Main combined status API 回傳 Vercel **FAILURE**，target `build-rate-limit`。
 - 以 Main SHA 查詢 workflow runs 回傳 0 runs；本 connector 對 branch-triggered Main workflows 的可見性不足，Main Actions 終態本輪標記 **UNVERIFIED**，不可將 0 runs 當成 PASS 或沒有 workflow。
-- 本輪 handoff 追加後再讀取 Main，確認新的文件 commit SHA 為 `<NEW_MAIN_SHA>`（見本次 commit）。
+- 本輪 handoff 已追加並以 GitHub API 寫入 Main；最終 commit SHA 以本輪交付報告所列為準。
 
 ### OPEN PR / exact HEAD / compare
 六筆 OPEN PR 均未合併，HEAD 未變；相對本輪開始時 Main：
