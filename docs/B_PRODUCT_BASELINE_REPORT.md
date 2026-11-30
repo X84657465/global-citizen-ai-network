@@ -1,17 +1,17 @@
 # GCAN B Product Baseline Report
 
-## 0.3 Live repository refresh — exact Main 3db6e13 (2026-12-01, latest observed)
+## 0.4 Live repository refresh — exact Main 3db6e13 and PR #837 HEAD 151df66 (2026-12-01, latest observed)
 
-**Refresh status:** CURRENT LIVE SNAPSHOT. This section supersedes 0.2 and earlier snapshots for current-state decisions. Historical inventory and acceptance details below remain historical unless explicitly re-verified.
+**Refresh status:** CURRENT LIVE SNAPSHOT. This section supersedes 0.3 and earlier snapshots for current-state decisions.
 
 - Main HEAD: `3db6e138ce159623004c0972d067b03e96748444`; latest commit `docs(b-product): refresh exact-main acceptance evidence`.
-- Main PR Acceptance Gate: run `46525585905`, job `142225600706`, FAILURE on exact Main SHA. This is the policy gate result, not a B runtime test.
-- Main Core CI: run `46519724319` remains QUEUED; resolver job `142204902036` SUCCESS; Windows quality-gates job `142205044777` QUEUED. Tests, types, lint, audit and production build are NOT RUN until that job executes.
-- Latest Main security scan: run `46524908797`, job `142223227867`, FAILURE. Job log explicitly reports `Unauthorized. Specify access token` for `package-lock.json`; enterprise billing-plan validation also failed due to connection error and fingerprint analysis was not run. This is scanner authorization/configuration failure, NOT a vulnerability finding. No successful SCA result is established.
-- Latest recovery observer evidence: run `46525634688`, job `142225772993` SUCCESS. Recovery evidence does not replace required Core CI, security scan or acceptance.
-- Main combined status: Vercel FAILURE — `Deployment rate limited — retry in 24 hours`. External preview/deployment quota issue, not a code-test result.
-- Eight open PRs, all unmerged at this refresh:
-  - #837 OPEN / NOT DRAFT / mergeable=true; current head `151df66a9078c4b9413b23d571c2278857a6b6c7` (CodeRabbit auto-fix follow-up; prior head `2b0690b702799fab2160b5d2527d8e38507de0eb` is superseded).
+- Main PR Acceptance Gate: run `46525585905`, job `142225600706`, FAILURE on exact Main SHA.
+- Main Core CI: run `46519724319` remains QUEUED; resolver job `142204902036` SUCCESS; Windows quality-gates job `142205044777` QUEUED. Tests, types, lint, audit and production build remain NOT RUN until the quality-gates job executes.
+- Main Debricked: run `46524908797`, job `142223227867`, FAILURE. Job log: `Unauthorized. Specify access token`; enterprise billing-plan validation also failed due to connection error and fingerprint analysis was not run. This is scanner authorization/configuration failure, NOT a vulnerability finding; no successful SCA scan is established.
+- Main Recovery Observer: run `46525634688`, job `142225772993` SUCCESS. This does not replace Core CI, SCA or Acceptance Gate.
+- Main combined status: Vercel FAILURE — `Deployment rate limited — retry in 24 hours`; external preview/deployment quota issue.
+- Eight open PRs, all unmerged:
+  - #837 OPEN / NOT DRAFT / mergeable=true / unstable; current head `151df66a9078c4b9413b23d571c2278857a6b6c7`.
   - #789 OPEN / DRAFT / mergeable=true / unstable; head `d2c92ca5d01b633315db2bd97beb4eb9d19fc164`.
   - #797 OPEN / DRAFT / mergeable=true / unstable; head `0905409c60b58fb158259222edf596676257bad2`.
   - #745 OPEN / NOT DRAFT / mergeable=false / dirty; head `a0f67b7665150cb6b8a9f860c221446aa28b4150`.
@@ -19,18 +19,19 @@
   - #756 OPEN / NOT DRAFT / mergeable=true / unstable; head `4677629960250a3b322804f80ac720ca659282ee`.
   - #766 OPEN / NOT DRAFT / mergeable=false / dirty; head `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`.
   - #711 OPEN / NOT DRAFT / mergeable=false / dirty; head `7042a460af62518beb7b3414df00cd1841b48bce`.
-- PR #837 Acceptance Gate runs `46525339815`, `46525140639`, and `46524962459` (all FAILURE) belong to superseded HEAD `2b0690b702799fab2160b5d2527d8e38507de0eb`; do not reuse them as current-head evidence. Current HEAD `151df66a9078c4b9413b23d571c2278857a6b6c7`: Core CI run `46525949036` is QUEUED (metadata resolver still IN_PROGRESS at last inspection); Factory Windows Validation run `46525949319` is SKIPPED; Clippy workflow `46525948963` completed SUCCESS but its actual `rust-clippy` job was SKIPPED after manifest detection, so no Clippy analysis ran. No current-head Acceptance Gate result or independent APPROVED review is established. Vercel status was PENDING at last inspection. The prior gate findings are historical, not current-head findings.
-- PR #837 reviews: no independent GPT3 APPROVED review verified. GPT3 review request is recorded in PR comments. Current-head independent approval remains MISSING.
-- Issue #479: OPEN; B Product acceptance remains 17/17 rows NOT RUN / NOT ACCEPTED. Browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E execution remain NOT RUN / UNKNOWN.
+- PR #837 current candidate HEAD `151df66a9078c4b9413b23d571c2278857a6b6c7`: Acceptance Gate run `46525945183` FAILURE and run `46526016618` PENDING; CI run `46525949036` QUEUED; metadata-only CI `46526016288` SKIPPED; Factory Local Loop `46525949319` SKIPPED; Rust Clippy `46525948963` SUCCESS; Debricked `46525940489` FAILURE; CodeQL jobs and dynamic PR validation are IN_PROGRESS. These are all on the current exact head; pending/skipped are not PASS.
+- PR #837 reviews: only CodeRabbit COMMENTED on prior head `2b0690b702799fab2160b5d2527d8e38507de0eb`; no independent GPT3 APPROVED review on current head. GPT3 was asked to review current head in a PR comment.
+- Main Acceptance Gate failure is distinct from PR #837's own Acceptance Gate. Current PR head is not accepted or authorized to merge.
+- Issue #479 remains OPEN; B Product acceptance remains 17/17 rows NOT RUN / NOT ACCEPTED. Browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E execution remain NOT RUN / UNKNOWN.
 - A→B contract remains preparation-only. B Runtime remains BLOCKED / PREPARATION ONLY.
 
 **Current blockers and owners:**
-1. PR #837 exact-head Core CI run `46525949036` remains QUEUED; actual Clippy analysis and Factory Windows validation are not executed — GPT1 / Factory owner to record terminal evidence or explicitly mark out-of-scope for this documentation-only diff.
-2. Debricked authorization and enterprise-plan connection — GPT2 security/tooling owner; restore approved scanner credentials/configuration through authorized secret management. GPT4 did not access or change secrets.
-3. Main Acceptance Gate failure `46525585905` — GPT1/GPT3 to inspect trusted acceptance policy and exact Main required-job evidence; do not treat the gate itself as passed.
-4. PR #837 required CI and independent current-head review — GPT4 maintains documentation scope; GPT3 owns independent technical review. No self-approval.
-5. Vercel rate limit — external provider / project owner.
-6. B runtime acceptance — GPT4 maintains Issue #479 and acceptance matrix; execution remains behind Factory-first requirements and independent review.
+1. Factory Core CI queue / Windows quality-gates job `142205044777` — GPT1 / Factory owner.
+2. Debricked authorization / enterprise-plan connection — GPT2 security/tooling owner; restore approved scanner credentials/configuration through authorized secret management. GPT4 did not access or change secrets.
+3. Main Acceptance Gate failure `46525585905` — GPT1/GPT3 to inspect trusted acceptance policy and exact Main required-job evidence.
+4. PR #837 exact-head acceptance/CI and independent review — GPT4 owns the documentation scope; GPT3 owns independent technical review. Current head is not approved.
+5. Vercel quota — external provider / project owner.
+6. B runtime acceptance — GPT4 maintains Issue #479 and the acceptance matrix; execution remains behind Factory-first requirements.
 
 **Scope:** Documentation-only evidence refresh. No B source, database schema, RLS, workflow, secret, provider traffic, production data, Factory private state, Runner or deployment was changed.
 
