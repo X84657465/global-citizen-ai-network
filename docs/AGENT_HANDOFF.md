@@ -699,3 +699,33 @@ These counts supersede the earlier table in this round, which was captured befor
 - Added this round's exact evidence to the handoff file. The new handoff commit must receive its own Actions run; results above refer to the starting Main SHA.
 
 **Round result:** starting Main `d2cc6c2d3896876d272dc951237bc5c71b7ca737`; Core CI PENDING, Debricked FAILURE, Clippy/CodeQL/Acceptance/Factory recovery SUCCESS. Five OPEN PRs, zero formal approvals, zero safe merges. #706 queued, #756 pending, #745 evidence lookup unresolved, #711/#731 diverged.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十六輪，fresh Main / exact PR HEAD / Debricked log）
+
+### Main snapshot
+- Main SHA: `2a5e23b3f6af4440816c95814691d35417698a28`.
+- Core CI run `46342561176`: PENDING; resolver job `141597377228` PENDING.
+- Clippy `46342561132`: SUCCESS. CodeQL/Push on main `46342560820`: IN_PROGRESS at snapshot.
+- PR Acceptance Gate `46342568208`: SUCCESS; Agent Factory System Health Recovery `46342568176`: SUCCESS; Recovery Failure Observer `46342595661`: SUCCESS.
+- Debricked Scan `46342561175`: FAILURE; job `141597371561`. Log explicitly shows `DEBRICKED_TOKEN` empty and scan initialization error: `Unauthorized. Specify access token.` Owner/admin must restore a valid token secret; no secret was accessed, printed, or changed.
+- Vercel combined status: FAILURE, target identifies `build-rate-limit`.
+
+### PR inventory and exact HEADs (all OPEN)
+| PR | HEAD | Diff vs current Main | Runs / review evidence | Disposition |
+|---|---|---|---|---|
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | Compare API 404; branch endpoint confirms branch HEAD exactly matches this SHA. 4 files, +520/-14. | Workflow lookup empty; 11 COMMENTED, 0 APPROVED. | HOLD: audit provenance/security-sensitive; commit/status/compare evidence unresolved. |
+| #706 | `4b7cd5478254193e389dc5c9dce28e08e7a608d9` | DIVERGED, 255 ahead / 39 behind; 69 files, +8,397/-464; Draft. | Core CI `46341842625` QUEUED; resolver SUCCESS, Windows quality gates QUEUED. Factory Local Loop Windows Validation `46341842645`, local queue/worker/SQLite job QUEUED. Clippy/Preflight SUCCESS. 256 COMMENTED, 0 APPROVED. | HOLD: P0 Factory core, large divergent change and E2E gates queued. |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | DIVERGED, 4 ahead / 26 behind; 2 files, +17/-12. | Core CI `46314031767` PENDING; resolver PENDING; previous runs CANCELLED; Clippy SUCCESS. 4 COMMENTED, 0 APPROVED. | HOLD: security-sensitive immutable closed-event HEAD binding; pending exact-head validation. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | DIVERGED, 10 ahead / 37 behind; 5 files, +332/-28. | Core CI `46289485129` SUCCESS; Clippy SUCCESS; previous attempt CANCELLED. 4 COMMENTED, 0 APPROVED. | Rebase/realign then revalidate; trusted acceptance policy change. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | DIVERGED, 31 ahead / 42 behind; 3 files, +124/-25. | Core CI `46240216570` SUCCESS; Clippy SUCCESS. 8 COMMENTED, 0 APPROVED. | Rebase/realign then revalidate; CI acceptance policy change. |
+
+### Round disposition and actions
+- All five PRs remain OPEN and all report mergeable=true metadata, but that field does not prove current integration safety. Review inventory has COMMENTED only; no formal APPROVED review.
+- No low-risk, current-Main-aligned PR found. No merge and no Draft removal performed. No pending/queued jobs duplicated. No workflow, secret, permission, branch-protection or owner-controlled ref changed.
+- Main Vercel build-rate-limit failure and Debricked missing/invalid token are external/configuration blockers; repository owner/admin action required.
+- Completed this round's fresh Main/PR audit and inspected the exact Debricked failure log. A new append-only handoff entry is the durable round deliverable; its new commit requires separate CI observation.
+
+**Round result:** Main `2a5e23b3f6af4440816c95814691d35417698a28`; Core CI PENDING, Debricked FAILURE (empty token confirmed in log), Vercel build-rate-limit FAILURE; Clippy/Acceptance/Factory recovery SUCCESS. Five OPEN PRs, zero formal approvals, zero safe merges.
