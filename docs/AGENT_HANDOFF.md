@@ -2652,3 +2652,37 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 - Governance finding: active ruleset exists, but its visible rules do not require status checks or human approvals, and the current user is configured as an always-bypass actor. Direct classic branch-protection read was denied (403); do not claim additional required-check protection is active. Preserve the ruleset; do not weaken gates.
 
 **Round 67 result:** one direct Main operations-handoff documentation delivery. 0 PR merged; 0 Draft released; 6 OPEN PRs remain. Main PR Acceptance Gate / System Health Recovery / Recovery Failure Observer and rust-clippy latest runs SUCCESS; Vercel FAILURE (`build-rate-limit`); #766/#756/#745 CI PENDING, #731/#711 exact-head CI SUCCESS but stale/diverged, #706 Windows CI and Local Loop QUEUED.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 68 (2026-11-30, live refresh)
+
+### Main / PR state
+- Live Main HEAD: `35b56b6e2921fdb6bc890b9f6fab6a3076fa818b`.
+- Six-PR inventory changed since Round 67: #706 is now CLOSED / MERGED; #766, #756, #745, #731, #711 remain OPEN / NOT MERGED. #706 merge commit is the current Main SHA.
+- #706 was merged while its exact-head Core CI run `46365683133` and Factory Local Loop run `46365683072` were still QUEUED. Clippy `46365683207` and Preflight `46365683098` were SUCCESS, but those do not establish full Core CI or Factory E2E.
+- Post-merge audit run `46368019855` completed FAILURE. Job `141678137305` created open incident #783, title `Merge acceptance incident: PR #706`.
+- Incident #783 records **ACCEPTANCE BREACH** for PR #706 HEAD `ddda9297b9f123fc1633733853b56083c32bc12a`, merged commit `35b56b6e2921fdb6bc890b9f6fab6a3076fa818b`. Findings: `CI_RUN_IDENTITY_INVALID`, `CI_NOT_SUCCESS`, all four required CI jobs missing (audit observed 0 jobs / UNKNOWN run attempt), `PREFLIGHT_RUN_IDENTITY_INVALID`, `PREFLIGHT_NOT_SUCCESS`, Preflight job missing, and `APPROVAL_MISSING` (no non-author APPROVED review against exact HEAD). Incident explicitly says it records violations; it does not automatically revert code or modify production.
+- This is a confirmed governance/acceptance breach, not proof of a runtime defect or data compromise. Do not silently close #783 or claim acceptance has been restored. Preserve the issue and audit evidence; assign independent owner to determine whether audit association lookup failed after merge or the merge bypassed incomplete evidence, then decide remediation/revert only after impact and rollback review.
+
+### Remaining OPEN PRs (live exact HEAD)
+| PR | HEAD | Base SHA recorded by GitHub | Exact-head Core CI | Other evidence |
+|---|---|---|---|---|
+| #766 | `409be9339ec01da85bdf6c2f6ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | `46346778008` PENDING; earlier attempt CANCELLED | Clippy SUCCESS; Vercel `build-rate-limit` FAILURE; mergeable=false |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | `46314031767` PENDING; earlier attempts CANCELLED | Clippy SUCCESS; Vercel `build-rate-limit` FAILURE; mergeable=false |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | `46317202059` PENDING; earlier attempt CANCELLED | Clippy SUCCESS; Vercel `build-rate-limit` FAILURE; mergeable=false |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | `46289485129` SUCCESS | Clippy SUCCESS; Vercel `build-rate-limit` FAILURE; mergeable=false |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | `46240216570` SUCCESS | Clippy SUCCESS; Vercel `build-rate-limit` FAILURE; mergeable=false |
+
+- All five open PRs report `mergeable=false`; none is a safe direct merge candidate at this snapshot. #711/#731 have exact-head Core CI success but base SHA is older than current Main and mergeability is false. #766/#756/#745 have exact-head CI pending/cancelled history and acceptance/security-sensitive scope. No draft PR remains open in this five-PR set.
+- Main latest observed workflow runs: #706 post-merge audit FAILURE; Main Core CI run `46368027941` QUEUED; Clippy `46368027939` SUCCESS; Preflight `46368027934` SKIPPED; Debricked `46368027992` IN_PROGRESS; Push on main `46368019937` IN_PROGRESS; Recovery Observer `46368069038` IN_PROGRESS; System Health Recovery and PR Acceptance Gate SUCCESS. Do not report Main fully green.
+- Vercel failure remains external deployment `build-rate-limit`, distinct from GitHub Core CI.
+
+### Round 68 work / disposition
+- **A — Completed:** refreshed Main and all six prior PR states; detected #706's unexpected merge; fetched exact post-merge audit job logs and incident #783; inspected #706 merge-time acceptance findings and current exact-head CI/Factory queue states.
+- **B — HOLD:** do not merge any remaining PR while GitHub reports `mergeable=false`. No branch mutation, label removal, or forced rebase performed. Do not treat Clippy/Preflight success as full Core CI.
+- **C — Priority:** investigate and remediate incident #783 first; determine why post-merge audit could not associate a unique exact-head CI/Preflight run (audit reports UNKNOWN run/attempt and 0 jobs) and whether the actual merge bypassed acceptance. Then inspect #706 merged Factory changes on Main with complete CI/Local Loop evidence; rebase/reconcile #711/#731 and rerun exact-head acceptance; keep #766/#756/#745 pending until trusted-run association and immutable merge evidence checks complete.
+- **Governance:** the acceptance audit is post-merge detection, not a merge-prevention control. Do not claim it blocks merges. Strengthen server-side required checks / rulesets only after confirming exact policy requirements and authorized ownership; preserve existing branch protections.
+
+**Round 68 result:** substantial live-state discovery and incident triage completed; no new merge or source-code mutation performed. Main SHA `35b56b6e2921fdb6bc890b9f6fab6a3076fa818b`; #706 merged with confirmed acceptance incident #783; five PRs remain open and mergeable=false.
