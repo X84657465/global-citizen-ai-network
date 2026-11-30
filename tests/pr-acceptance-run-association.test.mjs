@@ -1,16 +1,36 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { matchesPullRequestRun, getPullRequestHeadFilter, isUnambiguousPullRequestFallback } = require("../scripts/pr-acceptance-policy.cjs");
 
 const currentSha = "a".repeat(40);
 const staleAssociatedSha = "b".repeat(40);
 const pull = {
   number: 706,
-  head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682" },
-  base: { ref: "main" },
+  head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { id: 11, full_name: "fork-owner/project", owner: { login: "fork-owner" } } },
+  base: { ref: "main", repo: { id: 22 } },
+  created_at: "2026-11-30T08:00:00Z",
+  merged_at: "2026-11-30T08:30:00Z",
+};
+const runCreatedAt = "2026-11-30T08:10:00Z";
+const fallbackRun = {
+  event: "pull_request",
+  head_sha: currentSha,
+  head_branch: pull.head.ref,
+  head_repository: { id: 11, full_name: pull.head.repo.full_name },
+  repository: { id: 22 },
+  created_at: runCreatedAt,
+  pull_requests: [],
+};
+const issueEvent = (id, event, created_at) => ({
+  id, event, created_at, url: "https://api.github.com/repos/example/project/issues/events/" + id,
+});
+const fallbackEvidence = {
+  candidates: [pull],
+  issueEvents: [issueEvent(2, "merged", pull.merged_at)],
 };
 
 test("accepts exact workflow SHA when GitHub's nested PR association retains an older head SHA", () => {
@@ -18,10 +38,12 @@ test("accepts exact workflow SHA when GitHub's nested PR association retains an 
     event: "pull_request",
     head_sha: currentSha,
     head_branch: pull.head.ref,
+    head_repository: { id: 11 },
+    repository: { id: 22 },
     pull_requests: [{
       number: pull.number,
-      head: { ref: pull.head.ref, sha: staleAssociatedSha },
-      base: { ref: pull.base.ref },
+      head: { ref: pull.head.ref, sha: staleAssociatedSha, repo: { id: 11 } },
+      base: { ref: pull.base.ref, repo: { id: 22 } },
     }],
   };
   assert.equal(matchesPullRequestRun(run, pull), true);
@@ -32,10 +54,12 @@ test("rejects a workflow run whose authoritative top-level SHA is not the curren
     event: "pull_request",
     head_sha: staleAssociatedSha,
     head_branch: pull.head.ref,
+    head_repository: { id: 11 },
+    repository: { id: 22 },
     pull_requests: [{
       number: pull.number,
-      head: { ref: pull.head.ref, sha: currentSha },
-      base: { ref: pull.base.ref },
+      head: { ref: pull.head.ref, sha: currentSha, repo: { id: 11 } },
+      base: { ref: pull.base.ref, repo: { id: 22 } },
     }],
   };
   assert.equal(matchesPullRequestRun(run, pull), false);
@@ -46,10 +70,12 @@ test("rejects associations to a different PR, head ref, or base ref", () => {
     event: "pull_request",
     head_sha: currentSha,
     head_branch: pull.head.ref,
+    head_repository: { id: 11 },
+    repository: { id: 22 },
     pull_requests: [{
       number: pull.number,
-      head: { ref: pull.head.ref, sha: staleAssociatedSha },
-      base: { ref: pull.base.ref },
+      head: { ref: pull.head.ref, sha: staleAssociatedSha, repo: { id: 11 } },
+      base: { ref: pull.base.ref, repo: { id: 22 } },
     }],
   };
   for (const candidate of [
@@ -61,8 +87,82 @@ test("rejects associations to a different PR, head ref, or base ref", () => {
   }
 });
 
+test("accepts empty GitHub nested PR associations only with an independently proven unique PR identity", () => {
+  assert.equal(matchesPullRequestRun(fallbackRun, pull), false);
+  assert.equal(matchesPullRequestRun(fallbackRun, pull, fallbackEvidence), true);
+  assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, candidates: [] }), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, head_repository: { full_name: "other-fork/project" } }, pull, fallbackEvidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, head_repository: null }, pull, fallbackEvidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, head_sha: staleAssociatedSha }, pull, fallbackEvidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, head_branch: "other-branch" }, pull, fallbackEvidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, event: "push" }, pull, fallbackEvidence), false);
+});
 
-import { readFileSync } from "node:fs";
+test("treats absent or null nested PR associations as unavailable, not as an identity match", () => {
+  for (const pull_requests of [undefined, null]) {
+    const run = { ...fallbackRun, pull_requests };
+    assert.equal(matchesPullRequestRun(run, pull), false);
+    assert.equal(matchesPullRequestRun(run, pull, fallbackEvidence), true);
+  }
+});
+
+test("rejects a successful pre-merge run created before the PR was retargeted to main", () => {
+  const run = { ...fallbackRun, status: "completed", conclusion: "success", updated_at: "2026-11-30T08:15:00Z" };
+  const evidence = {
+    ...fallbackEvidence,
+    issueEvents: [
+      issueEvent(1, "base_ref_changed", "2026-11-30T08:20:00Z"),
+      ...fallbackEvidence.issueEvents,
+    ],
+  };
+  assert.equal(matchesPullRequestRun(run, pull, evidence), false);
+  // Completing after the retarget cannot make an earlier run eligible.
+  const completedAfterRetarget = { ...run, updated_at: "2026-11-30T08:21:00Z" };
+  assert.equal(matchesPullRequestRun(completedAfterRetarget, pull, evidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, created_at: "2026-11-30T08:25:00Z" }, pull, evidence), true);
+});
+
+test("rejects fallback when the historical base or event ordering cannot be verified", () => {
+  for (const issueEvents of [undefined, [], [issueEvent(2, "merged", runCreatedAt)],
+    ...[runCreatedAt, undefined].map(created_at => [
+      issueEvent(1, "base_ref_changed", created_at), ...fallbackEvidence.issueEvents,
+    ])]) {
+    assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, issueEvents }), false);
+  }
+  for (const created_at of [undefined, "2026-11-30T07:59:00Z", pull.merged_at]) {
+    assert.equal(matchesPullRequestRun({ ...fallbackRun, created_at }, pull, fallbackEvidence), false);
+  }
+});
+
+test("uses the fork owner for head filtering and refuses fallback when the fork repository was deleted", () => {
+  assert.equal(getPullRequestHeadFilter(pull), "fork-owner:codex/factory-p0-local-loop-682");
+  assert.equal(getPullRequestHeadFilter({ ...pull, head: { ...pull.head, repo: null } }), null);
+});
+
+test("fallback uniqueness spans every base branch but remains scoped to the exact head repository", () => {
+  const competitor = { ...pull, number: pull.number + 1, base: { ref: "release" } };
+  assert.equal(isUnambiguousPullRequestFallback(fallbackRun, pull, [pull]), true);
+  assert.equal(isUnambiguousPullRequestFallback(fallbackRun, pull, [pull, competitor]), false);
+  const otherFork = { ...competitor, head: { ...pull.head, repo: { id: 33, full_name: "other-fork/project" } } };
+  assert.equal(isUnambiguousPullRequestFallback(fallbackRun, pull, [pull, otherFork]), true);
+});
+
+test("does not rule out a same-branch PR based on its current SHA", () => {
+  const competitor = {
+    ...pull,
+    number: pull.number + 1,
+    head: { ...pull.head, sha: staleAssociatedSha },
+    base: { ref: "release" },
+  };
+  const matchesWithCompetitor = (candidate) =>
+    matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, candidates: [pull, candidate] });
+
+  assert.equal(matchesWithCompetitor(competitor), false);
+  assert.equal(matchesWithCompetitor({ ...competitor, created_at: runCreatedAt }), false);
+  assert.equal(matchesWithCompetitor({ ...competitor, created_at: undefined }), false);
+  assert.equal(matchesWithCompetitor({ ...competitor, head: { ...competitor.head, repo: null } }), false);
+  assert.equal(matchesWithCompetitor({ ...competitor, created_at: "2026-11-30T08:11:00Z" }), true);
+});
 
 test("marks workflow events without a unique PR as NOT_APPLICABLE, not accepted", () => {
   const workflow = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
@@ -70,4 +170,58 @@ test("marks workflow events without a unique PR as NOT_APPLICABLE, not accepted"
   assert.match(noPrBranch, /acceptance_result', 'NOT_APPLICABLE'/);
   assert.match(noPrBranch, /PR Acceptance Gate — NOT APPLICABLE/);
   assert.match(noPrBranch, /no acceptance decision was made/);
+});
+
+test("merge audit reads PR issue events for historical base evidence", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(workflow, /github\.paginate\(github\.rest\.issues\.listEvents, \{\s*owner, repo, issue_number: prNumber,/);
+  assert.doesNotMatch(workflow, /github\.rest\.issues\.listEventsForTimeline/);
+});
+
+test("explicit evidence rejects duplicate, ambiguous, and cross-repository identities", () => {
+  const association = {
+    number: pull.number,
+    head: { ref: pull.head.ref, sha: staleAssociatedSha, repo: { id: 11 } },
+    base: { ref: pull.base.ref, repo: { id: 22 } },
+  };
+  const run = { ...fallbackRun, head_repository: { id: 11 }, repository: { id: 22 }, pull_requests: [association] };
+  assert.equal(matchesPullRequestRun(run, pull), true);
+  for (const pull_requests of [
+    [association, association],
+    [association, { ...association, number: 999 }],
+    [{ ...association, base: { ...association.base, repo: { id: 999 } } }],
+    [{ ...association, head: { ...association.head, repo: { id: 999 } } }],
+    [{ ...association, base: { ref: pull.base.ref } }],
+    [null],
+  ]) {
+    assert.equal(matchesPullRequestRun({ ...run, pull_requests }, pull, fallbackEvidence), false);
+  }
+  for (const overrides of [
+    { head_repository: { id: 999 } },
+    { repository: { id: 999 } },
+    { head_repository: null },
+    { repository: null },
+  ]) {
+    assert.equal(matchesPullRequestRun({ ...run, ...overrides }, pull, fallbackEvidence), false);
+  }
+});
+
+test("empty association rejects wrong or missing immutable repository IDs", () => {
+  for (const overrides of [
+    { head_repository: { id: 99, full_name: pull.head.repo.full_name } },
+    { repository: { id: 99 } },
+    { head_repository: { full_name: pull.head.repo.full_name } },
+    { repository: undefined },
+  ]) assert.equal(matchesPullRequestRun({ ...fallbackRun, ...overrides }, pull, fallbackEvidence), false);
+  for (const candidate of [
+    { ...pull, head: { ...pull.head, repo: { full_name: pull.head.repo.full_name } } },
+    { ...pull, base: { ...pull.base, repo: { id: 99 } } },
+  ]) assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, candidates: [candidate] }), false);
+});
+
+
+test("trusted target event never inherits historical empty-association fallback", () => {
+  const target = { ...fallbackRun, event: "pull_request_target" };
+  assert.equal(matchesPullRequestRun(target, pull, fallbackEvidence, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun(fallbackRun, pull, fallbackEvidence, "pull_request_target"), false);
 });

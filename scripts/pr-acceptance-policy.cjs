@@ -135,15 +135,88 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-function matchesPullRequestRun(run, pull, event = "pull_request") {
-  if (run?.event !== event || run.head_sha !== pull?.head?.sha ||
-      run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
+function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_request") {
+  if (!["pull_request", "pull_request_target"].includes(event) || run?.event !== event || run.head_sha !== pull?.head?.sha ||
+      run.head_branch !== pull.head.ref) return false;
+  // GitHub can omit pull_requests entirely. A caller may enable the fallback
+  // only after proving this exact head branch/SHA/base identifies one PR.
+  if (run.pull_requests == null || (Array.isArray(run.pull_requests) && run.pull_requests.length === 0)) {
+    if (event !== "pull_request") return false;
+    const expectedHeadRepository = pull.head?.repo?.full_name;
+    return typeof expectedHeadRepository === "string" && expectedHeadRepository.length > 0 &&
+      run.head_repository?.full_name === expectedHeadRepository &&
+      Number.isSafeInteger(pull.head.repo.id) && pull.head.repo.id > 0 &&
+      Number.isSafeInteger(pull.base?.repo?.id) && pull.base.repo.id > 0 &&
+      run.head_repository?.id === pull.head.repo.id &&
+      run.repository?.id === pull.base.repo.id &&
+      isUnambiguousPullRequestFallback(run, pull, fallbackEvidence?.candidates) &&
+      hasHistoricalBaseEvidence(run, pull, fallbackEvidence.issueEvents);
+  }
   // GitHub may retain a stale nested PR association SHA. The workflow run's
   // top-level head_sha is authoritative; nested metadata identifies PR and refs.
-  return run.pull_requests.some((candidate) =>
-    candidate.number === pull.number &&
+  // Require a single explicit association with immutable repository identities.
+  // The top-level run SHA remains authoritative when the nested SHA is stale.
+  if (!Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+  const candidate = run.pull_requests[0];
+  const headRepoId = pull.head?.repo?.id;
+  const baseRepoId = pull.base?.repo?.id;
+  return Number.isSafeInteger(headRepoId) && headRepoId > 0 &&
+    Number.isSafeInteger(baseRepoId) && baseRepoId > 0 &&
+    run.head_repository?.id === headRepoId &&
+    run.repository?.id === baseRepoId &&
+    candidate?.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
-    candidate.base?.ref === pull.base.ref);
+    candidate.head?.repo?.id === headRepoId &&
+    candidate.base?.ref === pull.base.ref &&
+    candidate.base?.repo?.id === baseRepoId;
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+function hasHistoricalBaseEvidence(run, pull, issueEvents) {
+  if (!Array.isArray(issueEvents) || !pull.base?.ref) return false;
+  const runCreatedAt = Date.parse(run.created_at || "");
+  const pullCreatedAt = Date.parse(pull.created_at || "");
+  const mergedAt = Date.parse(pull.merged_at || "");
+  if (!Number.isFinite(pullCreatedAt) || !Number.isFinite(runCreatedAt) ||
+      !Number.isFinite(mergedAt) || runCreatedAt < pullCreatedAt || runCreatedAt >= mergedAt) return false;
+
+  // Anchor the paginated issue events to this merge. GitHub timestamps have second
+  // precision, so a base change in the run's creation second is ambiguous too.
+  return issueEvents.some(entry => entry?.event === "merged" && Date.parse(entry.created_at) === mergedAt) &&
+    issueEvents.every(entry => typeof entry?.event === "string" &&
+      (entry.event !== "base_ref_changed" || Date.parse(entry.created_at) < runCreatedAt));
+}
+
+function getPullRequestHeadFilter(pull) {
+  const owner = pull?.head?.repo?.owner?.login;
+  const ref = pull?.head?.ref;
+  return typeof owner === "string" && owner.length > 0 &&
+    typeof ref === "string" && ref.length > 0 ? owner + ":" + ref : null;
+}
+
+function isUnambiguousPullRequestFallback(run, pull, candidates) {
+  const headRepo = pull?.head?.repo?.full_name;
+  const headRef = pull?.head?.ref;
+  const runCreatedAt = Date.parse(run?.created_at || "");
+  if (!Number.isSafeInteger(pull?.number) || !headRepo || !headRef ||
+      !Number.isFinite(runCreatedAt) || !Array.isArray(candidates)) return false;
+
+  // A same-branch PR may have advanced to a different SHA since this run.
+  // It is only safe to exclude a possible competitor if it opened later.
+  // Missing identity fields or timestamps leave the candidate ambiguous.
+  const possiblePulls = candidates.filter(candidate => {
+    const candidateRepoId = candidate?.head?.repo?.id;
+    const candidateRef = candidate?.head?.ref;
+    if ((Number.isSafeInteger(candidateRepoId) && candidateRepoId > 0 && candidateRepoId !== pull.head.repo.id) ||
+        (typeof candidateRef === "string" && candidateRef !== "" && candidateRef !== headRef)) return false;
+    return !(Date.parse(candidate?.created_at || "") > runCreatedAt);
+  });
+  return possiblePulls.length === 1 &&
+    possiblePulls[0]?.number === pull.number &&
+    possiblePulls[0]?.head?.repo?.full_name === headRepo &&
+    possiblePulls[0]?.head?.repo?.id === pull.head.repo.id &&
+    possiblePulls[0]?.base?.repo?.id === pull.base?.repo?.id &&
+    possiblePulls[0]?.base?.ref === pull.base?.ref &&
+    possiblePulls[0]?.head?.ref === headRef;
+}
+
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isUnambiguousPullRequestFallback, matchesPullRequestRun, normalizeWorkflowPath };

@@ -434,3 +434,81 @@ The following source files were fetched from current Main during this inspection
 - Vercel combined status: FAILURE — external build-rate-limit target.
 - Product acceptance: BLOCKED / NOT ACCEPTED.
 - B Runtime: PREPARATION ONLY / BLOCKED.
+
+
+---
+
+## 9. Live-state refresh — 2026-11-30 (Round 142; supersedes the snapshot above)
+
+**Refresh commit baseline:** `main@880070df699a38f3e143dfc49d306321d34af3c1`  
+**Overall version:** `0.3.138`  
+**Agent Factory A:** `2.0.84`  
+**GCAN Product B:** `0.1.20`  
+**B Product tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) — OPEN.
+
+This section is the current metadata and readiness snapshot. Sections 1–8 above preserve the historical 2026-11-23 inspection and must not be used as current-main evidence.
+
+### 9.1 Current B evidence and issue state
+
+- The B acceptance matrix remains at `docs/B_PRODUCT_MVP_ACCEPTANCE_MATRIX.md`, but its declared source baseline is `d99e08ba1dcf4d78a2be1f95da1479a19d0b9c5b`; it is a 17-row acceptance plan, not a result bundle and not an acceptance decision for the current main SHA.
+- Issue #479 remains OPEN. Its required candidate bundle still calls for same-SHA unit/integration tests, TypeScript, lint, production build, auth and cross-user isolation, project/conversation journeys, AI disabled fail-closed behavior, controlled provider/budget/idempotency tests, required Actions jobs, and independent review/product acceptance.
+- The previous B readiness handoff on Issue #479 records that no B app/auth/browser/provider/RLS tests were run in that refresh. This Round 142 inspection also did not execute those tests. Therefore all 17 matrix rows remain NOT RUN unless newer exact-candidate artifacts are attached to #479.
+- Issues #74, #84 and #86 are now CLOSED. Their closure is issue-tracker metadata only; it does not, by itself, prove all B acceptance rows or production readiness.
+- Issue #136 (Factory independent audit) remains OPEN and still names the old audit baseline `c93a6b65089bfc95ce31b10f7f8793c0b3643415`. It is not a B-owned task and does not authorize GPT4 to modify Factory code or silently retarget the audit.
+
+### 9.2 Current main CI and external status
+
+- Exact main HEAD: `880070df699a38f3e143dfc49d306321d34af3c1`.
+- Main Core CI push run: [46431180633](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46431180633), attempt 1, remains QUEUED at this refresh. Its resolver job completed SUCCESS; Windows Runner quality-gates job remains QUEUED. Main Core CI is therefore PENDING / NOT PASS.
+- Main Clippy run [46431180552](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46431180552) completed SUCCESS; this is not a substitute for Core CI.
+- Main Debricked run [46431180436](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46431180436) completed FAILURE because the configured token was empty/unauthorized; authenticated SCA fingerprinting did not run. This is an integration/configuration blocker, not proof of a source vulnerability.
+- The combined Vercel status reports `build-rate-limit`. This is an external deployment quota failure, separate from GitHub Actions and not a source-test result.
+- Main PR Acceptance Gate runs have both FAILURE and nonterminal PENDING/IN_PROGRESS records on the same main SHA. No aggregate PASS is claimed.
+
+### 9.3 Current open PR landscape and ownership boundary
+
+The live open-PR collection contains **nine** PRs as of 2026-11-30 14:07 UTC: #802, #797, #789, #786, #766, #756, #745, #731 and #711. #802 is the sole B Product documentation PR; the other eight concern Factory execution, trusted Runner admission, or shared CI/Acceptance evidence policy. GPT4 owns #802 and does not take over the other A/Factory or shared acceptance-policy changes.
+
+| PR | Current HEAD (short) | State | Draft | GitHub mergeable |
+|---|---|---|---|---|
+| #802 | `c699a2a7` | OPEN | no | yes |
+| #797 | `5bc3ccc5` | OPEN | yes | yes |
+| #789 | `7bf4d260` | OPEN | yes | yes |
+| #786 | `bc5e84f4` | OPEN | no | yes |
+| #766 | `409be933` | OPEN | no | no |
+| #756 | `46776299` | OPEN | no | yes |
+| #745 | `3e994b78` | OPEN | no | no |
+| #731 | `f8a9e985` | OPEN | no | no |
+| #711 | `17137923` | OPEN | no | no |
+
+The nine PR review collections were individually queried in this refresh. Each collection contains COMMENTED reviews only; there are zero formal APPROVED reviews on the nine current heads. COMMENTED is not approval. GitHub's mergeable flag is mergeability metadata only, not proof of tests or acceptance.
+
+### 9.4 B readiness decision
+
+**B Product: PREPARATION ONLY / NOT ACCEPTED. B Runtime: BLOCKED.**
+
+No authorization is present in the inspected B charter or Issue #479 to enable public signup, live paid provider traffic, production migrations, production deployment, payouts, or distributed compute. GPT4 must not create a parallel Factory adapter, Runner, queue, scheduler, or private-state integration.
+
+### 9.5 Round 142 work performed and next actions
+
+- Re-read current `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, and `docs/GCAN_PRODUCT_NORTH_STAR.md`.
+- Refreshed current main SHA, version manifest, open PR inventory, B tracker and B acceptance-matrix baseline.
+- Confirmed the stale 2026-11-23 baseline is superseded for current-state decisions; this appendix preserves it as historical evidence rather than silently rewriting its original claims.
+- No B source, database schema/RLS, workflow, Runner, secrets, provider configuration, production data, or deployment settings were changed. No B runtime tests were run.
+- Next B action: when the Factory owner-authorized acceptance and GPT3 independent review plus the approved sanitized/versioned read-only A→B contract are available, rebase the 17-row matrix onto one immutable candidate SHA and execute the required B test bundle. Until then, keep B Runtime blocked and continue read-only product preparation.
+
+**Evidence status:** documentation refresh COMPLETE; B product acceptance NOT RUN / NOT ACCEPTED; Factory acceptance dependency BLOCKED; no production action performed.
+
+
+### 9.6 PR #802 exact-head validation follow-up — 2026-11-30 14:07 UTC
+
+- Current PR HEAD: `c699a2a74b819b1033fe9c5c5bb94733240c62d0`; base is the exact current Main `880070df699a38f3e143dfc49d306321d34af3c1`.
+- Scope independently rechecked from GitHub PR files: one file only, `docs/B_PRODUCT_BASELINE_REPORT.md`, +52 lines / 0 deletions; no application code, migrations, RLS, workflow, Runner, secret, provider or production setting changes.
+- CodeRabbit review classifies the change as Minimal / Low architecture risk and reports no merge-blocking risk in the documentation diff.
+- Exact-head Clippy run `46435052912`: SUCCESS.
+- Exact-head dynamic PR analysis `46435047953`: SUCCESS.
+- Exact-head Core CI run `46435052162`: QUEUED; resolver succeeded, Windows Runner quality-gates job remains QUEUED.
+- Exact-head Factory Local Loop run `46435052078`: SKIPPED (not a B application test).
+- Exact-head PR Acceptance Gate run `46435331708`: FAILURE / HOLD, with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING` findings for Windows/Ollama and Supabase/RLS jobs, and `APPROVAL_MISSING`. Those findings are recorded accurately; no PASS is claimed. The required CI job has not failed a test—it remains QUEUED. The two absent integration jobs and Factory Local Loop are outside this documentation-only diff. The formal approval requirement is the repository's advisory acceptance policy, not evidence of a defect in this one-file documentation change.
+- Vercel preview deployment failed with `api-deployments-free-per-day` (more than 100 deployments/day); this is an external quota limitation and not a source-test failure.
+- PR #802 remains OPEN / non-Draft / mergeable at this refresh. No merge is recorded in this report. The next decision is to merge this low-risk documentation-only change once its factual corrections are verified; do not misstate queued, skipped, missing, or external signals as successful tests.

@@ -1,6 +1,6 @@
 # G — Release, QA & Integration
 
-**Track version:** 0.1.2  
+**Track version:** 0.1.4  
 **Status:** implementation candidate; operational release authority is not implied.  
 **Owner:** GPT 2 / G workstream.
 
@@ -60,4 +60,4 @@ Skipped, cancelled, stale, missing, resolver-only, or different-SHA results neve
 
 ## Versioning
 
-G owns its independent numeric version in `versions/manifest.json` and this changelog. This documentation-only patch advances G from 0.1.1 to 0.1.2. The repository-wide version is intentionally unchanged; shared release metadata must be coordinated separately by its owning candidate.
+G owns its independent numeric version in `versions/manifest.json` and this changelog. This patch advances G from 0.1.3 to 0.1.4 for canonical GitHub Actions job URL validation. The repository-wide version is intentionally unchanged; shared release metadata must be coordinated separately by its owning candidate.
