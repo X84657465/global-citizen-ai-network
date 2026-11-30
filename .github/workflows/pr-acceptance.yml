@@ -222,7 +222,7 @@ jobs:
                 run.event === 'pull_request' && run.path === '.github/workflows/agent-task-preflight.yml' &&
                 isExactPullRequestRunAssociation(run, {
                   number: prNumber, baseRef: 'main',
-                  repositoryFullName: owner + '/' + repo, headSha
+                  repositoryId: pr.base.repo.id, headSha
                 }))
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
             const selectedPreflightRun = matchingPreflightRuns[0] || null;
