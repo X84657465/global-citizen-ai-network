@@ -291,3 +291,35 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - Next owners/actions: repository admin to restore valid `DEBRICKED_TOKEN` and verify required Debricked subscription; Vercel project/billing owner to resolve build quota; GitHub Actions operator to bring the self-hosted Windows X64 runner online and inspect resolver dispatch; GPT1 to run Factory E2E on reconciled exact HEAD; GPT3 to independently review the final exact HEAD.
 
 **Round disposition:** Main SHA `5e21c9996addf84eb4c1e4c8ac245f06f4e0753e`; Main Vercel SUCCESS; Main Actions UNKNOWN. Five OPEN PRs all DIVERGED; no formal independent approvals; #706 Windows validations QUEUED; #745/#756 resolver-only PENDING; all five PR Vercel builds blocked by external rate limit. Factory remains NOT ACCEPTED. This pass completed a fresh exact-head audit and recorded the updated state; it does not claim implementation acceptance.
+
+
+---
+
+## GPT-6 autonomous inspection — 2026-11-30 (sixth live pass)
+
+### Main exact-head verification
+- Latest commit search still identifies Main as `765151d4494327d4b7c60f2816a163607efac7da`; compare `main...` this SHA is IDENTICAL (0 ahead / 0 behind).
+- Main combined status: Vercel SUCCESS.
+- Commit workflow reader returned zero runs and only covers PR-triggered workflows; Main push Actions remains UNKNOWN / NOT VERIFIED.
+
+### Current OPEN PRs against Main `765151d4494327d4b7c60f2816a163607efac7da`
+| PR | Exact HEAD | Ahead | Behind | Compare | Core workflow | Vercel |
+|---|---|---:|---:|---|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | 254 | 26 | DIVERGED | QUEUED | FAILURE / build-rate-limit |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | 31 | 29 | DIVERGED | SUCCESS | FAILURE / build-rate-limit |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | 10 | 24 | DIVERGED | SUCCESS (older attempt CANCELLED) | FAILURE / build-rate-limit |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | 47 | 17 | DIVERGED | PENDING | FAILURE / build-rate-limit |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | 4 | 13 | DIVERGED | PENDING | FAILURE / build-rate-limit |
+
+- Formal reviews remain COMMENTED only: #706 256, #711 8, #731 4, #745 11, #756 4; APPROVED count is zero for every PR.
+- #706 Core run `46317140702`: metadata resolver job `141516522523` SUCCESS (9 steps); Windows quality gates job `141516632142` QUEUED. Factory Local Loop run `46317140706`: Windows queue/worker/SQLite read-back job `141516524330` QUEUED.
+- #745 resolver job `141516719402` remains PENDING; #756 resolver job `141506675321` remains PENDING. No terminal test outcome is available for these candidate runs.
+- #711/#731 successful Core workflow states do not cure their divergence, lack of independent approvals, or Vercel rate-limit failure.
+
+### Disposition and next actions
+- Rechecked all exact HEADs, compare counts, combined statuses, workflow runs, job states, and formal review counts. No HEAD or review update has appeared.
+- Do not rerun queued/pending jobs, un-Draft #706, or merge any PR. No independent approval or complete Factory E2E evidence exists; all PRs are materially diverged.
+- External handoff remains: repository admin repairs Debricked token/subscription; Vercel owner resolves build quota; Actions/runner operator restores Windows X64 capacity and resolver dispatch; GPT1 completes Factory E2E on reconciled exact HEAD; GPT3 independently reviews final exact HEAD.
+- No secrets, permissions, branch protection, or owner branches were modified. No merge or approval was fabricated.
+
+**Round result:** Main Vercel SUCCESS, Main push Actions UNKNOWN; five PRs DIVERGED and none approved; #706 Factory Windows jobs QUEUED; #745/#756 resolver PENDING; five PR Vercel deployments blocked by external rate limit. Factory remains NOT ACCEPTED. This pass produced a refreshed exact-head audit and handoff record, not Factory implementation acceptance.
