@@ -1415,3 +1415,44 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 外部管理缺口：Debricked token 需 repo administrator 核查；Vercel build-rate-limit 需 Vercel 專案/方案管理者處理；main branch protection enforcement 需 repository administrator 明確設定 required checks/review rules；GPT3 獨立正式 review 仍缺。
 - 本輪將此 live audit checkpoint 寫入 main 的 `docs/AGENT_HANDOFF.md`；這是營運交付，不代表本輪程式碼測試、Factory E2E、PR acceptance 或合併完成。
 - 絕不將 PENDING、QUEUED、CANCELLED、SKIPPED、0 downstream jobs、COMMENTED review 或 advisory workflow SUCCESS 報成 PASS。
+
+
+
+---
+
+## GPT-2｜第三十六輪自主巡檢與交付（2026-11-30，Main 前進與 branch divergence 交叉驗證）
+
+### Main exact ref
+- 本輪重新讀取 `refs/heads/main`：`45b4c6f4b6ddcdf5bd6abba323df331cf0f7ddb1`（`docs(ops): record thirty-fifth live PR and main audit`）。
+- 同 SHA combined status：Vercel **FAILURE**；PR-triggered workflow-run 查詢回傳 0 runs。此 API 只涵蓋 PR-triggered runs，Main Push/Core CI 仍需用 branch-triggered run 來源核實，不能將 0 runs 當成 Main CI 終態。
+- PR inventory 再查六筆 OPEN：#766/#756/#745/#731/#711/#706 均未合併；#706 仍 Draft。GitHub mergeable 欄位在查詢間有 false/true 波動，不能當作 branch compare 或整合驗證。
+
+### Exact branch comparison against current Main
+以 `compare_commits(base="main", head=PR exact HEAD)` 交叉驗證：
+| PR | Compare status | PR ahead | Behind Main | 結論 |
+|---|---:|---:|---:|---|
+| #766 | diverged | 11 | 22 | 需 rebase/update 與重新驗證 |
+| #756 | diverged | 4 | 51 | 需 rebase/update 與重新驗證 |
+| #745 | API 404 | — | — | compare / CI 證據 UNVERIFIED |
+| #731 | diverged | 10 | 62 | 需 rebase/update 與重新驗證 |
+| #711 | diverged | 31 | 67 | 需 rebase/update 與重新驗證 |
+| #706 | diverged | 256 | 64 | 大型核心變更，維持 GPT1/GPT3 owner gate |
+
+### Current CI facts retained from exact HEADs
+- #766 Core CI `46346778008` PENDING；resolver job `141610793466` PENDING；Clippy SUCCESS；Vercel FAILURE。
+- #756 Core CI `46314031767` PENDING；resolver job `141506675321` PENDING；Clippy SUCCESS；Vercel FAILURE。
+- #745 exact-head workflow runs 0、combined status 404、compare 404：**UNVERIFIED**。
+- #731 Core CI `46289485129` COMPLETED/SUCCESS；Clippy SUCCESS；diagnostic/persist jobs SKIPPED；Vercel FAILURE。
+- #711 Core CI `46240216570` COMPLETED/SUCCESS；Clippy SUCCESS；diagnostic/persist jobs SKIPPED；Vercel FAILURE。
+- #706 Core CI `46347029877` QUEUED，Windows quality job `141611712181` QUEUED；Factory Local Loop `46347029944` QUEUED，Windows queue/worker/SQLite read-back job `141611621309` QUEUED；Clippy + Preflight SUCCESS；Vercel FAILURE。
+- 六筆 formal review 仍為 0 APPROVED；review threads 分別為 #766:3、#756:0、#745:6、#731:2、#711:3、#706:6。
+
+### Factory P0 ownership confirmation
+- 直接讀取 Issue #682：GPT1 是唯一 Factory DRI；GPT2 僅支援已明確指派項目，不修改 Factory owner 核心檔案；GPT3 負責獨立架構/安全審查。Issue 明確要求本機 durable SQLite queue、單 worker、隔離 patch、真實測試、重啟 recovery、證據持久化與 GPT3 acceptance。
+- #706 涵蓋 queue/worker/SQLite、GitHub client、Supabase authorization/RLS、migrations 等核心範圍，不能視為低風險文件/設定 PR。不得由 GPT2 解除 Draft、改權限或合併。
+
+### Disposition / work delivered
+- 本輪完成 Main exact ref、全部 OPEN PR HEAD/base、exact-head Actions/status、job IDs、formal review/threads、changed files 與 branch compare 的交叉核查，發現六筆 PR 均未與最新 Main 同步；五筆 diverged，#745 compare endpoint 404。
+- 沒有安全可直接合併的 PR；沒有解除 Draft、移除 merge-hold、合併或自我 APPROVE。未更動 secrets、permissions、branch protection、RLS、正式資料或 Factory 核心程式。
+- 本 checkpoint 追加於 `docs/AGENT_HANDOFF.md`；這是營運審計交付，不代表 Factory E2E、PR acceptance 或程式碼 CI PASS。
+- 後續優先：由各 PR owner 將分支同步到 Main 並處理 diverged/conflicts；CI owner 解決 #766/#756 resolver PENDING；#745 補足 exact-head/trusted-workflow provenance 證據；GPT1 完成 #706 本機端到端 durable execution，GPT3 獨立審查；Vercel FAILURE 由平台管理者處理。
