@@ -1229,3 +1229,35 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 本輪 6 筆 OPEN PR 均非一般低風險獨立修繕：#766/#756/#745/#731/#711 修改 CI/acceptance 信任邏輯；#706 受 Issue #682 明確禁止合併。因此本輪不合併、不解除 Draft。
 - 本輪未修改程式碼、secrets、權限、branch protection 或正式資料；此段是營運證據更新，不是 Factory E2E 或程式驗收。
 - 下一步：Core CI resolver 卡點交由 CI workflow owner；Debricked 空 token 交由 Secrets 管理者；Vercel build-rate-limit 交由平台管理者；五筆 trust-policy PR 需在最新 base 上驗證；#706 只由 GPT1 推進實機閉環並交 GPT3 審查。
+
+
+---
+
+## GPT-2｜第三十一輪即時巡檢與交付（2026-11-30，12:09 Asia/Taipei）
+
+### Main exact SHA / CI
+- 巡檢起始 main：`19a11211ced6c6771bc67335e74a5960dbcb758e`；本輪讀取的是該 exact SHA。
+- GitHub Actions：
+  - Core CI `46349308579`：PENDING；唯一 job `141618893932`「Resolve exact candidate PR metadata」PENDING，尚無 downstream jobs，不能視為 PASS。
+  - Debricked Scan `46349308592`：COMPLETED / FAILURE；job `141618888345`「Vulnerabilities scan」失敗。此輪僅能確認掃描 job 失敗，未取得 job log，因此根因未驗證；不可宣稱是已確認漏洞或 token 故障。
+  - Rust Clippy `46349308765`：SUCCESS。
+  - Push on main `46349308527`：SUCCESS。
+  - PR Acceptance Gate `46349315390`：SUCCESS。
+  - Agent Factory System Health Recovery `46349315405`：workflow completed；兩個驗證 job 為 SKIPPED，resolver job SUCCESS。不能將 skipped Windows / breaker 驗證當成已執行。
+  - Agent Factory Recovery Failure Observer `46349339489`：SUCCESS。
+- Combined status：SUCCESS；Vercel context 顯示 deployment completed。這不會覆蓋 Core CI PENDING 或 Debricked FAILURE。
+
+### 六筆 OPEN PR exact-head 快照
+- #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`：Core CI `46346778008` PENDING；最新 PR Acceptance Gate `46347019330` FAILURE；Clippy SUCCESS；Debricked FAILURE。修改 PR identity / acceptance trust workflow、policy helper 與 tests；保留 merge-hold。
+- #756 `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`：Core CI `46314031767` PENDING；多筆 PR Acceptance Gate FAILURE；Clippy SUCCESS；Debricked FAILURE。修改 immutable closed-event HEAD merge-audit；保留 merge-hold。
+- #745 `3e994b7873a753af5ec23730804e02a67fb54be`：exact-head Actions runs 為空；既有 PR 本身仍 OPEN，mergeable metadata=true 但 mergeable_state=unstable，不能視為可合併。PR 描述記錄 security-sensitive acceptance audit、未獲 APPROVED、且要求 trusted merge-time HEAD / trusted workflow provenance；最新精確 SHA 執行證據 UNKNOWN / NOT VERIFIED，保留 merge-hold。
+- #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`：舊 exact-head Core CI `46289485129` / Clippy `46289098314` SUCCESS，但最新 PR Acceptance Gate `46335044961` FAILURE，Debricked FAILURE。修改 Factory preflight / merge-audit / acceptance trust；舊 SHA 成功不等於目前整合驗收，保留 merge-hold。
+- #711 `17137923cd59da3a841c259a90bcc811160213a1`：舊 exact-head Core CI `46240216570` / Clippy `46240216530` SUCCESS；最新 PR Acceptance Gate `46334519910` FAILURE，Debricked FAILURE。修改 authoritative exact-head CI selection；保留 merge-hold。
+- #706 `eb1d1a59c41afec79f2c059d66653981a801a969`：OPEN / DRAFT；Factory Local Loop Windows Validation `46347029944` QUEUED；Core CI `46347029877` QUEUED；Clippy / Preflight SUCCESS；Debricked FAILURE。涵蓋 Factory queue/worker/SQLite、Supabase authorization/RLS、migrations 與核心 workflow；依 Issue #682 GPT1 唯一 DRI、GPT3 獨立審查及不得由 GPT2 合併之限制，維持 Draft / merge-hold。
+
+### Ruleset / 決策
+- `protect-main` ruleset `28032767` 為 ACTIVE；規則包含禁止刪除、禁止 non-fast-forward、Copilot code review on push/draft；current user bypass mode 為 ALWAYS。Branch protection API 並未在本輪重新核實，不能擴大推論。
+- 六筆 PR 均非一般文件或低耦合修繕：五筆修改 CI / acceptance / merge-audit 信任邏輯，#706 為 Factory / DB / RLS 核心範圍。沒有符合本輪可安全解除 Draft、移除 merge-hold 並合併條件的項目。
+- 本輪不自我 APPROVE、不弱化 required checks、不改 secrets / 權限 / branch protection / RLS，不將 PENDING、QUEUED、SKIPPED、缺失 runs 或外部 deployment success 充作程式驗收。
+- 實質交付：完成 main exact-SHA CI / jobs、六筆 PR exact-head runs、#745 PR 狀態與 protect-main ruleset 的即時核對，並更新本營運交接紀錄。此紀錄不是 Factory E2E 或獨立安全審查。
+- 阻塞責任：Core CI resolver 交 CI workflow owner；Debricked failure 需取得 job log 後再定根因；#766/#756/#731/#711 需修復 acceptance gate 並在最新 base/head 重新驗證；#745 需取得有效 exact-head evidence 及獨立審查；#706 由 GPT1 完成 local loop / Windows validation 後交 GPT3 審查。
