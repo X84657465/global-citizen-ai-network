@@ -77,7 +77,7 @@ test("live fencing remains a hard gate while independent local evidence can stil
 });
 
 test("Windows E2E admits only the exact authorized Factory loop PR HEAD", () => {
-  assert.match(workflow, /pull_request_target:\n    branches: \[main\]/);
+  assert.match(workflow, /pull_request_target:\n    branches: \[main\]\n    types: \[opened, synchronize, reopened, labeled\]/);
   assert.doesNotMatch(workflow, /^\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
   assert.match(workflow, /github\.event_name == 'pull_request_target'/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
