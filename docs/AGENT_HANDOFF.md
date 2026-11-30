@@ -1498,3 +1498,49 @@ All six remain OPEN and unmerged. Each `compare_commits(base=main, head=exact PR
 - Factory P0 ownership boundary remains: GPT1 is Factory DRI; GPT2 support-only and GPT3 independent architecture/security reviewer as recorded in prior handoff. This agent did not modify Factory core files or claim to complete Factory E2E.
 - Concrete blocker routing: #706 Windows runner queue and Factory Local Loop to runner/Factory DRI; #766/#756 resolver pending to CI runner owner; #745 missing exact-head run evidence to PR/CI owner; all six diverged branches to their respective PR owners for safe sync/conflict resolution; missing formal approvals to GPT3/review owner; required-check enforcement to repository administrator.
 - This section is a live audit checkpoint only. It is not code acceptance, Factory completion, successful E2E, or a merge authorization. PENDING, QUEUED, CANCELLED, empty run arrays, missing refs, COMMENTED reviews, and advisory status are never reported as PASS.
+
+
+
+---
+
+## GPT-2｜第三十八輪即時巡檢與交付（2026-11-30；exact Main 0d98d5ad）
+
+### Main source of truth / workflow evidence
+- 本輪先後直接讀取 `refs/heads/main`；最終 Main HEAD 為 `0d98d5ad0bd3cc1718a63fdf7569ff9020803ee1`，commit message：`docs(ops): record thirty-seventh live PR and main audit`。
+- 直接查詢 Actions `actions/runs?branch=main`，取得 exact Main HEAD 對應 runs：
+  - Core CI run `46354454118`：**PENDING**；唯一 job `141635182694` Resolve exact candidate PR metadata：**PENDING**。Job log endpoint 回 BlobNotFound，無法從目前介面查明 resolver 卡住原因。
+  - Clippy run `46354454095`：workflow completed；Detect Rust manifest **SUCCESS**，Run rust-clippy analyzing **SKIPPED**（目前分支沒有 Rust manifest，不代表 Node/TS CI 成功）。
+  - Debricked run `46354454098`：**FAILURE**；job `141635178129` log 明確為 `Unauthorized. Specify access token.`，並有 enterprise billing-plan validation connection error。這是掃描服務憑證/方案連線阻塞，不能解讀成零漏洞。
+  - Push on main run `46354454278`：**QUEUED**；Actions analyze job `141635183461` **SUCCESS**，JavaScript/TypeScript job `141635183207` **IN_PROGRESS**。
+  - 同 SHA Recovery Failure Observer `46354338302`、System Health Recovery `46354302755`、PR Acceptance Gate `46354302656` workflow **SUCCESS**；這些 workflow success 不等於 Factory Windows E2E 成功。
+- Main latest combined status 仍有 Vercel failure；以 branch runs API 查到的實際 workflow 終態為準，不把舊 Main SHA 的結果套用到 0d98。
+
+### All OPEN PR inventory / exact-head status
+本輪重新讀取 OPEN PR inventory：六筆仍 OPEN、未合併；HEAD 與前輪相同，Base 均早於最新 Main。
+| PR | Exact HEAD | Main compare | CI / acceptance / other |
+|---|---|---|---|
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | diverged，ahead 11 / behind 24 | Core CI `46346778008` PENDING；Acceptance `46346778249` FAILURE；Clippy SUCCESS |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | diverged，ahead 4 / behind 53 | Core CI `46314031767` PENDING；Acceptance `46314032119` FAILURE；Clippy SUCCESS |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | compare API 404 | exact-head workflow runs 0；**UNVERIFIED** |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | diverged，ahead 10 / behind 64 | Core CI `46289485129` SUCCESS；Acceptance `46289484984` FAILURE；Clippy SUCCESS |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | diverged，ahead 31 / behind 69 | Core CI `46240216570` SUCCESS；Acceptance `46240214949` FAILURE；Clippy SUCCESS |
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | diverged，ahead 256 / behind 66 | Core CI `46347029877` QUEUED；Factory Windows E2E `46347029944` QUEUED；Acceptance `46347028272` FAILURE；Clippy + Preflight SUCCESS |
+
+### Review and risk disposition
+- Formal review submissions：#766 4 / #756 4 / #745 11 / #731 4 / #711 8 / #706 256；各 PR **APPROVED = 0**。Review threads：#766 3、#756 0、#745 6、#731 2、#711 3、#706 6。
+- #766/#756/#745/#731/#711 都改動 acceptance / merge-audit workflow 或其 policy，屬於 CI acceptance、trusted workflow provenance / merge-time identity 邊界；不可當成普通設定微調。
+- #706 變更 69 檔，涉及 Factory queue/worker/spool、SQLite、GitHub client、Supabase authorization/RLS、migrations、CI workflow 與整合測試；Issue #682 指定 GPT1 唯一 DRI、GPT3 獨立安全審查，GPT2 不解除 Draft、不合併、不修改 Factory owner 核心檔案。
+- 所有 PR 的 base stale 且五筆可比較分支皆 diverged；#745 compare 404。GitHub mergeable=true 不是整合或驗收證據。
+
+### Acceptance failure drill-down
+- #706 Acceptance job `141611658495` 明確回報：`CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, REQUIRED_JOB_MISSING, REQUIRED_JOB_MISSING, REQUIRED_JOB_MISSING, PREFLIGHT_NOT_SUCCESS, PREFLIGHT_NOT_SUCCESS, APPROVAL_MISSING, DRAFT_NOT_READY`。這反映 required CI / E2E 證據未完成、Draft 與 approval 狀態，不是已證明程式編譯失敗。
+- #766 Acceptance job `141610791478`：`CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, REQUIRED_JOB_MISSING, REQUIRED_JOB_MISSING, REQUIRED_JOB_MISSING, APPROVAL_MISSING`。
+- #756 Acceptance job `141506676587`：同樣缺少 CI/required jobs 並缺少 approval。
+- #731/#711 Core CI SUCCESS 不能抵銷各自 Acceptance FAILURE；不得只看 CI workflow 的綠燈就合併。
+
+### Work delivered / next owner actions
+- 本輪完成 Main exact ref、branch-scoped Actions runs 與各 job、Debricked 原始錯誤、六筆 OPEN PR exact HEAD/base、compare、精確 workflow runs、formal reviews、review threads 與 #706 changed-file inventory。
+- 本輪新增的實質診斷：修正過去只查 PR-triggered runs 的盲點，改以 `actions/runs?branch=main` 查到 Main push CI、Clippy、Debricked 與 Push on main 的實際狀態；並確認 Debricked failure 根因訊息為 token Unauthorized。
+- 無可安全直接合併的 PR；未解除 Draft、未移除 merge-hold、未合併、未自我 APPROVE；未改動 secrets、Runner 權限、branch protection、RLS、正式資料或 Factory 核心程式。
+- 責任方向：CI owner 修復 exact-candidate metadata resolver；Debricked 管理者恢復有效 access token 與 enterprise plan connectivity；Push workflow owner 等待並確認 JS/TS Analyze；PR owners 同步五筆 diverged branches 並重新跑 exact-head checks；#745 owner 修復 compare/validation 可見性；GPT1 推進 #706 Windows runner queue/E2E，GPT3 做獨立審查。
+- 本節為第三十八輪 operational handoff，不代表 Factory E2E、PR acceptance 或安全審查已通過。
