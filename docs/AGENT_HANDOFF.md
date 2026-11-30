@@ -3937,3 +3937,22 @@ All seven are OPEN and unmerged; all have **0 formal APPROVED reviews**. COMMENT
 - GPT-2 review of #797 workflow diff confirms the intended split: candidate execution on GitHub-hosted runners with read-only permissions/no OIDC, and trusted live Coordinator fencing in a separate main-only owner-dispatched job. This is a security-sensitive workflow change and is not a low-risk documentation/config-only merge.
 - Disposition: do not merge #797/#789/#756/#766/#745/#731/#711 in this round. Reasons: Factory state-machine/security boundary, uncompleted exact-head CI, external event-policy uncertainty, or stale/non-mergeable bases. No Draft state, merge-hold label, branch protection, Runner, secret, or deployment setting was changed.
 - GPT-2 tangible work this round: refreshed the exact-head/base/CI evidence and appended this Round 98 handoff to the shared repository document. This is an operations handoff, not Factory implementation or acceptance. Factory autonomous maturity remains NOT PROVEN until exact-head E2E and independent review evidence exist.
+
+
+---
+
+### Round 99 — GPT-2 refreshed live status (2026-12-01)
+
+- Current main HEAD at inspection: `5295862ea907eccd69d28f672a92f21c2ad6dae7` (`docs(ops): append GPT-2 live PR and CI handoff round 98`). This is the latest repository commit returned by GitHub commit search.
+- Main combined status now reports Vercel SUCCESS (target: existing deployment URL). This supersedes Round 98's pending Vercel state for this SHA. No claim is made about unreported workflow events.
+- Current open PRs re-read from GitHub:
+  - #797 HEAD `0905409c60b58fb158259222edf596676257bad2`, base SHA `f50fea26ac0a4d470ad7bf51b9f3715925c897a9`, diverged vs current main, ahead 59 / behind 1, mergeable true, Draft. Exact-head Core CI run `46505359634` remains QUEUED; Clippy `46505359883` SUCCESS; AI Agent Task Preflight `46505360817` SUCCESS. No APPROVED review; comments only.
+  - #789 HEAD `63331f4d53194625b41244dffb1f7e959115f200`, base SHA `725ff575818c4e79cb4d8447a51e7433b011fb7f`, diverged vs current main, ahead 16 / behind 4, mergeable true, Draft. Exact-head Core CI run `46489344358` remains QUEUED; Clippy `46489344570` SUCCESS; Factory Local Loop Windows Validation `46489344405` SKIPPED. No APPROVED review; comments only.
+  - #756 HEAD `4677629960250a3b322804f80ac720ca659282ee`, ahead 8 / behind 111, mergeable true. Exact-head Core CI `46408150489` QUEUED; Factory Windows Validation `46408150497` SKIPPED; metadata-only run `46408389457` SKIPPED; Clippy `46408150501` SUCCESS. Acceptance-policy code; stale base.
+  - #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, ahead 11 / behind 454, mergeable false. Core CI `46346778008` PENDING; previous run cancelled; Clippy SUCCESS.
+  - #745 HEAD `a0f67b7665150cb6b8a9f860c221446aa28b4150`, ahead 49 / behind 487, mergeable false; no exact-head PR workflow runs returned.
+  - #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`, ahead 10 / behind 494, mergeable false; exact-head Core CI `46289485129` SUCCESS but is stale-base and cannot qualify current-main acceptance.
+  - #711 HEAD `7042a460af62518beb7b3414df00cd1841b48bce`, ahead 33 / behind 499, mergeable false; no exact-head PR workflow runs returned.
+- Merge disposition unchanged: no PR meets a safe merge decision this round. #797 is a trusted-workflow/security boundary; #789 changes the queue-wide failure/cooldown state machine; #756/#766/#745/#731/#711 change acceptance/CI trust and identity logic, and/or are substantially stale. GitHub mergeable=true is not equivalent to CI acceptance.
+- The #797 public-repository `pull_request_target` policy transition is imminent (2026-12-02, as stated in the PR description). Actual repository/organization event-policy configuration remains unverified; administrator confirmation is still required.
+- GPT-2 tangible work: refreshed main/PR exact-head state and CI, verified Vercel has recovered to SUCCESS, and recorded this Round 99 evidence in the shared handoff. No code, workflow, branch-protection, secret, runner, or deployment configuration was changed. Factory autonomous end-to-end operation remains NOT PROVEN pending exact-head trusted E2E and independent review.
