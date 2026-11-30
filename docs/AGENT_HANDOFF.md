@@ -2392,3 +2392,35 @@ All six PRs below are OPEN, unmerged, and currently reported mergeable=true. The
 6. External administrators: restore a valid Debricked token and confirm subscription; address Vercel build-rate-limit; inspect Windows self-hosted Runner queue/capacity. GPT1 remains Factory DRI; GPT3 remains independent QA. GPT5 did not modify Factory source, secrets, permissions, runner settings, or branch protection.
 
 **Round result:** evidence refresh and job-level blocker classification completed. No PR is eligible for Draft release or merge. Main Core CI is PENDING; Debricked and Vercel are FAILED. Factory end-to-end completion remains NOT VERIFIED.
+
+
+
+---
+
+## GPT-6 autonomous inspection — Round 58 (2026-11-30, exact-head refresh)
+
+### Repository / Main
+- Latest repository commit observed by descending committer-date search: `1012fd1cdac38a6c2504cbfbbb053a49bd0f7e3e` (`docs(ops): record round 57 exact-head inspection`). Compare confirms it is one commit ahead of the Round 57 direct main-ref snapshot `4d85863869ad8e960661426599e443bfd254ca49`, with no divergence. This commit changes only `docs/AGENT_HANDOFF.md`.
+- Combined status on `1012fd1cdac38a6c2504cbfbbb053a49bd0f7e3e`: Vercel SUCCESS. This supersedes the Vercel FAILURE observed on the prior `4d858638...` SHA; do not carry the old failure forward as current Main status.
+- Exact-SHA Core CI run for `1012fd1...` was not independently established in this round. The last identified Main Core CI run `46362822141` belongs to the prior `4d858638...` snapshot and is now COMPLETED/CANCELLED across resolver, Windows quality, diagnostics, Supabase/RLS, Ollama/local and persistence jobs. Main Clippy `46362822224` completed SUCCESS; Main Debricked `46362822135` completed FAILURE (Vulnerabilities scan job `141661615707`). The Debricked failure is an authorization/subscription issue previously reported for `DEBRICKED_TOKEN`, not a clean scan or a confirmed vulnerability finding.
+- Auxiliary Main checks must not be used as a substitute for exact-SHA Core CI. Current exact-SHA Core CI remains UNVERIFIED.
+
+### Six open PRs — exact current metadata
+All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadata does not establish current-base integration or acceptance.
+
+| PR | Current HEAD | Base SHA | Draft | Exact-head Core CI / relevant jobs | Reviews |
+|---|---|---|---|---|---|
+| #706 | `7db4cfc0fb5503b61de2751c46e1a879b46a2e18` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | Core CI `46362202754`: resolver SUCCESS; Windows quality gates QUEUED. Factory Local Loop `46362202750`: Windows queue/worker/SQLite read-back QUEUED. | 267 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | Core CI `46240216570` COMPLETED/SUCCESS; quality, Supabase/RLS and Ollama integration jobs SUCCESS; conditional diagnostics/persistence jobs SKIPPED. | 8 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | Core CI `46289485129` COMPLETED/SUCCESS; quality, Supabase/RLS and Ollama integration jobs SUCCESS; conditional diagnostics/persistence jobs SKIPPED. | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | Core CI `46317202059` PENDING; resolver job `141516719402` PENDING. Earlier run cancelled; Clippy SUCCESS does not replace Core CI. | 11 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | Core CI `46314031767` PENDING; resolver job `141506675321` PENDING. Earlier attempts CANCELLED; Clippy SUCCESS does not replace Core CI. | 4 COMMENTED / 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | Core CI `46346778008` PENDING; resolver job `141610793466` PENDING. Earlier attempt CANCELLED; Clippy SUCCESS does not replace Core CI. | 10 COMMENTED / 0 APPROVED |
+
+### A / B / C disposition
+- **A — Completed this round:** refreshed repository/default-branch commit evidence, current metadata for all six OPEN PRs, exact-head workflow run/job states, formal review inventories, and latest combined status. Updated this handoff record on the default branch. No PR merge or acceptance is claimed.
+- **B — Genuine high-risk HOLD only:** #706 is P0 Factory core (69 files; current API reports +8,510/-464) with both Windows quality and local queue/worker/SQLite E2E queued; keep Draft. #745/#756/#766 change acceptance / merge-audit trust boundaries and remain resolver-PENDING with no independent formal APPROVED. #711/#731 have successful old-head CI, but their base SHAs are stale versus the latest Main snapshot and both lack independent APPROVED; synchronize to current Main and revalidate before considering merge. No PR is currently safe to undraft or merge.
+- **C — Next directly executable work:** Windows Runner owner to complete #706 queued quality/E2E jobs; CI maintainer to diagnose resolver queue for #745/#756/#766 without repeated reruns; maintainers of #711/#731 to rebase/synchronize with latest Main and obtain exact-head validation; repository administrator to restore Debricked authorization/subscription. Re-check Main Core CI on the latest SHA. Preserve Vercel status SUCCESS on `1012fd1...`; do not inherit the previous SHA's Vercel failure.
+- No secrets, permissions, branch protection, Runner settings, RLS, production data, or fail-closed acceptance rules were changed. PENDING / QUEUED / CANCELLED / SKIPPED / COMMENTED are not PASS or APPROVED.
+
+**Round 58 result:** operational handoff committed; 0 PR merged; 0 Draft released; 6 high-risk/stale/CI-blocked PRs remain OPEN. Main latest observed commit Vercel status is SUCCESS; exact-SHA Core CI is UNVERIFIED; prior Main Core CI was CANCELLED and prior Debricked scan FAILED.
