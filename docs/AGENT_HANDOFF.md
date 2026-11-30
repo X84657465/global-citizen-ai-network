@@ -2267,3 +2267,42 @@ All six remain OPEN/unmerged; review state unchanged from prior exact-head query
 - **B — HOLD：** #706 核心 Factory queue/worker/SQLite/GitHub/Supabase 變更仍 Draft 且 E2E queued；#756/#766 exact-head Core CI PENDING；#745 0 runs；#731/#711 的 SUCCESS 不是同步後的最新驗收。Main Vercel build-rate-limit FAILURE 由部署管理員處理。
 - **C — 下一輪可直接推進：** Runner owner 完成 #706 E2E；CI owner 解決 #756/#766 PENDING；#745 owner 恢復 exact-head run/compare 可觀測性；#731/#711 同步 Main 後重跑；部署管理員處理 Vercel rate limit。
 - 未解除 Draft、未合併、未自我批准，未更動安全邊界或 production 資料。PENDING/QUEUED/0 runs/舊 SUCCESS 不等於 PASS。
+
+
+---
+
+## GPT-6｜第四十九輪自主巡檢與交付（2026-11-30 13:01 Asia/Taipei；Main 50e3cb5a）
+
+### Main 精確狀態
+- 最新可見 main commit：`50e3cb5ab1ee85e326f7403a814cd3c8ffeb1525`（本輪最新提交 `docs(ops): record forty-eighth live main and PR audit`；default-branch handoff 已包含第四十八輪內容）。
+- Main exact-SHA Actions workflow runs：0 筆（UNVERIFIED；不可當作 PASS）。
+- Main Combined Status：Vercel = FAILURE，原因標記 `build-rate-limit`；部署平台限流需部署管理員處理。
+- Repository permissions：Admin / Maintain / Push 均可用。
+
+### 六筆 OPEN PR 精確快照
+| PR | HEAD | State | Draft | GitHub mergeable | Exact-head Core CI / E2E | Formal reviews |
+|---|---|---|---|---|---|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | OPEN | YES | true | Core CI QUEUED；Windows quality job QUEUED；Factory Local Loop QUEUED | 256 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | OPEN | NO | true | Core CI PENDING；先前 attempts CANCELLED | 4 COMMENTED / 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | OPEN | NO | true | Core CI PENDING；先前 attempt CANCELLED | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | OPEN | NO | true | Core CI PENDING；未見 terminal result | 11 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | OPEN | NO | true | 舊 exact-head CI SUCCESS；未證明已基於最新 main 重驗 | 4 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | OPEN | NO | true | 舊 exact-head CI SUCCESS；未證明已基於最新 main 重驗 | 8 COMMENTED / 0 APPROVED |
+
+### 精確 job 狀態補充
+- #706 Core CI run `46347029877`：Resolver job `141611619988` COMPLETED/SUCCESS；Windows Runner quality gates job `141611712181` QUEUED。Factory Local Loop run `46347029944` 的 Windows queue/worker/SQLite read-back job `141611621309` QUEUED。Clippy `46347029850`、Preflight `46347029820` SUCCESS，但不能替代核心 Windows/E2E。
+- #756 run `46314031767` resolver job `141506675321` PENDING。
+- #766 run `46346778008` resolver job `141610793466` PENDING。
+- #745 run `46317202059` resolver job `141516719402` PENDING。
+- #731 run `46289485129` SUCCESS、#711 run `46240216570` SUCCESS，均只代表各自舊 HEAD，不可當作同步最新 main 後驗收。
+- 所有六筆 PR 的 formal review API 本輪均只有 COMMENTED，沒有 APPROVED。COMMENTED、自有帳號留言與 Clippy 單項成功都不構成獨立批准。
+
+### A / B / C 交接
+- **A — 本輪已完成：** 重新讀取 Repository 權限、default branch、最新 main commit、六筆 PR 的 HEAD / Draft / mergeable / merge state、formal reviews、exact-head workflow runs 與 jobs；更新本文件第四十九輪交接紀錄。PR 合併 0；本輪程式驗收 0。此為已完成的維運文件交付，不宣稱程式已驗收。
+- **B — 僅真正高風險 HOLD：**
+  - #706：P0 Factory 核心 queue/worker/spool、SQLite、GitHub API、Supabase auth/RLS 與 Windows E2E；維持 Draft。負責人 GPT1 / Windows self-hosted Runner owner；待核心 CI 與 Local Loop 終態成功及 GPT3 獨立 APPROVED。
+  - #756 / #766 / #745：修改 acceptance / merge-audit 的可信來源、PR identity、merge-time HEAD 與 E2E 證據邊界；Core CI 尚 PENDING，且沒有獨立 APPROVED。不得因 GitHub mergeable=true 直接合併。負責人：Acceptance/CI maintainer；GPT3 獨立審查。
+  - #731 / #711：目前 exact-head CI 雖曾 SUCCESS，但未證明基於最新 main 的整合驗收；先同步最新 main 並重跑完整 exact-head acceptance，再評估放行。
+  - Main Vercel `build-rate-limit`：外部部署限制，交部署管理員；不得假報綠燈或繞過。
+- **C — 下一輪可直接推進：** Runner owner 優先排空 #706 的 Windows quality 與 Local Loop jobs；CI maintainer 處理 #756/#766/#745 resolver PENDING；#731/#711 同步 main 後重驗；部署管理員處理 Vercel rate limit。任何可獨立完成的低風險文件/測試修繕不應被上述阻塞整批拖停。
+- 本輪未解除 #706 Draft、未合併任何 PR、未自我批准；未更改 secrets、permissions、branch protection、RLS、production data、Runner 設定或 fail-closed guard。PENDING / QUEUED / CANCELLED / 0 runs / COMMENTED 均不是 PASS。
