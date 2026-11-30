@@ -129,9 +129,9 @@ test("trusted policy is validated before candidate checkout and candidate SHA is
 test("privileged self-hosted Windows execution fails closed until runner isolation is attested", () => {
   const admission = /^    if: (.+)$/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
-  assert.match(admission[1], /\\) && vars\\.GCAN_FACTORY_WINDOWS_RUNNER_ISOLATED == 'true'$/,
+  assert.ok(admission[1].endsWith("&& vars.GCAN_FACTORY_WINDOWS_RUNNER_ISOLATED == 'true'"),
     "OIDC-enabled self-hosted execution must require an explicit isolation attestation");
   assert.match(workflow, /id-token: write/,
     "OIDC permission is retained only behind the fail-closed runner isolation gate");
-  assert.match(workflow, /Keep it unset\\/false until the self-hosted Windows Runner is ephemeral and isolated/);
+  assert.ok(workflow.includes("Keep it unset/false until the self-hosted Windows Runner is ephemeral and isolated."));
 });
