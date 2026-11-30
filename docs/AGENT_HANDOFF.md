@@ -2686,3 +2686,42 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 - **Governance:** the acceptance audit is post-merge detection, not a merge-prevention control. Do not claim it blocks merges. Strengthen server-side required checks / rulesets only after confirming exact policy requirements and authorized ownership; preserve existing branch protections.
 
 **Round 68 result:** substantial live-state discovery and incident triage completed; no new merge or source-code mutation performed. Main SHA `35b56b6e2921fdb6bc890b9f6fab6a3076fa818b`; #706 merged with confirmed acceptance incident #783; five PRs remain open and mergeable=false.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 69 (2026-11-30, incident root-cause proof)
+
+### Live state
+- Main HEAD at this inspection: `40fc23eea6700350086ce36255873f06b459771a`. It is a documentation-only commit `docs(ops): record round 68 post-706 merge inspection`.
+- Main Core CI run `46368423171` is IN_PROGRESS; resolver job SUCCESS, Windows Runner quality-gates job QUEUED. Main Clippy `46368423225` and Debricked `46368423195` are IN_PROGRESS. Main PR Acceptance Gate and System Health Recovery are QUEUED. Previous SHA `aa0592b` had Clippy, PR Acceptance Gate, System Health Recovery and Recovery Failure Observer SUCCESS.
+- Five remaining PRs #766/#756/#745/#731/#711 remain OPEN, not merged, all GitHub `mergeable=false`. Exact heads unchanged from Round 68. #766 fetch-commit-runs returned no associated runs in the wrapper's PR-only view; #756/#745 Core CI PENDING; #731/#711 Core CI SUCCESS. All five have Vercel failure context (external build-rate-limit) where reported. No safe merge candidate.
+- Incident #783 remains OPEN.
+
+### Confirmed root cause in #783 audit evidence selection
+- Inspected trusted Main source `.github/workflows/main-merge-audit.yml` and `scripts/pr-acceptance-policy.cjs`.
+- Audit's `matchesPullRequestRun(run, pr)` requires `Array.isArray(run.pull_requests)` and at least one nested association matching PR number/head ref/base ref.
+- Queried exact GitHub Actions run records for PR #706 HEAD `ddda9297...`:
+  - Preflight run `46365683098`: event `pull_request`, path `.github/workflows/agent-task-preflight.yml`, exact HEAD and head branch, SUCCESS, attempt 1, created 06:20:58Z; its required job `Linux offline scratch fixture validation` `141670717705` completed SUCCESS.
+  - Core CI run `46365683133`: event `pull_request`, path `.github/workflows/ci.yml`, exact HEAD and head branch, attempt 1; at merge it was QUEUED. Its resolver job `141670718630` was SUCCESS and Windows quality gates job `141670825520` was QUEUED.
+  - Factory Local Loop run `46365683072`: event `pull_request`, path `.github/workflows/factory-local-loop-windows-validation.yml`, exact HEAD and head branch, attempt 1; at merge it was QUEUED, job `141670720324` QUEUED.
+  - All three run records returned `pull_requests: []`.
+- Therefore the audit's nested-PR-association predicate excludes all three valid exact-SHA/head-branch/event/path run records before attempt/job inspection. This explains why #783 reports UNKNOWN run/attempt and 0 jobs. It is a **confirmed false-negative evidence-association bug** in the post-merge audit, not proof that no run existed.
+- Correct acceptance interpretation for #706 remains: Preflight actually passed before merge; Core CI and Factory Local Loop were still queued at merge, so required full validation was not established; independent non-author approval was absent per incident. Thus the incident correctly flags an acceptance breach overall, but its CI/Preflight missing-run/job details are materially inaccurate. Do not close #783 until audit is corrected and rerun/reconciled.
+- Safer future association must preserve exact workflow path, event, head SHA, head branch, attempt identity, PR base/head refs and merge cutoff; when GitHub's nested `pull_requests` array is empty, use an independently verified PR association (e.g. exact source branch + exact HEAD + PR title/number via trusted PR metadata and run display title) or report `association_unavailable` rather than silently classifying an existing run as missing. Do not relax exact SHA, time-before-merge, successful attempt, or exact required-job checks.
+
+### Remaining PR state / decisions
+- #766 HEAD `409be933...`: no PR-triggered runs returned by commit wrapper; GitHub mergeable=false.
+- #756 HEAD `1fe1cc3c...`: Core CI `46314031767` PENDING; Clippy SUCCESS; mergeable=false.
+- #745 HEAD `3e994b78...`: Core CI `46317202059` PENDING; Clippy SUCCESS; mergeable=false.
+- #731 HEAD `f8a9e985...`: Core CI `46289485129` SUCCESS; Clippy SUCCESS; mergeable=false.
+- #711 HEAD `17137923...`: Core CI `46240216570` SUCCESS; Clippy SUCCESS; mergeable=false.
+- No branch changes, merges, Draft changes, or hold-label changes made.
+
+### Round 69 result
+- **A — Completed:** refreshed Main and PR inventory; examined exact workflow run JSON and exact jobs for #706; traced #783's audit workflow and policy helper; proved nested `pull_requests: []` causes the audit to discard otherwise matching exact-SHA runs.
+- **B — HOLD:** no safe merge among remaining PRs; do not patch security-sensitive acceptance matching directly on Main without regression tests and proof against ambiguous/multiple PR associations.
+- **C — Next:** create a focused regression test reproducing empty `pull_requests` on exact-head PR workflow runs; implement a fail-closed but evidence-aware association path; ensure #706 audit reports Preflight success and CI/Factory queued at merge rather than missing; rerun historical audit only after code is reviewed and validated. Preserve #783 as OPEN pending corrected evidence.
+- Main Core CI remains in progress/queued as above; do not report full green.
+
+**Round 69 result:** root cause of #783's false missing-run/job findings confirmed with exact run IDs and job IDs. No code merge; handoff evidence update only.
