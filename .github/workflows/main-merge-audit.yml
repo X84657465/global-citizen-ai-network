@@ -125,12 +125,16 @@ jobs:
                   }
                   if (attempt.head_sha !== headSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
                       attempt.event !== event || attempt.run_attempt !== attemptNumber) continue;
-                  const attemptCompletedAt = Date.parse(attempt.completed_at || '');
+                  // The REST attempt response exposes updated_at, not completed_at.
+                  // For a terminal successful attempt, use its last update as a
+                  // conservative upper bound; never infer completion from job times.
+                  const attemptCompletionEvidence = attempt.completed_at ?? attempt.updated_at;
+                  const attemptCompletedAt = Date.parse(attemptCompletionEvidence || '');
                   const attemptStartedAt = Date.parse(attempt.run_started_at || attempt.created_at || '');
                   const summary = {
                     runId: run.id, runAttempt: attemptNumber, headSha,
                     status: attempt.status || 'unknown', conclusion: attempt.conclusion || null,
-                    completedAt: attempt.completed_at || null, jobs: []
+                    completedAt: attemptCompletionEvidence || null, jobs: []
                   };
                   const selectedJobs = requiredJobNames.map(name => {
                     const matches = jobs.filter(job => job.name === name);
@@ -144,12 +148,14 @@ jobs:
                   latestObserved = summary;
                   const attemptBeforeMerge = attempt.status === 'completed' &&
                     attempt.conclusion === 'success' && Number.isFinite(attemptStartedAt) &&
-                    Number.isFinite(attemptCompletedAt) && attemptCompletedAt <= evidenceCutoff;
+                    Number.isFinite(attemptCompletedAt) && attemptStartedAt <= attemptCompletedAt &&
+                    attemptCompletedAt <= evidenceCutoff;
                   const jobsBeforeMerge = selectedJobs.every(job => {
                     const completedAt = Date.parse(job.completedAt || '');
                     return job.runId === run.id && job.runAttempt === attemptNumber &&
                       job.status === 'completed' && job.conclusion === 'success' &&
-                      Number.isFinite(completedAt) && completedAt <= evidenceCutoff;
+                      Number.isFinite(completedAt) && completedAt >= attemptStartedAt &&
+                      completedAt <= attemptCompletedAt && completedAt <= evidenceCutoff;
                   });
                   if (attemptBeforeMerge && jobsBeforeMerge) {
                     eligible.push({ summary, completedAt: attemptCompletedAt });

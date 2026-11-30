@@ -504,3 +504,73 @@ test("merge audit accepts empty association with immutable closed-event identity
   assert.equal(notices.length, 1);
   assert.match(notices[0], /satisfies the configured acceptance evidence/);
 });
+
+test("merge audit accepts documented workflow attempt updated_at without completed_at", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const script = source.split("          script: |\n")[1];
+  assert.ok(script);
+  const audit = new Function("require", "process", "context", "github", "core",
+    `return (async () => { ${script} })();`);
+  const eventPr = { number: 756, head: { sha, ref: "fix/audit", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
+  const advancedSha = "b".repeat(40);
+  const completedAt = "2026-11-30T08:00:00Z";
+  const run = { id: 101, head_sha: sha, head_branch: eventPr.head.ref, head_repository: { id: 11 }, repository: { id: 22 },
+    event: "pull_request", path: ".github/workflows/ci.yml@refs/pull/756/merge",
+    run_attempt: 1, status: "completed", conclusion: "success", updated_at: completedAt,
+    run_started_at: "2026-11-30T07:00:00Z",
+    pull_requests: [{ ...eventPr, head: { ...eventPr.head, sha: advancedSha } }] };
+  const files = Symbol("PR files");
+  const reviews = Symbol("PR reviews");
+  const checkRuns = Symbol("check runs");
+  const incidents = [];
+  const github = {
+    rest: {
+      pulls: {
+        get: async () => ({ data: { ...eventPr, head: { ...eventPr.head, sha: advancedSha },
+          merged: true, merged_at: "2026-11-30T09:00:00Z", user: { login: "author" } } }),
+        listFiles: files,
+        listReviews: reviews,
+      },
+      checks: { listForRef: checkRuns },
+      actions: {
+        listWorkflowRuns: async ({ head_sha }) => {
+          assert.equal(head_sha, sha);
+          return { data: { workflow_runs: [run] } };
+        },
+        listJobsForWorkflowRunAttempt: async () => ({ data: { jobs: REQUIRED_CI_JOBS.map(name => ({
+          name, run_id: run.id, run_attempt: run.run_attempt, status: "completed", conclusion: "success",
+          completed_at: completedAt,
+        })) } }),
+      },
+      issues: { listForRepo: Symbol("incidents"), create: async ({ body }) => { incidents.push(body); return { data: { number: 1000 } }; } },
+    },
+    request: async (route) => route.includes("/attempts/")
+      ? { data: run } : { data: { id: 987, path: ".github/workflows/ci.yml" } },
+    paginate: async (endpoint) => {
+      if (endpoint === reviews) return [{ user: { login: "reviewer" }, state: "APPROVED",
+        commit_id: sha, submitted_at: completedAt }];
+      assert.ok(endpoint === files || endpoint === checkRuns || endpoint === github.rest.issues.listForRepo);
+      return [];
+    },
+  };
+  const notices = [];
+  await audit(require, { env: { GITHUB_WORKSPACE: fileURLToPath(new URL("../", import.meta.url)) } },
+    { repo: { owner: "owner", repo: "repo" }, payload: { pull_request: eventPr } },
+    github, { info: message => notices.push(message), warning: assert.fail, setFailed: assert.fail });
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /satisfies the configured acceptance evidence/);
+  assert.equal(incidents.length, 0);
+  // A late, missing or inconsistent timestamp must not authorize a merge.
+  for (const updatedAt of ["2026-11-30T09:01:00Z", undefined, "2026-11-30T06:59:00Z", "2026-11-30T07:59:00Z"]) {
+    run.updated_at = updatedAt;
+    const failures = [];
+    const count = incidents.length;
+    await audit(require, { env: { GITHUB_WORKSPACE: fileURLToPath(new URL("../", import.meta.url)) } },
+      { repo: { owner: "owner", repo: "repo" }, payload: { pull_request: eventPr } }, github,
+      { info: assert.fail, warning: assert.fail, setFailed: message => failures.push(message) });
+    assert.equal(incidents.length, count + 1);
+    assert.match(incidents.at(-1), /ACCEPTANCE BREACH/);
+    assert.equal(failures.length, 1);
+  }
+});
