@@ -663,3 +663,39 @@ These counts supersede the earlier table in this round, which was captured befor
 - Updated this handoff record as the round's durable deliverable. Main CI results above refer to the pre-record baseline SHA; the new handoff commit requires its own Actions run to reach terminal state.
 
 **Round result:** baseline Main `ff997fd36f3ed681d822578e5e15ef0bfcfec66e`; 5 OPEN PRs, 0 formal approvals, 0 safe merges. #706 changed HEAD and remains queued; #711/#731 diverged; #745 API/ref evidence unresolved; #756 pending. Main Core CI PENDING, Debricked FAILURE, Vercel FAILURE.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十五輪，fresh Main / PR exact-HEAD audit）
+
+### Main snapshot and workflows
+- Main at round start: `d2cc6c2d3896876d272dc951237bc5c71b7ca737` (`docs(ops): refresh fourteenth-round live CI and PR audit`).
+- Exact-SHA Core CI `46342280803`: PENDING; visible job `141596491630` (Resolve exact candidate PR metadata) PENDING. This is pending work, not success and not zero jobs.
+- Exact-SHA Clippy `46342280729`: SUCCESS; CodeQL `46342280507`: SUCCESS.
+- PR Acceptance Gate `46342288192`: SUCCESS; Agent Factory System Health Recovery `46342288265`: SUCCESS; Recovery Failure Observer `46342314851`: SUCCESS.
+- Debricked Scan `46342280791`: FAILURE; vulnerability scan job `141596487594` completed FAILURE. Previous logs identified unauthorized/missing access token; repository-secret administrator action remains required. Do not disable scanning or expose credentials.
+- Vercel combined status for this Main SHA was not returned by the structured status reader in this round; prior observed status on the same SHA was build-rate-limit FAILURE. Treat current Vercel as UNKNOWN in this round, not green.
+
+### OPEN PRs and current exact HEADs
+| PR | HEAD | Diff vs Main start SHA | Exact-head workflow evidence | Reviews |
+|---|---|---|---|---|
+| #706 | `4b7cd5478254193e389dc5c9dce28e08e7a608d9` | DIVERGED, 255 ahead / 38 behind; 69 files, +8,397/-464; Draft | Core CI `46341842625` QUEUED; resolver `141595072637` SUCCESS; Windows quality gates `141595225672` QUEUED. Factory Local Loop Windows Validation `46341842645`; local queue/worker/SQLite read-back `141595074535` QUEUED. Clippy and Preflight SUCCESS; Vercel build-rate-limit FAILURE. | 256 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | DIVERGED, 4 ahead / 25 behind; 2 files, +17/-12 | Core CI `46314031767` PENDING; resolver `141506675321` PENDING; previous attempts CANCELLED; Clippy SUCCESS; Vercel build-rate-limit FAILURE. | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | Compare API 404; ahead/behind not verifiable. Branch endpoint resolves the branch and advertised HEAD, but commit/compare/status/workflow lookups fail for this SHA. 4 files, +520/-14. | Workflow lookup empty; do not reuse historical PENDING as current terminal evidence. | 11 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | DIVERGED, 10 ahead / 36 behind; 5 files, +332/-28 | Core CI `46289485129` SUCCESS; Clippy `46289098314` SUCCESS; older attempt CANCELLED; Vercel build-rate-limit FAILURE. | 4 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | DIVERGED, 31 ahead / 41 behind; 3 files, +124/-25 | Core CI `46240216570` SUCCESS; Clippy `46240216530` SUCCESS; Vercel build-rate-limit FAILURE. | 8 COMMENTED / 0 APPROVED |
+
+### Disposition
+- All five PRs remain OPEN; all have zero formal APPROVED reviews. COMMENTED is not approval; mergeable=true metadata does not establish integration safety.
+- #706: P0 Factory core, Draft, 69 files and +8,397/-464, 255 commits ahead; Windows quality gates and Factory local-loop E2E jobs queued. HOLD.
+- #711/#731: historical exact-head Core CI success, but diverged 41/36 commits behind and modify CI/Trusted Acceptance policy. Rebase/realign and re-run exact-head checks before considering merge.
+- #745: security-sensitive audit provenance PR; branch/ref is partially resolvable but commit/compare/workflow APIs fail. HOLD on evidence integrity.
+- #756: security-sensitive immutable closed-event HEAD binding; Core CI and resolver remain PENDING, 25 commits behind. HOLD.
+- No low-risk, current-main-aligned PR was identified. No PR merged, no Draft removed, no queued/pending workflow duplicated, and no secrets, workflows, permissions, branch protection, or owner-controlled refs modified.
+
+### Round work product
+- Rechecked Main SHA, Actions runs/jobs, PR inventory, all five exact HEADs, diff relationships where GitHub API permits, workflow runs, statuses, and review inventories.
+- Added this round's exact evidence to the handoff file. The new handoff commit must receive its own Actions run; results above refer to the starting Main SHA.
+
+**Round result:** starting Main `d2cc6c2d3896876d272dc951237bc5c71b7ca737`; Core CI PENDING, Debricked FAILURE, Clippy/CodeQL/Acceptance/Factory recovery SUCCESS. Five OPEN PRs, zero formal approvals, zero safe merges. #706 queued, #756 pending, #745 evidence lookup unresolved, #711/#731 diverged.
