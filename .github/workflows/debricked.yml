@@ -32,30 +32,8 @@ permissions:
   contents: read
 
 jobs:
-  token-availability:
-    name: Debricked credential availability (informational)
-    runs-on: ubuntu-latest
-    outputs:
-      configured: ${{ steps.probe.outputs.configured }}
-    steps:
-      - name: Check whether optional scanner is configured
-        id: probe
-        shell: bash
-        env:
-          DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}
-        run: |
-          if [[ -n "$DEBRICKED_TOKEN" ]]; then
-            printf 'configured=true\n' >> "$GITHUB_OUTPUT"
-          else
-            printf 'configured=false\n' >> "$GITHUB_OUTPUT"
-            echo "::warning::Debricked scan not run: DEBRICKED_TOKEN is missing."
-            echo "Debricked: NOT RUN (optional external credential unavailable). Core CI dependency audits remain required." >> "$GITHUB_STEP_SUMMARY"
-          fi
-
   vulnerabilities-scan:
     name: Vulnerabilities scan
-    needs: token-availability
-    if: needs.token-availability.outputs.configured == 'true'
     runs-on: ubuntu-latest
 
     steps:
