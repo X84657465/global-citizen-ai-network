@@ -166,6 +166,20 @@ test("rejects distinct required job IDs that reuse one exact GitHub job URL", ()
   })), /Duplicate G CI job URL evidence/);
 });
 
+test("rejects zero and leading-zero GitHub Actions job URL IDs", () => {
+  for (const jobUrl of [
+    "https://github.com/X84657465/global-citizen-ai-network/actions/runs/123/job/000456",
+    "https://github.com/X84657465/global-citizen-ai-network/actions/runs/123/job/0",
+  ]) {
+    assert.throws(() => assessGExactHeadEvidence(bundle({
+      run: {
+        ...bundle().run,
+        jobs: G_REQUIRED_CI_JOBS.map((id) => job(id, id === "quality" ? { jobUrl } : {})),
+      },
+    })), TypeError);
+  }
+});
+
 test("rejects duplicate job records and malformed run evidence", () => {
   assert.throws(() => assessGExactHeadEvidence(bundle({
     run: { ...bundle().run, jobs: [job("quality"), job("quality")] },
