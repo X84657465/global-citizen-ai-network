@@ -2,7 +2,7 @@
 
 **Owner:** GPT-4 / B Product Lead  
 **Tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479)  
-**Evidence baseline:** `main@14044c89230e2e22701becb66babcc02192b3b84` (2026-11-30)  
+**Evidence baseline:** `main@4c1ff9526353554358e50f37539f67efbab51df9` (2026-12-01; source inventory rechecked)  
 **Status:** ACCEPTANCE PLAN / NOT ACCEPTED — no B application, browser, provider, or live RLS tests were run while preparing this matrix.  
 **Scope:** B end-user product only. This is not Factory acceptance, A→B adapter authorization, or permission to enable B Runtime.
 
@@ -101,3 +101,24 @@ This matrix is a test plan and traceability artifact. It does not claim that any
 - Factory dependency update: PR #683 is MERGED at `ea777132f503d0e25bdfbe5879a41600406ab578` (2026-11-28T07:25:37Z) under a repository-owner one-time exception; this does not by itself satisfy every Factory autonomous-delivery milestone or authorize B Runtime.
 - Current observed main combined status: Vercel `build-rate-limit` FAILURE; no Main workflow runs were returned by the available commit workflow lookup. Main push CI terminal state is UNKNOWN, not PASS.
 - Open Factory/Acceptance PR inventory and exact-head states are recorded in the Round 147 handoff on Issue #479.
+
+
+## GPT-4 current-main refresh — 2026-12-01
+
+- Exact main HEAD: `4c1ff9526353554358e50f37539f67efbab51df9` (verified against the `main` ref).
+- Overall version: `0.3.138`; B track version: `0.1.20` (read from `VERSION` and `versions/manifest.json`).
+- Re-fetched all seven B source files from current `main`; each blob SHA matches the inventory in Section 1:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- Main combined status: Vercel `FAILURE` with `build-rate-limit`; this is a deployment-provider quota signal, not a source-test failure.
+- The available commit-workflow lookup returned zero PR-triggered workflow runs for this main SHA. Main Actions CI is therefore `UNKNOWN / NOT VERIFIED`, not PASS; this query does not establish whether a main push workflow ran.
+- No B browser, auth-provider, PostgreSQL/RLS, AI-provider, billing, or end-to-end test was executed in this refresh. All 17 acceptance rows remain `NOT RUN` unless an exact-candidate artifact is separately attached to Issue #479.
+- No B application source, migration, RLS policy, provider credential, runtime, production data, or deployment configuration changed.
+- The current open PR inventory is Factory/Acceptance-owned work; it does not provide an exact-head B product acceptance candidate. Factory PRs remain with their designated owners and independent QA.
+- Product disposition remains **NOT ACCEPTED**; B Runtime remains **PREPARATION ONLY / BLOCKED**. This baseline refresh is documentation-only and does not authorize runtime activation.
+
