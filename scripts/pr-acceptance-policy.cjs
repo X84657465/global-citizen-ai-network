@@ -10,7 +10,7 @@ function isExactPullRequestRunAssociation(run, expected) {
   const association = run.pull_requests[0];
   return association.number === expected.number &&
     association.base && association.base.ref === expected.baseRef &&
-    association.base.repo && association.base.repo.full_name === expected.repositoryFullName &&
+    association.base.repo && association.base.repo.id === expected.repositoryId &&
     association.head && association.head.sha === expected.headSha;
 }
 
