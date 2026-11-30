@@ -2619,3 +2619,36 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 - No PR merge or Draft release this round: explicit DIVERGED state prevents safe direct merge. No force-push, permission/secret, branch-protection, production-data or fail-closed policy changes.
 
 **Round 66 result:** one fresh Main operations-handoff documentation commit. 0 PR merged; 0 Draft released; 6 OPEN PRs. Main Vercel FAILURE (`build-rate-limit`); exact-SHA Actions 0 runs; all six PRs DIVERGED.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 67 (2026-11-30)
+
+### Main / live CI snapshot
+- Main HEAD at inspection: `5463d981189dd1f63b27e8e30b03ffaa65ac68e6` (advanced from the prior Round 66 checkpoint).
+- Latest Main Actions page includes PR Acceptance Gate run `46367733048`, System Health Recovery `46367733110`, and Recovery Failure Observer `46367761977`; all three completed SUCCESS on this exact Main SHA. Latest rust-clippy run `46367647411` also completed SUCCESS. This is positive workflow evidence, not proof that every workflow/check is green.
+- Combined commit status still reports Vercel FAILURE with external `build-rate-limit` target.
+- Active repository ruleset `protect-main` exists. It enforces deletion and non-fast-forward protection plus Copilot code review; it does not list required status checks or required human approvals. Ruleset metadata says current user can bypass always. Direct branch-protection endpoint returned 403, so classic branch-protection details remain unverified.
+
+### OPEN PR inventory (6; all OPEN / NOT MERGED)
+| PR | HEAD | Draft | Exact-head Actions | Compare with current Main |
+|---|---|---|---|---|
+| #766 | `409be9339ec01da85bdf6c2f6ca1cbaa4f8da465` | NO | CI run `46346778008` PENDING; resolver job PENDING. Previous CI attempt CANCELLED; Clippy SUCCESS. | DIVERGED, 11 ahead / 61 behind; 3 files. Exact PR/base/head run association and acceptance identity boundary. |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | CI run `46314031767` PENDING; resolver job PENDING. Earlier attempts CANCELLED; Clippy SUCCESS. | DIVERGED, 4 ahead / 90 behind; 2 files. Immutable merge-event HEAD binding / post-merge audit boundary. |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | NO | CI run `46317202059` PENDING; resolver job PENDING. Previous attempt CANCELLED; Clippy SUCCESS. | DIVERGED, 47 ahead / 94 behind; 4 files. Factory E2E provenance and acceptance audit boundary. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | Core CI run `46289485129` SUCCESS; all 4 substantive required jobs SUCCESS; Clippy SUCCESS. Diagnostics and persistence jobs SKIPPED. | DIVERGED, 10 ahead / 101 behind; 5 files. Trusted Factory acceptance policy. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | Core CI run `46240216570` SUCCESS; all 4 substantive required jobs SUCCESS; Clippy SUCCESS. Diagnostics/persistence jobs SKIPPED. | DIVERGED, 31 ahead / 106 behind; 3 files. Authoritative CI-run selection logic. |
+| #706 | `ddda9297b9f123fc1633733853b56083c32bc12a` | YES | Clippy SUCCESS; Preflight SUCCESS; Core CI run `46365683133` QUEUED (Windows quality-gates job QUEUED); Factory Local Loop run `46365683072` QUEUED. | DIVERGED, 259 ahead / 103 behind; 69 files, Factory execution, workflow, and database migration scope. |
+
+- Every PR's combined status includes Vercel FAILURE with target `build-rate-limit`; treat it as external deployment quota, not source-CI failure.
+- Formal review API: all returned review submissions for #706/#711/#731/#745/#756/#766 are COMMENTED; zero APPROVED. Current review inventory is not a substitute for independent approval on acceptance/security-sensitive changes.
+- GitHub reports `mergeable=true` for the PR metadata, but every branch compare is DIVERGED. Mergeable metadata does not mean merge-ready.
+
+### A / B / C disposition
+- **A — Completed:** refreshed live Main SHA, six open PR metadata records, exact-head workflow/job states, formal review inventories, compare-ahead/behind counts, and current Main ruleset. Reviewed code patches for #711 and #766: both alter CI acceptance evidence selection/identity, not documentation-only changes.
+- **B — HOLD:** no low-risk, non-diverged PR is available. #711/#731 have historical exact-head CI success but are 106/101 commits behind Main and alter trusted acceptance logic; require reconciliation and fresh exact-head CI before considering merge. #766/#745/#756 are acceptance/merge-audit trust-boundary changes with exact-head Core CI pending. #706 is a large Factory execution + migration change with Windows Core CI and Local Loop still queued. No safe direct merge in this snapshot.
+- **C — Next:** reconcile/rebase #711 and #731 to current Main and rerun exact-head acceptance; let queued resolver jobs for #766/#745/#756 progress without duplicate reruns, then inspect terminal jobs and independent security review; keep #706 Draft until Windows Core CI and Local Loop reach terminal results and migration/Factory behavior is independently checked.
+- Governance finding: active ruleset exists, but its visible rules do not require status checks or human approvals, and the current user is configured as an always-bypass actor. Direct classic branch-protection read was denied (403); do not claim additional required-check protection is active. Preserve the ruleset; do not weaken gates.
+
+**Round 67 result:** one direct Main operations-handoff documentation delivery. 0 PR merged; 0 Draft released; 6 OPEN PRs remain. Main PR Acceptance Gate / System Health Recovery / Recovery Failure Observer and rust-clippy latest runs SUCCESS; Vercel FAILURE (`build-rate-limit`); #766/#756/#745 CI PENDING, #731/#711 exact-head CI SUCCESS but stale/diverged, #706 Windows CI and Local Loop QUEUED.
