@@ -242,4 +242,7 @@ test("workflow runs must be uniquely associated with the exact PR, base and head
   assert.equal(isExactPullRequestRunAssociation({ pull_requests: [] }, expected), false);
   assert.equal(isExactPullRequestRunAssociation({ pull_requests: [run.pull_requests[0], run.pull_requests[0]] }, expected), false);
   assert.equal(isExactPullRequestRunAssociation({ ...run, pull_requests: undefined }, expected), false);
+  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], base: { ...run.pull_requests[0].base, repo: { full_name: "another-owner/another-repo" } } }] }, expected), false);
+  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], base: { ref: "main", repo: null } }] }, expected), false);
+  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], head: null }] }, expected), false);
 });
