@@ -1373,3 +1373,45 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 已直接解析 Main ref、重新列舉全部 OPEN PR、刷新精確 HEAD/base、exact-head Actions/status、job IDs、changed files、formal reviews 及 review threads；本輪追加此 checkpoint 作為營運交付。
 - 具體阻塞責任：#766/#756 resolver jobs 由 CI workflow owner 排查；#745 需修復/證明兩項 Major acceptance provenance；#706 由 GPT1 完成本機 durable queue/worker/SQLite recovery 與 Windows E2E，再交 GPT3 獨立審查；Main Push/Core CI 需透過可列舉 branch-triggered runs 的介面補足終態證據；Vercel failure 需平台管理者檢查 build-rate-limit。
 - 不將 Vercel FAILURE、PENDING、QUEUED、CANCELLED、404 或 0 PR-triggered workflow runs 誤報為成功或完整 Main CI 終態。
+
+
+
+---
+
+## GPT-6｜第三十五輪自主巡檢與交付（2026-11-30，live exact-ref refresh）
+
+### Main exact ref / CI / governance
+- 直接讀取 `refs/heads/main`：HEAD `521fd3b5addd49d13fe1695c857d28cba13be8fa`（`docs(ops): record thirty-fourth live PR and main audit`）。
+- Main Core CI run `46353817205`：PENDING；目前唯一 job `141633143220`（Resolve exact candidate PR metadata）PENDING。尚未進入 Windows quality/integration jobs，不能宣稱成功或以「0 downstream jobs」推定 CI 完成。
+- Main Clippy `46353817215`：COMPLETED / SUCCESS。Main Debricked `46353817207`：COMPLETED / FAILURE；job `141633136935` 的 `debricked/actions@v4` 步驟失敗，log 顯示 CLI usage/access-token 參數說明，需 repo secret/服務帳戶管理者核查憑證；不關閉掃描、不輸出或替換 token。
+- Main PR Acceptance Gate `46353824147`：workflow_run SUCCESS，但 log 明確表示「No unique open main-target PR is associated ... no PR was changed」；此 SUCCESS 不是任一 PR 的 acceptance。
+- Main System Health Recovery `46353823332`：resolver SUCCESS；兩個實際 recovery jobs 均 SKIPPED，故不宣稱 breaker 已 reset 或 recovery 完成。
+- Main CodeQL Push on main `46353816578`：IN_PROGRESS；兩個分析 jobs 已 SUCCESS。Main combined status 回傳 Vercel FAILURE（build-rate-limit URL）。
+- Main branch API：protected=true，但 protection.enforcement_level=off、required contexts/checks 為空；目前未見伺服器端 required-check 強制放行。此為治理缺口，不能用 advisory gate 或 merge-hold label 代替。
+- `docs/AGENT_HANDOFF.md` 寫入前 blob SHA：`357870eeaf3ac1361ec34be5a8e74366e37e4525`。
+
+### 全部 OPEN PR — metadata、exact HEAD、base divergence、CI 與 formal reviews
+六筆 OPEN PR 全部未合併、GitHub mergeable metadata=true；但每筆 branch compare main 均為 diverged，且各自落後目前 main 21–66 commits。所有 formal review 都只有 COMMENTED，APPROVED 一律為 0；COMMENTED 不算放行。
+
+| PR | Exact HEAD | Ahead / Behind main | Draft | Exact-head Core CI / Factory | Clippy | Formal review |
+|---|---|---:|---|---|---|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | +256 / -63 | YES | CI `46347029877` QUEUED；resolver `141611619988` SUCCESS；Windows quality gates `141611712181` QUEUED。Factory Local Loop `46347029944` QUEUED；Windows queue/worker/SQLite job QUEUED | `46347029850` SUCCESS；Preflight `46347029820` SUCCESS | 256 COMMENTED / 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | +11 / -21 | NO | CI `46346778008` PENDING；resolver `141610793466` PENDING；前次 run `46346396328` CANCELLED | `46346396359` SUCCESS | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | +47 / -54 | NO | CI `46317202059` PENDING；resolver `141516719402` PENDING；前次 run `46316565968` CANCELLED | `46316565976` SUCCESS | 11 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | +10 / -61 | NO | CI `46289485129` COMPLETED / SUCCESS；Windows quality, Supabase/PostgreSQL/RLS integration、Ollama/local execution jobs均 COMPLETED / SUCCESS | `46289098314` SUCCESS | 4 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | +31 / -66 | NO | CI `46240216570` COMPLETED / SUCCESS；exact-head run jobs的 quality / Supabase / Ollama integrations SUCCESS | `46240216530` SUCCESS | 8 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | +4 / -50 | NO | CI `46314031767` PENDING；resolver `141506675321` PENDING；舊 attempts CANCELLED | `46313585343` SUCCESS | 4 COMMENTED / 0 APPROVED |
+
+- 所有上述 PR HEAD 的 Vercel combined status 均 FAILURE，原因連結指向 Vercel `build-rate-limit`；此屬外部部署服務阻塞，不等同 GitHub source CI 結論。
+- #706 是 Factory P0 核心範圍且仍 Draft；exact-head CI 與 Windows Local Loop 都未終態。維持 HOLD，不解除 Draft、不合併。
+- #766/#745/#756 resolver 尚未完成；不反覆 rerun 增加 self-hosted Windows resolver queue 壓力。
+- #731/#711 的舊 exact-head CI 雖成功，但 base 分別落後 61/66 commits，且 formal APPROVED=0；必須先整合最新 main、對新 HEAD 重跑並取得獨立審查，不能直接合併。
+- 所有 PR branch 與 main compare 均為 diverged；不可只憑 GitHub mergeable=true 當作整合測試或無衝突保證。
+
+### 本輪完成事項與處置
+- 完成最新 main ref 解析、Main Actions/CI run + jobs/logs、branch protection、六筆 OPEN PR metadata/exact HEAD、commit compare、精確 workflow jobs、formal review inventory 的 live 讀取。
+- 已查明 Main Acceptance Gate SUCCESS 是「沒有唯一關聯 PR、未修改任何 PR」；Main System Health Recovery 只完成 resolver，兩個 recovery job SKIPPED；沒有將 observer/gate 的成功誤報為 Factory recovery 或 PR acceptance。
+- 沒有可安全直接合併或解除 Draft 的 PR：#706 是核心 Factory 大型改動且 CI/E2E 排隊；其他五筆是 acceptance/merge-audit/CI trust-boundary 改動，全部缺獨立 APPROVED 且 base stale。未自我批准、未放寬 guard、未修改 secrets/permissions/branch protection/RLS。
+- 外部管理缺口：Debricked token 需 repo administrator 核查；Vercel build-rate-limit 需 Vercel 專案/方案管理者處理；main branch protection enforcement 需 repository administrator 明確設定 required checks/review rules；GPT3 獨立正式 review 仍缺。
+- 本輪將此 live audit checkpoint 寫入 main 的 `docs/AGENT_HANDOFF.md`；這是營運交付，不代表本輪程式碼測試、Factory E2E、PR acceptance 或合併完成。
+- 絕不將 PENDING、QUEUED、CANCELLED、SKIPPED、0 downstream jobs、COMMENTED review 或 advisory workflow SUCCESS 報成 PASS。
