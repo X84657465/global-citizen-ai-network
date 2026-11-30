@@ -2899,3 +2899,47 @@ All six remain OPEN, non-Draft, unmerged, and have zero formal APPROVED reviews 
 - **Next bounded work:** keep the exact-head Windows queue and gate evidence under observation; inspect Factory workflow's eligibility/recovery conditions on trusted Main to identify a safe, testable path that does not weaken exact-head proof or run PR-controlled code with privileged permissions.
 
 **Round 74 result:** PR #784's HEAD rollover and precise Gate failure causes are documented; all open PRs remain unapproved and not merge-ready.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 75 (2026-11-30, queue dependencies and external quota evidence)
+
+### Latest Main and workflow state at inspection
+- Main HEAD before this round's documentation update: `3e21dcef25457fde0a6d15d6a9371a5f3cda94cf`.
+- Main Core CI run `46371666743`: resolver `141689681273` SUCCESS; Windows quality gates `141689838946` QUEUED. The connector could not retrieve logs for this queued job (404/BlobNotFound); this is not a job failure.
+- Main Clippy `46371666801`: SUCCESS.
+- Main Debricked run `46371666813`, job `141689676378`: FAILURE. Log confirms CLI invocation prints access-token usage and fails; prior exact run log established empty `DEBRICKED_TOKEN` / Unauthorized. No secret value exposed or changed.
+- Main Push orchestrator `46371666954`: IN_PROGRESS at snapshot.
+- Main Acceptance Gate `46371678018`: SUCCESS for the Main push event only; it is not evidence that any PR was accepted.
+- Main Factory System Health Recovery `46371678204`: resolver SUCCESS, both verification and Windows recovery jobs SKIPPED. Safe no-op, not a recovery.
+- Recovery Failure Observer `46371722468`: SUCCESS.
+
+### CI dependency diagnosis (important)
+- Inspected trusted Main `.github/workflows/ci.yml` and `scripts/pr-acceptance-policy.cjs`.
+- The required Windows Ollama/local integration and Windows Supabase/PostgreSQL/RLS jobs explicitly depend on `quality` succeeding (`needs: [resolve-candidate, quality]`). They are only instantiated after the Windows quality job completes successfully and the candidate remains current.
+- Thus for Main and PR #784, while the self-hosted Windows quality job is QUEUED, the two downstream jobs are not yet created. The Acceptance Gate correctly remains HOLD; its current `REQUIRED_JOB_MISSING` findings are a snapshot of not-yet-instantiated dependent jobs, not proof that their workflow definitions are absent. Do not alter fail-closed acceptance policy to accept missing jobs.
+- Factory Local Loop Windows workflow intentionally runs on its own workflow path for PRs #706/#710 (plus push/dispatch); PR #784 is not a Factory code PR and its Factory E2E NOT_APPLICABLE/SKIPPED state must not be misreported as a failed Factory validation for #784.
+
+### Exact PR status snapshot
+- #784 HEAD `f9237197fe722d991e00d1dab16d8866caf9f319`, base `1cac00b8e8baf797d9ee84acea0c57590f3cac9f`, OPEN, non-Draft, mergeable=true; exact-head CI `46371467107` QUEUED, Clippy `46371467148` SUCCESS, Factory validation `46371467154` SKIPPED, formal APPROVED=0.
+- #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, base `6c295147262e7d20ce5a467671d6f5c8556dd7af`, mergeable=false; CI `46346778008` PENDING, Clippy SUCCESS, formal APPROVED=0.
+- #756 HEAD `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`, base `bea49d776c7d1c8861e881d3cae2342275387021`, mergeable=false; CI `46314031767` PENDING, Clippy SUCCESS, formal APPROVED=0.
+- #745 HEAD `3e994b7873a753af5ec237308e04e02a67fb54be`, base `e64cd4114906b292e623f9abd6b01292061de695`, mergeable=false; CI `46317202059` PENDING, Clippy SUCCESS, formal APPROVED=0.
+- #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`, base `d31678b7fda978e29dd455bc4b73891d46e5a1e4`, mergeable=false; CI and Clippy SUCCESS, formal APPROVED=0.
+- #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1`, base `ea777132f503d0e25bdfbe5879a41600406ab578`, mergeable=false; CI and Clippy SUCCESS, formal APPROVED=0.
+- All six remain OPEN, non-Draft, unmerged, with zero formal approvals. No merge action is safe.
+
+### External quota signals found in #784 comments
+- Vercel deployment bot reports `api-deployments-free-per-day`: resource limit exceeded, retry after 1 day. This is an external deployment quota, not a CI code failure.
+- Codex review bot reports code review could not complete and explicitly says the Codex usage limit has been reached. It is not an independent review or approval. Do not repeatedly trigger reviews until quota recovers.
+- AI Agent Task Preflight run `46371113187` remains PENDING: read-only plan job `141687898476` PENDING; Linux offline fixture `141687900075` SKIPPED; Windows project validation `141687900324` SKIPPED. This is not a completed task execution or valid preflight pass.
+
+### Round 75 completed work and disposition
+- **Completed:** diagnosed the apparent missing CI jobs as downstream dependencies waiting on the queued Windows quality job; confirmed exact current HEADs and review counts for all six PRs; read the latest Debricked failure log; identified Vercel and Codex quota limits from PR #784 bot comments; confirmed Factory recovery jobs remain safe no-op skips.
+- No workflow rerun, secret mutation, review-trigger spam, branch rewrite, Draft toggle, or merge was performed.
+- **External owner actions:** restore the repository's Debricked Actions secret; allow Vercel daily deployment quota to reset or change plan; wait for Codex review quota to recover or obtain a human independent reviewer.
+- **Factory priority:** once the current read-only Preflight plan resolves, validate the entire task execution path; ensure a real task proceeds through trusted validation and evidence persistence. Do not mark it complete while fixture/Windows validation is skipped.
+- **Automation:** daily inspection automation creation was attempted again and failed with `too_many_active_automations` (current count 3, plan limit 3). No daily schedule exists. A slot must be freed by the user before creation can succeed.
+
+**Round 75 result:** workflow dependency root cause and three external quota/configuration blockers documented; acceptance remains fail-closed.
