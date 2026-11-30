@@ -2005,3 +2005,50 @@ GitHub metadata now reports mergeable=true for all six PRs, but all six are stil
 3. Deployment administrator: resolve Main Vercel `build-rate-limit` FAILURE without bypassing deployment checks.
 4. Repository administrator: restore branch protection required-check enforcement; current API says enforcement OFF and no required contexts.
 5. GPT1 Factory DRI: once runner capacity is restored, deliver actual Windows queue/worker/SQLite reopen and Ollama/Trusted Oracle/Draft publication evidence. GPT3 remains the independent formal reviewer.
+
+
+
+---
+
+## GPT-6｜第四十四輪自主巡檢與交付（2026-11-30；Main 3d344e05）
+
+### Main 最新狀態
+- 本輪讀取 Main exact SHA：`3d344e05976d18fb9e1775b7a939943cdc1abd6d`，commit message：`docs(ops): record forty-second factory runner and recovery audit`。相較上一輪已記錄的 `c1d05859853709579f38bf4f3a6c6fc99aaec612`，Main 有新提交進入。
+- Combined status 僅回傳 Vercel **FAILURE**，target `build-rate-limit`。
+- 以本輪 Main SHA 查 workflow runs 回傳 0 筆；Main Actions 狀態 **UNVERIFIED**，不可把 0 runs 解讀成成功或無 workflow。
+
+### OPEN PR 精確 HEAD / Main compare
+六筆 OPEN PR 均未合併，HEAD 未變；GitHub mergeability metadata 本輪全部為 `false`。
+| PR | Exact HEAD | Draft | Mergeable | 相對 Main |
+|---|---|---:|---:|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | YES | false | diverged +256 / -79 |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | false | diverged +11 / -37 |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | NO | false | compare API 404 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | false | diverged +10 / -77 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | false | diverged +31 / -82 |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | false | diverged +4 / -66 |
+
+### Exact-head workflow snapshot
+- #706: Core CI `46347029877` QUEUED；Factory Local Loop `46347029944` QUEUED；Windows quality job `141611712181` QUEUED；local queue/worker/SQLite read-back job `141611621309` QUEUED；resolver `141611619988` SUCCESS；Clippy/Preflight SUCCESS。尚無 Windows E2E 完成證據。
+- #766: Core CI `46346778008` PENDING；resolver `141610793466` PENDING；前一輪 `46346396328` CANCELLED；Clippy SUCCESS。
+- #756: Core CI `46314031767` PENDING；resolver `141506675321` PENDING；先前兩次 CI CANCELLED；Clippy SUCCESS。
+- #745: exact-head workflow lookup 0 runs，compare API 404；UNVERIFIED。
+- #731: Core CI `46289485129` SUCCESS、Clippy `46289098314` SUCCESS，但已落後 Main 77 commits，非目前整合驗收。
+- #711: Core CI `46240216570` SUCCESS、Clippy `46240216530` SUCCESS，但已落後 Main 82 commits，非目前整合驗收。
+
+### Review / 變更風險
+- Review API：#706 256 COMMENTED、#766 4、#745 11、#731 4、#711 8、#756 4；全部 **0 APPROVED**。
+- #706 變更 69 檔，涵蓋 Factory worker/queue/spool、SQLite、GitHub API、Supabase authorization/RLS、migrations、CI/E2E、測試；屬高風險 Factory 核心工作。
+- #766/#745/#731/#711/#756 涉及 PR acceptance、main merge audit、exact-head evidence policy 與測試；屬 trust-boundary / CI acceptance 改動，不可當一般低風險文件或測試修繕。
+- 六筆 PR 均 compare diverged（#745 compare 404），且 mergeable=false；無可直接解除 Draft 或合併的低風險候選。
+
+### A / B / C 交接
+- **A — 本輪完成：** 即時巡檢六筆 PR 與 Main；本輪沒有 PR 合併或新程式驗收。完成本 handoff 更新作為可追溯運維交付。
+- **B — 真正 HOLD：**
+  - #706：GPT1 Factory DRI + Windows runner owner，等待 queued Windows quality/E2E jobs 執行；GPT3 獨立審查。
+  - #766/#756：CI workflow/runner owner 排除 resolver PENDING；Acceptance maintainer/GPT3 審查信任邊界改動。
+  - #745：PR/CI owner 修復 compare 404 與 exact-head run visibility。
+  - #731/#711：各 PR owner 同步最新 Main，重跑 exact-head CI/Acceptance，取得獨立 review。
+  - Main Vercel：部署管理員處理 build-rate-limit；CI 管理員查 Main branch workflow 可見性。
+- **C — 下一輪可直接推進：** 保留 #706 現有 queued jobs、不重複觸發；診斷 #766/#756 resolver queue；修復 #745 compare/run visibility；同步 #731/#711；路由 acceptance policy PR 至 GPT3 審查。
+- 本輪沒有解除 Draft、合併、自我 APPROVE、變更 secrets/permissions/branch protection/RLS/production data，亦沒有放寬 fail-closed gate。PENDING、QUEUED、CANCELLED、0 runs、404、COMMENTED 均不是 PASS。
