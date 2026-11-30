@@ -2424,3 +2424,8 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 - No secrets, permissions, branch protection, Runner settings, RLS, production data, or fail-closed acceptance rules were changed. PENDING / QUEUED / CANCELLED / SKIPPED / COMMENTED are not PASS or APPROVED.
 
 **Round 58 result:** operational handoff committed; 0 PR merged; 0 Draft released; 6 high-risk/stale/CI-blocked PRs remain OPEN. Main latest observed commit Vercel status is SUCCESS; exact-SHA Core CI is UNVERIFIED; prior Main Core CI was CANCELLED and prior Debricked scan FAILED.
+
+
+### Round 58 post-commit status correction
+- After the Round 58 handoff commit `ccdb0330638c5e2b7cfd5514a83f49e877ce899f` was written, its own combined status was re-read and returned Vercel **FAILURE** with target `build-rate-limit`. This is the newest observed Main commit status and supersedes the preceding note that SHA `1012fd1...` had Vercel SUCCESS. The SUCCESS on `1012fd1...` is historical and must not be carried forward to `ccdb033...`.
+- Round 58 handoff commit was verified readable from the default branch. No exact-SHA Core CI run was established for `ccdb033...`; Core CI remains UNVERIFIED. Do not report this docs commit as fully green.
