@@ -2943,3 +2943,36 @@ All six remain OPEN, non-Draft, unmerged, and have zero formal APPROVED reviews 
 - **Automation:** daily inspection automation creation was attempted again and failed with `too_many_active_automations` (current count 3, plan limit 3). No daily schedule exists. A slot must be freed by the user before creation can succeed.
 
 **Round 75 result:** workflow dependency root cause and three external quota/configuration blockers documented; acceptance remains fail-closed.
+
+
+---
+
+## GPT-2 autonomous inspection — Round 79 (2026-11-30, current-head refresh and duplicate cleanup)
+
+### Verified repository snapshot
+- Latest commit search result / current observed Main: `4d2378f232fe7b4e167913dedede95c2fed57fdc` (`docs(ops): diagnose queued CI dependencies and round 75 blockers`).
+- Main combined status: Vercel **FAILURE**, target `build-rate-limit`. This is an external deployment quota signal, not a compiler result.
+- Main push CI terminal state is **NOT VERIFIED** by the available commit-workflow lookup; that lookup returns PR-triggered runs only. Do not infer Main CI PASS from an empty result.
+
+### Live PR inventory — exact current HEADs and latest workflow runs
+| PR | Exact HEAD | Latest Core CI | Clippy | Other latest run evidence | GitHub mergeable |
+|---|---|---|---|---|---|
+| #786 | `fad7729adc69554864b38e3de68249de6138a953` | #46374002051 QUEUED; resolver SUCCESS, Windows quality job QUEUED | #46374001991 SUCCESS | Acceptance Gate #46374244451 FAILURE/HOLD; Debricked #46373997395 FAILURE; Factory Local Loop #46374001909 SKIPPED; metadata-only #46374243911 SKIPPED | true |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | #46346778008 PENDING; prior attempt #46346396328 CANCELLED | #46346396359 SUCCESS | no newer terminal Core CI evidence | false |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | #46314031767 PENDING; earlier attempts CANCELLED | #46313585343 SUCCESS | no newer terminal Core CI evidence | false |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | #46317202059 PENDING; prior attempt #46316565968 CANCELLED | #46316565976 SUCCESS | prior handoff records two live Major findings; no fresh evidence here that they are resolved | false |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 COMPLETED / SUCCESS | #46289098314 SUCCESS | historical exact-head success only; base is stale | false |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 COMPLETED / SUCCESS | #46240216530 SUCCESS | historical exact-head success only; base is stale | false |
+
+### Gate / external blocker details
+- #786 Acceptance Gate run #46374244451 evaluated exact HEAD `fad7729...` and returned HOLD: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING`, and `APPROVAL_MISSING`. Windows quality job is still queued; dependent Windows Ollama/local and Supabase/RLS jobs have not materialized yet. Do not weaken the fail-closed gate.
+- #786 Debricked job #141697148640 log explicitly shows `DEBRICKED_TOKEN:` empty and `Unauthorized. Specify access token.` This is a credential/configuration blocker, not a vulnerability result. Repository administrator must restore the Actions secret; no token was exposed or changed.
+- Vercel comment reports `api-deployments-free-per-day` quota exhaustion. Codex review comment reports usage limit reached; neither is code review approval.
+- #786 has two COMMENTED formal reviews and no APPROVED review. Do not self-approve.
+
+### Completed work and disposition
+- Closed duplicate PR #784 after confirming it overlaps #786 across exactly three files: `.github/workflows/main-merge-audit.yml`, `scripts/pr-acceptance-policy.cjs`, and `tests/pr-acceptance-run-association.test.mjs`. #786 is the current-main port with additional safe handling for failed candidate-PR lookup. A closing comment records the reason. #784 is no longer open.
+- Refreshed the remaining six open PRs by exact HEAD and latest workflow run. #766/#756/#745 remain pending and non-mergeable; #731/#711 have historical green CI but stale bases and are non-mergeable. All remaining PRs modify acceptance/CI trust-boundary behavior; none is a docs-only or clearly low-risk merge candidate.
+- No merge, force push, branch protection bypass, token mutation, or queued-job rerun was performed. No successful Main push CI is claimed.
+
+**Round 79 result:** one duplicate PR closed; current exact-head blockers and Debricked credential root cause recorded. Acceptance remains fail-closed.
