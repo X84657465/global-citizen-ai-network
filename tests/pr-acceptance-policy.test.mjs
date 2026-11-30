@@ -33,7 +33,7 @@ function validFactory(overrides = {}) {
   return {
     applicable: true, workflowId: 765,
     workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
-    event: "pull_request", runId, runAttempt, headSha: sha,
+    event: "pull_request_target", runId, runAttempt, headSha: sha,
     status: "completed", conclusion: "success",
     jobs: [{ name: "Windows local queue, worker and SQLite read-back",
       runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
@@ -100,6 +100,9 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /Factory Local Loop Windows Validation/);
   assert.match(source, /factory-local-loop-windows-validation\.yml/);
+  assert.ok(source.includes("const factoryApplicable = [789].includes(prNumber);"));
+  assert.ok(source.includes("event: 'pull_request_target', per_page: 100"));
+  assert.ok(source.includes("matchesPullRequestRun(run, pr, 'pull_request_target')"));
   assert.match(source, /factory\.jobs = factoryJobsResponse\.data\.jobs\.map/);
   assert.match(source, /headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,\s*steps: Array\.isArray\(job\.steps\)/);
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
@@ -352,6 +355,9 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     }],
   };
   assert.equal(matchesPullRequestRun(run, pull), true);
+  const trustedTargetRun = { ...run, event: "pull_request_target" };
+  assert.equal(matchesPullRequestRun(trustedTargetRun, pull, "pull_request_target"), true);
+  assert.equal(matchesPullRequestRun(trustedTargetRun, pull), false);
   assert.equal(matchesPullRequestRun({ ...run, head_sha: staleNestedSha }, pull), false);
   assert.equal(matchesPullRequestRun({
     ...run,
