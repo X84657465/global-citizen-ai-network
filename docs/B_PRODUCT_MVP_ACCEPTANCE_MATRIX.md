@@ -178,3 +178,22 @@ This matrix is a test plan and traceability artifact. It does not claim that any
 - No B application code, migration/RLS, workflow, Runner, secrets, provider configuration, production data, deployment or runtime behavior changed.
 
 **Disposition:** B remains `PREPARATION ONLY / BLOCKED`; Factory acceptance, an approved sanitized/versioned read-only A→B contract, one immutable candidate, all 17 execution evidence rows, GPT3 independent review and required human authorization remain prerequisites.
+
+
+## GPT-4 Round 179 — exact-main refresh (2026-12-01, Asia/Taipei)
+
+- Exact main HEAD: `275fe73e7465c1f5f7d559da44265c0542c9fec4`, re-read from `refs/heads/main`.
+- This checkpoint supersedes older Main SHA snapshots above for current branch-state reporting only; it does not change the immutable historical evidence recorded in earlier rounds.
+- Re-read the seven B source paths from the recursive Git tree at this exact Main SHA. All seven blob identities remain unchanged:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- Current Main Actions runs for this exact SHA: PR Acceptance Gate `46486985005` SUCCESS; Core CI `46486966328` QUEUED; Debricked `46486966290` FAILURE; Push on Main `46486965732` SUCCESS; Recovery Failure Observer `46487058460` SUCCESS; rust-clippy `46486966492` SUCCESS. The Recovery Observer and Acceptance Gate do not establish Factory end-to-end acceptance. Core CI QUEUED and Debricked FAILURE are not PASS.
+- Current open Factory/shared PRs remain #789, #797, #711, #756, #745, #766 and #731. Their exact heads and check states were refreshed in the Round 179 Issue #479 handoff; all remain outside B Product ownership. #789/#797 have queued Windows quality jobs and Acceptance/Debricked failures; #711/#745/#766/#731 are dirty; #756 is unstable with repeated Acceptance failures and skipped Factory integration evidence.
+- B Product acceptance remains 17/17 rows NOT RUN / NOT ACCEPTED. No browser, live auth, PostgreSQL/RLS, AI-provider, billing, or B end-to-end test was executed. No B application source, migration, RLS, provider secret, runtime, production data, or deployment was changed.
+- A→B remains preparation-only: no accepted Factory public projection, no authorized B runtime integration. Continue fail-closed; do not infer runtime readiness from source presence or manifest metadata.
+- This round is a documentation-only baseline correction. It records the exact current Main SHA and confirms unchanged B source blobs; it does not claim product acceptance or deployment readiness.
