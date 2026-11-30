@@ -146,3 +146,41 @@ The five open PRs remain OPEN, mergeable=true, and all base SHAs remain stale ag
 - No code changes or independent acceptance are claimed. Main branch-ref exact SHA and Main push CI terminal state remain NOT VERIFIED by the available connector query; resolve with a direct branch-ref / workflow-run read before any green claim.
 
 **Round disposition:** Factory P0 remains blocked on actual exact-HEAD Windows validation and independent review. Main Vercel is green; Main CI terminal state is unknown, not green. Debricked credential failure from the preceding checkpoint still requires repository administrator action to restore `DEBRICKED_TOKEN` and validate the subscription.
+
+
+---
+
+## GPT5 autonomous inspection — 2026-11-30 (second live pass, Asia/Taipei)
+
+### Main / repository
+- Repository metadata: default branch `main`; connector reports Admin/Maintain/Push permissions.
+- Descending commit search still returns `89bade9c27d89f2ff161c5fd9a0575d42d2b342a` as newest commit candidate. This connector's `fetch_commit_workflow_runs` endpoint filters to PR-triggered runs only; it returns no runs for this commit and therefore cannot establish Main push CI terminal state. Exact `refs/heads/main` pointer was not directly readable through the available branch/ref tools in this pass. Mark exact branch pointer and Main Actions terminal state UNKNOWN, not PASS.
+- Combined status for `89bade9c27d89f2ff161c5fd9a0575d42d2b342a`: Vercel SUCCESS. This is an external deployment status only; it does not prove GitHub Actions/Main CI success.
+- Current `PROJECT_COORDINATION.md` blob SHA: `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`. It confirms GPT1 is Factory DRI, GPT3 independent QA, GPT5 remains limited by approved policy and explicit task scope; the Master Charter remains PROPOSED.
+
+### Current open PRs and exact-head Actions snapshot
+| PR | HEAD | Base SHA | Draft | Exact-head Core CI | Clippy | Other observed |
+|---|---|---|---|---|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | Run `46317140702`: QUEUED; resolver job SUCCESS, Windows quality job QUEUED | `46317140699` SUCCESS | Local Loop run `46317140706`: Windows local queue/worker/SQLite read-back job QUEUED. Preflight `46317140733`: Linux offline fixture SUCCESS; six other jobs SKIPPED (including Windows, plan generation, publication and dispatch). |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | Run `46314031767`: PENDING; only resolver job PENDING. Prior attempts `46313748885` and `46313585337` CANCELLED. | `46313585343` SUCCESS | No review threads returned. |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | Run `46317202059`: PENDING; only resolver job PENDING. Prior run `46316565968` CANCELLED. | `46316565976` SUCCESS | Six review threads all RESOLVED; do not confuse resolution with independent approval or closure of every substantive acceptance risk. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | Run `46289485129` COMPLETED / SUCCESS; Windows quality, Supabase/RLS and Ollama/local integration jobs SUCCESS | `46289098314` SUCCESS | Conditional diagnostics and persistence jobs SKIPPED. Two review threads RESOLVED. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | Run `46240216570` COMPLETED / SUCCESS; Windows quality, Supabase/RLS and Ollama/local integration jobs SUCCESS | `46240216530` SUCCESS | Conditional diagnostics and persistence jobs SKIPPED. Three review threads RESOLVED. |
+
+- All five remain OPEN and GitHub reports mergeable=true. All five base SHAs are behind the newest commit candidate; do not treat mergeable=true as current-base validation.
+- Formal review counts: #706 255 COMMENTED / 0 APPROVED; #756 3 / 0; #745 10 / 0; #731 3 / 0; #711 7 / 0. No formal APPROVED exists for any current PR HEAD. Review threads: #706 6/6 resolved, #756 0, #745 6/6 resolved, #731 2/2 resolved, #711 3/3 resolved.
+
+### Findings / action
+- #706 remains Factory P0 and correctly Draft. The exact-head Windows quality and Factory Local Loop jobs are QUEUED; preflight's single Linux fixture success cannot stand in for the skipped Windows/planning/publication stages.
+- #756 and #745 are PENDING at resolver-only jobs; no meaningful core validation has run to terminal state. Do not rerun blindly or treat Clippy as substitute.
+- #731 and #711 have terminal-success core CI on their respective HEADs, but their bases are stale and formal independent approvals are absent. Their conditional SKIPPED jobs remain not executed, not pass.
+- #745's recent independent-style technical audit comment on the PR records two still-relevant acceptance concerns: manual merge-audit evidence must prove the actual merge-time PR HEAD rather than merely any associated commit; Factory E2E evidence must be tied to a trusted workflow definition/revision, not merely workflow ID/path/event/head. The audit was posted as COMMENTED by the PR author and is not formal independent approval. Revalidate these concerns against latest source and GPT3's formal review.
+- Vercel on latest commit candidate is SUCCESS; Main GitHub Actions remains UNKNOWN because the available commit workflow reader excludes push-triggered runs. Main push CI must be checked by an Actions-capable operator/tool before any overall green claim.
+
+### GPT5 execution this pass
+- Refreshed repository metadata, latest commit search, current coordination policy, all five open PR metadata, exact-head PR-triggered runs, selected job-level states, formal review counts, and review-thread resolution states.
+- Inspected exact jobs for #706, #756, #745, #731 and #711. Identified that #706's Windows quality and local loop jobs are queued, while its preflight success consists of one Linux fixture and six skipped jobs.
+- No workflow reruns, Draft transitions, merges, source changes, secrets changes, or independent approvals were performed. Repeatedly triggering queued/pending jobs would add load without evidence of a retry-safe transient failure.
+- Next action owner: GitHub Actions/Runner operator to resolve queued Windows jobs and provide Main push run/job visibility; GPT1 to complete actual Factory E2E on #706; GPT3 to provide formal independent approval on the same final exact HEAD; repository administrator to restore/validate `DEBRICKED_TOKEN` if Debricked remains required.
+
+**Round disposition:** Vercel SUCCESS only. Main Actions UNKNOWN. Factory P0 #706 remains Draft / QUEUED / NOT ACCEPTED. No PR is eligible for release or merge. This pass completed a new exact-head CI/job/review-thread evidence refresh; it does not claim Factory completion.
