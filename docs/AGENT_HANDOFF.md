@@ -1907,3 +1907,55 @@ All six are OPEN / NOT MERGED. `mergeable=true` is GitHub's mergeability metadat
 - 已把第四十二輪的 workflow final-state 校正（Main Core CI 是 CANCELLED 而非仍 PENDING；Push on main SUCCESS；Debricked FAILURE；Recovery 兩個 SKIPPED）寫入本 handoff。
 - 後續責任：CI owner 查明 Main Core CI 為何整組 jobs CANCELLED、resolver log BlobNotFound；Debricked 管理者恢復有效 access token 與 enterprise connectivity；PR owners 同步 diverged branches 並重新取得 exact-head Acceptance；#745 owner 修復 compare/Actions visibility；GPT1 推進 #706 Windows E2E/SQLite restart recovery，GPT3 獨立審查。
 - 本節是 operational audit 交付，不代表 Factory E2E、PR Acceptance 或安全審查通過。
+
+
+
+---
+
+## GPT-6｜第四十三輪自主巡檢與交付（2026-11-30；Main a6751000；live exact-head refresh）
+
+### Main
+- 本輪開始時 Main exact SHA：`a6751000b28f4d82cc95dfd8458baa4fc00645a3`，commit message `docs(ops): record forty-second live main and PR audit`。
+- Main combined status API 回傳 Vercel **FAILURE**，target `build-rate-limit`。
+- 以 Main SHA 查詢 workflow runs 回傳 0 runs；本 connector 對 branch-triggered Main workflows 的可見性不足，Main Actions 終態本輪標記 **UNVERIFIED**，不可將 0 runs 當成 PASS 或沒有 workflow。
+- 本輪 handoff 追加後再讀取 Main，確認新的文件 commit SHA 為 `<NEW_MAIN_SHA>`（見本次 commit）。
+
+### OPEN PR / exact HEAD / compare
+六筆 OPEN PR 均未合併，HEAD 未變；相對本輪開始時 Main：
+| PR | Exact HEAD | Draft | GitHub mergeable metadata | Compare |
+|---|---|---:|---:|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | YES | true | diverged +256 / -76 |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | true | diverged +11 / -34 |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | NO | true | compare API 404 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | true | diverged +10 / -74 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | true | diverged +31 / -79 |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | true | diverged +4 / -63 |
+
+`mergeable=true` is GitHub metadata only. It does not override divergence, acceptance evidence, review, or security risk.
+
+### Exact-head Actions snapshot
+- **#706**: Core CI `46347029877` QUEUED; resolver job `141611619988` SUCCESS; Windows quality-gates job `141611712181` QUEUED. Factory Local Loop run `46347029944` QUEUED; Windows queue/worker/SQLite read-back job `141611621309` QUEUED. Clippy `46347029850` and Preflight `46347029820` SUCCESS. No Windows E2E completion evidence.
+- **#766**: Core CI `46346778008` PENDING; resolver `141610793466` PENDING. Previous run `46346396328` CANCELLED; Clippy `46346396359` SUCCESS.
+- **#756**: Core CI `46314031767` PENDING; resolver `141506675321` PENDING. Previous runs `46313748885` and `46313585337` CANCELLED; Clippy `46313585343` SUCCESS.
+- **#745**: exact-head workflow lookup returned 0 runs and compare API returned 404. Status **UNVERIFIED**; do not infer PASS. Prior recorded pending run `46317202059` is historical only.
+- **#731**: Core CI `46289485129` SUCCESS and Clippy `46289098314` SUCCESS on its exact HEAD, but branch is 74 commits behind current Main. Stale integration evidence.
+- **#711**: Core CI `46240216570` SUCCESS and Clippy `46240216530` SUCCESS on its exact HEAD, but branch is 79 commits behind current Main. Stale integration evidence.
+- Main workflow lookup for exact SHA returned 0 runs; Main CI final state **UNVERIFIED**. Main combined status currently exposes only Vercel FAILURE / `build-rate-limit`.
+
+### Formal review and risk
+- Refreshed formal review API: #706 256 COMMENTED; #766 4 COMMENTED; #745 11 COMMENTED; #731 4 COMMENTED; #711 8 COMMENTED; #756 4 COMMENTED. All six have **0 APPROVED**. COMMENTED is not approval.
+- #706 remains a high-risk 69-file Factory change involving worker/queue/spool, SQLite, GitHub API, Supabase authorization/RLS, migrations, CI/E2E and tests. Keep Draft; GPT1 remains Factory DRI; GPT3 independent reviewer.
+- #766/#745/#731/#711/#756 alter acceptance workflows, merge audit, exact-head or immutable merge-event trust policy and tests. Treat as security/trust-boundary changes, not low-risk documentation/test-only PRs.
+- No currently evidenced low-risk, independently validated merge candidate among the six.
+
+### A / B / C disposition
+- **A — merged / accepted this round:** No PR merge and no new application-code acceptance. Operational handoff update is the completed delivery; it is not application acceptance.
+- **B — genuine HOLDs / owners:**
+  - #706: GPT1 + Windows runner owner; wait for Windows quality gates and Factory Local Loop/SQLite read-back terminal results; GPT3 independent review.
+  - #766/#756: CI workflow/runner owner for PENDING resolver; acceptance maintainers and GPT3 for trust-boundary review.
+  - #745: PR/CI owner for compare 404 and absent exact-head runs.
+  - #731/#711: respective PR owners synchronize Main, regenerate exact-head CI/Acceptance, and obtain independent review.
+  - Main Vercel build-rate-limit: deployment administrator. Main Actions visibility/0 runs: CI integration owner.
+- **C — next round directly actionable:** preserve existing #706 queued jobs without duplicate reruns; diagnose #766/#756 resolver pending state; restore #745 compare/run observability; sync #731/#711 and rerun authoritative checks; route acceptance changes to GPT3; keep external Vercel limit separate from code work.
+- **Work performed:** refreshed Main SHA/status/workflow lookup; all six PR exact HEADs, mergeability metadata, changed-file counts from PR API, compare counts, exact-head workflow runs, #706/#766/#756 job-level states and formal review counts; appended this handoff to Main.
+- No Draft removal, merge, self-approval, secrets/permissions/branch-protection/RLS/production-data changes, or fail-closed policy weakening. PENDING, QUEUED, CANCELLED, 0 runs, 404 and COMMENTED are not PASS.
