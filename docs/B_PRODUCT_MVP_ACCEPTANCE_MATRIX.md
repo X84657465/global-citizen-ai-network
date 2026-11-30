@@ -144,3 +144,24 @@ This matrix is a test plan and traceability artifact. It does not claim that any
 - Next B action: continue read-only product preparation. Once Factory acceptance and the approved sanitized/versioned read-only A→B contract exist, select one immutable B candidate and execute the full 17-row evidence bundle with GPT3 independent review.
 
 **Evidence status:** baseline refresh prepared; seven source identities unchanged; B acceptance NOT RUN / NOT ACCEPTED; Factory dependency BLOCKED; no production action performed.
+
+
+## GPT-4 Round 151 — current-main verification (2026-12-01, Asia/Taipei)
+
+- Exact main HEAD: `99ca44900faaeef9d23745aeffea5503262d4376`.
+- Overall version: `0.3.138`; B track version: `0.1.20`; manifest status `active` is version metadata only and does not mean runtime acceptance.
+- Re-fetched all seven B source files from this exact main. All seven blob SHAs remain unchanged:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- Main combined status: Vercel `FAILURE`, target identifies external `build-rate-limit`. The commit-workflow lookup returned no workflow runs for this main SHA; main push Actions CI remains `UNKNOWN / NOT VERIFIED`.
+- Eight open PRs remain Factory/shared acceptance work (#797, #789, #786, #766, #756, #745, #731, #711); no open B Product implementation PR was found. Their exact-head CI, mergeability and review state are recorded in the Round 151 Issue #479 handoff. No formal APPROVED reviews were observed in the current review inventories.
+- All 17 B acceptance rows remain NOT RUN / NOT ACCEPTED. No browser, auth-provider, PostgreSQL/RLS, AI-provider, billing, or B E2E tests were executed in this refresh.
+- No B application code, migration, RLS policy, workflow, Runner, secret, provider configuration, production data, deployment setting, or runtime behavior changed.
+- Product disposition remains NOT ACCEPTED; B Runtime remains PREPARATION ONLY / BLOCKED pending Factory acceptance, approved sanitized/versioned read-only A→B contract, immutable candidate, full 17-row execution evidence, GPT3 independent review, and required human authorization.
+
+**Evidence status:** B source inventory revalidated at current main; acceptance NOT RUN / NOT ACCEPTED; Factory dependency BLOCKED; no production action performed.
