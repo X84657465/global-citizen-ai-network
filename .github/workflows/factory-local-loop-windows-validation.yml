@@ -122,7 +122,7 @@ jobs:
         run: node scripts/factory-coordinator-smoke-test.mjs
 
   windows-local-loop-validation:
-    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == 'f2521a695f04d9cca0a7c0db319e793801753921') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner))
+    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '40b9f5127e3815396136f1dbfa2d726cb5e03c43') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner))
     name: Windows local queue, worker and SQLite read-back
     runs-on: windows-latest
     permissions:
@@ -265,7 +265,7 @@ jobs:
           Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
 
   linux-ollama-agent-validation:
-    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == 'f2521a695f04d9cca0a7c0db319e793801753921') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner)
+    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '40b9f5127e3815396136f1dbfa2d726cb5e03c43') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner)
     name: Linux Ollama agent and sandbox read-back
     runs-on: ubuntu-latest
     permissions:
