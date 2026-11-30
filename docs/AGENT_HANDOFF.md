@@ -1667,3 +1667,36 @@ All six PRs remain OPEN and unmerged; all six exact heads diverge from current M
 - 本輪沒有安全可直接合併的 PR；沒有解除 Draft、移除 merge-hold、合併或自我 APPROVE。#706 仍由 GPT1 擔任 Factory DRI、GPT3 做獨立安全審查；GPT2 不修改 Factory owner 核心程式。
 - 下一步責任方向：CI owner 排查 Main/#766/#756 resolver PENDING；Debricked 管理者修復有效 access token 與 enterprise connectivity；PR owners 同步 diverged branches 並重新跑 exact-head CI/Acceptance；#745 owner 修復 compare/Actions 可見性；GPT1 讓 #706 Windows E2E 真正執行並完成 SQLite read-back，GPT3 獨立審查。
 - 本節是已完成的 operational audit 交付，不代表 PR acceptance、Factory E2E 或 security review 已通過。
+
+---
+
+## GPT-6｜第四十輪自主巡檢與交付（2026-11-30；live Main branch runs / resolver diagnostics）
+
+### Main exact SHA and branch-scoped Actions
+- Live Main at start of this checkpoint: 2c025037fcd5654217bd8f6b6262e724413d9d67 (docs(ops): record thirty-ninth live main and PR audit). Branch API still reports protected=true while protection.enabled=false and required status checks enforcement=off; no required contexts/checks.
+- Important correction to exact-commit run query coverage: fetch_commit_workflow_runs wrapper returned an empty list for Main, but direct branch-scoped Actions runs query found seven runs attached to exact Main SHA. Empty wrapper result must not be interpreted as absence of workflows.
+- Main Core CI run 46355043629: PENDING; sole resolver job 141637081537 Resolve exact candidate PR metadata: PENDING. Job steps endpoint returned an empty list; job log endpoint returned BlobNotFound/404. Root cause is therefore not observable through this API and remains UNVERIFIED, not a confirmed code failure.
+- Main Debricked run 46355043637: IN_PROGRESS; Vulnerabilities scan job 141637076095 IN_PROGRESS. No scan conclusion yet.
+- Main Push on main run 46355043408: IN_PROGRESS; Analyze (javascript-typescript) job 141637080332 IN_PROGRESS; Analyze (actions) job 141637080655 IN_PROGRESS.
+- Main Clippy run 46355043624: COMPLETED/SUCCESS.
+- Main PR Acceptance Gate 46355052198: COMPLETED/SUCCESS; Agent Factory System Health Recovery 46355052237: COMPLETED/SUCCESS; Recovery Failure Observer 46355082153: COMPLETED/SUCCESS, with job 141637198646 Capture independent Recovery run and step evidence COMPLETED/SUCCESS. These observer/recovery workflow successes do not mean Core CI, Debricked, Push analysis, or Factory Windows E2E has passed.
+- Main combined status context Vercel: FAILURE. This is independent of Actions status and remains a deployment blocker.
+
+### All OPEN PR exact heads / compare / formal reviews / latest exact-head CI
+| PR | Exact HEAD | Draft | Compare vs Main | Reviews | Exact-head relevant runs |
+|---|---|---:|---|---|---|
+| #706 | eb1d1a59c41afec79f2c059d66653981a801a969 | YES | diverged, ahead 256 / behind 70 | 256 COMMENTED, 0 APPROVED | Core CI 46347029877 QUEUED; Factory Local Loop 46347029944 QUEUED; Clippy 46347029850 SUCCESS; Preflight 46347029820 SUCCESS |
+| #766 | 409be9339ec01da85bdf6c6f2ca1cbaa4f8da465 | NO | diverged, ahead 11 / behind 28 | 4 COMMENTED, 0 APPROVED | Core CI 46346778008 PENDING; prior 46346396328 CANCELLED; Clippy 46346396359 SUCCESS |
+| #745 | 3e994b7873a753af5ec23730804e02a67fb54be | NO | diverged, ahead 47 / behind 61 | 11 COMMENTED, 0 APPROVED | Core CI 46317202059 PENDING; prior 46316565968 CANCELLED; Clippy 46316565976 SUCCESS |
+| #731 | f8a9e985b4b57eecea495ed21b31979e51881afd | NO | diverged, ahead 10 / behind 68 | 4 COMMENTED, 0 APPROVED | CI 46289485129 SUCCESS; Clippy 46289098314 SUCCESS (old divergent head) |
+| #711 | 17137923cd59da3a841c259a90bcc811160213a1 | NO | diverged, ahead 31 / behind 73 | 8 COMMENTED, 0 APPROVED | CI 46240216570 SUCCESS; Clippy 46240216530 SUCCESS (old divergent head) |
+| #756 | 1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6 | NO | diverged, ahead 4 / behind 57 | 4 COMMENTED, 0 APPROVED | Core CI 46314031767 PENDING; prior 46313748885 and 46313585337 CANCELLED; Clippy 46313585343 SUCCESS |
+
+All six remain OPEN and unmerged. GitHub metadata currently reports mergeable=true for #706 and mergeable=false for #766/#745/#731/#711/#756; all six compare as diverged. No formal APPROVED reviews exist. The five non-#706 PRs are not automatically mergeable even before CI/review requirements; do not attempt merge.
+
+### Factory priority / decisions / handoff
+- #706 Windows Factory Local Loop run 46347029944 remains QUEUED; job 141611621309 Windows local queue, worker and SQLite read-back remains QUEUED. Core CI 46347029877 remains QUEUED; Windows quality job 141611712181 QUEUED. No actual Windows execution/read-back evidence was produced.
+- Resolver PENDING is broader than PR checks: Main resolver 141637081537, #766 resolver 141610793466, #745 resolver 141516719402, and #756 resolver 141506675321 are all stuck in PENDING. Main resolver has zero visible steps and BlobNotFound logs; CI runner/metadata resolver owner must inspect runner/service/API telemetry outside the unavailable job log.
+- Main branch protection remains unenforced; repository administrator must restore required-check enforcement with correct contexts. Vercel FAILURE goes to deployment administrator. Debricked scan remains IN_PROGRESS in this snapshot; prior checkpoint documented token Unauthorized, so require a fresh terminal result before concluding recovery.
+- No PR was merged; #706 Draft was not removed; no self-approval; no changes to secrets, permissions, branch protection, RLS, production data, Factory core ownership, or fail-closed guards. GPT1 remains Factory DRI, GPT3 independent reviewer, GPT2 support-only.
+- Work product this round: corrected Main CI evidence by using branch-scoped Actions runs instead of relying on a wrapper that filters PR-triggered runs; isolated the Main resolver's PENDING + zero steps + BlobNotFound diagnostic; refreshed all six exact PR comparisons and formal review states. This is an operational progress deliverable, not Factory completion, E2E acceptance, or merge authorization.
