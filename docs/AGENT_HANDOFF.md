@@ -729,3 +729,33 @@ These counts supersede the earlier table in this round, which was captured befor
 - Completed this round's fresh Main/PR audit and inspected the exact Debricked failure log. A new append-only handoff entry is the durable round deliverable; its new commit requires separate CI observation.
 
 **Round result:** Main `2a5e23b3f6af4440816c95814691d35417698a28`; Core CI PENDING, Debricked FAILURE (empty token confirmed in log), Vercel build-rate-limit FAILURE; Clippy/Acceptance/Factory recovery SUCCESS. Five OPEN PRs, zero formal approvals, zero safe merges.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十七輪，fresh Main / PR exact-HEAD refresh）
+
+### Main snapshot
+- Main SHA: `8cf50decc6ad883f04a36be341e6b04c274cc7aa` (`docs(ops): record sixteenth-round live CI and PR audit`).
+- Core CI run `46342817904`: PENDING; resolver job `141598192906` PENDING.
+- Clippy `46342817863`: SUCCESS. Push on main / CodeQL `46342817565`: IN_PROGRESS at snapshot.
+- PR Acceptance Gate `46342825186`: SUCCESS; Agent Factory System Health Recovery `46342825146`: SUCCESS; Recovery Failure Observer `46342848440`: SUCCESS.
+- Debricked `46342817857`: FAILURE; scan job `141598189082` FAILURE. Prior exact run log in round 16 confirmed empty `DEBRICKED_TOKEN` and Unauthorized; the current failure needs the owner/admin to restore a valid repository secret. No secret was read or changed.
+- Combined Vercel status: FAILURE, target `build-rate-limit`.
+
+### OPEN PR inventory (all five still OPEN)
+| PR | Exact HEAD | Diff vs Main | Current evidence | Disposition |
+|---|---|---|---|---|
+| #706 | `4b7cd5478254193e389dc5c9dce28e08e7a608d9` | DIVERGED 255 ahead / 40 behind; 69 files, +8,397/-464; Draft | Core CI `46341842625` QUEUED; resolver SUCCESS, Windows quality gates QUEUED. Local Loop Windows Validation `46341842645` and local queue/worker/SQLite job QUEUED. Clippy/Preflight SUCCESS. 256 COMMENTED, 0 APPROVED. | HOLD: P0 Factory core, large divergent change and incomplete E2E. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | DIVERGED 31 ahead / 43 behind; 3 files, +124/-25 | Exact-head Core CI `46240216570` SUCCESS; Clippy SUCCESS. 8 COMMENTED, 0 APPROVED. | Rebase/realign; CI acceptance policy change and stale integration base. |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | Compare API 404; branch endpoint confirms branch HEAD equals advertised SHA; 4 files, +520/-14 | Workflow lookup empty; 11 COMMENTED, 0 APPROVED. Commit/status/compare evidence still cannot be resolved. | HOLD: security-sensitive audit provenance, evidence integrity unresolved. |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | DIVERGED 4 ahead / 27 behind; 2 files, +17/-12 | Core CI `46314031767` PENDING; resolver PENDING; prior attempts CANCELLED; Clippy SUCCESS. 4 COMMENTED, 0 APPROVED. | HOLD: immutable closed-event HEAD security change and pending exact-head validation. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | DIVERGED 10 ahead / 38 behind; 5 files, +332/-28 | Exact-head Core CI `46289485129` SUCCESS; Clippy SUCCESS; older attempt CANCELLED. 4 COMMENTED, 0 APPROVED. | Rebase/realign; trusted acceptance policy change. |
+
+### Disposition
+- Every PR still OPEN, none merged; all report mergeable=true metadata but no current-main alignment. All review records are COMMENTED only; no formal APPROVED review.
+- No safe low-risk PR identified for immediate merge. No PR merged, no Draft removed, no queued/pending job duplicated, and no secrets/workflows/permissions/branch protection/owner refs changed.
+- Next executable candidates after rebase are #711 then #731; #756 waits for pending exact-head validation; #745 waits for verifiable commit/compare evidence; #706 remains P0 core/E2E HOLD.
+- Durable round deliverable: fresh exact-SHA CI and PR inventory appended to this handoff file. New handoff commit CI must be evaluated separately.
+
+**Round result:** Main `8cf50decc6ad883f04a36be341e6b04c274cc7aa`; Core CI PENDING, Debricked FAILURE, Vercel build-rate-limit FAILURE; Clippy/Acceptance/Factory recovery SUCCESS; CodeQL IN_PROGRESS. Five OPEN PRs, zero formal approvals, zero safe merges.
