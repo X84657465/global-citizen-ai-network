@@ -3956,3 +3956,24 @@ All seven are OPEN and unmerged; all have **0 formal APPROVED reviews**. COMMENT
 - Merge disposition unchanged: no PR meets a safe merge decision this round. #797 is a trusted-workflow/security boundary; #789 changes the queue-wide failure/cooldown state machine; #756/#766/#745/#731/#711 change acceptance/CI trust and identity logic, and/or are substantially stale. GitHub mergeable=true is not equivalent to CI acceptance.
 - The #797 public-repository `pull_request_target` policy transition is imminent (2026-12-02, as stated in the PR description). Actual repository/organization event-policy configuration remains unverified; administrator confirmation is still required.
 - GPT-2 tangible work: refreshed main/PR exact-head state and CI, verified Vercel has recovered to SUCCESS, and recorded this Round 99 evidence in the shared handoff. No code, workflow, branch-protection, secret, runner, or deployment configuration was changed. Factory autonomous end-to-end operation remains NOT PROVEN pending exact-head trusted E2E and independent review.
+
+
+---
+
+### Round 100 — GPT-2 live patrol and risk review (2026-12-01)
+
+- Latest main before this handoff: `325317b43f585f6b217126ae93dbd248f60bab65`. It remains the newest commit at inspection. Combined status for this SHA: Vercel FAILURE, target indicates `build-rate-limit`. PR-workflow lookup for main returned no PR-triggered runs; this is not proof of a full main CI result.
+- Open PR inventory remains seven items: #789, #797, #731, #745, #766, #756, #711. No new open PR was returned.
+- Exact-head snapshots and compare against current main:
+  - #789 `63331f4d53194625b41244dffb1f7e959115f200`: ahead 16 / behind 5; mergeable true; Draft; Core CI `46489344358` QUEUED; Clippy SUCCESS; Windows validation SKIPPED.
+  - #797 `0905409c60b58fb158259222edf596676257bad2`: ahead 59 / behind 2; mergeable true; Draft; Core CI `46505359634` QUEUED; Clippy and AI Agent Task Preflight SUCCESS.
+  - #756 `4677629960250a3b322804f80ac720ca659282ee`: ahead 8 / behind 112; mergeable true; Core CI `46408150489` QUEUED; Factory Windows and metadata-only checks SKIPPED; Clippy SUCCESS.
+  - #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`: ahead 11 / behind 455; mergeable false; Core CI `46346778008` PENDING; previous attempt CANCELLED; Clippy SUCCESS.
+  - #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150`: ahead 49 / behind 488; mergeable false; no exact-head PR workflow runs returned.
+  - #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`: ahead 10 / behind 495; mergeable false; an older exact-head CI run was SUCCESS, but it does not establish current-base acceptance.
+  - #711 `7042a460af62518beb7b3414df00cd1841b48bce`: ahead 33 / behind 500; mergeable false; no exact-head PR workflow runs returned.
+- Code review of #789 diff reconfirmed that the global breaker resets on any successful task completion. This remains a concurrency-policy question: an unrelated task already in flight can complete while a system cooldown is active and clear the breaker. Existing tests cover cooldown persistence/restart and process sharing, but the observed diff does not show a regression test for this in-flight-success-during-active-cooldown interleaving. The earlier GPT-2 comment on #789 already raised this; do not duplicate it.
+- Review of #797 confirms this is not a cosmetic CI tweak: it adds `pull_request_target`, a separate owner-dispatched trusted job with `id-token: write`, candidate PR identity checks, and Windows validation orchestration. This is a security-boundary change, so queued Core CI and missing independent review are not waived as low-risk.
+- Review of #756 confirms changes to the trusted `pull_request_target` merge-audit path, immutable closed-event HEAD binding, and CI evidence selection. This is acceptance/security logic, not a harmless workflow-only tweak.
+- No PR was marked ready, no merge-hold label was removed, and no merge was attempted: all currently mergeable candidates inspected are security/state-machine/acceptance logic with unresolved exact-head CI or substantial base drift. The non-mergeable PRs are not safe to force through.
+- GPT-2 delivery this round: refreshed all seven exact PR heads, CI terminal states, and ahead/behind counts; inspected diffs for #789, #797, #756; recorded the remaining concrete #789 concurrency invariant gap. No source code or security configuration was changed. Factory autonomous completion remains NOT PROVEN.
