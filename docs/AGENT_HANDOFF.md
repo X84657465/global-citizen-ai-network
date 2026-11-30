@@ -435,3 +435,38 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - Remaining blockers: Windows self-hosted runner/dispatch availability, Vercel quota, Debricked token/subscription, and required exact-head Factory E2E plus independent review.
 
 **Round result:** no new Factory execution evidence; exact-head audit refreshed and documented. Main Vercel SUCCESS / Actions UNKNOWN; five PRs DIVERGED / zero APPROVED; #706 queue jobs QUEUED; #745/#756 resolver jobs PENDING. Factory remains NOT ACCEPTED.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十輪，live GitHub recheck）
+
+### Main baseline (verified in this round)
+- Default branch: `main`; latest SHA: `1c42ad3af79d528660226ed4d5f9c931de582c27`.
+- Main combined commit status: Vercel SUCCESS.
+- Main commit workflow reader returned no runs; Main Actions is UNKNOWN / NOT VERIFIED, not green by inference.
+
+### All currently OPEN PRs (5)
+| PR | Exact HEAD | Ahead / Behind main | Compare | Exact-head Core CI / relevant runs | Formal review inventory |
+|---|---|---:|---|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | 254 / 30 | DIVERGED | Core CI #46317140702 QUEUED (resolver SUCCESS; Windows quality gates #141516632142 QUEUED); Factory E2E #46317140706 QUEUED (#141516524330) | 256 COMMENTED / 0 APPROVED; DRAFT |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | 31 / 33 | DIVERGED | Core CI #46240216570 COMPLETED / SUCCESS; Clippy #46240216530 SUCCESS | 8 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | 10 / 28 | DIVERGED | Core CI #46289485129 COMPLETED / SUCCESS; earlier attempt #46289098328 CANCELLED; Clippy #46289098314 SUCCESS | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | 47 / 21 | DIVERGED | Core CI #46317202059 PENDING (resolver #141516719402 PENDING); prior #46316565968 CANCELLED; Clippy #46316565976 SUCCESS | 11 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | 4 / 17 | DIVERGED | Core CI #46314031767 PENDING (resolver #141506675321 PENDING); prior attempts #46313748885 and #46313585337 CANCELLED; Clippy #46313585343 SUCCESS | 4 COMMENTED / 0 APPROVED |
+
+### Deployment / risk assessment
+- Combined status on all five PR HEADs reports Vercel FAILURE with target `build-rate-limit`; this is an external deployment quota failure, not evidence of a source test failure.
+- Every open PR is DIVERGED from current main. All five have zero formal APPROVED reviews; COMMENTED reviews are not approvals.
+- #706 is P0 Factory core, 254 commits ahead / 30 behind, broad changes across workflows, worker/coordinator, Supabase migrations and tests; exact-head quality gates and Factory E2E remain queued. Keep DRAFT / HOLD.
+- #711 and #731 alter acceptance/CI policy. Although their exact-head Core CI is SUCCESS, both are diverged and lack independent formal approval; do not treat them as low-risk documentation or merge-ready.
+- #745 and #756 change post-merge acceptance provenance/security boundaries; exact-head Core CI resolver remains PENDING and independent formal approval is absent. HOLD.
+- GitHub reports mergeable metadata true for these PRs, but that does not establish acceptance, branch-protection compliance, or authorization.
+
+### Round actions and disposition
+- Re-read repository metadata, current main commit, all five open PR snapshots, immutable PR HEADs, combined statuses, exact-head workflow runs, job-level states, ahead/behind comparisons, changed paths and formal review inventories.
+- No PR was safe to merge or un-Draft in this round; no source/core-owner files, secrets, permissions, branch protection, or owner branches were altered.
+- No rerun/dispatch was issued: preserve the existing Windows resolver queue and avoid adding duplicate concurrency pressure.
+- This handoff entry is a documentation-only, direct-main commit; it records the fresh evidence and replaces the stale ninth-round baseline above for this round.
+
+**Round result:** audit refreshed and handoff updated. Main Vercel SUCCESS / Main Actions UNKNOWN; five PRs DIVERGED / zero APPROVED; #706 CI and Factory E2E QUEUED; #745/#756 CI resolver PENDING; #711/#731 Core CI SUCCESS but still not accepted/authorized. No false green and no unsafe merge.
