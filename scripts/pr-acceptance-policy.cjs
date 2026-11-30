@@ -8,10 +8,10 @@ const REQUIRED_CI_JOBS = [
 function isExactPullRequestRunAssociation(run, expected) {
   if (!run || !expected || !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
   const association = run.pull_requests[0];
-  return association.number === expected.number &&
+  return Boolean(association.number === expected.number &&
     association.base && association.base.ref === expected.baseRef &&
     association.base.repo && association.base.repo.id === expected.repositoryId &&
-    association.head && association.head.sha === expected.headSha;
+    association.head && association.head.sha === expected.headSha);
 }
 
 function evaluateAcceptance(input) {
