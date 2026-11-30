@@ -2798,3 +2798,37 @@ All six remain OPEN / unmerged / non-Draft. No independent formal APPROVED revie
 - **Next bounded Factory priority:** do not change the recovery eligibility gate to recover from cancelled or Main push events. Instead investigate why the self-hosted Windows quality-gates job remains queued and whether the runner queue/availability is healthy; use existing exact-head evidence and avoid generating duplicate CI runs. Continue the privileged audit trust-boundary remediation as a separate reviewed change, not by weakening the PR acceptance matcher.
 
 **Round 71 result:** Factory recovery no-op root cause is now evidenced and documented; no unsafe breaker reset or false recovery claim.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 72 (2026-11-30, live PR refresh and CI evidence availability)
+
+### Main and PR inventory
+- Main HEAD at start of round: `b10039ae35b402bed338972cc619ac1562300926` (`docs(ops): diagnose factory recovery observer no-op`).
+- Live open PR inventory: #784, #766, #756, #745, #731, #711. All six are OPEN, non-Draft, and unmerged.
+- Exact PR head/base pairs refreshed from the Pull Request API:
+  - #784 HEAD `bf09d30ccdfbd837b0c43f09a69d82d992b17579`; base `1cac00b8e8baf797d9ee84acea0c57590f3cac9f`; mergeable=true.
+  - #766 HEAD `409be9339ec01da85bdfbe5879a4160046f8da465`; base `6c295147262e7d20ce5a467671d6f5c8556dd7af`; mergeable=false.
+  - #756 HEAD `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`; base `bea49d776c7d1c8861e881d3cae2342275387021`; mergeable=false.
+  - #745 HEAD `3e994b7873a753af5ec23730804e02a67fb54be`; base `e64cd4114906b292e623f9abd6b01292061de695`; mergeable=false.
+  - #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`; base `d31678b7fda978e29dd455bc4b73891d46e5a1e4`; mergeable=false.
+  - #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1`; base `ea777132f503d0e25bdfbe5879a41600406ab578`; mergeable=false.
+
+### Exact-head workflow state refresh
+- #784: Core CI run `46369448433` remains QUEUED; metadata-only run `46370575682` is COMPLETED/SKIPPED; Factory Local Loop `46369448494` is COMPLETED/SKIPPED; Clippy `46369448502` is COMPLETED/SUCCESS. A skipped metadata-only or Factory run is not required-CI success.
+- #766: current exact-head workflow run listing returned 0 runs. This is missing evidence, not a pass; prior status must not be represented as current success.
+- #756: current exact-head Core CI `46314031767` remains PENDING; earlier Core CI attempts `46313748885` and `46313585337` are CANCELLED; Clippy `46313585343` is SUCCESS.
+- #745: current exact-head workflow run listing returned 0 runs. This is missing evidence, not a pass.
+- #731: Core CI `46289485129` is COMPLETED/SUCCESS and Clippy `46289098314` is COMPLETED/SUCCESS; base remains stale and GitHub mergeable=false.
+- #711: Core CI `46240216570` is COMPLETED/SUCCESS and Clippy `46240216530` is COMPLETED/SUCCESS; base remains stale and GitHub mergeable=false.
+- A combined-status API lookup returned 404 for the supplied commit refs in this inspection; workflow-run evidence above is separately available. Do not infer a green combined status from that lookup failure.
+- The current PR API response exposed no labels in its returned label fields for these six PRs. This does not prove branch protection or independent review; verify formal review and server-side rules before any merge action.
+
+### Round 72 work / decision
+- **Completed:** refreshed all six open PR exact HEAD/base pairs and queried workflow runs by each exact HEAD. Distinguished current PENDING/QUEUED, CANCELLED, SKIPPED, SUCCESS, and zero-run/no-evidence cases.
+- **HOLD:** #784 is the only PR GitHub currently reports mergeable=true, but its required Core CI is still QUEUED and its Factory Local Loop is SKIPPED; prior Acceptance Gate and Debricked auth blockers remain unresolved in the last available exact logs. #756 is PENDING; #766 and #745 have no returned workflow runs; #731/#711 have successful CI only on stale bases while mergeable=false. No candidate has a demonstrated complete current acceptance package.
+- No Draft toggles, hold-label removal, rebases, secret changes, or merges performed. No CI reruns were fired, avoiding duplicate load on the serialized Windows resolver queue.
+- **Next bounded work:** #784 remains the nearest acceptance candidate, but its required Windows CI must first reach terminal SUCCESS and its authenticated scan and independent review gaps must be resolved. In parallel, maintainers should rebase/rebuild the stale PRs from trusted main rather than forcing unsafe merges. Factory recovery must continue rejecting cancelled Main push runs as recovery evidence.
+
+**Round 72 result:** current PR identity and exact-head workflow inventory are recorded. Zero-run, skipped, queued, pending, and cancelled states remain explicitly non-green.
