@@ -10,11 +10,11 @@ Date: 2026-12-01 (Asia/Taipei)
 - Main Clippy run [46475039466](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46475039466): COMPLETED / SUCCESS.
 - Main Debricked run [46475039509](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46475039509): FAILURE. Job log confirms `DEBRICKED_TOKEN` is empty and scan initialization fails with `Unauthorized. Specify access token.` This is a credential/configuration failure, not evidence that a vulnerability was found.
 - Main PR Acceptance Gate [46475054836](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46475054836): SUCCESS. Subsequent PR-specific acceptance evaluations include HOLD failures; do not conflate those with the main push gate.
-- Agent Factory System Health Recovery runs [46475054980](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46475054980) and [46479104531](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46475054980): SUCCESS.
-- Recovery Failure Observer runs [46475039238](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46479162896): SUCCESS.
+- Agent Factory System Health Recovery runs [46475054980](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46475054980) and [46479104531](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46479104531): SUCCESS.
+- Recovery Failure Observer runs [46479162896](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46479162896): SUCCESS.
 - Branch API reports `protected=true`, but its returned protection object says `enabled=false` and required-status-check enforcement `off`. Treat effective branch/ruleset enforcement as unverified; do not assume required checks are enforced.
 
-## Exact open PR inventory
+### Post-checkpoint main verification\n\n- The docs-only checkpoint commit is now the current main HEAD: `14ea26a3e1735ebb975537eb53315590c2f1a319`.\n- Its push-triggered Debricked run [46481729245](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46481729245), Core CI run [46481729355](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46481729355), and Push on main workflow [46481728806](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46481728806) were all IN_PROGRESS at the final refresh; no terminal result is claimed.\n\n## Exact open PR inventory
 
 Seven OPEN PRs were returned by the repository-scoped live query. Every PR currently has `merge-hold`. #797 and #789 are Draft. All seven base SHAs differ from current main `c700ad48526cafa0d7c6510f392fe5fe211957fa`; none has been validated against the current main base.
 
