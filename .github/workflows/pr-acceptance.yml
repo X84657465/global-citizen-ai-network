@@ -53,7 +53,18 @@ jobs:
           script: |
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS } = require(policyPath);
+            const acceptancePolicy = require(policyPath);
+            const { evaluateAcceptance, REQUIRED_CI_JOBS } = acceptancePolicy;
+            const isExactPullRequestRunAssociation = typeof acceptancePolicy.isExactPullRequestRunAssociation === 'function'
+              ? acceptancePolicy.isExactPullRequestRunAssociation
+              : (run, expected) => {
+                if (!run || !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+                const association = run.pull_requests[0];
+                return association.number === expected.number &&
+                  association.base && association.base.ref === expected.baseRef &&
+                  association.base.repo && association.base.repo.full_name === expected.repositoryFullName &&
+                  association.head && association.head.sha === expected.headSha;
+              };
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const marker = '<!-- pr-acceptance-gate -->';
@@ -115,7 +126,11 @@ jobs:
             });
             const matchingRuns = workflowRunsResponse.data.workflow_runs
               .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
-                run.event === 'pull_request' && run.path === '.github/workflows/ci.yml')
+                run.event === 'pull_request' && run.path === '.github/workflows/ci.yml' &&
+                isExactPullRequestRunAssociation(run, {
+                  number: prNumber, baseRef: 'main',
+                  repositoryFullName: owner + '/' + repo, headSha
+                }))
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
             const selectedRun = matchingRuns[0] || null;
             let ci = { workflowId: workflow.id, workflowPath: workflow.path, event: 'pull_request',
@@ -204,7 +219,11 @@ jobs:
             });
             const matchingPreflightRuns = preflightRunsResponse.data.workflow_runs
               .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
-                run.event === 'pull_request' && run.path === '.github/workflows/agent-task-preflight.yml')
+                run.event === 'pull_request' && run.path === '.github/workflows/agent-task-preflight.yml' &&
+                isExactPullRequestRunAssociation(run, {
+                  number: prNumber, baseRef: 'main',
+                  repositoryFullName: owner + '/' + repo, headSha
+                }))
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
             const selectedPreflightRun = matchingPreflightRuns[0] || null;
             preflight = {
