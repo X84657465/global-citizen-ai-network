@@ -16,7 +16,7 @@ test("Factory Windows E2E supersedes stale PR synchronize runs only", () => {
     "only PR #706 synchronize may supersede an in-flight primary E2E run");
   const admission = /^    if: (.+)$/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
-  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710 || github.event.pull_request.number == 789))",
+  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710 || (github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '7bf4d260622153033e77d0a5a3c2df270a8d1e35')))",
     "only the three explicitly authorized same-repository owner PRs may acquire the self-hosted worker");
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
@@ -63,7 +63,7 @@ test("live fencing remains a hard gate while independent local evidence can stil
 });
 
 test("Windows E2E validates both the Factory loop PR and its stacked publisher recovery PR", () => {
-  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710 \|\| github\.event\.pull_request\.number == 789/);
+  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710 \|\| \(github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.sha == '7bf4d260622153033e77d0a5a3c2df270a8d1e35'\)\)/);
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
 });
