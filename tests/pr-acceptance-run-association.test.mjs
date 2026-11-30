@@ -66,10 +66,13 @@ test("accepts empty GitHub nested PR associations only with an independently pro
     event: "pull_request",
     head_sha: currentSha,
     head_branch: pull.head.ref,
+    head_repository: { full_name: pull.head.repo.full_name },
     pull_requests: [],
   };
   assert.equal(matchesPullRequestRun(run, pull), false);
   assert.equal(matchesPullRequestRun(run, pull, true), true);
+  assert.equal(matchesPullRequestRun({ ...run, head_repository: { full_name: "other-fork/project" } }, pull, true), false);
+  assert.equal(matchesPullRequestRun({ ...run, head_repository: null }, pull, true), false);
   assert.equal(matchesPullRequestRun({ ...run, head_sha: staleAssociatedSha }, pull, true), false);
   assert.equal(matchesPullRequestRun({ ...run, head_branch: "other-branch" }, pull, true), false);
   assert.equal(matchesPullRequestRun({ ...run, event: "push" }, pull, true), false);
@@ -77,8 +80,8 @@ test("accepts empty GitHub nested PR associations only with an independently pro
 
 test("treats absent or null nested PR associations as unavailable, not as an identity match", () => {
   for (const run of [
-    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref },
-    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref, pull_requests: null },
+    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref, head_repository: { full_name: pull.head.repo.full_name } },
+    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref, head_repository: { full_name: pull.head.repo.full_name }, pull_requests: null },
   ]) {
     assert.equal(matchesPullRequestRun(run, pull), false);
     assert.equal(matchesPullRequestRun(run, pull, true), true);
