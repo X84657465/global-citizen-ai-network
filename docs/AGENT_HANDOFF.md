@@ -3286,3 +3286,9 @@ All six PRs remain OPEN and non-Draft. The workflow list was refreshed using eac
 5. #731/#711 after base reconciliation and formal independent approval.
 
 **Round 86 disposition:** Main is not reported all-green; Vercel quota failure remains external and Actions CI is unverified. No merge was safe to authorize this round. The live handoff is updated with the exact evidence and release queue. QUEUED, PENDING, SKIPPED, CANCELLED, missing workflow evidence, COMMENTED-only review, and historical success are not PASS/approval.
+
+
+### Round 86 handoff-commit readback
+- The Round 86 handoff itself was committed to `main`: `b0fb2c83ef37bf85dbf3ab738c1565d3df0f203a` (`docs(ops): record round 86 live main and PR status`).
+- Readback confirms the commit and the Round 86 section are present.
+- Combined status on this new Main SHA currently reports Vercel **PENDING** (new deployment check). This supersedes the preceding `ef9f685` snapshot's Vercel FAILURE for current-main status reporting; it is still not a source CI PASS. Main Actions CI remains unverified by the available combined-status response.
