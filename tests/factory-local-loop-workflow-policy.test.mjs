@@ -27,7 +27,7 @@ test("Factory Windows E2E supersedes stale PR #789 synchronize runs only", () =>
   assert.match(admission[1], /github\.event_name == 'pull_request_target'/);
   assert.match(admission[1], /github\.event\.pull_request\.base\.ref == 'main'/);
   assert.match(admission[1], /github\.event\.pull_request\.number == 789/);
-  assert.match(admission[1], /github\.event\.pull_request\.head\.sha == 'd7e4827d02bf39731bbb7b7f43e9724fd5811332'/);
+  assert.match(admission[1], /github\.event\.pull_request\.head\.sha == '766623e8a1f3a835da6774a2284c6ad90489f6f0'/);
   assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request_target'/,
     "non-PR events must never bypass the trusted-runner allowlist");
 });
@@ -81,7 +81,7 @@ test("Windows E2E admits only the exact authorized Factory loop PR HEAD", () => 
   assert.doesNotMatch(workflow, /^\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
   assert.match(workflow, /github\.event_name == 'pull_request_target'/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
-  assert.match(workflow, /github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.sha == 'd7e4827d02bf39731bbb7b7f43e9724fd5811332'/);
+  assert.match(workflow, /github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.sha == '766623e8a1f3a835da6774a2284c6ad90489f6f0'/);
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
   assert.doesNotMatch(workflow, /github\.event\.pull_request\.number == 706|github\.event\.pull_request\.number == 710/);
@@ -123,4 +123,15 @@ test("trusted policy is validated before candidate checkout and candidate SHA is
   assert.ok(workflow.slice(candidate, verify).includes("ref: ${{ github.event.pull_request.head.sha || github.sha }}"));
   assert.ok(workflow.slice(verify, source).includes("$actual = git rev-parse HEAD"));
   assert.ok(workflow.slice(verify, source).includes("[string]$actual -cne $env:FACTORY_EXPECTED_HEAD"));
+});
+
+
+test("privileged self-hosted Windows execution fails closed until runner isolation is attested", () => {
+  const admission = /^    if: (.+)$/m.exec(workflow);
+  assert.ok(admission, "Windows job admission must be explicit");
+  assert.match(admission[1], /\\) && vars\\.GCAN_FACTORY_WINDOWS_RUNNER_ISOLATED == 'true'$/,
+    "OIDC-enabled self-hosted execution must require an explicit isolation attestation");
+  assert.match(workflow, /id-token: write/,
+    "OIDC permission is retained only behind the fail-closed runner isolation gate");
+  assert.match(workflow, /Keep it unset\\/false until the self-hosted Windows Runner is ephemeral and isolated/);
 });
