@@ -139,7 +139,10 @@ function matchesPullRequestRun(run, pull, allowUnambiguousFallback = false) {
   // GitHub can omit pull_requests entirely. A caller may enable the fallback
   // only after proving this exact head branch/SHA/base identifies one PR.
   if (!Array.isArray(run.pull_requests) || run.pull_requests.length === 0) {
-    return allowUnambiguousFallback === true;
+    const expectedHeadRepo = pull.head?.repo?.full_name;
+    return allowUnambiguousFallback === true &&
+      typeof expectedHeadRepo === "string" && expectedHeadRepo.length > 0 &&
+      run.head_repository?.full_name === expectedHeadRepo;
   }
   // GitHub may retain a stale nested PR association SHA. The workflow run's
   // top-level head_sha is authoritative; nested metadata identifies PR and refs.

@@ -67,6 +67,7 @@ test("accepts empty GitHub nested PR associations only with an independently pro
     head_sha: currentSha,
     head_branch: pull.head.ref,
     pull_requests: [],
+    head_repository: { full_name: pull.head.repo.full_name },
   };
   assert.equal(matchesPullRequestRun(run, pull), false);
   assert.equal(matchesPullRequestRun(run, pull, true), true);
@@ -77,8 +78,8 @@ test("accepts empty GitHub nested PR associations only with an independently pro
 
 test("treats absent or null nested PR associations as unavailable, not as an identity match", () => {
   for (const run of [
-    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref },
-    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref, pull_requests: null },
+    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref, head_repository: { full_name: pull.head.repo.full_name } },
+    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref, pull_requests: null, head_repository: { full_name: pull.head.repo.full_name } },
   ]) {
     assert.equal(matchesPullRequestRun(run, pull), false);
     assert.equal(matchesPullRequestRun(run, pull, true), true);
@@ -106,4 +107,16 @@ test("fallback uniqueness spans every base branch but remains scoped to the exac
     { ...candidate, number: pull.number + 2, head: { ...candidate.head, repo: { full_name: "other-fork/project" } } },
   ]), true);
   assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, staleAssociatedSha, [candidate]), false);
+});
+
+test("fallback rejects foreign or missing run head repository even for identical branch and SHA", () => {
+  const run = {
+    event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref,
+    pull_requests: [], head_repository: { full_name: pull.head.repo.full_name },
+  };
+  assert.equal(matchesPullRequestRun(run, pull, true), true);
+  for (const head_repository of [{ full_name: "other-fork/project" }, {}, null, undefined]) {
+    assert.equal(matchesPullRequestRun({ ...run, head_repository }, pull, true), false);
+  }
+  assert.equal(matchesPullRequestRun(run, { ...pull, head: { ...pull.head, repo: null } }, true), false);
 });
