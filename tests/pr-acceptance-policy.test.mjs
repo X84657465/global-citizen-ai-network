@@ -377,7 +377,10 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
   };
   assert.equal(matchesPullRequestRun(run, pull), true);
   const trustedTargetRun = { ...run, event: "pull_request_target" };
-  assert.equal(matchesPullRequestRun(trustedTargetRun, pull, undefined, "pull_request_target"), true);
+  assert.equal(matchesPullRequestRun(trustedTargetRun, pull, undefined, "pull_request_target"), false);
+  const exactTargetRun = { ...trustedTargetRun, pull_requests: [{ ...run.pull_requests[0],
+    head: { ...run.pull_requests[0].head, sha: currentSha } }] };
+  assert.equal(matchesPullRequestRun(exactTargetRun, pull, undefined, "pull_request_target"), true);
   assert.equal(matchesPullRequestRun(trustedTargetRun, pull), false);
   assert.equal(matchesPullRequestRun({ ...run, head_sha: staleNestedSha }, pull), false);
   assert.equal(matchesPullRequestRun({

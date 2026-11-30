@@ -158,6 +158,9 @@ function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_reques
   // The top-level run SHA remains authoritative when the nested SHA is stale.
   if (!Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
   const candidate = run.pull_requests[0];
+  // A trusted target event can execute at the base revision. Never let the
+  // ordinary PR stale-association exception stand in for candidate identity.
+  if (event === "pull_request_target" && candidate?.head?.sha !== pull.head.sha) return false;
   const headRepoId = pull.head?.repo?.id;
   const baseRepoId = pull.base?.repo?.id;
   return Number.isSafeInteger(headRepoId) && headRepoId > 0 &&

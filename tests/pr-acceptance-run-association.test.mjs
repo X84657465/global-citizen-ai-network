@@ -225,3 +225,21 @@ test("trusted target event never inherits historical empty-association fallback"
   assert.equal(matchesPullRequestRun(target, pull, fallbackEvidence, "pull_request_target"), false);
   assert.equal(matchesPullRequestRun(fallbackRun, pull, fallbackEvidence, "pull_request_target"), false);
 });
+
+test("trusted target run rejects stale nested candidate SHA even if top-level SHA matches", () => {
+  const targetPull = { ...pull, base: { ...pull.base, sha: currentSha } };
+  const targetRun = {
+    ...fallbackRun,
+    event: "pull_request_target",
+    pull_requests: [{
+      number: targetPull.number,
+      head: { ref: targetPull.head.ref, sha: staleAssociatedSha, repo: { id: 11 } },
+      base: { ref: targetPull.base.ref, repo: { id: 22 } },
+    }],
+  };
+  assert.equal(matchesPullRequestRun(targetRun, targetPull, undefined, "pull_request_target"), false);
+  const exact = { ...targetRun, pull_requests: [{ ...targetRun.pull_requests[0], head: { ...targetRun.pull_requests[0].head, sha: currentSha } }] };
+  assert.equal(matchesPullRequestRun(exact, targetPull, undefined, "pull_request_target"), true);
+  assert.equal(matchesPullRequestRun({ ...exact, head_sha: staleAssociatedSha }, targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...exact, pull_requests: [{ ...exact.pull_requests[0], head: { ...exact.pull_requests[0].head, sha: undefined } }] }, targetPull, undefined, "pull_request_target"), false);
+});
