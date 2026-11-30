@@ -1,3 +1,41 @@
+## 0.7 Live repository refresh — exact Main 08fe9fc and open PR inventory (2026-12-01)
+
+**Refresh status:** CURRENT LIVE SNAPSHOT. This section supersedes earlier snapshots for current-state decisions; all PR check results are exact-head observations from this refresh.
+
+- Main HEAD: `08fe9fc505202f59d71358dda641b3e1626b8c7f` (`docs(b-product): refresh live baseline evidence`). Main did not move during this refresh.
+- Main workflow observations on exact SHA:
+  - PR Acceptance Gate runs `46526969077` and `46526948337`: COMPLETED / SUCCESS.
+  - Core CI run `46526952401`: QUEUED.
+  - Debricked Scan run `46526952025`: COMPLETED / FAILURE; prior exact-main scan log identifies authorization failure (`Unauthorized. Specify access token`) and enterprise-plan connection failure. This is scanner setup failure, not a vulnerability finding; no successful SCA result is established.
+  - Rust Clippy run `46526952477`: COMPLETED / SUCCESS.
+  - System Health Recovery run `46526968993`: COMPLETED / SUCCESS.
+  - Combined status Vercel: FAILURE due to external deployment rate limit.
+- Seven PRs remain open and carry `merge-hold`; exact observed heads and dispositions:
+  - #797 `0905409c60b58fb158259222edf596676257bad2`: DRAFT; 15 changed files across Factory workflows, OIDC authorization and tests; Acceptance Gate FAILURE; Windows Runner quality gates QUEUED; vulnerability scan FAILURE; mergeable=true at observation. Security-sensitive E2E/OIDC admission — do not auto-merge.
+  - #789 `d2c92ca5d01b633315db2bd97beb4eb9d19fc164`: DRAFT; 3 changed files including `lib/agent-factory-local-queue.mjs`, queue tests and breaker contract; Acceptance Gate FAILURE; Windows quality gates QUEUED; vulnerability scan FAILURE; mergeable=true at observation. Queue-wide SQLite/cooldown state machine — require concurrency/recovery validation.
+  - #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`: NOT DRAFT; 3 changed files in PR Acceptance workflow/policy/tests; mergeable=false (dirty); repeated Acceptance Gate failures and an unresolved exact-candidate metadata check.
+  - #756 `4677629960250a3b322804f80ac720ca659282ee`: NOT DRAFT; 2 changed files in main merge-audit workflow and acceptance-policy tests; mergeable=true; Acceptance Gate failures and Windows quality-gates queued on observed head. Merge-audit trust-boundary change; do not auto-merge without current-head verification.
+  - #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150`: NOT DRAFT; 4 changed files in merge-audit/PR acceptance workflows and policy tests; mergeable=false (dirty); Acceptance Gate FAILURE and vulnerability scan FAILURE.
+  - #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`: NOT DRAFT; 5 changed files including task preflight, merge audit, PR acceptance policy and tests; mergeable=false (dirty); prior Windows quality gates, Supabase/Postgres/RLS and Ollama integration completed SUCCESS on an earlier run, but Acceptance Gate FAILURE and vulnerability scan FAILURE remain. Do not treat historical subjob successes as current acceptance.
+  - #711 `7042a460af62518beb7b3414df00cd1841b48bce`: NOT DRAFT; 3 changed files in PR acceptance workflow/policy/tests; mergeable=false (dirty); Acceptance Gate FAILURE and vulnerability scan FAILURE.
+- All seven PRs are behind or based on older main ancestry; their exact base SHAs differ from current Main. Mergeable=false (dirty) PRs require conflict resolution/rebase before review. No PR was approved by an independent reviewer on its current head in the review inventory; COMMENTED reviews are not approvals.
+- PR #837 is CLOSED / MERGED at `08fe9fc505202f59d71358dda641b3e1626b8c7f`; its documentation-only baseline refresh is already on Main.
+- B Product acceptance remains separate from CI health: Issue #479 remains OPEN and 17/17 acceptance rows remain NOT RUN / NOT ACCEPTED. Browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E remain NOT RUN / UNKNOWN.
+- B Runtime remains BLOCKED / PREPARATION ONLY. A→B contract remains preparation-only.
+
+**Current blockers and owners:**
+1. Core CI queued / Windows quality-gates execution — GPT1 / Factory owner.
+2. Debricked credential and enterprise-plan authorization — GPT2 security/tooling owner; repair via authorized secret/configuration management. Do not expose or copy credentials.
+3. #797 trusted OIDC/E2E admission — GPT1/GPT3 independent security review and current-head CI.
+4. #789 queue-wide breaker — GPT1/GPT3 verify SQLite atomicity, process concurrency, cooldown persistence, restart and recovery tests.
+5. #766/#756/#745/#731/#711 acceptance and merge-audit trust chain — GPT3 review exact-head identity, immutable event binding, authoritative CI run selection, and rebase conflicts before merge.
+6. Vercel deployment quota — external provider/project owner.
+7. B Product runtime acceptance — GPT4 maintains Issue #479 and the 17-row matrix; no runtime acceptance is claimed.
+
+**Scope:** This is a documentation-only evidence refresh. No Factory workflow/runtime, application source, database schema/RLS, secrets, Runner, production data, provider traffic or deployment configuration was changed.
+
+---
+
 ## 0.6 Live repository refresh — exact Main 3db6e13 and PR #837 HEAD 7a6afa3 (2026-12-01, latest observed)
 
 **Refresh status:** CURRENT LIVE SNAPSHOT. This section supersedes earlier live snapshots for current-state decisions; all earlier PR #837 check IDs are historical unless their SHA is explicitly shown below.
