@@ -1242,3 +1242,45 @@ test("existing queue databases acquire the global breaker table without losing q
     rmSync(directory, { recursive: true, force: true });
   }
 });
+test("global breaker expiry admits exactly one of eight competing processes", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-expiry-"));
+  const databasePath = join(directory, "factory.sqlite");
+  const current = 1_800_000_000_000;
+  const delay = 10_000;
+  const queue = createLocalFactoryQueue({
+    databasePath, now: () => current, systemRetryDelayMs: delay,
+    maxSystemRetryDelayMs: delay,
+  });
+  const moduleUrl = new URL("../lib/agent-factory-local-queue.mjs", import.meta.url).href;
+  const script = [
+    `import { createLocalFactoryQueue } from ${JSON.stringify(moduleUrl)};`,
+    'const q = createLocalFactoryQueue({ databasePath: process.argv[1], now: () => Number(process.argv[2]) });',
+    'try { process.stdout.write(JSON.stringify(q.claim(process.argv[3], { excludeTaskIds: ["A"] })?.id ?? null)); } finally { q.close(); }',
+  ].join("\n");
+  const race = (clock) => Promise.all(Array.from({ length: 8 }, (_, i) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(clock), "racer-" + i], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "", stderr = "";
+    child.stdout.on("data", chunk => { stdout += chunk; });
+    child.stderr.on("data", chunk => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("close", code => {
+      if (code !== 0) return reject(new Error("Breaker racer failed: " + stderr));
+      try { resolve(JSON.parse(stdout)); } catch (error) { reject(error); }
+    });
+  })));
+  try {
+    for (const id of ["A", "B", "C"]) queue.add({ id, title: "breaker " + id, payload: {} });
+    const task = queue.claim("initial");
+    assert.equal(task.id, "A");
+    queue.fail("A", "initial", task.lease_token, "system unavailable", { scope: "system" });
+    assert.deepEqual(await race(current + delay - 1), Array(8).fill(null));
+    const results = await race(current + delay);
+    assert.deepEqual(results.filter(id => id !== null), ["B"]);
+    assert.equal(results.filter(id => id === null).length, 7);
+  } finally {
+    queue.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
