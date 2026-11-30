@@ -2563,3 +2563,31 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 ### Round 64 post-commit status correction
 - The Round 64 handoff commit bf54d0884d5ce66c4d460dfdba9448a58b35d6b6 was rechecked after writing. Its exact-SHA workflow lookup returned 0 runs; Core CI remains UNVERIFIED.
 - Its own combined Vercel status is FAILURE with target indicating build-rate-limit. The Vercel SUCCESS observed on prior Main SHA 983cfdf4 is historical and must not be carried forward to bf54d088.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 65 (2026-11-30)
+
+### Main
+- Latest Main before this handoff update: `158cfc075c71939d511fa9786cbf5c08ff6e017e`.
+- Exact-SHA GitHub Actions lookup: **0 runs**; Core CI is UNVERIFIED, not PASS.
+- Combined status: Vercel **FAILURE**, target indicates `build-rate-limit`.
+
+### OPEN PRs (6; all NOT MERGED)
+| PR | HEAD | Draft | Exact-head workflows | Compare to Main 158cfc07 |
+|---|---|---|---|---|
+| #706 | `ddda9297b9f123fc1633733853b56083c32bc12a` | YES | Clippy/preflight SUCCESS; Windows Local Loop and Core CI QUEUED | DIVERGED, 259 ahead / 101 behind; 69 files, +8518/-469, Factory core/workflows/migrations. HOLD. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | Exact-head Core CI SUCCESS | DIVERGED, 31 ahead / 104 behind; acceptance workflow/policy/tests. Historical success only; sync and revalidate. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | Exact-head Core CI SUCCESS; another attempt CANCELLED; Clippy SUCCESS | DIVERGED, 10 ahead / 99 behind; acceptance workflow/policy/tests. Historical success only; sync and revalidate. |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | NO | Core CI PENDING; earlier attempt CANCELLED; Clippy SUCCESS | DIVERGED, 47 ahead / 92 behind; merge-audit/acceptance trust boundary. HOLD. |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | Core CI PENDING; earlier attempts CANCELLED; Clippy SUCCESS | DIVERGED, 4 ahead / 88 behind; immutable merge-audit event. HOLD. |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | Core CI PENDING; earlier attempt CANCELLED; Clippy SUCCESS | DIVERGED, 11 ahead / 59 behind; exact PR identity acceptance. HOLD. |
+
+### A / B / C
+- **A — Completed:** refreshed latest Main, exact-SHA Actions/status, all six PR metadata, exact-head workflow runs and Main-to-HEAD comparisons. Updated this handoff with current evidence.
+- **B — HOLD:** #706 Factory core and migrations with queued Windows E2E; #745/#756/#766 acceptance/merge-audit trust-boundary changes with PENDING Core CI; #711/#731 stale branches despite old-head CI success. All six PRs are explicitly DIVERGED; `mergeable=true` metadata is not sufficient to merge.
+- **C — Next:** Factory owner reconcile #706 against current Main in small reviewed slices and complete Windows queue/worker/SQLite validation; CI maintainer resolve pending exact-head runs for #745/#756/#766; #711/#731 owners sync Main and rerun acceptance.
+- No PR merged or marked ready; no force-push, permission/secret, branch-protection, production-data, or fail-closed gate change.
+
+**Round 65 result:** one direct Main operations-handoff delivery. 0 PR merged; 0 Draft released; 6 OPEN PRs remain. Main Vercel FAILURE (`build-rate-limit`); exact-SHA Core CI UNVERIFIED (0 runs); all six PRs DIVERGED.
