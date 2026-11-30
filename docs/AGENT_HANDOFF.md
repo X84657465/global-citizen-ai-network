@@ -1866,3 +1866,44 @@ All six are OPEN / NOT MERGED. `mergeable=true` is GitHub's mergeability metadat
 - Updated risk classification based on actual changed paths. This is substantive operational evidence and handoff, not Factory E2E completion or PR acceptance.
 - No Draft removal, no merge, no self-approval, no rerun of already PENDING/QUEUED resolver jobs, no secrets/permissions/branch protection/RLS/production-data modification, and no weakening of fail-closed controls.
 - PENDING, QUEUED, CANCELLED, 0 runs, 404 and COMMENTED remain non-PASS states.
+
+
+
+---
+
+## GPT-2｜第四十二輪即時巡檢與交付（2026-11-30；Main 00297dcc）
+
+### Main exact SHA / workflow final states
+- 本輪即時取得 Main：`00297dcc0ad919195ece2fb41bb6d2596e0988c0`。
+- Core CI run `46355385203`：最終 **CANCELLED**（非 PENDING）；7 個 jobs 全部 CANCELLED：Resolve exact candidate PR metadata、Windows Ollama/local integration、Windows quality gates、failure/success persistence、Windows Supabase/PostgreSQL/RLS integration、exact-SHA diagnostics。
+- 該 resolver job `141638151020` log API 回 BlobNotFound；不可推測取消根因。
+- Push on main run `46355385067`：**SUCCESS**；JavaScript/TypeScript Analyze 與 Actions Analyze jobs 均 SUCCESS。
+- Clippy run `46355385104`：**SUCCESS**。
+- Debricked run `46355385130`：**FAILURE**；job `141638146051` 原始 log 再次顯示 enterprise billing-plan validation connection error 及 `Unauthorized. Specify access token.`，掃描未成功。
+- PR Acceptance Gate run `46355403540`：workflow-level **SUCCESS**，但 event 為 `workflow_run` 且 payload 無 PR association；不可當成任何 OPEN PR 的 Acceptance PASS。
+- System Health Recovery run `46355403418`：workflow-level **SUCCESS**；`Resolve completed exact-head CI before resetting system breaker` SUCCESS，另兩個 Verify jobs SKIPPED。不可宣稱 Windows recovery/E2E 已通過。
+
+### OPEN PR inventory / exact HEAD / Main comparison
+六筆 OPEN PR 仍為 #766/#756/#745/#731/#711/#706；HEAD 均與前輪相同，#706 仍 Draft。Against Main `00297dcc...`：
+| PR | HEAD | Compare | Current exact-head relevant runs |
+|---|---|---|---|
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | diverged +11 / -32 | Core CI `46346778008` PENDING；Acceptance `46347019330` FAILURE；Clippy SUCCESS；另 PR #766 workflow SUCCESS |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | diverged +4 / -61 | Core CI `46314031767` PENDING；Acceptance `46334043606` FAILURE；Clippy SUCCESS；另 PR #756 workflow SUCCESS |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | compare API 404 | exact-head Actions 0 runs；**UNVERIFIED** |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | diverged +10 / -72 | Core CI `46289485129` SUCCESS；Acceptance `46335044961` FAILURE；Clippy SUCCESS；PR #731 workflow SUCCESS |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | diverged +31 / -77 | Core CI `46240216570` SUCCESS；Acceptance `46334519910` FAILURE；Clippy SUCCESS；PR #711 workflow SUCCESS |
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | diverged +256 / -74 | Core CI `46347029877` QUEUED；Factory Windows E2E `46347029944` QUEUED；Acceptance `46347028272` FAILURE；Clippy + Preflight SUCCESS；PR #706 workflow SUCCESS |
+
+### Review / changed files / safety assessment
+- Formal reviews 六筆均只有 COMMENTED：#766 4、#756 4、#745 11、#731 4、#711 8、#706 256；APPROVED=0。
+- Unresolved review threads：#766 3、#756 0、#745 6、#731 2、#711 3、#706 6。
+- #766/#756/#745/#731/#711 changed files 都包含 PR acceptance / main merge-audit workflow、policy script 或 policy tests，改動直接影響 trusted workflow provenance、exact-head evidence、merge-time acceptance；不可視為一般低風險設定/文件 PR。
+- #706 涉及 Factory local worker/queue/spool、SQLite / cross-executor、GitHub API client、Supabase authorization/RLS、migrations、CI/E2E workflows 與大量 tests（約 69 檔）；保留 GPT1 sole Factory DRI / GPT3 independent review，不由 GPT2 解 Draft 或 merge。
+- 即使 PR-specific helper workflow SUCCESS，亦不能抵銷其 exact-head Core CI PENDING/QUEUED、Acceptance FAILURE、branch divergence 或 unresolved review evidence。
+
+### Completed work / disposition
+- 本輪完成即時 Main SHA、branch-scoped workflow final state、Main job-level state、Debricked raw log、六筆 PR exact-head runs、Main compare、reviews/threads/changed files 的重查。
+- 本輪沒有低風險且有充分 exact-head evidence 的可合併 PR；沒有解除 Draft、移除 merge-hold、合併、自我 APPROVE，亦沒有放寬 trust-boundary controls。
+- 已把第四十二輪的 workflow final-state 校正（Main Core CI 是 CANCELLED 而非仍 PENDING；Push on main SUCCESS；Debricked FAILURE；Recovery 兩個 SKIPPED）寫入本 handoff。
+- 後續責任：CI owner 查明 Main Core CI 為何整組 jobs CANCELLED、resolver log BlobNotFound；Debricked 管理者恢復有效 access token 與 enterprise connectivity；PR owners 同步 diverged branches 並重新取得 exact-head Acceptance；#745 owner 修復 compare/Actions visibility；GPT1 推進 #706 Windows E2E/SQLite restart recovery，GPT3 獨立審查。
+- 本節是 operational audit 交付，不代表 Factory E2E、PR Acceptance 或安全審查通過。
