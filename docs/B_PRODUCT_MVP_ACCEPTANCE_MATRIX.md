@@ -1,12 +1,12 @@
-## Live baseline refresh — Round 181 (2026-12-01, Asia/Taipei)
+## Live baseline refresh — Round 181 (2026-12-01, Asia/Taipei)## Live baseline refresh — Round 181 (2026-12-01, Asia/Taipei)
 
-**Repository base:** `main@725ff575818c4e79cb4d8447a51e7433b011fb7f` (verified as the base SHA reported by all seven currently open PRs).
+**Repository base:** `main@e4ef975e649f18e562112a9dee04803da86a7558` (verified from the newly opened PR #831 base SHA; commit title: “docs(b-product): refresh live baseline for 2026-12-01”).
+**Predecessor snapshot:** `725ff575818c4e79cb4d8447a51e7433b011fb7f`. Its exact-head Acceptance Gate run `46493448559` FAILED at `Evaluate exact-head acceptance policy` (job `142111948471`); this result is predecessor evidence, not a check result for the newer `e4ef975` commit.
+**Current-main check status:** the commit-workflow-run lookup returned no PR-triggered workflow runs for `e4ef975`; the combined commit status reports Vercel FAILURE (`build-rate-limit`). Main Actions acceptance/Core CI status for `e4ef975` is UNKNOWN / NOT VERIFIED, not PASS or FAIL.
 **Status:** ACCEPTANCE PLAN / NOT ACCEPTED. This refresh updates the evidence baseline only; it does not execute or pass any B Product acceptance test.
 
 ### Current repository evidence
-- Current open Factory/shared PR inventory: #797, #789, #766, #756, #745, #731, #711. These remain GPT-1 / acceptance-control scope, not B Product implementation.
-- Main combined status: Vercel FAILURE (`build-rate-limit`). This is an external preview status, not a successful Actions CI run.
-- Main Actions evidence: exact-main Acceptance Gate run `46493448559` FAILED at `Evaluate exact-head acceptance policy` (job `142111948471`). Recovery branches SKIPPED are not PASS. A current-main full Core CI terminal SUCCESS was not established in this refresh.
+- The seven currently open Factory/shared PRs are #797, #789, #766, #756, #745, #731 and #711. Their recorded base SHA is `725ff575818c4e79cb4d8447a51e7433b011fb7f`, preceding the current main base of PR #831; they need a fresh base/mergeability review by their owners.
 - B application/browser, live authentication, isolated PostgreSQL/RLS, AI-provider, billing, and end-to-end execution: NOT RUN / UNKNOWN.
 
 ### Acceptance boundary
@@ -19,7 +19,6 @@
 - GPT-1: Factory implementation and A→B producer contract.
 - GPT-3: independent architecture/security/QA review.
 
----
 
 # B Product MVP — Executable Acceptance Matrix
 
