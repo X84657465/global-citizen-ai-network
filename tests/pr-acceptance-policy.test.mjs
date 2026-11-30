@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
@@ -325,6 +326,22 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
   assert.match(source, /merge-hold/);
 });
 
+test("main merge audit runs from the trusted base and accepts only the immutable merged closed-event HEAD", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /pull_request_target:\s*branches: \[main\]\s*types: \[closed\]/);
+  assert.doesNotMatch(source, /^  pull_request:/m);
+  assert.match(source, /github\.event_name == 'pull_request_target' && github\.event\.pull_request\.merged == true/);
+  assert.match(source, /repository: \$\{\{ github\.repository \}\}/);
+  assert.match(source, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(source, /persist-credentials: false/);
+  assert.doesNotMatch(source, /ref:\s*(?:main|\$\{\{\s*github\.event\.pull_request\.head)/);
+  assert.doesNotMatch(source, /^  workflow_dispatch:/m);
+  assert.match(source, /const eventPr = context\.payload\.pull_request;/);
+  assert.match(source, /eventPr\.head && eventPr\.head\.sha/);
+  assert.doesNotMatch(source, /context\.payload\.inputs|expected_head_sha|commits\/\{commit_sha\}\/pulls/);
+});
+
 test("matches a PR workflow run by authoritative top-level SHA when nested PR SHA is stale", () => {
   const currentSha = "a".repeat(40);
   const staleNestedSha = "b".repeat(40);
@@ -351,4 +368,120 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
+});
+
+test("merge audit accepts pre-merge evidence for the event HEAD after the source branch advances", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const script = source.split("          script: |\n")[1];
+  assert.ok(script);
+  const audit = new Function("require", "process", "context", "github", "core",
+    `return (async () => { ${script} })();`);
+  const eventPr = { number: 756, head: { sha, ref: "fix/audit", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
+  const advancedSha = "b".repeat(40);
+  const completedAt = "2026-11-30T08:00:00Z";
+  const run = { id: 101, head_sha: sha, head_branch: eventPr.head.ref, head_repository: { id: 11 }, repository: { id: 22 },
+    event: "pull_request", path: ".github/workflows/ci.yml@refs/pull/756/merge",
+    run_attempt: 1, status: "completed", conclusion: "success", completed_at: completedAt,
+    run_started_at: "2026-11-30T07:00:00Z",
+    pull_requests: [{ ...eventPr, head: { ...eventPr.head, sha: advancedSha } }] };
+  const files = Symbol("PR files");
+  const reviews = Symbol("PR reviews");
+  const checkRuns = Symbol("check runs");
+  const github = {
+    rest: {
+      pulls: {
+        get: async () => ({ data: { ...eventPr, head: { ...eventPr.head, sha: advancedSha },
+          merged: true, merged_at: "2026-11-30T09:00:00Z", user: { login: "author" } } }),
+        listFiles: files,
+        listReviews: reviews,
+      },
+      checks: { listForRef: checkRuns },
+      actions: {
+        listWorkflowRuns: async ({ head_sha }) => {
+          assert.equal(head_sha, sha);
+          return { data: { workflow_runs: [run] } };
+        },
+        listJobsForWorkflowRunAttempt: async () => ({ data: { jobs: REQUIRED_CI_JOBS.map(name => ({
+          name, run_id: run.id, run_attempt: run.run_attempt, status: "completed", conclusion: "success",
+          completed_at: completedAt,
+        })) } }),
+      },
+      get issues() { assert.fail("valid merge evidence should not open an incident"); },
+    },
+    request: async (route) => route.includes("/attempts/")
+      ? { data: run } : { data: { id: 987, path: ".github/workflows/ci.yml" } },
+    paginate: async (endpoint) => {
+      if (endpoint === reviews) return [{ user: { login: "reviewer" }, state: "APPROVED",
+        commit_id: sha, submitted_at: completedAt }];
+      assert.ok(endpoint === files || endpoint === checkRuns);
+      return [];
+    },
+  };
+  const notices = [];
+  await audit(require, { env: { GITHUB_WORKSPACE: fileURLToPath(new URL("../", import.meta.url)) } },
+    { repo: { owner: "owner", repo: "repo" }, payload: { pull_request: eventPr } },
+    github, { info: message => notices.push(message), warning: assert.fail, setFailed: assert.fail });
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /satisfies the configured acceptance evidence/);
+});
+
+test("merge audit accepts empty association with immutable closed-event identity after source advances", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const script = source.split("          script: |\n")[1];
+  assert.ok(script);
+  const audit = new Function("require", "process", "context", "github", "core",
+    `return (async () => { ${script} })();`);
+  const eventPr = { number: 756, head: { sha, ref: "fix/audit", repo: { id: 11, full_name: "owner/repo", owner: { login: "owner" } } }, base: { ref: "main", repo: { id: 22 } }, created_at: "2026-11-30T06:00:00Z", merged_at: "2026-11-30T09:00:00Z" };
+  const advancedSha = "b".repeat(40);
+  const completedAt = "2026-11-30T08:00:00Z";
+  const run = { id: 101, head_sha: sha, head_branch: eventPr.head.ref, head_repository: { id: 11, full_name: "owner/repo" }, repository: { id: 22 },
+    event: "pull_request", path: ".github/workflows/ci.yml@refs/pull/756/merge",
+    run_attempt: 1, status: "completed", conclusion: "success", completed_at: completedAt,
+    run_started_at: "2026-11-30T07:00:00Z",
+    created_at: "2026-11-30T07:00:00Z", pull_requests: [] };
+  const pulls = Symbol("PR list");
+  const events = Symbol("Issue events");
+  const files = Symbol("PR files");
+  const reviews = Symbol("PR reviews");
+  const checkRuns = Symbol("check runs");
+  const github = {
+    rest: {
+      pulls: {
+        get: async () => ({ data: { ...eventPr, head: { ...eventPr.head, sha: advancedSha },
+          merged: true, merged_at: "2026-11-30T09:00:00Z", user: { login: "author" } } }),
+        list: pulls, listFiles: files,
+        listReviews: reviews,
+      },
+      checks: { listForRef: checkRuns },
+      actions: {
+        listWorkflowRuns: async ({ head_sha }) => {
+          assert.equal(head_sha, sha);
+          return { data: { workflow_runs: [run] } };
+        },
+        listJobsForWorkflowRunAttempt: async () => ({ data: { jobs: REQUIRED_CI_JOBS.map(name => ({
+          name, run_id: run.id, run_attempt: run.run_attempt, status: "completed", conclusion: "success",
+          completed_at: completedAt,
+        })) } }),
+      },
+      issues: { listEvents: events },
+    },
+    request: async (route) => route.includes("/attempts/")
+      ? { data: run } : { data: { id: 987, path: ".github/workflows/ci.yml" } },
+    paginate: async (endpoint) => {
+      if (endpoint === pulls) return [eventPr];
+      if (endpoint === events) return [{ event: "merged", created_at: eventPr.merged_at }];
+      if (endpoint === reviews) return [{ user: { login: "reviewer" }, state: "APPROVED",
+        commit_id: sha, submitted_at: completedAt }];
+      assert.ok(endpoint === files || endpoint === checkRuns);
+      return [];
+    },
+  };
+  const notices = [];
+  await audit(require, { env: { GITHUB_WORKSPACE: fileURLToPath(new URL("../", import.meta.url)) } },
+    { repo: { owner: "owner", repo: "repo" }, payload: { pull_request: eventPr } },
+    github, { info: message => notices.push(message), warning: assert.fail, setFailed: assert.fail });
+  assert.equal(notices.length, 1);
+  assert.match(notices[0], /satisfies the configured acceptance evidence/);
 });
