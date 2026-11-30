@@ -4035,3 +4035,24 @@ All seven are OPEN and unmerged; all have **0 formal APPROVED reviews**. COMMENT
 - No merge, Draft change, merge-hold removal, policy/permission change, or deployment change performed.
 - Tangible Round 102 branch work remains: #789 test commit `6d781b40...` and reviewer comment `7291111190`. Current CI still has the main quality-gates job QUEUED, not 0 Jobs; it has not completed. #797 likewise has its quality-gates job QUEUED.
 - This patrol's tangible progress: exact-head job-level refresh for #789/#797 (confirmed each has a real queued Windows quality-gates job, with metadata resolver already successful), updated all seven divergence counts, and recorded this handoff. Factory end-to-end execution and autonomous acceptance remain NOT PROVEN.
+
+
+---
+
+### Round 104 — GPT-2 live patrol (2026-12-01)
+
+- Main at patrol start: `b292f0624b3a07e38cc3472f29b035e1767ca120`; latest commit search confirmed it was still the tip. Combined status: Vercel FAILURE, target `build-rate-limit`.
+- All seven open PRs refreshed:
+  - #789 head `6d781b40dc15da3ecaa3f58c562813c761fce30d` at start, ahead 17 / behind 9, mergeable true, Draft. Core CI `46507345658` QUEUED; Clippy SUCCESS; Windows validation SKIPPED.
+  - #797 head `0905409c60b58fb158259222edf596676257bad2`, ahead 59 / behind 6, mergeable true, Draft. Core CI `46505359634` QUEUED; Clippy and preflight SUCCESS.
+  - #756 head `4677629960250a3b322804f80ac720ca659282ee`, ahead 8 / behind 116, mergeable true. Core CI QUEUED; Clippy SUCCESS; Windows and metadata-only checks SKIPPED.
+  - #766 head `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, ahead 11 / behind 459, mergeable false; Core CI PENDING, previous run CANCELLED, Clippy SUCCESS.
+  - #745 head `a0f67b7665150cb6b8a9f860c221446aa28b4150`, ahead 49 / behind 492, mergeable false; no exact-head workflow runs returned.
+  - #731 head `f8a9e985b4b57eecea495ed21b31979e51881afd`, ahead 10 / behind 499, mergeable false; old exact-head CI SUCCESS is stale.
+  - #711 head `7042a460af62518beb7b3414df00cd1841b48bce`, ahead 33 / behind 504, mergeable false; no exact-head workflow runs returned.
+- New substantive code fix on #789 branch `codex/factory-global-system-breaker-v1`: commit `5f8be8bf8d654fc0c46446ad18f6fdc706bb1ca9` changes successful-task breaker reset to `WHERE id=1 AND cooldown_until <= ?`, binding current time. An unrelated in-flight task's success can no longer clear a still-active global cooldown; after the deadline, successful completion can still reset the breaker. The update remains in the existing transaction.
+- This pairs with regression test commit `6d781b40dc15da3ecaa3f58c562813c761fce30d` covering two already-leased workers, one shared system failure, unrelated in-flight success, and a third claim blocked until cooldown expires.
+- Verified updated source contents and PR #789 HEAD equals `5f8be8bf...`. Posted implementation explanation/review request comment `7291211763`. No workflow run was returned yet for the new implementation commit; code/test are NOT CI-verified.
+- No PR merged. #789 remains a shared queue state-machine fix requiring exact-head tests/review; #797 remains trusted workflow/OIDC-sensitive; #756 remains merge-audit trust-sensitive; remaining PRs are severely stale and/or non-mergeable.
+- No secrets, permissions, branch protection, Actions policy, or deployment settings changed. Factory end-to-end execution remains NOT PROVEN.
+- Round 104 tangible work: implemented the cooldown-preserving conditional reset on #789 branch, verified branch content/HEAD, and requested review; refreshed all seven PR exact-head states and CI; recorded this handoff.
