@@ -3198,7 +3198,7 @@ All six PRs remain OPEN and non-Draft. The workflow list was refreshed using eac
 - Latest commit: `fix(acceptance): report non-applicable gate events explicitly`.
 - Factory PR #683 is CLOSED / MERGED; merge commit `ea777132f503d0e25bdfbe5879a41600406ab578`. This is a completed delivery, not an open PR.
 - Main combined status: Vercel FAILURE, target `build-rate-limit` (provider quota; not source-test failure).
-- Main workflow run #46388966789 (Agent Factory Recovery Failure Observer): COMPLETED / SUCCESS; job #141746210454? No — observer job ID #141746121096: SUCCESS.
+- Main workflow run #46388966789 (Agent Factory Recovery Failure Observer): COMPLETED / SUCCESS; job #141746318006: SUCCESS.
 - Main PR Acceptance Gate run #46388919180 evaluated PR #786 at exact HEAD `e27d648e5e44960ff4db9529dea80f45c7a88d74`, result HOLD / FAILURE with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING` findings, and `APPROVAL_MISSING`. This is an advisory PR acceptance result, not a Main code-test failure.
 - Main SHA has only the Vercel combined-status context in the returned status API; do not report all Main CI green.
 
