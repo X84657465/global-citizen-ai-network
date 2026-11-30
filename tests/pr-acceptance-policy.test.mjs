@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
@@ -416,7 +417,7 @@ test("merge audit accepts pre-merge evidence for the event HEAD after the source
     },
   };
   const notices = [];
-  await audit(require, { env: { GITHUB_WORKSPACE: new URL("../", import.meta.url).pathname } },
+  await audit(require, { env: { GITHUB_WORKSPACE: fileURLToPath(new URL("../", import.meta.url)) } },
     { repo: { owner: "owner", repo: "repo" }, payload: { pull_request: eventPr } },
     github, { info: message => notices.push(message), warning: assert.fail, setFailed: assert.fail });
   assert.equal(notices.length, 1);
