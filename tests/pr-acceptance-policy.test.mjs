@@ -74,6 +74,21 @@ test("rejects skipped Factory jobs and missing, duplicate or failed critical ste
     assert.ok(evaluateAcceptance(valid({ factory })).failures.some(item => item.code === code), code);
   }
 });
+test("Factory acceptance requires the Windows supervisor harness independently of the configured step list", () => {
+  const name = "Exercise desktop one-click Windows supervisor harness";
+  assert.ok(REQUIRED_FACTORY_STEPS.includes(name));
+  for (const [mutate, code] of [
+    [steps => steps.filter(step => step.name !== name), "FACTORY_STEP_MISSING"],
+    [steps => steps.map(step => step.name === name ? { ...step, conclusion: "skipped" } : step), "FACTORY_STEP_NOT_SUCCESS"],
+    [steps => [...steps, { name, status: "completed", conclusion: "success" }], "FACTORY_STEP_DUPLICATE"],
+  ]) {
+    const factory = validFactory();
+    factory.jobs[0].steps = mutate(factory.jobs[0].steps);
+    const result = evaluateAcceptance(valid({ factory }));
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(item => item.code === code && item.detail.includes(name)), code);
+  }
+});
 test("PR acceptance requires exact-head Factory E2E before evaluating the acceptance policy", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
