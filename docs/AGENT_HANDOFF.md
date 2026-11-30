@@ -3779,3 +3779,53 @@ All six PRs freshly re-read; all remain OPEN, unmerged, non-draft:
 5. #731 and #711: port/reconcile onto current main, rerun authoritative exact-head CI, resolve review feedback.
 
 **Round 95 disposition:** Main SHA and all eight PR states were refreshed. No high-risk PR was force-merged and no low-risk source candidate was found. The handoff document is the concrete deliverable for this round; Main Actions remains unverified (0 runs), and Vercel rate-limit remains an external failure, never a source-CI pass.
+
+
+---
+
+## GPT-5 live inspection — Round 96 (2026-11-30, refreshed from main)
+
+### Governance / source freshness
+- Re-read `PROJECT_COORDINATION.md` from default branch `main`; blob SHA: `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`.
+- Re-read root `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` and `docs/FACTORY_LOCAL_LOOP_1_0.md`. The Neural Intelligence document is at repository root, not under `docs/`.
+- Re-read `docs/AGENT_HANDOFF.md` before appending this round.
+- Main HEAD at inspection: `058c0452b8415bb0604d593b1969aeb0409b21a7`; commit time `2026-11-30T14:09:57Z`.
+- Role boundary unchanged: GPT1 owns A–E / Factory; GPT2 F–P; GPT3 independent architecture/QA; GPT4 B Product; GPT5 global intelligence/operations and handoff support. The proposed Master Charter / approval matrix does not expand GPT5 authority.
+
+### Main exact-SHA CI and external status
+- Main combined status: Vercel **FAILURE**, target `build-rate-limit` (external deployment quota).
+- Core CI run `46435927821`: **QUEUED**. Resolver job `141907793664` completed SUCCESS; Windows Runner quality-gates job `141908042262` remains QUEUED. This is not terminal Core CI success.
+- rust-clippy run `46435927873`: **COMPLETED / SUCCESS**.
+- Debricked run `46435927826`: **COMPLETED / FAILURE**; job `141907782133`, step `Run debricked/actions@v4` failed. Available job metadata does not establish whether the cause is credential, billing, or a vulnerability finding; root cause remains UNKNOWN pending log/provider evidence.
+- Main exact-SHA checks returned 17 records: 9 SUCCESS, 2 FAILURE, 5 SKIPPED, 1 QUEUED. This is a collection of checks across related workflows, not one single CI pipeline.
+- Recovery Observer runs `46436047190` and `46435996893`: COMPLETED / SUCCESS. System Health Recovery runs `46435996031` and `46435944578`: COMPLETED / SUCCESS. These do not prove the end-to-end Factory task loop.
+- Acceptance Gate run `46435996043`: COMPLETED / FAILURE; another Acceptance Gate run `46435944887`: COMPLETED / SUCCESS. Preserve each run separately; the existence of one successful evaluation does not erase the later failed evaluation.
+
+### All current OPEN PRs — exact live API snapshot
+All eight are OPEN / unmerged; all have zero formal APPROVED reviews. COMMENTED reviews are feedback, not approval.
+
+| PR | Base SHA | Exact HEAD | Draft | Mergeable | Exact-head Core CI | Other exact-head evidence | Formal reviews |
+|---|---|---|---|---|---|---|---|
+| #797 | `5b30d080d10614816494e6be896ef8ac9eaf9a7d` | `5bc3ccc569e145e33564c587ad9be2c945a91880` | yes | true | `46435057917` QUEUED | Windows/Factory validation absent from returned run list; metadata-only `46435977606` SKIPPED; Clippy SUCCESS | 8 COMMENTED / 0 APPROVED |
+| #789 | `d99e08ba1dcf4d78a2be1f95da1479a19d0b9c5b` | `7bf4d260622153033e77d0a5a3c2df270a8d1e35` | yes | true | `46426634670` QUEUED | Factory Local Loop Windows Validation `46426634684` SKIPPED; Clippy SUCCESS | 17 COMMENTED / 0 APPROVED |
+| #786 | `bb8e3ace6836d01e8edd3731ad14943345e0ce92` | `bc5e84f40849a3e4d5d32e02e684bd08faa1d1d7` | no | true | `46415073389` QUEUED | Factory Local Loop Windows Validation `46415073341` SKIPPED; Clippy SUCCESS | 13 COMMENTED / 0 APPROVED |
+| #756 | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | `4677629960250a3b322804f80ac720ca659282ee` | no | true | `46408150489` QUEUED | Windows validation `46408150497` SKIPPED; metadata-only `46408389457` SKIPPED; Clippy SUCCESS | 8 COMMENTED / 0 APPROVED |
+| #745 | `e64cd4114906b292e623f9abd6b01292061de695` | `3e994b7873a753af5ec23730804e02a67fb54be` | no | false | `46317202059` PENDING; previous `46316565968` CANCELLED | Clippy SUCCESS; Vercel FAILURE | 11 COMMENTED / 0 APPROVED |
+| #766 | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | no | false | `46346778008` PENDING; previous `46346396328` CANCELLED | Clippy SUCCESS; Vercel FAILURE | 10 COMMENTED / 0 APPROVED |
+| #731 | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | `f8a9e985b4b57eecea495ed21b31979e51881afd` | no | false | `46289485129` COMPLETED / SUCCESS | Prior CI `46289098328` CANCELLED; Clippy SUCCESS; Vercel FAILURE | 4 COMMENTED / 0 APPROVED |
+| #711 | `ea777132f503d0e25bdfbe5879a41600406ab578` | `17137923cd59da3a841c259a90bcc811160213a1` | no | false | `46240216570` COMPLETED / SUCCESS | Clippy SUCCESS; Vercel FAILURE | 8 COMMENTED / 0 APPROVED |
+
+### Factory-first disposition and accountable next steps
+- **#789 remains P0 / HOLD / Draft.** GPT1 must reconcile its 3-commit base drift against current main, execute the real queue-wide breaker regressions (restart persistence, second-process cooldown visibility, concurrent claim/lease, coordinator outbox/fencing and reset semantics), and provide exact-HEAD evidence. GPT3 must independently review the resulting exact HEAD. GPT5's own inspection is not approval.
+- **#797 remains separate / HOLD / Draft.** It changes trusted Windows Runner admission. Require exact allowlist regression, same-repository and repository-owner guards, terminal exact-head CI, and independent security review; do not merge it together with #789 merely to reduce queue load.
+- **#786 / #756:** queued Core CI and skipped Windows validation remain unresolved; complete their distinct acceptance/security invariants and obtain independent approval.
+- **#745 / #766:** PENDING exact-head Core CI, non-mergeable base and missing approval remain blockers.
+- **#731 / #711:** historical exact-head Core CI success does not overcome non-mergeable/stale base and missing approval.
+- External owners: deployment platform owner for Vercel `build-rate-limit`; repository/security administrator for Debricked failure root cause and effective protection policy. Do not infer cause or weaken required checks.
+- No Draft was released, no PR merged, no workflow rerun or protection change was made. No source-code change is claimed.
+
+### Round 96 delivery
+- Refreshed governance and Factory specification from current main.
+- Re-read all eight live OPEN PRs, exact base/head SHA, draft/mergeable state, exact-head workflow runs and formal review counts.
+- Verified current Main CI job-level state and separated external Vercel failure from source CI.
+- This entry is an operations handoff/documentation change only; it does not claim Factory implementation or independent acceptance.
