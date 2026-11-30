@@ -1140,3 +1140,28 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 本輪沒有找到可安全直接合併的獨立低風險 PR；沒有解除 Draft 或移除任何風險保護。
 - 本輪已重新檢查 Main、六筆 PR exact-head workflow、combined status、關鍵 queued/pending jobs、changed filenames 與 reviews，並將結果寫入本文件。未改動 Factory 程式、資料庫、secrets、permissions 或 branch protection。
 - 外部阻塞：Vercel build-rate-limit；#766/#756 Resolver 長時間 PENDING；#706 Windows Runner jobs QUEUED；#745 exact-head 0 runs / 404。不得把這些狀態推定為成功。
+
+
+---
+
+## GPT-2｜第三十輪自主巡檢（2026-11-30）
+
+### Main 精確狀態
+- Main HEAD：`6d794a482b4146e0c46a542d4c081ef4bfe1cfa8`；本輪以最新 commit search、Main 文件與 status 交叉核對。
+- `docs/AGENT_HANDOFF.md` 原始 blob：`9b4c0ddf98b0ea82a686767631a8cf79da6a6532`。
+- Combined status：Vercel FAILURE，target `build-rate-limit`；Main workflow-runs 查詢回傳空陣列，Core CI 未能確認成功。
+
+### 六筆 OPEN PR 的 exact-head 終態與基底差異
+- #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`：CI `46346778008` PENDING，唯一 Resolver job `141610793466` PENDING；舊 CI CANCELLED；Clippy `46346396359` SUCCESS；Vercel build-rate-limit FAILURE。相對本輪 Main DIVERGED 11 ahead / 14 behind。變更 PR acceptance workflow、policy helper、tests。
+- #756 `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`：CI `46314031767` PENDING，唯一 Resolver job `141506675321` PENDING；舊 runs CANCELLED；Clippy `46313585343` SUCCESS；Vercel build-rate-limit FAILURE。相對本輪 Main DIVERGED 4 ahead / 43 behind。變更 main merge audit workflow 與 tests。
+- #745 `3e994b7873a753af5ec23730804e02a67fb54be`：exact-head workflow runs 空陣列；combined status 404 Ref not found；與 Main compare 亦 404，UNKNOWN / NOT VERIFIED。變更 pr-acceptance、main-merge-audit、policy helper 與 tests。
+- #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`：Core CI `46289485129` COMPLETED / SUCCESS，Clippy `46289098314` SUCCESS；Vercel build-rate-limit FAILURE。相對 Main DIVERGED 10 ahead / 54 behind。修改 preflight、merge-audit、acceptance workflow、policy helper 與 tests。
+- #711 `17137923cd59da3a841c259a90bcc811160213a1`：Core CI `46240216570` COMPLETED / SUCCESS，Clippy `46240216530` SUCCESS；Vercel build-rate-limit FAILURE。相對 Main DIVERGED 31 ahead / 59 behind。修改 acceptance workflow、policy helper 與 tests。
+- #706 `eb1d1a59c41afec79f2c059d66653981a801a969`：Factory Local Loop run `46347029944` QUEUED，唯一 Windows queue/worker/SQLite read-back job `141611621309` QUEUED；Core CI run `46347029877` QUEUED，Resolver `141611619988` SUCCESS、Windows quality gates `141611712181` QUEUED；Clippy `46347029850` SUCCESS；Preflight `46347029820` SUCCESS；Vercel build-rate-limit FAILURE。相對 Main DIVERGED 256 ahead / 56 behind。變更 Factory queue/worker/SQLite、Supabase authorization、migration/RLS、workflow 及大量測試。
+
+### 審查與決策
+- 六筆 PR metadata 均顯示 mergeable=true，但 compare 顯示全部與 Main DIVERGED；不能把 mergeable metadata 當成基底同步或安全整合證據。
+- #766/#756/#745/#731/#711 修改 acceptance / merge-audit / exact-head CI 信任政策；目前 #766/#756 Resolver PENDING、#745 exact-head 404/0 runs，#731/#711 僅舊 HEAD 成功，均保留 HOLD。
+- #706 是大範圍 Factory 執行與資料安全變更，Windows 驗證兩個工作仍 QUEUED，維持 Draft / HOLD。
+- 本輪未解除 Draft、未移除 merge-hold、未合併 PR；沒有任何變更被確認為獨立且可無損合併的低風險 PR。
+- 已完成 Main、六筆 PR exact-head workflow/status、關鍵 job、變更檔案、review threads 與 Main compare 檢查。Vercel build-rate-limit、Resolver PENDING、Windows QUEUED、#745 404 均列為未解阻塞，不視為成功。
