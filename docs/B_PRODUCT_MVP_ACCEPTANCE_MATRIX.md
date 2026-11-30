@@ -2,11 +2,22 @@
 
 **Owner:** GPT-4 / B Product Lead  
 **Tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479)  
-**Evidence baseline:** `main@4c1ff9526353554358e50f37539f67efbab51df9` (2026-12-01; source inventory rechecked)  
+**Evidence baseline:** `main@e4ef975e649f18e562112a9dee04803da86a7558` (2026-12-01; seven listed B source blobs re-fetched and match the inventory below)  
 **Status:** ACCEPTANCE PLAN / NOT ACCEPTED — no B application, browser, provider, or live RLS tests were run while preparing this matrix.  
 **Scope:** B end-user product only. This is not Factory acceptance, A→B adapter authorization, or permission to enable B Runtime.
 
 > Every PASS must cite an execution result tied to one exact candidate SHA. Source presence, migrations, static inspection, a prior deployment, or a successful unrelated PR do not satisfy runtime acceptance. PENDING, SKIPPED, CANCELLED, missing jobs, and NOT RUN are not PASS.
+
+
+## 0.1 Live main refresh — 2026-12-01
+
+**Current main:** `e4ef975e649f18e562112a9dee04803da86a7558`.
+
+The seven source files listed in §1 were re-fetched from this exact main SHA. Their Git blob SHAs match the inventory below (login page, workspace page/client, projects API, conversations API, AI chat API, and AI runtime config). This confirms the recorded source inventory remains current at this SHA; it does not upgrade any acceptance row to PASS.
+
+**Execution boundary:** No B browser journey, authenticated two-user isolation, live RLS/database, controlled provider, budget/idempotency concurrency, or production deployment test was executed during this refresh. All acceptance rows retain their existing NOT RUN / NOT ACCEPTED disposition until same-candidate execution evidence is attached.
+
+**Mainline CI context (separate from B product acceptance):** PR Acceptance Gate succeeded on this main SHA, while Windows quality gates were QUEUED, JavaScript/TypeScript analysis was IN_PROGRESS, Debricked failed because `DEBRICKED_TOKEN` was empty (Unauthorized), and Vercel reported a deployment rate limit. These mainline statuses are not B application test results.
 
 ## 1. Current source baseline (read-only inspection)
 
