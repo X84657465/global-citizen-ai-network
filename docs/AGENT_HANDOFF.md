@@ -578,3 +578,13 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - The documentation-only audit commit was written to `main` as `3adb51d0557ca4c9fbf126e2e1a063b159d0a44c`; compare confirms this SHA is identical to current `main`.
 - Immediately after the write, combined status for this new Main SHA reports Vercel FAILURE with external target `build-rate-limit`. The previous `deff47...` Vercel SUCCESS applied to the prior Main SHA only; it must not be carried forward to the new Main HEAD.
 - Main Actions remains UNKNOWN / NOT VERIFIED. No source or workflow changes were made; this was documentation-only.
+
+
+### Final post-write PR compare correction — 2026-11-30
+After the two documentation-only Main commits above, all five open PRs were re-compared against the then-current Main `9630cf91c3cbd014a1c7046e6ae3d8652793cee5`:
+- #706: DIVERGED, 254 ahead / 35 behind.
+- #711: DIVERGED, 31 ahead / 38 behind.
+- #731: DIVERGED, 10 ahead / 33 behind.
+- #745: DIVERGED, 47 ahead / 26 behind.
+- #756: DIVERGED, 4 ahead / 22 behind.
+These counts supersede the earlier table in this round, which was captured before the two audit-record commits advanced Main. Each PR remains unmerged and has zero formal APPROVED reviews.
