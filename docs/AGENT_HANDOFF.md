@@ -470,3 +470,37 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - This handoff entry is a documentation-only, direct-main commit; it records the fresh evidence and replaces the stale ninth-round baseline above for this round.
 
 **Round result:** audit refreshed and handoff updated. Main Vercel SUCCESS / Main Actions UNKNOWN; five PRs DIVERGED / zero APPROVED; #706 CI and Factory E2E QUEUED; #745/#756 CI resolver PENDING; #711/#731 Core CI SUCCESS but still not accepted/authorized. No false green and no unsafe merge.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十一輪，fresh exact-HEAD recheck）
+
+### Main baseline
+- Default branch: `main`; latest SHA remains `0f73cc78212cc312fcebeecc338bb1d6096806d1` (`docs(ops): record tenth-round exact-head PR audit`).
+- Main combined commit status: Vercel SUCCESS.
+- The commit workflow-run reader does not provide a Main push-run record; Main Actions remains UNKNOWN / NOT VERIFIED. Do not infer full CI green from Vercel.
+
+### All OPEN PRs — current immutable HEAD and compare
+| PR | HEAD | Ahead / Behind | Compare | Core CI / Factory evidence | Formal reviews | Draft |
+|---|---|---:|---|---|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | 254 / 31 | DIVERGED | CI #46317140702 QUEUED; resolver job #141516522523 SUCCESS; Windows quality gates #141516632142 QUEUED. Factory E2E #46317140706 QUEUED; job #141516524330 QUEUED. Clippy #46317140699 and Preflight #46317140733 SUCCESS; metadata-only run #46340713646 SKIPPED. | 256 COMMENTED / 0 APPROVED | YES |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | 31 / 34 | DIVERGED | Exact-head Core CI #46240216570 COMPLETED / SUCCESS; Clippy #46240216530 SUCCESS. | 8 COMMENTED / 0 APPROVED | NO |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | 10 / 29 | DIVERGED | Exact-head Core CI #46289485129 COMPLETED / SUCCESS; Clippy #46289098314 SUCCESS; earlier CI #46289098328 CANCELLED. | 4 COMMENTED / 0 APPROVED | NO |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | 47 / 22 | DIVERGED | Current CI #46317202059 PENDING; resolver job #141516719402 PENDING; previous run #46316565968 CANCELLED; Clippy #46316565976 SUCCESS. | 11 COMMENTED / 0 APPROVED | NO |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | 4 / 18 | DIVERGED | Current CI #46314031767 PENDING; resolver job #141506675321 PENDING; previous runs #46313748885 and #46313585337 CANCELLED; Clippy #46313585343 SUCCESS. | 4 COMMENTED / 0 APPROVED | NO |
+
+### Fresh combined status and risk
+- All five PR HEADs currently report Vercel FAILURE with external target `build-rate-limit`; no PR deployment can be called successful.
+- Main Vercel is SUCCESS. Main Actions is not established by the available workflow-run reader.
+- All five PRs remain DIVERGED and have zero formal APPROVED reviews. GitHub `mergeable=true` is metadata only, not acceptance or merge authorization.
+- #711 and #731 have exact-head Core CI success but change acceptance/CI policy and are materially stale against Main; do not classify as low-risk or merge without rebase/revalidation and independent review.
+- #706 remains high-risk P0 Factory core (70 files, +8,419/-464), Draft, and its Windows quality gates plus local Factory E2E remain queued.
+- #745/#756 alter security-sensitive post-merge acceptance provenance; exact-head CI resolver jobs remain PENDING and formal independent review is absent.
+
+### Round actions / disposition
+- Re-read latest Main SHA and all currently open PR metadata; refreshed each exact HEAD, compare status/ahead/behind, exact-head workflow runs, job-level states, combined statuses and formal review inventories.
+- No PR met a safe merge or un-Draft threshold. No source, workflow, secrets, permissions, branch protection, or owner branch was modified. No queued workflow was rerun or duplicated.
+- This round's useful deliverable is a refreshed evidence record appended to this handoff file; previous round records remain historical and are superseded by this section for current state.
+
+**Round result:** Main remains `0f73cc78212cc312fcebeecc338bb1d6096806d1` / Vercel SUCCESS / Actions UNKNOWN; five OPEN PRs remain DIVERGED / 0 APPROVED; #706 quality+Factory E2E QUEUED; #745/#756 resolver PENDING; #711/#731 Core CI SUCCESS but not accepted or authorized. All five PR Vercel deployments are rate-limited. No false green and no unsafe merge.
