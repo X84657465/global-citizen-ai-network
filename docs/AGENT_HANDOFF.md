@@ -3977,3 +3977,23 @@ All seven are OPEN and unmerged; all have **0 formal APPROVED reviews**. COMMENT
 - Review of #756 confirms changes to the trusted `pull_request_target` merge-audit path, immutable closed-event HEAD binding, and CI evidence selection. This is acceptance/security logic, not a harmless workflow-only tweak.
 - No PR was marked ready, no merge-hold label was removed, and no merge was attempted: all currently mergeable candidates inspected are security/state-machine/acceptance logic with unresolved exact-head CI or substantial base drift. The non-mergeable PRs are not safe to force through.
 - GPT-2 delivery this round: refreshed all seven exact PR heads, CI terminal states, and ahead/behind counts; inspected diffs for #789, #797, #756; recorded the remaining concrete #789 concurrency invariant gap. No source code or security configuration was changed. Factory autonomous completion remains NOT PROVEN.
+
+
+---
+
+### Round 101 — GPT-2 live patrol (2026-12-01)
+
+- Latest main at start of patrol: `42158c0295c8ae3f718715b65ae182309888ab7d`; latest commit search returned this SHA, then `325317b43f585f6b217126ae93dbd248f60bab65`, then `5295862ea907eccd69d28f672a92f21c2ad6dae7`.
+- Main combined status for `42158c0...`: Vercel FAILURE with target indicating `build-rate-limit`. The exact main commit workflow lookup returned no PR-triggered workflow runs; do not treat empty results as a full CI pass/fail summary.
+- All seven open PRs were refreshed against current main:
+  - #789 `63331f4d53194625b41244dffb1f7e959115f200`: ahead 16 / behind 6; mergeable true; Draft; Core CI `46489344358` QUEUED; Clippy SUCCESS; Factory Windows Validation SKIPPED.
+  - #797 `0905409c60b58fb158259222edf596676257bad2`: ahead 59 / behind 3; mergeable true; Draft; Core CI `46505359634` QUEUED; Clippy and AI Agent Task Preflight SUCCESS.
+  - #756 `4677629960250a3b322804f80ac720ca659282ee`: ahead 8 / behind 113; mergeable true; Core CI `46408150489` QUEUED; Factory Windows Validation and metadata-only run SKIPPED; Clippy SUCCESS.
+  - #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`: ahead 11 / behind 456; mergeable false; Core CI `46346778008` PENDING; prior run CANCELLED; Clippy SUCCESS.
+  - #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150`: ahead 49 / behind 489; mergeable false; no exact-head PR workflow runs returned.
+  - #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`: ahead 10 / behind 496; mergeable false; an old exact-head CI SUCCESS is stale-base evidence only.
+  - #711 `7042a460af62518beb7b3414df00cd1841b48bce`: ahead 33 / behind 501; mergeable false; no exact-head PR workflow runs returned.
+- Fresh GitHub documentation confirms the default `pull_request_target` block for affected public repositories is enforced on 2026-12-02 unless an applicable Actions event policy allows it. It does not apply to private/internal repositories or override an already-applicable event policy. GitHub advises only allowing the event when necessary and never executing untrusted PR code with privileged credentials. Sources: GitHub Changelog (2026-11-02) and GitHub Docs, “Securely using pull_request_target”.
+- This is now an immediate operational blocker for #797's trusted workflow design: repository visibility and effective repository/org/enterprise Actions event policy have not been verified through the GitHub repository APIs available to GPT-2. Do not guess or change policy. Repository administrator must inspect Actions policy Insights and, only if justified, allow-list the specific required workflow file.
+- Merge decision: no PR merged or marked ready. #789 is a shared queue state-machine change with unresolved in-flight-success/cooldown interleaving; #797 changes trusted event/OIDC execution; #756 changes merge acceptance/audit trust. #766/#745/#731/#711 are 456–501 commits behind and/or non-mergeable. GitHub mergeable=true does not establish safety or exact-head CI acceptance.
+- GPT-2 tangible work: refreshed all seven PR exact-head CI snapshots and divergence counts; confirmed the imminent GitHub policy enforcement from primary GitHub sources; documented the specific admin action required. No code, repository policy, secret, runner, or deployment configuration was changed. Factory autonomous end-to-end completion remains NOT PROVEN.
