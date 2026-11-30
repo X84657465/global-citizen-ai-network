@@ -1197,3 +1197,48 @@ test("task-scoped failures do not trip the queue-wide system breaker", () => {
   });
 });
 
+
+test("existing queue databases acquire the global breaker table without losing queued work", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-local-queue-breaker-migration-"));
+  const databasePath = join(directory, "factory.sqlite");
+  let queue = null;
+  try {
+    queue = createLocalFactoryQueue({ databasePath });
+    const original = queue.add({
+      id: "legacy-queued-task",
+      title: "Preserve pre-breaker queued work",
+      payload: { source: "legacy-database" },
+    });
+    queue.close();
+    queue = null;
+
+    // Simulate a database created by a queue version before the breaker table existed.
+    const legacyDatabase = new DatabaseSync(databasePath);
+    try {
+      legacyDatabase.exec("DROP TABLE factory_local_system_breaker");
+    } finally {
+      legacyDatabase.close();
+    }
+
+    queue = createLocalFactoryQueue({ databasePath });
+    assert.deepEqual(queue.get("legacy-queued-task"), original);
+
+    const migratedDatabase = new DatabaseSync(databasePath);
+    try {
+      const breaker = migratedDatabase.prepare(
+        "SELECT id,failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1"
+      ).get();
+      assert.deepEqual({ ...breaker }, {
+        id: 1,
+        failure_count: 0,
+        cooldown_until: 0,
+        last_error: null,
+      });
+    } finally {
+      migratedDatabase.close();
+    }
+  } finally {
+    queue?.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
