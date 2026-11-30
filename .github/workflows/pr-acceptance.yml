@@ -62,7 +62,7 @@ jobs:
                 const association = run.pull_requests[0];
                 return association.number === expected.number &&
                   association.base && association.base.ref === expected.baseRef &&
-                  association.base.repo && association.base.repo.full_name === expected.repositoryFullName &&
+                  association.base.repo && association.base.repo.id === expected.repositoryId &&
                   association.head && association.head.sha === expected.headSha;
               };
             const owner = context.repo.owner;
@@ -129,7 +129,7 @@ jobs:
                 run.event === 'pull_request' && run.path === '.github/workflows/ci.yml' &&
                 isExactPullRequestRunAssociation(run, {
                   number: prNumber, baseRef: 'main',
-                  repositoryFullName: owner + '/' + repo, headSha
+                  repositoryId: pr.base.repo.id, headSha
                 }))
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
             const selectedRun = matchingRuns[0] || null;
