@@ -5,7 +5,7 @@
 - PR #771 is CLOSED / MERGED; merge SHA and current Main SHA: `3f148514b6f453afbd1555f4d081d43dda77afb6`.
 - #771's merge was a documentation-only delivery. It did not establish code acceptance or make Main CI green.
 - Current Main combined status: Vercel FAILURE with target `build-rate-limit`; no pull-request-triggered workflow runs were returned for the merge SHA at this inspection. Do not infer CI success from the merge.
-- #773 exact HEAD `bd8a52456afba0feff12439f141292d174841bb1`: CI run `46361645785` PENDING with the metadata resolver job PENDING; rust-clippy `46361645766` SUCCESS; Vercel FAILURE (`build-rate-limit`). This is not full CI acceptance.
+- PR #773 current exact HEAD at this correction: `47b0ce6d690c17eb16ef215d329d65a5ee0b46cc`; CI run `46361808688` PENDING with only metadata resolver job `141658427715` PENDING; rust-clippy run `46361808826` SUCCESS; Vercel FAILURE (`build-rate-limit`). This is not full CI acceptance. The earlier `bd8a...` / run `46361645785` values are the prior pre-correction attempt, not the current HEAD.
 - Six other PRs remain open: #706, #711, #731, #745, #756, and #766. Their acceptance/CI trust-boundary or Factory-core scopes remain separately gated; current exact-head run states must be refreshed before any later decision.
 
 # GPT5 Live Operations Audit — Round 53
