@@ -133,15 +133,41 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-function matchesPullRequestRun(run, pull) {
+function matchesPullRequestRun(run, pull, allowUnambiguousFallback = false) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
-      run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
+      run.head_branch !== pull.head.ref) return false;
+  // GitHub can omit pull_requests entirely. A caller may enable the fallback
+  // only after proving this exact head branch/SHA/base identifies one PR.
+  if (!Array.isArray(run.pull_requests) || run.pull_requests.length === 0) {
+    return allowUnambiguousFallback === true;
+  }
   // GitHub may retain a stale nested PR association SHA. The workflow run's
   // top-level head_sha is authoritative; nested metadata identifies PR and refs.
   return run.pull_requests.some((candidate) =>
     candidate.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
     candidate.base?.ref === pull.base.ref);
+}
+
+function getPullRequestHeadFilter(pull) {
+  const owner = pull?.head?.repo?.owner?.login;
+  const ref = pull?.head?.ref;
+  return typeof owner === "string" && owner.length > 0 &&
+    typeof ref === "string" && ref.length > 0 ? owner + ":" + ref : null;
+}
+
+function isUnambiguousPullRequestFallback(pull, prNumber, headSha, candidates) {
+  const headRepo = pull?.head?.repo?.full_name;
+  if (!Number.isSafeInteger(prNumber) || pull?.number !== prNumber ||
+      !headRepo || pull?.head?.sha !== headSha || !Array.isArray(candidates)) return false;
+  const sameHeadIdentity = candidates.filter(candidate =>
+    candidate?.head?.repo?.full_name === headRepo &&
+    candidate?.head?.sha === headSha && candidate?.head?.ref === pull.head.ref
+  );
+  const exactPull = sameHeadIdentity.filter(candidate =>
+    candidate.number === prNumber && candidate.base?.ref === pull.base?.ref
+  );
+  return exactPull.length === 1 && sameHeadIdentity.length === 1;
 }
 
 module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
