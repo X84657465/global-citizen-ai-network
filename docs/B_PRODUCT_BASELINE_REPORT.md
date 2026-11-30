@@ -1,5 +1,20 @@
 # GCAN B Product Baseline Report
 
+## 0.1 Live repository refresh — exact Main 648e684 (2026-12-01, Asia/Taipei)
+
+**Refresh status:** LIVE SNAPSHOT — supersedes Section 0 below for current-state decisions. Older detailed inventories remain historical unless explicitly re-verified.
+- Main HEAD: `648e6845beadbdfc2a50c78b899ca2a147731045`; branch protection enabled.
+- Main PR Acceptance Gate: run `46518377034` SUCCESS on this exact SHA. This is not B Product acceptance.
+- Main Core CI: run `46510963941` QUEUED; resolver job `142173853553` SUCCESS; Windows quality gates job `142174016128` QUEUED with zero steps. Build/test/lint/audit evidence is NOT RUN.
+- Debricked: run `46510964008`, job `142173840407`, failed at `Run debricked/actions@v4`; action-level root cause UNKNOWN from available metadata. No vulnerability conclusion is justified yet.
+- Recovery Observer and System Health Recovery: runs `46518424094` and `46518376780` SUCCESS; they do not replace Core CI or product acceptance.
+- Seven open PRs: #797, #789, #766, #756, #711, #731, #745. All are Factory/acceptance-control changes, all DIVERGED from current Main; do not reclassify them as B Product work or merge them under this B report.
+- B acceptance: Issue #479 remains the tracker; 17/17 acceptance rows NOT RUN / NOT ACCEPTED. Browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E execution remain UNKNOWN / NOT RUN.
+- A→B contract remains preparation-only. B Runtime remains BLOCKED / PREPARATION ONLY.
+
+**Scope:** this refresh corrects the live evidence pointer only. No B source, database schema, RLS, workflow, secret, provider traffic, production data or deployment was changed.
+
+
 ## 0. Live refresh — 2026-12-01 (Asia/Taipei)
 
 **Refresh status:** LIVE REPOSITORY SNAPSHOT — this section supersedes the historical snapshot below for current-state decisions. The detailed inventory and backlog sections later in this document remain historical observations from the original 2026-11-23 baseline unless explicitly re-verified here.
