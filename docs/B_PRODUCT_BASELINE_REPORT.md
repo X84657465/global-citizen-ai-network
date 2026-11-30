@@ -1,19 +1,29 @@
 # GCAN B Product Baseline Report
 
-## 0.1 Live repository refresh — exact Main 648e684 (2026-12-01, Asia/Taipei)
+## 0.2 Live repository refresh — exact Main 3db6e13 (2026-12-01, 06:11 Asia/Taipei)
 
-**Refresh status:** LIVE SNAPSHOT — supersedes Section 0 below for current-state decisions. Older detailed inventories remain historical unless explicitly re-verified.
-- Main HEAD: `648e6845beadbdfc2a50c78b899ca2a147731045`; branch protection enabled.
-- Main PR Acceptance Gate: run `46518377034` SUCCESS on this exact SHA. This is not B Product acceptance.
-- Main Core CI: run `46510963941` QUEUED; resolver job `142173853553` SUCCESS; Windows quality gates job `142174016128` QUEUED with zero steps. Build/test/lint/audit evidence is NOT RUN.
-- Debricked: run `46510964008`, job `142173840407`, failed at `Run debricked/actions@v4`; action-level root cause UNKNOWN from available metadata. No vulnerability conclusion is justified yet.
-- Recovery Observer and System Health Recovery: runs `46518424094` and `46518376780` SUCCESS; they do not replace Core CI or product acceptance.
-- Seven open PRs: #797, #789, #766, #756, #711, #731, #745. All are Factory/acceptance-control changes, all DIVERGED from current Main; do not reclassify them as B Product work or merge them under this B report.
-- B acceptance: Issue #479 remains the tracker; 17/17 acceptance rows NOT RUN / NOT ACCEPTED. Browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E execution remain UNKNOWN / NOT RUN.
+**Refresh status:** LIVE SNAPSHOT — this section supersedes the older live snapshots below for current-state decisions. Historical inventories remain historical unless explicitly re-verified.
+
+- Main HEAD: `3db6e138ce159623004c0972d067b03e96748444`; latest commit `docs(b-product): refresh exact-main acceptance evidence`.
+- Main PR Acceptance Gate: run `46519737770` COMPLETED / SUCCESS on this exact SHA. This validates only the configured acceptance workflow, not B Product runtime acceptance.
+- Main Core CI: run `46519724319` QUEUED on this exact SHA. Resolver job `142204902036` SUCCESS; Windows quality-gates job `142205044777` QUEUED. Tests, types, lint, audit and production build remain NOT RUN until that job executes.
+- Debricked Scan: run `46519724459`, job `142204890790`, FAILURE. Retrieved job log identifies the direct cause: `Unauthorized. Specify access token` while initializing scan for `package-lock.json`. The log also reports enterprise billing-plan validation connection failure and fingerprint analysis not run. This is a scanner authorization/configuration failure; it is NOT evidence of a vulnerability finding, and no successful SCA scan is established.
+- Rust Clippy: run `46519724496` SUCCESS. CodeQL Actions and JavaScript/TypeScript analysis completed successfully in run `46519723601`.
+- Recovery Observer and System Health Recovery: runs `46519786910`, `46519774977`, `46519737578`, and `46519724229` SUCCESS. Recovery workflow success does not replace Core CI or product acceptance.
+- Main combined commit status: Vercel FAILURE, deployment rate limited with retry in 24 hours. This is an external preview/deployment quota blocker, not a code-test result.
+- Seven open PRs remain unmerged: #797, #789, #766, #756, #711, #731, #745. Exact current metadata: #797 OPEN/DRAFT/mergeable; #789 OPEN/DRAFT/mergeable; #766 OPEN/NOT DRAFT/dirty; #756 OPEN/NOT DRAFT/mergeable; #711 OPEN/NOT DRAFT/dirty; #731 OPEN/NOT DRAFT/dirty; #745 OPEN/NOT DRAFT/dirty. All seven are Factory/acceptance-control changes outside GPT4 B Product ownership.
+- Issue #479 remains OPEN with no assignee. B Product acceptance remains 17/17 rows NOT RUN / NOT ACCEPTED; browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E execution remain NOT RUN / UNKNOWN.
 - A→B contract remains preparation-only. B Runtime remains BLOCKED / PREPARATION ONLY.
 
-**Scope:** this refresh corrects the live evidence pointer only. No B source, database schema, RLS, workflow, secret, provider traffic, production data or deployment was changed.
+**Current blockers and owners:**
+1. Factory Core CI queue / zero-execution quality-gates job — GPT1 / Factory owner; exact job `142205044777`.
+2. Debricked authorization — GPT2 security/tooling owner to restore the approved scanner token/configuration through the repository's authorized secret-management process; no token or secret was accessed or changed by GPT4.
+3. Vercel deployment rate limit — external provider / project owner; wait for quota reset or use the approved deployment plan.
+4. B runtime acceptance — GPT4 maintains the acceptance matrix and Issue #479; execution remains gated by Factory-first requirements and independent review.
 
+**Scope:** this refresh updates only the B Product baseline evidence pointer and current status. No B source, database schema, RLS, workflow, secret, provider traffic, production data or deployment was changed.
+
+---
 
 ## 0. Live refresh — 2026-12-01 (Asia/Taipei)
 
