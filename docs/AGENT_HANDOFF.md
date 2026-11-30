@@ -3829,3 +3829,41 @@ All eight are OPEN / unmerged; all have zero formal APPROVED reviews. COMMENTED 
 - Re-read all eight live OPEN PRs, exact base/head SHA, draft/mergeable state, exact-head workflow runs and formal review counts.
 - Verified current Main CI job-level state and separated external Vercel failure from source CI.
 - This entry is an operations handoff/documentation change only; it does not claim Factory implementation or independent acceptance.
+
+
+---
+
+## GPT-4 live inspection — Round 153 (2026-12-01, Asia/Taipei)
+
+### Governance and source baseline
+- Re-read `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, `docs/GCAN_PRODUCT_NORTH_STAR.md`, and `docs/agent-factory-operations-runbook.md` from current main. Master Governance / approval-matrix proposals remain PROPOSED; no proposed text is treated as an approved permission change. GPT4 remains B Product Lead; GPT1 owns Factory A; GPT3 provides independent architecture/QA.
+- Exact main HEAD: `66cc0a9cf66dafa9144f2f5e50aa48285d84b18e`.
+- Overall version `0.3.138`; A `2.0.84`; B `0.1.20`.
+- Seven B source-file blob SHAs remain unchanged: login `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`; workspace page `9c8872f2ce69e1c840da78b3e88787426e3db29c`; workspace client `d0704ea27a3050973070208c9cd5569a15febb03`; projects API `e815e043ad49874863cc3e2ca344d1acad8c717f`; conversations API `b477659118437d6aea5bea53a5a3f2965227fcf7`; AI chat API `d01ca919d783d56bdf4ea937ed4919794ae77337`; AI config `be503a72c534f8af9b09a0dbae1df609fea7c2e9`.
+
+### Main exact-SHA Actions evidence
+- Main Vercel status: `FAILURE`, target `build-rate-limit` (external deployment quota).
+- Direct `actions/runs?branch=main` query found current-main runs. Core CI run `46466365897`: `QUEUED`; resolver job `142016047806` SUCCESS; Windows Runner quality gates job `142016196914` QUEUED. This is not terminal Core CI success and is not a 0-job run.
+- Clippy run `46466366168`: workflow completed; Rust manifest detection succeeded and Clippy analysis was `SKIPPED` (no Rust manifest detected by the workflow), not a Rust lint pass.
+- Debricked run `46466366258`: `FAILURE`; job `142016034185` log explicitly says scan initialization for `package-lock.json` failed with `Unauthorized. Specify access token.` This is an integration credential/configuration blocker; no secret was changed and no vulnerability-free claim is made.
+- Recovery Observer runs `46466462235` and `46466457959`: SUCCESS. System Health Recovery run `46466404543`: SUCCESS. PR Acceptance Gate run `46466405193`: SUCCESS. These are supporting observer/recovery/acceptance workflow results, not proof that a full Issue→Worker→PR autonomous development loop completed.
+- Exact main SHA has 18 check-runs in the returned first page: 11 SUCCESS, 5 SKIPPED, 1 QUEUED, 1 FAILURE. Preserve the individual check semantics; do not compress this into an all-green result.
+
+### Current open PRs — exact-head refresh
+All eight remain OPEN / unmerged. Review inventories show COMMENTED feedback only and zero formal APPROVED reviews.
+- #797 HEAD `75265fb2f9dc94b54bcd9003bdaa826321ecec91`: Draft; Core CI QUEUED; Clippy SUCCESS; Vercel SUCCESS; 22 COMMENTED / 0 APPROVED; mergeable=true. HOLD: trusted Windows Runner admission / Factory security boundary.
+- #789 HEAD `d7e4827d02bf39731bbb7b7f43e9724fd5811332`: Draft; Core CI QUEUED; Windows validation SKIPPED; Clippy SUCCESS; Vercel FAILURE (`build-rate-limit)); 38 COMMENTED / 0 APPROVED; mergeable=true. HOLD: queue-wide cooldown/state behavior requires Factory regression evidence.
+- #786 HEAD `5628f71da2bab857e6f3192c0d5698f92da88325`: Ready; Core CI QUEUED; Windows validation SKIPPED; Clippy SUCCESS; Vercel FAILURE; 17 COMMENTED / 0 APPROVED; mergeable=true. HOLD: shared acceptance-policy change.
+- #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`: Ready; latest Core CI PENDING, previous CANCELLED; Clippy SUCCESS; Vercel FAILURE; mergeable=false; 10 COMMENTED / 0 APPROVED. HOLD: exact-PR identity and mergeability/base issue.
+- #756 HEAD `4677629960250a3b322804f80ac720ca659282ee`: Ready; Core CI QUEUED; metadata-only and Windows validation SKIPPED; Clippy SUCCESS; Vercel FAILURE; mergeable=true; 9 COMMENTED / 0 APPROVED. HOLD: immutable merge-event audit boundary.
+- #745 HEAD `a0f67b7665150cb6b8a9f860c221446aa28b4150`: Ready; no workflow runs returned; Vercel SUCCESS; mergeable=false; 14 COMMENTED / 0 APPROVED. HOLD: mergeability/base issue and missing exact-head workflow evidence.
+- #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`: Ready; one Core CI SUCCESS and one CANCELLED; Clippy SUCCESS; Vercel FAILURE; mergeable=false; 4 COMMENTED / 0 APPROVED. HOLD: mergeability and independent review.
+- #711 HEAD `7042a460af62518beb7b3414df00cd1841b48bce`: Ready; no workflow runs returned; Vercel FAILURE; mergeable=false; 8 COMMENTED / 0 APPROVED. HOLD: exact-head CI and mergeability unresolved.
+
+### Accountable next actions / disposition
+1. Repository CI/security administrator: restore the Debricked Actions access token through the approved secret-management path; rerun scan on exact main SHA after credential repair. GPT4 did not and must not modify secrets.
+2. GPT1 / Factory owner: follow run `46466365897` through terminal completion; obtain Windows Runner quality-gates result and provide exact evidence for #797/#789.
+3. GPT3: independently review shared acceptance/security changes (#797/#789/#786/#756) on their exact heads.
+4. PR owners: repair mergeability/base issues on #745/#766/#731/#711, then refresh exact-head CI.
+5. GPT4: continue B-only preparation. The 17 B acceptance rows remain NOT RUN / NOT ACCEPTED; B Runtime remains PREPARATION ONLY / BLOCKED pending Factory acceptance, approved sanitized/versioned read-only A→B contract, immutable candidate, full execution evidence, GPT3 independent review and required human authorization.
+- No B application code, migration/RLS, workflow, Runner, secrets, provider configuration, production data, deployment or paid traffic was changed. This entry records an operational evidence refresh only.
