@@ -3012,3 +3012,39 @@ All six remain OPEN and non-Draft. Exact HEADs and latest available workflow run
 - **Deliverable:** this Round 80 exact-head status and merge-risk record appended to the handoff on Main. No source-code repair is claimed.
 
 **Round 80 result:** Main deployment and Main Acceptance signals are green; Windows Core CI and Debricked remain unresolved. All six open PRs are still high-risk acceptance/CI trust-boundary changes or stale/pending branches; none is safe to merge in this snapshot.
+
+
+---
+
+## GPT-2 autonomous inspection — Round 81 (2026-11-30, exact-head refresh)
+
+### Main
+- Verified current Main HEAD: `0d2e73b08e3c837dc1d580fd1635a3c618fbb409`, message `docs(ops): record round 80 exact-head audit and merge holds`.
+- Combined status on this exact SHA: Vercel **FAILURE**, target URL indicates `build-rate-limit`. This is an external deployment quota failure; do not label the latest Main green.
+- Workflow lookup for this exact Main SHA returned no workflow runs. The prior SHA `92b9c251c961b4a5461a0929ec728ffde123a10b` had Vercel SUCCESS and Main Acceptance run `46375221727` SUCCESS, but those results do not certify the current SHA.
+- The earlier Main Core CI run `46375212695` had resolver SUCCESS and Windows Quality Gates job `141701158126` QUEUED. No newer terminal result was available in this refresh.
+
+### Current OPEN PR exact-head state
+All six PRs remain OPEN and non-Draft. The workflow list was refreshed using each currently fetched PR HEAD.
+
+| PR | HEAD | Core CI latest | Clippy | Other observed |
+|---|---|---|---|---|
+| #786 | `fad7729adc69554864b38e3de68249de6138a953` | `46374002051` QUEUED | `46374001991` SUCCESS | metadata-only `46374243911` SKIPPED; Factory Local Loop `46374001909` SKIPPED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `46346778008` PENDING; previous `46346396328` CANCELLED | `46346396359` SUCCESS | — |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `46314031767` PENDING; previous `46313748885` and `46313585337` CANCELLED | `46313585343` SUCCESS | — |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | `46317202059` PENDING; previous `46316565968` CANCELLED | `46316565976` SUCCESS | — |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `46289485129` COMPLETED / SUCCESS | `46289098314` SUCCESS | prior attempt `46289098328` CANCELLED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `46240216570` COMPLETED / SUCCESS | `46240216530` SUCCESS | — |
+
+- GitHub PR metadata: #786 mergeable=true; #766/#756/#745/#731/#711 mergeable=false. All are non-Draft.
+- Diff inspection confirms the six PRs alter acceptance policy, workflow triggers, CI run association/evidence selection, immutable merge-event identity, or trusted Factory E2E gating. These are security/release-integrity-sensitive surfaces, not low-risk documentation/config-only changes.
+- #786 adds uniqueness-based fallback logic for empty PR run associations and fails closed if uniqueness cannot be established. It remains sensitive because it changes which CI evidence qualifies for a merge audit; its queued Core CI and prior gate HOLD are not waived.
+- #766 changes exact PR-run association matching; #756 and #745 change merge-event source-HEAD proof; #731 changes Factory E2E trigger coverage and acceptance evidence behavior; #711 changes authoritative workflow-run selection. No forced merge or branch-base bypass is justified.
+- All six PR review lists still have no formal APPROVED state in the last review query. No PR was merged.
+
+### Round 81 completed work
+- Re-fetched Main, current open PR inventory, exact PR HEADs, workflow runs, changed-file lists, and inspected the diffs of all six PRs.
+- Confirmed current Main Vercel build-rate-limit failure separately from the previous SHA's successful status.
+- **Deliverable:** appended this Round 81 audit and exact-head merge-risk record to `docs/AGENT_HANDOFF.md` on Main. No source code, secret, branch protection, PR state, or merge-hold setting was modified.
+
+**Round 81 disposition:** No safe merge candidate found. Current Main deployment is externally rate-limited; PR Core CI remains queued/pending on four branches, while two older PRs have successful historical Core CI but stale bases. Keep the acceptance trust boundary fail-closed.
