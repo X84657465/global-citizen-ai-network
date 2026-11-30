@@ -11,8 +11,8 @@ test("Factory Windows E2E supersedes stale PR #789 synchronize runs only", () =>
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 789 && github.event.action == 'synchronize' }}"),
+  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
+  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.number == 789 && github.event.action == 'synchronize' }}"),
     "only PR #789 synchronize may supersede an in-flight primary E2E run");
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
@@ -24,11 +24,11 @@ test("Factory Windows E2E supersedes stale PR #789 synchronize runs only", () =>
     "changes to the core CI dispatch and concurrency policy must trigger the Windows E2E regression");
   const admission = /^    if: (.+)$/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
-  assert.match(admission[1], /github\.event_name == 'pull_request'/);
+  assert.match(admission[1], /github\.event_name == 'pull_request_target'/);
   assert.match(admission[1], /github\.event\.pull_request\.base\.ref == 'main'/);
   assert.match(admission[1], /github\.event\.pull_request\.number == 789/);
   assert.match(admission[1], /github\.event\.pull_request\.head\.sha == '7bf4d260622153033e77d0a5a3c2df270a8d1e35'/);
-  assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request'/,
+  assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request_target'/,
     "non-PR events must never bypass the trusted-runner allowlist");
 });
 
@@ -77,7 +77,10 @@ test("live fencing remains a hard gate while independent local evidence can stil
 });
 
 test("Windows E2E admits only the exact authorized Factory loop PR HEAD", () => {
-  assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
+  assert.match(workflow, /pull_request_target:\\n    branches: \\[main\\]/);
+  assert.doesNotMatch(workflow, /^\\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
+  assert.match(workflow, /github\\.event_name == 'pull_request_target'/);
+  assert.match(workflow, /github\\.event\\.pull_request\\.base\\.ref == 'main'/);
   assert.match(workflow, /github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.sha == '7bf4d260622153033e77d0a5a3c2df270a8d1e35'/);
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
