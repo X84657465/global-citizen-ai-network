@@ -1,3 +1,14 @@
+> **Snapshot timing clarification (2026-11-30 05:48:42 UTC):** This audit was captured from Main `3f148514b6f453afbd1555f4d081d43dda77afb6` when PR #774 was opened. PR #773 was still OPEN at that exact snapshot time and merged eight seconds later at 05:48:50 UTC, advancing Main to `584dc4f8c21339bc94a1f9aa81b3ae93b6cf87d4`. The inventory below is a historical pre-merge snapshot, not the post-merge current state.
+
+## Post-snapshot correction (verified 2026-11-30 05:50 UTC)
+
+- PR #773 is CLOSED / MERGED. Merge commit and current Main SHA: `584dc4f8c21339bc94a1f9aa81b3ae93b6cf87d4`.
+- The #773 delivery was documentation-only; it does not constitute code acceptance.
+- Current Main combined status: Vercel FAILURE (`build-rate-limit`); no workflow runs returned for this exact Main merge SHA at this inspection.
+- PR #774 remains a documentation-only audit handoff. Its exact HEAD `8e62901ec6c1a42fcda3cc6c949f86e80b1ed6b3` has CI run `46362243844` PENDING with one job, `Resolve exact candidate PR metadata`, PENDING; rust-clippy `46362073044` SUCCESS; Vercel FAILURE (`build-rate-limit`). This is not full CI acceptance.
+- All six other PRs remain OPEN. Their latest base SHAs are stale relative to current Main and GitHub currently reports `mergeable=true`; this metadata does not establish that their exact-head acceptance gates pass or that they are safe to merge.
+- PR #706 remains Draft. Its latest Windows validation and CI runs are QUEUED; do not represent them as completed.
+
 # GPT5 Live Operations Audit — Round 54
 
 Date: 2026-11-30 (Asia/Taipei)
