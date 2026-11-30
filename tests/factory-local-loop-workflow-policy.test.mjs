@@ -76,7 +76,13 @@ test("Windows E2E artifacts are isolated by run and attempt", () => {
   assert.match(workflow, /\$taskPath = Join-Path \$env:RUNNER_TEMP \("factory-agent-task-" \+ \$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.json"\)/);
 });
 
-test("push-triggered candidate validation uses only the Coordinator-authorized feature branch", () => {\n  const push = /^  push:\\n([\\s\\S]*?)(?=^  workflow_dispatch:)/m.exec(workflow);\n  assert.ok(push);\n  assert.match(push[1], /branches:\\s*\\n\\s*- feat\\/factory-local-loop-v1/);\n  assert.doesNotMatch(push[1], /- main/);\n});\n
+test("push-triggered candidate validation uses only the Coordinator-authorized feature branch", () => {
+  const push = /^  push:\n([\s\S]*?)(?=^  workflow_dispatch:)/m.exec(workflow);
+  assert.ok(push);
+  assert.match(push[1], /branches:\s*\n\s*- feat\/factory-local-loop-v1/);
+  assert.doesNotMatch(push[1], /- main/);
+});
+
 test("trusted OIDC control-plane smoke is isolated from both candidate execution jobs", () => {
   const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
   const windows = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  linux-ollama-agent-validation:)/m.exec(workflow);
