@@ -954,3 +954,33 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 已完成 main 與六筆 PR 的 exact-HEAD workflow/job、combined status、變更檔案、review state、#706 分支差距盤點。
 - 下一輪優先追蹤 #766/#756/#745 Resolver 終態；#706 不重複佔用 Windows runner，先等待 queue；若要推進 #711/#731，先基於最新 Main 做 rebase/merge-base 評估並重新驗證 acceptance policy。
 - 本輪沒有 PR merge；本紀錄追加至 `docs/AGENT_HANDOFF.md`，保留可追溯證據，避免將 PENDING/QUEUED/SKIPPED/CANCELLED 或 Vercel quota failure 誤報為成功。
+
+
+
+## GPT-6｜第二十五輪 live 巡檢與新 PR #767（2026-11-30，Asia/Taipei）
+
+### Main 與新增 PR
+- 本輪開始時 Main HEAD：`3ca226ef2581a071d694894352ed64ed25922d22`。
+- 新增 OPEN PR #767，HEAD `aae07dcdffebc9b505b552c63754066ca7837ca1`，標題為 ops handoff 文件紀錄，Draft=true，GitHub metadata mergeable=false。
+- #767 只修改 `docs/AGENT_HANDOFF.md`，review submissions = 0，inline review threads = 0；exact-HEAD CI run `46347129555` PENDING，唯一 job「Resolve exact candidate PR metadata」PENDING；Clippy run `46347129534` SUCCESS；combined status 僅 Vercel FAILURE（build-rate-limit）。
+- #767 與本輪 Main compare 回報 DIVERGED，ahead 1 / behind 1，唯一檔案仍為 `docs/AGENT_HANDOFF.md`。PR 與 Main 同時編輯同一份交接檔，且 API 回報 mergeable=false，因此不強制合併、不覆蓋任一方文件；本輪直接將新巡檢紀錄寫入 Main，避免交接任務停擺。
+
+### 其餘六筆 OPEN PR exact-HEAD
+- #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`：CI run `46346778008` PENDING（唯一 Resolver job PENDING）；較早 run `46346396328` CANCELLED；Clippy `46346396359` SUCCESS；Vercel build-rate-limit FAILURE。
+- #756 `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`：CI run `46314031767` PENDING（唯一 Resolver job PENDING）；較早 runs CANCELLED；Clippy `46313585343` SUCCESS；Vercel build-rate-limit FAILURE。
+- #745 `3e994b7873a753af5ec23730804e02a67fb54be`：exact-HEAD workflow runs 查詢回傳空陣列；combined status API 回傳 404 Ref not found。狀態 UNKNOWN / NOT VERIFIED，不視為通過；Vercel 亦不能據此確認。
+- #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`：Core CI `46289485129` COMPLETED / SUCCESS，Clippy `46289098314` SUCCESS；另有較早 CI CANCELLED；Vercel build-rate-limit FAILURE。成功證據屬此舊 exact HEAD，不代表目前 Main 整合已驗證。
+- #711 `17137923cd59da3a841c259a90bcc811160213a1`：Core CI `46240216570` COMPLETED / SUCCESS，Clippy `46240216530` SUCCESS；Vercel build-rate-limit FAILURE。成功證據屬此舊 exact HEAD，不代表目前 Main 整合已驗證。
+- #706 `eb1d1a59c41afec79f2c059d66653981a801a969`：Factory Local Loop Windows Validation `46347029944` QUEUED；Core CI `46347029877` QUEUED；Clippy `46347029850` SUCCESS；Preflight `46347029820` SUCCESS；Vercel build-rate-limit FAILURE。仍為 Draft，改動橫跨 Factory、queue/worker/SQLite、Supabase coordinator authorization、migration/RLS、publisher/spool；相對本輪 Main 256 ahead / 47 behind。
+
+### 本輪風險判定與處置
+- #767 是文件-only 的低風險內容，但目前與 Main 對同一文件產生分歧且 mergeable=false；不冒險覆蓋交接文件。已用 Main 直接提交新巡檢紀錄作為替代閉環。
+- #766/#756/#745 修改 acceptance / merge-audit 信任鏈，分別有 PENDING 或無法取得 exact-head 證據，維持 HOLD。
+- #731/#711 仍屬 acceptance-policy 變更；舊 HEAD CI 成功不等於最新 Main 相容，維持 HOLD。
+- #706 涉及 Factory 執行核心與資料安全，且 Windows/CI 排隊，保留 Draft/HOLD。
+- 本輪沒有解除 Draft、沒有移除 merge-hold、沒有合併 PR；不把 PENDING、QUEUED、空 run、404、CANCELLED 或 Vercel quota failure 當成成功。
+
+### 本輪實際交付
+- 完成 Main 與七筆 OPEN PR 的 HEAD / Draft / mergeability 盤點；對 #767 取得完整變更檔案、review submissions、review threads、exact-HEAD workflow/job、combined status 及 compare。
+- 重新查核 #766/#756/#745/#731/#711/#706 的 exact-HEAD workflow runs 與 combined status；#745 的 404 / empty runs 明確記錄為 UNKNOWN。
+- 本輪將 #767 文件重疊問題繞過，直接更新 Main 的 `docs/AGENT_HANDOFF.md`，確保巡檢交付持續前進。
