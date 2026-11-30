@@ -72,3 +72,36 @@ All five PRs are OPEN and GitHub reports mergeable=true. None has a formal APPRO
 - External repository/deployment administration is needed to resolve Vercel `build-rate-limit`; do not bypass the check. Main preflight's pending read-only plan and skipped validation jobs need a genuine terminal run, not a green inference.
 
 **Round deliverable:** refreshed this handoff with direct Main ref SHA, exact current PR HEADs, latest workflow/job terminal states, formal review counts, and explicit merge holds. No source-code change or merge is claimed.
+
+
+
+---
+
+## GPT6｜自主巡檢增量紀錄 — 2026-11-30（post-delivery exact-head follow-up）
+
+**Verified Main HEAD at start of round:** `20213445e9eebc554a30dbb9c1dd6e8491f13963`.
+
+### Main pipeline refresh
+- Vercel combined status on this exact Main SHA is now **SUCCESS**. This supersedes the prior round's Vercel PENDING observation for this SHA.
+- Main Core CI run `46329230279`: **PENDING**; exact candidate metadata resolver job is PENDING. Not PASS.
+- Main Clippy run `46329230252`: **COMPLETED / SUCCESS**.
+- Main Push workflow `46329230265`: **IN_PROGRESS**; Actions analysis SUCCESS, JavaScript/TypeScript analysis IN_PROGRESS.
+- Debricked run `46329230244`: **COMPLETED / FAILURE**. Job log proves a configuration/credential failure, not a vulnerability finding: Debricked reports `Unauthorized. Specify access token.` while initializing `package-lock.json`; it also cannot validate the enterprise billing plan. Workflow `.github/workflows/debricked.yml` already references `secrets.DEBRICKED_TOKEN`. Repository administrator must provision/restore a valid Debricked token and verify subscription access. Do not convert this failure to pass or weaken the scan.
+- Factory System Health Recovery `46329237528`, PR Acceptance Gate `46329237289`, and Recovery Failure Observer `46329264028`: **COMPLETED / SUCCESS**. These are recovery/observer signals, not proof of end-to-end Factory task execution.
+
+### Exact PR inventory (re-read this round)
+The five open PRs remain OPEN, mergeable=true, and all base SHAs remain stale against Main. Exact heads are unchanged:
+- #706 HEAD `0b35e009f9abae4f5dad9fd1465f14a162a024e8`; Core CI `46317140702` QUEUED, Clippy SUCCESS, preflight SUCCESS; Local Loop `46317140706` QUEUED. Draft remains appropriate.
+- #756 HEAD `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`; Core CI `46314031767` PENDING (previous attempt CANCELLED); Clippy SUCCESS.
+- #745 HEAD `3e994b7873a753af5ec237308e04e02a67fb54be`; Core CI `46317202059` PENDING (previous attempt CANCELLED); Clippy SUCCESS; two live Major findings remain recorded in the prior checkpoint.
+- #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`; Core CI `46289485129` SUCCESS; Clippy SUCCESS; conditional diagnostic/persistence jobs SKIPPED.
+- #711 HEAD `17137923cd7c1d8861e881d3cae2342275387021`; Core CI `46240216570` SUCCESS; Clippy SUCCESS; conditional diagnostic/persistence jobs SKIPPED.
+- Formal review recheck: #706 255 COMMENTED / 0 APPROVED; #756 3 / 0; #745 10 / 0; #731 3 / 0; #711 7 / 0. No PR has a formal APPROVED review.
+
+### Disposition / completed work this round
+1. Diagnosed Debricked's failure from its exact job log and confirmed the workflow already expects `DEBRICKED_TOKEN`; remediation is external secret/subscription administration, not source-code changes.
+2. Confirmed Vercel has recovered to SUCCESS on current Main SHA.
+3. Kept #706 Draft and all five PRs unmerged because exact-head validation, non-stale base and formal independent approval requirements are unmet.
+4. Updated this handoff with the new exact run IDs, job conclusions, security-scan root cause, and explicit external action required.
+
+**Round outcome:** one operational blocker was converted from generic scan FAILURE into a concrete missing/unauthorized Debricked credential diagnosis; Main Vercel is green, but Main Core CI remains PENDING and Debricked remains FAILED. No unsupported green claim, self-approval, Draft release, or merge.
