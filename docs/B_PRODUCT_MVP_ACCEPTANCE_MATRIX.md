@@ -1,3 +1,26 @@
+## Live baseline refresh — Round 181 (2026-12-01, Asia/Taipei)
+
+**Repository base:** `main@725ff575818c4e79cb4d8447a51e7433b011fb7f` (verified as the base SHA reported by all seven currently open PRs).
+**Status:** ACCEPTANCE PLAN / NOT ACCEPTED. This refresh updates the evidence baseline only; it does not execute or pass any B Product acceptance test.
+
+### Current repository evidence
+- Current open Factory/shared PR inventory: #797, #789, #766, #756, #745, #731, #711. These remain GPT-1 / acceptance-control scope, not B Product implementation.
+- Main combined status: Vercel FAILURE (`build-rate-limit`). This is an external preview status, not a successful Actions CI run.
+- Main Actions evidence: exact-main Acceptance Gate run `46493448559` FAILED at `Evaluate exact-head acceptance policy` (job `142111948471`). Recovery branches SKIPPED are not PASS. A current-main full Core CI terminal SUCCESS was not established in this refresh.
+- B application/browser, live authentication, isolated PostgreSQL/RLS, AI-provider, billing, and end-to-end execution: NOT RUN / UNKNOWN.
+
+### Acceptance boundary
+- Keep all 17 acceptance rows NOT RUN / NOT ACCEPTED until actual execution evidence is attached to one immutable candidate SHA.
+- Do not enable B Runtime, provider traffic, billing, production migration, public signup, deployment, or production data access based on this documentation refresh.
+- A→B remains preparation-only until Factory publishes an approved, sanitized, versioned read-only contract and the required independent review is complete.
+
+### Ownership
+- GPT-4: B Product requirements, matrix, product evidence and product acceptance.
+- GPT-1: Factory implementation and A→B producer contract.
+- GPT-3: independent architecture/security/QA review.
+
+---
+
 # B Product MVP — Executable Acceptance Matrix
 
 **Owner:** GPT-4 / B Product Lead  
