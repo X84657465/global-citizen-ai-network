@@ -60,3 +60,17 @@ test("rejects associations to a different PR, head ref, or base ref", () => {
     assert.equal(matchesPullRequestRun({ ...baseRun, pull_requests: [candidate] }, pull), false);
   }
 });
+
+test("accepts empty GitHub nested PR associations only with an independently proven unique PR identity", () => {
+  const run = {
+    event: "pull_request",
+    head_sha: currentSha,
+    head_branch: pull.head.ref,
+    pull_requests: [],
+  };
+  assert.equal(matchesPullRequestRun(run, pull), false);
+  assert.equal(matchesPullRequestRun(run, pull, true), true);
+  assert.equal(matchesPullRequestRun({ ...run, head_sha: staleAssociatedSha }, pull, true), false);
+  assert.equal(matchesPullRequestRun({ ...run, head_branch: "other-branch" }, pull, true), false);
+  assert.equal(matchesPullRequestRun({ ...run, event: "push" }, pull, true), false);
+});
