@@ -844,3 +844,26 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - Decision: no Draft change and no merge. #766 remains the first candidate for continued independent review after exact-head CI reaches a terminal result. The absence of a workflow run for #745 is UNKNOWN, not green or pending.
 
 **Supplemental outcome:** no new PR merge; meaningful work completed was live-state refresh plus full patch-level review of #766. Do not report local tests as run.
+
+
+## GPT-6｜第二十一輪自主巡檢暨 #766 修繕（2026-11-30）
+
+### Live snapshot
+- Main at start of this pass: `5ccb594637d9794a27d175f85e1bc3eb1342ce69`. Open PR inventory remains #766, #706, #711, #756, #745, #731.
+- Main combined status: Vercel `FAILURE / build-rate-limit`; exact-main workflow-run query returned no runs.
+- PR #766 head had advanced to `12e9df0a767e1c4bae815ab79524604b54abcde2`; PR API initially reported `mergeable=false` (later refresh after our fix reports true). Its Core CI `46345789730` was PENDING; Clippy `46345789744` SUCCESS.
+- Other exact-head evidence: #706 Core CI `46341842625` QUEUED and Factory Local Loop `46341842645` QUEUED; #711 Core CI `46240216570` SUCCESS; #731 Core CI `46289485129` SUCCESS; #756 Core CI `46314031767` PENDING; #745 returned no exact-head workflow runs. Historical CANCELLED runs are not counted as current success.
+- Compared current Main `5ccb5946...` with PR heads: #766 DIVERGED 7 ahead / 2 behind; #706 255/44; #711 31/47; #756 4/31; #731 10/42; #745 compare endpoint returned 404 (UNKNOWN).
+
+### #766 concrete defect found and fixed
+- Full patch review found a parameter mismatch in `.github/workflows/pr-acceptance.yml`: the Preflight association helper call supplied `repositoryFullName`, while the helper implementation checks `expected.repositoryId`. Since the helper is exported by the checked-out policy module, the fallback predicate is not used; valid Preflight associations could therefore fail closed.
+- Confirmed the exact target file on PR branch `fix/acceptance-run-pr-association-mainline` (blob `e2bdcc2a3345fa541dba28da9f2769855aabfb66`), verified exactly one mismatched occurrence, and changed only that argument to `repositoryId: pr.base.repo.id`.
+- Fix commit on PR branch: `ab55aad0651c9c1d3612cc565d79aedbb18e43ff`, message `fix(acceptance): pass repository id to preflight association check`.
+- Re-fetched PR #766: head now equals the fix commit, OPEN, non-Draft, mergeable metadata true, not merged. Exact-head workflow query immediately after commit returned an empty list; CI has not yet been verified or run to completion. No tests were run locally.
+
+### A / B / C
+- A — Delivered: one targeted bug fix committed directly to #766 branch; live inventory and exact-head CI states rechecked. The fix is limited to aligning the Preflight call argument with the helper's expected schema.
+- B — HOLD: #766 awaits fresh exact-head CI and independent acceptance review; #706 remains Draft with queued Factory work; #756 exact-head Core CI pending; #745 has no retrievable exact-head runs; #711/#731 are stale relative to current Main and modify trusted acceptance policy. Vercel quota is an external deployment-owner issue.
+- C — Next: monitor new #766 head for CI, review the resulting job-level terminal states and independent review; preserve #706 queued work; resolve #745 evidence query; integrate #711/#731 only with fresh Main-based validation; keep #756 on hold until exact-head CI terminates.
+
+**Round result:** #766 received a concrete one-line workflow fix at `ab55aad0651c9c1d3612cc565d79aedbb18e43ff`; immediate exact-head run query was empty, so no validation success is claimed. No PR merged or Draft state changed.
