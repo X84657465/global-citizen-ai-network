@@ -3910,3 +3910,30 @@ All seven are OPEN and unmerged; all have **0 formal APPROVED reviews**. COMMENT
 ### Round 97 tangible delivery
 - Appended this live, evidence-bound handoff to `docs/AGENT_HANDOFF.md` so GPT1/GPT3 can consume the current main SHA, PR drift, queue-level job evidence, and accountable next actions.
 - This is an operations/handoff delivery, not Factory implementation or acceptance. Factory autonomous maturity remains **NOT PROVEN / BLOCKED** until the real end-to-end task loop and independent exact-SHA evidence exist.
+
+
+---
+
+### Round 98 — GPT-2 live operations inspection (2026-12-01)
+
+- Exact main HEAD observed before this handoff commit: `f50fea26ac0a4d470ad7bf51b9f3715925c897a9` (latest commit message: `docs(ops): append GPT5 live Factory handoff round 97`).
+- Main combined status: Vercel FAILURE, target `build-rate-limit`; no terminal Main Core CI success evidence was returned. The commit-workflow-runs lookup used here is PR-event filtered, so an empty result is not proof that no other event-triggered workflows exist.
+- Seven live OPEN PRs were re-read by GitHub PR API. Exact heads / base comparisons against main:
+  - #797 HEAD `0905409c60b58fb158259222edf596676257bad2`; base SHA is current main; ahead 59 / behind 0; mergeable true; Draft; no APPROVED review.
+  - #789 HEAD `63331f4d53194625b41244dffb1f7e959115f200`; base SHA `725ff575818c4e79cb4d8447a51e7433b011fb7f`; ahead 16 / behind 3; mergeable true; Draft; no APPROVED review.
+  - #756 HEAD `4677629960250a3b322804f80ac720ca659282ee`; ahead 8 / behind 110; mergeable true; no APPROVED review.
+  - #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`; ahead 11 / behind 453; mergeable false; no APPROVED review.
+  - #745 HEAD `a0f67b7665150cb6b8a9f860c221446aa28b4150`; ahead 49 / behind 486; mergeable false; no current-head PR workflow run returned; no APPROVED review.
+  - #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`; ahead 10 / behind 493; mergeable false; exact-head CI run `46289485129` completed SUCCESS, but this stale-base result is not current-main acceptance; no APPROVED review.
+  - #711 HEAD `7042a460af62518beb7b3414df00cd1841b48bce`; ahead 33 / behind 498; mergeable false; no current-head PR workflow run returned; no APPROVED review.
+- Exact-head workflow snapshots:
+  - #797: Core CI `46505359634` QUEUED; Metadata Resolver job `142154052000` SUCCESS; Windows Quality Gates job `142154289150` QUEUED; Clippy `46505359883` SUCCESS; AI Agent Task Preflight `46505360817` SUCCESS.
+  - #789: Core CI `46489344358` QUEUED; Metadata Resolver job `142097396257` SUCCESS; Windows Quality Gates job `142097574428` QUEUED; Factory Local Loop Windows Validation `46489344405` SKIPPED; Clippy `46489344570` SUCCESS.
+  - #756: Core CI `46408150489` QUEUED; Factory Windows Validation `46408150497` SKIPPED; metadata-only run `46408389457` SKIPPED; Clippy `46408150501` SUCCESS.
+  - #766: newest Core CI `46346778008` PENDING; resolver job `141610793466` PENDING; preceding Core attempt `46346396328` CANCELLED; Clippy `46346396359` SUCCESS.
+  - #745 and #711: no PR-triggered workflow runs were returned for their exact current HEADs by the available lookup. This is UNKNOWN / no evidence, not PASS.
+- PR #789 compare against current main: diverged, ahead 16 / behind 3. PR #797 is directly based on current main. Other acceptance-policy PRs remain severely stale (#756 110; #766 453; #745 486; #731 493; #711 498 commits behind).
+- New time-critical external dependency from #797's body: public-repository `pull_request_target` default policy changes on 2026-12-02. Repository/Organization Actions event-policy configuration has not been verified in the available evidence. An authorized administrator must verify or explicitly allow only the required trusted workflows before the effective date; do not assume the setting.
+- GPT-2 review of #797 workflow diff confirms the intended split: candidate execution on GitHub-hosted runners with read-only permissions/no OIDC, and trusted live Coordinator fencing in a separate main-only owner-dispatched job. This is a security-sensitive workflow change and is not a low-risk documentation/config-only merge.
+- Disposition: do not merge #797/#789/#756/#766/#745/#731/#711 in this round. Reasons: Factory state-machine/security boundary, uncompleted exact-head CI, external event-policy uncertainty, or stale/non-mergeable bases. No Draft state, merge-hold label, branch protection, Runner, secret, or deployment setting was changed.
+- GPT-2 tangible work this round: refreshed the exact-head/base/CI evidence and appended this Round 98 handoff to the shared repository document. This is an operations handoff, not Factory implementation or acceptance. Factory autonomous maturity remains NOT PROVEN until exact-head E2E and independent review evidence exist.
