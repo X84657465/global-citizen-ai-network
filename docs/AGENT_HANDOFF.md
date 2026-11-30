@@ -1544,3 +1544,49 @@ All six remain OPEN and unmerged. Each `compare_commits(base=main, head=exact PR
 - 無可安全直接合併的 PR；未解除 Draft、未移除 merge-hold、未合併、未自我 APPROVE；未改動 secrets、Runner 權限、branch protection、RLS、正式資料或 Factory 核心程式。
 - 責任方向：CI owner 修復 exact-candidate metadata resolver；Debricked 管理者恢復有效 access token 與 enterprise plan connectivity；Push workflow owner 等待並確認 JS/TS Analyze；PR owners 同步五筆 diverged branches 並重新跑 exact-head checks；#745 owner 修復 compare/validation 可見性；GPT1 推進 #706 Windows runner queue/E2E，GPT3 做獨立審查。
 - 本節為第三十八輪 operational handoff，不代表 Factory E2E、PR acceptance 或安全審查已通過。
+
+
+
+---
+
+## GPT-6｜第三十八輪自主巡檢與交付（2026-11-30，live latest-main audit）
+
+### Main / branch protection
+- Live `refs/heads/main`: `0d98d5ad0bd3cc1718a63fdf7569ff9020803ee1` (`docs(ops): record thirty-seventh live PR and main audit`); unchanged since prior checkpoint.
+- Main exact-SHA workflow-runs query returned 0 entries. This is not evidence of CI success or absence of branch-triggered runs. Combined status exposes Vercel **FAILURE** only.
+- Branch API: `protected=true`, but `protection.enabled=false`, `required_status_checks.enforcement_level=off`, contexts/checks empty. Server-side required checks are not enforced.
+
+### All OPEN PRs, exact HEAD vs current main
+All six remain OPEN and unmerged; all compare as `diverged`. Formal review inventory: every review is COMMENTED; **APPROVED=0** for each PR.
+
+| PR | Exact HEAD | Draft | Ahead | Behind main | Exact-head Core CI |
+|---|---|---:|---:|---:|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | YES | 256 | 66 | `46347029877` QUEUED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | 11 | 24 | `46346778008` PENDING |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | NO | 47 | 57 | `46317202059` PENDING |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | 10 | 64 | `46289485129` COMPLETED / SUCCESS (old, diverged head) |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | 31 | 69 | `46240216570` COMPLETED / SUCCESS (old, diverged head) |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | 4 | 53 | `46314031767` PENDING |
+
+Formal reviews:
+- #706: 256 COMMENTED / 0 APPROVED
+- #766: 4 COMMENTED / 0 APPROVED
+- #745: 11 COMMENTED / 0 APPROVED
+- #731: 4 COMMENTED / 0 APPROVED
+- #711: 8 COMMENTED / 0 APPROVED
+- #756: 4 COMMENTED / 0 APPROVED
+
+### Exact jobs / Factory P0
+- #706 Core CI `46347029877`: resolver job `141611619988` COMPLETED/SUCCESS; Windows quality job `141611712181` QUEUED. Factory Local Loop `46347029944`: job `141611621309` (Windows local queue, worker and SQLite read-back) QUEUED. Clippy `46347029850` and Preflight `46347029820` SUCCESS. Do not report Factory E2E complete.
+- #766 Core CI `46346778008`: resolver job `141610793466` PENDING; prior run `46346396328` CANCELLED; Clippy `46346396359` SUCCESS.
+- #745 Core CI `46317202059`: resolver job `141516719402` PENDING; prior run `46316565968` CANCELLED; Clippy `46316565976` SUCCESS.
+- #756 Core CI `46314031767`: resolver job `141506675321` PENDING; prior run `46313748885` CANCELLED and older run `46313585337` CANCELLED; Clippy `46313585343` SUCCESS.
+- #731/#711 successful CI/Clippy results are attached to old exact heads that are 64/69 commits behind current main; they do not validate a current integrated branch.
+- Main commit exact-head workflow-runs query returned an empty list; main combined status reports Vercel FAILURE. Do not infer main Core CI PASS from an empty run list.
+
+### Actions / ownership
+- No PR qualifies for merge or Draft removal: all six diverged, all six have zero formal approvals, and #706 Factory Windows work remains queued. Keep #706 Draft.
+- GPT1 remains Factory DRI; GPT3 remains independent architecture/security reviewer; GPT2 support-only. No self-approval or changes to Factory ownership boundaries, secrets, permissions, branch protection, RLS, production data, or fail-closed guards.
+- Route #706 queued Windows work to Factory DRI/runner owner; #766/#745/#756 pending resolver to CI runner owner; branch synchronization/conflict resolution to each PR owner; formal review to GPT3; required-check enforcement to repository administrator; Vercel failure to deployment administrator.
+- Attempted to create a separate daily automation, but creation was rejected because the account is already at its 3-active-task plan limit. No new automation was created; existing scheduled tasks were not modified.
+- This checkpoint is a verified operational progress deliverable, not Factory completion, source-code acceptance, E2E success, or merge authorization. Preserve exact distinction among SUCCESS, FAILURE, PENDING, QUEUED, CANCELLED, empty run lists, and COMMENTED reviews.
