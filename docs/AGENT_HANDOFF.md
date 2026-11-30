@@ -2429,3 +2429,36 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 ### Round 58 post-commit status correction
 - After the Round 58 handoff commit `ccdb0330638c5e2b7cfd5514a83f49e877ce899f` was written, its own combined status was re-read and returned Vercel **FAILURE** with target `build-rate-limit`. This is the newest observed Main commit status and supersedes the preceding note that SHA `1012fd1...` had Vercel SUCCESS. The SUCCESS on `1012fd1...` is historical and must not be carried forward to `ccdb033...`.
 - Round 58 handoff commit was verified readable from the default branch. No exact-SHA Core CI run was established for `ccdb033...`; Core CI remains UNVERIFIED. Do not report this docs commit as fully green.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 60 (2026-11-30; live refresh)
+
+### Main snapshot
+- Latest commit found by descending repository commit search: `031e5b9bbc6a6623edfed963bf205d3c6b20c1b2` (Round 58 status-correction handoff). No newer Main commit was found in the returned recent-commit page.
+- Main combined status on this SHA: Vercel **FAILURE**, target `build-rate-limit`. This is the current observed deployment status; do not carry forward older Vercel SUCCESS observations from other SHAs.
+- Workflow-run lookup for exact Main SHA returned **0 runs**. Core CI therefore remains **UNVERIFIED / 0 exact-SHA runs**, not PASS. Debricked failure run `46362822135` belongs to the prior inspected Main snapshot, not proof of a current-SHA scan result.
+- Repository default branch is `main`; repository permissions report admin/maintain/push available.
+
+### Open PR inventory (seven OPEN / NOT MERGED)
+| PR | Exact HEAD | Base SHA | Draft | Current exact-head evidence | Disposition |
+|---|---|---|---|---|---|
+| #706 | `ddda9297b9f123fc1633733853b56083c32bc12a` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | Core CI `46365683133`: resolver SUCCESS, Windows quality gates QUEUED. Factory Local Loop `46365683072`: Windows queue/worker/SQLite read-back QUEUED. Clippy and preflight workflows SUCCESS. | HIGH-RISK HOLD; keep Draft |
+| #781 | `5cd3b3d3df99be5aa1eef4d9f8cdf2ada0359672` | `1012fd1cdac38a6c2504cbfbbb053a49bd0f7e3e` | YES | Core CI `46365563854`: resolver job PENDING; Clippy SUCCESS. Vercel FAILURE. | DOCS-ONLY diff (1 file, +38), but PR is mergeable=false and branch compare against current Main is DIVERGED (ahead 1 / behind 2). Do not merge stale/conflicting branch; its useful handoff evidence is superseded by this direct Main update. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | Core CI `46240216570` SUCCESS on old exact head. | Stale base; synchronize with Main and revalidate before merge |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | Core CI `46289485129` SUCCESS on old exact head. | Stale base; synchronize with Main and revalidate before merge |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | Core CI `46317202059` PENDING; previous attempt CANCELLED. | Acceptance / merge-audit trust boundary; HOLD |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | Core CI `46314031767` PENDING; earlier attempts CANCELLED. | Immutable merge-audit event trust boundary; HOLD |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | Core CI `46346778008` PENDING; previous attempt CANCELLED. | Exact PR identity / acceptance trust boundary; HOLD |
+
+- All seven PRs are OPEN and NOT MERGED at the time of metadata refresh. GitHub mergeable=true on the six prior code PRs is not a substitute for current-base validation; #781 explicitly reports mergeable=false.
+- Formal reviews previously fetched for #706/#711/#731/#745/#756/#766 were COMMENTED only, with zero APPROVED. #781 review list returned no review submissions. COMMENTED is not approval.
+
+### A / B / C disposition
+- **A — Completed this round:** refreshed repository commit list, Main exact-SHA status and workflow-run lookup, all seven PR snapshots, latest #706/#781 exact-head workflow jobs, #781 patch and merge-base comparison. Persisted this Round 60 handoff directly to `main`. No PR merge or acceptance is claimed.
+- **B — Genuine HOLD:** #706 remains Draft while Windows quality and local queue/worker/SQLite E2E are QUEUED; #745/#756/#766 remain on trust-boundary acceptance work with Core CI PENDING; #711/#731 have old-head SUCCESS only and need Main synchronization; #781 is documentation-only but branch is DIVERGED / mergeable=false and its resolver is PENDING. Main exact-SHA Core CI has 0 runs; Vercel rate limit remains FAILURE.
+- **C — Next executable work:** Windows Runner owner completes #706 jobs; CI maintainer diagnoses the resolver for #781/#745/#756/#766 without repeated queue-amplifying reruns; #711/#731 maintainers synchronize and revalidate; deployment administrator addresses Vercel build-rate-limit; repository/credential administrator verifies Debricked authorization on a fresh Main scan. Keep security and acceptance gates enabled.
+- No secrets, permissions, branch protection, Runner configuration, RLS, production data, or fail-closed rules were modified. PENDING / QUEUED / CANCELLED / SKIPPED / 0 runs / COMMENTED are not PASS.
+
+**Round 60 result:** handoff evidence refresh is the deliverable. 0 PR merged; 0 Draft released; 7 PRs remain OPEN. Main Vercel is FAILURE; exact-SHA Core CI is UNVERIFIED (0 runs). Factory Windows end-to-end is QUEUED / NOT VERIFIED.
