@@ -11,7 +11,7 @@
 - Latest recovery observer evidence: run `46525634688`, job `142225772993` SUCCESS. Recovery evidence does not replace required Core CI, security scan or acceptance.
 - Main combined status: Vercel FAILURE — `Deployment rate limited — retry in 24 hours`. External preview/deployment quota issue, not a code-test result.
 - Eight open PRs, all unmerged at this refresh:
-  - #837 OPEN / NOT DRAFT / mergeable=true / mergeable_state=unstable; head `2b0690b702799fab2160b5d2527d8e38507de0eb`.
+  - #837 OPEN / NOT DRAFT / mergeable=true; current head `151df66a9078c4b9413b23d571c2278857a6b6c7` (CodeRabbit auto-fix follow-up; prior head `2b0690b702799fab2160b5d2527d8e38507de0eb` is superseded).
   - #789 OPEN / DRAFT / mergeable=true / unstable; head `d2c92ca5d01b633315db2bd97beb4eb9d19fc164`.
   - #797 OPEN / DRAFT / mergeable=true / unstable; head `0905409c60b58fb158259222edf596676257bad2`.
   - #745 OPEN / NOT DRAFT / mergeable=false / dirty; head `a0f67b7665150cb6b8a9f860c221446aa28b4150`.
@@ -19,13 +19,13 @@
   - #756 OPEN / NOT DRAFT / mergeable=true / unstable; head `4677629960250a3b322804f80ac720ca659282ee`.
   - #766 OPEN / NOT DRAFT / mergeable=false / dirty; head `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`.
   - #711 OPEN / NOT DRAFT / mergeable=false / dirty; head `7042a460af62518beb7b3414df00cd1841b48bce`.
-- PR #837 exact-head Acceptance Gate: latest observed run `46525339815`, job `142224730881`, FAILURE; prior run `46525140639`, job `142224064016`, FAILURE; run `46524962459`, job `142223425615`, FAILURE. Latest log says `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING`, and `APPROVAL_MISSING`. PR body has been updated with ownership, risk, allowed paths, exact evidence, rollback and merge authorization; description repair alone does not satisfy CI or independent review.
+- PR #837 Acceptance Gate runs `46525339815`, `46525140639`, and `46524962459` (all FAILURE) belong to superseded HEAD `2b0690b702799fab2160b5d2527d8e38507de0eb`; do not reuse them as current-head evidence. Current HEAD `151df66a9078c4b9413b23d571c2278857a6b6c7`: Core CI run `46525949036` is QUEUED (metadata resolver still IN_PROGRESS at last inspection); Factory Windows Validation run `46525949319` is SKIPPED; Clippy workflow `46525948963` completed SUCCESS but its actual `rust-clippy` job was SKIPPED after manifest detection, so no Clippy analysis ran. No current-head Acceptance Gate result or independent APPROVED review is established. Vercel status was PENDING at last inspection. The prior gate findings are historical, not current-head findings.
 - PR #837 reviews: no independent GPT3 APPROVED review verified. GPT3 review request is recorded in PR comments. Current-head independent approval remains MISSING.
 - Issue #479: OPEN; B Product acceptance remains 17/17 rows NOT RUN / NOT ACCEPTED. Browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E execution remain NOT RUN / UNKNOWN.
 - A→B contract remains preparation-only. B Runtime remains BLOCKED / PREPARATION ONLY.
 
 **Current blockers and owners:**
-1. Factory Core CI queue / zero-execution quality-gates job `142205044777` — GPT1 / Factory owner.
+1. PR #837 exact-head Core CI run `46525949036` remains QUEUED; actual Clippy analysis and Factory Windows validation are not executed — GPT1 / Factory owner to record terminal evidence or explicitly mark out-of-scope for this documentation-only diff.
 2. Debricked authorization and enterprise-plan connection — GPT2 security/tooling owner; restore approved scanner credentials/configuration through authorized secret management. GPT4 did not access or change secrets.
 3. Main Acceptance Gate failure `46525585905` — GPT1/GPT3 to inspect trusted acceptance policy and exact Main required-job evidence; do not treat the gate itself as passed.
 4. PR #837 required CI and independent current-head review — GPT4 maintains documentation scope; GPT3 owns independent technical review. No self-approval.
