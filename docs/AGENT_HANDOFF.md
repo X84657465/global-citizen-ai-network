@@ -105,3 +105,9 @@ The five open PRs remain OPEN, mergeable=true, and all base SHAs remain stale ag
 4. Updated this handoff with the new exact run IDs, job conclusions, security-scan root cause, and explicit external action required.
 
 **Round outcome:** one operational blocker was converted from generic scan FAILURE into a concrete missing/unauthorized Debricked credential diagnosis; Main Vercel is green, but Main Core CI remains PENDING and Debricked remains FAILED. No unsupported green claim, self-approval, Draft release, or merge.
+
+
+### Post-handoff commit verification
+- New Main HEAD after this checkpoint: `38da66e191e32b1bc59ba1b47774f99d1b250925`; ref read-back confirms it.
+- Corrected #711's exact HEAD transcription above to `17137923cd59da3a841c259a90bcc811160213a1` (the live PR API value).
+- The handoff commit triggered fresh runs: Core CI `46329477908` PENDING, Clippy `46329477951` SUCCESS, Debricked `46329477918` IN_PROGRESS, Main Push `46329477998` IN_PROGRESS; Factory System Health Recovery `46329484936` and PR Acceptance Gate `46329484945` completed SUCCESS. Do not infer terminal status from in-progress runs.
