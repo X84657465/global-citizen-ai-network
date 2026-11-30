@@ -323,3 +323,39 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - No secrets, permissions, branch protection, or owner branches were modified. No merge or approval was fabricated.
 
 **Round result:** Main Vercel SUCCESS, Main push Actions UNKNOWN; five PRs DIVERGED and none approved; #706 Factory Windows jobs QUEUED; #745/#756 resolver PENDING; five PR Vercel deployments blocked by external rate limit. Factory remains NOT ACCEPTED. This pass produced a refreshed exact-head audit and handoff record, not Factory implementation acceptance.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第七輪，精確 HEAD 與 Runner 排隊診斷）
+
+### Main
+- Latest commit search and exact ref compare confirm Main HEAD: `abd2b8aa2cbec7f055da2d8ee08258316e5f913b` (compare `main...` this SHA = IDENTICAL).
+- Main combined status: Vercel **SUCCESS**.
+- Commit workflow reader returned zero runs; its scope is PR-triggered runs only. Main push-triggered Actions remains **UNKNOWN / NOT VERIFIED**.
+
+### OPEN PR exact-head recheck against Main
+| PR | Exact HEAD | Ahead | Behind | Core CI latest | Vercel | Formal review |
+|---|---|---:|---:|---|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | 254 | 27 | QUEUED | FAILURE / build-rate-limit | 256 COMMENTED, 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | 31 | 30 | SUCCESS | FAILURE / build-rate-limit | 8 COMMENTED, 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | 10 | 25 | SUCCESS (older attempt CANCELLED) | FAILURE / build-rate-limit | 4 COMMENTED, 0 APPROVED |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | 47 | 18 | PENDING | FAILURE / build-rate-limit | 11 COMMENTED, 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | 4 | 14 | PENDING | FAILURE / build-rate-limit | 4 COMMENTED, 0 APPROVED |
+
+### Exact job evidence / root cause boundary
+- #706 Core run `46317140702`: resolver job `141516522523` COMPLETED SUCCESS with 9 steps; Windows quality job `141516632142` remains QUEUED and has no steps.
+- #706 Factory Local Loop run `46317140706`: Windows queue/worker/SQLite read-back job `141516524330` remains QUEUED and has no steps.
+- #745 run `46317202059`: exact-head metadata resolver job `141516719402` remains PENDING with no steps.
+- #756 run `46314031767`: exact-head metadata resolver job `141506675321` remains PENDING with no steps.
+- Inspected Main `.github/workflows/ci.yml`: resolver and quality jobs explicitly require `[self-hosted, Windows, X64]`; quality validation also requires Docker Engine and a local Ollama API/model. Therefore substituting a generic hosted Linux runner would not be equivalent validation and could invalidate the required environment. The observed queued jobs are runner-capacity/dispatch blockers, not failed source test assertions. Do not repeatedly dispatch identical work or weaken runner requirements to make a green badge.
+- All five PR Vercel checks still return `build-rate-limit`, an external project quota blocker.
+
+### Disposition and actual work
+- Refreshed exact Main, all five exact PR HEADs, compare counts, combined statuses, workflow runs, job steps, and review totals.
+- Identified and recorded the CI environment dependency explaining why #706 cannot be validated on an arbitrary hosted runner: Windows X64 self-hosted + Docker + local Ollama.
+- No PR has an APPROVED review; all five remain diverged. #706 remains Draft; no PR is safe to merge or release from Draft.
+- No safe repository-only fix can provision a self-hosted Windows runner or Vercel quota. Required external owners: Actions/runner administrator to restore capacity and inspect runner service/labels; Vercel project owner to resolve build quota; repository admin to repair Debricked credential/subscription if security scanning is required. After runner recovery, run the exact current HEADs and capture full terminal job evidence; GPT1 completes Factory E2E and GPT3 independently reviews the final reconciled HEAD.
+- No secret, permission, branch protection, owner branch, or merge state was changed. No rerun was issued against queued/pending jobs.
+
+**Round result:** one concrete CI environment root-cause boundary added to the handoff; Main Vercel SUCCESS / Main Actions UNKNOWN; all five PRs DIVERGED and 0 APPROVED; #706 Factory jobs QUEUED, #745/#756 resolver PENDING, and all PR Vercel deployments rate-limited. Factory remains NOT ACCEPTED.
