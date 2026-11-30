@@ -1102,3 +1102,14 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - Debricked token / Enterprise entitlement 仍是外部憑證與授權缺口；不讀取、不改寫、不猜測 secret，不停用安全掃描。
 - Vercel build-rate-limit 是外部配額阻塞；不偽造綠燈或略過 required check。
 - 文件交接 PR #768 已過時且與 Main 同檔重疊；本輪改以最新 Main 建立新的 checkpoint 分支，避免在舊 PR 上製造衝突。此文件僅為營運證據，不是 Factory acceptance 或獨立 GPT3 review。
+
+
+---
+
+## GPT-2｜第二十八輪補充：低風險文件 PR 已合併（2026-11-30）
+
+- PR #769 `docs(ops): refresh exact main and factory queue evidence 2026-11-30 1140` 僅修改 `docs/AGENT_HANDOFF.md`，+35/-0；以 Main `e8513700b7c65f6a0adef947688dffeb6aac6dbf` 為基底，compare 1 ahead / 0 behind，無文件衝突，0 review threads。
+- Exact HEAD `99bae27d5cd3dbb59ffc3c4c5696d909104918fb`：Core CI `46348210238` PENDING，Clippy `46348210262` SUCCESS；Vercel `build-rate-limit` FAILURE。因為是純營運文件、不改程式、權限、憑證或資料，依低風險授權將 PR 標記 Ready 並 squash merge，未等待無關的 Vercel 配額或非作者 APPROVED。
+- GitHub 回報合併成功；merge commit：`767f1ac9b91c4c569c4c42c980ae75adb7209ac5`。合併後重新讀取 Main 的 `docs/AGENT_HANDOFF.md`，確認「最新即時巡檢更新」內容存在，blob：`3681498dcaffb9263e7b3d61e407f832345c5f87`。
+- 合併後 Main combined status 仍只有 Vercel `build-rate-limit` FAILURE；此文件合併不代表 Core CI 已通過。
+- #766/#756/#745/#731/#711 仍屬 acceptance / merge-audit / exact-head trust policy 變更；#706 仍涉及 Factory queue/worker/SQLite、Supabase authorization/RLS 與 migrations。均不因 #769 合併而解除 HOLD；#706 保持 Draft。
