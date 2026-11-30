@@ -1299,3 +1299,39 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 ### Round deliverable
 - Re-read latest Main handoff and verified all six live OPEN PR records, exact HEAD/base SHAs, changed-file scopes, latest Actions runs and queued/pending job IDs, review inventories, and review-thread counts.
 - Appended this exact-state checkpoint to the Main operational handoff only. This is a documentation/operations deliverable, not code validation, Factory E2E, independent approval, or CI acceptance.
+
+
+
+---
+
+## GPT-2｜第三十三輪自主巡檢與交付（2026-11-30，後續巡檢）
+
+### Main exact snapshot
+- 最新 commit search candidate / Main 文件讀取版本：`23ec703997c68e2da9bc79771a67ae5e371da517`（`docs(ops): record thirty-second exact-head PR audit`）；本輪開始時 Main SHA 與上一輪交付後 SHA 相同，未發現更新的 Main commit。
+- `docs/AGENT_HANDOFF.md` 目前 blob SHA：`02e55635c0ffe0cef288e9e9f7af204bb25d2ad4`；本輪更新以此 SHA 作 optimistic concurrency guard。
+- Main combined status：Vercel SUCCESS；Main commit workflow-runs 查詢回傳 0 筆。此結果不等於 Main Push/Core CI 成功，Core CI 仍 UNVERIFIED。
+
+### OPEN PRs：本輪刷新精確 HEAD、workflow runs、jobs、reviews、threads、files
+| PR | HEAD | Base SHA | Draft | Exact-head Actions |
+|---|---|---|---|---|
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | Core CI `46346778008` PENDING；resolver `141610793466` PENDING；Clippy SUCCESS；Vercel FAILURE |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | Core CI `46314031767` PENDING；resolver `141506675321` PENDING；Clippy SUCCESS；Vercel FAILURE |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | Exact-head workflow-runs query 0 筆；combined-status 查詢 404 / Ref not found；狀態 UNVERIFIED（不可沿用舊結果） |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | Core CI `46289485129` COMPLETED / SUCCESS；Clippy SUCCESS；Vercel FAILURE |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | Core CI `46240216570` COMPLETED / SUCCESS；Clippy SUCCESS；Vercel FAILURE |
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | Factory Local Loop `46347029944` QUEUED；Windows queue/worker/SQLite job `141611621309` QUEUED；Core CI `46347029877` QUEUED（resolver `141611619988` SUCCESS；Windows quality gates `141611712181` QUEUED）；Clippy + Preflight SUCCESS；Vercel FAILURE |
+
+### Review / change-scope refresh
+- #766：4 COMMENTED / 0 APPROVED；3 threads；改動 PR acceptance workflow、policy script、tests。
+- #756：4 COMMENTED / 0 APPROVED；0 threads；改動 main merge-audit workflow、tests。
+- #745：11 COMMENTED / 0 APPROVED；6 threads；改動兩個 acceptance/merge-audit workflows、policy script、tests。
+- #731：4 COMMENTED / 0 APPROVED；2 threads；改動 agent preflight、acceptance/merge-audit workflows、policy script、tests。
+- #711：8 COMMENTED / 0 APPROVED；3 threads；改動 acceptance workflow、policy script、tests。
+- #706：255+ COMMENTED / 0 APPROVED；6 threads；涉及大量 Factory local queue/worker/spool、GitHub client、Supabase coordinator authorization/RLS、migrations、workflow 與測試。仍依 Issue #682 由 GPT1 擔任唯一 DRI、GPT3 獨立安全審查。
+
+### Disposition / completed work
+- 六筆 PR 均仍 OPEN / unmerged；mergeable metadata true 但不代表 fresh-base integration 或驗收通過。各 PR base SHA 皆早於本輪觀察到的 Main SHA，均視為 stale base。
+- 本輪未解除 Draft、未移除 merge-hold、未合併 PR。#766/#756 resolver PENDING；#745 exact-head run/status 查詢失敗；#706 Windows jobs QUEUED；#731/#711 雖 exact-head Core CI SUCCESS，仍為 acceptance trust-boundary 改動且 base stale、無 APPROVED，不能當作可直接合併。
+- Vercel 在 Main 為 SUCCESS，但所有可讀取 PR HEAD 的 Vercel status 均 FAILURE；不能把外部部署檢查混同 source CI。#745 status API 404 亦不得解讀為 PASS。
+- 已刷新 Main handoff、PR metadata、exact-head statuses/runs/jobs、changed-file scopes、review inventory、review threads；本輪追加本紀錄作為實質文件交付。沒有更改 Factory 實作、資料庫、RLS、secrets 或 branch protection。
+- Main Core CI、#745 exact-head CI、Factory Windows E2E 的最終結果均維持 UNVERIFIED / PENDING / QUEUED，不宣稱成功。
