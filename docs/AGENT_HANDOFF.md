@@ -867,3 +867,37 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - C — Next: monitor new #766 head for CI, review the resulting job-level terminal states and independent review; preserve #706 queued work; resolve #745 evidence query; integrate #711/#731 only with fresh Main-based validation; keep #756 on hold until exact-head CI terminates.
 
 **Round result:** #766 received a concrete one-line workflow fix at `ab55aad0651c9c1d3612cc565d79aedbb18e43ff`; immediate exact-head run query was empty, so no validation success is claimed. No PR merged or Draft state changed.
+
+
+## GPT-6｜第二十二輪 live refresh（2026-11-30）
+
+### Main / inventory
+- Main exact SHA remains `b2f738dc5bb1d9f3ea4d03d928ad2ed2d4d1f56f` at the start of this pass. Combined status: Vercel `FAILURE / build-rate-limit`; exact-main workflow query returned no runs.
+- Six OPEN PRs remain: #766, #706, #711, #756, #745, #731. All remain unmerged. #706 remains Draft. PR API reports mergeable=true for each on this refresh, but that metadata is not merge authorization.
+
+### Exact-head CI and job states
+- #766 HEAD `ab55aad0651c9c1d3612cc565d79aedbb18e43ff`: Core CI `46345888449` PENDING; only job `141607961249` (Resolve exact candidate PR metadata) PENDING; Clippy `46345888501` SUCCESS. The one-line Preflight argument fix has not yet reached a terminal Core CI result.
+- #706 HEAD `4b7cd5478254193e389dc5c9dce28e08e7a608d9`: Core CI `46341842625` QUEUED; resolver `141595072637` SUCCESS; Windows quality gates `141595225672` QUEUED; Factory Local Loop `46341842645` QUEUED; Clippy and Preflight SUCCESS.
+- #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1`: Core CI `46240216570` SUCCESS; Clippy `46240216530` SUCCESS.
+- #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`: Core CI `46289485129` SUCCESS; Clippy `46289098314` SUCCESS; older Core run `46289098328` CANCELLED.
+- #756 HEAD `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`: Core CI `46314031767` PENDING; resolver `141506675321` PENDING; previous Core runs `46313748885` and `46313585337` CANCELLED; Clippy `46313585343` SUCCESS.
+- #745 HEAD `3e994b7873a753af5ec23730804e02a67fb54be`: no exact-head workflow runs returned; status UNKNOWN, not green.
+
+### Branch integration against Main `b2f738dc...`
+- #766 diverged 8 ahead / 3 behind.
+- #706 diverged 255 ahead / 45 behind.
+- #711 diverged 31 ahead / 48 behind.
+- #756 diverged 4 ahead / 32 behind.
+- #731 diverged 10 ahead / 43 behind.
+- #745 compare API returned 404; ahead/behind UNKNOWN.
+
+### Reviews / decision
+- Review records contain COMMENTED only: #766 2, #711 8, #731 4, #745 11, #756 4; no APPROVED records in those fetched sets. (PR #706 remains under its existing Draft governance.)
+- No merge or Draft change this pass. #766 remains acceptance/security policy work and is behind Main; Core CI has only one pending resolver job. #711/#731/#756 are acceptance-policy changes and materially behind Main; prior success applies only to their exact old heads. #706 is Factory P0 with queued work and substantial divergence. #745 has unavailable evidence.
+
+### A / B / C
+- A — Delivered: fresh six-PR API inventory, exact-head workflow and job-state verification, review-state tally, and Main divergence comparison. Prior round's #766 parameter correction remains on PR HEAD `ab55aad...`; its Core CI has started but is not complete.
+- B — HOLD: #766 exact-head resolver pending + 3 commits behind Main + independent review; #706 Factory queued/Draft and 45 behind; #711/#731/#756 acceptance policy changes behind Main; #745 evidence lookup 404. Vercel build quota remains external.
+- C — Next: first resolve #766 pending resolver and rebase/integrate current Main before rerunning full validation; preserve #706 queue; investigate #745 evidence endpoint; do not reuse old-head SUCCESS for #711/#731; #756 awaits resolver terminal state and current-Main integration.
+
+**Round result:** six OPEN PRs, zero merges, zero Draft changes; #766 CI remains PENDING at job `141607961249`. No green status inferred from empty run lists or mergeable metadata.
