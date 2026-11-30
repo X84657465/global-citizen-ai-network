@@ -24,9 +24,12 @@ const fallbackRun = {
   created_at: runCreatedAt,
   pull_requests: [],
 };
+const issueEvent = (id, event, created_at) => ({
+  id, event, created_at, url: "https://api.github.com/repos/example/project/issues/events/" + id,
+});
 const fallbackEvidence = {
   candidates: [pull],
-  timeline: [{ event: "merged", created_at: pull.merged_at }],
+  issueEvents: [issueEvent(2, "merged", pull.merged_at)],
 };
 
 test("accepts exact workflow SHA when GitHub's nested PR association retains an older head SHA", () => {
@@ -100,21 +103,24 @@ test("rejects a successful pre-merge run created before the PR was retargeted to
   const run = { ...fallbackRun, status: "completed", conclusion: "success", updated_at: "2026-11-30T08:15:00Z" };
   const evidence = {
     ...fallbackEvidence,
-    timeline: [
-      { event: "base_ref_changed", created_at: "2026-11-30T08:20:00Z" },
-      ...fallbackEvidence.timeline,
+    issueEvents: [
+      issueEvent(1, "base_ref_changed", "2026-11-30T08:20:00Z"),
+      ...fallbackEvidence.issueEvents,
     ],
   };
   assert.equal(matchesPullRequestRun(run, pull, evidence), false);
+  // Completing after the retarget cannot make an earlier run eligible.
+  const completedAfterRetarget = { ...run, updated_at: "2026-11-30T08:21:00Z" };
+  assert.equal(matchesPullRequestRun(completedAfterRetarget, pull, evidence), false);
   assert.equal(matchesPullRequestRun({ ...fallbackRun, created_at: "2026-11-30T08:25:00Z" }, pull, evidence), true);
 });
 
 test("rejects fallback when the historical base or event ordering cannot be verified", () => {
-  for (const timeline of [undefined, [], [{ event: "merged", created_at: runCreatedAt }],
+  for (const issueEvents of [undefined, [], [issueEvent(2, "merged", runCreatedAt)],
     ...[runCreatedAt, undefined].map(created_at => [
-      { event: "base_ref_changed", created_at }, ...fallbackEvidence.timeline,
+      issueEvent(1, "base_ref_changed", created_at), ...fallbackEvidence.issueEvents,
     ])]) {
-    assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, timeline }), false);
+    assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, issueEvents }), false);
   }
   for (const created_at of [undefined, "2026-11-30T07:59:00Z", pull.merged_at]) {
     assert.equal(matchesPullRequestRun({ ...fallbackRun, created_at }, pull, fallbackEvidence), false);
@@ -157,4 +163,10 @@ test("marks workflow events without a unique PR as NOT_APPLICABLE, not accepted"
   assert.match(noPrBranch, /acceptance_result', 'NOT_APPLICABLE'/);
   assert.match(noPrBranch, /PR Acceptance Gate — NOT APPLICABLE/);
   assert.match(noPrBranch, /no acceptance decision was made/);
+});
+
+test("merge audit reads PR issue events for historical base evidence", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(workflow, /github\.paginate\(github\.rest\.issues\.listEvents, \{\s*owner, repo, issue_number: prNumber,/);
+  assert.doesNotMatch(workflow, /github\.rest\.issues\.listEventsForTimeline/);
 });

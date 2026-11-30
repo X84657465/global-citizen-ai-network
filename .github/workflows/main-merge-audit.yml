@@ -84,10 +84,11 @@ jobs:
             let fallbackEvidence;
             if (matchingHeadPulls.length > 0) {
               try {
-                const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
+                // PR issue events expose both base_ref_changed and merged.
+                const issueEvents = await github.paginate(github.rest.issues.listEvents, {
                   owner, repo, issue_number: prNumber, per_page: 100
                 });
-                fallbackEvidence = { candidates: matchingHeadPulls, timeline };
+                fallbackEvidence = { candidates: matchingHeadPulls, issueEvents };
               } catch (error) {
                 core.warning('Unable to verify historical PR base; empty-association fallback disabled: ' +
                   (error && error.message ? error.message : String(error)));

@@ -143,7 +143,7 @@ function matchesPullRequestRun(run, pull, fallbackEvidence) {
     return typeof expectedHeadRepository === "string" && expectedHeadRepository.length > 0 &&
       run.head_repository?.full_name === expectedHeadRepository &&
       isUnambiguousPullRequestFallback(run, pull, fallbackEvidence?.candidates) &&
-      hasHistoricalBaseEvidence(run, pull, fallbackEvidence.timeline);
+      hasHistoricalBaseEvidence(run, pull, fallbackEvidence.issueEvents);
   }
   // GitHub may retain a stale nested PR association SHA. The workflow run's
   // top-level head_sha is authoritative; nested metadata identifies PR and refs.
@@ -153,18 +153,18 @@ function matchesPullRequestRun(run, pull, fallbackEvidence) {
     candidate.base?.ref === pull.base.ref);
 }
 
-function hasHistoricalBaseEvidence(run, pull, timeline) {
-  if (!Array.isArray(timeline) || !pull.base?.ref) return false;
+function hasHistoricalBaseEvidence(run, pull, issueEvents) {
+  if (!Array.isArray(issueEvents) || !pull.base?.ref) return false;
   const runCreatedAt = Date.parse(run.created_at || "");
   const pullCreatedAt = Date.parse(pull.created_at || "");
   const mergedAt = Date.parse(pull.merged_at || "");
   if (!Number.isFinite(pullCreatedAt) || !Number.isFinite(runCreatedAt) ||
       !Number.isFinite(mergedAt) || runCreatedAt < pullCreatedAt || runCreatedAt >= mergedAt) return false;
 
-  // Anchor the paginated timeline to this merge. GitHub timestamps have second
+  // Anchor the paginated issue events to this merge. GitHub timestamps have second
   // precision, so a base change in the run's creation second is ambiguous too.
-  return timeline.some(entry => entry?.event === "merged" && Date.parse(entry.created_at) === mergedAt) &&
-    timeline.every(entry => typeof entry?.event === "string" &&
+  return issueEvents.some(entry => entry?.event === "merged" && Date.parse(entry.created_at) === mergedAt) &&
+    issueEvents.every(entry => typeof entry?.event === "string" &&
       (entry.event !== "base_ref_changed" || Date.parse(entry.created_at) < runCreatedAt));
 }
 
