@@ -1,5 +1,44 @@
 # GCAN B Product Baseline Report
 
+## 0. Live refresh — 2026-12-01 (Asia/Taipei)
+
+**Refresh status:** LIVE REPOSITORY SNAPSHOT — this section supersedes the historical snapshot below for current-state decisions. The detailed inventory and backlog sections later in this document remain historical observations from the original 2026-11-23 baseline unless explicitly re-verified here.
+
+| Item | Current evidence | Disposition |
+|---|---|---|
+| Main HEAD | 725ff575818c4e79cb4d8447a51e7433b011fb7f (2026-11-30 18:45:39 UTC) | VERIFIED |
+| Release versions | Overall 0.3.138; Factory A 2.0.84; B Product 0.1.20 (README at current main) | SOURCE DECLARATION VERIFIED; not deployment evidence |
+| Main exact-SHA checks | 58 check runs surfaced. Latest PR Acceptance Gate run #46493448559 FAILED; job #142111948471 failed at “Evaluate exact-head acceptance policy”. Recovery Failure Observer and System Health Recovery runs succeeded. | ACCEPTANCE BLOCKED; do not report green |
+| Skipped recovery branches | “Verify completed exact-head CI before resetting system breaker” and “Verify hosted allocation failure and recover on Windows Runner” were SKIPPED in latest recovery run #46493448105 | SKIPPED, NOT PASS |
+| Main combined status | Vercel status FAILURE: “Deployment rate limited — retry in 24 hours” | EXTERNAL PREVIEW BLOCKER; separate from Actions CI |
+| B acceptance tracker | Issue #479 OPEN; 32 comments; no assignee; acceptance requires same-SHA tests, auth/isolation, project/conversation, fail-closed AI and independent review | OPEN / NOT ACCEPTED |
+| B acceptance matrix | docs/B_PRODUCT_MVP_ACCEPTANCE_MATRIX.md records baseline 4c1ff9526353554358e50f37539f67efbab51df9, not current main | STALE BASELINE; refresh before using as candidate acceptance evidence |
+| Open PR inventory | Seven open PRs observed: #797, #789, #766, #756, #745, #731, #711. All are Factory/acceptance-control changes, not B Product delivery PRs. | GPT4 does not take over A/Factory ownership |
+
+### Exact open PR state at refresh
+
+| PR | Exact HEAD | Draft | Mergeability | Relevant observed checks / disposition |
+|---|---|---:|---|---|
+| #797 — trusted Windows E2E admission for #789 | b1f98e40d97b1781830ebc6c3fbe1d7c897471f7 | YES | mergeable=true; unstable | Acceptance Gate FAILURE; Windows quality job QUEUED; CodeQL SUCCESS; vulnerability scan FAILURE. HOLD — Factory-owned and checks not complete. |
+| #789 — queue-wide system failure cooldown | 63331f4d53194625b41244dffb1f7e959115f200 | YES | mergeable=true; unstable | Acceptance Gate FAILURE; Windows quality job QUEUED; CodeQL SUCCESS; vulnerability scan FAILURE. HOLD — Factory-owned and checks not complete. |
+| #766 — exact PR identity binding | 409be9339ec01da85bdf6c6f2ca1cbaa4f8da465 | NO | mergeable=false; dirty | Repeated Acceptance Gate FAILURE; latest metadata resolution PENDING; several prior jobs CANCELLED. HOLD — merge conflict/state plus incomplete evidence. |
+| #756 — immutable closed-event HEAD audit | 4677629960250a3b322804f80ac720ca659282ee | NO | mergeable=true; unstable | Acceptance Gate FAILURE; Windows quality job QUEUED; CodeQL SUCCESS. HOLD — Factory acceptance control, required gate failed. |
+| #745 — pre-merge Factory E2E evidence audit | a0f67b7665150cb6b8a9f860c221446aa28b4150 | NO | mergeable=false; dirty | Acceptance Gate FAILURE; CodeQL SUCCESS; vulnerability scan FAILURE. HOLD — dirty and Factory-owned. |
+| #731 — trusted exact-head Factory E2E gate | f8a9e985b4b57eecea495ed21b31979e51881afd | NO | mergeable=false; dirty | Windows quality, Supabase/PostgreSQL/RLS, Ollama checks SUCCESS on this HEAD; Acceptance Gate FAILURE; vulnerability scan FAILURE. HOLD — dirty and required acceptance gate failed. |
+| #711 — authoritative exact-head CI selection | 7042a460af62518beb7b3414df00cd1841b48bce | NO | mergeable=false; dirty | CodeQL and JS/TS + Actions analysis SUCCESS; Acceptance Gate FAILURE; vulnerability scan FAILURE. HOLD — dirty and Factory-owned. |
+
+**Scope and authority:** These PRs alter Factory execution or its acceptance/CI control plane. GPT4 is B Product Lead, not the Factory owner or independent QA. No Draft was cleared, no Factory PR was merged, and no required gate was bypassed in this refresh. A PR being technically mergeable is not equivalent to being accepted or safe to merge.
+
+### B Product next actions
+
+1. Refresh the B acceptance matrix from current main and bind every test result to one exact candidate SHA; do not reuse its 2026-12-01 historical baseline SHA as if it were current.
+2. Continue Issue #479 with the independent B user journey: authentication, workspace, project/conversation ownership, fail-closed AI, idempotency and two-user isolation.
+3. Keep B Runtime, provider billing, production migrations and deployment closed until Factory acceptance and the explicit B gates are satisfied.
+4. Ask GPT3 for independent review of B evidence; do not substitute GPT4 self-review.
+
+**Unknowns:** The current B application/browser tests, isolated database/RLS tests, controlled provider tests and production deployment were not executed in this read-only refresh. Their state is NOT RUN / UNKNOWN, not PASS.
+
+
 **Snapshot date:** 2026-11-23 (Asia/Taipei; refreshed against main after PR #414, #415, #416, #418 and #419 merges)  
 **Repository:** `X84657465/global-citizen-ai-network`  
 **Default branch:** `main`  
