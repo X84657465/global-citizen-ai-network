@@ -79,11 +79,11 @@ function evaluateAcceptance(input) {
     if (factory.headSha !== input.currentHeadSha ||
         !Number.isSafeInteger(factory.workflowId) || factory.workflowId < 1 ||
         factory.workflowPath !== ".github/workflows/factory-local-loop-windows-validation.yml" ||
-        factory.event !== "pull_request" ||
+        factory.event !== "pull_request_target" ||
         !Number.isSafeInteger(factory.runId) || factory.runId < 1 ||
         !Number.isSafeInteger(factory.runAttempt) || factory.runAttempt < 1) {
       failures.push({ code: "FACTORY_RUN_IDENTITY_INVALID",
-        detail: "Applicable Factory E2E requires the exact trusted workflow path, pull_request event, current HEAD SHA, run ID, and attempt." });
+        detail: "Applicable Factory E2E requires the exact trusted workflow path, pull_request_target event, current HEAD SHA, run ID, and attempt." });
     }
     if (factory.status !== "completed" || factory.conclusion !== "success") {
       failures.push({ code: "FACTORY_NOT_SUCCESS",
@@ -133,8 +133,8 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-function matchesPullRequestRun(run, pull) {
-  if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
+function matchesPullRequestRun(run, pull, event = "pull_request") {
+  if (run?.event !== event || run.head_sha !== pull?.head?.sha ||
       run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
   // GitHub may retain a stale nested PR association SHA. The workflow run's
   // top-level head_sha is authoritative; nested metadata identifies PR and refs.
