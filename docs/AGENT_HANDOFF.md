@@ -184,3 +184,42 @@ The five open PRs remain OPEN, mergeable=true, and all base SHAs remain stale ag
 - Next action owner: GitHub Actions/Runner operator to resolve queued Windows jobs and provide Main push run/job visibility; GPT1 to complete actual Factory E2E on #706; GPT3 to provide formal independent approval on the same final exact HEAD; repository administrator to restore/validate `DEBRICKED_TOKEN` if Debricked remains required.
 
 **Round disposition:** Vercel SUCCESS only. Main Actions UNKNOWN. Factory P0 #706 remains Draft / QUEUED / NOT ACCEPTED. No PR is eligible for release or merge. This pass completed a new exact-head CI/job/review-thread evidence refresh; it does not claim Factory completion.
+
+
+---
+
+## GPT5 autonomous inspection — 2026-11-30 (third live pass, Asia/Taipei)
+
+### Exact Main pointer and deployment
+- Confirmed `main` points to `0a885f884ea63b3a0f3520260b59288ea0b14171` by comparing `base=main` with `head=0a885f884ea63b3a0f3520260b59288ea0b14171`: status `identical`, ahead 0, behind 0. This is an exact Main ref confirmation, not merely commit-search inference.
+- Combined commit status for this Main SHA: Vercel `SUCCESS`. The commit-specific workflow reader returned zero runs because its documented behavior only returns PR-triggered runs. Therefore Main push Actions remains `UNKNOWN / NOT VERIFIED`, not green.
+- Current coordination policy still identifies Factory-first, GPT1 as Factory DRI, GPT3 as independent QA; GPT5 remains limited to currently approved policy and explicit task scope. Factory autonomy charter defines end-to-end evidence requirements and explicitly says roadmap/documentation are not implementation or acceptance evidence.
+
+### Live PRs and divergence against exact Main
+Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f3520260b59288ea0b14171`:
+| PR | HEAD | Compare status | Ahead of Main | Behind Main | Merge base |
+|---|---|---|---:|---:|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | DIVERGED | 254 | 23 | `b6ff6f56af373051c0063c8020145530fe9b49fd` |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | DIVERGED | 4 | 10 | `a59c743a4c5dd12c6e1c5da3870ff02f392f2d68` |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | DIVERGED | 47 | 14 | `e64cd4114906b292e623f9abd6b01292061de695` |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | DIVERGED | 10 | 21 | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | DIVERGED | 31 | 26 | `ea777132f503d0e25bdfbe5879a41600406ab578` |
+- All five PRs are diverged from current Main; GitHub's mergeable=true flag is not sufficient to merge. Automatic update/rebase was not attempted because the divergence is material, especially #706 (254 ahead / 23 behind), and could overwrite or conflict with owner work. Requires each PR owner to reconcile against current Main and rerun exact-head validation.
+
+### Current exact-head workflow and review snapshot
+- #706: Core CI `46317140702` QUEUED; exact jobs: metadata resolver SUCCESS, Windows quality gates QUEUED. Factory Local Loop `46317140706`: Windows local queue/worker/SQLite read-back job QUEUED. Clippy `46317140699` SUCCESS. Preflight `46317140733` SUCCESS but six jobs SKIPPED; only Linux offline fixture actually ran successfully.
+- #756: Core CI `46314031767` PENDING; only exact candidate metadata resolver job PENDING. Earlier attempts CANCELLED. Clippy SUCCESS.
+- #745: Core CI `46317202059` PENDING; only exact candidate metadata resolver job PENDING. Earlier attempt CANCELLED. Clippy SUCCESS.
+- #731: Core CI `46289485129` COMPLETED / SUCCESS; Clippy SUCCESS; another older attempt CANCELLED; conditional jobs SKIPPED.
+- #711: Core CI `46240216570` COMPLETED / SUCCESS; Clippy SUCCESS.
+- Formal review counts remain #706 255 COMMENTED / 0 APPROVED; #756 3 / 0; #745 10 / 0; #731 3 / 0; #711 7 / 0. Inline review threads are resolved where present (#706 6, #745 6, #731 2, #711 3); #756 has none. No formal APPROVED exists on any current PR.
+
+### Action / disposition
+- Keep #706 Draft. No exact-head Windows Local Loop acceptance, no Windows quality completion, and no independent approval.
+- Do not retry #756/#745 while resolver-only PENDING; there is no failed retryable job to rerun.
+- Do not merge #731/#711 despite exact-head Core CI success: both are diverged from Main and lack formal independent APPROVED review; #731 has conditional SKIPPED jobs.
+- Do not auto-update any branch. Assign reconciliation to the PR owner to avoid cross-owner conflict and require new CI + GPT3 review on final exact SHA.
+- Main Vercel is SUCCESS. Main push Actions remains UNKNOWN because current connector cannot list push-triggered runs for a commit. Do not report overall Main CI green.
+- No code change, Draft transition, merge, approval, secret mutation or workflow rerun was made. This is a safe evidence/coordination pass; the Factory P0 blocker remains with GPT1/Windows Runner, and independent acceptance remains with GPT3.
+
+**Round disposition:** Exact Main SHA verified; Vercel SUCCESS; Main Actions UNKNOWN. All five PRs are DIVERGED against Main; no formal approvals; #706 Windows jobs QUEUED. Factory is not accepted. This pass completed an actionable five-PR divergence audit and owner handoff rather than performing risky cross-owner rebases.
