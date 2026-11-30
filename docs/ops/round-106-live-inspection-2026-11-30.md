@@ -74,3 +74,15 @@ All six are open and unmerged. COMMENTED is not APPROVED. All six have zero form
 - Vercel admin: resolve deployment quota independently from source CI.
 
 No PR was merged this round because the remaining six are all high-risk acceptance/Factory/CI trust-policy changes and none has a formal APPROVED review; #786/#756 CI is queued, #766 pending, #745 evidence unavailable, and #731/#711 are extremely stale. This is a per-PR risk hold, not a blanket all-checks-green requirement. No Draft transition or merge-hold removal was made.
+
+
+## G. Follow-up correction — latest main advanced during this inspection
+
+A concurrent main update occurred after Section B's initial snapshot and before this report could be finalized. Direct commit fetch and latest commit search now confirm:
+- Latest observed repository commit: `f33ba2f1aed96e53915b95196f2e4471606f4174`.
+- Message: `docs(ops): record round 106 live PR states and correction`.
+- Combined status: Vercel FAILURE with external `build-rate-limit`.
+- PR-triggered workflow lookup for this commit was not independently re-run in this follow-up; no global CI conclusion is made.
+- Recomputed divergence against `f33ba2f...`: #756 6 ahead / 27 behind; #786 13 / 27; #766 11 / 370; #745 exact compare still 404; #731 10 / 410; #711 31 / 415.
+- Therefore Section C's behind counts are one commit behind and are superseded by these values. The six PR heads, job states, review counts, and risk decisions above were not changed by this base-snapshot correction.
+- The current report content was read back from main before this correction. This addendum is the authoritative latest-main correction.
