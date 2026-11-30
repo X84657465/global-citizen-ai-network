@@ -1303,18 +1303,18 @@ test("Agent Task Preflight PR and push path filters cover every acceptance-requi
   }
 });
 
-test("Debricked explicitly skips only when the optional external credential is missing", () => {
+test("Debricked vulnerability scan remains blocking and fail-closed when its credential is unavailable", () => {
   const source = readFileSync(new URL("../.github/workflows/debricked.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  const probe = findJobSection(source, "token-availability");
   const scan = findJobSection(source, "vulnerabilities-scan");
-  const probeSection = source.slice(probe.start, probe.end);
   const scanSection = source.slice(scan.start, scan.end);
-  assert.ok(probeSection.includes('if [[ -n "$DEBRICKED_TOKEN" ]]; then'));
-  assert.ok(probeSection.includes("configured=true"));
-  assert.ok(probeSection.includes("configured=false"));
-  assert.ok(probeSection.includes("NOT RUN"));
-  assert.match(scanSection, /needs: token-availability/);
-  assert.match(scanSection, /if: needs\.token-availability\.outputs\.configured == 'true'/);
-  assert.match(scanSection, /debricked\/actions@v4/);
+  assert.doesNotMatch(source, /^  token-availability:/m,
+    "missing scanner credentials must not create an optional-skip path");
+  assert.doesNotMatch(scanSection, /^\s+needs:/m,
+    "the security scan must not depend on a credential-probe job");
+  assert.doesNotMatch(scanSection, /^\s+if:/m,
+    "the security scan must not be conditionally bypassed");
+  assert.ok(scanSection.includes("- uses: debricked/actions@v4"));
+  assert.ok(scanSection.includes("DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}"),
+    "the scanner must receive only the configured repository secret");
   assert.doesNotMatch(scanSection, /continue-on-error:/);
 });
