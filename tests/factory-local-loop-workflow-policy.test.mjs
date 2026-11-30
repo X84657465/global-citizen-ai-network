@@ -40,6 +40,14 @@ test("non-PR triggers cannot bypass trusted Windows runner admission", () => {
   assert.doesNotMatch(admission[1], /github\\.event_name != 'pull_request'/);
 });
 
+test("non-PR triggers cannot bypass trusted Windows runner admission", () => {
+  const admission = /^    if: (.+)$/m.exec(workflow);
+  assert.ok(admission, "Windows job admission must be explicit");
+  assert.match(admission[1], /github\\.event_name == 'push' && github\\.ref == 'refs\\/heads\\/feat\\/factory-local-loop-v1' && github\\.actor == github\\.repository_owner/);
+  assert.match(admission[1], /github\\.event_name == 'workflow_dispatch' && github\\.ref == 'refs\\/heads\\/main' && github\\.actor == github\\.repository_owner/);
+  assert.doesNotMatch(admission[1], /github\\.event_name != 'pull_request'/);
+});
+
 
 test("local-only Windows validation has no repository write permissions", () => {
   const job = /^  windows-local-loop-validation:\n([\s\S]*?)^    steps:/m.exec(workflow);
