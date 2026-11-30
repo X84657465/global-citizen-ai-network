@@ -574,3 +574,48 @@ test("merge audit accepts documented workflow attempt updated_at without complet
     assert.equal(failures.length, 1);
   }
 });
+
+test("post-merge audit requires Factory E2E for PR 789", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const audit = new Function("require", "process", "context", "github", "core",
+    "return (async () => { " + source.split("          script: |\n")[1] + " })();");
+  const eventPr = { number: 789, head: { sha, ref: "factory/work", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
+  const start = "2026-11-30T07:00:00Z", end = "2026-11-30T08:00:00Z", merge = "2026-11-30T09:00:00Z";
+  const makeRun = (id, event, path) => ({ id, head_sha: sha, head_branch: eventPr.head.ref, head_repository: { id: 11 }, repository: { id: 22 },
+    event, path, run_attempt: 1, status: "completed", conclusion: "success", updated_at: end, run_started_at: start, pull_requests: [eventPr] });
+  const ci = makeRun(101, "pull_request", ".github/workflows/ci.yml");
+  const factory = makeRun(102, "pull_request_target", ".github/workflows/factory-local-loop-windows-validation.yml");
+  const job = { name: "Windows local queue, worker and SQLite read-back", run_id: 102, run_attempt: 1,
+    head_sha: sha, status: "completed", conclusion: "success", completed_at: end,
+    steps: factoryStepNames.map(name => ({name, status: "completed", conclusion: "success"})) };
+  const files = Symbol("files"), reviews = Symbol("reviews"), checkRuns = Symbol("checks"), issues = Symbol("issues");
+  for (const mode of ["missing", "skipped", "late", "wrong-sha", "missing-step", "success"]) {
+    const incidents = [], notices = [], failures = [];
+    const observed = { ...factory, updated_at: mode === "late" ? "2026-11-30T10:00:00Z" : end };
+    const actualJob = { ...job, conclusion: mode === "skipped" ? "skipped" : "success",
+      head_sha: mode === "wrong-sha" ? "b".repeat(40) : sha,
+      steps: mode === "missing-step" ? job.steps.slice(1) : job.steps };
+    const github = {
+      rest: {
+        pulls: { get: async () => ({ data: {...eventPr, merged: true, merged_at: merge, user: {login:"author"}} }), listFiles: files, listReviews: reviews },
+        checks: { listForRef: checkRuns },
+        actions: {
+          listWorkflowRuns: async ({event}) => ({data:{workflow_runs: event === "pull_request_target" ? (mode === "missing" ? [] : [observed]) : [ci]}}),
+          listJobsForWorkflowRunAttempt: async ({run_id}) => ({data:{jobs:run_id === 102 ? [actualJob] : REQUIRED_CI_JOBS.map(name => ({
+            name, run_id:101, run_attempt:1,status:"completed",conclusion:"success",completed_at:end
+          }))}})
+        },
+        issues: {listForRepo:issues,create:async ({body})=>{incidents.push(body); return {data:{number:1000}};}}
+      },
+      request: async (route, args) => route.includes("/attempts/") ? {data:args.run_id === 102 ? observed : ci} :
+        {data:args.workflow_id === "ci.yml" ? {id:987,path:ci.path} : {id:765,path:factory.path}},
+      paginate: async endpoint => endpoint === reviews ? [{user:{login:"reviewer"},state:"APPROVED",commit_id:sha,submitted_at:end}] :
+        endpoint === files || endpoint === checkRuns || endpoint === issues ? [] : assert.fail("unexpected API")
+    };
+    await audit(require, {env:{GITHUB_WORKSPACE:fileURLToPath(new URL("../", import.meta.url))}}, {repo:{owner:"owner",repo:"repo"},payload:{pull_request:eventPr}}, github,
+      {info:message=>notices.push(message),warning:assert.fail,setFailed:message=>failures.push(message)});
+    if (mode === "success") { assert.equal(notices.length,1,mode); assert.equal(incidents.length,0,mode); }
+    else { assert.equal(incidents.length,1,mode); assert.match(incidents[0],/FACTORY_/); assert.equal(failures.length,1,mode); }
+  }
+});
