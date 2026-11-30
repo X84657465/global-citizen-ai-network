@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   windows-local-loop-validation:
-    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '7bf4d260622153033e77d0a5a3c2df270a8d1e35') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner)
+    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '6e8f9670a77423a6a91e14ca97929989b386c8a7') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner)
     name: Windows local queue, worker and SQLite read-back
     runs-on: [self-hosted, Windows, X64]
     permissions:
