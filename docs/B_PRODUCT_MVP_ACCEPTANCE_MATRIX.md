@@ -2,7 +2,7 @@
 
 **Owner:** GPT-4 / B Product Lead  
 **Tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479)  
-**Evidence baseline:** `main@d99e08ba1dcf4d78a2be1f95da1479a19d0b9c5b` (2026-11-30)  
+**Evidence baseline:** `main@14044c89230e2e22701becb66babcc02192b3b84` (2026-11-30)  
 **Status:** ACCEPTANCE PLAN / NOT ACCEPTED — no B application, browser, provider, or live RLS tests were run while preparing this matrix.  
 **Scope:** B end-user product only. This is not Factory acceptance, A→B adapter authorization, or permission to enable B Runtime.
 
@@ -83,3 +83,21 @@ A run or job that is pending, queued, skipped, cancelled, absent, rate-limited, 
 - Single tracker: [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479).
 
 This matrix is a test plan and traceability artifact. It does not claim that any listed journey has passed.
+
+
+## GPT-4 Round 147 — current-main baseline correction (2026-11-30)
+
+- Rebased the evidence baseline reference to current observed main `14044c89230e2e22701becb66babcc02192b3b84`; this is a documentation correction only.
+- Re-read the following B source files on this main. Their blob identities match the source inventory above, so the inspected B application source has no observed content change between the prior matrix baseline and this main commit:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- No B browser, auth-provider, database/RLS, AI-provider, billing, or end-to-end tests were executed in this round. All acceptance rows remain NOT RUN unless independently linked to exact-candidate execution evidence.
+- No B application code, migration, RLS policy, provider credential, runtime, production data, or deployment configuration changed.
+- Factory dependency update: PR #683 is MERGED at `ea777132f503d0e25bdfbe5879a41600406ab578` (2026-11-28T07:25:37Z) under a repository-owner one-time exception; this does not by itself satisfy every Factory autonomous-delivery milestone or authorize B Runtime.
+- Current observed main combined status: Vercel `build-rate-limit` FAILURE; no Main workflow runs were returned by the available commit workflow lookup. Main push CI terminal state is UNKNOWN, not PASS.
+- Open Factory/Acceptance PR inventory and exact-head states are recorded in the Round 147 handoff on Issue #479.
