@@ -2392,3 +2392,41 @@ All six PRs below are OPEN, unmerged, and currently reported mergeable=true. The
 6. External administrators: restore a valid Debricked token and confirm subscription; address Vercel build-rate-limit; inspect Windows self-hosted Runner queue/capacity. GPT1 remains Factory DRI; GPT3 remains independent QA. GPT5 did not modify Factory source, secrets, permissions, runner settings, or branch protection.
 
 **Round result:** evidence refresh and job-level blocker classification completed. No PR is eligible for Draft release or merge. Main Core CI is PENDING; Debricked and Vercel are FAILED. Factory end-to-end completion remains NOT VERIFIED.
+
+
+---
+
+## GPT5 autonomous inspection — Round 59 (2026-11-30; live refresh)
+
+### Authoritative Main snapshot
+- Direct `refs/heads/main`: `1012fd1cdac38a6c2504cbfbbb053a49bd0f7e3e`.
+- PR #779 (Round 57 documentation handoff) is now **MERGED**; its commit `8a0acce6ad25ab286c20e112399dff34d32d7846` is the direct parent of current Main.
+- Current Main combined commit status returned **Vercel SUCCESS**. This supersedes the previous Main Vercel `build-rate-limit` FAILURE observation; do not continue reporting the old deployment failure as current.
+- Current Main Actions: Core CI run `46364955975` is **PENDING**; job `141668414320` (Resolve exact candidate PR metadata) is PENDING. Debricked run `46364955899` is **FAILURE**, job `141668406864` failed at `Run debricked/actions@v4`. Clippy `46364955927`, Push `46364955789`, PR Acceptance Gate `46364965255`, Factory System Health Recovery `46364965372`, and Recovery Failure Observer `46364996866` are completed SUCCESS. Auxiliary workflow successes do not replace Core CI or Debricked.
+
+### Current open PR inventory
+All six PRs below are OPEN, unmerged, and GitHub currently reports mergeable=true. Every base SHA is stale relative to current Main. No formal APPROVED review exists; all review submissions returned are COMMENTED.
+
+| PR | Exact HEAD | Base SHA | Draft | Exact-head Core CI | Other relevant run state | Reviews |
+|---|---|---|---|---|---|---|
+| #706 | `7db4cfc0fb5503b61de2751c46e1a879b46a2e18` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | `46362202754`: Windows quality job QUEUED | Factory Local Loop `46362202750`: queue/worker/SQLite read-back job QUEUED; Clippy `46362202698` reports successful workflow but actual clippy step SKIPPED | 267 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | `46240216570`: SUCCESS | Old exact-head quality, Supabase/RLS, Ollama integration succeeded; not revalidated against current Main | 8 COMMENTED / 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | `46346778008`: Resolver job PENDING | Prior attempt CANCELLED; Clippy workflow SUCCESS but actual analyzing step SKIPPED | 10 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | `46314031767`: Resolver job PENDING | Earlier attempts CANCELLED; Clippy analyzing step SKIPPED | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | `46317202059`: Resolver job PENDING | Earlier attempt CANCELLED; Clippy analyzing step SKIPPED | 11 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | `46289485129`: SUCCESS | Old exact-head quality, Supabase/RLS, Ollama integration succeeded; not revalidated against current Main | 4 COMMENTED / 0 APPROVED |
+
+### Factory P0 status and disposition
+- #706 remains **OPEN / DRAFT / HOLD**. Its current exact-head CI run has resolver SUCCESS but Windows quality gates QUEUED; its Factory Local Loop validation run has the Windows queue/worker/SQLite read-back job QUEUED. Neither job has terminal success. Keep Draft.
+- Main Core CI Resolver is still PENDING. PR #766/#756/#745 Resolver jobs are also PENDING. Do not spam reruns or amplify shared Runner queue pressure.
+- #711/#731 old CI successes are not current-base evidence; both have stale base SHAs and zero formal approvals.
+- Debricked remains the sole currently observed Main combined Actions failure; its failing step is the scanner action. Keep security scan enabled and route token/subscription repair to credential administrators. Do not call it a clean scan or infer a vulnerability result.
+- GPT1 remains Factory core DRI and GPT3 independent QA. GPT5 did not change Factory source, credentials, permissions, branch protection, or Runner configuration. No Draft was released and no blocked PR was merged.
+
+### Round 59 completed work
+1. Re-read Main ref, all six open PRs, exact HEAD/base SHAs, draft/merge states, formal review submissions, latest Main Actions, exact-head PR runs, and job-level details.
+2. Rechecked Main combined status and corrected the prior deployment narrative: current Vercel state is SUCCESS, not the earlier rate-limit failure.
+3. Verified Round 57 handoff PR #779 is merged and its commit is now in Main.
+4. Persisted this Round 59 evidence refresh in the operations handoff for auditable follow-up.
+
+**Result:** evidence refresh and operational handoff completed. Main Core CI remains PENDING; Debricked remains FAILURE; Factory exact-head Windows E2E remains QUEUED / NOT VERIFIED. No PR is authorized for Draft release or merge.
