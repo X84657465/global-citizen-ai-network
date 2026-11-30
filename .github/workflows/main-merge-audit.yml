@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, getPullRequestHeadFilter, isUnambiguousPullRequestFallback } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, getPullRequestHeadFilter } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -65,7 +65,7 @@ jobs:
             const evidenceCutoff = mergedAt;
             // GitHub Actions may return pull_requests: [] even for a genuine
             // pull_request run. Query all bases for the exact head repository/ref;
-            // only allow fallback when that repository/ref/SHA maps to one PR.
+            // check which PRs could have used that head when each run was created.
             // Deleted fork repositories cannot establish fallback identity.
             const headFilter = getPullRequestHeadFilter(pr);
             let matchingHeadPulls = [];
@@ -82,12 +82,12 @@ jobs:
               }
             }
             let fallbackEvidence;
-            if (isUnambiguousPullRequestFallback(pr, prNumber, headSha, matchingHeadPulls)) {
+            if (matchingHeadPulls.length > 0) {
               try {
                 const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
                   owner, repo, issue_number: prNumber, per_page: 100
                 });
-                fallbackEvidence = { uniquePull: true, timeline };
+                fallbackEvidence = { candidates: matchingHeadPulls, timeline };
               } catch (error) {
                 core.warning('Unable to verify historical PR base; empty-association fallback disabled: ' +
                   (error && error.message ? error.message : String(error)));

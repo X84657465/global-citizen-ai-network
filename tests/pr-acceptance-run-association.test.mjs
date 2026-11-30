@@ -25,7 +25,7 @@ const fallbackRun = {
   pull_requests: [],
 };
 const fallbackEvidence = {
-  uniquePull: true,
+  candidates: [pull],
   timeline: [{ event: "merged", created_at: pull.merged_at }],
 };
 
@@ -80,7 +80,7 @@ test("rejects associations to a different PR, head ref, or base ref", () => {
 test("accepts empty GitHub nested PR associations only with an independently proven unique PR identity", () => {
   assert.equal(matchesPullRequestRun(fallbackRun, pull), false);
   assert.equal(matchesPullRequestRun(fallbackRun, pull, fallbackEvidence), true);
-  assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, uniquePull: false }), false);
+  assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, candidates: [] }), false);
   assert.equal(matchesPullRequestRun({ ...fallbackRun, head_repository: { full_name: "other-fork/project" } }, pull, fallbackEvidence), false);
   assert.equal(matchesPullRequestRun({ ...fallbackRun, head_repository: null }, pull, fallbackEvidence), false);
   assert.equal(matchesPullRequestRun({ ...fallbackRun, head_sha: staleAssociatedSha }, pull, fallbackEvidence), false);
@@ -127,21 +127,28 @@ test("uses the fork owner for head filtering and refuses fallback when the fork 
 });
 
 test("fallback uniqueness spans every base branch but remains scoped to the exact head repository", () => {
-  const candidate = {
-    number: pull.number,
-    head: { sha: currentSha, ref: pull.head.ref, repo: { full_name: "fork-owner/project" } },
-    base: { ref: "main" },
+  const competitor = { ...pull, number: pull.number + 1, base: { ref: "release" } };
+  assert.equal(isUnambiguousPullRequestFallback(fallbackRun, pull, [pull]), true);
+  assert.equal(isUnambiguousPullRequestFallback(fallbackRun, pull, [pull, competitor]), false);
+  const otherFork = { ...competitor, head: { ...pull.head, repo: { full_name: "other-fork/project" } } };
+  assert.equal(isUnambiguousPullRequestFallback(fallbackRun, pull, [pull, otherFork]), true);
+});
+
+test("does not rule out a same-branch PR based on its current SHA", () => {
+  const competitor = {
+    ...pull,
+    number: pull.number + 1,
+    head: { ...pull.head, sha: staleAssociatedSha },
+    base: { ref: "release" },
   };
-  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, currentSha, [candidate]), true);
-  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, currentSha, [
-    candidate,
-    { ...candidate, number: pull.number + 1, base: { ref: "release" } },
-  ]), false);
-  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, currentSha, [
-    candidate,
-    { ...candidate, number: pull.number + 2, head: { ...candidate.head, repo: { full_name: "other-fork/project" } } },
-  ]), true);
-  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, staleAssociatedSha, [candidate]), false);
+  const matchesWithCompetitor = (candidate) =>
+    matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, candidates: [pull, candidate] });
+
+  assert.equal(matchesWithCompetitor(competitor), false);
+  assert.equal(matchesWithCompetitor({ ...competitor, created_at: runCreatedAt }), false);
+  assert.equal(matchesWithCompetitor({ ...competitor, created_at: undefined }), false);
+  assert.equal(matchesWithCompetitor({ ...competitor, head: { ...competitor.head, repo: null } }), false);
+  assert.equal(matchesWithCompetitor({ ...competitor, created_at: "2026-11-30T08:11:00Z" }), true);
 });
 
 test("marks workflow events without a unique PR as NOT_APPLICABLE, not accepted", () => {

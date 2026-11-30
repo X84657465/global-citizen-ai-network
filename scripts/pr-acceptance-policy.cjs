@@ -140,9 +140,10 @@ function matchesPullRequestRun(run, pull, fallbackEvidence) {
   // only after proving this exact head branch/SHA/base identifies one PR.
   if (run.pull_requests == null || (Array.isArray(run.pull_requests) && run.pull_requests.length === 0)) {
     const expectedHeadRepository = pull.head?.repo?.full_name;
-    return fallbackEvidence?.uniquePull === true && hasHistoricalBaseEvidence(run, pull, fallbackEvidence.timeline) &&
-      typeof expectedHeadRepository === "string" && expectedHeadRepository.length > 0 &&
-      run.head_repository?.full_name === expectedHeadRepository;
+    return typeof expectedHeadRepository === "string" && expectedHeadRepository.length > 0 &&
+      run.head_repository?.full_name === expectedHeadRepository &&
+      isUnambiguousPullRequestFallback(run, pull, fallbackEvidence?.candidates) &&
+      hasHistoricalBaseEvidence(run, pull, fallbackEvidence.timeline);
   }
   // GitHub may retain a stale nested PR association SHA. The workflow run's
   // top-level head_sha is authoritative; nested metadata identifies PR and refs.
@@ -174,15 +175,27 @@ function getPullRequestHeadFilter(pull) {
     typeof ref === "string" && ref.length > 0 ? owner + ":" + ref : null;
 }
 
-function isUnambiguousPullRequestFallback(pull, prNumber, headSha, candidates) {
+function isUnambiguousPullRequestFallback(run, pull, candidates) {
   const headRepo = pull?.head?.repo?.full_name;
-  if (!Number.isSafeInteger(prNumber) || pull?.number !== prNumber ||
-      !headRepo || pull?.head?.sha !== headSha || !Array.isArray(candidates)) return false;
-  const sameHeadIdentity = candidates.filter(candidate =>
-    candidate?.head?.repo?.full_name === headRepo &&
-    candidate?.head?.sha === headSha && candidate?.head?.ref === pull.head.ref
-  );
-  return sameHeadIdentity.length === 1 && sameHeadIdentity[0].number === prNumber;
+  const headRef = pull?.head?.ref;
+  const runCreatedAt = Date.parse(run?.created_at || "");
+  if (!Number.isSafeInteger(pull?.number) || !headRepo || !headRef ||
+      !Number.isFinite(runCreatedAt) || !Array.isArray(candidates)) return false;
+
+  // A same-branch PR may have advanced to a different SHA since this run.
+  // It is only safe to exclude a possible competitor if it opened later.
+  // Missing identity fields or timestamps leave the candidate ambiguous.
+  const possiblePulls = candidates.filter(candidate => {
+    const candidateRepo = candidate?.head?.repo?.full_name;
+    const candidateRef = candidate?.head?.ref;
+    if ((typeof candidateRepo === "string" && candidateRepo !== "" && candidateRepo !== headRepo) ||
+        (typeof candidateRef === "string" && candidateRef !== "" && candidateRef !== headRef)) return false;
+    return !(Date.parse(candidate?.created_at || "") > runCreatedAt);
+  });
+  return possiblePulls.length === 1 &&
+    possiblePulls[0]?.number === pull.number &&
+    possiblePulls[0]?.head?.repo?.full_name === headRepo &&
+    possiblePulls[0]?.head?.ref === headRef;
 }
 
 module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isUnambiguousPullRequestFallback, matchesPullRequestRun, normalizeWorkflowPath };
