@@ -60,3 +60,14 @@ test("rejects associations to a different PR, head ref, or base ref", () => {
     assert.equal(matchesPullRequestRun({ ...baseRun, pull_requests: [candidate] }, pull), false);
   }
 });
+
+
+import { readFileSync } from "node:fs";
+
+test("marks workflow events without a unique PR as NOT_APPLICABLE, not accepted", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const noPrBranch = workflow.split("if (!prNumber) {")[1]?.split("const prResponse")[0] ?? "";
+  assert.match(noPrBranch, /acceptance_result', 'NOT_APPLICABLE'/);
+  assert.match(noPrBranch, /PR Acceptance Gate — NOT APPLICABLE/);
+  assert.match(noPrBranch, /no acceptance decision was made/);
+});
