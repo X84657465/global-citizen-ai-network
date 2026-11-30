@@ -1113,3 +1113,30 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - GitHub 回報合併成功；merge commit：`767f1ac9b91c4c569c4c42c980ae75adb7209ac5`。合併後重新讀取 Main 的 `docs/AGENT_HANDOFF.md`，確認「最新即時巡檢更新」內容存在，blob：`3681498dcaffb9263e7b3d61e407f832345c5f87`。
 - 合併後 Main combined status 仍只有 Vercel `build-rate-limit` FAILURE；此文件合併不代表 Core CI 已通過。
 - #766/#756/#745/#731/#711 仍屬 acceptance / merge-audit / exact-head trust policy 變更；#706 仍涉及 Factory queue/worker/SQLite、Supabase authorization/RLS 與 migrations。均不因 #769 合併而解除 HOLD；#706 保持 Draft。
+
+
+---
+
+## GPT-2｜第二十九輪自主巡檢（2026-11-30）
+
+### Main exact HEAD
+- Main HEAD 經最新 commit search 與 Main 文件 ref 交叉核對為 `9b20cd3915d5acb1366f06fb088ad51b0c04c4ca`。
+- `docs/AGENT_HANDOFF.md` blob：`cd3485c2c03198d580d77394be251a12ecf60f92`。
+- Combined status：Vercel FAILURE，target 為 `build-rate-limit`。
+- Exact Main workflow-runs 查詢回傳空陣列；本輪無法從 Actions runs 證明 Core CI 成功。
+
+### OPEN PR 與 exact-head CI
+- #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`：CI run `46346778008` PENDING；唯一 job `141610793466`（Resolve exact candidate PR metadata）PENDING；舊 run CANCELLED；Clippy SUCCESS；Vercel build-rate-limit FAILURE。檔案為 `.github/workflows/pr-acceptance.yml`、`scripts/pr-acceptance-policy.cjs`、對應 tests。
+- #756 `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`：CI run `46314031767` PENDING；唯一 job `141506675321`（Resolve exact candidate PR metadata）PENDING；舊 runs CANCELLED；Clippy SUCCESS；Vercel build-rate-limit FAILURE。檔案為 `.github/workflows/main-merge-audit.yml` 與 acceptance tests。
+- #745 `3e994b7873a753af5ec23730804e02a67fb54be`：exact-head workflow runs 空陣列，combined status API 404 Ref not found，狀態 UNKNOWN / NOT VERIFIED。修改 pr-acceptance、main-merge-audit、policy helper 與 tests。
+- #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`：Core CI `46289485129` COMPLETED / SUCCESS，Clippy `46289098314` SUCCESS；Vercel build-rate-limit FAILURE。修改 preflight、merge-audit、acceptance workflow、policy helper 與 tests；這是舊 HEAD 結果，不等同最新 Main 整合驗收。
+- #711 `17137923cd59da3a841c259a90bcc811160213a1`：Core CI `46240216570` COMPLETED / SUCCESS，Clippy `46240216530` SUCCESS；Vercel build-rate-limit FAILURE。修改 acceptance workflow、policy helper 與 tests；舊 HEAD 成功不能代替最新 Main 整合驗收。
+- #706 `eb1d1a59c41afec79f2c059d66653981a801a969`：Factory Local Loop run `46347029944` QUEUED，唯一 Windows queue/worker/SQLite read-back job `141611621309` QUEUED；Core CI run `46347029877` QUEUED，其中 Resolver `141611619988` SUCCESS、Windows quality gates `141611712181` QUEUED；Clippy `46347029850` SUCCESS、Preflight `46347029820` SUCCESS；Vercel build-rate-limit FAILURE。涉及 queue/worker/SQLite、Supabase authorization、migration/RLS 及大量整合測試。
+- #769 已合併，不再列於 OPEN PR；目前 OPEN 清單為上述六筆。
+
+### 審查與處置
+- #766/#756/#745/#731/#711 均修改 acceptance / merge-audit / exact-head policy 的安全信任邊界；reviews 僅有 COMMENTED，不能視為 APPROVED。即使部分舊 SHA CI 成功，也不直接合併。
+- #706 是 Factory 執行與資料完整性高風險變更，Windows queue/worker read-back 與 quality gates 尚未開始完成，維持 Draft。
+- 本輪沒有找到可安全直接合併的獨立低風險 PR；沒有解除 Draft 或移除任何風險保護。
+- 本輪已重新檢查 Main、六筆 PR exact-head workflow、combined status、關鍵 queued/pending jobs、changed filenames 與 reviews，並將結果寫入本文件。未改動 Factory 程式、資料庫、secrets、permissions 或 branch protection。
+- 外部阻塞：Vercel build-rate-limit；#766/#756 Resolver 長時間 PENDING；#706 Windows Runner jobs QUEUED；#745 exact-head 0 runs / 404。不得把這些狀態推定為成功。
