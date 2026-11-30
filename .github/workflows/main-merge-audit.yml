@@ -55,7 +55,7 @@ jobs:
             }
             const headSha = String(eventPr.head && eventPr.head.sha || '').trim();
             if (!/^[0-9a-f]{40}$/i.test(headSha)) throw new Error('Merged PR event is missing its immutable source HEAD SHA.');
-            const auditedPr = { number: prNumber, head: { sha: headSha, ref: eventPr.head.ref }, base: eventPr.base };
+            const auditedPr = { number: prNumber, head: { sha: headSha, ref: eventPr.head.ref, repo: eventPr.head.repo }, base: eventPr.base };
             const mergedAt = Date.parse(pr.merged_at || '');
             if (!Number.isFinite(mergedAt)) {
               throw new Error('PR merged_at is missing or invalid; historical acceptance evidence cannot be established.');

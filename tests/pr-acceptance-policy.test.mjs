@@ -374,10 +374,10 @@ test("merge audit accepts pre-merge evidence for the event HEAD after the source
   assert.ok(script);
   const audit = new Function("require", "process", "context", "github", "core",
     `return (async () => { ${script} })();`);
-  const eventPr = { number: 756, head: { sha, ref: "fix/audit" }, base: { ref: "main" } };
+  const eventPr = { number: 756, head: { sha, ref: "fix/audit", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
   const advancedSha = "b".repeat(40);
   const completedAt = "2026-11-30T08:00:00Z";
-  const run = { id: 101, head_sha: sha, head_branch: eventPr.head.ref,
+  const run = { id: 101, head_sha: sha, head_branch: eventPr.head.ref, head_repository: { id: 11 }, repository: { id: 22 },
     event: "pull_request", path: ".github/workflows/ci.yml@refs/pull/756/merge",
     run_attempt: 1, status: "completed", conclusion: "success", completed_at: completedAt,
     run_started_at: "2026-11-30T07:00:00Z",
