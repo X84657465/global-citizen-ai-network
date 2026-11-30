@@ -44,3 +44,26 @@ test("legacy push and explicit branch dispatch remain smoke-only", () => {
     assert.equal(factoryActionAuthorized(c, "acquire", workerScope), false);
   }
 });
+
+test("target-event claims cannot authorize coordinator access without a verified candidate binding", () => {
+  const target = claims("factory-local-loop-windows-validation.yml", "refs/heads/main", "pull_request_target", {
+    base_ref: "main",
+    head_ref: "codex/factory-global-system-breaker-v1",
+    sha: "a".repeat(40),
+    aud: "gcan-factory-control-plane",
+  });
+  for (const c of [
+    target,
+    { ...target, sha: "d7e4827d02bf39731bbb7b7f43e9724fd5811332" },
+    { ...target, pull_request_number: 789, candidate_sha: "d7e4827d02bf39731bbb7b7f43e9724fd5811332" },
+    { ...target, head_ref: "other-branch" },
+    { ...target, repository: "other/repo" },
+    { ...target, workflow_ref: worker.workflow_ref },
+  ]) {
+    assert.equal(factoryWorkflowRole(c), null);
+    for (const action of ["acquire", "renew", "release", "assert", "persist_state", "reserve_publication", "record_publication", "issue_intake_intent"]) {
+      assert.equal(factoryActionAuthorized(c, action, smokeScope), false);
+      assert.equal(factoryActionAuthorized(c, action, workerScope), false);
+    }
+  }
+});
