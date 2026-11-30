@@ -134,7 +134,12 @@ function isMetadataOnlyCiRun(run, headSha) {
 }
 
 function matchesPullRequestRun(run, pull, fallbackEvidence) {
-  if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
+  // Reject incomplete identity before comparing fields: equal missing values are not evidence.
+  if (!Number.isSafeInteger(pull?.number) || pull.number < 1 ||
+      typeof pull.head?.sha !== "string" || !/^[0-9a-f]{40}$/i.test(pull.head.sha) ||
+      typeof pull.head.ref !== "string" || !pull.head.ref.trim() ||
+      typeof pull.base?.ref !== "string" || !pull.base.ref.trim()) return false;
+  if (run?.event !== "pull_request" || run.head_sha !== pull.head.sha ||
       run.head_branch !== pull.head.ref) return false;
   // GitHub can omit pull_requests entirely. A caller may enable the fallback
   // only after proving this exact head branch/SHA/base identifies one PR.
