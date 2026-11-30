@@ -330,17 +330,19 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
   const staleNestedSha = "b".repeat(40);
   const pull = {
     number: 706,
-    head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682" },
-    base: { ref: "main" },
+    head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { id: 11 } },
+    base: { ref: "main", repo: { id: 22 } },
   };
   const run = {
     event: "pull_request",
     head_sha: currentSha,
     head_branch: pull.head.ref,
+    head_repository: { id: 11 },
+    repository: { id: 22 },
     pull_requests: [{
       number: pull.number,
-      head: { sha: staleNestedSha, ref: pull.head.ref },
-      base: { ref: pull.base.ref },
+      head: { sha: staleNestedSha, ref: pull.head.ref, repo: { id: 11 } },
+      base: { ref: pull.base.ref, repo: { id: 22 } },
     }],
   };
   assert.equal(matchesPullRequestRun(run, pull), true);

@@ -10,8 +10,8 @@ const currentSha = "a".repeat(40);
 const staleAssociatedSha = "b".repeat(40);
 const pull = {
   number: 706,
-  head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { full_name: "fork-owner/project", owner: { login: "fork-owner" } } },
-  base: { ref: "main" },
+  head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { id: 11, full_name: "fork-owner/project", owner: { login: "fork-owner" } } },
+  base: { ref: "main", repo: { id: 22 } },
   created_at: "2026-11-30T08:00:00Z",
   merged_at: "2026-11-30T08:30:00Z",
 };
@@ -37,10 +37,12 @@ test("accepts exact workflow SHA when GitHub's nested PR association retains an 
     event: "pull_request",
     head_sha: currentSha,
     head_branch: pull.head.ref,
+    head_repository: { id: 11 },
+    repository: { id: 22 },
     pull_requests: [{
       number: pull.number,
-      head: { ref: pull.head.ref, sha: staleAssociatedSha },
-      base: { ref: pull.base.ref },
+      head: { ref: pull.head.ref, sha: staleAssociatedSha, repo: { id: 11 } },
+      base: { ref: pull.base.ref, repo: { id: 22 } },
     }],
   };
   assert.equal(matchesPullRequestRun(run, pull), true);
@@ -51,10 +53,12 @@ test("rejects a workflow run whose authoritative top-level SHA is not the curren
     event: "pull_request",
     head_sha: staleAssociatedSha,
     head_branch: pull.head.ref,
+    head_repository: { id: 11 },
+    repository: { id: 22 },
     pull_requests: [{
       number: pull.number,
-      head: { ref: pull.head.ref, sha: currentSha },
-      base: { ref: pull.base.ref },
+      head: { ref: pull.head.ref, sha: currentSha, repo: { id: 11 } },
+      base: { ref: pull.base.ref, repo: { id: 22 } },
     }],
   };
   assert.equal(matchesPullRequestRun(run, pull), false);
@@ -65,10 +69,12 @@ test("rejects associations to a different PR, head ref, or base ref", () => {
     event: "pull_request",
     head_sha: currentSha,
     head_branch: pull.head.ref,
+    head_repository: { id: 11 },
+    repository: { id: 22 },
     pull_requests: [{
       number: pull.number,
-      head: { ref: pull.head.ref, sha: staleAssociatedSha },
-      base: { ref: pull.base.ref },
+      head: { ref: pull.head.ref, sha: staleAssociatedSha, repo: { id: 11 } },
+      base: { ref: pull.base.ref, repo: { id: 22 } },
     }],
   };
   for (const candidate of [
@@ -169,4 +175,32 @@ test("merge audit reads PR issue events for historical base evidence", () => {
   const workflow = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(workflow, /github\.paginate\(github\.rest\.issues\.listEvents, \{\s*owner, repo, issue_number: prNumber,/);
   assert.doesNotMatch(workflow, /github\.rest\.issues\.listEventsForTimeline/);
+});
+
+test("explicit evidence rejects duplicate, ambiguous, and cross-repository identities", () => {
+  const association = {
+    number: pull.number,
+    head: { ref: pull.head.ref, sha: staleAssociatedSha, repo: { id: 11 } },
+    base: { ref: pull.base.ref, repo: { id: 22 } },
+  };
+  const run = { ...fallbackRun, head_repository: { id: 11 }, repository: { id: 22 }, pull_requests: [association] };
+  assert.equal(matchesPullRequestRun(run, pull), true);
+  for (const pull_requests of [
+    [association, association],
+    [association, { ...association, number: 999 }],
+    [{ ...association, base: { ...association.base, repo: { id: 999 } } }],
+    [{ ...association, head: { ...association.head, repo: { id: 999 } } }],
+    [{ ...association, base: { ref: pull.base.ref } }],
+    [null],
+  ]) {
+    assert.equal(matchesPullRequestRun({ ...run, pull_requests }, pull, fallbackEvidence), false);
+  }
+  for (const overrides of [
+    { head_repository: { id: 999 } },
+    { repository: { id: 999 } },
+    { head_repository: null },
+    { repository: null },
+  ]) {
+    assert.equal(matchesPullRequestRun({ ...run, ...overrides }, pull, fallbackEvidence), false);
+  }
 });

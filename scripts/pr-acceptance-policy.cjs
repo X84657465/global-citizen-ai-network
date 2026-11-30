@@ -147,10 +147,21 @@ function matchesPullRequestRun(run, pull, fallbackEvidence) {
   }
   // GitHub may retain a stale nested PR association SHA. The workflow run's
   // top-level head_sha is authoritative; nested metadata identifies PR and refs.
-  return Array.isArray(run.pull_requests) && run.pull_requests.some((candidate) =>
-    candidate.number === pull.number &&
+  // Require a single explicit association with immutable repository identities.
+  // The top-level run SHA remains authoritative when the nested SHA is stale.
+  if (!Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+  const candidate = run.pull_requests[0];
+  const headRepoId = pull.head?.repo?.id;
+  const baseRepoId = pull.base?.repo?.id;
+  return Number.isSafeInteger(headRepoId) && headRepoId > 0 &&
+    Number.isSafeInteger(baseRepoId) && baseRepoId > 0 &&
+    run.head_repository?.id === headRepoId &&
+    run.repository?.id === baseRepoId &&
+    candidate?.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
-    candidate.base?.ref === pull.base.ref);
+    candidate.head?.repo?.id === headRepoId &&
+    candidate.base?.ref === pull.base.ref &&
+    candidate.base?.repo?.id === baseRepoId;
 }
 
 function hasHistoricalBaseEvidence(run, pull, issueEvents) {
