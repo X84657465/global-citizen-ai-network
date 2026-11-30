@@ -339,7 +339,7 @@ test("merge audit does not select a post-merge retry over an earlier eligible at
   assert.match(source, /for \(let attemptNumber = 1; attemptNumber <= run\.run_attempt; attemptNumber \+= 1\)/);
   assert.match(source, /eligible\.sort\(\(a, b\) => b\.completedAt - a\.completedAt\)/);
   assert.match(source, /if \(eligible\.length\) return eligible\[0\]\.summary/);
-  assert.match(source, /status: 'not_completed_by_merge'/);
+  assert.match(source, /status: timingIndeterminate \? 'indeterminate' : 'not_completed_by_merge'/);
 });
 
 test("merge audit fails closed when timestamps are missing or reviews were submitted after merge", async () => {
@@ -363,20 +363,21 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
 test("merge audit binds closed-event evidence to the final immutable PR commit, not an earlier associated commit", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
-  assert.match(source, /context\\.payload\\.pull_request[\\s\\S]*?\\.head\\.sha/);
-  assert.match(source, /const headSha = isManualDispatch[\\s\\S]*?context\\.payload\\.pull_request/);
-  assert.doesNotMatch(source, /const headSha = pr\\.head\\.sha/);
-  assert.match(source, /github\\.rest\\.pulls\\.listCommits/);
-  assert.match(source, /mergedPrCommits\\[mergedPrCommits\\.length - 1\\]\\.sha/);
+  assert.match(source, /context\.payload\.pull_request[\s\S]*?\.head\.sha/);
+  assert.match(source, /const headSha = isManualDispatch[\s\S]*?context\.payload\.pull_request/);
+  assert.doesNotMatch(source, /const headSha = pr\.head\.sha/);
+  assert.match(source, /github\.rest\.pulls\.listCommits/);
+  assert.match(source, /mergedPrCommits\[mergedPrCommits\.length - 1\]\.sha/);
   assert.match(source, /mergedPrHeadSha !== headSha/);
   assert.match(source, /does not match the final commit of the specified merged PR/);
 });
 
-test("manual merge audit requires an explicit expected source HEAD SHA and validates its PR association", async () => {
+test("manual merge audit requires an explicit expected source HEAD SHA and validates the final merged commit", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /expected_head_sha:[\s\S]*?required: true[\s\S]*?type: string/);
   assert.match(source, /context\.payload\.inputs && context\.payload\.inputs\.expected_head_sha/);
   assert.match(source, /\^\[0-9a-f\]\{40\}\$/i);
-  assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/commits\/\{commit_sha\}\/pulls/);
+  assert.match(source, /github\.rest\.pulls\.listCommits/);
+  assert.match(source, /mergedPrHeadSha !== headSha/);
 });
