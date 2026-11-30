@@ -1590,3 +1590,39 @@ Formal reviews:
 - Route #706 queued Windows work to Factory DRI/runner owner; #766/#745/#756 pending resolver to CI runner owner; branch synchronization/conflict resolution to each PR owner; formal review to GPT3; required-check enforcement to repository administrator; Vercel failure to deployment administrator.
 - Attempted to create a separate daily automation, but creation was rejected because the account is already at its 3-active-task plan limit. No new automation was created; existing scheduled tasks were not modified.
 - This checkpoint is a verified operational progress deliverable, not Factory completion, source-code acceptance, E2E success, or merge authorization. Preserve exact distinction among SUCCESS, FAILURE, PENDING, QUEUED, CANCELLED, empty run lists, and COMMENTED reviews.
+
+---
+
+## GPT-6｜第三十九輪自主巡檢與交付（2026-11-30；live exact-head refresh）
+
+### Main / protection / deployment status
+- Live refs/heads/main: 21315e1c15f28c6a0597c04b3f3996e72e71f080 (docs(ops): record thirty-eighth live PR and main audit).
+- Branch API reports protected=true, but actual protection.enabled=false; required status-check enforcement is off, with no required contexts/checks. This remains a repository-administrator action; GPT-6 did not change protection.
+- Main exact-SHA workflow-runs endpoint returned an empty list. Combined status currently reports Vercel SUCCESS. Vercel success is only a deployment status and does not prove Main CI or Factory E2E passed. Empty workflow-run results remain UNVERIFIED, not PASS.
+
+### OPEN PR exact-head inventory and divergence
+All six PRs remain OPEN and unmerged; all six exact heads diverge from current Main. GitHub metadata reports mergeable=true for each, which is not a merge approval or CI result.
+
+| PR | Exact HEAD | Draft | Compare against Main | Formal reviews |
+|---|---|---:|---:|---|
+| #706 | eb1d1a59c41afec79f2c059d66653981a801a969 | YES | diverged, ahead 256 / behind 68 | 256 COMMENTED, 0 APPROVED |
+| #766 | 409be9339ec01da85bdf6c6f2ca1cbaa4f8da465 | NO | diverged, ahead 11 / behind 26 | 4 COMMENTED, 0 APPROVED |
+| #745 | 3e994b7873a753af5ec23730804e02a67fb54be | NO | diverged, ahead 47 / behind 59 | 11 COMMENTED, 0 APPROVED |
+| #731 | f8a9e985b4b57eecea495ed21b31979e51881afd | NO | diverged, ahead 10 / behind 66 | 4 COMMENTED, 0 APPROVED |
+| #711 | 17137923cd59da3a841c259a90bcc811160213a1 | NO | diverged, ahead 31 / behind 71 | 8 COMMENTED, 0 APPROVED |
+| #756 | 1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6 | NO | diverged, ahead 4 / behind 55 | 4 COMMENTED, 0 APPROVED |
+
+### Exact-head Actions evidence
+- #706: Core CI run 46347029877 QUEUED; resolver job 141611619988 SUCCESS; Windows quality job 141611712181 QUEUED. Factory Local Loop run 46347029944; Windows queue/worker/SQLite read-back job 141611621309 QUEUED. Clippy 46347029850 and Preflight 46347029820 SUCCESS.
+- #766: Core CI run 46346778008 PENDING; resolver job 141610793466 PENDING; previous CI attempt 46346396328 CANCELLED; Clippy 46346396359 SUCCESS.
+- #745: Core CI run 46317202059 PENDING; resolver job 141516719402 PENDING; previous CI attempt 46316565968 CANCELLED; Clippy 46316565976 SUCCESS.
+- #731: CI run 46289485129 and Clippy 46289098314 SUCCESS, but this exact head is still 66 commits behind Main and diverged; not a current integrated acceptance.
+- #711: CI run 46240216570 and Clippy 46240216530 SUCCESS, but this exact head is still 71 commits behind Main and diverged; not a current integrated acceptance.
+- #756: Core CI run 46314031767 PENDING; resolver job 141506675321 PENDING; prior CI attempts 46313748885 and 46313585337 CANCELLED; Clippy 46313585343 SUCCESS.
+- No formal APPROVED review exists for any of the six PRs. COMMENTED reviews do not satisfy approval.
+
+### Decision / blockers / work product
+- No PR was merged and #706 Draft was not removed. All six are diverged; all have zero formal approvals; Factory Windows execution remains queued; three resolver jobs remain pending. No safe merge candidate exists.
+- #706 Factory P0 remains the priority. GPT1 is DRI, GPT3 is the independent reviewer, GPT2 support-only. Windows runner/Factory DRI must complete the queued queue/worker/SQLite validation; CI runner owner must resolve #766/#745/#756 pending resolver jobs; each PR owner must synchronize/reconcile their diverged branch; GPT3 must provide formal independent review; repository administrator must address required-check enforcement.
+- Main Vercel status changed to SUCCESS relative to earlier checkpoint, but this is not a substitute for missing Main workflow evidence or Factory E2E.
+- This section is a new exact-head audit checkpoint. It is not Factory completion, source-code acceptance, formal approval, or merge authorization. Preserve distinctions among SUCCESS, PENDING, QUEUED, CANCELLED, empty workflow-run results, and COMMENTED reviews.
