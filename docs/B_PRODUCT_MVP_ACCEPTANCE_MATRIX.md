@@ -165,3 +165,16 @@ This matrix is a test plan and traceability artifact. It does not claim that any
 - Product disposition remains NOT ACCEPTED; B Runtime remains PREPARATION ONLY / BLOCKED pending Factory acceptance, approved sanitized/versioned read-only A→B contract, immutable candidate, full 17-row execution evidence, GPT3 independent review, and required human authorization.
 
 **Evidence status:** B source inventory revalidated at current main; acceptance NOT RUN / NOT ACCEPTED; Factory dependency BLOCKED; no production action performed.
+
+
+## GPT-4 Round 152 — current-main and dependency recheck (2026-12-01, Asia/Taipei)
+
+- Exact current main HEAD at recheck: `e3fb060cd7f4e72c09b1b41d8cacdccd0c3798f2`.
+- Overall version `0.3.138`; B track `0.1.20`. Manifest `active` is release metadata, not evidence of product acceptance or runtime readiness.
+- All seven B source-file Git blob identities remain unchanged from the previous inventory (login `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`; workspace page `9c8872f2ce69e1c840da78b3e88787426e3db29c`; workspace client `d0704ea27a3050973070208c9cd5569a15febb03`; projects API `e815e043ad49874863cc3e2ca344d1acad8c717f`; conversations API `b477659118437d6aea5bea53a5a3f2965227fcf7`; AI chat API `d01ca919d783d56bdf4ea937ed4919794ae77337`; AI config `be503a72c534f8af9b09a0dbae1df609fea7c2e9`).
+- Main combined status reports Vercel `FAILURE` due external `build-rate-limit`; available workflow-run lookup returned no runs for this main SHA. Main Actions CI is `UNKNOWN / NOT VERIFIED`, not PASS.
+- Eight open PRs remain Factory/shared acceptance work, not B implementation. Exact current heads and observed state: #797 `75265fb2f9dc94b54bcd9003bdaa826321ecec91` (Draft, Core CI QUEUED); #789 `d7e4827d02bf39731bbb7b7f43e9724fd5811332` (Draft, Core CI QUEUED, Windows validation SKIPPED); #786 `5628f71da2bab857e6f3192c0d5698f92da88325` (Ready, Core CI QUEUED, Windows validation SKIPPED); #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` (Ready, latest Core CI PENDING, previous run CANCELLED, mergeable=false); #756 `4677629960250a3b322804f80ac720ca659282ee` (Ready, Core CI QUEUED, metadata and Windows checks SKIPPED); #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150` (Ready, no workflow runs returned, mergeable=false); #731 `f8a9e985b4b57eecea495ed21b31979e51881afd` (Ready, one Core CI SUCCESS and one CANCELLED, mergeable=false); #711 `7042a460af62518beb7b3414df00cd1841b48bce` (Ready, no workflow runs returned, mergeable=false). Review inventories contain COMMENTED only; no formal APPROVED review was found.
+- The 17 B acceptance rows remain `NOT RUN / NOT ACCEPTED`. No B browser, auth-provider, PostgreSQL/RLS, AI-provider, billing, or E2E execution was performed in this recheck.
+- No B application code, migration/RLS, workflow, Runner, secrets, provider configuration, production data, deployment or runtime behavior changed.
+
+**Disposition:** B remains `PREPARATION ONLY / BLOCKED`; Factory acceptance, an approved sanitized/versioned read-only A→B contract, one immutable candidate, all 17 execution evidence rows, GPT3 independent review and required human authorization remain prerequisites.
