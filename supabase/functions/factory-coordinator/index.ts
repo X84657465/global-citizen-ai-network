@@ -2,9 +2,10 @@ import { factoryWorkflowRole, factoryActionAuthorized } from "./authorization.ts
 
 const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
 const encoder = new TextEncoder();
-let jwksCache: { expiresAt: number; keys: JsonWebKey[] } | null = null;
+type GitHubSigningKey = JsonWebKey & { kid?: string };
+let jwksCache: { expiresAt: number; keys: GitHubSigningKey[] } | null = null;
 
-function decodeBase64Url(value: string): Uint8Array {
+function decodeBase64Url(value: string) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
   const binary = atob(padded);
@@ -15,7 +16,7 @@ function decodeJsonSegment(value: string): Record<string, unknown> {
   return JSON.parse(new TextDecoder().decode(decodeBase64Url(value)));
 }
 
-async function getSigningKeys(): Promise<JsonWebKey[]> {
+async function getSigningKeys(): Promise<GitHubSigningKey[]> {
   if (jwksCache && jwksCache.expiresAt > Date.now()) return jwksCache.keys;
   const response = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks", {
     headers: { accept: "application/json" },
@@ -109,14 +110,16 @@ Deno.serve(async (request: Request) => {
     return Response.json({ error: "unsupported_factory_action" }, { status: 400 });
   }
 
+  const args = body.args as Record<string, unknown>;
+
   // Bind every database mutation to the authenticated Actions run identity.
   const expectedOwner = "github-actions:" + String(claims.run_id) + ":" + String(claims.run_attempt);
-  if (body.args.p_owner_id !== expectedOwner) {
+  if (args.p_owner_id !== expectedOwner) {
     return Response.json({ error: "factory_owner_identity_mismatch" }, { status: 403 });
   }
 
   // Authorize all RPCs, not just Issue intake, against the authenticated workflow role.
-  if (typeof body.action !== "string" || !factoryActionAuthorized(claims, body.action, body.args.p_scope_key)) {
+  if (typeof body.action !== "string" || !factoryActionAuthorized(claims, body.action, args.p_scope_key)) {
     return Response.json({ error: "factory_action_scope_forbidden" }, { status: 403 });
   }
 
@@ -135,7 +138,7 @@ Deno.serve(async (request: Request) => {
         "content-type": "application/json",
         accept: "application/json",
       },
-      body: JSON.stringify(body.args),
+      body: JSON.stringify(args),
     });
     const responseText = await response.text();
     if (!response.ok) {
