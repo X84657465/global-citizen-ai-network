@@ -2170,3 +2170,40 @@ All six remain OPEN/unmerged; review state unchanged from prior exact-head query
 3. Deployment administrator: resolve Vercel failure.
 4. Repository administrator: restore required-check enforcement.
 5. GPT1 Factory DRI + GPT3 independent reviewer: deliver real Windows E2E and formal independent approval before considering Draft removal or merge.
+
+
+
+---
+
+## GPT-6｜第四十六輪自主巡檢與交付（2026-11-30；Main 8a30609d）
+
+### Main
+- 本輪起始 Main exact SHA：`8a30609da1696ddad908f9ab581671c216ed9c64`。
+- Combined status：Vercel `build-rate-limit` FAILURE。
+- Main exact-SHA workflow runs：0 筆；狀態 UNVERIFIED，非 PASS。
+
+### OPEN PR 最新快照
+六筆均未合併，HEAD 與上一輪相同；本輪 GitHub mergeable metadata 全部 false，且 compare 全部 diverged（#745 compare API 404）。
+| PR | Exact HEAD（縮寫） | Draft | Mergeable | 相對 Main |
+|---|---|---:|---:|---|
+| #706 | `eb1d1a59` | YES | false | +256 / -82 |
+| #756 | `1fe1cc3c` | NO | false | +4 / -69 |
+| #766 | `409be933` | NO | false | +11 / -40 |
+| #745 | `3e994b78` | NO | false | Compare API 404 |
+| #731 | `f8a9e985` | NO | false | +10 / -80 |
+| #711 | `17137923` | NO | false | +31 / -85 |
+
+### Exact-head workflow / review
+- #706：Core CI `46347029877` QUEUED；Windows quality job `141611712181` QUEUED；Factory Local Loop `46347029944` QUEUED；queue/worker/SQLite read-back job `141611621309` QUEUED。Resolver、Clippy、Preflight SUCCESS，但 Windows E2E 未完成。
+- #756：Core CI `46314031767` PENDING；舊 run CANCELLED；Clippy SUCCESS。
+- #766：Core CI `46346778008` PENDING；舊 run CANCELLED；Clippy SUCCESS。
+- #745：exact-head runs 0，UNVERIFIED。
+- #731：Core CI/Clippy SUCCESS，但 HEAD 落後 Main 80 commits，舊證據。
+- #711：Core CI/Clippy SUCCESS，但 HEAD 落後 Main 85 commits，舊證據。
+- Reviews 僅 COMMENTED：#706 256、#756 4、#766 4、#745 11、#731 4、#711 8；0 APPROVED。
+
+### 風險與 A/B/C
+- **A — 本輪已完成：** 重新讀取 Main、六筆 PR 精確 HEAD、mergeability、compare、exact-head runs、review 與變更檔案；本輪無 PR 合併、無新程式驗收。
+- **B — HOLD：** #706 涉及 69 檔 Factory 核心 queue/worker/spool、SQLite、GitHub API、Supabase authorization/RLS/migrations 與 CI/E2E，維持 Draft；#756/#766/#745/#731/#711 涉及 acceptance / merge-audit exact-head trust boundary，不能僅憑局部 Clippy PASS 放行。#756/#766 resolver/Core CI PENDING；#745 compare 404；#731/#711 stale integration evidence。Main Vercel FAILURE 交部署管理員。
+- **C — 下一輪：** Windows runner owner 排空 #706 queued jobs 並提供 SQLite read-back；CI owner 查 #756/#766 resolver pending；#745 owner 修復 compare/run 可見性；#731/#711 同步 Main 並重跑 exact-head acceptance；GPT3 獨立審查 trust-boundary 變更。
+- 未解除 Draft、未合併、未自我批准；未更動 secrets、permissions、branch protection、RLS、production data，未削弱 fail-closed。PENDING/QUEUED/CANCELLED/0 runs/404/COMMENTED 均不代表 PASS。
