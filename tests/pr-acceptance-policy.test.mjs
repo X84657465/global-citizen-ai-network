@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, isExactPullRequestRunAssociation } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -226,4 +226,20 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.doesNotMatch(source, /convertPullRequestToDraft/);
   assert.match(source, /merge-hold/);
+});
+
+
+test("workflow runs must be uniquely associated with the exact PR, base and head", () => {
+  const expected = { number: 711, baseRef: "main", repositoryFullName: "X84657465/global-citizen-ai-network", headSha: sha };
+  const run = { pull_requests: [{
+    number: 711, base: { ref: "main", repo: { full_name: expected.repositoryFullName } },
+    head: { sha }
+  }] };
+  assert.equal(isExactPullRequestRunAssociation(run, expected), true);
+  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], number: 712 }] }, expected), false);
+  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], base: { ...run.pull_requests[0].base, ref: "develop" } }] }, expected), false);
+  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], head: { sha: "b".repeat(40) } }] }, expected), false);
+  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [] }, expected), false);
+  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [run.pull_requests[0], run.pull_requests[0]] }, expected), false);
+  assert.equal(isExactPullRequestRunAssociation({ ...run, pull_requests: undefined }, expected), false);
 });
