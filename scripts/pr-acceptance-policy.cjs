@@ -133,9 +133,14 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-function matchesPullRequestRun(run, pull) {
+function matchesPullRequestRun(run, pull, allowUnambiguousFallback = false) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
-      run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
+      run.head_branch !== pull.head.ref) return false;
+  // GitHub can omit pull_requests entirely. A caller may enable the fallback
+  // only after proving this exact head branch/SHA/base identifies one PR.
+  if (!Array.isArray(run.pull_requests) || run.pull_requests.length === 0) {
+    return allowUnambiguousFallback === true;
+  }
   // GitHub may retain a stale nested PR association SHA. The workflow run's
   // top-level head_sha is authoritative; nested metadata identifies PR and refs.
   return run.pull_requests.some((candidate) =>
