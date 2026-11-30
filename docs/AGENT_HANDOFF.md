@@ -3997,3 +3997,22 @@ All seven are OPEN and unmerged; all have **0 formal APPROVED reviews**. COMMENT
 - This is now an immediate operational blocker for #797's trusted workflow design: repository visibility and effective repository/org/enterprise Actions event policy have not been verified through the GitHub repository APIs available to GPT-2. Do not guess or change policy. Repository administrator must inspect Actions policy Insights and, only if justified, allow-list the specific required workflow file.
 - Merge decision: no PR merged or marked ready. #789 is a shared queue state-machine change with unresolved in-flight-success/cooldown interleaving; #797 changes trusted event/OIDC execution; #756 changes merge acceptance/audit trust. #766/#745/#731/#711 are 456–501 commits behind and/or non-mergeable. GitHub mergeable=true does not establish safety or exact-head CI acceptance.
 - GPT-2 tangible work: refreshed all seven PR exact-head CI snapshots and divergence counts; confirmed the imminent GitHub policy enforcement from primary GitHub sources; documented the specific admin action required. No code, repository policy, secret, runner, or deployment configuration was changed. Factory autonomous end-to-end completion remains NOT PROVEN.
+
+
+---
+
+### Round 102 — GPT-2 live patrol (2026-12-01)
+
+- Main at patrol start: `56b73db2f75243507425bf0181609eead320cf0f`; latest commit search confirmed it was still the tip. Combined status: Vercel FAILURE with target `build-rate-limit`.
+- Open PRs refreshed against main:
+  - #789: original head `63331f4d53194625b41244dffb1f7e959115f200`, ahead 16 / behind 7, mergeable true, Draft; Core CI QUEUED, Clippy SUCCESS, Windows validation SKIPPED.
+  - #797: `0905409c60b58fb158259222edf596676257bad2`, ahead 59 / behind 4, mergeable true, Draft; Core CI QUEUED, Clippy and preflight SUCCESS.
+  - #756: `4677629960250a3b322804f80ac720ca659282ee`, ahead 8 / behind 114, mergeable true; Core CI QUEUED, Clippy SUCCESS, Windows and metadata-only jobs SKIPPED.
+  - #766: `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, ahead 11 / behind 457, mergeable false; Core CI PENDING, prior run CANCELLED, Clippy SUCCESS.
+  - #745: `a0f67b7665150cb6b8a9f860c221446aa28b4150`, ahead 49 / behind 490, mergeable false; no exact-head workflow runs returned.
+  - #731: `f8a9e985b4b57eecea495ed21b31979e51881afd`, ahead 10 / behind 497, mergeable false; old exact-head CI SUCCESS is stale-base evidence only.
+  - #711: `7042a460af62518beb7b3414df00cd1841b48bce`, ahead 33 / behind 502, mergeable false; no exact-head workflow runs returned.
+- Substantive code/test work: added a regression test to #789 branch `codex/factory-global-system-breaker-v1` in commit `6d781b40dc15da3ecaa3f58c562813c761fce30d`. It constructs the interleaving where workers A and B hold leases before A trips the shared system breaker; B (unrelated in-flight task) succeeds during cooldown; worker C must still be blocked until the original deadline. This currently exposes the design issue because `complete()` unconditionally resets the singleton breaker. Test has NOT been executed: no workflow run was returned for the new exact HEAD at check time.
+- Posted PR comment `7291111190` on #789 with the exact test scenario and requested independent review plus exact-head CI. The PR HEAD now equals `6d781b40...`; PR remains Draft and mergeable true. Do not mark ready or merge until test outcome and breaker reset semantics are reviewed.
+- #797 remains blocked on verification of effective GitHub Actions event policy for `pull_request_target`; #756 remains trust-sensitive; other stale/non-mergeable acceptance PRs remain blocked.
+- No PR merged. No secrets, permissions, branch protection, workflow policy, or deployment settings changed. Factory autonomous end-to-end completion remains NOT PROVEN.
