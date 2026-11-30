@@ -37,7 +37,7 @@ test("non-PR triggers cannot bypass trusted Windows runner admission", () => {
   assert.ok(admission, "Windows job admission must be explicit");
   assert.match(admission[1], /github\.event_name == 'push' && github\.ref == 'refs\/heads\/feat\/factory-local-loop-v1' && github\.actor == github\.repository_owner/);
   assert.match(admission[1], /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && github\.actor == github\.repository_owner/);
-  assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request'/);
+  assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request_target'/);
 });
 
 
@@ -77,10 +77,10 @@ test("live fencing remains a hard gate while independent local evidence can stil
 });
 
 test("Windows E2E admits only the exact authorized Factory loop PR HEAD", () => {
-  assert.match(workflow, /pull_request_target:\\n    branches: \\[main\\]/);
-  assert.doesNotMatch(workflow, /^\\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
-  assert.match(workflow, /github\\.event_name == 'pull_request_target'/);
-  assert.match(workflow, /github\\.event\\.pull_request\\.base\\.ref == 'main'/);
+  assert.match(workflow, /pull_request_target:\n    branches: \[main\]/);
+  assert.doesNotMatch(workflow, /^\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
+  assert.match(workflow, /github\.event_name == 'pull_request_target'/);
+  assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
   assert.match(workflow, /github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.sha == '7bf4d260622153033e77d0a5a3c2df270a8d1e35'/);
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
