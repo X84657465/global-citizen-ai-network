@@ -280,3 +280,22 @@ test("workflow run path normalization is a shared, executable policy helper", ()
   assert.equal(normalizeWorkflowRunPath(null), "");
   assert.equal(normalizeWorkflowRunPath({ path: ".github/workflows/ci.yml" }), "");
 });
+
+
+test("CI and Preflight run association requires the exact PR number, head ref/SHA, and base ref", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const match = source.match(/function matchesPullRequestRun\(run, pr\) \{[\s\S]*?\n            \}/);
+  assert.ok(match, "workflow must define an explicit PR-run association predicate");
+  const predicate = new Function(`${match[0]}; return matchesPullRequestRun;`)();
+  const pr = { number: 711, head: { ref: "topic", sha: "a".repeat(40) }, base: { ref: "main" } };
+  const exact = { pull_requests: [{ number: 711, head: { ref: "topic", sha: "a".repeat(40) }, base: { ref: "main" } }] };
+  assert.equal(predicate(exact, pr), true);
+  assert.equal(predicate({ pull_requests: [{ ...exact.pull_requests[0], number: 712 }] }, pr), false);
+  assert.equal(predicate({ pull_requests: [{ ...exact.pull_requests[0], head: { ref: "topic", sha: "b".repeat(40) } }] }, pr), false);
+  assert.equal(predicate({ pull_requests: [{ ...exact.pull_requests[0], base: { ref: "release" } }] }, pr), false);
+  assert.equal(predicate({ pull_requests: [] }, pr), false);
+  assert.equal(predicate({}, pr), false);
+  assert.equal((source.match(/\.filter\(run => matchesPullRequestRun\(run, pr\)/g) || []).length, 2,
+    "both CI and Preflight selection must enforce PR association");
+});
