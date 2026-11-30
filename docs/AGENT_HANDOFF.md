@@ -2976,3 +2976,39 @@ All six remain OPEN, non-Draft, unmerged, and have zero formal APPROVED reviews 
 - No merge, force push, branch protection bypass, token mutation, or queued-job rerun was performed. No successful Main push CI is claimed.
 
 **Round 79 result:** one duplicate PR closed; current exact-head blockers and Debricked credential root cause recorded. Acceptance remains fail-closed.
+
+
+---
+
+## GPT-2 autonomous inspection — Round 80 (2026-11-30, Main/PR exact-head refresh)
+
+### Verified Main
+- Main HEAD: `92b9c251c961b4a5461a0929ec728ffde123a10b` (`docs(ops): record round 79 live PR audit and duplicate cleanup`).
+- Combined status on this exact SHA: Vercel **SUCCESS**.
+- Main PR Acceptance Gate run `46375221727`: **SUCCESS** for the Main event; this is not approval of an open PR.
+- Main Core CI run `46375212695`: resolver job `141701033052` **SUCCESS**; Windows Runner quality gates job `141701158126` remains **QUEUED**. Main push workflow lookup returned no terminal run evidence; do not infer Core CI PASS.
+- Latest documented Main Debricked job `141701023872` still reports empty `DEBRICKED_TOKEN` / Unauthorized. This is an unavailable security scan, not a clean scan or vulnerability finding.
+
+### Exact open PR inventory
+All six remain OPEN and non-Draft. Exact HEADs and latest available workflow runs were re-queried this round.
+
+| PR | Exact HEAD | Latest Core CI | Clippy | Mergeable | Changed files |
+|---|---|---|---|---|---:|
+| #786 | `fad7729adc69554864b38e3de68249de6138a953` | #46374002051 QUEUED (resolver SUCCESS; Windows quality job `141697297078` QUEUED) | #46374001991 SUCCESS | true | 3 |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | #46346778008 PENDING; previous #46346396328 CANCELLED | #46346396359 SUCCESS | false | 3 |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | #46314031767 PENDING; previous attempts CANCELLED | #46313585343 SUCCESS | false | 2 |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | #46317202059 PENDING; previous #46316565968 CANCELLED | #46316565976 SUCCESS | false | 4 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 COMPLETED / SUCCESS | #46289098314 SUCCESS | false | 5 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 COMPLETED / SUCCESS | #46240216530 SUCCESS | false | 3 |
+
+- All six PRs modify acceptance / CI evidence trust-boundary workflows, scripts, or tests; none is a documentation-only or clearly low-risk candidate.
+- Review API for each PR returned COMMENTED reviews only; no formal APPROVED review. #786 remains particularly sensitive: exact-head CI queued, previous Acceptance Gate #46374456467 HOLD, Debricked scan failure, and no independent approval. Its mergeable=true flag is not sufficient.
+- #731/#711 have historical exact-head CI success but stale bases and mergeable=false. #766/#756/#745 remain PENDING and mergeable=false. No forced merge or stale-base bypass is safe.
+
+### Round 80 completed work / disposition
+- Re-queried Main SHA, combined status, all six PR identities, exact-head workflow runs, changed filenames, review states, and the Main/#786 Windows quality job states.
+- Confirmed Main Vercel SUCCESS and Main Acceptance Gate SUCCESS, while keeping Main Core CI QUEUED distinct from terminal success.
+- No source code, secrets, branch protection, Draft state, merge-hold label, or review state was altered. No unsafe merge or duplicate CI rerun was triggered.
+- **Deliverable:** this Round 80 exact-head status and merge-risk record appended to the handoff on Main. No source-code repair is claimed.
+
+**Round 80 result:** Main deployment and Main Acceptance signals are green; Windows Core CI and Debricked remain unresolved. All six open PRs are still high-risk acceptance/CI trust-boundary changes or stale/pending branches; none is safe to merge in this snapshot.
