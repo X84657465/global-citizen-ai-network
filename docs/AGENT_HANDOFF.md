@@ -2493,3 +2493,36 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 - No PR was marked ready, no conflicting branch was force-updated, and no PR was merged. No secrets, branch protections, Runner settings, production data, or security/acceptance gates were changed.
 
 **Round 62 result:** direct Main handoff refresh is the completed deliverable. 0 PR merged; 0 Draft released; 8 PRs remain OPEN. Main exact-SHA Core CI is UNVERIFIED (0 runs); Vercel is FAILURE; Factory Windows E2E remains QUEUED / NOT VERIFIED.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 63 (2026-11-30; live Main and PR refresh)
+
+### Main exact snapshot
+- Latest commit before this handoff refresh: `68ac83bfc7f1d9c7b7ac9ebd01d71903ae1eb2e2`.
+- Exact-SHA workflow lookup: **0 runs**. Core CI is **UNVERIFIED**, not PASS.
+- Combined status: Vercel **FAILURE**, target indicates `build-rate-limit`.
+- After this Round 63 handoff commit, exact-SHA workflow/status will be rechecked and recorded in the turn report; do not infer CI success from a documentation commit.
+
+### Current OPEN PR inventory (6; all NOT MERGED)
+| PR | HEAD | Base SHA | Draft | Exact-head workflow evidence | Compare to Main `68ac83b...` |
+|---|---|---|---|---|---|
+| #706 | `ddda9297b9f123fc1633733853b56083c32bc12a` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | Clippy SUCCESS; preflight SUCCESS; Factory Local Loop Windows Validation QUEUED; Core CI QUEUED | DIVERGED, 259 ahead / 98 behind; 69 files, +8518/-469, includes Factory coordinator/worker/queue, authorization, SQL migrations, workflows and tests. HOLD; not a low-risk merge. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | Core CI SUCCESS on this exact old HEAD | DIVERGED, 31 ahead / 101 behind; changes PR acceptance workflow/policy/tests. Old-head SUCCESS is not current-Main validation. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | One exact-head Core CI SUCCESS; another attempt CANCELLED; Clippy SUCCESS | DIVERGED, 10 ahead / 96 behind; acceptance workflow/policy/tests. Old-head SUCCESS is not current-Main validation. |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | Core CI PENDING; earlier attempt CANCELLED; Clippy SUCCESS | DIVERGED, 47 ahead / 89 behind; merge-audit/acceptance trust-boundary code. HOLD. |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | Core CI PENDING; earlier attempts CANCELLED; Clippy SUCCESS | DIVERGED, 4 ahead / 85 behind; immutable merge-audit event and tests. HOLD. |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | Core CI PENDING; earlier attempt CANCELLED; Clippy SUCCESS | DIVERGED, 11 ahead / 56 behind; exact PR identity acceptance policy/tests. HOLD. |
+
+- #781 and #782 are now CLOSED / NOT MERGED; neither is an active merge candidate.
+- All six OPEN PRs are DIVERGED from current Main. GitHub mergeable=true metadata for individual PRs does not override the explicit compare result or stale base. Do not merge by metadata alone.
+- No current-base validation was found for #711/#731; their historical exact-head SUCCESS must not be treated as current integration acceptance.
+
+### A / B / C
+- **A — Completed:** refreshed Main commit, exact-SHA Actions/status, six OPEN PR metadata, exact-head workflows and Main-to-HEAD comparisons. Added this current evidence and actionable ownership handoff to `docs/AGENT_HANDOFF.md`.
+- **B — Genuine HOLD:** #706 Factory core integration (large 259-commit branch divergence and queued Windows E2E); #745/#756/#766 acceptance trust-boundary changes (Core CI PENDING and stale bases); #711/#731 acceptance workflow changes (old-head SUCCESS only, 101/96 commits behind). Main has 0 exact-SHA workflow runs and Vercel build-rate-limit FAILURE.
+- **C — Next executable:** Factory owner to rebase/reconcile #706 against current Main in small reviewed slices and complete Windows queue/worker/SQLite evidence; CI maintainer to diagnose PENDING resolver for #745/#756/#766 and revalidate exact heads after synchronization; #711/#731 owners to rebase and obtain current-base CI/acceptance evidence; deployment administrator to resolve Vercel quota. Do not disable fail-closed acceptance or security controls.
+- No PR was merged or marked ready in this round; no force-push, branch-protection change, secret/permission change, production-data change, or security-gate weakening was performed.
+
+**Round 63 result:** one direct Main operations-handoff delivery. 0 PR merged; 0 Draft released; 6 PRs remain OPEN. Main pre-handoff exact-SHA Core CI was UNVERIFIED (0 runs), Vercel FAILURE. All six open PR branches were explicitly DIVERGED from Main.
