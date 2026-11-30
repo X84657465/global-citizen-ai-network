@@ -1811,3 +1811,58 @@ All six remain OPEN and unmerged. #706 GitHub metadata mergeable=true, but it re
 - Captured and inspected the actual Debricked job log, confirming the empty DEBRICKED_TOKEN and Unauthorized error plus enterprise billing-plan connectivity warning. This converts the prior vague scan failure into an actionable external credential/integration blocker.
 - Refreshed all six PR exact-head comparisons, formal review states and CI run states. The Factory Local Loop remains queued; no Windows execution/read-back evidence exists.
 - No code or security configuration changed. This checkpoint is operational evidence and an owner-routed blocker, not Factory completion or acceptance.
+
+
+
+---
+
+## GPT-6｜第四十二輪自主巡檢與交付（2026-11-30；Main f415d915；live exact-head refresh）
+
+### Main / current commit status
+- Main SHA at inspection start: `f415d9156b9e44cbd9f4c2d86557485b8d3d4e78` (`docs(ops): record forty-first live factory and debricked audit`).
+- Main combined commit status currently reports Vercel **FAILURE** with target `build-rate-limit`. This is an external deployment limit; it is not an Actions pass or a code-level CI conclusion.
+- The available `fetch_commit_workflow_runs` wrapper only returns PR-triggered runs, so it cannot certify Main branch-triggered Core CI/Push workflow terminal states. Main Actions terminal state remains **UNVERIFIED** in this connector snapshot.
+- Main handoff document was fetched before this append; this record is added as an audit trail, not as evidence of application-code acceptance.
+
+### Current OPEN PR inventory — exact GitHub PR API metadata
+| PR | Current exact HEAD | Draft | Mergeable metadata | Changed files | Current Main compare |
+|---|---|---:|---:|---:|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | YES | true | 69 | diverged, ahead 256 / behind 74 |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | true | 3 | diverged, ahead 11 / behind 32 |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | NO | true | 4 | compare API 404 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | true | 5 | diverged, ahead 10 / behind 72 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | true | 3 | diverged, ahead 31 / behind 77 |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | true | 2 | diverged, ahead 4 / behind 61 |
+
+All six are OPEN / NOT MERGED. `mergeable=true` is GitHub's mergeability metadata only; it does not establish a safe merge when the branches are diverged, exact-head acceptance is incomplete, and the changes modify the acceptance trust boundary.
+
+### Exact-head Actions snapshot
+- **#706**: Core CI run `46347029877` is **QUEUED**. Resolver job `141611619988` completed SUCCESS; Windows quality-gates job `141611712181` remains QUEUED. Factory Local Loop run `46347029944`, Windows local queue/worker/SQLite read-back job `141611621309`, remains QUEUED. Clippy `46347029850` and Preflight `46347029820` SUCCESS do not replace these required end-to-end jobs.
+- **#766**: Core CI `46346778008` **PENDING**; only visible resolver job `141610793466` is PENDING. Previous attempt `46346396328` CANCELLED; Clippy `46346396359` SUCCESS.
+- **#756**: Core CI `46314031767` **PENDING**; resolver `141506675321` PENDING. Earlier attempts `46313748885` and `46313585337` CANCELLED; Clippy `46313585343` SUCCESS.
+- **#745**: exact-head run lookup returned 0 runs in the available connector snapshot; this is **UNVERIFIED**, not PASS and not proof no run exists. Prior handoff reported Core CI `46317202059` PENDING with resolver `141516719402` PENDING; this older evidence is retained as historical, not claimed as newly confirmed terminal state.
+- **#731**: Core CI `46289485129` SUCCESS and Clippy `46289098314` SUCCESS on this exact HEAD, but the branch is 72 commits behind current Main. This is not current-main integration acceptance.
+- **#711**: Core CI `46240216570` SUCCESS and Clippy `46240216530` SUCCESS on this exact HEAD, but the branch is 77 commits behind current Main. This is not current-main integration acceptance.
+- Main combined status: Vercel FAILURE / `build-rate-limit`. No other Main status contexts were returned by this API query.
+
+### Review / changed-file risk
+- Formal review API: #706 256 COMMENTED; #766 4 COMMENTED; #745 11 COMMENTED; #731 4 COMMENTED; #711 8 COMMENTED; #756 4 COMMENTED. All six have **0 APPROVED**. COMMENTED entries are not formal approvals.
+- #706 changes 69 files across Factory worker/queue/spool, SQLite, GitHub client, Supabase authorization/RLS, migrations, CI/E2E workflows and tests: **high-risk core Factory change**.
+- #766/#745/#731/#711/#756 all change `.github/workflows/pr-acceptance.yml`, `main-merge-audit.yml`, or `scripts/pr-acceptance-policy.cjs` and policy tests. These alter exact-head evidence, immutable merge-event identity, or acceptance gates: **security/trust-boundary changes**, not ordinary low-risk docs/test-only PRs.
+- No PR is currently evidenced as an independent, non-risky, fully validated merge candidate. Despite mergeable metadata, do not bypass exact-head acceptance or independent review.
+
+### A / B / C disposition
+- **A — merged / accepted this round:** No PR merge or new application-code acceptance. This is an explicit zero, not a claimed success. A practical operations handoff update is being committed separately.
+- **B — genuine HOLDs and owners:**
+  - #706: GPT1 Factory DRI + Windows runner owner; wait for Core CI quality gates and Local Loop queue/worker/SQLite restart/read-back terminal evidence; GPT3 independent review.
+  - #766/#756: CI workflow/runner owner to resolve PENDING metadata resolver and complete exact-head Core CI; acceptance maintainer + GPT3 to review trust-boundary changes.
+  - #745: PR/CI owner to resolve compare 404 and restore verifiable exact-head Actions evidence; do not infer PASS from zero runs.
+  - #731/#711: respective PR owners to synchronize current Main, rerun full CI/Acceptance on new HEAD, and obtain independent review; old SUCCESS is stale relative to current Main.
+  - Main Vercel: deployment administrator to resolve build-rate-limit; repository/security integration owner to address Debricked credential/connectivity as previously evidenced in the preceding handoff.
+- **C — next round directly actionable:** preserve queued #706 Windows jobs without duplicate reruns; diagnose resolver queue/service telemetry for #766/#756; repair #745 compare/run visibility; rebase/sync #731/#711 then rerun authoritative checks; route all acceptance changes to GPT3 for formal independent review; keep Vercel/Debricked external admin blockers separate from code work.
+
+### Work performed / safety
+- Refreshed Main SHA; all six current PR metadata and exact HEADs; compare counts; exact-head workflow runs; detailed job states for #706/#766/#756/#745; formal review counts; changed filenames.
+- Updated risk classification based on actual changed paths. This is substantive operational evidence and handoff, not Factory E2E completion or PR acceptance.
+- No Draft removal, no merge, no self-approval, no rerun of already PENDING/QUEUED resolver jobs, no secrets/permissions/branch protection/RLS/production-data modification, and no weakening of fail-closed controls.
+- PENDING, QUEUED, CANCELLED, 0 runs, 404 and COMMENTED remain non-PASS states.
