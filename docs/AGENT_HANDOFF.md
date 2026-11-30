@@ -2052,3 +2052,47 @@ GitHub metadata now reports mergeable=true for all six PRs, but all six are stil
   - Main Vercel：部署管理員處理 build-rate-limit；CI 管理員查 Main branch workflow 可見性。
 - **C — 下一輪可直接推進：** 保留 #706 現有 queued jobs、不重複觸發；診斷 #766/#756 resolver queue；修復 #745 compare/run visibility；同步 #731/#711；路由 acceptance policy PR 至 GPT3 審查。
 - 本輪沒有解除 Draft、合併、自我 APPROVE、變更 secrets/permissions/branch protection/RLS/production data，亦沒有放寬 fail-closed gate。PENDING、QUEUED、CANCELLED、0 runs、404、COMMENTED 均不是 PASS。
+
+---
+
+## GPT-6｜第四十三輪自主巡檢與交付（2026-11-30；live PR exact-head refresh + repeat Debricked proof）
+
+### Latest Main at round start
+- Main SHA: `ccab5e14bb3564729f0bf15cdc310417661d1430` (`docs(ops): record forty-fourth live main and PR audit`). Branch endpoint still reports protected=true but protection.enabled=false; required status checks enforcement OFF; contexts/checks empty.
+- Main exact SHA Actions: Core CI `46355932796` PENDING; resolver job `141639904726` PENDING, zero steps; logs endpoint BlobNotFound/404. Push on main `46355934281` SUCCESS (Actions CodeQL and JS/TS jobs SUCCESS). Clippy workflow `46355932803` COMPLETED/SUCCESS but actual `Run rust-clippy analyzing` job `141639943324` SKIPPED (manifest detection alone SUCCESS). Debricked `46355932864` FAILURE; job `141639900045` failed. Recovery workflow `46355943447` SUCCESS at diagnostic resolver only; follow-up verification and Windows recovery jobs `141640013528` and `141640013841` SKIPPED. PR Acceptance Gate `46355943476` SUCCESS. Independent Recovery Observer `46355980086` SUCCESS (evidence capture only). Combined status Vercel FAILURE.
+- Recovery diagnostic job logs identify source CI run `46355855637` on prior Main SHA `3d344e05976d18fb9e1775b7a939943cdc1abd6d`, source event `push`, conclusion `cancelled`, no resolved PR number, resolver outcome false. Recovery was correctly fail-closed and did not run controller or Windows fallback; not Factory recovery success.
+
+### Reconfirmed Debricked failure with exact log lines
+- Main job `141639900045` explicitly passes `DEBRICKED_TOKEN` as an empty environment value; CLI fails initialization of package-lock.json scan with `Unauthorized. Specify access token.`
+- CLI also warns enterprise billing plan cannot be validated due to connection error, and fingerprinting will not be run/analyzed without verified Enterprise SCA subscription. Security integration owner must restore valid token and verify external connectivity/subscription. No secret values were accessed or changed; no scan bypass.
+
+### Factory Windows execution remains queued without a runner
+- #706 Factory Local Loop run `46347029944`, Windows local queue/worker/SQLite read-back job `141611621309` remains QUEUED with runner_id=0, empty runner_name, zero steps. Started `2026-11-30T03:25:57Z` and still queued at this round's live query.
+- #706 Core CI `46347029877` remains QUEUED; resolver `141611619988` SUCCESS, Windows quality job `141611712181` QUEUED, runner_id=0, empty runner name, zero steps.
+- No Windows E2E queue/worker/SQLite execution evidence exists. Runner operator must restore healthy online/idle self-hosted Windows X64 runner allocation. Repeated log lookup for not-started jobs returns BlobNotFound; do not interpret as passing or application failure.
+
+### Six OPEN PR exact heads, compare and review state against current Main
+| PR | Exact HEAD | Draft | Compare (ahead / behind) | Reviews | Current exact-head workflows |
+|---|---|---:|---:|---|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | YES | diverged 256 / 80 | 256 COMMENTED, 0 APPROVED | Factory Local Loop `46347029944` QUEUED; Core CI `46347029877` QUEUED; Clippy `46347029850` SUCCESS; Preflight `46347029820` SUCCESS |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | diverged 11 / 38 | 4 COMMENTED, 0 APPROVED | Core CI `46346778008` PENDING; prior `46346396328` CANCELLED; Clippy `46346396359` SUCCESS |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | NO | diverged 47 / 71 | 11 COMMENTED, 0 APPROVED | Core CI `46317202059` PENDING; prior `46316565968` CANCELLED; Clippy `46316565976` SUCCESS |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | diverged 10 / 78 | 4 COMMENTED, 0 APPROVED | CI `46289485129` SUCCESS, Clippy `46289098314` SUCCESS on stale divergent head |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | diverged 31 / 83 | 8 COMMENTED, 0 APPROVED | CI `46240216570` SUCCESS, Clippy `46240216530` SUCCESS on stale divergent head |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | diverged 4 / 67 | 4 COMMENTED, 0 APPROVED | Core CI `46314031767` PENDING; prior `46313748885` and `46313585337` CANCELLED; Clippy `46313585343` SUCCESS |
+
+All six PRs remain OPEN/unmerged and have zero formal APPROVED reviews. GitHub metadata reports #706 mergeable=true and others false at this snapshot; all are diverged from Main. #706 remains Draft; no safe release or merge.
+
+### This round's closed work
+- Refreshed exact Main SHA, branch protection enforcement, all six PR heads, compare counts, review states and exact-head Actions states.
+- Read latest Main Debricked job log and confirmed the repeated empty token / Unauthorized failure plus Enterprise billing validation connection warning.
+- Rechecked #706 Windows Local Loop and Windows quality Jobs API: runner_id=0, empty runner name, zero steps. Confirmed resolver success is not Windows E2E success.
+- Inspected latest Recovery diagnostic log: source CI was cancelled Main push, no PR resolved; follow-up verification and Windows recovery skipped. This is intended fail-closed behavior, not evidence of Factory recovery.
+- Appended this round's live evidence to handoff. No workflow guard, secrets, permissions, branch protection, RLS, production data, runner config, Factory core ownership, Draft state or merge state changed; no self-approval.
+
+### External blockers / owners
+1. GitHub Actions administrator / Windows self-hosted runner operator: allocate healthy online runner matching `self-hosted, Windows, X64`; unblock #706 queue/worker/SQLite and #706 Windows quality jobs, then resolve long-pending resolver jobs.
+2. Repository security integration administrator: provision valid Debricked token and verify Enterprise SCA billing/connectivity; do not disable scan.
+3. Deployment administrator: investigate Main Vercel FAILURE.
+4. Repository administrator: restore branch protection required-check enforcement (currently OFF, no contexts).
+5. GPT1 Factory DRI and GPT3 independent reviewer: complete real Windows E2E and independent formal review after runner capacity is restored.
