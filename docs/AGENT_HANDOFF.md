@@ -798,3 +798,38 @@ All five current PR heads were fetched from the PR API. Each branch is DIVERGED 
 - Ownership: Factory core fixes remain with GPT1; independent acceptance/security review remains with GPT3 / designated workflow maintainer. Exact GitHub logins are not established in this snapshot.
 
 **Round result:** Main `d664e099c4a0faf1d8b39d91ec9ac7e8d91d331a`; Core CI PENDING, Debricked FAILURE, Vercel build-rate-limit FAILURE; Clippy and CodeQL SUCCESS; Acceptance Gate SUCCESS but unassociated with a PR; five OPEN PRs, zero APPROVED reviews, zero safe merges. Durable handoff entry committed separately.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十九輪，live exact-ref refresh）
+
+### Main
+- Main exact ref: `6c295147262e7d20ce5a467671d6f5c8556dd7af` (`docs(ops): record eighteenth-round live CI and PR audit`).
+- Combined status: Vercel FAILURE (`build-rate-limit`). Exact-main workflow-run query returned an empty list; do not infer Main Actions success.
+- The handoff snapshot immediately preceding this entry is stale: it names Main `d664e099...` and five PRs. Live PR search currently returns six OPEN PRs.
+
+### Live PR inventory
+All heads and PR states below were freshly fetched from the PR API. Compare results are against Main `6c295147262e7d20ce5a467671d6f5c8556dd7af`.
+
+| PR | Exact HEAD | Compare to Main | Live disposition |
+|---|---|---|---|
+| #706 | `4b7cd5478254193e389dc5c9dce28e08e7a608d9` | DIVERGED 255 ahead / 42 behind | OPEN / DRAFT; mergeable metadata true. Core CI `46341842625` QUEUED; Windows quality-gates job `141595225672` QUEUED; resolver `141595072637` SUCCESS. Factory Local Loop `46341842645` QUEUED. P0 Factory work; keep Draft. |
+| #766 | `d828c20ddfcd53536dc566e4978a5ea2f2ece19a` | AHEAD 4 / 0 behind | OPEN / Ready; base exactly equals current Main. Core CI `46344878279` PENDING; Clippy `46344878273` SUCCESS. Identity-binding acceptance/security policy change; HOLD pending exact-head validation and independent review. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | DIVERGED 31 ahead / 45 behind | OPEN / Ready; exact-head Core CI `46240216570` SUCCESS, Clippy SUCCESS. Changes authoritative acceptance CI-run selection; HOLD pending Main integration and fresh exact-head validation. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | DIVERGED 10 ahead / 40 behind | OPEN / Ready; exact-head Core CI `46289485129` SUCCESS, Clippy SUCCESS; another older run cancelled. Trusted Factory E2E acceptance-policy change; HOLD pending Main integration and independent review. |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | Compare API returned 404; ahead/behind UNKNOWN | OPEN / Ready. No exact-head workflow run was returned in this refresh. Security-sensitive post-merge evidence/provenance change; HOLD. Do not reuse stale divergence or CI evidence. |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | DIVERGED 4 ahead / 29 behind | OPEN / Ready; Core CI `46314031767` PENDING with resolver job `141506675321` PENDING; prior runs cancelled; Clippy SUCCESS. Immutable closed-event HEAD binding; HOLD. |
+
+### Governance and decision
+- All six PRs remain OPEN and unmerged. PR API mergeable metadata is true but is not a merge authorization or a substitute for checking the full diff and trusted validation.
+- #766 is the only current Main-aligned candidate (4 commits ahead, zero behind), but it changes acceptance identity/security policy and its exact-head Core CI remains PENDING. It is not low risk.
+- #706 remains the single Draft Factory P0 PR; no Draft state changed. No PR was merged, no workflow was rerun, and no secret, branch protection, or owner-controlled setting was changed.
+- No safe low-risk merge candidate was established in this pass. The PENDING/QUEUED/CANCELLED and missing-run states remain explicit non-success states.
+
+### A / B / C handoff
+- A — Delivered: refreshed Main SHA; discovered six rather than five OPEN PRs; re-fetched all six exact PR heads/states; compared heads to Main; checked exact-head workflow runs for #706/#766/#711/#731/#756; inspected #706 and #756 job-level states. Durable documentation update committed in this entry.
+- B — HOLD: #706 Factory P0 (GPT1); #766 identity-bound acceptance policy (designated CI maintainer + GPT3 independent review); #711/#731 acceptance policy and stale branch integration (respective maintainers + GPT3); #745 provenance evidence unavailable/404 (acceptance maintainer); #756 immutable closed-event binding (acceptance maintainer + GPT3). Vercel build quota is an external deployment-owner issue.
+- C — Next: preserve #706 queued work; resolve #766 exact-head CI and independent review first; integrate #711/#731 onto trusted current Main before fresh validation; recover #745 evidence; continue #756 only after resolver reaches a terminal state. Correct older handoff snapshots rather than quoting them as current.
+
+**Round result:** Main `6c295147262e7d20ce5a467671d6f5c8556dd7af`; Vercel FAILURE (build-rate-limit); Main workflow runs not returned; six OPEN PRs; #766 is 4/0 ahead but security-policy HOLD; #706 QUEUED; #756 PENDING; zero merges this round.
