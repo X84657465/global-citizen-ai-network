@@ -467,9 +467,21 @@ This section is the current metadata and readiness snapshot. Sections 1–8 abov
 
 ### 9.3 Current open PR landscape and ownership boundary
 
-The live open-PR collection contains eight PRs: #797, #789, #786, #766, #756, #745, #731 and #711. Their scopes are Factory execution, trusted Runner admission, or CI/Acceptance evidence policy. None is a B Product implementation PR. GPT4 does not own or modify these A/Factory or shared acceptance-policy changes.
+The live open-PR collection contains **nine** PRs as of 2026-11-30 14:07 UTC: #802, #797, #789, #786, #766, #756, #745, #731 and #711. #802 is the sole B Product documentation PR; the other eight concern Factory execution, trusted Runner admission, or shared CI/Acceptance evidence policy. GPT4 owns #802 and does not take over the other A/Factory or shared acceptance-policy changes.
 
-At the latest direct pull-request read, #797 had advanced to head `74f26d989dfb6c7a2f282444f37bb36ff0828b9a`; it remains OPEN / Draft. The other seven remain OPEN with the previously recorded heads. All eight review collections contain COMMENTED reviews only and zero formal APPROVED reviews. Mergeable metadata alone is not an acceptance result.
+| PR | Current HEAD (short) | State | Draft | GitHub mergeable |
+|---|---|---|---|---|
+| #802 | `c699a2a7` | OPEN | no | yes |
+| #797 | `5bc3ccc5` | OPEN | yes | yes |
+| #789 | `7bf4d260` | OPEN | yes | yes |
+| #786 | `bc5e84f4` | OPEN | no | yes |
+| #766 | `409be933` | OPEN | no | no |
+| #756 | `46776299` | OPEN | no | yes |
+| #745 | `3e994b78` | OPEN | no | no |
+| #731 | `f8a9e985` | OPEN | no | no |
+| #711 | `17137923` | OPEN | no | no |
+
+The nine PR review collections were individually queried in this refresh. Each collection contains COMMENTED reviews only; there are zero formal APPROVED reviews on the nine current heads. COMMENTED is not approval. GitHub's mergeable flag is mergeability metadata only, not proof of tests or acceptance.
 
 ### 9.4 B readiness decision
 
@@ -486,3 +498,17 @@ No authorization is present in the inspected B charter or Issue #479 to enable p
 - Next B action: when the Factory owner-authorized acceptance and GPT3 independent review plus the approved sanitized/versioned read-only A→B contract are available, rebase the 17-row matrix onto one immutable candidate SHA and execute the required B test bundle. Until then, keep B Runtime blocked and continue read-only product preparation.
 
 **Evidence status:** documentation refresh COMPLETE; B product acceptance NOT RUN / NOT ACCEPTED; Factory acceptance dependency BLOCKED; no production action performed.
+
+
+### 9.6 PR #802 exact-head validation follow-up — 2026-11-30 14:07 UTC
+
+- Current PR HEAD: `c699a2a74b819b1033fe9c5c5bb94733240c62d0`; base is the exact current Main `880070df699a38f3e143dfc49d306321d34af3c1`.
+- Scope independently rechecked from GitHub PR files: one file only, `docs/B_PRODUCT_BASELINE_REPORT.md`, +52 lines / 0 deletions; no application code, migrations, RLS, workflow, Runner, secret, provider or production setting changes.
+- CodeRabbit review classifies the change as Minimal / Low architecture risk and reports no merge-blocking risk in the documentation diff.
+- Exact-head Clippy run `46435052912`: SUCCESS.
+- Exact-head dynamic PR analysis `46435047953`: SUCCESS.
+- Exact-head Core CI run `46435052162`: QUEUED; resolver succeeded, Windows Runner quality-gates job remains QUEUED.
+- Exact-head Factory Local Loop run `46435052078`: SKIPPED (not a B application test).
+- Exact-head PR Acceptance Gate run `46435331708`: FAILURE / HOLD, with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING` findings for Windows/Ollama and Supabase/RLS jobs, and `APPROVAL_MISSING`. Those findings are recorded accurately; no PASS is claimed. The required CI job has not failed a test—it remains QUEUED. The two absent integration jobs and Factory Local Loop are outside this documentation-only diff. The formal approval requirement is the repository's advisory acceptance policy, not evidence of a defect in this one-file documentation change.
+- Vercel preview deployment failed with `api-deployments-free-per-day` (more than 100 deployments/day); this is an external quota limitation and not a source-test failure.
+- PR #802 remains OPEN / non-Draft / mergeable at this refresh. No merge is recorded in this report. The next decision is to merge this low-risk documentation-only change once its factual corrections are verified; do not misstate queued, skipped, missing, or external signals as successful tests.
