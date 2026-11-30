@@ -142,6 +142,10 @@ function matchesPullRequestRun(run, pull, fallbackEvidence) {
     const expectedHeadRepository = pull.head?.repo?.full_name;
     return typeof expectedHeadRepository === "string" && expectedHeadRepository.length > 0 &&
       run.head_repository?.full_name === expectedHeadRepository &&
+      Number.isSafeInteger(pull.head.repo.id) && pull.head.repo.id > 0 &&
+      Number.isSafeInteger(pull.base?.repo?.id) && pull.base.repo.id > 0 &&
+      run.head_repository?.id === pull.head.repo.id &&
+      run.repository?.id === pull.base.repo.id &&
       isUnambiguousPullRequestFallback(run, pull, fallbackEvidence?.candidates) &&
       hasHistoricalBaseEvidence(run, pull, fallbackEvidence.issueEvents);
   }
@@ -197,15 +201,18 @@ function isUnambiguousPullRequestFallback(run, pull, candidates) {
   // It is only safe to exclude a possible competitor if it opened later.
   // Missing identity fields or timestamps leave the candidate ambiguous.
   const possiblePulls = candidates.filter(candidate => {
-    const candidateRepo = candidate?.head?.repo?.full_name;
+    const candidateRepoId = candidate?.head?.repo?.id;
     const candidateRef = candidate?.head?.ref;
-    if ((typeof candidateRepo === "string" && candidateRepo !== "" && candidateRepo !== headRepo) ||
+    if ((Number.isSafeInteger(candidateRepoId) && candidateRepoId > 0 && candidateRepoId !== pull.head.repo.id) ||
         (typeof candidateRef === "string" && candidateRef !== "" && candidateRef !== headRef)) return false;
     return !(Date.parse(candidate?.created_at || "") > runCreatedAt);
   });
   return possiblePulls.length === 1 &&
     possiblePulls[0]?.number === pull.number &&
     possiblePulls[0]?.head?.repo?.full_name === headRepo &&
+    possiblePulls[0]?.head?.repo?.id === pull.head.repo.id &&
+    possiblePulls[0]?.base?.repo?.id === pull.base?.repo?.id &&
+    possiblePulls[0]?.base?.ref === pull.base?.ref &&
     possiblePulls[0]?.head?.ref === headRef;
 }
 

@@ -20,7 +20,8 @@ const fallbackRun = {
   event: "pull_request",
   head_sha: currentSha,
   head_branch: pull.head.ref,
-  head_repository: { full_name: pull.head.repo.full_name },
+  head_repository: { id: 11, full_name: pull.head.repo.full_name },
+  repository: { id: 22 },
   created_at: runCreatedAt,
   pull_requests: [],
 };
@@ -142,7 +143,7 @@ test("fallback uniqueness spans every base branch but remains scoped to the exac
   const competitor = { ...pull, number: pull.number + 1, base: { ref: "release" } };
   assert.equal(isUnambiguousPullRequestFallback(fallbackRun, pull, [pull]), true);
   assert.equal(isUnambiguousPullRequestFallback(fallbackRun, pull, [pull, competitor]), false);
-  const otherFork = { ...competitor, head: { ...pull.head, repo: { full_name: "other-fork/project" } } };
+  const otherFork = { ...competitor, head: { ...pull.head, repo: { id: 33, full_name: "other-fork/project" } } };
   assert.equal(isUnambiguousPullRequestFallback(fallbackRun, pull, [pull, otherFork]), true);
 });
 
@@ -203,4 +204,17 @@ test("explicit evidence rejects duplicate, ambiguous, and cross-repository ident
   ]) {
     assert.equal(matchesPullRequestRun({ ...run, ...overrides }, pull, fallbackEvidence), false);
   }
+});
+
+test("empty association rejects wrong or missing immutable repository IDs", () => {
+  for (const overrides of [
+    { head_repository: { id: 99, full_name: pull.head.repo.full_name } },
+    { repository: { id: 99 } },
+    { head_repository: { full_name: pull.head.repo.full_name } },
+    { repository: undefined },
+  ]) assert.equal(matchesPullRequestRun({ ...fallbackRun, ...overrides }, pull, fallbackEvidence), false);
+  for (const candidate of [
+    { ...pull, head: { ...pull.head, repo: { full_name: pull.head.repo.full_name } } },
+    { ...pull, base: { ...pull.base, repo: { id: 99 } } },
+  ]) assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, candidates: [candidate] }), false);
 });
