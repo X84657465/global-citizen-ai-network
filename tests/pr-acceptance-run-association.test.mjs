@@ -12,6 +12,21 @@ const pull = {
   number: 706,
   head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { full_name: "fork-owner/project", owner: { login: "fork-owner" } } },
   base: { ref: "main" },
+  created_at: "2026-11-30T08:00:00Z",
+  merged_at: "2026-11-30T08:30:00Z",
+};
+const runCreatedAt = "2026-11-30T08:10:00Z";
+const fallbackRun = {
+  event: "pull_request",
+  head_sha: currentSha,
+  head_branch: pull.head.ref,
+  head_repository: { full_name: pull.head.repo.full_name },
+  created_at: runCreatedAt,
+  pull_requests: [],
+};
+const fallbackEvidence = {
+  uniquePull: true,
+  timeline: [{ event: "merged", created_at: pull.merged_at }],
 };
 
 test("accepts exact workflow SHA when GitHub's nested PR association retains an older head SHA", () => {
@@ -63,29 +78,46 @@ test("rejects associations to a different PR, head ref, or base ref", () => {
 });
 
 test("accepts empty GitHub nested PR associations only with an independently proven unique PR identity", () => {
-  const run = {
-    event: "pull_request",
-    head_sha: currentSha,
-    head_branch: pull.head.ref,
-    head_repository: { full_name: pull.head.repo.full_name },
-    pull_requests: [],
-  };
-  assert.equal(matchesPullRequestRun(run, pull), false);
-  assert.equal(matchesPullRequestRun(run, pull, true), true);
-  assert.equal(matchesPullRequestRun({ ...run, head_repository: { full_name: "other-fork/project" } }, pull, true), false);
-  assert.equal(matchesPullRequestRun({ ...run, head_repository: null }, pull, true), false);
-  assert.equal(matchesPullRequestRun({ ...run, head_sha: staleAssociatedSha }, pull, true), false);
-  assert.equal(matchesPullRequestRun({ ...run, head_branch: "other-branch" }, pull, true), false);
-  assert.equal(matchesPullRequestRun({ ...run, event: "push" }, pull, true), false);
+  assert.equal(matchesPullRequestRun(fallbackRun, pull), false);
+  assert.equal(matchesPullRequestRun(fallbackRun, pull, fallbackEvidence), true);
+  assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, uniquePull: false }), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, head_repository: { full_name: "other-fork/project" } }, pull, fallbackEvidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, head_repository: null }, pull, fallbackEvidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, head_sha: staleAssociatedSha }, pull, fallbackEvidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, head_branch: "other-branch" }, pull, fallbackEvidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, event: "push" }, pull, fallbackEvidence), false);
 });
 
 test("treats absent or null nested PR associations as unavailable, not as an identity match", () => {
-  for (const run of [
-    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref, head_repository: { full_name: pull.head.repo.full_name } },
-    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref, head_repository: { full_name: pull.head.repo.full_name }, pull_requests: null },
-  ]) {
+  for (const pull_requests of [undefined, null]) {
+    const run = { ...fallbackRun, pull_requests };
     assert.equal(matchesPullRequestRun(run, pull), false);
-    assert.equal(matchesPullRequestRun(run, pull, true), true);
+    assert.equal(matchesPullRequestRun(run, pull, fallbackEvidence), true);
+  }
+});
+
+test("rejects a successful pre-merge run created before the PR was retargeted to main", () => {
+  const run = { ...fallbackRun, status: "completed", conclusion: "success", updated_at: "2026-11-30T08:15:00Z" };
+  const evidence = {
+    ...fallbackEvidence,
+    timeline: [
+      { event: "base_ref_changed", created_at: "2026-11-30T08:20:00Z" },
+      ...fallbackEvidence.timeline,
+    ],
+  };
+  assert.equal(matchesPullRequestRun(run, pull, evidence), false);
+  assert.equal(matchesPullRequestRun({ ...fallbackRun, created_at: "2026-11-30T08:25:00Z" }, pull, evidence), true);
+});
+
+test("rejects fallback when the historical base or event ordering cannot be verified", () => {
+  for (const timeline of [undefined, [], [{ event: "merged", created_at: runCreatedAt }],
+    ...[runCreatedAt, undefined].map(created_at => [
+      { event: "base_ref_changed", created_at }, ...fallbackEvidence.timeline,
+    ])]) {
+    assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, timeline }), false);
+  }
+  for (const created_at of [undefined, "2026-11-30T07:59:00Z", pull.merged_at]) {
+    assert.equal(matchesPullRequestRun({ ...fallbackRun, created_at }, pull, fallbackEvidence), false);
   }
 });
 

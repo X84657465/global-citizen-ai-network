@@ -133,23 +133,38 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-function matchesPullRequestRun(run, pull, allowUnambiguousFallback = false) {
+function matchesPullRequestRun(run, pull, fallbackEvidence) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
       run.head_branch !== pull.head.ref) return false;
   // GitHub can omit pull_requests entirely. A caller may enable the fallback
   // only after proving this exact head branch/SHA/base identifies one PR.
-  if (!Array.isArray(run.pull_requests) || run.pull_requests.length === 0) {
+  if (run.pull_requests == null || (Array.isArray(run.pull_requests) && run.pull_requests.length === 0)) {
     const expectedHeadRepository = pull.head?.repo?.full_name;
-    return allowUnambiguousFallback === true &&
+    return fallbackEvidence?.uniquePull === true && hasHistoricalBaseEvidence(run, pull, fallbackEvidence.timeline) &&
       typeof expectedHeadRepository === "string" && expectedHeadRepository.length > 0 &&
       run.head_repository?.full_name === expectedHeadRepository;
   }
   // GitHub may retain a stale nested PR association SHA. The workflow run's
   // top-level head_sha is authoritative; nested metadata identifies PR and refs.
-  return run.pull_requests.some((candidate) =>
+  return Array.isArray(run.pull_requests) && run.pull_requests.some((candidate) =>
     candidate.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
     candidate.base?.ref === pull.base.ref);
+}
+
+function hasHistoricalBaseEvidence(run, pull, timeline) {
+  if (!Array.isArray(timeline) || !pull.base?.ref) return false;
+  const runCreatedAt = Date.parse(run.created_at || "");
+  const pullCreatedAt = Date.parse(pull.created_at || "");
+  const mergedAt = Date.parse(pull.merged_at || "");
+  if (!Number.isFinite(pullCreatedAt) || !Number.isFinite(runCreatedAt) ||
+      !Number.isFinite(mergedAt) || runCreatedAt < pullCreatedAt || runCreatedAt >= mergedAt) return false;
+
+  // Anchor the paginated timeline to this merge. GitHub timestamps have second
+  // precision, so a base change in the run's creation second is ambiguous too.
+  return timeline.some(entry => entry?.event === "merged" && Date.parse(entry.created_at) === mergedAt) &&
+    timeline.every(entry => typeof entry?.event === "string" &&
+      (entry.event !== "base_ref_changed" || Date.parse(entry.created_at) < runCreatedAt));
 }
 
 function getPullRequestHeadFilter(pull) {
@@ -167,10 +182,7 @@ function isUnambiguousPullRequestFallback(pull, prNumber, headSha, candidates) {
     candidate?.head?.repo?.full_name === headRepo &&
     candidate?.head?.sha === headSha && candidate?.head?.ref === pull.head.ref
   );
-  const exactPull = sameHeadIdentity.filter(candidate =>
-    candidate.number === prNumber && candidate.base?.ref === pull.base?.ref
-  );
-  return exactPull.length === 1 && sameHeadIdentity.length === 1;
+  return sameHeadIdentity.length === 1 && sameHeadIdentity[0].number === prNumber;
 }
 
 module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isUnambiguousPullRequestFallback, matchesPullRequestRun, normalizeWorkflowPath };

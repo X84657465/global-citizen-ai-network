@@ -81,9 +81,18 @@ jobs:
                   (error && error.message ? error.message : String(error)));
               }
             }
-            const allowUnambiguousFallback = isUnambiguousPullRequestFallback(
-              pr, prNumber, headSha, matchingHeadPulls
-            );
+            let fallbackEvidence;
+            if (isUnambiguousPullRequestFallback(pr, prNumber, headSha, matchingHeadPulls)) {
+              try {
+                const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
+                  owner, repo, issue_number: prNumber, per_page: 100
+                });
+                fallbackEvidence = { uniquePull: true, timeline };
+              } catch (error) {
+                core.warning('Unable to verify historical PR base; empty-association fallback disabled: ' +
+                  (error && error.message ? error.message : String(error)));
+              }
+            }
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch, requiredJobNames }) => {
               const response = await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
@@ -91,7 +100,7 @@ jobs:
               const runs = response.data.workflow_runs.filter(run =>
                 run.head_sha === headSha && run.head_branch === headBranch &&
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
-                matchesPullRequestRun(run, pr, allowUnambiguousFallback) && !isMetadataOnlyCiRun(run, headSha) &&
+                matchesPullRequestRun(run, pr, fallbackEvidence) && !isMetadataOnlyCiRun(run, headSha) &&
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
               );
               const eligible = [];
