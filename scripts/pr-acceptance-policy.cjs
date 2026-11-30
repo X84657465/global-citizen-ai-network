@@ -149,4 +149,25 @@ function matchesPullRequestRun(run, pull, allowUnambiguousFallback = false) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+function getPullRequestHeadFilter(pull) {
+  const owner = pull?.head?.repo?.owner?.login;
+  const ref = pull?.head?.ref;
+  return typeof owner === "string" && owner.length > 0 &&
+    typeof ref === "string" && ref.length > 0 ? owner + ":" + ref : null;
+}
+
+function isUnambiguousPullRequestFallback(pull, prNumber, headSha, candidates) {
+  const headRepo = pull?.head?.repo?.full_name;
+  if (!Number.isSafeInteger(prNumber) || pull?.number !== prNumber ||
+      !headRepo || pull?.head?.sha !== headSha || !Array.isArray(candidates)) return false;
+  const sameHeadIdentity = candidates.filter(candidate =>
+    candidate?.head?.repo?.full_name === headRepo &&
+    candidate?.head?.sha === headSha && candidate?.head?.ref === pull.head.ref
+  );
+  const exactPull = sameHeadIdentity.filter(candidate =>
+    candidate.number === prNumber && candidate.base?.ref === pull.base?.ref
+  );
+  return exactPull.length === 1 && sameHeadIdentity.length === 1;
+}
+
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, getPullRequestHeadFilter, isUnambiguousPullRequestFallback };
