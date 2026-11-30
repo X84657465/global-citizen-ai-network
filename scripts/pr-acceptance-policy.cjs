@@ -5,6 +5,15 @@ const REQUIRED_CI_JOBS = [
   "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
 
+function isExactPullRequestRunAssociation(run, expected) {
+  if (!run || !expected || !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+  const association = run.pull_requests[0];
+  return association.number === expected.number &&
+    association.base && association.base.ref === expected.baseRef &&
+    association.base.repo && association.base.repo.full_name === expected.repositoryFullName &&
+    association.head && association.head.sha === expected.headSha;
+}
+
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -72,4 +81,4 @@ function evaluateAcceptance(input) {
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE", failures, requiredCiJobs: REQUIRED_CI_JOBS };
 }
-module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance };
+module.exports = { REQUIRED_CI_JOBS, evaluateAcceptance, isExactPullRequestRunAssociation };
