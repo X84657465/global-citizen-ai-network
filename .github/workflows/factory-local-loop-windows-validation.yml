@@ -3,7 +3,6 @@ name: Factory Local Loop Windows Validation
 on:
   push:
     branches:
-      - main
       - feat/factory-local-loop-v1
     paths:
       - .github/workflows/factory-local-loop-windows-validation.yml
@@ -40,7 +39,7 @@ concurrency:
 
 jobs:
   trusted-live-fencing:
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner)
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
     name: Trusted main Coordinator smoke — no candidate checkout
     runs-on: ubuntu-latest
     permissions:
