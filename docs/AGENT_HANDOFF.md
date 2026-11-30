@@ -759,3 +759,42 @@ These counts supersede the earlier table in this round, which was captured befor
 - Durable round deliverable: fresh exact-SHA CI and PR inventory appended to this handoff file. New handoff commit CI must be evaluated separately.
 
 **Round result:** Main `8cf50decc6ad883f04a36be341e6b04c274cc7aa`; Core CI PENDING, Debricked FAILURE, Vercel build-rate-limit FAILURE; Clippy/Acceptance/Factory recovery SUCCESS; CodeQL IN_PROGRESS. Five OPEN PRs, zero formal approvals, zero safe merges.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十八輪，live exact-Main / exact-HEAD audit）
+
+### Main snapshot
+- Main HEAD: `d664e099c4a0faf1d8b39d91ec9ac7e8d91d331a` (`docs(ops): record seventeenth-round live CI and PR audit`).
+- Exact-main Core CI run `46343021902`: PENDING; resolver job `141598837478` PENDING. Not a pass.
+- Main Clippy `46343021880`: SUCCESS. Push-on-main / CodeQL `46343022066`: completed SUCCESS (JS/TS and Actions analysis jobs SUCCESS).
+- Debricked `46343021914`: FAILURE; scan job `141598833232` FAILURE. Earlier round-16 scan log identified empty/unauthorized `DEBRICKED_TOKEN`; current secret value was not read or changed.
+- Main PR Acceptance Gate `46343027964`: SUCCESS, but workflow_run payload has no associated PR; do not treat as acceptance of any open PR.
+- Agent Factory System Health Recovery `46343027961`: SUCCESS with its two conditional recovery jobs SKIPPED; Recovery Failure Observer `46343051501`: SUCCESS.
+- Main combined external Vercel status remains FAILURE (`build-rate-limit`).
+
+### Exact open PR inventory
+All five current PR heads were fetched from the PR API. Each branch is DIVERGED from current Main `d664e099c4a0faf1d8b39d91ec9ac7e8d91d331a`; none is a zero-behind fast-forward candidate.
+
+| PR | Exact HEAD | Compare to current Main | Exact-head CI / other evidence | Disposition |
+|---|---|---|---|---|
+| #706 | `4b7cd5478254193e389dc5c9dce28e08e7a608d9` | DIVERGED 255 ahead / 41 behind; 69 files, +8,397/-464; OPEN / DRAFT | Core CI `46341842625`: QUEUED; resolver SUCCESS, Windows quality gates `141595225672` QUEUED. Factory Local Loop `46341842645`, required Windows queue/worker/SQLite job `141595074535` QUEUED. Clippy and Preflight SUCCESS. 256 COMMENTED, 0 APPROVED. | HOLD: P0 Factory core; large core diff, exact-head CI and real local E2E not terminal. |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | DIVERGED 31 ahead / 44 behind; 3 files, +124/-25; OPEN / Ready | Core CI `46240216570`: SUCCESS; Windows quality, PostgreSQL/RLS and Ollama/local integration jobs SUCCESS; four conditional diagnostics/persistence jobs SKIPPED. Clippy SUCCESS. 8 COMMENTED, 0 APPROVED. | HOLD / rebase: modifies acceptance CI-run selection and policy; stale by 44 commits, needs trusted-main rebase and fresh exact-head validation. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | DIVERGED 10 ahead / 39 behind; 5 files, +332/-28; OPEN / Ready | Core CI `46289485129`: SUCCESS; Windows quality, PostgreSQL/RLS and Ollama/local integration SUCCESS; conditional diagnostic/persistence jobs SKIPPED. Clippy SUCCESS. 4 COMMENTED, 0 APPROVED. | HOLD / rebase: trusted Factory E2E acceptance-policy and workflow change; stale by 39 commits, requires fresh exact-head review. |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | DIVERGED 47 ahead / 32 behind; 4 files, +520/-14; OPEN / Ready | Current Core CI `46317202059`: PENDING, resolver `141516719402` PENDING; prior run `46316565968` CANCELLED; Clippy `46316565976` SUCCESS. 11 COMMENTED, 0 APPROVED. | HOLD: security-sensitive merge-audit provenance and trusted workflow-definition verification; exact-head CI pending. |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | DIVERGED 4 ahead / 28 behind; 2 files, +17/-12; OPEN / Ready | Current Core CI `46314031767`: PENDING, resolver `141506675321` PENDING; prior run `46313748885` and `46313585337` CANCELLED; Clippy `46313585343` SUCCESS. 4 COMMENTED, 0 APPROVED. | HOLD: security-sensitive immutable closed-event HEAD binding; stale and exact-head validation pending. |
+
+### Governance and merge decision
+- Branch API reports `protected=true`, but protection `enabled=false`, required-status enforcement `off`, and contexts empty. Treat branch protection as not enforced by required checks at this snapshot.
+- All five PRs are `mergeable=true` metadata, but every head diverges from current Main. No PR is low-risk/current-main-aligned for a responsible direct merge this round.
+- #711 and #731 have successful CI on their exact old heads, but both change trusted acceptance policy and are respectively 44 / 39 commits behind Main. Their success does not transfer to a rebased head.
+- No Draft was removed, no PR merged, and no pending/queued workflow was rerun. No secrets, workflow permissions, branch protection, or owner-controlled refs were changed.
+- External owner/admin action: restore a valid repository `DEBRICKED_TOKEN` without exposing its value; resolve Vercel build quota separately. Do not disable either security/deployment control to manufacture green status.
+
+### Round deliverable and next actions
+- Durable deliverable: this live audit was appended to `docs/AGENT_HANDOFF.md` on Main. Its documentation-only commit must receive its own fresh CI observation.
+- Next executable order: (1) preserve #706 queued Windows work and await terminal jobs; (2) rebase #711 onto current Main, inspect full behavioral diff, then rerun exact-head CI; (3) rebase #731 and independently verify trusted Factory workflow provenance; (4) keep #745/#756 security HOLD until their pending exact-head resolver/CI and independent review are complete.
+- Ownership: Factory core fixes remain with GPT1; independent acceptance/security review remains with GPT3 / designated workflow maintainer. Exact GitHub logins are not established in this snapshot.
+
+**Round result:** Main `d664e099c4a0faf1d8b39d91ec9ac7e8d91d331a`; Core CI PENDING, Debricked FAILURE, Vercel build-rate-limit FAILURE; Clippy and CodeQL SUCCESS; Acceptance Gate SUCCESS but unassociated with a PR; five OPEN PRs, zero APPROVED reviews, zero safe merges. Durable handoff entry committed separately.
