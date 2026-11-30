@@ -59,8 +59,8 @@ jobs:
             // so an older default-branch policy export cannot crash the acceptance gate.
             const normalizeWorkflowPath = policy.normalizeWorkflowPath ??
               ((value) => typeof value === 'string' ? value.replace(/@.*$/, '') : null);
-            const matchesPullRequestRun = policy.matchesPullRequestRun ?? ((run, pull) =>
-              run.event === 'pull_request' && run.head_sha === pull.head.sha &&
+            const matchesPullRequestRun = policy.matchesPullRequestRun ?? ((run, pull, event = 'pull_request') =>
+              run.event === event && run.head_sha === pull.head.sha &&
               run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
               run.pull_requests.some(candidate => candidate.number === pull.number &&
                 candidate.head?.ref === pull.head.ref &&
@@ -254,7 +254,7 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = [706, 710].includes(prNumber);
+            const factoryApplicable = [789].includes(prNumber);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
@@ -267,16 +267,16 @@ jobs:
               }
               const factoryRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: factoryWorkflow.id, head_sha: headSha,
-                event: 'pull_request', per_page: 100
+                event: 'pull_request_target', per_page: 100
               });
               const matchingFactoryRuns = factoryRuns
-                .filter(run => matchesPullRequestRun(run, pr) &&
+                .filter(run => matchesPullRequestRun(run, pr, 'pull_request_target') &&
                   normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml')
                 .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const selectedFactoryRun = matchingFactoryRuns[0] || null;
               factory = {
                 applicable: true, workflowId: factoryWorkflow.id,
-                workflowPath: factoryWorkflow.path, event: 'pull_request',
+                workflowPath: factoryWorkflow.path, event: 'pull_request_target',
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
                 headSha, status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
