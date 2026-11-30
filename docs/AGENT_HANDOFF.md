@@ -2358,3 +2358,37 @@ All six remain OPEN/unmerged; review state unchanged from prior exact-head query
 - **B — 僅高風險 HOLD：** #706 是 69-file Factory 核心 queue/worker/SQLite/GitHub/Supabase 變更，Windows jobs 未執行完成，維持 Draft；#756/#766/#745 改動 acceptance / merge-audit 證據信任邊界，resolver PENDING 且無 APPROVED；#731/#711 舊 HEAD SUCCESS 尚未證明最新 Main 整合。Vercel rate limit 由部署管理員處理。
 - **C — 下一輪可直接推進：** Runner owner 先排除 #706 的 Windows queue；CI maintainer 查 #756/#766/#745 resolver PENDING 的 runner / concurrency / dispatch 原因；#731/#711 維護者同步最新 Main 後重跑 exact-head acceptance；部署管理員處理 Vercel rate limit。新出現的純文件、低風險獨立 PR 依差異與可驗收證據直接放行，不因上述阻塞整批停擺。
 - 本輪未解除 Draft、未合併 PR、未自我批准；未更動 secrets、permissions、branch protection、RLS、production data、Runner 設定或 fail-closed 規則。PENDING / QUEUED / CANCELLED / 0 runs / COMMENTED 均不是 PASS。
+
+
+---
+
+## GPT5 autonomous inspection — Round 57 (2026-11-30, exact-head refresh)
+
+### Repository snapshot
+- Direct `refs/heads/main` lookup: `4d85863869ad8e960661426599e443bfd254ca49`.
+- Main CI run `46362822141`, attempt 1: **PENDING**; its only reported job, `141661621460` (Resolve exact candidate PR metadata), is **PENDING**. No terminal Core CI result is established.
+- Main Clippy `46362822224`: **COMPLETED / SUCCESS**.
+- Main Debricked `46362822135`: **COMPLETED / FAILURE**; job `141661615707` failed at `debricked/actions@v4`. Previously inspected exact log shows missing/unauthorized `DEBRICKED_TOKEN` and an Enterprise subscription validation issue. This is a credential/subscription blocker, not evidence of a vulnerability finding.
+- Main Vercel combined status: **FAILURE**, target identifies `build-rate-limit` (external deployment quota). Main Push `46362821651`, PR Acceptance Gate `46362829941`, Factory System Health Recovery `46362830043`, and Recovery Failure Observer `46362860063`: **COMPLETED / SUCCESS**. These auxiliary successes do not replace Core CI or deployment checks.
+
+### Open PRs — exact live metadata
+All six PRs below are OPEN, unmerged, and currently reported mergeable=true. Their base SHAs are all different from current Main SHA above. No PR has a formal APPROVED review; all returned review submissions are COMMENTED only.
+
+| PR | Exact HEAD | Base SHA | Draft | Latest Core CI run | Other exact-head evidence | Formal review submissions |
+|---|---|---|---|---|---|---|
+| #706 | `7db4cfc0fb5503b61de2751c46e1a879b46a2e18` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | `46362202754` QUEUED | Preflight `46362202809` SUCCESS; Clippy `46362202698` SUCCESS; Windows Local Loop `46362202750` QUEUED | 265 COMMENTED / 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | `46346778008` PENDING (Resolver job PENDING) | Prior attempt `46346396328` CANCELLED; Clippy `46346396359` SUCCESS | 10 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | `46240216570` COMPLETED / SUCCESS | Windows quality, Supabase/RLS, and Ollama integration jobs SUCCESS; conditional diagnostic/persistence jobs SKIPPED; Clippy SUCCESS | 8 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | `46314031767` PENDING (Resolver job PENDING) | Earlier attempts CANCELLED; Clippy SUCCESS | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | `46317202059` PENDING (Resolver job PENDING) | Earlier attempt CANCELLED; Clippy SUCCESS | 11 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | `46289485129` COMPLETED / SUCCESS | Windows quality, Supabase/RLS, and Ollama integration jobs SUCCESS; conditional diagnostic/persistence jobs SKIPPED; Clippy SUCCESS | 4 COMMENTED / 0 APPROVED |
+
+### Disposition and completed operational work
+1. Re-read the current main ref, all six live PR snapshots, exact-head workflow runs, Main combined status, and formal review submissions.
+2. Retrieved job-level evidence for Main Core CI, Debricked, #706, #766, #756, #745, #711, and #731. This confirms the PENDING/QUEUED states are job-level waits, not completed passes; #711/#731 have successful required execution jobs but still lack current-base alignment and independent approval.
+3. **#706 remains Draft / HOLD** because its Windows quality job and Local Loop end-to-end job are QUEUED. Do not release Draft.
+4. **#766/#756/#745 remain HOLD** while exact-head Resolver jobs are PENDING. Do not repeatedly rerun or create more queue pressure.
+5. **#711/#731 remain HOLD** despite successful Core CI because base SHAs are stale and there is no formal APPROVED review. Conditional diagnostics/persistence SKIPPED are not positive evidence, though they are not the required quality jobs for those successful runs.
+6. External administrators: restore a valid Debricked token and confirm subscription; address Vercel build-rate-limit; inspect Windows self-hosted Runner queue/capacity. GPT1 remains Factory DRI; GPT3 remains independent QA. GPT5 did not modify Factory source, secrets, permissions, runner settings, or branch protection.
+
+**Round result:** evidence refresh and job-level blocker classification completed. No PR is eligible for Draft release or merge. Main Core CI is PENDING; Debricked and Vercel are FAILED. Factory end-to-end completion remains NOT VERIFIED.
