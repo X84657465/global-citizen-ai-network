@@ -2759,3 +2759,42 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 - **Next bounded engineering work:** resolve #784's acceptance-gate failure and audit fallback correctness only after checking the exact workflow job output; separately fix the privileged audit trust boundary on a trusted base-branch workflow. Do not broaden PR eligibility or relax evidence identity checks to make checks appear green.
 
 **Round 70 result:** live state and blocker classification recorded in the handoff. No merges, secret changes, branch rewrites, or false-green claims.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 71 (2026-11-30, Factory recovery no-op diagnosis)
+
+### Current state
+- Main HEAD at start of round: `e7bb4ea24d60c082a40f4e18f87e8a92ee189179`, the Round 70 handoff evidence commit.
+- Exact-head Main CI run `46370091469`: resolver job `141684685657` SUCCESS; required Windows quality-gates job `141684794083` QUEUED. Main Acceptance Gate run `46370101508` completed SUCCESS for the Main workflow event. This is not the PR #784 acceptance result.
+- Main Clippy `46370091457` SUCCESS.
+- Factory System Health Recovery `46370101374`: observer/resolver job `141684710252` SUCCESS; both state-changing controller/fallback jobs were SKIPPED. The independent Recovery Failure Observer `46369498508` completed SUCCESS.
+- Exact diagnostic log for the recovery event proves its source was CI run `46368698881`, attempt 1, SHA `1cac00b8e8baf797d9ee84acea0c57590f3cac9f`, branch `main`, event `push`, conclusion `cancelled`, with no resolved PR. Therefore `should_recover=false` was the correct safe no-op: a cancelled Main push run is not a successful exact-head PR CI and must not reset the Factory system breaker. The downstream controller/fallback skips are expected gating, not successful recovery and not a stuck eligible task.
+- The latest Main CI run's own Windows quality job remains queued; do not treat resolver success as full CI success.
+
+### Open PR exact-head refresh
+All six remain OPEN / unmerged / non-Draft. No independent formal APPROVED review is recorded.
+| PR | Exact HEAD | Base SHA | Core CI run | State | Mergeable |
+|---|---|---|---|---|---|
+| #784 | `bf09d30ccdfbd837b0c43f09a69d82d992b17579` | `1cac00b8e8baf797d9ee84acea0c57590f3cac9f` | `46369448433` | QUEUED | true |
+| #766 | `409be9339ec01da85bdfbe5879a41600406ab465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | `46346778008` | PENDING | false |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | `46314031767` | PENDING | false |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | `46317202059` | PENDING | false |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | `46289485129` | SUCCESS | false |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | `46240216570` | SUCCESS | false |
+
+- #784 also has Clippy SUCCESS, Factory Local Loop SKIPPED, one COMMENTED review and no APPROVED. Vercel external quota status remains FAILURE.
+- #766 has Clippy SUCCESS, ten COMMENTED reviews and no APPROVED; prior CI attempt cancelled and current attempt pending.
+- #756 has Clippy SUCCESS, four COMMENTED reviews and no APPROVED; prior CI attempts cancelled and current attempt pending.
+- #745 has Clippy SUCCESS, eleven COMMENTED reviews and no APPROVED; prior CI attempt cancelled and current attempt pending.
+- #731 has Clippy SUCCESS, four COMMENTED reviews and no APPROVED; Core CI success is on a stale base and GitHub reports mergeable=false.
+- #711 has Clippy SUCCESS, eight COMMENTED reviews and no APPROVED; Core CI success is on a stale base and GitHub reports mergeable=false.
+- Vercel reports `build-rate-limit` on all six; this external signal does not replace or invalidate GitHub source CI.
+
+### Round 71 work / disposition
+- **Completed:** diagnosed the latest Factory recovery observer's skipped downstream jobs using exact source run metadata and logs. Confirmed the no-op was intentional and safe because source CI was a cancelled Main push, not a successful eligible PR run. Refreshed exact PR heads, CI states, review counts, and mergeability.
+- **HOLD:** no PR currently has complete exact-head successful required CI plus independent APPROVED review and mergeability. No Draft changes, hold-label changes, rebases, or merges performed.
+- **Next bounded Factory priority:** do not change the recovery eligibility gate to recover from cancelled or Main push events. Instead investigate why the self-hosted Windows quality-gates job remains queued and whether the runner queue/availability is healthy; use existing exact-head evidence and avoid generating duplicate CI runs. Continue the privileged audit trust-boundary remediation as a separate reviewed change, not by weakening the PR acceptance matcher.
+
+**Round 71 result:** Factory recovery no-op root cause is now evidenced and documented; no unsafe breaker reset or false recovery claim.
