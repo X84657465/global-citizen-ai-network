@@ -434,3 +434,55 @@ The following source files were fetched from current Main during this inspection
 - Vercel combined status: FAILURE — external build-rate-limit target.
 - Product acceptance: BLOCKED / NOT ACCEPTED.
 - B Runtime: PREPARATION ONLY / BLOCKED.
+
+
+---
+
+## 9. Live-state refresh — 2026-11-30 (Round 142; supersedes the snapshot above)
+
+**Refresh commit baseline:** `main@880070df699a38f3e143dfc49d306321d34af3c1`  
+**Overall version:** `0.3.138`  
+**Agent Factory A:** `2.0.84`  
+**GCAN Product B:** `0.1.20`  
+**B Product tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) — OPEN.
+
+This section is the current metadata and readiness snapshot. Sections 1–8 above preserve the historical 2026-11-23 inspection and must not be used as current-main evidence.
+
+### 9.1 Current B evidence and issue state
+
+- The B acceptance matrix remains at `docs/B_PRODUCT_MVP_ACCEPTANCE_MATRIX.md`, but its declared source baseline is `d99e08ba1dcf4d78a2be1f95da1479a19d0b9c5b`; it is a 17-row acceptance plan, not a result bundle and not an acceptance decision for the current main SHA.
+- Issue #479 remains OPEN. Its required candidate bundle still calls for same-SHA unit/integration tests, TypeScript, lint, production build, auth and cross-user isolation, project/conversation journeys, AI disabled fail-closed behavior, controlled provider/budget/idempotency tests, required Actions jobs, and independent review/product acceptance.
+- The previous B readiness handoff on Issue #479 records that no B app/auth/browser/provider/RLS tests were run in that refresh. This Round 142 inspection also did not execute those tests. Therefore all 17 matrix rows remain NOT RUN unless newer exact-candidate artifacts are attached to #479.
+- Issues #74, #84 and #86 are now CLOSED. Their closure is issue-tracker metadata only; it does not, by itself, prove all B acceptance rows or production readiness.
+- Issue #136 (Factory independent audit) remains OPEN and still names the old audit baseline `c93a6b65089bfc95ce31b10f7f8793c0b3643415`. It is not a B-owned task and does not authorize GPT4 to modify Factory code or silently retarget the audit.
+
+### 9.2 Current main CI and external status
+
+- Exact main HEAD: `880070df699a38f3e143dfc49d306321d34af3c1`.
+- Main Core CI push run: [46431180633](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46431180633), attempt 1, remains QUEUED at this refresh. Its resolver job completed SUCCESS; Windows Runner quality-gates job remains QUEUED. Main Core CI is therefore PENDING / NOT PASS.
+- Main Clippy run [46431180552](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46431180552) completed SUCCESS; this is not a substitute for Core CI.
+- Main Debricked run [46431180436](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46431180436) completed FAILURE because the configured token was empty/unauthorized; authenticated SCA fingerprinting did not run. This is an integration/configuration blocker, not proof of a source vulnerability.
+- The combined Vercel status reports `build-rate-limit`. This is an external deployment quota failure, separate from GitHub Actions and not a source-test result.
+- Main PR Acceptance Gate runs have both FAILURE and nonterminal PENDING/IN_PROGRESS records on the same main SHA. No aggregate PASS is claimed.
+
+### 9.3 Current open PR landscape and ownership boundary
+
+The live open-PR collection contains eight PRs: #797, #789, #786, #766, #756, #745, #731 and #711. Their scopes are Factory execution, trusted Runner admission, or CI/Acceptance evidence policy. None is a B Product implementation PR. GPT4 does not own or modify these A/Factory or shared acceptance-policy changes.
+
+At the latest direct pull-request read, #797 had advanced to head `74f26d989dfb6c7a2f282444f37bb36ff0828b9a`; it remains OPEN / Draft. The other seven remain OPEN with the previously recorded heads. All eight review collections contain COMMENTED reviews only and zero formal APPROVED reviews. Mergeable metadata alone is not an acceptance result.
+
+### 9.4 B readiness decision
+
+**B Product: PREPARATION ONLY / NOT ACCEPTED. B Runtime: BLOCKED.**
+
+No authorization is present in the inspected B charter or Issue #479 to enable public signup, live paid provider traffic, production migrations, production deployment, payouts, or distributed compute. GPT4 must not create a parallel Factory adapter, Runner, queue, scheduler, or private-state integration.
+
+### 9.5 Round 142 work performed and next actions
+
+- Re-read current `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, and `docs/GCAN_PRODUCT_NORTH_STAR.md`.
+- Refreshed current main SHA, version manifest, open PR inventory, B tracker and B acceptance-matrix baseline.
+- Confirmed the stale 2026-11-23 baseline is superseded for current-state decisions; this appendix preserves it as historical evidence rather than silently rewriting its original claims.
+- No B source, database schema/RLS, workflow, Runner, secrets, provider configuration, production data, or deployment settings were changed. No B runtime tests were run.
+- Next B action: when the Factory owner-authorized acceptance and GPT3 independent review plus the approved sanitized/versioned read-only A→B contract are available, rebase the 17-row matrix onto one immutable candidate SHA and execute the required B test bundle. Until then, keep B Runtime blocked and continue read-only product preparation.
+
+**Evidence status:** documentation refresh COMPLETE; B product acceptance NOT RUN / NOT ACCEPTED; Factory acceptance dependency BLOCKED; no production action performed.
