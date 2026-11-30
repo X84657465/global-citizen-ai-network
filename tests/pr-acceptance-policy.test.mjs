@@ -230,9 +230,9 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
 
 
 test("workflow runs must be uniquely associated with the exact PR, base and head", () => {
-  const expected = { number: 711, baseRef: "main", repositoryFullName: "X84657465/global-citizen-ai-network", headSha: sha };
+  const expected = { number: 711, baseRef: "main", repositoryId: 1460944830, headSha: sha };
   const run = { pull_requests: [{
-    number: 711, base: { ref: "main", repo: { full_name: expected.repositoryFullName } },
+    number: 711, base: { ref: "main", repo: { id: expected.repositoryId, name: "global-citizen-ai-network" } },
     head: { sha }
   }] };
   assert.equal(isExactPullRequestRunAssociation(run, expected), true);
@@ -242,7 +242,7 @@ test("workflow runs must be uniquely associated with the exact PR, base and head
   assert.equal(isExactPullRequestRunAssociation({ pull_requests: [] }, expected), false);
   assert.equal(isExactPullRequestRunAssociation({ pull_requests: [run.pull_requests[0], run.pull_requests[0]] }, expected), false);
   assert.equal(isExactPullRequestRunAssociation({ ...run, pull_requests: undefined }, expected), false);
-  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], base: { ...run.pull_requests[0].base, repo: { full_name: "another-owner/another-repo" } } }] }, expected), false);
+  assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], base: { ...run.pull_requests[0].base, repo: { id: 999999999, name: "another-repo" } } }] }, expected), false);
   assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], base: { ref: "main", repo: null } }] }, expected), false);
   assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], head: null }] }, expected), false);
 });
