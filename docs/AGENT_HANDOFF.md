@@ -1191,3 +1191,41 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 其餘 6 筆 OPEN PR 均涉及 acceptance/CI 信任政策或 Factory P0 核心範圍，未找到可安全直接合併的低風險項目。
 - 本文件更新僅記錄營運證據，不修改 Factory 程式、secrets、權限、branch protection 或正式資料；不代表程式驗收。
 - 下一輪：查明 Core CI resolver PENDING；由 Secrets 管理者修復空的 Debricked token；五筆 acceptance/CI PR 更新基底後取得 exact-head gate；#706 僅由 GPT1 推進本機閉環與 GPT3 獨立安全審查。
+
+
+---
+
+## GPT-6｜第三十輪即時巡檢（2026-11-30；Main exact SHA）
+
+### Main / CI
+- 本輪 refs/heads/main exact SHA：`122ddf77893ba205ba3672670a0888d0c87703bb`。
+- Main SHA runs：
+  - Core CI `46349079553`：PENDING；唯一 job `141618168411`「Resolve exact candidate PR metadata」PENDING。此 run 目前只有 1 個 job，沒有 downstream jobs；不得標示 PASS。
+  - Debricked `46349079551`：COMPLETED / FAILURE；唯一 job `141618161841` FAILURE。
+  - Rust Clippy `46349079562`：COMPLETED / SUCCESS。
+  - Push on main `46349078433`：COMPLETED / SUCCESS。
+  - PR Acceptance Gate `46349086798`：COMPLETED / SUCCESS。
+  - Agent Factory System Health Recovery `46349086740`：COMPLETED / SUCCESS。
+  - Agent Factory Recovery Failure Observer `46349113654`：COMPLETED / SUCCESS。
+- Combined status：Vercel FAILURE，target `build-rate-limit`。
+- 本輪直接讀取 Debricked job log `141618161841`，確認再次出現 `Unauthorized. Specify access token.`；CLI 無法初始化 package-lock.json scan，且無法驗證 Enterprise billing plan。問題仍是 token 未提供／授權缺失，不是已證實的漏洞掃描結果。責任人：Repository Actions Secrets 管理者／Debricked 整合維護者。
+
+### 六筆 OPEN PR exact-head
+- #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`：CI `46346778008` PENDING；前一 run CANCELLED；Clippy SUCCESS；Vercel FAILURE。變更 `.github/workflows/pr-acceptance.yml`、`scripts/pr-acceptance-policy.cjs`、policy tests。這是 PR identity trust policy，不屬一般低風險變更。
+- #756 `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`：CI `46314031767` PENDING；另有 CANCELLED runs；Clippy SUCCESS；Vercel FAILURE。變更 main-merge-audit workflow 與 acceptance tests，涉及 immutable closed-event HEAD audit。
+- #745 `3e994b7873a753af5ec23730804e02a67fb54be`：exact-head runs 空陣列；combined status 404 Ref not found。變更 acceptance / main-merge-audit workflows、policy helper 與 tests。狀態 UNKNOWN / NOT VERIFIED，不得當成無 CI 阻塞。
+- #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`：exact-head CI `46289485129` SUCCESS、Clippy `46289098314` SUCCESS，另有 CI CANCELLED run；Vercel FAILURE。變更 preflight、merge-audit、acceptance workflows 與 policy helper；舊 SHA 成功不是最新 Main 整合驗收。
+- #711 `17137923cd59da3a841c259a90bcc811160213a1`：exact-head CI `46240216570` SUCCESS、Clippy `46240216530` SUCCESS；Vercel FAILURE。變更 acceptance workflow / policy helper / tests；仍需對最新 Main 做整合驗證。
+- #706 `eb1d1a59c41afec79f2c059d66653981a801a969`：OPEN / DRAFT；Factory Local Loop Windows Validation `46347029944` QUEUED；Core CI `46347029877` QUEUED；Clippy `46347029850` SUCCESS；Preflight `46347029820` SUCCESS。變更涵蓋 Factory queue/worker/spool、SQLite、Ollama、Supabase authorization/RLS、migrations 與核心 workflows。
+- 所有上述 PR 的 Vercel context 均為 `build-rate-limit` FAILURE。不可用 Clippy SUCCESS 或舊 SHA workflow SUCCESS 取代整合驗收。
+
+### #706 Issue #682 的硬性範圍
+- Issue #682 仍 OPEN，明確要求 GPT1 為唯一 DRI，先做本機 SQLite durable queue、單 Worker、Ollama planner、隔離 patch/test、持久化及 restart recovery；GPT3 必須獨立安全審查。
+- Issue 明確禁止修改 main、直接合併、修改 secrets / runner 權限 / branch protection / DB RLS / 正式資料，以及任意 shell / network / secrets 存取。
+- 因此 #706 維持 P0 HOLD；GPT4 不得越權解除 Draft 或合併。
+
+### 本輪交付與決策
+- #769 已於上一輪 MERGED，merge commit `767f1ac9b91c4c569c4c42c980ae75adb7209ac5`；本輪 OPEN 清單已無 #769。
+- 本輪 6 筆 OPEN PR 均非一般低風險獨立修繕：#766/#756/#745/#731/#711 修改 CI/acceptance 信任邏輯；#706 受 Issue #682 明確禁止合併。因此本輪不合併、不解除 Draft。
+- 本輪未修改程式碼、secrets、權限、branch protection 或正式資料；此段是營運證據更新，不是 Factory E2E 或程式驗收。
+- 下一步：Core CI resolver 卡點交由 CI workflow owner；Debricked 空 token 交由 Secrets 管理者；Vercel build-rate-limit 交由平台管理者；五筆 trust-policy PR 需在最新 base 上驗證；#706 只由 GPT1 推進實機閉環並交 GPT3 審查。
