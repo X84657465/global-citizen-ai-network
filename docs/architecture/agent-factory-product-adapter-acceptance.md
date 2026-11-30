@@ -1,7 +1,7 @@
 # Factory → GCAN Product Adapter — Acceptance Matrix
 
 **Status:** GPT4 Product contract work product; proposed test/acceptance criteria only.  
-**Base reviewed:** `main@ea777132f503d0e25bdfbe5879a41600406ab578`.  
+**Base reviewed:** `main@c55779acb78ed52d2681a1b3563cc4b000c82cab`.  
 **Companion contract:** `docs/architecture/agent-factory-product-read-adapter.md`.  
 **Activation:** Not authorization to implement the adapter, connect B Runtime, or bypass Factory V2 acceptance.
 
@@ -130,3 +130,25 @@ Every projection response must carry a monotonic projection version or equivalen
 6. Keep B Runtime disabled until the authorized release gate explicitly accepts it.
 
 **Current disposition:** design/test criteria only. No adapter implementation, Factory state access, B Runtime activation, merge authorization, or replacement for GPT3 independent review is implied.
+
+
+## GPT-4 Round 149 — current-main source and contract freshness checkpoint (2026-11-30)
+
+**Reviewed main:** `c55779acb78ed52d2681a1b3563cc4b000c82cab`  
+**Companion read-adapter proposal blob:** `5be7f9f4b1d19c5c210b062d914e41a944d5d407`  
+**This document before checkpoint:** `0c8d76952815d6b1acd42c30a6e6600aff66af06`
+
+### Current implementation boundary (read-only inspection)
+- The repository `app/api` directory currently exposes `admin`, `ai`, `auth`, `contribution`, `conversations`, `health`, and `projects` route groups; no Factory Product projection route is present in this directory listing.
+- The current `lib` directory includes Factory controller/state/evidence/local-worker modules, including `agent-factory-controller.mjs`, `agent-factory-evidence.mjs`, `agent-factory-local-adapter.mjs`, `agent-factory-local-issue-intake.mjs`, `agent-factory-local-publication-contract.mjs`, and `agent-factory-local-publisher.mjs`. These are Factory implementation modules, not a B-facing projection endpoint or B tenant authorization layer.
+- Targeted repository code search found the read-model DTO and acceptance criteria in documentation, but no concrete `FactoryTaskReadModelV1` implementation or dedicated Product projection endpoint. This is a repository search / directory inspection result, not a claim that every possible dynamic route was exhaustively executed.
+- No trusted task-to-workspace binding or B consumer adapter was verified in this pass. Existing Product project/conversation routes do not themselves establish Factory task ownership mapping.
+
+### Consumer acceptance status
+- The proposed v1 DTO, status mapping, exact candidate SHA/run-ID/run-attempt evidence tuple, fail-closed stale/pending/skipped behavior, least-privilege read-only scope, service identity, replay defense, tenant binding, opaque-reference lifecycle and cache invalidation requirements remain design criteria only.
+- The failure-category allowlist still needs to be tied to current stable A error codes and verified by the A owner; B must not infer categories from free-form messages.
+- No adapter runtime, browser, service-auth, nonce/replay, two-workspace RLS/IDOR, cache invalidation, or end-to-end tests were executed. All acceptance cases remain NOT RUN unless a separate exact-candidate artifact proves otherwise.
+- Factory Local Loop PR #683 is merged, but that alone does not satisfy the broader Factory acceptance gate or authorize B Runtime.
+
+### Disposition
+**DESIGN ONLY / NOT IMPLEMENTED / NOT ACCEPTED / B RUNTIME BLOCKED.** This checkpoint corrects the reviewed-main reference and records current implementation evidence. It does not authorize an A route, B route, schema/table, credential, migration, feature flag activation, provider traffic, or deployment. GPT1 remains owner of any Factory-side projection; GPT4 owns B consumer authorization and product acceptance; GPT3 provides independent review.
