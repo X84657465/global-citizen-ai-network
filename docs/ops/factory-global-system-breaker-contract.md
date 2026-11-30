@@ -8,7 +8,7 @@ Prevent a shared infrastructure or dependency failure from causing the local Fac
 
 The SQLite singleton `factory_local_system_breaker` stores:
 
-- `failure_count`: consecutive queue-wide system failures since the last successful task completion.
+- `failure_count`: consecutive queue-wide system failures since the last qualifying recovery signal.
 - `cooldown_until`: absolute Unix timestamp in milliseconds. A claim is blocked while this value is greater than the queue's current clock.
 - `last_error`: bounded diagnostic summary from the most recent system failure.
 - `updated_at`: state update timestamp.
@@ -21,12 +21,13 @@ The row is created idempotently when the queue opens. Existing task databases ar
 2. The global cooldown uses bounded exponential backoff: `min(maxSystemRetryDelayMs, systemRetryDelayMs * 2^(failure_count - 1))`.
 3. `claim()` checks the persisted deadline within the existing SQLite `BEGIN IMMEDIATE` transaction, after lease recovery and before selecting any queued task. This makes the gate shared and serialized across processes using the same database.
 4. `fail(scope: "task")` does not modify the global breaker.
-5. A successfully completed task resets the singleton failure count, deadline, and last error within the same transaction as task completion.
-6. Cooldown expiry permits a new claim but does not itself erase failure history; successful task completion is the reset signal.
+5. A successful task completion resets the singleton breaker only when the persisted cooldown has already expired at the completion transaction's clock. A task that was already in flight when a system failure occurred may finish during the active cooldown, but that unrelated success is not proof that the shared dependency recovered and must not clear the breaker.
+6. Cooldown expiry permits a new claim but does not itself erase failure history; a successful completion after expiry is the recovery signal that resets the failure count, deadline, and last error atomically with task completion.
 
 ## Acceptance invariants
 
 - While `cooldown_until > now()`, no unrelated queued task can be claimed by any process sharing the SQLite database.
+- An unrelated in-flight task completing during an active cooldown cannot bypass or clear that cooldown.
 - System failures do not consume the task-level retry/quarantine budget.
 - Task-scoped failures do not pause unrelated tasks.
 - The deadline and failure count survive process restart.
