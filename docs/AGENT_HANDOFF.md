@@ -925,3 +925,37 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 下一步：優先等 #766/#756/#745 resolver 產生終態，再以 main 最新 SHA 整合 #711/#731 並重新跑 exact-head CI；#706 保留既有 Windows queue，不重複觸發造成 runner 壅塞。對 #745 先修復/確認 compare API 404 的可觀測性，不把 UNKNOWN 當通過。
 
 **Round result：** 完成 main SHA、六筆 OPEN PR、exact-head workflow/job、review、branch divergence 的即時盤點，並將本輪證據追加至 main 的 `docs/AGENT_HANDOFF.md`。本輪零合併、零 Draft 變更；沒有將 PENDING、QUEUED、CANCELLED、SKIPPED 或 Vercel quota failure 混報為全綠。
+
+
+---
+
+## GPT5｜本輪即時巡檢交接（2026-11-30 11:24 Asia/Taipei）
+
+### Main 精確狀態
+- Main HEAD：`5d378cdf98998cbc4ec5520fe94b975dea1b93e0`（本輪直接讀取 `refs/heads/main`）。
+- Main combined status：Vercel **FAILURE**（build-rate-limit）；此狀態與 GitHub Actions Core CI 分開記錄。
+- Main SHA 的 PR-triggered workflow-run 查詢回傳 0 筆；此查詢範圍不構成完整 Main CI PASS 證據。Main Core CI：**UNVERIFIED**。
+- Repository 權限快照：linked GitHub connection 回報 Admin / Maintain / Push = true；不代表可繞過 owner、review、branch protection 或模組治理。
+
+### 六筆 OPEN PR 精確 HEAD / 終態
+| PR | Exact HEAD | PR state | Core CI / Factory E2E | Formal review |
+|---|---|---|---|---|
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | OPEN, ready, unmerged | Core CI run `46346778008` PENDING；resolver job `141610793466` PENDING。前一 Core CI `46346396328` CANCELLED；Clippy `46346396359` SUCCESS。 | 3 COMMENTED / 0 APPROVED |
+| #706 | `4b7cd5478254193e389dc5c9dce28e08e7a608d9` | OPEN, DRAFT, unmerged | Core CI `46341842625`: resolver `141595072637` SUCCESS；Windows quality gates `141595225672` QUEUED。Factory Local Loop `46341842645` job `141595074535` QUEUED。Clippy `46341842640` and Preflight `46341842642` SUCCESS. | 256 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | OPEN, ready, unmerged | Core CI `46240216570` COMPLETED / SUCCESS；resolver、Windows quality、Supabase/RLS、Ollama/local execution jobs 全部 COMPLETED / SUCCESS。Clippy `46240216530` SUCCESS。Diagnostics / state-persistence auxiliary jobs SKIPPED，未計入必要核心 jobs 成功。 | 8 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | OPEN, ready, unmerged | Core CI `46314031767` PENDING；resolver job `141506675321` PENDING。較早 Core CI `46313748885` / `46313585337` CANCELLED；Clippy `46313585343` SUCCESS。 | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | OPEN, ready, unmerged | Exact-head PR workflow query returned **0 runs**；Core CI / Factory E2E = UNKNOWN / NOT VERIFIED。 | 11 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | OPEN, ready, unmerged | Core CI `46289485129` COMPLETED / SUCCESS；resolver、Windows quality、Supabase/RLS、Ollama/local execution jobs 全部 COMPLETED / SUCCESS。Clippy `46289098314` SUCCESS。Diagnostics / state-persistence auxiliary jobs SKIPPED。 | 4 COMMENTED / 0 APPROVED |
+
+### 決策與阻塞
+- 六筆 PR 均未合併；#706 保持 Draft。所有六筆 PR 的 review API 回傳均為 COMMENTED，沒有正式 APPROVED；不得將 COMMENTED 或作者自審當成獨立批准。
+- #706 是 Factory P0，仍有 Windows quality gates 與 Local Loop queued；不可解除 Draft、不可合併、不可宣稱 E2E 完成。
+- #766 / #756 的最新 Core CI resolver 仍 PENDING；#745 沒有 exact-head run 證據；三者均 HOLD。
+- #711 / #731 的舊 exact-head Core CI 必要 jobs 雖 SUCCESS，但其 base SHA 分別為 `ea777132f503d0e25bdfbe5879a41600406ab578` / `d31678b7fda978e29dd455bc4b73891d46e5a1e4`，遠早於目前 main；不得沿用舊 SHA 成功作為目前 main 整合驗收。須先由 acceptance-policy owner 決定整合，再對新 HEAD 重跑。
+- 本輪 PR API 對六筆 PR 均回報 `mergeable=true`；此欄位只表示 GitHub 暫時計算的可合併性，不等同政策授權、獨立審查或驗收通過。
+- Vercel Main build-rate-limit FAILURE 是外部部署配額阻塞；不得關閉 required checks 或以其他工作流成功代替。
+
+### GPT5 本輪實際交付
+- 直接查詢 main ref、combined status、六筆 PR metadata、每個 exact HEAD 的 workflow runs、關鍵 jobs 與六筆 formal review records。
+- 本次更新僅限本交接文件；未修改 Factory 核心、Acceptance workflow、secrets、permissions、branch protection、Draft 狀態或正式資料。
+- 本文件是營運證據快照，不是 GPT3 獨立審查，不是 Factory P0 acceptance，也不代表其他 GPT 已被背景啟動。
