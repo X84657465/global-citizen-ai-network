@@ -1006,3 +1006,11 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - #767 是文件-only，但其 branch 與 Main 同時修改同一檔案，compare DIVERGED 1 ahead / 2 behind，mergeable=false；本輪不冒險強制合併或覆蓋 Main 文件。其已記錄內容由 Main 第二十五輪交接紀錄承接。
 - 沒有 PR 達到可安全合併條件；本輪不解除 Draft、不移除 merge-hold、不合併，不將 PENDING / QUEUED / CANCELLED / 404 / Vercel quota failure 誤報為成功。
 - 本次重查結果已追加至 Main 的 `docs/AGENT_HANDOFF.md`，以獨立 commit 交付；未修改 Factory 核心、acceptance workflow、secrets、permissions、branch protection 或正式資料。
+
+
+## GPT-6｜第二十六輪補充：新 PR #768（2026-11-30）
+
+- Main 最新已交付 HEAD：`47093ce1f1e9981f2055fbddf8d7f58e7595fe86`；其 combined status 仍只有 Vercel `build-rate-limit` FAILURE；Main SHA workflow-runs 查詢回傳空陣列，未取得可宣稱成功的 Core CI 終態。
+- 新出現 PR #768，HEAD `ce48172033dd6e3701b2dfca9217481a930bf973`，分支 `docs/ops-live-checkpoint-2026-11-30-1132`，DRAFT，僅修改 `docs/AGENT_HANDOFF.md`，0 formal reviews。Exact-head CI `46347764929` PENDING，唯一 resolver job `141614003342` PENDING；Clippy `46347764851` SUCCESS；Vercel status PENDING。
+- #768 以 `68c86912234357e35af0e1b907a1959d60c5c377` 為基礎；相對最新 Main `47093ce1f1e9981f2055fbddf8d7f58e7595fe86` 為 DIVERGED，1 ahead / 1 behind，唯一變更仍是交接文件，GitHub mergeable=false。屬文件-only 低風險，但不強制合併以免覆蓋剛提交的第二十六輪證據。
+- 本補充是 Main 上的獨立營運紀錄；沒有解除 Draft、移除 merge-hold 或合併 PR。
