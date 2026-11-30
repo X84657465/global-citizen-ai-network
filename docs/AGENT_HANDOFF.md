@@ -2591,3 +2591,31 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 - No PR merged or marked ready; no force-push, permission/secret, branch-protection, production-data, or fail-closed gate change.
 
 **Round 65 result:** one direct Main operations-handoff delivery. 0 PR merged; 0 Draft released; 6 OPEN PRs remain. Main Vercel FAILURE (`build-rate-limit`); exact-SHA Core CI UNVERIFIED (0 runs); all six PRs DIVERGED.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 66 (2026-11-30)
+
+### Current Main snapshot
+- Main HEAD at inspection: `9ae27595633645ed60d870d62f03afff8329dcf5`.
+- Exact-SHA GitHub Actions workflow lookup: **0 runs**; Core CI = UNVERIFIED, not PASS.
+- Combined status: Vercel **FAILURE**, target indicates `build-rate-limit`.
+
+### OPEN PRs (6; all NOT MERGED; exact HEADs unchanged)
+| PR | HEAD | Draft | Exact-head workflow results | Compare to Main 9ae27595 |
+|---|---|---|---|---|
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | Core CI SUCCESS; Clippy SUCCESS | DIVERGED, 31 ahead / 105 behind; 3 files. |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | Core CI PENDING; prior attempt CANCELLED; Clippy SUCCESS | DIVERGED, 11 ahead / 60 behind; 3 files. |
+| #706 | `ddda9297b9f123fc1633733853b56083c32bc12a` | YES | Clippy/preflight SUCCESS; Windows Local Loop and Core CI QUEUED | DIVERGED, 259 ahead / 102 behind; 69 files, +8518/-469. Factory core/workflows/migrations. |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | Core CI PENDING; previous attempts CANCELLED; Clippy SUCCESS | DIVERGED, 4 ahead / 89 behind; 2 files. Immutable merge-audit event trust boundary. |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | NO | Core CI PENDING; previous attempt CANCELLED; Clippy SUCCESS | DIVERGED, 47 ahead / 93 behind; 4 files. Pre-merge Factory E2E / acceptance trust boundary. |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | Core CI SUCCESS; Clippy SUCCESS; another CI attempt CANCELLED | DIVERGED, 10 ahead / 100 behind; 5 files. Acceptance trust boundary. |
+
+### A / B / C
+- **A — Completed:** refreshed Main and all six PR records; checked exact-head workflow results; compared every PR HEAD against current Main; recorded the fresh snapshot in this handoff.
+- **B — HOLD:** all six branches explicitly DIVERGED. #706 remains a large Factory core/migration change with queued Windows E2E and Core CI. #745/#756/#766 have pending exact-head Core CI and modify acceptance/merge-audit trust boundaries. #711/#731 have successful old exact-head CI but are 105/100 commits behind Main; that does not validate their current integration.
+- **C — Next:** #711/#731 owners sync/rebase to Main and rerun exact-head acceptance; CI maintainer resolves PENDING #745/#756/#766; Factory owner splits and reconciles #706, then completes Windows E2E.
+- No PR merge or Draft release this round: explicit DIVERGED state prevents safe direct merge. No force-push, permission/secret, branch-protection, production-data or fail-closed policy changes.
+
+**Round 66 result:** one fresh Main operations-handoff documentation commit. 0 PR merged; 0 Draft released; 6 OPEN PRs. Main Vercel FAILURE (`build-rate-limit`); exact-SHA Actions 0 runs; all six PRs DIVERGED.
