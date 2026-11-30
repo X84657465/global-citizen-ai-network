@@ -1,0 +1,85 @@
+# B Product MVP — Executable Acceptance Matrix
+
+**Owner:** GPT-4 / B Product Lead  
+**Tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479)  
+**Evidence baseline:** `main@d99e08ba1dcf4d78a2be1f95da1479a19d0b9c5b` (2026-11-30)  
+**Status:** ACCEPTANCE PLAN / NOT ACCEPTED — no B application, browser, provider, or live RLS tests were run while preparing this matrix.  
+**Scope:** B end-user product only. This is not Factory acceptance, A→B adapter authorization, or permission to enable B Runtime.
+
+> Every PASS must cite an execution result tied to one exact candidate SHA. Source presence, migrations, static inspection, a prior deployment, or a successful unrelated PR do not satisfy runtime acceptance. PENDING, SKIPPED, CANCELLED, missing jobs, and NOT RUN are not PASS.
+
+## 1. Current source baseline (read-only inspection)
+
+The following files were read from the exact baseline SHA above:
+
+| Product area | Source file | Blob SHA | What source inspection establishes |
+|---|---|---|---|
+| Login / signup UI | `app/login/page.tsx` | `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2` | Email/password sign-in; public signup is feature-flagged and disabled unless explicitly enabled |
+| Authenticated workspace entry | `app/workspace/page.tsx` | `9c8872f2ce69e1c840da78b3e88787426e3db29c` | Requires Supabase configuration and authenticated server session; otherwise redirects |
+| Workspace client | `app/workspace/workspace-client.tsx` | `d0704ea27a3050973070208c9cd5569a15febb03` | Project/conversation state and pending AI recovery UI; browser behavior not executed |
+| Projects API | `app/api/projects/route.ts` | `e815e043ad49874863cc3e2ca344d1acad8c717f` | Authenticated GET/POST, owner_id set from authenticated user, bounded input |
+| Conversations API | `app/api/conversations/route.ts` | `b477659118437d6aea5bea53a5a3f2965227fcf7` | Authenticated GET/POST; linked project ownership checked before insert |
+| AI chat API | `app/api/ai/chat/route.ts` | `d01ca919d783d56bdf4ea937ed4919794ae77337` | Authenticated conversation access, bounded payload, idempotency key and atomic request claim path |
+| AI runtime configuration | `lib/ai/config.ts` | `be503a72c534f8af9b09a0dbae1df609fea7c2e9` | Provider config requires explicit provider, URL, key, model and positive cost limits; transport must be HTTPS or loopback HTTP |
+
+**Boundary:** these are source observations, not proof that the live auth provider, database policies, migrations, billing, provider request path, or user journey works. No secret values were read.
+
+## 2. Acceptance matrix
+
+All rows below remain **NOT RUN** unless an exact-candidate execution artifact is linked in Issue #479 and independently reviewed.
+
+| ID | Journey / control | Required executable evidence | Current evidence state | Gate |
+|---|---|---|---|---|
+| B-01 | Visitor reaches login | Browser smoke: public landing → login; responsive and error states | UI source present; browser test NOT RUN | Required |
+| B-02 | Sign-in | Valid account signs in; invalid credentials fail safely; session refresh and logout behave correctly | Source present; live auth NOT RUN | Required |
+| B-03 | Public signup remains closed by default | With signup flag absent/false, UI and server route reject signup and no account is created | Source flag present; server/browser test NOT RUN | Required |
+| B-04 | Signup when explicitly enabled in isolated test environment | Controlled signup, email confirmation callback, duplicate account and invalid input cases; never enable publicly for this test | NOT RUN | Required if signup flow is in candidate scope |
+| B-05 | Workspace authorization | Anonymous request redirects/returns 401; authenticated member enters workspace; session expiry is handled | Source present; browser/auth test NOT RUN | Required |
+| B-06 | Project lifecycle | Authenticated member creates, lists, edits, archives and reads own project; invalid/oversized input rejected | GET/POST source inspected; complete CRUD test NOT RUN | Required |
+| B-07 | Conversation lifecycle | Create/list/read conversation; linked project must belong to caller; archived/foreign project rejected | GET/POST source inspected; full flow NOT RUN | Required |
+| B-08 | Cross-user and cross-workspace isolation | Two ordinary users and separate workspaces; user A cannot list/read/update user B projects, conversations, messages, pending AI requests or related records; include direct API/IDOR attempts | Owner predicates/source inspected; isolated two-user RLS/API test NOT RUN | Security blocker |
+| B-09 | Database policy and migration alignment | Disposable isolated PostgreSQL/Supabase environment; apply only the documented test migration path; verify RLS, grants, foreign keys and policy behavior for both users plus privileged-role boundaries | Migration files/documentation exist; exact-candidate DB/RLS integration NOT RUN | Security blocker |
+| B-10 | AI disabled / unconfigured | With provider config absent or invalid, a new request returns a clear fail-closed response and makes zero provider calls or billable reservations | Config validation and claim path inspected; provider-call spy test NOT RUN | Required |
+| B-11 | AI budget preflight | With controlled test provider and explicit test-only budget, requests exceeding per-request/member limits are rejected before provider call; reservation and overrun behavior are verified | Source path present; controlled test NOT RUN | Required before provider enablement |
+| B-12 | AI idempotency | Same key + same payload returns cached result without duplicate provider call/reservation; same key + changed payload conflicts; concurrent duplicate requests claim at most once | Atomic claim call inspected; DB concurrency test NOT RUN | Required |
+| B-13 | Uncertain/pending request recovery | Simulate timeout/tab close; recover only the caller's oldest unresolved request; retry same key; no duplicate billable request; another member cannot retrieve it | Client recovery source present; end-to-end fault test NOT RUN | Required |
+| B-14 | AI history and ownership | Messages/history are scoped to an authorized conversation; unauthorized conversation access is denied without leaking existence/content | Source path inspected; two-user integration test NOT RUN | Security blocker |
+| B-15 | UI states and accessibility | Loading, empty, success, error, permission denied, retry and mobile layouts for core journeys | Partial UI source inspected; browser/accessibility audit NOT RUN | Required |
+| B-16 | Release candidate quality | Unit/integration tests, TypeScript, lint and production build all terminal-success on the same candidate SHA | NOT RUN for this B acceptance candidate | Required |
+| B-17 | Independent review and product acceptance | GPT3 independent security/architecture review plus B product owner acceptance recorded against the same exact SHA; resolve all blocking findings | No current B acceptance review recorded | Required |
+
+## 3. Required execution bundle
+
+The B implementation owner / authorized CI operator should attach the following to Issue #479 for one immutable candidate SHA:
+
+1. Candidate commit SHA, branch, PR URL, changed-file list and environment fingerprint (no secrets).
+2. Unit/integration test command, complete summary and artifact/log links.
+3. TypeScript, lint and production build results.
+4. Isolated two-user API + PostgreSQL/RLS integration results, including denied cross-user reads/writes and privileged-role checks.
+5. AI disabled-path provider-call counter proving zero outbound calls and zero billable reservations.
+6. Controlled test-provider evidence for budget preflight, idempotency, concurrent duplicate requests, timeout and recovery. Use test credentials and a non-production budget only.
+7. Browser smoke results for login, workspace, project, conversation and recovery flows.
+8. Exact-head GitHub Actions workflow/run/attempt/job identities and terminal conclusions.
+9. GPT3 independent review and GPT4 product acceptance against that same SHA.
+10. Limitations, rollback/forward-fix plan and any known operational dependencies.
+
+A run or job that is pending, queued, skipped, cancelled, absent, rate-limited, or attached to another SHA must be recorded as such and cannot satisfy a required row.
+
+## 4. A→B dependency and non-goals
+
+- The proposed Factory Product Read Adapter remains a separate, unimplemented/unaccepted contract. B must not read Factory private tables, lease/runner/sandbox state, raw logs, patches or secrets.
+- B Runtime remains **PREPARATION ONLY / BLOCKED** until Factory acceptance, the versioned sanitized read-only adapter, B security gates, GPT3 review and required human authorization are complete.
+- Do not enable public signup, paid provider traffic, production migrations, production data operations, payout, distributed compute or deployment as part of this matrix.
+- Factory P0 implementation and review remain GPT1/GPT3-owned; this B matrix does not take ownership of A.
+
+## 5. Round 139 verification record
+
+- Exact Main read: `d99e08ba1dcf4d78a2be1f95da1479a19d0b9c5b`.
+- Coordination and B owner charter re-read from Main.
+- B source inspection: the seven source files listed in Section 1.
+- B app/auth/browser/provider/RLS tests executed during this matrix preparation: **NOT RUN**.
+- Product acceptance: **NOT ACCEPTED**.
+- Runtime: **PREPARATION ONLY / BLOCKED**.
+- Single tracker: [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479).
+
+This matrix is a test plan and traceability artifact. It does not claim that any listed journey has passed.
