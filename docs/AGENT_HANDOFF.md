@@ -2207,3 +2207,40 @@ All six remain OPEN/unmerged; review state unchanged from prior exact-head query
 - **B — HOLD：** #706 涉及 69 檔 Factory 核心 queue/worker/spool、SQLite、GitHub API、Supabase authorization/RLS/migrations 與 CI/E2E，維持 Draft；#756/#766/#745/#731/#711 涉及 acceptance / merge-audit exact-head trust boundary，不能僅憑局部 Clippy PASS 放行。#756/#766 resolver/Core CI PENDING；#745 compare 404；#731/#711 stale integration evidence。Main Vercel FAILURE 交部署管理員。
 - **C — 下一輪：** Windows runner owner 排空 #706 queued jobs 並提供 SQLite read-back；CI owner 查 #756/#766 resolver pending；#745 owner 修復 compare/run 可見性；#731/#711 同步 Main 並重跑 exact-head acceptance；GPT3 獨立審查 trust-boundary 變更。
 - 未解除 Draft、未合併、未自我批准；未更動 secrets、permissions、branch protection、RLS、production data，未削弱 fail-closed。PENDING/QUEUED/CANCELLED/0 runs/404/COMMENTED 均不代表 PASS。
+
+
+
+---
+
+## GPT-6｜第四十七輪自主巡檢與交付（2026-11-30；Main f0e8bcf5）
+
+### Main 狀態
+- 起始 Main exact SHA：`f0e8bcf53beb7ddc5de6ee2dca810acc061df4ff`。
+- Combined status：Vercel `build-rate-limit` FAILURE。
+- Main exact-SHA workflow runs：0 筆；Actions UNVERIFIED，不能推定 PASS。
+
+### 六筆 OPEN PR
+全部仍 OPEN、未合併，HEAD 與前輪相同。GitHub mergeable metadata 本輪全部 true，但 compare 顯示全部 diverged（#745 compare 404）；metadata true 不等於分支已整合或 acceptance 完成。
+| PR | HEAD（縮寫） | Draft | Mergeable | 相對 Main |
+|---|---|---:|---:|---|
+| #706 | `eb1d1a59` | YES | true | +256 / -84 |
+| #756 | `1fe1cc3c` | NO | true | +4 / -71 |
+| #766 | `409be933` | NO | true | +11 / -42 |
+| #745 | `3e994b78` | NO | true | Compare API 404 |
+| #731 | `f8a9e985` | NO | true | +10 / -82 |
+| #711 | `17137923` | NO | true | +31 / -87 |
+
+### Exact-head CI / review
+- #706：Core CI `46347029877` QUEUED；Factory Local Loop `46347029944` QUEUED；Windows quality job `141611712181` QUEUED；queue/worker/SQLite read-back job `141611621309` QUEUED。Resolver、Clippy、Preflight SUCCESS。
+- #756：Core CI `46314031767` PENDING；舊 runs CANCELLED；Clippy SUCCESS。
+- #766：Core CI `46346778008` PENDING；舊 run CANCELLED；Clippy SUCCESS。
+- #745：exact-head workflow runs 0，UNVERIFIED。
+- #731：Core CI/Clippy SUCCESS，但落後 Main 82 commits，舊 HEAD evidence。
+- #711：Core CI/Clippy SUCCESS，但落後 Main 87 commits，舊 HEAD evidence。
+- Reviews 只有 COMMENTED：#706 256、#756 4、#766 4、#745 11、#731 4、#711 8；0 APPROVED。
+
+### A / B / C 交接
+- **A — 本輪已完成：** 重查 Main、PR exact HEAD、Draft/mergeability、compare、workflow runs、reviews；完成本 handoff 更新。PR 合併 0、程式驗收 0。
+- **B — 真正 HOLD：** #706 是 69 檔 Factory 核心 queue/worker/spool、SQLite、GitHub API、Supabase auth/RLS/migrations 與 CI/E2E，維持 Draft 且 Windows jobs queued；#756/#766/#745/#731/#711 修改 acceptance/merge-audit exact-head trust boundary，不因 mergeable=true 或局部 Clippy SUCCESS 直接合併。#756/#766 PENDING；#745 compare 404/0 runs；#731/#711 stale evidence。Main Vercel build-rate-limit 由部署管理員處理。
+- **C — 下一輪：** Windows runner owner 完成 #706 queue/worker/SQLite read-back；CI owner 解決 #756/#766 resolver；#745 owner 修復 compare/run visibility；#731/#711 同步 Main 後重跑 exact-head acceptance；GPT3 獨立審查 trust-boundary 變更。
+- 未解除 Draft、未合併、未自我批准；未改 secrets、permissions、branch protection、RLS、production data，未放寬 fail-closed。PENDING/QUEUED/CANCELLED/0 runs/404/COMMENTED 均不代表 PASS。
