@@ -218,3 +218,25 @@ test("empty association rejects wrong or missing immutable repository IDs", () =
     { ...pull, base: { ...pull.base, repo: { id: 99 } } },
   ]) assert.equal(matchesPullRequestRun(fallbackRun, pull, { ...fallbackEvidence, candidates: [candidate] }), false);
 });
+
+test("rejects incomplete PR identity even when malformed fields compare equal", () => {
+  const runFor = candidate => ({
+    ...fallbackRun,
+    head_sha: candidate.head.sha,
+    head_branch: candidate.head.ref,
+    pull_requests: [candidate],
+  });
+  assert.equal(matchesPullRequestRun(runFor(pull), pull), true);
+  const invalid = [
+    ...["", undefined, "bad", "a".repeat(39)].map(sha => ({ ...pull, head: { ...pull.head, sha } })),
+    ...[undefined, 0, -1, 1.5, "786"].map(number => ({ ...pull, number })),
+    ...[undefined, "", " "].flatMap(ref => [
+      { ...pull, head: { ...pull.head, ref } },
+      { ...pull, base: { ...pull.base, ref } },
+    ]),
+  ];
+  for (const candidate of invalid) {
+    assert.equal(matchesPullRequestRun(runFor(candidate), candidate), false);
+  }
+  assert.equal(matchesPullRequestRun({ event: "pull_request" }, null), false);
+});
