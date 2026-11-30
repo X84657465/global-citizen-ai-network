@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -69,7 +69,8 @@ jobs:
               });
               const runs = response.data.workflow_runs.filter(run =>
                 run.head_sha === headSha && run.head_branch === headBranch &&
-                run.event === event && run.path === workflowPath &&
+                run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
+                matchesPullRequestRun(run, pr) && !isMetadataOnlyCiRun(run, headSha) &&
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
               );
               const eligible = [];
@@ -94,7 +95,7 @@ jobs:
                       ': ' + (error && error.message ? error.message : String(error)));
                     continue;
                   }
-                  if (attempt.head_sha !== headSha || attempt.path !== workflowPath ||
+                  if (attempt.head_sha !== headSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
                       attempt.event !== event || attempt.run_attempt !== attemptNumber) continue;
                   const attemptCompletedAt = Date.parse(attempt.completed_at || '');
                   const attemptStartedAt = Date.parse(attempt.run_started_at || attempt.created_at || '');

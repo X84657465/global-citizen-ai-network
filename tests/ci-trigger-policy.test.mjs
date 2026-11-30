@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 
 const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const acceptance = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -103,8 +104,8 @@ test("root and Agent Factory numeric release metadata stay synchronized", () => 
 test("full CI runs on main pushes and pull-request lifecycle events without duplicate development-branch push runs", () => {
   assert.ok(workflow.includes("  push:\n    branches: [main]\n"));
   assert.equal(workflow.includes("  push:\n    branches: [main, feat/agent-factory-v2]\n"), false);
-  assert.ok(workflow.includes("run-name: CI — ${{ github.event.pull_request.head.sha || github.sha }}"));
-  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121]\n    types: [opened, edited, reopened, synchronize]\n"));
+  assert.ok(workflow.includes("— ${{ github.event.pull_request.head.sha || github.sha }}"));
+  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, synchronize]\n"));
   assert.ok(workflow.includes("  repository_dispatch:\n    types: [ai-task-ci]\n"));
   const { start: localQualityStart, end: localQualityEnd } = findJobSection(workflow, "quality");
   const localQuality = workflow.slice(localQualityStart, localQualityEnd);
@@ -124,8 +125,44 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
 });
 
 test("CI reserves the shared Runner queue for durable state writers, not read-only quality gates", () => {
-  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}"));
-  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "task PR runs must not be cancelled as superseded work");
+  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-"));
+  assert.ok(workflowLevelConcurrency.includes("format('task-run-{0}', github.run_id)"),
+    "protected durable task runs must not queue the entire workflow behind an older run for the same PR");
+  for (const prefix of ["ai-task/issue-", "codex/issue-", "factory/local-task/", "codex/factory-"]) {
+    assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, '" + prefix + "')"));
+    assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, '" + prefix + "')"));
+  }
+  assert.ok(workflowLevelConcurrency.includes("github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref"));
+  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "durable task PR runs must be protected from superseded-run cancellation");
+  assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, 'codex/factory-')"),
+    "Factory task PR refs in the codex/factory namespace must never be cancelled");
+  assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, 'codex/factory-')"),
+    "Factory task dispatch refs in the codex/factory namespace must never be cancelled");
+
+  const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
+  assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
+  function cancelFor({ pullRequestRef = "", dispatchRef = "" } = {}) {
+    return runInNewContext(cancelExpression[1], {
+      github: {
+        event: {
+          pull_request: { head: { ref: pullRequestRef } },
+          client_payload: { head_ref: dispatchRef },
+        },
+      },
+      startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
+    });
+  }
+  for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/issue-123", "factory/local-task/123"]) {
+    assert.equal(cancelFor({ pullRequestRef: ref }), false, ref + " must not be cancelled");
+  }
+  assert.equal(cancelFor({ dispatchRef: "codex/factory-p0-local-loop-682" }), false,
+    "Factory repository_dispatch work must not be cancelled");
+  assert.equal(cancelFor({ dispatchRef: "codex/issue-123" }), false,
+    "durable issue dispatch work must not be cancelled");
+  assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), true,
+    "ordinary feature PR runs remain cancellable");
+  assert.equal(cancelFor({ dispatchRef: "feature/unrelated-change" }), true,
+    "ordinary dispatch runs remain cancellable");
   assert.equal(workflowLevelConcurrency.includes("queue: max"), false);
 
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
@@ -171,16 +208,35 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   }
 });
 
-test("read-only PR metadata resolution uses a dedicated Windows Runner queue", () => {
+test("PR title and body edits neither interrupt validation nor take a Windows Runner", () => {
+  const metadataOnly = "github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from";
+  assert.ok(workflow.startsWith("name: CI\nrun-name: ${{ " + metadataOnly + " && 'CI metadata-only' || 'CI' }}"));
+  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-${{ " + metadataOnly + " && 'metadata-' || '' }}"));
+  const { start, end } = findJobSection(workflow, "resolve-candidate");
+  assert.ok(workflow.slice(start, end).includes("(github.event.action != 'edited' || github.event.changes.base.ref.from != '')"));
+  assert.ok(acceptance.includes("!isMetadataOnlyCiRun(run, headSha)"));
+});
+
+test("read-only PR metadata resolution uses hosted Linux and does not consume Windows Factory capacity", () => {
   const { start, end } = findJobSection(workflow, "resolve-candidate");
   const resolverJob = workflow.slice(start, end);
-  assert.ok(resolverJob.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver"));
+  assert.ok(resolverJob.includes("runs-on: ubuntu-latest"));
+  assert.ok(resolverJob.includes("shell: pwsh"), "portable fallback diagnostics must explicitly use PowerShell Core on hosted Linux");
+  const resolverStepStart = resolverJob.indexOf("- name: Resolve current PR head and task marker");
+  assert.notEqual(resolverStepStart, -1, "Node resolver step must be present");
+  const nextStepStart = resolverJob.indexOf("\n      - name:", resolverStepStart + 1);
+  const resolverStep = resolverJob.slice(resolverStepStart, nextStepStart === -1 ? undefined : nextStepStart);
+  assert.ok(resolverStep.includes("shell: bash"), "Node resolver must override the repository's Windows PowerShell default on hosted Linux");
+  assert.doesNotMatch(resolverJob, /runs-on: \[self-hosted, Windows, X64\]/);
+  assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}"),
+    "read-only resolver runs must not serialize unrelated PRs behind one repository-wide concurrency group");
+  assert.doesNotMatch(resolverJob, /group: global-citizen-ai-network-ci-resolver\s*$/m);
   assert.doesNotMatch(resolverJob, /group: global-citizen-ai-network-self-hosted-runner/);
+  assert.doesNotMatch(resolverJob, /queue: max/,
+    "read-only resolver work must use the native Runner queue rather than a shared pending-work cap");
   assert.doesNotMatch(resolverJob, /:\s*write\b/);
-  assert.ok(resolverJob.includes("queue: max"));
   assert.ok(resolverJob.includes("cancel-in-progress: false"));
-  assert.equal(resolverJob.includes("shell: bash"), false);
+  assert.ok(resolverJob.includes("shell: bash"), "Only the Node metadata resolver needs the explicit Bash override");
   assert.ok(resolverJob.includes("contents: read"));
   assert.ok(resolverJob.includes("issues: read"));
   assert.ok(resolverJob.includes("pull-requests: read"));
@@ -1245,4 +1301,20 @@ test("Agent Task Preflight PR and push path filters cover every acceptance-requi
   ]) {
     assert.ok(requiredPaths.includes(requiredPath), "acceptance path policy must retain " + requiredPath);
   }
+});
+
+test("Debricked vulnerability scan remains blocking and fail-closed when its credential is unavailable", () => {
+  const source = readFileSync(new URL("../.github/workflows/debricked.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const scan = findJobSection(source, "vulnerabilities-scan");
+  const scanSection = source.slice(scan.start, scan.end);
+  assert.doesNotMatch(source, /^  token-availability:/m,
+    "missing scanner credentials must not create an optional-skip path");
+  assert.doesNotMatch(scanSection, /^\s+needs:/m,
+    "the security scan must not depend on a credential-probe job");
+  assert.doesNotMatch(scanSection, /^\s+if:/m,
+    "the security scan must not be conditionally bypassed");
+  assert.ok(scanSection.includes("- uses: debricked/actions@v4"));
+  assert.ok(scanSection.includes("DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}"),
+    "the scanner must receive only the configured repository secret");
+  assert.doesNotMatch(scanSection, /continue-on-error:/);
 });

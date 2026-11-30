@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
@@ -11,7 +11,9 @@ import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-
 import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publisher.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { intakeNextGitHubIssue } from "../lib/agent-factory-local-issue-intake.mjs";
-import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { createLocalFactorySpool } from "../lib/agent-factory-local-spool.mjs";
+import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
 
 const args = process.argv.slice(2);
 const databasePath = resolve(process.env.GCAN_FACTORY_DB ?? ".factory/factory-local.sqlite");
@@ -23,10 +25,10 @@ function usage() {
     "Factory Local — single-worker, local-only task runner",
     "  node scripts/factory-local.mjs task add --title \"Queue regression tests\"",
     "  node scripts/factory-local.mjs task add-agent --file <local-task.json> --oracle-file <tracked-tests/*.test.mjs> [--repository <owner/name>] [--base-branch <branch>]",
-    "  node scripts/factory-local.mjs intake-next  (DISABLED: requires a verified cross-executor V2 lease/fencing coordinator)",
+    "  node scripts/factory-local.mjs intake-next  (requires authenticated GitHub Actions OIDC and a current shared Factory lease)",
     "  node scripts/factory-local.mjs run-once",
     "  node scripts/factory-local.mjs run-until-idle [--max-tasks <1-100>]",
-    "  node scripts/factory-local.mjs serve",
+    "  node scripts/factory-local.mjs serve  (optional operator intake via GCAN_FACTORY_SPOOL_DIR)",
     "  node scripts/factory-local.mjs status",
     "  node scripts/factory-local.mjs logs <task-id>",
     "  node scripts/factory-local.mjs recover",
@@ -126,6 +128,28 @@ function resolvePublicationBaseBranch(explicitBranch) {
   return candidate;
 }
 
+function prepareAgentTask({ taskId, task, oracleTestFiles, repository, baseBranch, sourceEnvelope }) {
+  const baseSha = gitOutput(["rev-parse", "HEAD"]);
+  const contract = createTrustedAcceptanceOracle({
+    repositoryRoot: process.cwd(),
+    baseSha,
+    taskId,
+    oracleTestFiles,
+    workerAllowedPaths: task.allowed_paths,
+  });
+  return {
+    schema_version: 1,
+    kind: "local-agent-task",
+    task_id: taskId,
+    ...(sourceEnvelope ? { source_envelope: sourceEnvelope } : {}),
+    task,
+    trusted_oracle_contract: contract,
+    publication_target: createLocalFactoryPublicationTarget({
+      taskId, repository, baseBranch, baseSha, contractSha256: contract.contract_sha256,
+    }),
+  };
+}
+
 function parseMaxTasks(values) {
   if (values.length === 0) return 25;
   if (values.length === 2 && values[0] === "--max-tasks" && /^(?:[1-9][0-9]?|100)$/.test(values[1])) {
@@ -140,39 +164,27 @@ async function publishAcceptedTask(queue, taskRecord, { coordinatorClient = null
   if (taskRecord.payload?.kind === "local-agent-task" && (!coordinatorClient || !lease)) {
     throw new Error("Remote publication requires the authenticated cross-executor Factory coordinator.");
   }
-  const persistPublication = async (value) => {
-    if (coordinatorClient && lease && value.state === "prepared") {
-      const payloadHash = createHash("sha256").update(JSON.stringify(value)).digest("hex");
-      const reservation = await coordinatorClient.reservePublication(
-        lease, value.idempotency_key, payloadHash, value,
-      );
-      if (!reservation?.reserved) throw new Error("Durable cross-executor publication intent was not reserved.");
-    } else if (coordinatorClient && lease && value.state === "draft_pr_created") {
-      const recorded = await coordinatorClient.recordPublication(
-        lease, value.idempotency_key, "published", value.branch, value.pull_request_number,
-      );
-      if (!recorded) throw new Error("Durable cross-executor publication result was not recorded.");
-    }
-    await queue.recordPublication(taskRecord.id, value);
-  };
+  const persistPublication = async (value, context = {}) => persistFactoryPublicationCheckpoint({
+    queue, coordinator: coordinatorClient, lease, taskId: taskRecord.id, value,
+    remotePullPresent: context.remotePullPresent === true,
+  });
   return await publishAcceptedLocalFactoryTask({
     taskRecord,
     taskEvents: queue.events(taskRecord.id),
     existingPublication: queue.getPublication(taskRecord.id),
     repositoryRoot: process.cwd(),
     persistPublication,
+    assertPublicationLease: async () => Boolean(coordinatorClient && lease) &&
+      await coordinatorClient.assertLease(lease) === true,
   });
 }
 
 async function retryPendingPublications(queue, { force = false, coordinatorClient = null, lease = null } = {}) {
+  if (!coordinatorClient || !lease) return [];
   const now = Date.now();
   if (!force && now < nextPublicationRetryAt) return [];
   nextPublicationRetryAt = now + 30_000;
-  const acceptedTasks = queue.list({ status: "succeeded", limit: 500 }).filter((task) =>
-    task.payload?.kind === "local-agent-task" &&
-    task.result?.acceptance_status === "ACCEPTED" &&
-    queue.getPublication(task.id)?.state !== "draft_pr_created"
-  );
+  const acceptedTasks = queue.listPendingPublications({ limit: 500 });
   const outcomes = [];
   for (const task of acceptedTasks) {
     try {
@@ -189,10 +201,21 @@ async function retryPendingPublications(queue, { force = false, coordinatorClien
 }
 
 async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coordinator } = {}) {
+  if (!coordinatorClient && queue.listPendingCoordinatorStates({ limit: 1 }).length > 0) {
+    return { claimed: false, coordinator_sync_error: "Pending Factory states require the authenticated coordinator." };
+  }
   let lease = null;
   let heartbeatTimer = null;
   let heartbeatInFlight = false;
   let leaseLost = false;
+  let activeTask = null;
+  let stopped = false;
+  const renewLocal = () => {
+    if (!activeTask || stopped) return true;
+    return queue.renewLease(activeTask.id, workerId, activeTask.lease_token, {
+      coordinatorFencingToken: lease?.fencing_token ?? null,
+    });
+  };
   if (coordinatorClient) {
     lease = await coordinatorClient.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
     if (!lease?.acquired) {
@@ -202,60 +225,72 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
         coordinator_lease: lease?.reason ?? "unavailable",
       };
     }
-    heartbeatTimer = setInterval(async () => {
-      if (heartbeatInFlight || leaseLost) return;
-      heartbeatInFlight = true;
-      try {
+  }
+  heartbeatTimer = setInterval(async () => {
+    if (heartbeatInFlight || leaseLost || stopped) return;
+    heartbeatInFlight = true;
+    try {
+      if (coordinatorClient && lease) {
         const renewed = await coordinatorClient.renewLease(lease, 300_000);
         if (!renewed?.renewed) leaseLost = true;
-      } catch {
-        leaseLost = true;
-      } finally {
-        heartbeatInFlight = false;
       }
-    }, 30_000);
-    heartbeatTimer.unref?.();
-  }
+      if (!leaseLost && !stopped && !renewLocal()) leaseLost = true;
+    } catch {
+      leaseLost = true;
+    } finally {
+      heartbeatInFlight = false;
+    }
+  }, 30_000);
+  heartbeatTimer.unref?.();
 
   const assertLease = async () => {
-    if (!coordinatorClient || !lease) return;
-    if (leaseLost || !await coordinatorClient.assertLease(lease)) {
+    try {
+      if (leaseLost || (coordinatorClient && lease && !await coordinatorClient.assertLease(lease)) ||
+          leaseLost || !renewLocal()) {
+        throw new Error("Factory worker lease was lost; stale worker writes are blocked.");
+      }
+    } catch (error) {
       leaseLost = true;
-      throw new Error("Factory cross-executor lease was lost; stale worker writes are blocked.");
+      throw error;
     }
   };
-  const persistState = async (task, status, extra = {}) => {
-    if (!coordinatorClient || !lease) return;
-    await assertLease();
-    const result = await coordinatorClient.persistTaskState(lease, randomUUID(), {
-      task_id: task.id,
-      status,
-      attempts: task.attempts,
-      worker_id: workerId,
-      ...extra,
-    });
-    if (!result?.persisted) throw new Error("Durable Factory task state write was not confirmed.");
+  const syncState = async () => {
+    if (!coordinatorClient || !lease) return null;
+    try {
+      await flushFactoryCoordinatorOutbox({ queue, coordinator: coordinatorClient, lease });
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : "Factory state delivery failed.";
+    }
   };
 
   try {
+    const pendingSyncError = await syncState();
+    if (pendingSyncError) return { claimed: false, coordinator_sync_error: pendingSyncError };
     const recoveredPublications = await retryPendingPublications(queue, {
       coordinatorClient, lease,
     });
     await assertLease();
-    const task = queue.claim(workerId, { excludeTaskIds });
-    if (!task) return {
-      claimed: false,
-      message: "No eligible task is ready.",
-      recovered_publications: recoveredPublications,
-    };
+    const task = queue.claim(workerId, { excludeTaskIds, coordinatorFencingToken: lease?.fencing_token ?? null });
+    activeTask = task;
+    const claimSyncError = await syncState();
+    if (!task) {
+      return {
+        claimed: false,
+        ...(claimSyncError ? { coordinator_sync_error: claimSyncError } : { message: "No eligible task is ready." }),
+        recovered_publications: recoveredPublications,
+      };
+    }
+    if (claimSyncError) {
+      return { claimed: true, completed: false, task, coordinator_sync_error: claimSyncError,
+        recovered_publications: recoveredPublications };
+    }
 
     try {
       if (task.payload?.kind === "local-agent-task" && task.payload.task_id !== task.id) {
         throw new LocalFactoryWorkerError("Queued task ID does not match its persisted Trusted Oracle contract identity.", "task");
       }
-      await persistState(task, "running", {
-        source_issue_number: task.payload?.source_envelope?.issue_number ?? null,
-      });
+      await assertLease();
       const result = task.payload?.kind === "local-agent-task"
         ? await runLocalFactoryAgentTask({
           payload: task.payload,
@@ -264,13 +299,27 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
         })
         : await runLocalFactoryTask({ payload: task.payload });
       await assertLease();
-      await persistState(task, "succeeded", {
-        acceptance_status: result.acceptance_status ?? null,
-        outcome: result.outcome ?? null,
-      });
       const completed = queue.complete(task.id, workerId, task.lease_token, result);
+      activeTask = null;
+      const syncError = await syncState();
+      if (syncError) {
+        return { claimed: true, completed: true, task: completed,
+          coordinator_sync_error: syncError, recovered_publications: recoveredPublications };
+      }
       if (completed.payload?.kind !== "local-agent-task" || completed.result?.acceptance_status !== "ACCEPTED") {
         return { claimed: true, completed: true, task: completed, recovered_publications: recoveredPublications };
+      }
+      if (!coordinatorClient || !lease) {
+        return {
+          claimed: true,
+          completed: true,
+          task: completed,
+          publication: {
+            state: "deferred_local_only",
+            reason: "Remote Draft PR publication requires the authenticated cross-executor coordinator.",
+          },
+          recovered_publications: recoveredPublications,
+        };
       }
       try {
         await assertLease();
@@ -301,10 +350,6 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
       const scope = error?.scope === "task" ? "task" :
         error instanceof LocalFactoryWorkerError ? error.scope : "system";
       try {
-        await persistState(task, "failed", {
-          failure_scope: scope,
-          error: error instanceof Error ? error.message : "Unknown worker error",
-        });
         await assertLease();
       } catch (fencingError) {
         return {
@@ -316,16 +361,26 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
           error: fencingError instanceof Error ? fencingError.message : "Factory fencing check failed.",
         };
       }
+      // Keep the strict SQLite contract even when a subprocess emits a long diagnostic.
+      const rawFailure = (error instanceof Error ? error.message : "Unknown worker error").trim();
+      const failureSummary = rawFailure.length > 1200
+        ? rawFailure.slice(0, 1186) + "… [truncated]"
+        : rawFailure || "Unknown worker error";
       const failed = queue.fail(
         task.id,
         workerId,
         task.lease_token,
-        error instanceof Error ? error.message : "Unknown worker error",
+        failureSummary,
         { scope },
       );
-      return { claimed: true, completed: false, failure_scope: scope, task: failed };
+      activeTask = null;
+      const syncError = await syncState();
+      return { claimed: true, completed: false, failure_scope: scope, task: failed,
+        ...(syncError ? { coordinator_sync_error: syncError } : {}) };
     }
   } finally {
+    stopped = true;
+    activeTask = null;
     if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (coordinatorClient && lease) {
       try { await coordinatorClient.releaseLease(lease); } catch { /* expiry safely reclaims an unreleased lease */ }
@@ -334,14 +389,48 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
 }
 
 async function serve(queue, coordinatorClient = coordinator) {
+  const directory = process.env.GCAN_FACTORY_SPOOL_DIR;
+  let scanSpool;
+  if (directory) {
+    const baseBranch = process.env.GCAN_FACTORY_BASE_BRANCH;
+    if (!baseBranch) throw new Error("Spool intake requires an explicit GCAN_FACTORY_BASE_BRANCH.");
+    const repository = resolvePublicationRepository(null);
+    scanSpool = createLocalFactorySpool({
+      directory,
+      queue,
+      prepareTask: (options) => prepareAgentTask({ ...options, repository, baseBranch }),
+      report: (event) => console.log(JSON.stringify(event)),
+      reportError: (event) => console.error(JSON.stringify(event)),
+    });
+  }
+
   const shutdown = new AbortController();
   const stop = () => shutdown.abort();
+  const stopFromParent = (message) => {
+    if (message === "factory-supervisor:stop") stop();
+  };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  if (typeof process.send === "function") {
+    process.on("message", stopFromParent);
+    process.on("disconnect", stop);
+    process.channel?.unref();
+    if (!process.connected) stop();
+  }
   try {
     console.log(JSON.stringify({ event: "worker_started", worker_id: workerId }));
     while (!shutdown.signal.aborted) {
+      scanSpool?.();
       const result = await runNextTask(queue, { coordinatorClient });
+      for (const publication of result.recovered_publications ?? []) {
+        console.log(JSON.stringify({ event: "publication_recovery", ...publication }));
+      }
+      if (result.coordinator_sync_error) {
+        console.error(JSON.stringify({ event: "coordinator_state_pending", task_id: result.task?.id ?? null,
+          local_status: result.task?.status ?? null, error: result.coordinator_sync_error }));
+        await delay(30_000, undefined, { signal: shutdown.signal });
+        continue;
+      }
       if (!result.claimed) {
         await delay(1_000, undefined, { signal: shutdown.signal });
         continue;
@@ -352,6 +441,7 @@ async function serve(queue, coordinatorClient = coordinator) {
         status: result.task.status,
         failure_scope: result.failure_scope ?? null,
         publication_state: result.publication?.state ?? null,
+        publication_reason: result.publication?.reason ?? null,
         publication_error: result.publication_error ?? null,
       }));
       if (result.failure_scope === "system") {
@@ -365,6 +455,8 @@ async function serve(queue, coordinatorClient = coordinator) {
   } finally {
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
+    process.off("message", stopFromParent);
+    process.off("disconnect", stop);
     console.log(JSON.stringify({ event: "worker_stopped" }));
   }
 }
@@ -387,44 +479,20 @@ try {
   } else if (command === "task" && args[1] === "add-agent") {
     const { task: agentTask, oracleTestFiles, repository: requestedRepository, baseBranch: requestedBaseBranch } = parseAgentTask(args.slice(2));
     const taskId = randomUUID();
-    let baseSha;
-    try {
-      baseSha = execFileSync("git", ["rev-parse", "HEAD"], {
-        cwd: process.cwd(),
-        encoding: "utf8",
-        windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
-      }).trim();
-    } catch {
-      throw new Error("task add-agent requires a valid Git checkout so the exact intake base SHA can be captured.");
-    }
-    const trustedOracleContract = createTrustedAcceptanceOracle({
-      repositoryRoot: process.cwd(),
-      baseSha,
+    const payload = prepareAgentTask({
       taskId,
+      task: agentTask,
       oracleTestFiles,
-      workerAllowedPaths: agentTask.allowed_paths,
-    });
-    const publicationTarget = createLocalFactoryPublicationTarget({
-      taskId,
       repository: resolvePublicationRepository(requestedRepository),
       baseBranch: resolvePublicationBaseBranch(requestedBaseBranch),
-      baseSha,
-      contractSha256: trustedOracleContract.contract_sha256,
     });
-    const task = queue.add({
-      id: taskId,
-      title: agentTask.title,
-      payload: {
-        schema_version: 1,
-        kind: "local-agent-task",
-        task_id: taskId,
-        task: agentTask,
-        trusted_oracle_contract: trustedOracleContract,
-        publication_target: publicationTarget,
-      },
+    const task = queue.add({ id: taskId, title: agentTask.title, payload });
+    print({
+      queued: true,
+      trusted_oracle_contract: payload.trusted_oracle_contract,
+      publication_target: payload.publication_target,
+      task,
     });
-    print({ queued: true, trusted_oracle_contract: trustedOracleContract, publication_target: publicationTarget, task });
   } else if (command === "intake-next" && args.length === 1) {
     const repository = resolvePublicationRepository(null);
     const baseBranch = process.env.GCAN_FACTORY_BASE_BRANCH ?? "";
@@ -452,18 +520,38 @@ try {
     const skippedIssueNumbers = (process.env.AGENT_FACTORY_SKIPPED_ISSUES ?? "")
       .split(",").map((value) => Number(value))
       .filter((value) => Number.isSafeInteger(value) && value > 0);
-    const result = await intakeNextGitHubIssue({
-      api,
-      queue,
-      repository,
-      repositoryRoot: process.cwd(),
-      oracleTestFiles,
-      baseSha,
-      baseBranch,
-      stateIssueNumber: process.env.AGENT_FACTORY_STATE_ISSUE_NUMBER,
-      skippedIssueNumbers,
-    });
-    print(result);
+    if (!coordinator) {
+      throw new Error("intake-next requires the authenticated GitHub Actions OIDC cross-executor coordinator; local-only intake is disabled.");
+    }
+    const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
+    if (!lease?.acquired) {
+      throw new Error("intake-next could not acquire the durable Factory worker lease; no Issue was reserved.");
+    }
+    try {
+      if (await coordinator.assertLease(lease) !== true) {
+        throw new Error("intake-next worker lease is not current; no Issue was reserved.");
+      }
+      await flushFactoryCoordinatorOutbox({ queue, coordinator, lease });
+      const result = await intakeNextGitHubIssue({
+        api,
+        queue,
+        coordinator,
+        lease,
+        repository,
+        repositoryRoot: process.cwd(),
+        oracleTestFiles,
+        baseSha,
+        baseBranch,
+        stateIssueNumber: process.env.AGENT_FACTORY_STATE_ISSUE_NUMBER,
+        skippedIssueNumbers,
+      });
+      if (await coordinator.assertLease(lease) !== true) {
+        throw new Error("intake-next worker lease was lost after durable reservation; retry will replay the same Issue intent.");
+      }
+      print(result);
+    } finally {
+      try { await coordinator.releaseLease(lease); } catch { /* lease expiry safely reclaims an unreleased reservation */ }
+    }
   } else if (command === "publish") {
     const taskId = args[1];
     const dryRun = args.length === 3 && args[2] === "--dry-run";
@@ -486,6 +574,7 @@ try {
       if (!lease?.acquired) throw new Error("Another executor currently owns the durable Factory worker lease.");
       try {
         if (!await coordinator.assertLease(lease)) throw new Error("Factory worker lease is not current.");
+        await flushFactoryCoordinatorOutbox({ queue, coordinator, lease });
         const publication = await publishAcceptedTask(queue, taskRecord, { coordinatorClient: coordinator, lease });
         print(publication);
       } finally {
@@ -504,6 +593,7 @@ try {
       const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
       if (lease?.acquired) {
         try {
+          await flushFactoryCoordinatorOutbox({ queue, coordinator, lease });
           recoveredPublications = await retryPendingPublications(queue, {
             force: true, coordinatorClient: coordinator, lease,
           });
@@ -517,26 +607,60 @@ try {
       recoveredPublications = [{ state: "blocked", reason: "authenticated_coordinator_unavailable" }];
     }
     print({ recovered_leases: recoveredLeases, recovered_publications: recoveredPublications });
+    if (hasIncompletePublicationRecovery(recoveredPublications)) process.exitCode = 1;
   } else if (command === "serve" && args.length === 1) {
     await serve(queue, coordinator);
   } else if (command === "run-once") {
     const result = await runNextTask(queue, { coordinatorClient: coordinator });
     print(result);
-    if (result.claimed && !result.completed) process.exitCode = 1;
+    if (runOnceNeedsRetry(result)) process.exitCode = 1;
   } else if (command === "run-until-idle") {
     const maxTasks = parseMaxTasks(args.slice(1));
-    const summary = { processed: 0, completed: 0, failed: 0, stop_reason: "limit_reached" };
+    const summary = {
+      processed: 0,
+      completed: 0,
+      failed: 0,
+      publication_deferred: 0,
+      publication_delivered: 0,
+      publication_pending: 0,
+      publication_failed: 0,
+      recovered_publications: 0,
+      publication_retry_attempts: 0,
+      publication_retry_pending: 0,
+      publication_retry_failed: 0,
+      stop_reason: "limit_reached",
+    };
     const attemptedTaskIds = new Set();
     for (let index = 0; index < maxTasks; index += 1) {
       const result = await runNextTask(queue, { excludeTaskIds: [...attemptedTaskIds], coordinatorClient: coordinator });
+      const publicationSummary = summarizePublicationOutcomes(result.recovered_publications);
+      summary.publication_retry_attempts += publicationSummary.attempts;
+      summary.recovered_publications += publicationSummary.recovered;
+      summary.publication_retry_pending += publicationSummary.pending;
+      summary.publication_retry_failed += publicationSummary.failed;
+      if (result.coordinator_sync_error) {
+        if (result.claimed) {
+          summary.processed += 1;
+          if (result.completed) summary.completed += 1;
+          else if (result.task.status !== "running") summary.failed += 1;
+        }
+        summary.stop_reason = "coordinator_state_pending";
+        summary.coordinator_sync_error = result.coordinator_sync_error;
+        break;
+      }
       if (!result.claimed) {
-        summary.stop_reason = "no_eligible_task";
+        Object.assign(summary, classifyUnclaimedRun(result));
         break;
       }
       summary.processed += 1;
       attemptedTaskIds.add(result.task.id);
       if (result.completed) {
         summary.completed += 1;
+        if (result.publication?.state === "deferred_local_only") summary.publication_deferred += 1;
+        if (result.publication?.state === "draft_pr_created" && !result.publication_error) summary.publication_delivered += 1;
+        const publicationAttempt = classifyPublicationAttempt(result);
+        if (publicationAttempt?.status === "pending") summary.publication_pending += 1;
+        if (publicationAttempt?.status === "failed") summary.publication_failed += 1;
       } else {
         summary.failed += 1;
         if (result.failure_scope === "system") {
@@ -546,7 +670,9 @@ try {
       }
     }
     print(summary);
-    if (summary.failed > 0) process.exitCode = 1;
+    if (summary.coordinator_sync_error || summary.failed > 0 || summary.publication_pending > 0 || summary.publication_failed > 0 ||
+        summary.publication_retry_pending > 0 || summary.publication_retry_failed > 0 ||
+        summary.stop_reason === "coordinator_lease_unavailable") process.exitCode = 1;
   } else {
     usage();
     throw new Error("Unknown command.");

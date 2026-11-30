@@ -42,7 +42,7 @@ test("G required exact-head jobs remain real jobs in the shared CI workflow", ()
   for (const jobId of G_REQUIRED_CI_JOBS) {
     assert.ok(ciWorkflow.includes(`  ${jobId}:\n`), `G requires missing CI job ${jobId}`);
   }
-  assert.ok(ciWorkflow.includes("run-name: CI — ${{ github.event.pull_request.head.sha || github.sha }}"));
+  assert.match(ciWorkflow, /^run-name: .*'CI metadata-only' \|\| 'CI'.* — \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}$/m);
   assert.ok(ciWorkflow.includes("ref: ${{ github.event_name == 'repository_dispatch'"));
 });
 

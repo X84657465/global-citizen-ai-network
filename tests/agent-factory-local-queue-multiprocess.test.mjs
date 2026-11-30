@@ -76,3 +76,88 @@ test("independent Node processes share SQLite claim fencing and recover a crashe
   );
   assert.equal(queue.claim("verification-worker")?.id, "issue-102", "the next Issue becomes claimable only after the first lease is completed");
 });
+
+
+function spawnHeldWorker(databasePath, workerId) {
+  const source = `
+    import { createLocalFactoryQueue } from ${JSON.stringify(queueModuleUrl)};
+    const queue = createLocalFactoryQueue({ databasePath: process.env.GCAN_FACTORY_DB, leaseMs: 1000 });
+    const task = queue.claim(process.env.GCAN_WORKER_ID);
+    if (!task) process.exit(3);
+    process.stdout.write(JSON.stringify({ id: task.id, lease_token: task.lease_token }) + "\\n");
+    setInterval(() => {}, 1000);
+  `;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", source], {
+    cwd: repositoryRoot,
+    env: { ...process.env, GCAN_FACTORY_DB: databasePath, GCAN_WORKER_ID: workerId },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return new Promise((resolve, reject) => {
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    child.stdout.setEncoding("utf8").on("data", (chunk) => {
+      stdout += chunk;
+      const newline = stdout.indexOf("\n");
+      if (newline < 0 || settled) return;
+      settled = true;
+      try {
+        resolve({ child, claim: JSON.parse(stdout.slice(0, newline)) });
+      } catch (error) {
+        reject(error);
+      }
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+    child.once("error", (error) => {
+      if (!settled) reject(error);
+    });
+    child.once("close", (code) => {
+      if (!settled) reject(new Error(stderr || "Held Worker exited before publishing its lease."));
+      else if (code !== null && code !== 0) {
+        // The caller intentionally terminates this process after observing its lease.
+      }
+    });
+  });
+}
+
+test("force-killed Worker is recovered after SQLite is closed and reopened", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-crash-recovery-"));
+  const databasePath = join(directory, "crash-recovery.sqlite");
+  let queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000 });
+  t.after(() => {
+    queue?.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const task = queue.add({ id: "crash-recovery-101", title: "Crash recovery", payload: {} });
+  queue.close();
+  queue = null;
+
+  const { child, claim } = await spawnHeldWorker(databasePath, "worker-that-will-be-killed");
+  assert.equal(claim.id, task.id);
+  const exited = new Promise((resolve) => child.once("close", (code, signal) => resolve({ code, signal })));
+  assert.equal(child.kill("SIGKILL"), true, "the live Worker process must be force-terminated");
+  const termination = await exited;
+  assert.ok(termination.code !== 0 || termination.signal !== null,
+    "the Worker must not exit through its normal success path");
+
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+
+  queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000 });
+  const recovered = queue.claim("worker-after-process-restart");
+  assert.equal(recovered?.id, task.id, "a fresh SQLite connection must recover and reclaim the abandoned task");
+  assert.equal(recovered.lease_expiries, 1, "the expired lease recovery must be persisted");
+  assert.notEqual(recovered.lease_token, claim.lease_token, "restart recovery must issue a new fencing token");
+  assert.throws(
+    () => queue.complete(task.id, "worker-that-will-be-killed", claim.lease_token, { stale: true }),
+    /lease is not owned/,
+    "a terminated Worker must not complete work after restart",
+  );
+
+  assert.equal(queue.complete(task.id, "worker-after-process-restart", recovered.lease_token, {
+    recovered_after_process_kill: true,
+  }).status, "succeeded");
+  const events = queue.events(task.id);
+  assert.ok(events.some((event) => event.event_type === "task_lease_recovered"));
+  assert.ok(events.some((event) => event.event_type === "task_succeeded"));
+});

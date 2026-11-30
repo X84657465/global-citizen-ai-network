@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -140,6 +141,140 @@ test("only one worker can claim a queued task and lease ownership is enforced", 
       /lease is not owned/,
     );
     assert.equal(queue.complete(task.id, "worker-a", claimed.lease_token, { ok: true }).status, "succeeded");
+  });
+});
+
+test("coordinated claim and completion persist matching events without exposing the local lease token", () => {
+  withQueue((queue) => {
+    const { id } = queue.add({ id: "first", title: "Coordinated task", payload: { source_envelope: { issue_number: 42 } } });
+    queue.add({ id: "second", title: "Next task", payload: {} });
+    assert.throws(() => queue.claim("worker", { coordinatorFencingToken: 0 }), /positive safe integer/);
+    const claimed = queue.claim("worker", { coordinatorFencingToken: 7 });
+    const [running] = queue.listPendingCoordinatorStates();
+    assert.equal(claimed.id, id);
+    assert.notEqual(running.event_id, claimed.lease_token);
+    assert.match(running.event_id, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+    assert.deepEqual(running.state, {
+      task_id: id, attempts: 1, worker_id: "worker", status: "running", source_issue_number: 42, started_fencing_token: 7,
+    });
+
+    assert.equal(queue.acknowledgeCoordinatorState(running.event_id), true);
+    queue.complete(id, "worker", claimed.lease_token, { outcome: "passed" });
+    const [succeeded] = queue.listPendingCoordinatorStates();
+    assert.deepEqual(succeeded.state, {
+      task_id: id, attempts: 1, worker_id: "worker", status: "succeeded", predecessor_event_id: running.event_id,
+      acceptance_status: null, outcome: "passed",
+    });
+    assert.equal(queue.claim("worker"), null);
+    assert.equal(queue.acknowledgeCoordinatorState(succeeded.event_id), true);
+    assert.equal(queue.claim("worker").id, "second");
+    assert.equal(JSON.stringify(queue.events(id)).includes(claimed.lease_token), false);
+  });
+});
+
+test("a coordinated lease expiry stages failure before any successor can claim work", () => {
+  let current = 1_800_000_000_000;
+  withQueue((queue, directory) => {
+    const { id } = queue.add({ id: "first", title: "Crash during task", payload: {}, maxFailures: 1 });
+    queue.add({ id: "second", title: "Successor task", payload: {} });
+    const first = queue.claim("first-worker", { coordinatorFencingToken: 7 });
+    current += 1_000;
+    const reopened = createLocalFactoryQueue({ databasePath: join(directory, "factory.sqlite"), now: () => current, leaseMs: 1_000 });
+    try {
+      assert.equal(reopened.claim("next-worker", { coordinatorFencingToken: 8 }), null);
+      const [running, expired] = reopened.listPendingCoordinatorStates();
+      assert.equal(running.state.status, "running");
+      assert.deepEqual(expired.state, {
+        task_id: id, attempts: 1, worker_id: "first-worker", status: "failed", predecessor_event_id: running.event_id,
+        failure_scope: "system", error: "Worker lease expired; recovery is bounded and does not count as a task failure.", next_status: "quarantined",
+      });
+      assert.equal(reopened.get(id).lease_expiries, 1);
+      assert.equal(reopened.get(id).failures, 0);
+      assert.equal(reopened.get(id).status, "quarantined");
+      assert.throws(() => reopened.complete(id, "first-worker", first.lease_token, {}), /lease is not owned/);
+      assert.equal(reopened.recoverExpiredLeases(), 0);
+      assert.equal(reopened.acknowledgeCoordinatorState(expired.event_id), false);
+      assert.deepEqual(reopened.listPendingCoordinatorStates(), [running, expired]);
+      assert.equal(reopened.claim("next-worker", { coordinatorFencingToken: 8 }), null);
+      assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), true);
+      assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), false);
+      assert.equal(reopened.claim("next-worker", { coordinatorFencingToken: 8 }), null);
+      assert.equal(reopened.acknowledgeCoordinatorState(expired.event_id), true);
+      const second = reopened.claim("next-worker", { coordinatorFencingToken: 8 });
+      assert.equal(second.id, "second");
+      reopened.fail(second.id, "next-worker", second.lease_token, "fixture failure");
+      const [nextRunning, nextFailed] = reopened.listPendingCoordinatorStates();
+      assert.equal(nextFailed.state.predecessor_event_id, nextRunning.event_id);
+      assert.equal(nextFailed.state.failure_scope, "task");
+    } finally {
+      reopened.close();
+    }
+  }, { now: () => current, leaseMs: 1_000 });
+});
+
+test("coordinator acknowledgement rolls back deletion when delivery journaling fails", () => {
+  withQueue((queue, directory) => {
+    const { id } = queue.add({ title: "Durable coordinator receipt", payload: {} });
+    queue.claim("worker", { coordinatorFencingToken: 7 });
+    const pending = queue.listPendingCoordinatorStates();
+    assert.equal(pending.length, 1);
+    const [running] = pending;
+    const eventsBefore = queue.events(id);
+    const databasePath = join(directory, "factory.sqlite");
+    const sql = new DatabaseSync(databasePath);
+    try {
+      sql.exec(`
+        CREATE TRIGGER fixture_fail_delivery BEFORE INSERT ON factory_local_events
+        WHEN NEW.event_type = 'coordinator_state_delivered'
+        BEGIN SELECT RAISE(ABORT, 'fixture delivery journal unavailable'); END;
+      `);
+      assert.throws(() => queue.acknowledgeCoordinatorState(running.event_id), /fixture delivery journal unavailable/);
+      const reopened = createLocalFactoryQueue({ databasePath });
+      try {
+        assert.deepEqual(reopened.listPendingCoordinatorStates(), pending);
+        assert.deepEqual(reopened.events(id), eventsBefore);
+        sql.exec("DROP TRIGGER fixture_fail_delivery");
+        assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), true);
+        assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), false);
+        assert.deepEqual(reopened.listPendingCoordinatorStates(), []);
+        const delivered = reopened.events(id).filter(({ event_type }) => event_type === "coordinator_state_delivered");
+        assert.equal(delivered.length, 1);
+        assert.equal(delivered[0].detail.coordinator_event_id, running.event_id);
+      } finally {
+        reopened.close();
+      }
+    } finally {
+      sql.close();
+    }
+  });
+});
+
+test("a legacy queue adds coordinated claims and rolls back a claim if its outbox write fails", () => {
+  withQueue((queue, directory) => {
+    const { id } = queue.add({ title: "Legacy SQLite record", payload: {} });
+    const databasePath = join(directory, "factory.sqlite");
+    const sql = new DatabaseSync(databasePath);
+    try {
+      sql.exec(`
+        ALTER TABLE factory_local_tasks DROP COLUMN coordinator_fencing_token;
+        CREATE TRIGGER fail_outbox_insert BEFORE INSERT ON factory_local_coordinator_outbox
+        BEGIN SELECT RAISE(ABORT, 'fixture outbox unavailable'); END;
+      `);
+      const migrated = createLocalFactoryQueue({ databasePath });
+      try {
+        assert.throws(() => migrated.claim("worker", { coordinatorFencingToken: 7 }), /outbox unavailable/);
+        assert.equal(migrated.get(id).status, "queued");
+        assert.equal(migrated.get(id).attempts, 0);
+        assert.equal(migrated.events(id).length, 1);
+        assert.deepEqual(migrated.listPendingCoordinatorStates(), []);
+        sql.exec("DROP TRIGGER fail_outbox_insert");
+        assert.equal(migrated.claim("worker", { coordinatorFencingToken: 7 }).id, id);
+      } finally {
+        migrated.close();
+      }
+    } finally {
+      sql.close();
+    }
   });
 });
 
@@ -313,6 +448,114 @@ function acceptedAgentResult(taskId, contract, oracleFiles, generatedFiles) {
   };
 }
 
+test("pending publication selection filters eligible accepted tasks before applying the batch limit", () => {
+  withQueue((queue) => {
+    for (let index = 0; index < 500; index += 1) {
+      const task = queue.add({
+        id: "historical-" + String(index).padStart(3, "0"),
+        title: "Historical non-agent task " + index,
+        payload: { kind: "maintenance-task", index },
+      });
+      const claim = queue.claim("history-worker");
+      assert.equal(claim.id, task.id);
+      queue.complete(task.id, "history-worker", claim.lease_token, { outcome: "completed" });
+    }
+
+    const id = "later-accepted-publication";
+    const contract = {
+      schema_version: 2,
+      kind: "trusted-acceptance-oracle",
+      task_id: id,
+      base_sha: "a".repeat(40),
+      contract_sha256: "b".repeat(64),
+      files: [{ path: "tests/oracle.test.mjs" }],
+      worker_allowed_paths: ["docs/result.md", "tests/generated.test.mjs"],
+    };
+    const task = queue.add({
+      id,
+      title: "Later accepted agent task",
+      payload: {
+        schema_version: 1,
+        kind: "local-agent-task",
+        task_id: id,
+        task: { allowed_paths: contract.worker_allowed_paths },
+        trusted_oracle_contract: contract,
+        publication_target: publicationTarget(id, contract),
+      },
+    });
+    const claim = queue.claim("agent-worker");
+    assert.equal(claim.id, task.id);
+    const result = acceptedAgentResult(
+      id, contract,
+      ["tests/oracle.test.mjs"],
+      ["tests/generated.test.mjs"],
+    );
+    assert.equal(queue.complete(id, "agent-worker", claim.lease_token, result).status, "succeeded");
+
+    const oldSelection = queue.list({ status: "succeeded", limit: 500 }).filter((item) =>
+      item.payload?.kind === "local-agent-task" &&
+      item.result?.acceptance_status === "ACCEPTED" &&
+      queue.getPublication(item.id)?.state !== "draft_pr_created"
+    );
+    assert.deepEqual(oldSelection, []);
+    assert.deepEqual(queue.listPendingPublications({ limit: 10 }).map((item) => item.id), [id]);
+  });
+});
+
+
+test("pending publication retries rotate fairly beyond the 500-task batch limit", () => {
+  withQueue((queue) => {
+    const acceptedIds = [];
+    for (let index = 1; index <= 501; index += 1) {
+      const id = "fair-task-" + String(index).padStart(4, "0");
+      acceptedIds.push(id);
+      const digit = (index % 16).toString(16);
+      const contract = {
+        schema_version: 2,
+        kind: "trusted-acceptance-oracle",
+        task_id: id,
+        base_sha: digit.repeat(40),
+        contract_sha256: digit.repeat(64),
+        files: [{ path: "tests/oracle.test.mjs" }],
+        worker_allowed_paths: ["docs/result.md", "tests/generated.test.mjs"],
+      };
+      const target = publicationTarget(id, contract);
+      const task = queue.add({
+        id,
+        title: "Fair publication task " + index,
+        payload: {
+          schema_version: 1,
+          kind: "local-agent-task",
+          task_id: id,
+          task: { allowed_paths: contract.worker_allowed_paths },
+          trusted_oracle_contract: contract,
+          publication_target: target,
+        },
+      });
+      const workerId = "fair-worker-" + index;
+      const claim = queue.claim(workerId);
+      assert.equal(claim.id, task.id);
+      const result = acceptedAgentResult(
+        id, contract, ["tests/oracle.test.mjs"], ["tests/generated.test.mjs"],
+      );
+      assert.equal(queue.complete(id, workerId, claim.lease_token, result).status, "succeeded");
+      // Simulate a transient coordinator reservation failure before the local
+      // publication row is created. Every task remains eligible with no row.
+    }
+
+    const first = queue.listPendingPublications({ limit: 500 }).map((item) => item.id);
+    assert.equal(first.length, 500);
+    assert.ok(!first.includes("fair-task-0501"));
+    const second = queue.listPendingPublications({ limit: 500 }).map((item) => item.id);
+    assert.equal(second.length, 500);
+    assert.ok(second.includes("fair-task-0501"));
+    const attempted = new Set([...first, ...second]);
+    assert.equal(attempted.size, 501);
+    assert.ok(attempted.has("fair-task-0501"));
+    assert.deepEqual([...attempted].sort(), acceptedIds.sort());
+  });
+});
+
 test("SQLite refuses to complete a local agent task from proposal or model-only test evidence", () => {
   withQueue((queue) => {
     const id = "agent-acceptance-gate";
@@ -445,6 +688,31 @@ test("SQLite publication stages survive restart and recover idempotently", () =>
       branch,
       patch_sha256: patchSha,
     };
+    const eventsBeforePublication = first.events(id).length;
+    const commitSha = "1".repeat(40);
+    const pullUrl = "https://github.com/test-owner/test-repo/pull/777";
+    for (const invalid of [
+      { state: "prepared", commit_sha: commitSha },
+      { state: "prepared", pull_request_number: 777 },
+      { state: "branch_created", commit_sha: [commitSha] },
+      { state: "branch_created", commit_sha: commitSha, pull_request_url: pullUrl },
+      { state: "draft_pr_created", commit_sha: commitSha, pull_request_number: 777,
+        pull_request_url: "https://github.com/other/repo/pull/777" },
+      { state: "draft_pr_created", commit_sha: commitSha, pull_request_number: 777,
+        pull_request_url: "https://github.com/test-owner/test-repo/pull/778" },
+    ]) {
+      assert.throws(() => first.recordPublication(id, { ...identity, ...invalid }), TypeError);
+      assert.equal(first.getPublication(id), null);
+      assert.equal(first.events(id).length, eventsBeforePublication);
+    }
+    for (const state of ["constructor", "toString", "__proto__", ["branch_created"]]) {
+      assert.throws(
+        () => first.recordPublication(id, { ...identity, state, commit_sha: commitSha }),
+        /Unsupported local publication state/,
+      );
+      assert.equal(first.getPublication(id), null);
+      assert.equal(first.events(id).length, eventsBeforePublication);
+    }
     assert.equal(first.recordPublication(id, { ...identity, state: "prepared" }).state, "prepared");
     assert.equal(first.recordPublication(id, {
       ...identity, state: "branch_created", commit_sha: "1".repeat(40),
@@ -471,6 +739,14 @@ test("SQLite publication stages survive restart and recover idempotently", () =>
     const before = reopened.events(id).length;
     const replay = reopened.recordPublication(id, { ...identity, state: "prepared" });
     assert.equal(replay.state, "draft_pr_created");
+    assert.equal(reopened.events(id).length, before);
+    assert.deepEqual(reopened.recordPublication(id, {
+      ...identity, state: "branch_created", commit_sha: "1".repeat(40),
+    }), restored);
+    assert.throws(() => reopened.recordPublication(id, {
+      ...identity, state: "branch_created", commit_sha: "2".repeat(40),
+    }), /different commit/);
+    assert.deepEqual(reopened.getPublication(id), restored);
     assert.equal(reopened.events(id).length, before);
     assert.throws(() => reopened.recordPublication(id, {
       ...identity,
@@ -506,6 +782,20 @@ test("GitHub Issue intake is idempotent and rejects a changed source revision", 
       task_id: "github-issue-42",
       source_envelope: sourceEnvelope,
     };
+    const arrayDigest = { ...sourceEnvelope, issue_body_sha256: [sourceEnvelope.issue_body_sha256] };
+    assert.throws(() => queue.addFromSource({
+      id: payload.task_id, title: "Issue 42 task",
+      sourceEnvelope: arrayDigest, payload: { ...payload, source_envelope: arrayDigest },
+    }), /malformed or detached/);
+    assert.equal(queue.get(payload.task_id), null);
+    assert.deepEqual(queue.events(payload.task_id), []);
+    for (const updated_at of ["2026-11-28","2026-11-28T24:00:00Z","2026-11-28T00:00:60Z","2026-11-28T00:00:00+14:01","2026-11-28T00:00:00-16:00"]) {
+      const invalidSource = { ...sourceEnvelope, updated_at };
+      assert.throws(() => queue.addFromSource({
+        id: "github-issue-42", title: "Issue 42 task",
+        sourceEnvelope: invalidSource, payload: { ...payload, source_envelope: invalidSource },
+      }), /malformed or detached/);
+    }
     const first = queue.addFromSource({
       id: "github-issue-42",
       title: "Issue 42 task",
@@ -522,6 +812,27 @@ test("GitHub Issue intake is idempotent and rejects a changed source revision", 
     });
     assert.equal(replay.created, false);
     assert.equal(replay.task.id, first.task.id);
+    const laterState = { ...sourceEnvelope, source_state_version: 8 };
+    assert.equal(queue.addFromSource({
+      id: first.task.id, title: "Issue 42 task",
+      sourceEnvelope: laterState, payload: { ...payload, source_envelope: laterState },
+    }).created, false);
+    assert.equal(queue.get(first.task.id).payload.source_envelope.source_state_version, 7);
+    for (const replacement of [
+      { payload: { ...payload, trusted_oracle_contract: { contract_sha256: "c".repeat(64) } } },
+      { payload: { ...payload, publication_target: { base_sha: "d".repeat(40) } } },
+      { title: "Changed title" },
+      { maxFailures: 2 },
+    ]) {
+      assert.throws(() => queue.addFromSource({
+        id: first.task.id, title: "Issue 42 task", payload, sourceEnvelope, ...replacement,
+      }), /replay changed the immutable task contract/);
+    }
+    assert.throws(() => queue.addFromSource({
+      id: first.task.id, title: "Issue 42 task", sourceEnvelope,
+      payload: { ...payload, task_id: "other-task" },
+    }), /malformed or detached/);
+    assert.deepEqual(queue.get(first.task.id).payload, payload);
     assert.equal(queue.events(first.task.id).filter((entry) => entry.event_type === "task_queued_from_github_issue").length, 1);
 
     const changedSource = {
@@ -536,5 +847,247 @@ test("GitHub Issue intake is idempotent and rejects a changed source revision", 
       sourceEnvelope: changedSource,
     }), /source changed after prior intake/);
     assert.equal(queue.get("github-issue-42").payload.source_envelope.updated_at, sourceEnvelope.updated_at);
+    // The standalone executor must not bypass the shared coordinator for Issue work.
+    assert.equal(queue.claim("standalone-worker"), null);
+    assert.equal(queue.get(first.task.id).attempts, 0);
+    const fixture = queue.add({ title: "Local-only fixture", payload: { kind: "local-queue-tests" } });
+    const local = queue.claim("standalone-worker");
+    assert.equal(local.id, fixture.id);
+    queue.complete(local.id, "standalone-worker", local.lease_token, { outcome: "passed" });
+    const coordinated = queue.claim("coordinated-worker", { coordinatorFencingToken: 7 });
+    assert.equal(coordinated.id, first.task.id);
+    assert.equal(queue.listPendingCoordinatorStates()[0].state.started_fencing_token, 7);
   });
+});
+
+test("publication retry lane reserves capacity under sustained arrivals and SQLite reopen", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-publication-sustained-fairness-"));
+  const databasePath = join(directory, "factory.sqlite");
+  const makeAccepted = (queue, id, index) => {
+    const digit = (index % 16).toString(16);
+    const contract = {
+      schema_version: 2,
+      kind: "trusted-acceptance-oracle",
+      task_id: id,
+      base_sha: digit.repeat(40),
+      contract_sha256: digit.repeat(64),
+      files: [{ path: "tests/oracle.test.mjs" }],
+      worker_allowed_paths: ["docs/result.md", "tests/generated.test.mjs"],
+    };
+    const task = queue.add({
+      id,
+      title: "Sustained arrival task " + index,
+      payload: {
+        schema_version: 1,
+        kind: "local-agent-task",
+        task_id: id,
+        task: { allowed_paths: contract.worker_allowed_paths },
+        trusted_oracle_contract: contract,
+        publication_target: publicationTarget(id, contract),
+      },
+    });
+    const workerId = "sustained-worker-" + index;
+    const claim = queue.claim(workerId);
+    assert.equal(claim.id, id);
+    assert.equal(queue.complete(id, workerId, claim.lease_token,
+      acceptedAgentResult(id, contract, ["tests/oracle.test.mjs"], ["tests/generated.test.mjs"])).status, "succeeded");
+  };
+
+  let queue = createLocalFactoryQueue({ databasePath });
+  try {
+    makeAccepted(queue, "old-deferred-task", 1);
+    assert.deepEqual(queue.listPendingPublications({ limit: 500 }).map((item) => item.id), ["old-deferred-task"]);
+    queue.close();
+
+    let sequence = 2;
+    for (let round = 0; round < 2; round += 1) {
+      queue = createLocalFactoryQueue({ databasePath });
+      for (let index = 0; index < 500; index += 1) {
+        makeAccepted(queue, "fresh-" + round + "-" + index, sequence++);
+      }
+      const selected = queue.listPendingPublications({ limit: 500 }).map((item) => item.id);
+      assert.ok(selected.includes("old-deferred-task"),
+        "reserved retry capacity must select a previously attempted publication in round " + round);
+      queue.close();
+    }
+  } finally {
+    try { queue.close(); } catch {}
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("single-slot publication polling alternates retries and fresh arrivals across SQLite reopen", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-publication-single-slot-fairness-"));
+  const databasePath = join(directory, "factory.sqlite");
+  const makeAccepted = (queue, id, index) => {
+    const digit = (index % 16).toString(16);
+    const contract = {
+      schema_version: 2,
+      kind: "trusted-acceptance-oracle",
+      task_id: id,
+      base_sha: digit.repeat(40),
+      contract_sha256: digit.repeat(64),
+      files: [{ path: "tests/oracle.test.mjs" }],
+      worker_allowed_paths: ["docs/result.md", "tests/generated.test.mjs"],
+    };
+    queue.add({
+      id,
+      title: "Single-slot fairness task " + index,
+      payload: {
+        schema_version: 1,
+        kind: "local-agent-task",
+        task_id: id,
+        task: { allowed_paths: contract.worker_allowed_paths },
+        trusted_oracle_contract: contract,
+        publication_target: publicationTarget(id, contract),
+      },
+    });
+    const workerId = "single-slot-worker-" + index;
+    const claim = queue.claim(workerId);
+    assert.equal(claim.id, id);
+    assert.equal(queue.complete(id, workerId, claim.lease_token,
+      acceptedAgentResult(id, contract, ["tests/oracle.test.mjs"], ["tests/generated.test.mjs"])).status, "succeeded");
+  };
+
+  let queue = createLocalFactoryQueue({ databasePath });
+  try {
+    makeAccepted(queue, "old-retry", 1);
+    assert.deepEqual(queue.listPendingPublications({ limit: 1 }).map((item) => item.id), ["old-retry"]);
+    queue.close();
+
+    queue = createLocalFactoryQueue({ databasePath });
+    makeAccepted(queue, "fresh-1", 2);
+    assert.deepEqual(queue.listPendingPublications({ limit: 1 }).map((item) => item.id), ["fresh-1"]);
+    queue.close();
+
+    queue = createLocalFactoryQueue({ databasePath });
+    makeAccepted(queue, "fresh-2", 3);
+    assert.deepEqual(queue.listPendingPublications({ limit: 1 }).map((item) => item.id), ["old-retry"],
+      "the durable lane cursor must give a retry its turn under continuing arrivals");
+    queue.close();
+
+    queue = createLocalFactoryQueue({ databasePath });
+    makeAccepted(queue, "fresh-3", 4);
+    assert.deepEqual(queue.listPendingPublications({ limit: 1 }).map((item) => item.id), ["fresh-2"],
+      "fresh tasks must also make bounded progress after a retry");
+  } finally {
+    try { queue.close(); } catch {}
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+function spoolTask(key = "factory_task-42") {
+  const sourceEnvelope = {
+    schema_version: 1,
+    kind: "local-spool-source",
+    key,
+    manifest_sha256: "a".repeat(64),
+  };
+  return {
+    id: "local-spool-" + key,
+    title: "Factory spool task",
+    sourceEnvelope,
+    payload: { source_envelope: sourceEnvelope },
+  };
+}
+
+test("local spool replay across SQLite connections preserves the original task and event", () => {
+  withQueue((queue, directory) => {
+    const input = spoolTask();
+    const first = queue.addFromSpool(input);
+    assert.equal(first.created, true);
+    assert.equal(first.task.status, "queued");
+
+    const reopened = createLocalFactoryQueue({ databasePath: join(directory, "factory.sqlite") });
+    try {
+      const { manifest_sha256, key, kind, schema_version } = input.sourceEnvelope;
+      const sourceEnvelope = { manifest_sha256, key, kind, schema_version };
+      const replay = reopened.addFromSpool({
+        ...input,
+        title: "A replay cannot rewrite the title",
+        sourceEnvelope,
+      });
+      assert.deepEqual(replay, { created: false, task: first.task });
+      assert.deepEqual(reopened.events(input.id).map(({ event_type, detail }) => ({ event_type, detail })), [
+        { event_type: "task_queued_from_local_spool", detail: { key, manifest_sha256 } },
+      ]);
+    } finally {
+      reopened.close();
+    }
+  });
+});
+
+test("local spool rejects changed digests and identity conflicts without modifying stored state", () => {
+  withQueue((queue) => {
+    const input = spoolTask();
+    const first = queue.addFromSpool(input);
+    const changedSource = { ...input.sourceEnvelope, manifest_sha256: "b".repeat(64) };
+    assert.throws(() => queue.addFromSpool({
+      ...input,
+      sourceEnvelope: changedSource,
+      payload: { source_envelope: changedSource },
+    }), /conflicts with an existing task/);
+    assert.deepEqual(queue.get(input.id), first.task);
+    assert.equal(queue.events(input.id).length, 1);
+
+    const occupied = spoolTask("already-used");
+    const manualTask = queue.add({ id: occupied.id, title: "Manual task", payload: {} });
+    assert.throws(() => queue.addFromSpool(occupied), /conflicts with an existing task/);
+    assert.deepEqual(queue.get(occupied.id), manualTask);
+    assert.deepEqual(queue.events(occupied.id).map((entry) => entry.event_type), ["task_queued"]);
+  });
+});
+
+test("local spool requires a valid source envelope bound to the exact task ID and payload", () => {
+  withQueue((queue) => {
+    const input = spoolTask();
+    assert.throws(() => queue.addFromSpool(spoolTask("Invalid")), /source envelope is malformed/);
+    assert.throws(() => queue.addFromSpool({ ...input, id: input.id + " " }), /source envelope is malformed/);
+    assert.throws(() => queue.addFromSpool({ ...input, payload: {} }), /source envelope is malformed/);
+    const invalidDigest = { ...input.sourceEnvelope, manifest_sha256: "A".repeat(64) };
+    assert.throws(() => queue.addFromSpool({
+      ...input,
+      sourceEnvelope: invalidDigest,
+      payload: { source_envelope: invalidDigest },
+    }), /source envelope is malformed/);
+    assert.deepEqual(queue.list(), []);
+    assert.deepEqual(queue.events(input.id), []);
+  });
+});
+
+test("local heartbeat extends only the live owner, token and coordinator fence", () => {
+  let current = 1000;
+  withQueue((queue) => {
+    const id = queue.add({ title: "Heartbeat fixture", payload: { kind: "local-queue-tests" } }).id;
+    const task = queue.claim("worker", { coordinatorFencingToken: 7 });
+    assert.equal(task.lease_expires_at, 2000);
+    current = 1500;
+    assert.equal(queue.renewLease(id, "other", task.lease_token, { coordinatorFencingToken: 7 }), false);
+    assert.equal(queue.renewLease(id, "worker", "wrong", { coordinatorFencingToken: 7 }), false);
+    assert.equal(queue.renewLease(id, "worker", task.lease_token, { coordinatorFencingToken: 6 }), false);
+    assert.equal(queue.renewLease(id, "worker", task.lease_token), false);
+    assert.equal(queue.renewLease(id, "worker", task.lease_token, { coordinatorFencingToken: 7 }), true);
+    assert.equal(queue.get(id).lease_expires_at, 2500);
+    current = 2000;
+    assert.equal(queue.recoverExpiredLeases(), 0);
+    current = 2500;
+    assert.equal(queue.renewLease(id, "worker", task.lease_token, { coordinatorFencingToken: 7 }), false);
+    assert.equal(queue.recoverExpiredLeases(), 1);
+  }, { now: () => current, leaseMs: 1000 });
+});
+
+test("standalone heartbeat survives the original deadline and cannot revive completed work", () => {
+  let current = 1000;
+  withQueue((queue) => {
+    const id = queue.add({ title: "Standalone heartbeat", payload: { kind: "local-queue-tests" } }).id;
+    const task = queue.claim("worker");
+    current = 1500;
+    assert.equal(queue.renewLease(id, "worker", task.lease_token), true);
+    current = 1400;
+    assert.equal(queue.renewLease(id, "worker", task.lease_token), true);
+    assert.equal(queue.get(id).lease_expires_at, 2500);
+    current = 2100;
+    assert.equal(queue.complete(id, "worker", task.lease_token, { outcome: "passed" }).status, "succeeded");
+    assert.equal(queue.renewLease(id, "worker", task.lease_token), false);
+  }, { now: () => current, leaseMs: 1000 });
 });

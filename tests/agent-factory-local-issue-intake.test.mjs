@@ -115,7 +115,7 @@ test("selector excludes planner lookalikes, closed Issues and tasks with unresol
   assert.equal(selected.blocked_by_dependencies, 1);
 });
 
-test("Issue intake fails closed before GitHub reads until cross-executor lease fencing exists", async () => {
+test("Issue intake fails closed before GitHub reads without the shared coordinator lease", async () => {
   let requests = 0;
   await assert.rejects(() => intakeNextGitHubIssue({
     api: { request: async () => { requests += 1; throw new Error("unexpected GitHub request"); } },
@@ -125,6 +125,64 @@ test("Issue intake fails closed before GitHub reads until cross-executor lease f
     oracleTestFiles: ["tests/oracle.test.mjs"],
     baseSha: "a".repeat(40),
     baseBranch: "main",
-  }), /GitHub Issue intake remains disabled until the deployed cross-executor coordinator/);
+  }), /requires the authenticated shared cross-executor coordinator/);
   assert.equal(requests, 0);
+});
+
+test("Issue intake rejects a stale shared lease before GitHub reads or SQLite writes", async () => {
+  let requests = 0;
+  let writes = 0;
+  await assert.rejects(() => intakeNextGitHubIssue({
+    api: { request: async () => { requests += 1; throw new Error("unexpected GitHub request"); } },
+    queue: { addFromSource() { writes += 1; throw new Error("unexpected SQLite write"); } },
+    coordinator: {
+      assertLease: async () => false,
+      getIssueIntakeIntent: async () => { throw new Error("unexpected reservation lookup"); },
+      reserveIssueIntakeIntent: async () => { throw new Error("unexpected reservation"); },
+    },
+    lease: { acquired: true, scope_key: "repo/owner/repo/factory-worker" },
+    repository: "owner/repo",
+    repositoryRoot: "/tmp/repo",
+    oracleTestFiles: ["tests/oracle.test.mjs"],
+    baseSha: "a".repeat(40),
+    baseBranch: "main",
+  }), /lease is not current/);
+  assert.equal(requests, 0);
+  assert.equal(writes, 0);
+});
+
+
+test("Issue intake rejects same-timestamp changes to selected task contract before reservation", async () => {
+  const selected = taskIssue();
+  for (const patch of [
+    { body: selected.body + "\n## Dependencies\n- #999\n" },
+    { title: "Not an AI task" },
+    { user: { login: "another-user" } },
+  ]) {
+    let reservations = 0;
+    let writes = 0;
+    await assert.rejects(() => intakeNextGitHubIssue({
+      api: { request: async (path) => {
+        if (path.includes("/issues?state=all&per_page=100&sort=created")) return [selected];
+        if (path.includes("/pulls?")) return [];
+        if (path.includes("/issues?state=all&per_page=100&page=")) return [];
+        if (path.endsWith("/issues/42")) return { ...selected, ...patch };
+        throw new Error("Unexpected API path: " + path);
+      } },
+      queue: { addFromSource() { writes += 1; throw new Error("Unexpected SQLite write"); } },
+      coordinator: {
+        assertLease: async () => true,
+        getIssueIntakeIntent: async () => { reservations += 1; throw new Error("Unexpected reservation lookup"); },
+        reserveIssueIntakeIntent: async () => { reservations += 1; throw new Error("Unexpected reservation"); },
+      },
+      lease: { acquired: true, scope_key: "repo/owner/repo/factory-worker" },
+      repository: "owner/repo",
+      repositoryRoot: "/tmp/repo",
+      oracleTestFiles: ["tests/oracle.test.mjs"],
+      baseSha: "a".repeat(40),
+      baseBranch: "main",
+    }), /Selected GitHub Issue changed during intake/);
+    assert.equal(reservations, 0);
+    assert.equal(writes, 0);
+  }
 });

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ensureDeterministicBranch } from "../lib/agent-publisher-branch.mjs";
+import { ensureDeterministicBranch, guardPublicationWrites } from "../lib/agent-publisher-branch.mjs";
 
 const BASE = "a".repeat(40);
 const BRANCH = "factory/local-task/github-issue-42";
@@ -79,4 +79,26 @@ test("identical accepted patches racing for one task recover the same reserved b
   assert.equal(results[0].commit_sha, results[1].commit_sha);
   assert.equal(results.filter((result) => result.created).length, 1);
   assert.equal(results.filter((result) => result.recovered).length, 1);
+});
+
+test("lease expiry after commit creation blocks branch and Draft PR mutations", async () => {
+  let current = true;
+  const writes = [];
+  const api = guardPublicationWrites(async (path, method) => {
+    if (method === "POST") writes.push(path);
+    if (path === "/git/commits") current = false;
+    return { ok: true };
+  }, async () => current);
+  await api("/git/commits", "POST", {});
+  await assert.rejects(api("/git/refs", "POST", {}), /lease is no longer current/);
+  await assert.rejects(api("/pulls", "POST", {}), /lease is no longer current/);
+  await api("/git/refs");
+  assert.deepEqual(writes, ["/git/commits"]);
+});
+
+test("lease assertion failure never forwards a mutation", async () => {
+  let calls = 0;
+  const api = guardPublicationWrites(async () => { calls++; }, async () => { throw new Error("coordinator unavailable"); });
+  await assert.rejects(api("/pulls", "POST"), /coordinator unavailable/);
+  assert.equal(calls, 0);
 });

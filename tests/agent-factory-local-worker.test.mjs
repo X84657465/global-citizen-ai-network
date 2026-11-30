@@ -9,11 +9,34 @@ import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-orac
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { runLocalFactoryAgentTask, runLocalFactoryTask, terminateLocalFactoryProcessTree, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
 
+test("local queue sandbox allowlist covers transitive static local imports", async () => {
+  const workerSource = await readFile(new URL("../lib/agent-factory-local-worker.mjs", import.meta.url), "utf8");
+  const manifest = /const ALLOWED_FILES = Object.freeze\(\[([\s\S]*?)\]\);/.exec(workerSource);
+  assert.ok(manifest, "explicit scratch allowlist must exist");
+  const files = [...manifest[1].matchAll(/"([^"]+)"/g)].map(([, path]) => path);
+  const allowed = new Set(files);
+  assert.equal(allowed.size, files.length, "duplicate scratch entries");
+  assert.ok(allowed.has("lib/agent-factory-local-queue.mjs"));
+  assert.ok(allowed.has("lib/agent-factory-trusted-oracle.mjs"));
+  for (const path of files) {
+    const source = await readFile(new URL("../" + path, import.meta.url), "utf8");
+    for (const [, specifier] of source.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)["'](\.{1,2}\/[^"']+)["']/g)) {
+      const parts = path.split("/").slice(0, -1);
+      for (const segment of specifier.split("/")) {
+        if (segment === "..") parts.pop();
+        else if (segment !== ".") parts.push(segment);
+      }
+      const dependency = parts.join("/");
+      assert.ok(allowed.has(dependency), path + " requires missing scratch dependency " + dependency);
+    }
+  }
+});
+
 test("local worker executes only the allowlisted queue regression suite and returns evidence", async () => {
   const result = await runLocalFactoryTask({
     payload: { schema_version: 1, kind: "local-queue-tests" },
     repositoryRoot: process.cwd(),
-    timeoutMs: 120_000,
+    timeoutMs: 300_000,
   });
   assert.equal(result.outcome, "passed");
   assert.equal(result.command_id, "node-test-local-queue");
@@ -79,11 +102,11 @@ test("local agent worker accepts only after separate generated and trusted Oracl
   const criteria = { acceptance_criteria: task.acceptance_criteria };
   const plan = { schema_version: 1, tasks: [
     { ...criteria, id: "inspect", title: "Inspect task", role: "planner", action: "inspect",
-      depends_on: [], allowed_paths: [], max_output_bytes: 4096 },
+      depends_on: [], allowed_paths: [], max_output_bytes: 16384 },
     { ...criteria, id: "implement", title: "Draft example and test", role: "implementer", action: "propose_patch",
       depends_on: ["inspect"], allowed_paths: [documentPath, generatedTestPath], max_output_bytes: 16384 },
     { ...criteria, id: "check", title: "Check example and test", role: "tester", action: "validate_patch",
-      depends_on: ["implement"], allowed_paths: [documentPath, generatedTestPath], max_output_bytes: 4096 },
+      depends_on: ["implement"], allowed_paths: [documentPath, generatedTestPath], max_output_bytes: 16384 },
   ] };
   const patch = {
     schema_version: 1,
