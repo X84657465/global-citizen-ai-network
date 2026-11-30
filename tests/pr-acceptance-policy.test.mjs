@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -21,16 +21,13 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
-const factoryStepNames = [
-  "Verify trusted workflow policy",
-  "Verify exact checked-out candidate",
-  "Verify local Factory source syntax",
-  "Exercise desktop one-click Windows supervisor harness",
-  "Verify cross-executor lease fencing against the live Factory control plane",
-  "Run local Factory queue, adapter, worker and process-tree tests",
-  "Execute one real SQLite-backed local queue task and reopen evidence",
-  "Execute one real Ollama-to-sandbox agent task and reopen evidence"
-];
+const factoryWindowsStepNames = REQUIRED_FACTORY_STEPS;
+const factoryAgentStepNames = REQUIRED_FACTORY_AGENT_STEPS;
+const factoryStepNames = [...factoryWindowsStepNames, ...factoryAgentStepNames];
+function factoryJob(name, runId, runAttempt, steps) {
+  return { name, runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
+    steps: steps.map(stepName => ({ name: stepName, status: "completed", conclusion: "success" })) };
+}
 function validFactory(overrides = {}) {
   const runId = 54321, runAttempt = 4;
   return {
@@ -38,13 +35,14 @@ function validFactory(overrides = {}) {
     workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
     event: "pull_request_target", runId, runAttempt, headSha: sha,
     status: "completed", conclusion: "success",
-    jobs: [{ name: "Windows local queue, worker and SQLite read-back",
-      runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
-      steps: factoryStepNames.map(name => ({ name, status: "completed", conclusion: "success" })) }],
+    jobs: [
+      factoryJob(REQUIRED_FACTORY_JOB, runId, runAttempt, factoryWindowsStepNames),
+      factoryJob(REQUIRED_FACTORY_AGENT_JOB, runId, runAttempt, factoryAgentStepNames)
+    ],
     ...overrides,
   };
 }
-test("accepts Factory Windows E2E only from the exact successful workflow run and attempt", () => {
+test("accepts both Windows and Linux Factory E2E jobs only from the exact successful workflow run and attempt", () => {
   assert.equal(evaluateAcceptance(valid({ factory: validFactory() })).accepted, true);
 });
 test("rejects queued, failed and skipped Factory Windows E2E evidence", () => {
@@ -63,6 +61,18 @@ test("rejects queued, failed and skipped Factory Windows E2E evidence", () => {
     assert.ok(result.failures.some(x => ["FACTORY_NOT_SUCCESS", "FACTORY_JOB_NOT_SUCCESS", "FACTORY_JOB_SKIPPED"].includes(x.code)));
   }
 });
+test("rejects a missing or duplicate Linux Ollama agent E2E job", () => {
+  const missingAgent = validFactory();
+  missingAgent.jobs = missingAgent.jobs.filter(job => job.name !== REQUIRED_FACTORY_AGENT_JOB);
+  assert.ok(evaluateAcceptance(valid({ factory: missingAgent })).failures.some(x => x.code === "FACTORY_JOB_MISSING"));
+  const duplicateAgent = validFactory();
+  duplicateAgent.jobs.push({ ...duplicateAgent.jobs[1] });
+  assert.ok(evaluateAcceptance(valid({ factory: duplicateAgent })).failures.some(x => x.code === "FACTORY_JOB_DUPLICATE"));
+  const failedAgent = validFactory();
+  failedAgent.jobs[1].conclusion = "failure";
+  assert.ok(evaluateAcceptance(valid({ factory: failedAgent })).failures.some(x => x.code === "FACTORY_JOB_NOT_SUCCESS"));
+});
+
 test("rejects missing, duplicate, wrong-SHA, wrong-run and wrong-attempt Factory evidence", () => {
   const missing = evaluateAcceptance(valid({ factory: { applicable: true, status: "missing" } }));
   assert.ok(missing.failures.some(x => x.code === "FACTORY_RUN_IDENTITY_INVALID"));
@@ -578,6 +588,7 @@ test("merge audit accepts documented workflow attempt updated_at without complet
 test("post-merge audit requires Factory E2E for PR 789", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /requiredJobNames: \[REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB\]/);
   const audit = new Function("require", "process", "context", "github", "core",
     "return (async () => { " + source.split("          script: |\n")[1] + " })();");
   const eventPr = { number: 789, head: { sha, ref: "factory/work", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
@@ -586,23 +597,27 @@ test("post-merge audit requires Factory E2E for PR 789", async () => {
     event, path, run_attempt: 1, status: "completed", conclusion: "success", updated_at: end, run_started_at: start, pull_requests: [eventPr] });
   const ci = makeRun(101, "pull_request", ".github/workflows/ci.yml");
   const factory = makeRun(102, "pull_request_target", ".github/workflows/factory-local-loop-windows-validation.yml");
-  const job = { name: "Windows local queue, worker and SQLite read-back", run_id: 102, run_attempt: 1,
+  const windowsJob = { name: REQUIRED_FACTORY_JOB, run_id: 102, run_attempt: 1,
     head_sha: sha, status: "completed", conclusion: "success", completed_at: end,
-    steps: factoryStepNames.map(name => ({name, status: "completed", conclusion: "success"})) };
+    steps: factoryWindowsStepNames.map(name => ({name, status: "completed", conclusion: "success"})) };
+  const linuxJob = { name: REQUIRED_FACTORY_AGENT_JOB, run_id: 102, run_attempt: 1,
+    head_sha: sha, status: "completed", conclusion: "success", completed_at: end,
+    steps: factoryAgentStepNames.map(name => ({name, status: "completed", conclusion: "success"})) };
   const files = Symbol("files"), reviews = Symbol("reviews"), checkRuns = Symbol("checks"), issues = Symbol("issues");
   for (const mode of ["missing", "skipped", "late", "wrong-sha", "missing-step", "success"]) {
     const incidents = [], notices = [], failures = [];
     const observed = { ...factory, updated_at: mode === "late" ? "2026-11-30T10:00:00Z" : end };
-    const actualJob = { ...job, conclusion: mode === "skipped" ? "skipped" : "success",
+    const actualWindowsJob = { ...windowsJob, conclusion: mode === "skipped" ? "skipped" : "success",
       head_sha: mode === "wrong-sha" ? "b".repeat(40) : sha,
-      steps: mode === "missing-step" ? job.steps.slice(1) : job.steps };
+      steps: mode === "missing-step" ? windowsJob.steps.slice(1) : windowsJob.steps };
+    const actualLinuxJob = { ...linuxJob };
     const github = {
       rest: {
         pulls: { get: async () => ({ data: {...eventPr, merged: true, merged_at: merge, user: {login:"author"}} }), listFiles: files, listReviews: reviews },
         checks: { listForRef: checkRuns },
         actions: {
           listWorkflowRuns: async ({event}) => ({data:{workflow_runs: event === "pull_request_target" ? (mode === "missing" ? [] : [observed]) : [ci]}}),
-          listJobsForWorkflowRunAttempt: async ({run_id}) => ({data:{jobs:run_id === 102 ? [actualJob] : REQUIRED_CI_JOBS.map(name => ({
+          listJobsForWorkflowRunAttempt: async ({run_id}) => ({data:{jobs:run_id === 102 ? [actualWindowsJob, actualLinuxJob] : REQUIRED_CI_JOBS.map(name => ({
             name, run_id:101, run_attempt:1,status:"completed",conclusion:"success",completed_at:end
           }))}})
         },

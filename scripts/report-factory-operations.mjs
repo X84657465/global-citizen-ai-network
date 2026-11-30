@@ -5,7 +5,7 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import acceptancePolicy from "./pr-acceptance-policy.cjs";
 
-const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = acceptancePolicy;
+const { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
@@ -57,8 +57,10 @@ function renderRun(label, run, names, repoUrl) {
   let state = runState;
   if (run.jobs.length === 0) state = "0_JOB (" + runState + ")";
   else if (runState === "success" && states.some(([, job]) => job !== "SUCCESS")) state = "REQUIRED_JOBS_INCOMPLETE";
+  const jobCount = run.jobs.length;
+  const jobLabel = jobCount > 1 ? "Jobs" : "Job";
   return "- " + label + " `" + markdown(state).toUpperCase() + "` · attempt " + run.run_attempt +
-    " · " + run.jobs.length + " Job · " + markdown(jobs) + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
+    " · " + jobCount + " " + jobLabel + " · " + markdown(jobs) + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
 }
 
 function presentedJobs(run, names, repository) {
@@ -115,7 +117,7 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     if (!Array.isArray(runs)) throw new Error("Workflow runs response is incomplete.");
     const matchingRuns = runs.filter((run) => run.head_sha === sha && run.head_branch === branch &&
       run.event === event && normalizeWorkflowPath(run.path) === ".github/workflows/" + file &&
-      !isMetadataOnlyCiRun(run, sha) && (!pull || matchesPullRequestRun(run, pull)))
+      !isMetadataOnlyCiRun(run, sha) && (!pull || matchesPullRequestRun(run, pull, undefined, event)))
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
     const [run] = matchingRuns;
     if (!run) return null;
@@ -152,14 +154,15 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       lines.push("  " + renderRun("CI", ci, REQUIRED_CI_JOBS, repoUrl));
       const preflight = await exactRun("agent-task-preflight.yml", head, pull.head.ref, "pull_request", pull);
       lines.push("  " + renderRun("Preflight", preflight, [PREFLIGHT_JOB], repoUrl));
-      const factory = await exactRun("factory-local-loop-windows-validation.yml", head, pull.head.ref, "pull_request", pull);
-      lines.push("  " + renderRun("Factory E2E", factory, [acceptancePolicy.REQUIRED_FACTORY_JOB], repoUrl));
+      const factory = await exactRun("factory-local-loop-windows-validation.yml", head, pull.head.ref, "pull_request_target", pull);
+      const factoryJobNames = [REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB];
+      lines.push("  " + renderRun("Factory E2E", factory, factoryJobNames, repoUrl));
       const checks = await pages("/commits/" + head + "/check-runs?filter=latest", "check_runs");
       const external = await pages("/commits/" + head + "/status", "statuses");
       const linkedJobs = new Map([
         ...presentedJobs(ci, REQUIRED_CI_JOBS, repository),
         ...presentedJobs(preflight, [PREFLIGHT_JOB], repository),
-        ...presentedJobs(factory, [acceptancePolicy.REQUIRED_FACTORY_JOB], repository),
+        ...presentedJobs(factory, factoryJobNames, repository),
       ]);
       const blockers = [...currentChecks(checks, head, linkedJobs), ...external].filter((entry) =>
         /^(action_required|cancelled|error|failure|timed_out|stale|startup_failure|queued|requested|pending|in_progress|waiting)$/

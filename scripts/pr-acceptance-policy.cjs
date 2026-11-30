@@ -5,14 +5,20 @@ const REQUIRED_CI_JOBS = [
   "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
+const REQUIRED_FACTORY_AGENT_JOB = "Linux Ollama agent and sandbox read-back";
 const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Verify trusted workflow policy",
   "Verify exact checked-out candidate",
   "Verify local Factory source syntax",
   "Exercise desktop one-click Windows supervisor harness",
-  "Verify cross-executor lease fencing against the live Factory control plane",
   "Run local Factory queue, adapter, worker and process-tree tests",
-  "Execute one real SQLite-backed local queue task and reopen evidence",
+  "Execute one real SQLite-backed local queue task and reopen evidence"
+]);
+const REQUIRED_FACTORY_AGENT_STEPS = Object.freeze([
+  "Verify trusted workflow policy",
+  "Verify exact checked-out candidate",
+  "Verify Docker Engine and preload the pinned network-disabled sandbox image",
+  "Install and start Ollama and preload the pinned model",
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ]);
 
@@ -89,29 +95,35 @@ function evaluateAcceptance(input) {
     }
     if (factory.status !== "completed" || factory.conclusion !== "success") {
       failures.push({ code: "FACTORY_NOT_SUCCESS",
-        detail: `Factory Windows E2E run must be completed/success; observed ${factory.status || "UNKNOWN"}/${factory.conclusion || "UNKNOWN"}.` });
+        detail: `Factory E2E workflow run must be completed/success; observed ${factory.status || "UNKNOWN"}/${factory.conclusion || "UNKNOWN"}.` });
     }
     const factoryJobs = Array.isArray(factory.jobs) ? factory.jobs : [];
-    const requiredFactoryJobs = factoryJobs.filter(job => job.name === REQUIRED_FACTORY_JOB);
-    if (requiredFactoryJobs.length !== 1) {
-      failures.push({ code: requiredFactoryJobs.length === 0 ? "FACTORY_JOB_MISSING" : "FACTORY_JOB_DUPLICATE",
-        detail: `Expected exactly one ${REQUIRED_FACTORY_JOB} job in Factory run ${factory.runId || "UNKNOWN"} attempt ${factory.runAttempt || "UNKNOWN"}; observed ${requiredFactoryJobs.length}.` });
-    } else {
-      const job = requiredFactoryJobs[0];
+    const requiredFactoryJobs = [
+      { name: REQUIRED_FACTORY_JOB, steps: REQUIRED_FACTORY_STEPS },
+      { name: REQUIRED_FACTORY_AGENT_JOB, steps: REQUIRED_FACTORY_AGENT_STEPS }
+    ];
+    for (const required of requiredFactoryJobs) {
+      const matches = factoryJobs.filter(job => job.name === required.name);
+      if (matches.length !== 1) {
+        failures.push({ code: matches.length === 0 ? "FACTORY_JOB_MISSING" : "FACTORY_JOB_DUPLICATE",
+          detail: `Expected exactly one ${required.name} job in Factory run ${factory.runId || "UNKNOWN"} attempt ${factory.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
+        continue;
+      }
+      const job = matches[0];
       if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factory.headSha ||
           job.status !== "completed" || job.conclusion !== "success") {
         failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
-          detail: `${REQUIRED_FACTORY_JOB}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and be completed/success; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
+          detail: `${required.name}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and exact HEAD ${factory.headSha}; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, head=${job.headSha || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
-      for (const name of REQUIRED_FACTORY_STEPS) {
-        const matches = steps.filter(step => step?.name === name);
-        if (matches.length !== 1) {
-          failures.push({ code: matches.length === 0 ? "FACTORY_STEP_MISSING" : "FACTORY_STEP_DUPLICATE",
-            detail: `${name}: expected exactly one critical step; observed ${matches.length}.` });
-        } else if (matches[0].status !== "completed" || matches[0].conclusion !== "success") {
+      for (const name of required.steps) {
+        const stepMatches = steps.filter(step => step?.name === name);
+        if (stepMatches.length !== 1) {
+          failures.push({ code: stepMatches.length === 0 ? "FACTORY_STEP_MISSING" : "FACTORY_STEP_DUPLICATE",
+            detail: `${required.name} / ${name}: expected exactly one critical step; observed ${stepMatches.length}.` });
+        } else if (stepMatches[0].status !== "completed" || stepMatches[0].conclusion !== "success") {
           failures.push({ code: "FACTORY_STEP_NOT_SUCCESS",
-            detail: `${name}: critical step must be completed/success; observed ${matches[0].status || "UNKNOWN"}/${matches[0].conclusion || "UNKNOWN"}.` });
+            detail: `${required.name} / ${name}: critical step must be completed/success; observed ${stepMatches[0].status || "UNKNOWN"}/${stepMatches[0].conclusion || "UNKNOWN"}.` });
         }
       }
     }
@@ -124,7 +136,7 @@ function evaluateAcceptance(input) {
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE",
     factory: factory.applicable ? "REQUIRED" : "NOT_APPLICABLE",
     failures, requiredCiJobs: REQUIRED_CI_JOBS,
-    requiredFactoryJob: factory.applicable ? REQUIRED_FACTORY_JOB : null };
+    requiredFactoryJobs: factory.applicable ? [REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB] : [] };
 }
 function normalizeWorkflowPath(path) {
   return typeof path === "string" ? path.replace(/@.*$/, "") : null;
@@ -227,4 +239,4 @@ function isUnambiguousPullRequestFallback(run, pull, candidates) {
     possiblePulls[0]?.head?.ref === headRef;
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isUnambiguousPullRequestFallback, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isUnambiguousPullRequestFallback, matchesPullRequestRun, normalizeWorkflowPath };

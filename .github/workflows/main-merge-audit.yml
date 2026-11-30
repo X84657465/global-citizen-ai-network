@@ -37,7 +37,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, getPullRequestHeadFilter } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, getPullRequestHeadFilter } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -297,7 +297,7 @@ jobs:
               }
               const factoryAttempt = await selectPreMergeAttempt({
                 workflow: factoryWorkflow, workflowPath: factoryWorkflow.path,
-                event: 'pull_request_target', requiredJobNames: [REQUIRED_FACTORY_JOB]
+                event: 'pull_request_target', requiredJobNames: [REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB]
               });
               factory = {
                 applicable: true, workflowId: factoryWorkflow.id, workflowPath: factoryWorkflow.path,

@@ -122,3 +122,78 @@ This matrix is a test plan and traceability artifact. It does not claim that any
 - The current open PR inventory is Factory/Acceptance-owned work; it does not provide an exact-head B product acceptance candidate. Factory PRs remain with their designated owners and independent QA.
 - Product disposition remains **NOT ACCEPTED**; B Runtime remains **PREPARATION ONLY / BLOCKED**. This baseline refresh is documentation-only and does not authorize runtime activation.
 
+
+
+## GPT-4 Round 149 — current-main refresh (2026-12-01, Asia/Taipei)
+
+- Exact main HEAD: `d6eca76d436a08246b83b742ac62c722fb541fd9`, resolved from the `main...main` comparison endpoint.
+- Overall version: `0.3.138`; B track version: `0.1.20`; B track manifest status: `active`. Track status is version metadata, not runtime acceptance.
+- Re-fetched the seven B source files listed in Section 1 from this exact main. All seven Git blob SHAs are unchanged from the inventory:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- Main combined status currently reports Vercel `SUCCESS`. The available commit-workflow lookup returned no PR-triggered runs for this main SHA; it does not enumerate push-triggered runs, so main Actions CI remains `UNKNOWN / NOT VERIFIED`.
+- The 17 acceptance rows remain NOT RUN / NOT ACCEPTED. This refresh executed no B browser, auth-provider, PostgreSQL/RLS, AI-provider, billing, or end-to-end tests.
+- Current open PR inventory is eight Factory / shared CI-acceptance PRs (#797, #789, #786, #766, #756, #745, #731, #711); no open B Product implementation PR is present. Review inventories contain COMMENTED submissions only and zero formal APPROVED reviews. PR-specific exact-head CI, mergeability and owner boundaries remain recorded in the live GitHub PRs; this matrix does not take ownership of those changes.
+- No B application code, migration, RLS policy, workflow, Runner, secret, provider configuration, production data, or deployment setting changed.
+- Product disposition remains **NOT ACCEPTED**; B Runtime remains **PREPARATION ONLY / BLOCKED**. No public signup, paid provider traffic, production migration/data operation, deployment, payout, or distributed compute is authorized.
+- Next B action: continue read-only product preparation. Once Factory acceptance and the approved sanitized/versioned read-only A→B contract exist, select one immutable B candidate and execute the full 17-row evidence bundle with GPT3 independent review.
+
+**Evidence status:** baseline refresh prepared; seven source identities unchanged; B acceptance NOT RUN / NOT ACCEPTED; Factory dependency BLOCKED; no production action performed.
+
+
+## GPT-4 Round 151 — current-main verification (2026-12-01, Asia/Taipei)
+
+- Exact main HEAD: `99ca44900faaeef9d23745aeffea5503262d4376`.
+- Overall version: `0.3.138`; B track version: `0.1.20`; manifest status `active` is version metadata only and does not mean runtime acceptance.
+- Re-fetched all seven B source files from this exact main. All seven blob SHAs remain unchanged:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- Main combined status: Vercel `FAILURE`, target identifies external `build-rate-limit`. The commit-workflow lookup returned no workflow runs for this main SHA; main push Actions CI remains `UNKNOWN / NOT VERIFIED`.
+- Eight open PRs remain Factory/shared acceptance work (#797, #789, #786, #766, #756, #745, #731, #711); no open B Product implementation PR was found. Their exact-head CI, mergeability and review state are recorded in the Round 151 Issue #479 handoff. No formal APPROVED reviews were observed in the current review inventories.
+- All 17 B acceptance rows remain NOT RUN / NOT ACCEPTED. No browser, auth-provider, PostgreSQL/RLS, AI-provider, billing, or B E2E tests were executed in this refresh.
+- No B application code, migration, RLS policy, workflow, Runner, secret, provider configuration, production data, deployment setting, or runtime behavior changed.
+- Product disposition remains NOT ACCEPTED; B Runtime remains PREPARATION ONLY / BLOCKED pending Factory acceptance, approved sanitized/versioned read-only A→B contract, immutable candidate, full 17-row execution evidence, GPT3 independent review, and required human authorization.
+
+**Evidence status:** B source inventory revalidated at current main; acceptance NOT RUN / NOT ACCEPTED; Factory dependency BLOCKED; no production action performed.
+
+
+## GPT-4 Round 152 — current-main and dependency recheck (2026-12-01, Asia/Taipei)
+
+- Exact current main HEAD at recheck: `e3fb060cd7f4e72c09b1b41d8cacdccd0c3798f2`.
+- Overall version `0.3.138`; B track `0.1.20`. Manifest `active` is release metadata, not evidence of product acceptance or runtime readiness.
+- All seven B source-file Git blob identities remain unchanged from the previous inventory (login `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`; workspace page `9c8872f2ce69e1c840da78b3e88787426e3db29c`; workspace client `d0704ea27a3050973070208c9cd5569a15febb03`; projects API `e815e043ad49874863cc3e2ca344d1acad8c717f`; conversations API `b477659118437d6aea5bea53a5a3f2965227fcf7`; AI chat API `d01ca919d783d56bdf4ea937ed4919794ae77337`; AI config `be503a72c534f8af9b09a0dbae1df609fea7c2e9`).
+- Main combined status reports Vercel `FAILURE` due external `build-rate-limit`; available workflow-run lookup returned no runs for this main SHA. Main Actions CI is `UNKNOWN / NOT VERIFIED`, not PASS.
+- Eight open PRs remain Factory/shared acceptance work, not B implementation. Exact current heads and observed state: #797 `75265fb2f9dc94b54bcd9003bdaa826321ecec91` (Draft, Core CI QUEUED); #789 `d7e4827d02bf39731bbb7b7f43e9724fd5811332` (Draft, Core CI QUEUED, Windows validation SKIPPED); #786 `5628f71da2bab857e6f3192c0d5698f92da88325` (Ready, Core CI QUEUED, Windows validation SKIPPED); #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` (Ready, latest Core CI PENDING, previous run CANCELLED, mergeable=false); #756 `4677629960250a3b322804f80ac720ca659282ee` (Ready, Core CI QUEUED, metadata and Windows checks SKIPPED); #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150` (Ready, no workflow runs returned, mergeable=false); #731 `f8a9e985b4b57eecea495ed21b31979e51881afd` (Ready, one Core CI SUCCESS and one CANCELLED, mergeable=false); #711 `7042a460af62518beb7b3414df00cd1841b48bce` (Ready, no workflow runs returned, mergeable=false). Review inventories contain COMMENTED only; no formal APPROVED review was found.
+- The 17 B acceptance rows remain `NOT RUN / NOT ACCEPTED`. No B browser, auth-provider, PostgreSQL/RLS, AI-provider, billing, or E2E execution was performed in this recheck.
+- No B application code, migration/RLS, workflow, Runner, secrets, provider configuration, production data, deployment or runtime behavior changed.
+
+**Disposition:** B remains `PREPARATION ONLY / BLOCKED`; Factory acceptance, an approved sanitized/versioned read-only A→B contract, one immutable candidate, all 17 execution evidence rows, GPT3 independent review and required human authorization remain prerequisites.
+
+
+## GPT-4 Round 179 — exact-main refresh (2026-12-01, Asia/Taipei)
+
+- Exact main HEAD: `275fe73e7465c1f5f7d559da44265c0542c9fec4`, re-read from `refs/heads/main`.
+- This checkpoint supersedes older Main SHA snapshots above for current branch-state reporting only; it does not change the immutable historical evidence recorded in earlier rounds.
+- Re-read the seven B source paths from the recursive Git tree at this exact Main SHA. All seven blob identities remain unchanged:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- Current Main Actions runs for this exact SHA: PR Acceptance Gate `46486985005` SUCCESS; Core CI `46486966328` QUEUED; Debricked `46486966290` FAILURE; Push on Main `46486965732` SUCCESS; Recovery Failure Observer `46487058460` SUCCESS; rust-clippy `46486966492` SUCCESS. The Recovery Observer and Acceptance Gate do not establish Factory end-to-end acceptance. Core CI QUEUED and Debricked FAILURE are not PASS.
+- Current open Factory/shared PRs remain #789, #797, #711, #756, #745, #766 and #731. Their exact heads and check states were refreshed in the Round 179 Issue #479 handoff; all remain outside B Product ownership. #789/#797 have queued Windows quality jobs and Acceptance/Debricked failures; #711/#745/#766/#731 are dirty; #756 is unstable with repeated Acceptance failures and skipped Factory integration evidence.
+- B Product acceptance remains 17/17 rows NOT RUN / NOT ACCEPTED. No browser, live auth, PostgreSQL/RLS, AI-provider, billing, or B end-to-end test was executed. No B application source, migration, RLS, provider secret, runtime, production data, or deployment was changed.
+- A→B remains preparation-only: no accepted Factory public projection, no authorized B runtime integration. Continue fail-closed; do not infer runtime readiness from source presence or manifest metadata.
+- This round is a documentation-only baseline correction. It records the exact current Main SHA and confirms unchanged B source blobs; it does not claim product acceptance or deployment readiness.
