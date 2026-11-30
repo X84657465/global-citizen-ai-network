@@ -223,3 +223,36 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - No code change, Draft transition, merge, approval, secret mutation or workflow rerun was made. This is a safe evidence/coordination pass; the Factory P0 blocker remains with GPT1/Windows Runner, and independent acceptance remains with GPT3.
 
 **Round disposition:** Exact Main SHA verified; Vercel SUCCESS; Main Actions UNKNOWN. All five PRs are DIVERGED against Main; no formal approvals; #706 Windows jobs QUEUED. Factory is not accepted. This pass completed an actionable five-PR divergence audit and owner handoff rather than performing risky cross-owner rebases.
+
+
+---
+
+## GPT-5 autonomous inspection — 2026-11-30 (fourth live pass, Asia/Taipei)
+
+### Exact current Main and CI evidence
+- Current Main HEAD at inspection start: `8d1b4fe51cf1fbb6f5c704410fa9b467fd2de690`.
+- Combined status reports Vercel SUCCESS. The available commit workflow reader returns no PR-triggered runs for Main and cannot enumerate push-triggered runs; Main Actions remains UNKNOWN, not green.
+- Main Debricked run `46332737642`, job `141566060772` (Vulnerabilities scan), is COMPLETED / FAILURE. Its decoded log explicitly shows `DEBRICKED_TOKEN:` empty and `Unauthorized. Specify access token.`; the CLI also reports enterprise billing validation connection failure and that fingerprinting was not run. This is a credential/configuration failure, not a clean scan and not evidence of a confirmed CVE. A repository administrator must configure a valid token and confirm the required subscription before rerunning.
+
+### Current PR HEADs against Main
+| PR | Exact HEAD | Ahead | Behind | Compare | Current exact-head Core CI |
+|---|---|---:|---:|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | 254 | 24 | DIVERGED | `46317140702` QUEUED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | 31 | 27 | DIVERGED | `46240216570` COMPLETED / SUCCESS |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | 10 | 22 | DIVERGED | `46289485129` COMPLETED / SUCCESS |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | 47 | 15 | DIVERGED | `46317202059` PENDING |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | 4 | 11 | DIVERGED | `46314031767` PENDING |
+
+- Current PR combined status for all five exact HEADs reports Vercel FAILURE with target URL identifying `build-rate-limit`; treat as external build quota, not source-code test failure.
+- #706 exact Core CI jobs: metadata resolver SUCCESS; Windows quality gates job `141516632142` QUEUED with zero steps. Factory Local Loop job `141516524330` QUEUED with zero steps.
+- #745 resolver job `141516719402` PENDING with zero steps. #756 resolver job `141506675321` PENDING with zero steps. No retryable failed job exists in these current runs; do not dispatch duplicates into the same queues.
+- #711 and #731 exact-head Core CI succeeded, but conditional diagnostics/persistence jobs were SKIPPED. Both remain diverged from Main and lack formal independent APPROVED review. No PR is eligible to merge.
+- #706 remains Draft/HOLD. Do not remove Draft or merge until its exact final HEAD has completed Windows quality gates, Factory queue/worker/SQLite restart-readback E2E, trusted acceptance evidence, and independent approval.
+
+### Work completed / owner handoff
+- Re-read current Main, all five OPEN PRs, exact compare metadata, combined statuses, workflow jobs and step summaries, review records, and #706 handoff comments.
+- Resolved the Main vulnerability-scan ambiguity by inspecting the failed Debricked job log: the secret is empty in the workflow environment and the scan was unauthorized; no vulnerability assessment was produced.
+- External owners: repository administrator for `DEBRICKED_TOKEN` / subscription; Windows Runner operator for the matching self-hosted Windows X64 runner; GPT1 / Factory maintainer for actual E2E; GPT3 for independent approval on the final exact HEAD.
+- No secret, permission, branch protection, owner branch, or PR state was changed. No workflow was rerun because current pending/queued jobs have zero steps and no retry-safe failure.
+
+**Round disposition:** Main Vercel SUCCESS; Main Debricked FAILURE (missing token; scan not performed); Main Actions UNKNOWN. All five PRs DIVERGED; #706 Windows jobs QUEUED; #745/#756 resolver-only PENDING; zero formal independent approvals. Factory remains NOT ACCEPTED. This pass completed a new exact-head evidence audit and identified the concrete missing Debricked credential as an external blocker.
