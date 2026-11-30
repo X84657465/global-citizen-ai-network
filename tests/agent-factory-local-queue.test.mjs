@@ -1284,3 +1284,60 @@ test("global breaker expiry admits exactly one of eight competing processes", as
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("committed system cooldown survives abrupt worker termination and replacement", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-crash-"));
+  const databasePath = join(directory, "factory.sqlite");
+  let current = 1_800_000_000_000;
+  const delay = 10_000;
+  const options = { databasePath, now: () => current, systemRetryDelayMs: delay, maxSystemRetryDelayMs: delay };
+  let queue = createLocalFactoryQueue(options);
+  try {
+    for (const id of ["A", "B"]) queue.add({ id, title: "crash " + id, payload: {} });
+    queue.close();
+    queue = null;
+    const moduleUrl = new URL("../lib/agent-factory-local-queue.mjs", import.meta.url).href;
+    const script = [
+      `import { createLocalFactoryQueue } from ${JSON.stringify(moduleUrl)};`,
+      'import { writeSync } from "node:fs";',
+      'const q = createLocalFactoryQueue({ databasePath: process.argv[1], now: () => Number(process.argv[2]), systemRetryDelayMs: 10000, maxSystemRetryDelayMs: 10000 });',
+      'const a = q.claim("crashing-worker");',
+      'if (a?.id !== "A") throw new Error("Unexpected claim");',
+      'q.fail("A", "crashing-worker", a.lease_token, "dependency unavailable", { scope: "system" });',
+      'writeSync(1, "COMMITTED");',
+      'process.kill(process.pid, "SIGKILL");',
+    ].join("\n");
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(current)], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const outcome = await new Promise((resolve, reject) => {
+      let stdout = "", stderr = "";
+      const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("Crash fixture timed out")); }, 30000);
+      child.stdout.on("data", chunk => { stdout += chunk; });
+      child.stderr.on("data", chunk => { stderr += chunk; });
+      child.once("error", error => { clearTimeout(timer); reject(error); });
+      child.once("close", (code, signal) => { clearTimeout(timer); resolve({ code, signal, stdout, stderr }); });
+    });
+    assert.equal(outcome.stdout, "COMMITTED", outcome.stderr);
+    assert.ok(outcome.signal === "SIGKILL" || (outcome.code !== null && outcome.code !== 0), JSON.stringify(outcome));
+    queue = createLocalFactoryQueue(options);
+    assert.equal(queue.get("A").failures, 0);
+    assert.equal(queue.get("A").system_failures, 1);
+    assert.equal(queue.get("A").available_at, current + delay);
+    current += delay - 1;
+    assert.equal(queue.claim("replacement", { excludeTaskIds: ["A"] }), null);
+    current += 1;
+    const b = queue.claim("replacement", { excludeTaskIds: ["A"] });
+    assert.equal(b.id, "B");
+    assert.equal(queue.complete("B", "replacement", b.lease_token, { ok: true }).status, "succeeded");
+    const sql = new DatabaseSync(databasePath);
+    try {
+      assert.deepEqual({ ...sql.prepare("SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1").get() }, {
+        failure_count: 0, cooldown_until: 0, last_error: null,
+      });
+    } finally { sql.close(); }
+  } finally {
+    queue?.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
