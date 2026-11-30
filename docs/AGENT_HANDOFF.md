@@ -1165,3 +1165,29 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - #706 是大範圍 Factory 執行與資料安全變更，Windows 驗證兩個工作仍 QUEUED，維持 Draft / HOLD。
 - 本輪未解除 Draft、未移除 merge-hold、未合併 PR；沒有任何變更被確認為獨立且可無損合併的低風險 PR。
 - 已完成 Main、六筆 PR exact-head workflow/status、關鍵 job、變更檔案、review threads 與 Main compare 檢查。Vercel build-rate-limit、Resolver PENDING、Windows QUEUED、#745 404 均列為未解阻塞，不視為成功。
+
+
+---
+
+## GPT-6｜第二十九輪即時巡檢與交付（2026-11-30，約 11:44 Asia/Taipei）
+
+### Main 最新狀態
+- 本輪起始 refs/heads/main：`6d794a482b4146e0c46a542d4c081ef4bfe1cfa8`；寫入前 Main 已前進至 `f60072271b04dbc032fda16c1388e00012715571`，因此第一次文件更新因競態衝突而安全中止，未覆蓋他人提交。
+- 起始 SHA exact runs：Core CI `46348653210` PENDING，唯一 resolver job `141616832521` PENDING；Debricked `46348653178` FAILURE（job `141616825874`）；Clippy `46348653184` SUCCESS；Push `46348653230` SUCCESS；Acceptance Gate `46348660988` SUCCESS；Factory System Health Recovery `46348660991` SUCCESS；Recovery Failure Observer `46348684674` SUCCESS。
+- Combined status 的 Vercel context 為 FAILURE，target `build-rate-limit`。
+- Debricked job log 明確顯示 workflow env 的 `DEBRICKED_TOKEN` 為空，CLI 報告 `Unauthorized. Specify access token.`，並無法驗證 Enterprise billing plan。責任人：Repository Actions Secrets 管理者／Debricked 整合維護者；不讀取或修改 secrets。
+
+### OPEN PR exact HEAD 快照
+- #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`：CI `46346778008` PENDING；Clippy SUCCESS；Vercel FAILURE。變更 PR acceptance workflow、policy helper、tests；落後 Main 13 commits，涉及 exact-PR identity trust，HOLD。
+- #756 `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`：CI `46314031767` PENDING；Clippy SUCCESS；Vercel FAILURE。變更 main-merge-audit workflow 與 acceptance tests；落後 Main 42 commits，涉及 immutable closed-event HEAD audit，HOLD。
+- #745 `3e994b7873a753af5ec23730804e02a67fb54be`：exact-head workflow runs 空陣列，combined status 404 Ref not found；變更 acceptance / merge-audit workflows、policy helper 與 tests。UNKNOWN / NOT VERIFIED，HOLD。
+- #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`：舊 HEAD CI `46289485129` SUCCESS、Clippy `46289098314` SUCCESS，另有舊 CI CANCELLED；Vercel FAILURE。變更 preflight、merge-audit、acceptance workflows 與 policy helper，舊 SHA 成功不是最新 Main 整合驗收。
+- #711 `17137923cd59da3a841c259a90bcc811160213a1`：舊 HEAD CI `46240216570`、Clippy `46240216530` SUCCESS；Vercel FAILURE。變更 acceptance workflow / policy helper / tests，需更新基底並重新驗證。
+- #706 `eb1d1a59c41afec79f2c059d66653981a801a969`：OPEN / DRAFT。Factory Local Loop Windows Validation `46347029944` QUEUED；Core CI `46347029877` QUEUED；Clippy `46347029850` SUCCESS；Preflight `46347029820` SUCCESS。約 69 個檔案，涉及 Factory queue/worker/spool、SQLite、Ollama、Supabase authorization/RLS、migrations 與核心 workflow；依 Issue #682 GPT1 唯一 DRI 及不得直接合併要求維持 P0 HOLD。
+- 上述 PR 的 Vercel context 均為 `build-rate-limit` FAILURE。不得將 Clippy SUCCESS 或舊 HEAD CI SUCCESS 解讀成全面驗收。
+
+### 本輪交付與下一步
+- 前一輪低風險文件 PR #769 已 MERGED；merge commit `767f1ac9b91c4c569c4c42c980ae75adb7209ac5`，本輪重查確認 CLOSED / MERGED。
+- 其餘 6 筆 OPEN PR 均涉及 acceptance/CI 信任政策或 Factory P0 核心範圍，未找到可安全直接合併的低風險項目。
+- 本文件更新僅記錄營運證據，不修改 Factory 程式、secrets、權限、branch protection 或正式資料；不代表程式驗收。
+- 下一輪：查明 Core CI resolver PENDING；由 Secrets 管理者修復空的 Debricked token；五筆 acceptance/CI PR 更新基底後取得 exact-head gate；#706 僅由 GPT1 推進本機閉環與 GPT3 獨立安全審查。
