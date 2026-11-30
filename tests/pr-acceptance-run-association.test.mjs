@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { matchesPullRequestRun, getPullRequestHeadFilter, isUnambiguousPullRequestFallback } = require("../scripts/pr-acceptance-policy.cjs");
 
 const currentSha = "a".repeat(40);
 const staleAssociatedSha = "b".repeat(40);
 const pull = {
   number: 706,
-  head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682" },
+  head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { full_name: "fork-owner/project", owner: { login: "fork-owner" } } },
   base: { ref: "main" },
 };
 
@@ -59,4 +59,51 @@ test("rejects associations to a different PR, head ref, or base ref", () => {
   ]) {
     assert.equal(matchesPullRequestRun({ ...baseRun, pull_requests: [candidate] }, pull), false);
   }
+});
+
+test("accepts empty GitHub nested PR associations only with an independently proven unique PR identity", () => {
+  const run = {
+    event: "pull_request",
+    head_sha: currentSha,
+    head_branch: pull.head.ref,
+    pull_requests: [],
+  };
+  assert.equal(matchesPullRequestRun(run, pull), false);
+  assert.equal(matchesPullRequestRun(run, pull, true), true);
+  assert.equal(matchesPullRequestRun({ ...run, head_sha: staleAssociatedSha }, pull, true), false);
+  assert.equal(matchesPullRequestRun({ ...run, head_branch: "other-branch" }, pull, true), false);
+  assert.equal(matchesPullRequestRun({ ...run, event: "push" }, pull, true), false);
+});
+
+test("treats absent or null nested PR associations as unavailable, not as an identity match", () => {
+  for (const run of [
+    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref },
+    { event: "pull_request", head_sha: currentSha, head_branch: pull.head.ref, pull_requests: null },
+  ]) {
+    assert.equal(matchesPullRequestRun(run, pull), false);
+    assert.equal(matchesPullRequestRun(run, pull, true), true);
+  }
+});
+
+test("uses the fork owner for head filtering and refuses fallback when the fork repository was deleted", () => {
+  assert.equal(getPullRequestHeadFilter(pull), "fork-owner:codex/factory-p0-local-loop-682");
+  assert.equal(getPullRequestHeadFilter({ ...pull, head: { ...pull.head, repo: null } }), null);
+});
+
+test("fallback uniqueness spans every base branch but remains scoped to the exact head repository", () => {
+  const candidate = {
+    number: pull.number,
+    head: { sha: currentSha, ref: pull.head.ref, repo: { full_name: "fork-owner/project" } },
+    base: { ref: "main" },
+  };
+  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, currentSha, [candidate]), true);
+  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, currentSha, [
+    candidate,
+    { ...candidate, number: pull.number + 1, base: { ref: "release" } },
+  ]), false);
+  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, currentSha, [
+    candidate,
+    { ...candidate, number: pull.number + 2, head: { ...candidate.head, repo: { full_name: "other-fork/project" } } },
+  ]), true);
+  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, staleAssociatedSha, [candidate]), false);
 });
