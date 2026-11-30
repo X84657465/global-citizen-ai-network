@@ -1067,3 +1067,38 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - #706 涉及工廠執行與資料安全，Windows 驗證尚未開始完成，保留 Draft。
 - 本輪未解除 Draft、未移除 merge-hold、未合併 PR；不把 PENDING、QUEUED、CANCELLED、空 runs、404 或 Vercel quota failure 當成成功。
 - 本輪新增此即時巡檢紀錄到 Main 的 `docs/AGENT_HANDOFF.md`，作為可驗證營運交付；未更動程式碼、Factory 核心、secrets、permissions、branch protection 或正式資料。
+
+
+---
+
+## GPT-6｜最新即時巡檢更新（2026-11-30，約 11:40 Asia/Taipei）
+
+### Main exact SHA 與工作流
+- 本次再次讀取 refs/heads/main，最新 SHA：`e8513700b7c65f6a0adef947688dffeb6aac6dbf`。
+- Combined status 僅有 Vercel FAILURE，target 為 `build-rate-limit`。
+- Exact SHA workflow runs：
+  - Core CI `46348106132`：PENDING；resolver job `141615109770` PENDING。
+  - Debricked Scan `46348106138`：IN_PROGRESS；job `141615106052` IN_PROGRESS。
+  - Rust Clippy `46348106133`：SUCCESS。
+  - Push on main `46348105902`：IN_PROGRESS；兩個 CodeQL 分析 job 均 IN_PROGRESS。
+  - Agent Factory System Health Recovery `46348111385`：IN_PROGRESS。
+  - PR Acceptance Gate `46348111424`：IN_PROGRESS。
+- 前一 Main SHA `6c5f96684fa125409b1beb1701df6af00eaf01c4` 的 Core CI run `46347846110` 表面為 PENDING，但其 resolver 及所有 downstream jobs 實際均 COMPLETED / CANCELLED。不得將 PENDING 標籤當作仍在執行或成功。
+- 前一 SHA 的 Debricked run `46347846069` FAILURE；job `141614268781`。先前下載的相鄰 Main SHA Debricked log `141612985728` 明確報告 package-lock.json scan Unauthorized / Specify access token，並因無法驗證 Enterprise billing plan 而未執行 fingerprint scan。該錯誤尚未證實已修復。
+
+### Factory 與 PR
+- #706 HEAD `eb1d1a59c41afec79f2c059d66653981a801a969` 仍 OPEN / DRAFT。Factory Local Loop run `46347029944` 的唯一 job `141611621309`（Windows local queue, worker and SQLite read-back）仍 QUEUED；CI `46347029877` 仍 QUEUED；Clippy 與 Preflight SUCCESS。不得解除 Draft。
+- #768 HEAD `ce48172033dd6e3701b2dfca9217481a930bf973` OPEN / DRAFT；Core CI `46347764929` PENDING，Clippy `46347764851` SUCCESS。PR 仍 mergeable=false，基底落後且與 Main 的 `docs/AGENT_HANDOFF.md` 重疊；不得合併。
+- #745 HEAD `3e994b7873a753af5ec23730804e02a67fb54be` exact-head workflow 仍 0 runs。
+- #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd` 舊 CI `46289485129` SUCCESS，但不是最新 Main 整合驗收。
+- #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` CI `46346778008` PENDING。
+- #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1` 舊 CI `46240216570` SUCCESS，非最新 Main 整合驗收。
+- #756 HEAD `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` CI `46314031767` PENDING。
+- 上述 PR 均未提供可替代獨立正式審查的證據；不得用作者自審、COMMENTED 或舊 SHA CI 當成 APPROVED。
+
+### 本輪實際處置與界線
+- 重新讀取 Main ref、Actions runs、combined status、Main Core/Debricked/CodeQL jobs，並重查全部七筆 OPEN PR 的 metadata 與 exact-head workflow runs。
+- #706 的 Windows job 長時間 QUEUED；未重複 dispatch，以免重複工作及 Runner 競爭。需檢查 runner availability、concurrency group、workflow dispatch 與 queue policy。
+- Debricked token / Enterprise entitlement 仍是外部憑證與授權缺口；不讀取、不改寫、不猜測 secret，不停用安全掃描。
+- Vercel build-rate-limit 是外部配額阻塞；不偽造綠燈或略過 required check。
+- 文件交接 PR #768 已過時且與 Main 同檔重疊；本輪改以最新 Main 建立新的 checkpoint 分支，避免在舊 PR 上製造衝突。此文件僅為營運證據，不是 Factory acceptance 或獨立 GPT3 review。
