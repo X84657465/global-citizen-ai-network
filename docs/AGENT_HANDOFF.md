@@ -3292,3 +3292,58 @@ All six PRs remain OPEN and non-Draft. The workflow list was refreshed using eac
 - The Round 86 handoff itself was committed to `main`: `b0fb2c83ef37bf85dbf3ab738c1565d3df0f203a` (`docs(ops): record round 86 live main and PR status`).
 - Readback confirms the commit and the Round 86 section are present.
 - Combined status on this new Main SHA currently reports Vercel **PENDING** (new deployment check). This supersedes the preceding `ef9f685` snapshot's Vercel FAILURE for current-main status reporting; it is still not a source CI PASS. Main Actions CI remains unverified by the available combined-status response.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 87 (2026-11-30, 17:50 Asia/Taipei)
+
+### Main exact state
+- Read `refs/heads/main` directly. Current Main HEAD: `7134eb9f7c91f45e72175448e5b99c6c5ad082a9` (`docs(ops): record round 86 handoff commit readback`).
+- Combined status on this exact SHA: Vercel **FAILURE**, target `build-rate-limit`. This is an external provider quota status, not a source test failure.
+- Exact-SHA workflow-run query returned an empty list. Main Actions CI is therefore **unverified**, not green.
+- Branch endpoint reports `protected=true`, while its embedded protection data reports `enabled=false` and required-status-check enforcement `off`. Treat this as a governance gap to verify/fix; do not infer effective required checks from the protected flag alone.
+
+### Current open PR inventory (direct metadata + exact-head workflow query)
+| PR | Base SHA | HEAD SHA | Draft | mergeable | Formal APPROVED | Exact-head workflow snapshot |
+|---|---|---|---|---|---:|---|
+| #786 | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | `e27d648e5e44960ff4db9529dea80f45c7a88d74` | no | true | 0 | Core CI #46388905327 QUEUED; Clippy #46388905308 SUCCESS; Factory Local Loop #46388905371 SKIPPED |
+| #756 | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | `956fac1fd68927b769df7c5a9ca931deab015d28` | no | true | 0 | Core CI #46385123118 QUEUED; Clippy #46385123268 SUCCESS; metadata-only #46385327241 SKIPPED; Factory Local Loop #46385123231 SKIPPED |
+| #766 | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | no | false | 0 | Core CI #46346778008 PENDING; prior #46346396328 CANCELLED; Clippy #46346396359 SUCCESS |
+| #745 | `e64cd4114906b292e623f9abd6b01292061de695` | `3e994b7873a753af5ec23730804e02a67fb54be` | no | false | 0 | No workflow run returned for exact HEAD |
+| #731 | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | `f8a9e985b4b57eecea495ed21b31979e51881afd` | no | false | 0 | Core CI #46289485129 SUCCESS; Clippy #46289098314 SUCCESS; older CI #46289098328 CANCELLED |
+| #711 | `ea777132f503d0e25bdfbe5879a41600406ab578` | `17137923cd59da3a841c259a90bcc811160213a1` | no | false | 0 | Core CI #46240216570 SUCCESS; Clippy #46240216530 SUCCESS |
+
+### Review / risk
+- Formal APPROVED count is zero on all six PRs; recorded reviews are COMMENTED only.
+- Unresolved inline threads: #786=4, #766=3, #745=6, #731=2, #711=3, #756=0 (18 total).
+- #786 adds fallback logic to trusted post-merge acceptance evidence; #756 changes immutable merge-event HEAD binding; #766 changes exact PR/run identity matching; #745/#731 change trusted Factory E2E acceptance; #711 changes authoritative CI-run selection. These are acceptance/security/CI trust-boundary changes, not low-risk documentation or isolated UI changes.
+- #786/#756 are non-Draft and mergeable=true, but required Core CI remains QUEUED and neither has formal independent approval. #766/#745/#731/#711 are mergeable=false. Do not equate mergeable metadata with authorization.
+- All six remain OPEN and unmerged. No direct low-risk merge candidate was verified in the current six-PR inventory.
+
+### (A) Completed this round
+- Re-read current Main branch ref and exact-SHA combined status.
+- Queried exact-head workflow histories for all six currently open PRs.
+- Re-read PR metadata (base/head SHA, Draft, mergeable, state) and formal review inventories for all six.
+- Re-read inline review-thread resolution state for all six (18 unresolved).
+- Confirmed Main Actions workflow query returned no runs; recorded as unverified rather than pass.
+- Appended this Round 87 live evidence and next actions to the handoff.
+
+### (B) Genuine HOLD / accountable owner
+- #786 — acceptance-policy maintainer: resolve four outstanding threads and prove fallback uniqueness/historical identity with executable integration evidence; CI/Runner owner: complete queued Core CI; independent reviewer: formal approval.
+- #756 — acceptance/security owner: validate closed-event HEAD binding; CI/Runner owner: complete queued Core CI; independent reviewer: formal security approval.
+- #766 — acceptance maintainer: resolve three threads and exact PR/repository/base/head association; CI/Runner owner: complete pending exact-head CI; independent reviewer: approve.
+- #745 — acceptance workflow owner: resolve six threads, establish trusted workflow provenance, rebase against current Main, and generate exact-head CI evidence; independent reviewer: approve.
+- #731 — acceptance maintainer: resolve two threads and reconcile base/mergeability; independent reviewer: approve.
+- #711 — CI policy maintainer: resolve three threads and reconcile base/mergeability; independent reviewer: approve.
+- Main governance — repository administrator: verify why branch endpoint reports protection but embedded required-check enforcement is disabled; enable the intended protection only after confirming the required contexts and operational impact.
+- Deployment platform owner — investigate Vercel `build-rate-limit`; avoid repeated deploy attempts while quota-blocked.
+
+### (C) Next direct-release queue
+1. #786 after its four threads are resolved, fallback identity is integration-tested, exact-head Core CI is terminal-success, independent approval exists, and mergeability is rechecked.
+2. #756 after exact-head Core CI and immutable-event security review succeed.
+3. #766 after exact PR association tests, exact-head CI, and independent review.
+4. #745 after trusted workflow provenance is independently validated, base is reconciled, and exact-head CI completes.
+5. #731/#711 after thread resolution, base reconciliation, exact-head verification, and independent approval.
+
+**Round 87 disposition:** Main Vercel is FAILURE from external `build-rate-limit`; Main Actions is unverified because no exact-SHA workflow runs were returned. No PR is safely merge-authorized in the live inventory. The Round 87 handoff update is the completed delivery; no checks were represented as green and no merge was forced through the acceptance trust boundary.
