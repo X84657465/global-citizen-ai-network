@@ -451,7 +451,12 @@ test("prepared checkpoint requires valid reservations and remote evidence for te
       lease: { fencing_token: 7 }, taskId: "task", value, remotePullPresent,
     });
     if (accepted) {
-      assert.equal(await run(), value);
+      const actual = await run();
+      if (reservation.status === "branch_created" && !remotePullPresent) {
+        assert.deepEqual(actual, { ...value, shared_branch_checkpoint: true });
+      } else {
+        assert.equal(actual, value);
+      }
       assert.equal(writes, 1);
     } else {
       await assert.rejects(run());

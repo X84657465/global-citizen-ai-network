@@ -1242,3 +1242,63 @@ test("initial publication rejects incorrect remote object identity before branch
     });
   }
 });
+
+
+test("shared branch checkpoint survives lost SQLite without recreating Git objects", async (t) => {
+  const fixture = createAcceptedFixture(t);
+  const github = makeGitHubApi({ baseSha: fixture.baseSha });
+  const args = {
+    taskRecord: fixture.queue.get(fixture.taskId),
+    taskEvents: fixture.queue.events(fixture.taskId),
+    repositoryRoot: fixture.root,
+  };
+  await assert.rejects(publishAcceptedLocalFactoryTask({
+    ...args,
+    api: async (path, method = "GET", payload) => {
+      if (path.endsWith("/pulls") && method === "POST") throw new Error("simulated crash before PR");
+      return github.api(path, method, payload);
+    },
+    persistPublication: () => {},
+  }), /simulated crash before PR/);
+  assert.equal(fixture.queue.getPublication(fixture.taskId), null);
+  let status = "branch_created";
+  const coordinator = {
+    reservePublication: async () => ({ reserved: true, replayed: true, status }),
+    recordPublication: async (_lease, _key, next, _branch, _number, commit) => {
+      if (commit !== "c".repeat(40)) throw new Error("factory_publication_identity_is_immutable");
+      status = next;
+      return true;
+    },
+  };
+  const persistPublication = (value, context) => persistFactoryPublicationCheckpoint({
+    queue: fixture.queue, coordinator, lease: { fencing_token: 8 },
+    taskId: fixture.taskId, value, remotePullPresent: context.remotePullPresent,
+  });
+  for (const scenario of ["missing", "substituted"]) {
+    const writes = [];
+    await assert.rejects(publishAcceptedLocalFactoryTask({
+      ...args, persistPublication,
+      api: async (path, method = "GET", payload) => {
+        if (method !== "GET") writes.push(path);
+        if (path.includes("/git/ref/heads/")) {
+          if (scenario === "missing") throw Object.assign(new Error("Reference not found"), { status: 404 });
+          return { object: { sha: "d".repeat(40) } };
+        }
+        if (path.endsWith("/git/commits/" + "d".repeat(40))) {
+          return { sha: "d".repeat(40), parents: [{ sha: fixture.baseSha }], tree: { sha: "b".repeat(40) } };
+        }
+        return github.api(path, method, payload);
+      },
+    }), /Reference not found|factory_publication_identity_is_immutable/);
+    assert.deepEqual(writes, []);
+    assert.equal(status, "branch_created");
+    assert.equal(fixture.queue.getPublication(fixture.taskId).state, "prepared");
+  }
+  const start = github.calls.length;
+  const result = await publishAcceptedLocalFactoryTask({ ...args, persistPublication, api: github.api });
+  assert.equal(result.state, "draft_pr_created");
+  assert.equal(result.commit_sha, "c".repeat(40));
+  assert.equal(status, "published");
+  assert.deepEqual(github.calls.slice(start).filter(call => call.method !== "GET").map(call => call.path),
+    ["/repos/test-owner/test-repo/pulls"]);
+});
