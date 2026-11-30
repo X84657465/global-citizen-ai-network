@@ -538,3 +538,37 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - This section is the twelfth-round handoff update; it supersedes prior measurements only where fresh evidence is available.
 
 **Round result:** Main SHA `deff47a9b4cf88efab9cb3abb0f24d77249429d7`; current Main CI UNKNOWN. Five OPEN PRs remain; zero formal approvals. #706 CI and Factory E2E QUEUED; #711/#731 exact-head CI SUCCESS but policy/security review outstanding; #745 workflow list empty this round (previous PENDING is historical); #756 exact-head CI PENDING. No false green and no unsafe merge.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十二輪，fresh GitHub recheck）
+
+### Main baseline
+- Verified default branch `main` SHA: `deff47a9b4cf88efab9cb3abb0f24d77249429d7` (compare `main...deff47a` = IDENTICAL).
+- Prior baseline `0f73cc78212cc312fcebeecc338bb1d6096806d1` is exactly one commit behind Main.
+- Main combined status: Vercel SUCCESS. Main push Actions remains UNKNOWN / NOT VERIFIED; no full-green claim.
+
+### All OPEN PRs — exact HEAD, compare, CI and formal review
+| PR | Exact HEAD | Ahead / Behind | Core CI / key jobs | Formal reviews | Draft |
+|---|---|---:|---|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | 254 / 32 | CI #46317140702: resolver SUCCESS; Windows quality gates #141516632142 QUEUED. Factory E2E #46317140706: Windows local queue/worker/SQLite job #141516524330 QUEUED. Clippy #46317140699 and Preflight #46317140733 SUCCESS; metadata-only #46340713646 SKIPPED. | 256 COMMENTED / 0 APPROVED | YES |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | 31 / 35 | Core CI #46240216570 SUCCESS: resolver, Windows quality gates, Supabase/RLS, Ollama/local integration all SUCCESS; diagnostics/persistence jobs SKIPPED. Clippy #46240216530 SUCCESS. | 8 COMMENTED / 0 APPROVED | NO |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | 10 / 30 | Core CI #46289485129 SUCCESS: resolver, Windows quality gates, Supabase/RLS, Ollama/local integration all SUCCESS; diagnostics/persistence jobs SKIPPED. Clippy #46289098314 SUCCESS. | 4 COMMENTED / 0 APPROVED | NO |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | 47 / 23 | CI #46317202059 PENDING; resolver #141516719402 PENDING. Prior CI #46316565968 CANCELLED; Clippy #46316565976 SUCCESS. | 11 COMMENTED / 0 APPROVED | NO |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | 4 / 19 | CI #46314031767 PENDING; resolver #141506675321 PENDING. Prior CI #46313748885 and #46313585337 CANCELLED; Clippy #46313585343 SUCCESS. | 4 COMMENTED / 0 APPROVED | NO |
+
+### Risk / deployment
+- All five PRs compare as DIVERGED from current Main. No PR has a formal APPROVED review; COMMENTED is not approval.
+- All five exact HEAD combined statuses show Vercel FAILURE with external target `build-rate-limit`; this is not a source CI failure.
+- #706 remains high-risk P0 Factory core; do not un-Draft or merge while required Windows quality gates and Factory E2E are queued, Factory coordinator/publication acceptance remains incomplete, and independent approval is absent.
+- #711 and #731 alter CI/acceptance policy. Their exact-head core jobs passed, but both are materially behind/diverged and lack independent formal approval; skipped diagnostics/persistence jobs remain SKIPPED, not PASS. Rebase/review/revalidate before merge consideration.
+- #745 and #756 alter security-sensitive post-merge provenance. Both are pending exact-head CI and have outstanding security/trust-boundary review findings; HOLD.
+- #756 review specifically flags privileged `issues: write` audit execution under PR-controlled `pull_request` workflow definition. Do not merge until the privileged workflow is base-branch-controlled (e.g. trusted `pull_request_target` design) and regression-tested. #745 must retain trusted workflow-blob provenance and exact merged-HEAD association.
+
+### Round actions / disposition
+- Re-read current Main, all five OPEN PRs, exact HEADs, ahead/behind comparisons, workflow run/job states, combined statuses, and complete formal review inventories.
+- No PR met a safe merge/un-Draft threshold. No source code, workflows, secrets, permissions, branch protection, owner branches, or PR states were changed. No pending/queued workflow was rerun or duplicated.
+- This entry records the twelfth-round exact-HEAD evidence. The latest Main SHA supersedes the previous `0f73cc...` baseline; prior run IDs and review inventories remain historical where newer exact-head evidence differs.
+
+**Round result:** Main `deff47a9b4cf88efab9cb3abb0f24d77249429d7` / Vercel SUCCESS / Actions UNKNOWN; five OPEN PRs DIVERGED / 0 APPROVED; #706 quality + Factory E2E QUEUED; #745/#756 resolver PENDING; #711/#731 core CI SUCCESS but not accepted or authorized. No false green and no unsafe merge.
