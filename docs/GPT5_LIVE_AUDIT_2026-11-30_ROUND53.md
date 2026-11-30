@@ -1,3 +1,13 @@
+> **Historical snapshot clarification:** The inventory and Main SHA in the original Round 53 snapshot below were captured before PR #771 was merged. They are not the post-merge/current state. PR #771 merged at 2026-11-30T05:43:42Z; the merge commit advanced Main to `3f148514b6f453afbd1555f4d081d43dda77afb6`. This PR #773 was opened after that merge. The following correction supersedes any implication that #771 remained open after 05:43:42Z or that no merge occurred in the Round 53 closeout.
+
+## Post-merge correction (verified 2026-11-30 05:43–05:45 UTC)
+
+- PR #771 is CLOSED / MERGED; merge SHA and current Main SHA: `3f148514b6f453afbd1555f4d081d43dda77afb6`.
+- #771's merge was a documentation-only delivery. It did not establish code acceptance or make Main CI green.
+- Current Main combined status: Vercel FAILURE with target `build-rate-limit`; no pull-request-triggered workflow runs were returned for the merge SHA at this inspection. Do not infer CI success from the merge.
+- #773 exact HEAD `bd8a52456afba0feff12439f141292d174841bb1`: CI run `46361645785` PENDING with the metadata resolver job PENDING; rust-clippy `46361645766` SUCCESS; Vercel FAILURE (`build-rate-limit`). This is not full CI acceptance.
+- Six other PRs remain open: #706, #711, #731, #745, #756, and #766. Their acceptance/CI trust-boundary or Factory-core scopes remain separately gated; current exact-head run states must be refreshed before any later decision.
+
 # GPT5 Live Operations Audit — Round 53
 
 Date: 2026-11-30 (Asia/Taipei)
