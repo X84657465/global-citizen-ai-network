@@ -504,3 +504,37 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - This round's useful deliverable is a refreshed evidence record appended to this handoff file; previous round records remain historical and are superseded by this section for current state.
 
 **Round result:** Main remains `0f73cc78212cc312fcebeecc338bb1d6096806d1` / Vercel SUCCESS / Actions UNKNOWN; five OPEN PRs remain DIVERGED / 0 APPROVED; #706 quality+Factory E2E QUEUED; #745/#756 resolver PENDING; #711/#731 Core CI SUCCESS but not accepted or authorized. All five PR Vercel deployments are rate-limited. No false green and no unsafe merge.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十二輪，live recheck）
+
+### Main baseline
+- Latest default-branch commit observed: `deff47a9b4cf88efab9cb3abb0f24d77249429d7` (`docs(ops): refresh eleventh-round exact-head PR audit`).
+- Previous Main combined status was Vercel SUCCESS; this round did not obtain a fresh combined-status response for the current Main SHA. Current Main CI status: UNKNOWN / NOT VERIFIED.
+
+### Current OPEN PR inventory (metadata refreshed)
+| PR | Current HEAD | State | Draft | Files (+ / -) | Exact-head workflow evidence returned this round | Formal reviews |
+|---|---|---|---|---:|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | OPEN | YES | 70 (+8419 / -464) | Core CI #46317140702 QUEUED; resolver job previously observed SUCCESS; Windows quality gates #141516632142 QUEUED. Factory Local Loop Windows Validation #46317140706 QUEUED. Clippy and Preflight SUCCESS; metadata-only #46340713646 SKIPPED. | 256 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | OPEN | NO | 3 (+124 / -25) | Core CI #46240216570 SUCCESS; Clippy #46240216530 SUCCESS. | 8 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | OPEN | NO | 5 (+332 / -28) | Core CI #46289485129 SUCCESS; Clippy #46289098314 SUCCESS; older CI attempt CANCELLED. | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | OPEN | NO | 4 (+520 / -14) | Workflow-run lookup returned an empty list this round. Prior observed run #46317202059 was PENDING; do not carry that forward as a current terminal state. | 11 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | OPEN | NO | 2 (+17 / -12) | Core CI #46314031767 PENDING; earlier attempts CANCELLED; Clippy SUCCESS. | 4 COMMENTED / 0 APPROVED |
+
+### API and risk caveats
+- Exact-head workflow-run and review inventories were refreshed. PR metadata still reports mergeable=true, but that is not sufficient evidence for acceptance.
+- Fresh compare-commits requests against the current Main SHA returned GitHub API 404; ahead/behind counts therefore cannot be refreshed reliably in this round. Prior-round divergence counts are historical only and are not represented as current measurements.
+- Combined-status lookups for PR heads returned Ref not found in this round; do not claim a fresh Vercel result. The prior round observed Vercel `build-rate-limit` failures across all five PR heads.
+- No PR has a formal APPROVED review; COMMENTED reviews do not satisfy approval.
+- #706 remains clearly high-risk P0 core Factory work: 70 files and +8,419/-464, Draft, with Windows quality gates and Factory E2E queued.
+- #711 and #731 are CI/acceptance policy changes despite exact-head Core CI SUCCESS; #745 and #756 change security-sensitive acceptance audit provenance. They are not documentation-only or safe-to-merge by label/metadata alone.
+
+### Round action and decision
+- Reconfirmed repository default branch, current Main commit, all five OPEN PR records, immutable HEAD SHAs, draft flags, changed-file sizes, exact-head workflow-run inventory, and formal review counts.
+- No PR reached a defensible merge threshold. No draft was removed; no PR was merged. No code, branch protection, workflow, secret, or permission was modified.
+- A GitHub compare API 404 and combined-status Ref-not-found are recorded as evidence gaps, not interpreted as success or as a code failure. No duplicate CI was dispatched while existing jobs remain queued/pending.
+- This section is the twelfth-round handoff update; it supersedes prior measurements only where fresh evidence is available.
+
+**Round result:** Main SHA `deff47a9b4cf88efab9cb3abb0f24d77249429d7`; current Main CI UNKNOWN. Five OPEN PRs remain; zero formal approvals. #706 CI and Factory E2E QUEUED; #711/#731 exact-head CI SUCCESS but policy/security review outstanding; #745 workflow list empty this round (previous PENDING is historical); #756 exact-head CI PENDING. No false green and no unsafe merge.
