@@ -2558,3 +2558,8 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 - No PR was merged or marked ready; no force-push, branch protection, secret/permission, production-data, or security-gate changes were made.
 
 **Round 64 result:** direct Main handoff refresh is the deliverable. 0 PR merged; 0 Draft released; 6 OPEN PRs remain. Main Vercel SUCCESS; exact-SHA Core CI UNVERIFIED (0 runs). All six OPEN PRs remain DIVERGED.
+
+
+### Round 64 post-commit status correction
+- The Round 64 handoff commit bf54d0884d5ce66c4d460dfdba9448a58b35d6b6 was rechecked after writing. Its exact-SHA workflow lookup returned 0 runs; Core CI remains UNVERIFIED.
+- Its own combined Vercel status is FAILURE with target indicating build-rate-limit. The Vercel SUCCESS observed on prior Main SHA 983cfdf4 is historical and must not be carried forward to bf54d088.
