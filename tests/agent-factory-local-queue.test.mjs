@@ -1398,3 +1398,23 @@ test("breaker transitions roll back atomically when coordinator outbox insertion
     }
   }, { now: () => current, systemRetryDelayMs: delay, maxSystemRetryDelayMs: delay });
 });
+
+test("queue rejects configured delays that can overflow an absolute SQLite timestamp", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-safe-delay-"));
+  try {
+    for (const options of [
+      { leaseMs: Number.MAX_SAFE_INTEGER },
+      { retryDelayMs: Number.MAX_SAFE_INTEGER },
+      { systemRetryDelayMs: Number.MAX_SAFE_INTEGER, maxSystemRetryDelayMs: Number.MAX_SAFE_INTEGER },
+      { maxSystemRetryDelayMs: Number.MAX_SAFE_INTEGER },
+    ]) {
+      assert.throws(() => createLocalFactoryQueue({
+        databasePath: join(directory, "queue.sqlite"),
+        now: () => 1_800_000_000_000,
+        ...options,
+      }), /safe absolute timestamp range/);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
