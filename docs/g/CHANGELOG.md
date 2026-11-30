@@ -1,5 +1,10 @@
 # G — Changelog
 
+## 0.1.4 — 2026-11-30
+
+- Reject zero and leading-zero GitHub Actions job URL IDs; require canonical positive decimal run and job IDs.
+- Add regressions for `/job/000456` and `/job/0`; preserve fail-closed, advisory-only release assessment.
+
 ## 0.1.3 — 2026-11-23
 
 - Reject canonical array-index properties outside the declared array length in exact-head CI evidence snapshots.
