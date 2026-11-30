@@ -1,5 +1,41 @@
 # GCAN B Product Baseline Report
 
+## 0.3 Live repository refresh — exact Main 3db6e13 (2026-12-01, latest observed)
+
+**Refresh status:** CURRENT LIVE SNAPSHOT. This section supersedes 0.2 and earlier snapshots for current-state decisions. Historical inventory and acceptance details below remain historical unless explicitly re-verified.
+
+- Main HEAD: `3db6e138ce159623004c0972d067b03e96748444`; latest commit `docs(b-product): refresh exact-main acceptance evidence`.
+- Main PR Acceptance Gate: run `46525585905`, job `142225600706`, FAILURE on exact Main SHA. This is the policy gate result, not a B runtime test.
+- Main Core CI: run `46519724319` remains QUEUED; resolver job `142204902036` SUCCESS; Windows quality-gates job `142205044777` QUEUED. Tests, types, lint, audit and production build are NOT RUN until that job executes.
+- Latest Main security scan: run `46524908797`, job `142223227867`, FAILURE. Job log explicitly reports `Unauthorized. Specify access token` for `package-lock.json`; enterprise billing-plan validation also failed due to connection error and fingerprint analysis was not run. This is scanner authorization/configuration failure, NOT a vulnerability finding. No successful SCA result is established.
+- Latest recovery observer evidence: run `46525634688`, job `142225772993` SUCCESS. Recovery evidence does not replace required Core CI, security scan or acceptance.
+- Main combined status: Vercel FAILURE — `Deployment rate limited — retry in 24 hours`. External preview/deployment quota issue, not a code-test result.
+- Eight open PRs, all unmerged at this refresh:
+  - #837 OPEN / NOT DRAFT / mergeable=true / mergeable_state=unstable; head `2b0690b702799fab2160b5d2527d8e38507de0eb`.
+  - #789 OPEN / DRAFT / mergeable=true / unstable; head `d2c92ca5d01b633315db2bd97beb4eb9d19fc164`.
+  - #797 OPEN / DRAFT / mergeable=true / unstable; head `0905409c60b58fb158259222edf596676257bad2`.
+  - #745 OPEN / NOT DRAFT / mergeable=false / dirty; head `a0f67b7665150cb6b8a9f860c221446aa28b4150`.
+  - #731 OPEN / NOT DRAFT / mergeable=false / dirty; head `f8a9e985b4b57eecea495ed21b31979e51881afd`.
+  - #756 OPEN / NOT DRAFT / mergeable=true / unstable; head `4677629960250a3b322804f80ac720ca659282ee`.
+  - #766 OPEN / NOT DRAFT / mergeable=false / dirty; head `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`.
+  - #711 OPEN / NOT DRAFT / mergeable=false / dirty; head `7042a460af62518beb7b3414df00cd1841b48bce`.
+- PR #837 exact-head Acceptance Gate: latest observed run `46525339815`, job `142224730881`, FAILURE; prior run `46525140639`, job `142224064016`, FAILURE; run `46524962459`, job `142223425615`, FAILURE. Latest log says `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING`, and `APPROVAL_MISSING`. PR body has been updated with ownership, risk, allowed paths, exact evidence, rollback and merge authorization; description repair alone does not satisfy CI or independent review.
+- PR #837 reviews: no independent GPT3 APPROVED review verified. GPT3 review request is recorded in PR comments. Current-head independent approval remains MISSING.
+- Issue #479: OPEN; B Product acceptance remains 17/17 rows NOT RUN / NOT ACCEPTED. Browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E execution remain NOT RUN / UNKNOWN.
+- A→B contract remains preparation-only. B Runtime remains BLOCKED / PREPARATION ONLY.
+
+**Current blockers and owners:**
+1. Factory Core CI queue / zero-execution quality-gates job `142205044777` — GPT1 / Factory owner.
+2. Debricked authorization and enterprise-plan connection — GPT2 security/tooling owner; restore approved scanner credentials/configuration through authorized secret management. GPT4 did not access or change secrets.
+3. Main Acceptance Gate failure `46525585905` — GPT1/GPT3 to inspect trusted acceptance policy and exact Main required-job evidence; do not treat the gate itself as passed.
+4. PR #837 required CI and independent current-head review — GPT4 maintains documentation scope; GPT3 owns independent technical review. No self-approval.
+5. Vercel rate limit — external provider / project owner.
+6. B runtime acceptance — GPT4 maintains Issue #479 and acceptance matrix; execution remains behind Factory-first requirements and independent review.
+
+**Scope:** Documentation-only evidence refresh. No B source, database schema, RLS, workflow, secret, provider traffic, production data, Factory private state, Runner or deployment was changed.
+
+---
+
 ## 0.2 Live repository refresh — exact Main 3db6e13 (2026-12-01, 06:11 Asia/Taipei)
 
 **Refresh status:** LIVE SNAPSHOT — this section supersedes the older live snapshots below for current-state decisions. Historical inventories remain historical unless explicitly re-verified.
