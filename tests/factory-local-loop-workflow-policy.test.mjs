@@ -39,7 +39,7 @@ test("Factory Windows E2E supersedes stale PR #789 synchronize runs only", () =>
   assert.match(admission[1], /github\.event_name == 'pull_request_target'/);
   assert.match(admission[1], /github\.event\.pull_request\.base\.ref == 'main'/);
   assert.match(admission[1], /github\.event\.pull_request\.number == 789/);
-  assert.match(admission[1], /github\.event\.pull_request\.head\.sha == '63331f4d53194625b41244dffb1f7e959115f200'/);
+  assert.match(admission[1], /github\.event\.pull_request\.head\.sha == 'f2521a695f04d9cca0a7c0db319e793801753921'/);
   assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request_target'/,
     "non-PR events must never bypass the trusted-runner allowlist");
 });
@@ -143,14 +143,14 @@ test("Windows E2E admits only the exact authorized Factory loop PR HEAD", () => 
   assert.doesNotMatch(workflow, /^\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
   assert.match(workflow, /github\.event_name == 'pull_request_target'/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
-  assert.match(workflow, /github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.sha == '63331f4d53194625b41244dffb1f7e959115f200'/);
+  assert.match(workflow, /github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.sha == 'f2521a695f04d9cca0a7c0db319e793801753921'/);
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
   assert.doesNotMatch(workflow, /github\.event\.pull_request\.number == 706|github\.event\.pull_request\.number == 710/);
   const linuxAdmission = /^    if: (.+)$/m.exec(workflowJob("linux-ollama-agent-validation"));
   assert.ok(linuxAdmission);
   assert.match(linuxAdmission[1], /github\.event\.pull_request\.number == 789/);
-  assert.match(linuxAdmission[1], /github\.event\.pull_request\.head\.sha == '63331f4d53194625b41244dffb1f7e959115f200'/);
+  assert.match(linuxAdmission[1], /github\.event\.pull_request\.head\.sha == 'f2521a695f04d9cca0a7c0db319e793801753921'/);
 });
 
 test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {
