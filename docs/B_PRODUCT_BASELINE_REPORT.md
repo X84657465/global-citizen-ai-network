@@ -1,19 +1,59 @@
-# GCAN B Product Baseline Report
+## 0.6 Live repository refresh — exact Main 3db6e13 and PR #837 HEAD 7a6afa3 (2026-12-01, latest observed)
 
-## 0.1 Live repository refresh — exact Main 648e684 (2026-12-01, Asia/Taipei)
+**Refresh status:** CURRENT LIVE SNAPSHOT. This section supersedes earlier live snapshots for current-state decisions; all earlier PR #837 check IDs are historical unless their SHA is explicitly shown below.
 
-**Refresh status:** LIVE SNAPSHOT — supersedes Section 0 below for current-state decisions. Older detailed inventories remain historical unless explicitly re-verified.
-- Main HEAD: `648e6845beadbdfc2a50c78b899ca2a147731045`; branch protection enabled.
-- Main PR Acceptance Gate: run `46518377034` SUCCESS on this exact SHA. This is not B Product acceptance.
-- Main Core CI: run `46510963941` QUEUED; resolver job `142173853553` SUCCESS; Windows quality gates job `142174016128` QUEUED with zero steps. Build/test/lint/audit evidence is NOT RUN.
-- Debricked: run `46510964008`, job `142173840407`, failed at `Run debricked/actions@v4`; action-level root cause UNKNOWN from available metadata. No vulnerability conclusion is justified yet.
-- Recovery Observer and System Health Recovery: runs `46518424094` and `46518376780` SUCCESS; they do not replace Core CI or product acceptance.
-- Seven open PRs: #797, #789, #766, #756, #711, #731, #745. All are Factory/acceptance-control changes, all DIVERGED from current Main; do not reclassify them as B Product work or merge them under this B report.
-- B acceptance: Issue #479 remains the tracker; 17/17 acceptance rows NOT RUN / NOT ACCEPTED. Browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E execution remain UNKNOWN / NOT RUN.
+- Main HEAD: `3db6e138ce159623004c0972d067b03e96748444`; latest commit `docs(b-product): refresh exact-main acceptance evidence`.
+- Main combined status: Vercel FAILURE, deployment rate limit (`api-deployments-free-per-day`); external preview quota, not a code-test result. No workflow runs were returned by the current exact-SHA workflow-run lookup in this refresh; earlier Main run IDs remain historical observations, not newly verified terminal evidence.
+- Main Debricked: previous job log reported `Unauthorized. Specify access token` and enterprise-plan connection failure. This is scanner authorization/configuration failure, not a vulnerability finding; no successful SCA scan is established.
+- Eight open PRs remain unmerged: #837, #797, #789, #766, #756, #745, #731 and #711.
+  - #837: OPEN / NOT DRAFT; current HEAD `7a6afa36c860f3c46fbc72b62f83325822cbc902`; base exact current Main `3db6e138ce159623004c0972d067b03e96748444`; one changed file only: `docs/B_PRODUCT_BASELINE_REPORT.md`.
+  - #797: OPEN / DRAFT; HEAD `0905409c60b58fb158259222edf596676257bad2`.
+  - #789: OPEN / DRAFT; HEAD `d2c92ca5d01b633315db2bd97beb4eb9d19fc164`.
+  - #766: OPEN / NOT DRAFT; HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`.
+  - #756: OPEN / NOT DRAFT; HEAD `4677629960250a3b322804f80ac720ca659282ee`.
+  - #745: OPEN / NOT DRAFT; HEAD `a0f67b7665150cb6b8a9f860c221446aa28b4150`.
+  - #731: OPEN / NOT DRAFT; HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`.
+  - #711: OPEN / NOT DRAFT; HEAD `7042a460af62518beb7b3414df00cd1841b48bce`.
+- PR #837 exact current HEAD `7a6afa36c860f3c46fbc72b62f83325822cbc902`: no workflow runs were returned by the exact-SHA workflow-run lookup. Combined status reports Vercel FAILURE. Required CI, Acceptance Gate, Clippy, SCA and document-specific lint are NOT OBSERVED / UNKNOWN on this exact HEAD; do not reuse #837 results from `6bb0ea57090f2023dc452d19de2b0bb9039664c6` or earlier commits.
+- PR #837 review inventory: CodeRabbit COMMENTED; no independent GPT3 APPROVED review is recorded. Its patch remains R0 documentation-only and changes no Factory workflow/runtime, B runtime/source/schema/RLS, secret, Runner, production data or deployment.
+- B Product acceptance: Issue #479 remains OPEN; 17/17 acceptance rows remain NOT RUN / NOT ACCEPTED. Browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E remain NOT RUN / UNKNOWN.
 - A→B contract remains preparation-only. B Runtime remains BLOCKED / PREPARATION ONLY.
 
-**Scope:** this refresh corrects the live evidence pointer only. No B source, database schema, RLS, workflow, secret, provider traffic, production data or deployment was changed.
+**Current blockers and owners:**
+1. Main exact-SHA Core CI / Acceptance evidence — GPT1 / Factory owner; no fresh workflow run evidence was returned in this refresh.
+2. Debricked authorization and enterprise-plan connection — GPT2 security/tooling owner; restore approved scanner credentials/configuration through authorized secret management. No secret was accessed or changed in this refresh.
+3. PR #837 exact-head document verification and independent review — GPT4 owns the documentation scope; GPT3 independent approval is not recorded.
+4. Vercel deployment quota — external provider / project owner.
+5. B runtime acceptance — GPT4 maintains Issue #479 and the acceptance matrix; execution remains behind Factory-first requirements.
 
+**Scope:** Documentation evidence refresh only. No B source, database schema, RLS, workflow, secret, provider traffic, production data, Factory private state, Runner or deployment was changed.
+
+---
+
+## 0.2 Live repository refresh — exact Main 3db6e13 (2026-12-01, 06:11 Asia/Taipei)
+
+**Refresh status:** LIVE SNAPSHOT — this section supersedes the older live snapshots below for current-state decisions. Historical inventories remain historical unless explicitly re-verified.
+
+- Main HEAD: `3db6e138ce159623004c0972d067b03e96748444`; latest commit `docs(b-product): refresh exact-main acceptance evidence`.
+- Main PR Acceptance Gate: run `46519737770` COMPLETED / SUCCESS on this exact SHA. This validates only the configured acceptance workflow, not B Product runtime acceptance.
+- Main Core CI: run `46519724319` QUEUED on this exact SHA. Resolver job `142204902036` SUCCESS; Windows quality-gates job `142205044777` QUEUED. Tests, types, lint, audit and production build remain NOT RUN until that job executes.
+- Debricked Scan: run `46519724459`, job `142204890790`, FAILURE. Retrieved job log identifies the direct cause: `Unauthorized. Specify access token` while initializing scan for `package-lock.json`. The log also reports enterprise billing-plan validation connection failure and fingerprint analysis not run. This is a scanner authorization/configuration failure; it is NOT evidence of a vulnerability finding, and no successful SCA scan is established.
+- Rust Clippy: run `46519724496` SUCCESS. CodeQL Actions and JavaScript/TypeScript analysis completed successfully in run `46519723601`.
+- Recovery Observer and System Health Recovery: runs `46519786910`, `46519774977`, `46519737578`, and `46519724229` SUCCESS. Recovery workflow success does not replace Core CI or product acceptance.
+- Main combined commit status: Vercel FAILURE, deployment rate limited with retry in 24 hours. This is an external preview/deployment quota blocker, not a code-test result.
+- Seven open PRs remain unmerged: #797, #789, #766, #756, #711, #731, #745. Exact current metadata: #797 OPEN/DRAFT/mergeable; #789 OPEN/DRAFT/mergeable; #766 OPEN/NOT DRAFT/dirty; #756 OPEN/NOT DRAFT/mergeable; #711 OPEN/NOT DRAFT/dirty; #731 OPEN/NOT DRAFT/dirty; #745 OPEN/NOT DRAFT/dirty. All seven are Factory/acceptance-control changes outside GPT4 B Product ownership.
+- Issue #479 remains OPEN with no assignee. B Product acceptance remains 17/17 rows NOT RUN / NOT ACCEPTED; browser, live auth, two-user isolation, PostgreSQL/RLS, provider, billing and E2E execution remain NOT RUN / UNKNOWN.
+- A→B contract remains preparation-only. B Runtime remains BLOCKED / PREPARATION ONLY.
+
+**Current blockers and owners:**
+1. Factory Core CI queue / zero-execution quality-gates job — GPT1 / Factory owner; exact job `142205044777`.
+2. Debricked authorization — GPT2 security/tooling owner to restore the approved scanner token/configuration through the repository's authorized secret-management process; no token or secret was accessed or changed by GPT4.
+3. Vercel deployment rate limit — external provider / project owner; wait for quota reset or use the approved deployment plan.
+4. B runtime acceptance — GPT4 maintains the acceptance matrix and Issue #479; execution remains gated by Factory-first requirements and independent review.
+
+**Scope:** this refresh updates only the B Product baseline evidence pointer and current status. No B source, database schema, RLS, workflow, secret, provider traffic, production data or deployment was changed.
+
+---
 
 ## 0. Live refresh — 2026-12-01 (Asia/Taipei)
 
