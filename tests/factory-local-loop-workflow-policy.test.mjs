@@ -133,5 +133,5 @@ test("privileged self-hosted Windows execution fails closed until runner isolati
     "OIDC-enabled self-hosted execution must require an explicit isolation attestation");
   assert.match(workflow, /id-token: write/,
     "OIDC permission is retained only behind the fail-closed runner isolation gate");
-  assert.ok(workflow.includes("Keep it unset/false until the self-hosted Windows Runner is ephemeral and isolated."));
+  assert.ok(workflow.includes("unset/false until the self-hosted Windows Runner is ephemeral and isolated."));
 });
