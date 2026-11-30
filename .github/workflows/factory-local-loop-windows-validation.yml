@@ -32,15 +32,17 @@ permissions:
   id-token: write
 
 # Factory E2E evidence is bound to one exact PR head. On a new PR synchronize,
-# cancel the obsolete SHA run so the single Windows Runner validates the latest
+# cancel the obsolete SHA run so the isolated Windows Runner validates the latest
 # revision; manual dispatches do not cancel a running diagnostic attempt.
+# The repository variable is an explicit fail-closed attestation gate: keep it
+# unset/false until the self-hosted Windows Runner is ephemeral and isolated.
 concurrency:
   group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.number == 789 && github.event.action == 'synchronize' }}
 
 jobs:
   windows-local-loop-validation:
-    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == 'd7e4827d02bf39731bbb7b7f43e9724fd5811332') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner)
+    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '766623e8a1f3a835da6774a2284c6ad90489f6f0') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner)) && vars.GCAN_FACTORY_WINDOWS_RUNNER_ISOLATED == 'true'
     name: Windows local queue, worker and SQLite read-back
     runs-on: [self-hosted, Windows, X64]
     permissions:
