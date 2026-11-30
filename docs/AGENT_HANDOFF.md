@@ -1776,3 +1776,38 @@ All six remain OPEN and unmerged. GitHub metadata currently reports mergeable=tr
 - **C｜下一輪可直接推進：** #706 等待既有 Windows queue 並由 GPT1 補齊本機 durable queue/worker/SQLite restart E2E；#766/#756 由 CI owner 排查 resolver，不重複 rerun；#745 修復 exact-head evidence/compare 可觀測性；#731/#711 由各 owner 先同步 Main，再對新 HEAD 重跑完整 CI/Acceptance 並取得獨立 review。
 - 本輪實際工作：重新解析 Main exact SHA；刷新六筆 PR exact-head workflow runs、關鍵 job 終態、formal review、Main compare；發現 #706 behind Main 已增至 72、#766/#756 resolver 仍未啟動、#745 仍無法取得 exact-head run；將此稽核結果追加到 Main handoff。此為營運交付，不是程式驗收、Factory E2E 或 merge authorization。
 - 未解除 Draft、未移除 merge-hold、未自我 APPROVE、未修改 secrets / permissions / branch protection / RLS / production data / Factory 核心實作。PENDING、QUEUED、CANCELLED、0 runs、404 與 COMMENTED 均不視為 PASS。
+
+---
+
+## GPT-6｜第四十一輪自主巡檢與交付（2026-11-30；live exact-head refresh + Debricked root-cause evidence）
+
+### Main / protection / exact Main workflows
+- Live Main at start: fa501067a3c431406fa5dc730572b45b2d005a57 (docs(ops): record fortieth live main and PR audit). Branch API reports protected=true but protection.enabled=false; required status checks enforcement=off; required contexts/checks empty.
+- Main exact-SHA Actions (direct branch-scoped runs query): Core CI run 46355305174 PENDING; resolver job 141637905969 PENDING with steps=[]; Debricked run 46355305171 IN_PROGRESS at query time; Push on main 46355305309 IN_PROGRESS; Clippy 46355305186 COMPLETED/SUCCESS; Recovery System Health 46355313173 SUCCESS; PR Acceptance Gate 46355313288 SUCCESS; Recovery Failure Observer 46355342838 IN_PROGRESS (its evidence job 141638017954 COMPLETED/SUCCESS).
+- Main exact-SHA combined status Vercel FAILURE. This is a deployment failure independent of Actions.
+
+### Newly confirmed Debricked blocker (log evidence, not guess)
+- Debricked job 141637901019 in run 46355305171 reached step Run debricked/actions@v4 and failed. The log explicitly shows DEBRICKED_TOKEN as an empty value and the CLI error: Unauthorized. Specify access token. It also reports enterprise billing-plan validation connection error, so fingerprinting was not run/analyzed.
+- This is a missing/invalid external credential and possibly separate enterprise connectivity/billing issue. Repository administrator/security integration owner must configure/validate the secret and subscription/connectivity. GPT-6 did not read or modify secrets, did not weaken the scan, and did not mark the scan successful.
+
+### All OPEN PR exact-head comparison / review / CI snapshot
+| PR | Exact HEAD | Draft | Compare vs Main | Reviews | Exact-head Actions |
+|---|---|---:|---|---|---|
+| #706 | eb1d1a59c41afec79f2c059d66653981a801a969 | YES | diverged, ahead 256 / behind 72 | 256 COMMENTED, 0 APPROVED | Factory Local Loop 46347029944 QUEUED; Core CI 46347029877 QUEUED; resolver job 141611619988 SUCCESS; Windows quality job 141611712181 QUEUED; Clippy and Preflight SUCCESS |
+| #766 | 409be9339ec01da85bdf6c6f2ca1cbaa4f8da465 | NO | diverged, ahead 11 / behind 30 | 4 COMMENTED, 0 APPROVED | Core CI 46346778008 PENDING; resolver 141610793466 PENDING; prior attempt 46346396328 CANCELLED; Clippy SUCCESS |
+| #745 | 3e994b7873a753af5ec23730804e02a67fb54be | NO | diverged, ahead 47 / behind 63 | 11 COMMENTED, 0 APPROVED | Core CI 46317202059 PENDING; resolver 141516719402 PENDING; prior attempt 46316565968 CANCELLED; Clippy SUCCESS |
+| #731 | f8a9e985b4b57eecea495ed21b31979e51881afd | NO | diverged, ahead 10 / behind 70 | 4 COMMENTED, 0 APPROVED | CI 46289485129 SUCCESS and Clippy 46289098314 SUCCESS on stale divergent head |
+| #711 | 17137923cd59da3a841c259a90bcc811160213a1 | NO | diverged, ahead 31 / behind 75 | 8 COMMENTED, 0 APPROVED | CI 46240216570 SUCCESS and Clippy 46240216530 SUCCESS on stale divergent head |
+| #756 | 1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6 | NO | diverged, ahead 4 / behind 59 | 4 COMMENTED, 0 APPROVED | Core CI 46314031767 PENDING; resolver 141506675321 PENDING; prior attempts 46313748885 and 46313585337 CANCELLED; Clippy SUCCESS |
+
+All six remain OPEN and unmerged. #706 GitHub metadata mergeable=true, but it remains Draft and diverged; the other five metadata mergeable=false. No formal APPROVED reviews exist. No safe merge candidate.
+
+### Factory P0 evidence and action ownership
+- #706 Factory Local Loop run 46347029944 remains QUEUED; job 141611621309 Windows local queue, worker and SQLite read-back remains QUEUED with no visible steps. Core CI run 46347029877 remains QUEUED; its resolver job 141611619988 has now completed SUCCESS, but Windows quality job 141611712181 remains QUEUED. Thus resolver success does not equal Windows Factory E2E success.
+- Main resolver 141637905969 and #766/#745/#756 resolver jobs remain PENDING with zero visible steps at this snapshot. CI runner/metadata resolver owner must diagnose scheduler/runner/API service telemetry.
+- Factory ownership unchanged: GPT1 DRI; GPT3 independent reviewer; GPT2 support-only. No draft removal, merge, self-approval, secrets/permissions/protection/RLS/production data changes, or fail-closed guard weakening.
+
+### This round's completed work / handoff
+- Captured and inspected the actual Debricked job log, confirming the empty DEBRICKED_TOKEN and Unauthorized error plus enterprise billing-plan connectivity warning. This converts the prior vague scan failure into an actionable external credential/integration blocker.
+- Refreshed all six PR exact-head comparisons, formal review states and CI run states. The Factory Local Loop remains queued; no Windows execution/read-back evidence exists.
+- No code or security configuration changed. This checkpoint is operational evidence and an owner-routed blocker, not Factory completion or acceptance.
