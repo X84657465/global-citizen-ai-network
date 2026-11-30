@@ -298,7 +298,8 @@ jobs:
             const existingIssues = await github.paginate(github.rest.issues.listForRepo, {
               owner, repo, state: 'open', per_page: 100
             });
-            const existing = existingIssues.find(issue => !issue.pull_request && issue.body && issue.body.includes(marker));
+            const existing = existingIssues.find(issue => !issue.pull_request && issue.body &&
+              issue.body.includes(marker) && issue.user && issue.user.login === 'github-actions[bot]');
             let incidentNumber;
             if (existing) {
               await github.rest.issues.update({ owner, repo, issue_number: existing.number, body });
