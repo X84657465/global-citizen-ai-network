@@ -6,6 +6,8 @@ const REQUIRED_CI_JOBS = [
 ];
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_STEPS = Object.freeze([
+  "Verify trusted workflow policy",
+  "Verify exact checked-out candidate",
   "Verify local Factory source syntax",
   "Exercise desktop one-click Windows supervisor harness",
   "Verify cross-executor lease fencing against the live Factory control plane",

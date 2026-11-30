@@ -21,6 +21,8 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
 });
 
 const factoryStepNames = [
+  "Verify trusted workflow policy",
+  "Verify exact checked-out candidate",
   "Verify local Factory source syntax",
   "Exercise desktop one-click Windows supervisor harness",
   "Verify cross-executor lease fencing against the live Factory control plane",

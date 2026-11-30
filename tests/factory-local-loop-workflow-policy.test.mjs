@@ -110,3 +110,17 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
   }
   assert.doesNotMatch(sqlite[1], /\bnode\s+-e\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
 });
+
+test("trusted policy is validated before candidate checkout and candidate SHA is verified", () => {
+  const trusted = workflow.indexOf("- name: Checkout trusted workflow revision");
+  const policy = workflow.indexOf("- name: Verify trusted workflow policy");
+  const candidate = workflow.indexOf("- name: Checkout exact branch revision");
+  const verify = workflow.indexOf("- name: Verify exact checked-out candidate");
+  const source = workflow.indexOf("- name: Verify local Factory source syntax");
+  assert.ok(trusted >= 0 && trusted < policy && policy < candidate && candidate < verify && verify < source);
+  assert.ok(workflow.slice(trusted, policy).includes("ref: ${{ github.workflow_sha }}"));
+  assert.ok(workflow.slice(policy, candidate).includes("node --test tests/factory-local-loop-workflow-policy.test.mjs"));
+  assert.ok(workflow.slice(candidate, verify).includes("ref: ${{ github.event.pull_request.head.sha || github.sha }}"));
+  assert.ok(workflow.slice(verify, source).includes("$actual = git rev-parse HEAD"));
+  assert.ok(workflow.slice(verify, source).includes("[string]$actual -cne $env:FACTORY_EXPECTED_HEAD"));
+});

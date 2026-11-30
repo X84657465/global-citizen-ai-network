@@ -51,16 +51,38 @@ jobs:
       run:
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
     steps:
+      - name: Checkout trusted workflow revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.workflow_sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Verify trusted workflow policy
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/factory-local-loop-workflow-policy.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Trusted workflow policy regression failed." }
+
       - name: Checkout exact branch revision
         uses: actions/checkout@v5
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: "22.13.0"
+      - name: Verify exact checked-out candidate
+        env:
+          FACTORY_EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actual = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or [string]$actual -cne $env:FACTORY_EXPECTED_HEAD) {
+            throw "Factory candidate checkout does not match the admitted revision."
+          }
 
       - name: Verify local Factory source syntax
         id: factory_syntax
