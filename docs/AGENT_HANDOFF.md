@@ -398,3 +398,40 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - No secrets, repository permissions, branch protection, owner branches, or merge state were changed. No duplicate workflow dispatch was attempted.
 
 **Round result:** refreshed exact-head audit and handoff delivered; Main Vercel SUCCESS / Main Actions UNKNOWN; five PRs DIVERGED with 0 APPROVED; #706 Factory jobs QUEUED, #745/#756 resolver PENDING, all PR deployments rate-limited. Factory remains NOT ACCEPTED.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第九輪）
+
+### Main and exact-head refresh
+- Latest commit index and `base=main, head=0786be92a40a8d51641fac48699f0c13603607bd` comparison confirm Main remains `0786be92a40a8d51641fac48699f0c13603607bd` (IDENTICAL).
+- Main combined status currently reports Vercel SUCCESS.
+- Main commit workflow reader still returns no runs; Main push Actions remains UNKNOWN / NOT VERIFIED.
+
+### OPEN PRs against current Main
+| PR | HEAD | Ahead | Behind | Compare | Core CI | Vercel | Formal reviews |
+|---|---|---:|---:|---|---|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | 254 | 29 | DIVERGED | QUEUED | FAILURE / build-rate-limit | 256 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | 31 | 32 | DIVERGED | SUCCESS | FAILURE / build-rate-limit | 8 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | 10 | 27 | DIVERGED | SUCCESS (older attempt CANCELLED) | FAILURE / build-rate-limit | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | 47 | 20 | DIVERGED | PENDING | FAILURE / build-rate-limit | 11 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | 4 | 16 | DIVERGED | PENDING | FAILURE / build-rate-limit | 4 COMMENTED / 0 APPROVED |
+
+### Job-level recheck
+- #706 CI run `46317140702`: metadata resolver `141516522523` SUCCESS (9 steps); Windows quality gates `141516632142` QUEUED.
+- #706 Factory Local Loop run `46317140706`: Windows queue/worker/SQLite read-back `141516524330` QUEUED.
+- #745 run `46317202059`: metadata resolver `141516719402` PENDING.
+- #756 run `46314031767`: metadata resolver `141506675321` PENDING.
+- No queued/pending job has acquired a terminal state or execution steps. No rerun/dispatch was issued.
+
+### Round outcome and decisions
+- Rechecked latest Main, all five OPEN PR immutable HEADs, divergence counts, combined statuses, workflow runs, exact job states, and formal reviews.
+- Main Vercel returned SUCCESS in this refresh; this does not establish Main Actions success because no Main push workflow run is visible through the available reader.
+- All PRs remain diverged and have zero formal APPROVED reviews. #706 remains Draft. The other PRs are not merge-ready despite `mergeable=true` metadata.
+- Behind counts have increased by one versus the prior Main snapshot for each PR; branches are not converging with Main.
+- Vercel failures on PRs still identify external `build-rate-limit`, not a source-code test failure.
+- No secrets, permissions, branch protection, owner branches, Draft state, or merge state were modified. Do not self-approve or merge.
+- Remaining blockers: Windows self-hosted runner/dispatch availability, Vercel quota, Debricked token/subscription, and required exact-head Factory E2E plus independent review.
+
+**Round result:** no new Factory execution evidence; exact-head audit refreshed and documented. Main Vercel SUCCESS / Actions UNKNOWN; five PRs DIVERGED / zero APPROVED; #706 queue jobs QUEUED; #745/#756 resolver jobs PENDING. Factory remains NOT ACCEPTED.
