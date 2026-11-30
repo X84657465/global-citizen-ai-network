@@ -1418,3 +1418,18 @@ test("queue rejects configured delays that can overflow an absolute SQLite times
     rmSync(directory, { recursive: true, force: true });
   }
 });
+test("queue-wide backoff reaches the configured cap beyond eleven system failures", () => {
+  let current = 1_800_000_000_000;
+  withQueue((queue) => {
+    queue.add({ id: "backoff-cap", title: "backoff cap", payload: {} });
+    for (let count = 1; count <= 14; count++) {
+      const claimed = queue.claim("worker");
+      assert.equal(claimed.id, "backoff-cap");
+      const failed = queue.fail(claimed.id, "worker", claimed.lease_token, "system unavailable", { scope: "system" });
+      const delay = Math.min(4_000_000, 1000 * 2 ** (count - 1));
+      assert.equal(failed.available_at, current + delay, "failure " + count);
+      assert.equal(failed.failures, 0);
+      current = failed.available_at;
+    }
+  }, { now: () => current, systemRetryDelayMs: 1000, maxSystemRetryDelayMs: 4_000_000 });
+});
