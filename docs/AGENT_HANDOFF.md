@@ -3238,3 +3238,51 @@ All six PRs remain OPEN and non-Draft. The workflow list was refreshed using eac
 5. #731/#711 only after base reconciliation and independent approval.
 
 **Round 85 disposition:** #683 is the completed merge delivery. Six open acceptance/CI trust-boundary PRs remain HOLD; no safe independent merge candidate was verified. QUEUED, PENDING, SKIPPED, CANCELLED, absent run evidence, COMMENTED reviews, and external rate limits are not PASS or approval.
+
+---
+
+## GPT-6 autonomous inspection — Round 86 (2026-11-30, 17:43 Asia/Taipei)
+
+### Main / CI
+- Main HEAD readback: `ef9f685f9d92c8fc32abc933916284a161fc28c7` (`fix(acceptance): report non-applicable gate events explicitly`).
+- Exact-SHA combined status: Vercel **FAILURE**, target `build-rate-limit`. This is an external deployment quota status, not evidence of a source-code test failure.
+- The combined-status API returned only the Vercel context. Do not claim Main Actions CI is green; its complete exact-SHA workflow inventory is not established by this endpoint.
+
+### Open PRs — exact-head evidence snapshot
+| PR | HEAD | Exact-head Core CI | Other evidence | Formal APPROVED | Decision |
+|---|---|---|---|---:|---|
+| #786 | `e27d648e5e44960ff4db9529dea80f45c7a88d74` | #46388905327 QUEUED; resolver SUCCESS, Windows quality QUEUED | Clippy #46388905308 SUCCESS; Factory Local Loop #46388905371 SKIPPED | 0 | HOLD |
+| #756 | `956fac1fd68927b769df7c5a9ca931deab015d28` | #46385123118 QUEUED; resolver SUCCESS, Windows quality QUEUED | Clippy #46385123268 SUCCESS; metadata-only #46385327241 SKIPPED; Factory Local Loop #46385123231 SKIPPED | 0 | HOLD |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | #46346778008 PENDING; prior #46346396328 CANCELLED | Clippy #46346396359 SUCCESS | 0 | HOLD |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | No run returned for exact HEAD | Historical Clippy only; base/mergeability remains stale per prior live snapshot | 0 | HOLD |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 COMPLETED/SUCCESS | Clippy #46289098314 SUCCESS; prior Core CI attempt cancelled | 0 | HOLD — mergeable=false |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 COMPLETED/SUCCESS | Clippy #46240216530 SUCCESS | 0 | HOLD — mergeable=false |
+
+- Fresh job inspection confirms #786 and #756 both have only the resolver completed/success and the required Windows quality-gates job still QUEUED. Neither is terminal-success.
+- Fresh review inventories for #711/#731/#745/#756/#766/#786 show **0 formal APPROVED**. COMMENTED reviews, scoped local test reports, resolved/outdated threads, and Clippy success do not substitute for independent approval or Core CI.
+- #786 still has recorded acceptance-boundary concerns: historical base identity and run-time PR uniqueness must be proven from immutable evidence; a current PR snapshot is not historical proof. Scoped unit tests do not establish real GitHub historical association or full Factory E2E.
+- #756 is a security-sensitive immutable merge-event HEAD audit change. Its skipped Factory run and queued Core CI do not authorize merge.
+- #745 has no current exact-HEAD workflow run in the returned history. #766 remains pending. #731/#711 have historical successful CI but remain non-mergeable against current Main.
+
+### (A) Completed this round
+- Revalidated Main exact SHA and combined status.
+- Refreshed workflow histories for all six open PR heads, fetched current review inventories, and inspected required job states for #786 and #756.
+- Corrected status distinctions: #786/#756 are QUEUED (not passing), #766 is PENDING, #745 has no returned exact-head run, and #731/#711 have historical SUCCESS but remain mergeability-blocked.
+- No safe low-risk merge candidate exists in the six-PR inventory: all six touch CI/acceptance evidence identity, merge-event provenance, or trusted Factory evidence. No PR was merged or marked ready because the required evidence is absent.
+
+### (B) Genuine HOLD / responsible work
+- #786 — acceptance-policy maintainer: close historical base/run-identity and fallback concerns with executable regressions; CI/Runner owner: complete Windows quality gates; independent reviewer: formal exact-HEAD APPROVED.
+- #756 — CI/Runner owner: complete Windows quality gates; acceptance/security owner and independent reviewer: verify immutable closed-event HEAD binding.
+- #766 — CI/Runner owner: resolve exact-head pending Core CI; acceptance maintainer: validate exact PR/repository/base/head association; independent reviewer: approve.
+- #745 — acceptance workflow owner: produce fresh exact-head CI, reconcile stale base, close provenance findings; independent reviewer: approve.
+- #731/#711 — PR maintainers: reconcile stale base/mergeability with Main; independent reviewer: formal approval.
+- Main Vercel status — deployment platform owner: resolve provider `build-rate-limit`; do not repeatedly deploy or misclassify it as source CI failure.
+
+### (C) Next direct-release queue
+1. #786 once outstanding historical-identity findings are resolved, exact-head Core CI and required jobs are terminal-success, formal independent APPROVED exists, and mergeability is rechecked.
+2. #756 once required Core CI finishes successfully and immutable-event provenance receives independent security review.
+3. #766 after pending Core CI completes and exact PR identity evidence is validated.
+4. #745 after fresh exact-head workflow evidence and base reconciliation.
+5. #731/#711 after base reconciliation and formal independent approval.
+
+**Round 86 disposition:** Main is not reported all-green; Vercel quota failure remains external and Actions CI is unverified. No merge was safe to authorize this round. The live handoff is updated with the exact evidence and release queue. QUEUED, PENDING, SKIPPED, CANCELLED, missing workflow evidence, COMMENTED-only review, and historical success are not PASS/approval.
