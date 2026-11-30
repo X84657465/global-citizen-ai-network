@@ -1435,40 +1435,51 @@ test("queue-wide backoff reaches the configured cap beyond eleven system failure
 });
 
 
-test("an unrelated in-flight success cannot clear an active queue-wide system cooldown", () => {
+test("a previously-running unrelated task cannot clear an active queue-wide system cooldown", () => {
   let current = 1_800_000_000_000;
   const delay = 10_000;
-  withQueue((queue) => {
-    for (const id of ["system-failure", "already-running", "waiting"]) {
+  withQueue((queue, directory) => {
+    for (const id of ["a-system-failure", "b-already-running", "c-waiting"]) {
       queue.add({ id, title: id, payload: {} });
     }
 
-    // Both workers acquired leases before the shared dependency failed.
-    const failedTask = queue.claim("worker-a");
-    const inFlightTask = queue.claim("worker-b");
-    assert.equal(failedTask.id, "system-failure");
-    assert.equal(inFlightTask.id, "already-running");
+    // The public claim API intentionally allows only one running task. Seed a
+    // second valid persisted lease to cover an in-flight/legacy state that can
+    // still be completed after a shared dependency has tripped the breaker.
+    const inFlightTask = queue.claim("worker-b", { excludeTaskIds: ["a-system-failure"] });
+    assert.equal(inFlightTask.id, "b-already-running");
+    const legacyDb = new DatabaseSync(join(directory, "factory.sqlite"));
+    try {
+      const seeded = legacyDb.prepare(`
+        UPDATE factory_local_tasks
+        SET status='running', attempts=1, lease_owner=?, lease_token=?,
+          lease_expires_at=?, updated_at=CURRENT_TIMESTAMP
+        WHERE id=? AND status='queued'
+      `).run("worker-a", "legacy-system-failure-lease", current + 60_000, "a-system-failure");
+      assert.equal(Number(seeded.changes), 1);
+    } finally {
+      legacyDb.close();
+    }
 
     const failure = queue.fail(
-      failedTask.id, "worker-a", failedTask.lease_token,
+      "a-system-failure", "worker-a", "legacy-system-failure-lease",
       "shared dependency unavailable", { scope: "system" },
     );
     assert.equal(failure.available_at, current + delay);
 
-    // This task was already in flight and is unrelated to the failure.
-    // Its success is not evidence that the failed shared dependency recovered.
+    // This unrelated task was already running when the global cooldown began.
     assert.equal(
       queue.complete(inFlightTask.id, "worker-b", inFlightTask.lease_token, { ok: true }).status,
       "succeeded",
     );
     assert.equal(
-      queue.claim("worker-c", { excludeTaskIds: ["system-failure", "already-running"] }),
+      queue.claim("worker-c", { excludeTaskIds: ["a-system-failure", "b-already-running"] }),
       null,
       "an unrelated in-flight success must not bypass the active global cooldown",
     );
 
     current += delay;
-    const waiting = queue.claim("worker-c", { excludeTaskIds: ["system-failure", "already-running"] });
-    assert.equal(waiting.id, "waiting");
+    const waiting = queue.claim("worker-c", { excludeTaskIds: ["a-system-failure", "b-already-running"] });
+    assert.equal(waiting.id, "c-waiting");
   }, { now: () => current, systemRetryDelayMs: delay, maxSystemRetryDelayMs: delay });
 });

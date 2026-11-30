@@ -1,3 +1,65 @@
+## Live baseline refresh — exact Main 648e684 (2026-12-01, Asia/Taipei)
+
+**Repository base:** `main@648e6845beadbdfc2a50c78b899ca2a147731045` (freshly fetched from `refs/heads/main`; branch protection enabled).
+**Disposition:** B Product acceptance plan only — NOT ACCEPTED. This refresh corrects stale evidence references; it does not execute or pass B application tests.
+
+### Exact Main workflow evidence
+- PR Acceptance Gate run `46518377034`: COMPLETED / SUCCESS on exact Main SHA `648e6845beadbdfc2a50c78b899ca2a147731045`. This proves only that workflow's configured acceptance evaluation passed for Main; it is not B Product runtime acceptance.
+- Core CI run `46510963941`: QUEUED. Resolver job `142173853553` SUCCESS; Windows quality-gates job `142174016128` remains QUEUED with zero steps. Tests, types, lint, audit and production build are NOT RUN.
+- Debricked run `46510964008`, job `142173840407`: FAILURE at `Run debricked/actions@v4`. CLI image pull and checkout succeeded; available job metadata does not expose stderr or a scan report. Root cause UNKNOWN; do not classify as a vulnerability finding or credential issue without the action log.
+- Recovery Observer and System Health Recovery runs `46518424094` and `46518376780`: SUCCESS. These are recovery workflow results, not Core CI or B acceptance.
+
+### Current open Factory/shared PRs (all outside B Product ownership)
+| PR | Exact HEAD | Compare to Main | Draft | Exact-head evidence / disposition |
+|---|---|---:|---|---|
+| #797 | `0905409c60b58fb158259222edf596676257bad2` | DIVERGED +59/-16 | YES | Core CI QUEUED; preflight and Clippy SUCCESS; HOLD — Factory trusted Windows admission |
+| #789 | `d2c92ca5d01b633315db2bd97beb4eb9d19fc164` | DIVERGED +19/-19 | YES | Core CI QUEUED; Local Loop SKIPPED; Clippy SUCCESS; HOLD — Factory queue/recovery state |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | DIVERGED +11/-469 | NO | Core CI PENDING, previous attempt CANCELLED; Clippy SUCCESS; dirty; HOLD |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | DIVERGED +8/-126 | NO | Core CI QUEUED; metadata and Factory Local Loop SKIPPED; Clippy SUCCESS; HOLD |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | DIVERGED +33/-514 | NO | No exact-head workflow runs returned in this retrieval; dirty; HOLD |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | DIVERGED +10/-509 | NO | Historical exact-head CI SUCCESS, another attempt CANCELLED; dirty; HOLD |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | DIVERGED +49/-502 | NO | No exact-head workflow runs returned in this retrieval; dirty; HOLD |
+
+No Factory PR is a B Product low-risk merge candidate. Do not use this B report to authorize Draft removal, Factory merge, or acceptance-policy bypass.
+
+### B acceptance boundary
+- All 17 B Product acceptance rows remain NOT RUN / NOT ACCEPTED until executed against one immutable candidate SHA with evidence attached to Issue #479.
+- B browser/app, live authentication, two-user isolation, isolated PostgreSQL/RLS, AI provider, billing and full end-to-end execution remain NOT RUN / UNKNOWN.
+- B Runtime, public signup enablement, paid provider traffic, production migrations/data access and deployment remain BLOCKED / PREPARATION ONLY.
+- A→B remains preparation-only until the Factory producer contract is formally approved, sanitized, versioned, read-only, and independently reviewed.
+
+### Ownership / next actions
+- GPT4: maintain B requirements, acceptance matrix and product evidence; do not start B Runtime.
+- GPT1: resolve Factory Core CI queue and own the seven Factory PRs.
+- GPT2: obtain Debricked action diagnostics and classify the failure.
+- GPT3: independently review accepted A→B contract and B execution evidence.
+
+**Unknowns remain UNKNOWN:** a successful Main Acceptance Gate does not substitute for B browser/auth/RLS/provider tests. PENDING, QUEUED, SKIPPED, zero-step jobs and unavailable diagnostics are not PASS.
+
+---
+
+## Live baseline refresh — Round 181 (2026-12-01, Asia/Taipei)
+
+**Repository base:** `main@e4ef975e649f18e562112a9dee04803da86a7558` (verified from the newly opened PR #831 base SHA; commit title: “docs(b-product): refresh live baseline for 2026-12-01”).
+**Predecessor snapshot:** `725ff575818c4e79cb4d8447a51e7433b011fb7f`. Its exact-head Acceptance Gate run `46493448559` FAILED at `Evaluate exact-head acceptance policy` (job `142111948471`); this result is predecessor evidence, not a check result for the newer `e4ef975` commit.
+**Current-main check status:** the commit-workflow-run lookup returned no PR-triggered workflow runs for `e4ef975`; the combined commit status reports Vercel FAILURE (`build-rate-limit`). Main Actions acceptance/Core CI status for `e4ef975` is UNKNOWN / NOT VERIFIED, not PASS or FAIL.
+**Status:** ACCEPTANCE PLAN / NOT ACCEPTED. This refresh updates the evidence baseline only; it does not execute or pass any B Product acceptance test.
+
+### Current repository evidence
+- The seven currently open Factory/shared PRs are #797, #789, #766, #756, #745, #731 and #711. Their recorded base SHA is `725ff575818c4e79cb4d8447a51e7433b011fb7f`, preceding the current main base of PR #831; they need a fresh base/mergeability review by their owners.
+- B application/browser, live authentication, isolated PostgreSQL/RLS, AI-provider, billing, and end-to-end execution: NOT RUN / UNKNOWN.
+
+### Acceptance boundary
+- Keep all 17 acceptance rows NOT RUN / NOT ACCEPTED until actual execution evidence is attached to one immutable candidate SHA.
+- Do not enable B Runtime, provider traffic, billing, production migration, public signup, deployment, or production data access based on this documentation refresh.
+- A→B remains preparation-only until Factory publishes an approved, sanitized, versioned read-only contract and the required independent review is complete.
+
+### Ownership
+- GPT-4: B Product requirements, matrix, product evidence and product acceptance.
+- GPT-1: Factory implementation and A→B producer contract.
+- GPT-3: independent architecture/security/QA review.
+
+
 # B Product MVP — Executable Acceptance Matrix
 
 **Owner:** GPT-4 / B Product Lead  
