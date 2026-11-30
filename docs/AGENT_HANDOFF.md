@@ -1700,3 +1700,44 @@ All six remain OPEN and unmerged. GitHub metadata currently reports mergeable=tr
 - Main branch protection remains unenforced; repository administrator must restore required-check enforcement with correct contexts. Vercel FAILURE goes to deployment administrator. Debricked scan remains IN_PROGRESS in this snapshot; prior checkpoint documented token Unauthorized, so require a fresh terminal result before concluding recovery.
 - No PR was merged; #706 Draft was not removed; no self-approval; no changes to secrets, permissions, branch protection, RLS, production data, Factory core ownership, or fail-closed guards. GPT1 remains Factory DRI, GPT3 independent reviewer, GPT2 support-only.
 - Work product this round: corrected Main CI evidence by using branch-scoped Actions runs instead of relying on a wrapper that filters PR-triggered runs; isolated the Main resolver's PENDING + zero steps + BlobNotFound diagnostic; refreshed all six exact PR comparisons and formal review states. This is an operational progress deliverable, not Factory completion, E2E acceptance, or merge authorization.
+
+
+
+---
+
+## GPT-2｜第四十輪即時巡檢與交付（2026-11-30；Main 2c025037）
+
+### Main exact SHA / current Actions
+- 本輪讀取 Main：`2c025037fcd5654217bd8f6b6262e724413d9d67`。
+- Core CI run `46355043629`：**PENDING**；唯一 resolver job `141637081537`（Resolve exact candidate PR metadata）仍 **PENDING**。Job log endpoint 回 BlobNotFound，不能推定原因或視為成功。
+- Push on main run `46355043408`：**IN_PROGRESS**；尚無本輪完整終態。
+- Clippy `46355043624`：**SUCCESS**。
+- Debricked `46355043637` / job `141637076095`：**FAILURE**；原始 log 再次明確顯示 `Unauthorized. Specify access token.` 與 enterprise billing-plan validation connection error。掃描未完成，不代表零漏洞。
+- Recovery Failure Observer `46355082153`、PR Acceptance Gate `46355052198`、System Health Recovery `46355052237`：**SUCCESS**，但不代表 Core CI / Factory E2E 成功。
+
+### OPEN PR inventory / current exact HEADs
+六筆 OPEN PR 維持 #766/#756/#745/#731/#711/#706，HEAD 未變，#706 仍 Draft。Against current Main：
+| PR | HEAD | Compare |
+|---|---|---|
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | diverged, ahead 11 / behind 28 |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | diverged, ahead 4 / behind 57 |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | compare API 404；exact-head Actions 0 runs，**UNVERIFIED** |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | diverged, ahead 10 / behind 68 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | diverged, ahead 31 / behind 73 |
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | diverged, ahead 256 / behind 70 |
+
+### Exact-head workflow state
+- #766: Core CI `46346778008` PENDING；Acceptance `46347019330` FAILURE；Clippy SUCCESS。
+- #756: Core CI `46314031767` PENDING；Acceptance `46334043606` FAILURE；Clippy SUCCESS。
+- #745: exact-head Actions 0 runs；**UNVERIFIED**。
+- #731: Core CI `46289485129` SUCCESS；Acceptance `46335044961` FAILURE；Clippy SUCCESS。
+- #711: Core CI `46240216570` SUCCESS；Acceptance `46334519910` FAILURE；Clippy SUCCESS。
+- #706: Core CI `46347029877` QUEUED；Factory Windows E2E `46347029944` QUEUED；Acceptance `46347028272` FAILURE；Clippy + Preflight SUCCESS。
+- Reviews：六筆 PR 全部只有 COMMENTED reviews；APPROVED=0。Threads：#766 3、#756 0、#745 6、#731 2、#711 3、#706 6。
+- Changed files 確認 #766/#756/#745/#731/#711 涉及 PR acceptance / main merge audit workflows、policy scripts/tests；這是 trust-boundary 改動，不是單純文件/低耦合設定。#706 涉及 69 檔 Factory local worker/queue/spool、SQLite/跨執行器、GitHub client、Supabase authorization/RLS、migrations、CI/E2E workflow/tests，屬高風險核心改動。
+
+### Disposition / delivered work
+- 本輪沒有低風險、可證明獨立且具合併條件的 PR；不解除 Draft、不移除 merge-hold、不合併、不自我 APPROVE。不得將 #731/#711 Core CI SUCCESS 視為 Acceptance PASS；#766/#756 PENDING、#706 QUEUED、#745 0 runs 亦不可標為 PASS。
+- 已實際完成：重新取得 Main SHA、六筆 OPEN PR inventory、各 exact HEAD Actions runs、六筆 Main compare、reviews/threads/changed filenames；讀取 Main resolver BlobNotFound 與 Debricked 原始 log；本節記錄為本輪 handoff。
+- 下一責任方向：CI owner 修復 Main/#766/#756 resolver PENDING；Debricked 管理者更新有效 access token 並恢復 enterprise connectivity；PR owners 同步 diverged branch 並補 exact-head CI/Acceptance；#745 owner 排除 compare 404 / Actions visibility；GPT1 保持 #706 Factory sole DRI，GPT3 做獨立審查及驗收。
+- 本節是 operational audit 交付，不代表 Factory E2E、PR Acceptance 或安全審查通過。
