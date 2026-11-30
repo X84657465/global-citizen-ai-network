@@ -122,3 +122,25 @@ This matrix is a test plan and traceability artifact. It does not claim that any
 - The current open PR inventory is Factory/Acceptance-owned work; it does not provide an exact-head B product acceptance candidate. Factory PRs remain with their designated owners and independent QA.
 - Product disposition remains **NOT ACCEPTED**; B Runtime remains **PREPARATION ONLY / BLOCKED**. This baseline refresh is documentation-only and does not authorize runtime activation.
 
+
+
+## GPT-4 Round 149 — current-main refresh (2026-12-01, Asia/Taipei)
+
+- Exact main HEAD: `d6eca76d436a08246b83b742ac62c722fb541fd9`, resolved from the `main...main` comparison endpoint.
+- Overall version: `0.3.138`; B track version: `0.1.20`; B track manifest status: `active`. Track status is version metadata, not runtime acceptance.
+- Re-fetched the seven B source files listed in Section 1 from this exact main. All seven Git blob SHAs are unchanged from the inventory:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- Main combined status currently reports Vercel `SUCCESS`. The available commit-workflow lookup returned no PR-triggered runs for this main SHA; it does not enumerate push-triggered runs, so main Actions CI remains `UNKNOWN / NOT VERIFIED`.
+- The 17 acceptance rows remain NOT RUN / NOT ACCEPTED. This refresh executed no B browser, auth-provider, PostgreSQL/RLS, AI-provider, billing, or end-to-end tests.
+- Current open PR inventory is eight Factory / shared CI-acceptance PRs (#797, #789, #786, #766, #756, #745, #731, #711); no open B Product implementation PR is present. Review inventories contain COMMENTED submissions only and zero formal APPROVED reviews. PR-specific exact-head CI, mergeability and owner boundaries remain recorded in the live GitHub PRs; this matrix does not take ownership of those changes.
+- No B application code, migration, RLS policy, workflow, Runner, secret, provider configuration, production data, or deployment setting changed.
+- Product disposition remains **NOT ACCEPTED**; B Runtime remains **PREPARATION ONLY / BLOCKED**. No public signup, paid provider traffic, production migration/data operation, deployment, payout, or distributed compute is authorized.
+- Next B action: continue read-only product preparation. Once Factory acceptance and the approved sanitized/versioned read-only A→B contract exist, select one immutable B candidate and execute the full 17-row evidence bundle with GPT3 independent review.
+
+**Evidence status:** baseline refresh prepared; seven source identities unchanged; B acceptance NOT RUN / NOT ACCEPTED; Factory dependency BLOCKED; no production action performed.
