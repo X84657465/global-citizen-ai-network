@@ -1,4 +1,4 @@
-## Live baseline refresh — Round 181 (2026-12-01, Asia/Taipei)## Live baseline refresh — Round 181 (2026-12-01, Asia/Taipei)
+## Live baseline refresh — Round 181 (2026-12-01, Asia/Taipei)
 
 **Repository base:** `main@e4ef975e649f18e562112a9dee04803da86a7558` (verified from the newly opened PR #831 base SHA; commit title: “docs(b-product): refresh live baseline for 2026-12-01”).
 **Predecessor snapshot:** `725ff575818c4e79cb4d8447a51e7433b011fb7f`. Its exact-head Acceptance Gate run `46493448559` FAILED at `Evaluate exact-head acceptance policy` (job `142111948471`); this result is predecessor evidence, not a check result for the newer `e4ef975` commit.

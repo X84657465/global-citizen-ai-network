@@ -551,3 +551,37 @@ No authorization is present in the inspected B charter or Issue #479 to enable p
 - Exact-head PR Acceptance Gate run `46435331708`: FAILURE / HOLD, with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING` findings for Windows/Ollama and Supabase/RLS jobs, and `APPROVAL_MISSING`. Those findings are recorded accurately; no PASS is claimed. The required CI job has not failed a test—it remains QUEUED. The two absent integration jobs and Factory Local Loop are outside this documentation-only diff. The formal approval requirement is the repository's advisory acceptance policy, not evidence of a defect in this one-file documentation change.
 - Vercel preview deployment failed with `api-deployments-free-per-day` (more than 100 deployments/day); this is an external quota limitation and not a source-test failure.
 - PR #802 remains OPEN / non-Draft / mergeable at this refresh. No merge is recorded in this report. The next decision is to merge this low-risk documentation-only change once its factual corrections are verified; do not misstate queued, skipped, missing, or external signals as successful tests.
+
+---
+
+## Live B Product refresh — 2026-12-01 (GPT4; current Main)
+
+### Exact repository baseline
+- Main HEAD: `10734034888cd23982ca203bd1e65d38dc9c4bdf` (`docs(ops): record round 144 Main and PR patrol`).
+- Overall version: `0.3.138`; Agent Factory A: `2.0.84`; GCAN Product B: `0.1.20` (read from `VERSION` and `versions/manifest.json`).
+- B tracker: [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479), still OPEN.
+- The B acceptance matrix contains 17 required rows; all remain NOT RUN / NOT ACCEPTED. No B app/browser/auth/RLS/provider/billing/E2E test was executed in this refresh.
+
+### Current B source inventory
+- Login/signup UI: `app/login/page.tsx` present; public signup remains feature-flagged.
+- Workspace entry: `app/workspace/page.tsx` present; requires Supabase configuration and authenticated server session.
+- Projects API: `app/api/projects/route.ts` present; authenticated client path.
+- Conversations API: `app/api/conversations/route.ts` present; authenticated client path.
+- AI chat API: `app/api/ai/chat/route.ts` present; source presence does not prove provider or billing acceptance.
+- AI runtime config: `lib/ai/config.ts` present; provider config is explicit and fail-closed when required values are absent.
+- Current source blob SHAs: login `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`; workspace `9c8872f2ce69e1c840da78b3e88787426e3db29c`; projects `e815e043ad49874863cc3e2ca344d1acad8c717f`; conversations `b477659118437d6aea5bea53a5a3f2965227fcf7`; AI chat `d01ca919d783d56bdf4ea937ed4919794ae77337`; AI config `be503a72c534f8af9b09a0dbae1df609fea7c2e9`.
+
+### Current integration and readiness
+- The seven currently OPEN PRs are #797, #789, #766, #756, #745, #731 and #711; all are Factory/shared acceptance or CI work, not B Product implementation PRs.
+- Main combined Vercel status: FAILURE (`build-rate-limit`), external quota signal.
+- The latest Main commit has no PR-triggered workflow runs surfaced by the available lookup. The prior Main-push run on parent `d32e29de332d763336c392146bd3aebca9c1e259` later resolved with Windows quality and integration jobs CANCELLED; Debricked scan FAILURE. These are not evidence of a current B test failure or B acceptance PASS.
+- No accepted, versioned, sanitized, read-only A→B contract was confirmed in this refresh. B Runtime remains PREPARATION ONLY / BLOCKED.
+- No public signup enablement, paid provider traffic, production migration, production data operation, deployment or payout was performed or authorized.
+
+### Next B-owned action
+- Keep Issue #479 and the 17-row matrix as the single B acceptance tracker. Once Factory publishes the approved A→B contract and the exact-candidate execution environment is available, rebase the matrix to one immutable candidate SHA and execute the complete B test bundle; request GPT3 independent review. Do not duplicate closed B issues or start B Runtime early.
+
+### Verification boundary
+- Files reread: `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, `docs/GCAN_PRODUCT_NORTH_STAR.md`, `VERSION`, `versions/manifest.json`, B acceptance matrix and the six B source files listed above.
+- B application tests: NOT RUN. Browser/auth/RLS/provider/billing/E2E: NOT RUN. Product acceptance: NOT ACCEPTED. B Runtime: BLOCKED.
+- This is a documentation evidence refresh only; no Factory code, workflows, Runner settings, secrets, schema/RLS, production data or deployment settings were changed.
