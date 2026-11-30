@@ -65,3 +65,13 @@ Note: repository commit search provides the latest commit snapshot; it is not it
 4. Have the acceptance-policy owner consolidate the smallest required fixes onto a fresh branch from the actual current main ref; avoid merging stale branches wholesale.
 5. Obtain independent formal security review for any changes to PR/run identity, merge-event HEAD, or trusted Factory workflow provenance.
 6. Resolve Vercel build-rate-limit with the project administrator separately from source CI.
+
+
+## 8. Correction — latest pre-Round-105 commit snapshot
+
+A follow-up top-commit search after the initial report write found an intervening repository commit that had not appeared in the earlier top-5 snapshot:
+- Pre-report latest commit: `ea4d1a985948afcde12d5114a97ecfe684abd18d` — `docs(ops): refresh round 104 with code-level acceptance finding`.
+- This commit was fetched directly. Its combined status is Vercel FAILURE with the external `build-rate-limit` target; its PR-triggered workflow lookup returned no runs.
+- Recomputed PR divergence against `ea4d1a9...`: #786 13 ahead / 24 behind; #756 5 / 24; #766 11 / 367; #731 10 / 407; #711 31 / 412. #745 exact compare remains unavailable (404).
+- Therefore the earlier Section 3 counts against `3c77c821...` are one commit behind and should be superseded by these counts. The high-risk disposition is unchanged.
+- Round 105 report commit is `777eca9ae95790e85db0fd841c65cd4747b9d7e0`; latest top-commit search after writing confirms it is now the newest repository commit. Its Vercel status is still FAILURE due to `build-rate-limit`.
