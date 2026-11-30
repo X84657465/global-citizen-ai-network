@@ -1341,3 +1341,60 @@ test("committed system cooldown survives abrupt worker termination and replaceme
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("breaker transitions roll back atomically when coordinator outbox insertion fails", () => {
+  let current = 1_800_000_000_000;
+  const delay = 10_000;
+  withQueue((queue, directory) => {
+    const databasePath = join(directory, "factory.sqlite");
+    const sql = new DatabaseSync(databasePath);
+    try {
+      for (const id of ["A", "B"]) queue.add({ id, title: "atomic " + id, payload: {} });
+      const breaker = () => ({ ...sql.prepare("SELECT * FROM factory_local_system_breaker WHERE id=1").get() });
+      const snapshot = (id) => ({
+        task: queue.get(id), events: queue.events(id),
+        pending: queue.listPendingCoordinatorStates(), breaker: breaker(),
+      });
+      const blockOutbox = () => sql.exec(`
+        CREATE TRIGGER fixture_abort_breaker_outbox BEFORE INSERT ON factory_local_coordinator_outbox
+        BEGIN SELECT RAISE(ABORT, 'fixture breaker outbox unavailable'); END;
+      `);
+      const unblockOutbox = () => sql.exec("DROP TRIGGER fixture_abort_breaker_outbox");
+      const a = queue.claim("worker-a", { coordinatorFencingToken: 7 });
+      assert.equal(a.id, "A");
+      const beforeFail = snapshot("A");
+      blockOutbox();
+      assert.throws(() => queue.fail("A", "worker-a", a.lease_token, "shared dependency unavailable", { scope: "system" }), /fixture breaker outbox unavailable/);
+      assert.deepEqual(snapshot("A"), beforeFail);
+      unblockOutbox();
+      const failed = queue.fail("A", "worker-a", a.lease_token, "shared dependency unavailable", { scope: "system" });
+      assert.equal(failed.failures, 0);
+      assert.equal(failed.system_failures, 1);
+      assert.equal(breaker().failure_count, 1);
+      assert.equal(breaker().cooldown_until, current + delay);
+      const [running, failure] = queue.listPendingCoordinatorStates();
+      assert.equal(failure.state.predecessor_event_id, running.event_id);
+      assert.equal(failure.state.failure_scope, "system");
+      assert.equal(queue.acknowledgeCoordinatorState(failure.event_id), false);
+      assert.equal(queue.acknowledgeCoordinatorState(running.event_id), true);
+      assert.equal(queue.acknowledgeCoordinatorState(failure.event_id), true);
+      assert.equal(queue.claim("worker-b", { coordinatorFencingToken: 8, excludeTaskIds: ["A"] }), null);
+      current += delay;
+      const b = queue.claim("worker-b", { coordinatorFencingToken: 8, excludeTaskIds: ["A"] });
+      assert.equal(b.id, "B");
+      const beforeComplete = snapshot("B");
+      blockOutbox();
+      assert.throws(() => queue.complete("B", "worker-b", b.lease_token, { ok: true }), /fixture breaker outbox unavailable/);
+      assert.deepEqual(snapshot("B"), beforeComplete);
+      unblockOutbox();
+      assert.equal(queue.complete("B", "worker-b", b.lease_token, { ok: true }).status, "succeeded");
+      assert.equal(breaker().failure_count, 0);
+      assert.equal(breaker().cooldown_until, 0);
+      const [nextRunning, succeeded] = queue.listPendingCoordinatorStates();
+      assert.equal(succeeded.state.predecessor_event_id, nextRunning.event_id);
+      assert.equal(succeeded.state.status, "succeeded");
+    } finally {
+      sql.close();
+    }
+  }, { now: () => current, systemRetryDelayMs: delay, maxSystemRetryDelayMs: delay });
+});
