@@ -3187,3 +3187,54 @@ All six PRs remain OPEN and non-Draft. The workflow list was refreshed using eac
 4. #731/#711: reconcile base SHA with Main and obtain independent formal review.
 
 **Round 84 disposition:** Main handoff updated; no merge performed. No all-green claim. External Vercel quota failure is kept separate from unverified Actions CI; QUEUED, PENDING, SKIPPED, absent workflow evidence, and historical success remain distinct.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 85 (2026-11-30, 17:18 Asia/Taipei)
+
+### Main / merged delivery
+- Live Main ref: `ef9f685f9d92c8fc32abc933916284a161fc28c7`.
+- Latest commit: `fix(acceptance): report non-applicable gate events explicitly`.
+- Factory PR #683 is CLOSED / MERGED; merge commit `ea777132f503d0e25bdfbe5879a41600406ab578`. This is a completed delivery, not an open PR.
+- Main combined status: Vercel FAILURE, target `build-rate-limit` (provider quota; not source-test failure).
+- Main workflow run #46388966789 (Agent Factory Recovery Failure Observer): COMPLETED / SUCCESS; job #141746210454? No — observer job ID #141746121096: SUCCESS.
+- Main PR Acceptance Gate run #46388919180 evaluated PR #786 at exact HEAD `e27d648e5e44960ff4db9529dea80f45c7a88d74`, result HOLD / FAILURE with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING` findings, and `APPROVAL_MISSING`. This is an advisory PR acceptance result, not a Main code-test failure.
+- Main SHA has only the Vercel combined-status context in the returned status API; do not report all Main CI green.
+
+### Exact open PR inventory (live API snapshot)
+| PR | HEAD | Mergeable | Exact-head Core CI | Clippy | Formal review |
+|---|---|---:|---|---|---|
+| #786 | `e27d648e5e44960ff4db9529dea80f45c7a88d74` | true | #46388905327 QUEUED; resolver #141746121096 SUCCESS; Windows quality #141746281168 QUEUED | #46388905308 SUCCESS | 0 APPROVED; COMMENTED only |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | false | #46346778008 PENDING; previous #46346396328 CANCELLED | #46346396359 SUCCESS | 0 APPROVED; 10 COMMENTED |
+| #756 | `956fac1fd68927b769df7c5a9ca931deab015d28` | true | #46385123118 QUEUED; metadata-only #46385327241 SKIPPED; Factory E2E #46385123231 SKIPPED | #46385123268 SUCCESS | 0 APPROVED; 5 COMMENTED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | false | no exact-head workflow run returned | historical Clippy success only | 0 APPROVED; 11 COMMENTED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | false | #46289485129 COMPLETED / SUCCESS; prior attempt #46289098328 CANCELLED | #46289098314 SUCCESS | 0 APPROVED; 4 COMMENTED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | false | #46240216570 COMPLETED / SUCCESS | #46240216530 SUCCESS | 0 APPROVED; 8 COMMENTED |
+
+- #786 diff inspection: acceptance-audit fallback now queries exact fork/repo/ref, candidate PRs across bases, and issue-event history; however it changes the release-integrity evidence-selection boundary. Current Codex review summary reports FAILED / unresolved findings; CodeRabbit review reports unresolved Major findings (including historical base/event and uniqueness concerns; verify each against the current diff before changing code). Current exact-head Core CI is queued, not passed. Keep HOLD.
+- #756 is a security-sensitive immutable closed-event HEAD audit change. Its current exact-head Core CI is queued; skipped metadata-only and Factory runs do not substitute for required CI. No formal approval.
+- #766 exact-head CI remains pending; #745 has no workflow run for its current exact HEAD; #731/#711 have historical successful Core CI but remain mergeable=false and have no independent approval.
+- All six open PRs modify CI/acceptance trust boundaries or evidence provenance. No low-risk docs-only/cosmetic PR is present in this inventory.
+
+### (A) Completed / accepted this round
+- Re-read live Main ref, repository permissions, coordination policy, Issue #682, all six open PR metadata records, exact-head workflow runs/jobs, review inventories, Main combined status, and inspected the full #786 diff plus its acceptance-gate job log.
+- Confirmed #683 merged and recorded its exact merge commit; corrected stale prior handoff assumptions that treated it as open.
+- Updated this handoff with the exact Round 85 snapshot. No PR merge, Draft transition, forced update, or CI rerun was performed because none is currently independently authorized and validated.
+
+### (B) Genuine HOLD / responsible work
+- #786 — acceptance-policy maintainer: resolve current CodeRabbit/Codex findings and supply executable regression evidence; CI/Runner owner: complete queued Windows quality job; GPT3/independent reviewer: formal exact-HEAD APPROVED.
+- #766 — CI/Runner owner: resolve exact-head pending CI; acceptance maintainer: validate PR/repo/base/head association; independent reviewer: formal approval.
+- #756 — CI/Runner owner: complete queued Core CI; acceptance/security owner and independent reviewer: validate immutable closed-event source HEAD.
+- #745 — acceptance workflow owner: produce exact-head CI evidence, reconcile base drift, and independently close trust-provenance findings.
+- #731/#711 — PR maintainers: reconcile base/mergeability with current Main; independent reviewer: formal exact-head approval.
+- Main Vercel quota: deployment platform owner; no source-code fix or repeated deploy is inferred.
+
+### (C) Next direct-release queue
+1. #786 first after unresolved review findings are addressed, exact-head Core CI and required jobs are terminal-success, independent formal APPROVED exists, and base/mergeability are rechecked.
+2. #756 after its queued Core CI completes and independent security review is recorded.
+3. #766 after pending CI completes and exact PR association tests are verified.
+4. #745 after a fresh exact-head run and base reconciliation.
+5. #731/#711 only after base reconciliation and independent approval.
+
+**Round 85 disposition:** #683 is the completed merge delivery. Six open acceptance/CI trust-boundary PRs remain HOLD; no safe independent merge candidate was verified. QUEUED, PENDING, SKIPPED, CANCELLED, absent run evidence, COMMENTED reviews, and external rate limits are not PASS or approval.
