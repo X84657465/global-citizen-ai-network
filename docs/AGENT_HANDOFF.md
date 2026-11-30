@@ -2332,3 +2332,29 @@ All six remain OPEN/unmerged; review state unchanged from prior exact-head query
 - **B — 僅高風險 HOLD：** #706 是大型 Factory queue/worker/SQLite/GitHub/Supabase 核心變更，維持 Draft 並等待 Windows jobs 終態；#756/#766/#745 變更 acceptance / merge-audit 信任邊界，Core CI PENDING 且無獨立 APPROVED；#731/#711 雖有舊 HEAD SUCCESS，需同步最新 main 後重跑。Main Vercel rate limit 由部署管理員處理。
 - **C — 下一輪可直接推進：** Runner owner 優先處理 #706 Windows jobs；CI maintainer 排查 #756/#766/#745 resolver PENDING；#731/#711 維護者同步 main 並重跑 exact-head 驗收；部署管理員解除 Vercel rate limit。若出現純文件或可獨立驗收的低風險 PR，直接依風險與實際差異放行，不因上述項目整批停擺。
 - 本輪未解除 Draft、未合併 PR、未自我批准；未改動 secrets、permissions、branch protection、RLS、production data、runner 設定或 fail-closed 規則。PENDING / QUEUED / CANCELLED / 0 runs / COMMENTED 均不是 PASS。
+
+
+---
+
+## GPT-6｜第五十一輪自主巡檢與交付（2026-11-30；基準 Main 0e35829c04690d8ce8020fc98b5fe635b7fe695a）
+
+### Main / CI 即時狀態
+- 本輪開始時最新 Main：`0e35829c04690d8ce8020fc98b5fe635b7fe695a`（第五十輪交接提交）。
+- Main exact-SHA Actions runs：0 筆，UNVERIFIED。
+- Main Combined Status：Vercel `build-rate-limit` FAILURE；外部部署限制，非 CI PASS。
+
+### 六筆 OPEN PR 精確狀態
+- #706 HEAD `eb1d1a59c41afec79f2c059d66653981a801a969`，69 files，仍 Draft。Core CI `46347029877`：resolver job `141611619988` SUCCESS；Windows quality gates job `141611712181` QUEUED。Factory Local Loop `46347029944` / Windows queue-worker-SQLite job `141611621309` QUEUED。Clippy / Preflight SUCCESS 不代表 Windows E2E 完成。
+- #756 HEAD `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`：Core CI `46314031767` 與 resolver job `141506675321` PENDING；舊 attempts CANCELLED。
+- #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`：Core CI `46346778008` 與 resolver job `141610793466` PENDING；舊 attempt CANCELLED。
+- #745 HEAD `3e994b7873a753af5ec237308e04e02a67fb54be`：Core CI `46317202059` 與 resolver job `141516719402` PENDING；舊 attempt CANCELLED。
+- #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`：exact-head CI `46289485129` SUCCESS，但沒有證據證明已同步本輪基準 Main 後重新驗收。
+- #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1`：exact-head CI `46240216570` SUCCESS，但沒有證據證明已同步本輪基準 Main 後重新驗收。
+- 六筆皆 OPEN / NOT MERGED，GitHub mergeable metadata=true；此欄位不等於已整合最新 Main 或 acceptance pass。
+- Formal reviews：#706 256 COMMENTED、#756 4、#766 4、#745 11、#731 4、#711 8；六筆皆 0 APPROVED。
+
+### A / B / C 交接
+- **A — 本輪已完成：** 重新讀取 Main SHA、六筆 PR state/draft/head、exact-head workflow runs 與實際 job、Main combined status、formal reviews；第五十一輪巡檢紀錄已寫入本文件。文件交付完成；程式 PR merge 0、程式 acceptance 0。
+- **B — 僅高風險 HOLD：** #706 是 69-file Factory 核心 queue/worker/SQLite/GitHub/Supabase 變更，Windows jobs 未執行完成，維持 Draft；#756/#766/#745 改動 acceptance / merge-audit 證據信任邊界，resolver PENDING 且無 APPROVED；#731/#711 舊 HEAD SUCCESS 尚未證明最新 Main 整合。Vercel rate limit 由部署管理員處理。
+- **C — 下一輪可直接推進：** Runner owner 先排除 #706 的 Windows queue；CI maintainer 查 #756/#766/#745 resolver PENDING 的 runner / concurrency / dispatch 原因；#731/#711 維護者同步最新 Main 後重跑 exact-head acceptance；部署管理員處理 Vercel rate limit。新出現的純文件、低風險獨立 PR 依差異與可驗收證據直接放行，不因上述阻塞整批停擺。
+- 本輪未解除 Draft、未合併 PR、未自我批准；未更動 secrets、permissions、branch protection、RLS、production data、Runner 設定或 fail-closed 規則。PENDING / QUEUED / CANCELLED / 0 runs / COMMENTED 均不是 PASS。
