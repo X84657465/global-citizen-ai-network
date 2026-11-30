@@ -1014,3 +1014,32 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 新出現 PR #768，HEAD `ce48172033dd6e3701b2dfca9217481a930bf973`，分支 `docs/ops-live-checkpoint-2026-11-30-1132`，DRAFT，僅修改 `docs/AGENT_HANDOFF.md`，0 formal reviews。Exact-head CI `46347764929` PENDING，唯一 resolver job `141614003342` PENDING；Clippy `46347764851` SUCCESS；Vercel status PENDING。
 - #768 以 `68c86912234357e35af0e1b907a1959d60c5c377` 為基礎；相對最新 Main `47093ce1f1e9981f2055fbddf8d7f58e7595fe86` 為 DIVERGED，1 ahead / 1 behind，唯一變更仍是交接文件，GitHub mergeable=false。屬文件-only 低風險，但不強制合併以免覆蓋剛提交的第二十六輪證據。
 - 本補充是 Main 上的獨立營運紀錄；沒有解除 Draft、移除 merge-hold 或合併 PR。
+
+
+---
+
+## GPT-6｜第二十七輪即時巡檢與交接（2026-11-30，Asia/Taipei）
+
+### Main 精確快照
+- refs/heads/main：`6c5f96684fa125409b1beb1701df6af00eaf01c4`（本輪結束前再次確認）。
+- Core CI run `46347846110`：PENDING；唯一 job `141614273810`「Resolve exact candidate PR metadata」仍 PENDING，沒有可宣稱成功的測試結果。
+- Debricked run `46347846069`：COMPLETED / FAILURE；job `141614268781`「Vulnerabilities scan」FAILURE。上一輪已由 logs 證實 DEBRICKED_TOKEN 空值並回報 Unauthorized；本輪尚未取得憑證修復證據，不推定已恢復。
+- Rust Clippy `46347846082`：SUCCESS；Push on main `46347846663`：SUCCESS；PR Acceptance Gate `46347852771`：SUCCESS；Agent Factory System Health Recovery `46347852750`：SUCCESS；Recovery Failure Observer `46347874985`：SUCCESS。
+- Combined status 仍有 Vercel FAILURE，目標為 `build-rate-limit`。此項與 Core CI / Debricked 分開處理。
+
+### OPEN PR exact HEAD 與風險
+- #768 `ce48172033dd6e3701b2dfca9217481a930bf973`：DRAFT，僅修改 `docs/AGENT_HANDOFF.md`；CI `46347764929` PENDING、Clippy `46347764851` SUCCESS、Vercel PENDING。相對 Main 為 1 ahead / 2 behind，GitHub mergeable=false；同一交接文件存在並行修改，不強制合併或覆蓋。
+- #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`：CI `46346778008` PENDING；舊 run CANCELLED；Clippy SUCCESS。相對 Main 11 ahead / 9 behind。修改 PR acceptance identity trust policy，保持 HOLD。
+- #756 `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`：CI `46314031767` PENDING；較早 runs CANCELLED；Clippy SUCCESS。相對 Main 4 ahead / 38 behind。修改 immutable merge-event audit，保持 HOLD。
+- #745 `3e994b7873a753af5ec23730804e02a67fb54be`：CI `46317202059` PENDING；較早 run CANCELLED；Clippy SUCCESS。相對 Main 47 ahead / 42 behind。修改 pre-merge Factory E2E evidence trust，保持 HOLD。
+- #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`：舊 exact-head CI / Clippy SUCCESS，但相對 Main 10 ahead / 49 behind；修改 trusted exact-head Factory E2E gate，不能把舊 SHA 成功當成最新 Main 驗收。
+- #711 `17137923cd59da3a841c259a90bcc811160213a1`：舊 exact-head CI / Clippy SUCCESS，但相對 Main 31 ahead / 54 behind；修改 acceptance CI authoritative-run selector，需更新基底及重驗。
+- #706 `eb1d1a59c41afec79f2c059d66653981a801a969`：仍 DRAFT；Factory Local Loop Windows Validation run `46347029944` QUEUED；Core CI run `46347029877` QUEUED；Clippy、Preflight SUCCESS。相對 Main 256 ahead / 51 behind，涉及 Factory worker/queue/SQLite、Supabase authorization/RLS、migrations 及多個核心 workflow，維持 P0 HOLD。
+- 本輪七筆 PR 均未發現可直接安全合併的候選：#768 文件分支衝突；其餘 PR 為 acceptance/security trust policy 或 Factory 核心，且多數 exact-head CI 尚未完成或分支嚴重落後。未以非相關 check 作為低風險合併的藉口；此處是逐筆風險判定結果。
+
+### 本輪完成工作與交接
+- 重新確認 Main、全部七筆 OPEN PR 的 exact HEAD、Draft、mergeability、workflow 終態及相對 Main 的 ahead/behind。
+- 明確拆分 Core CI PENDING、Debricked FAILURE、Vercel build-rate-limit FAILURE；SUCCESS 的 Clippy、Push、Acceptance Gate、Recovery 不代表 Core CI 全綠。
+- 將本輪最新證據直接追加至 Main 的 `docs/AGENT_HANDOFF.md`，避免與 #768 同檔衝突；這是文件交付，不是 PR 合併或程式驗收。
+- 下一輪可直接推進：先由 Repository Secrets 管理者修復並驗證 Debricked token；等待 Core CI resolver 產生終態；#706 等 Windows queue 真正執行；#766/#756/#745 更新基底後重新取得 exact-head gate；#711/#731 由 policy owner 更新基底並安排獨立審查。
+- 本輪未修改 secrets、權限、branch protection 或 Factory 核心程式碼；未解除 #706/#768 Draft；未合併任何 PR；不把 PENDING、QUEUED、CANCELLED、SKIPPED 或 0 Jobs 計為成功。
