@@ -93,9 +93,9 @@ jobs:
               }
             }
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, requiredJobNames }) => {
-              const response = await github.rest.actions.listWorkflowRuns({
-                owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
-              });
+              const runQuery = { owner, repo, workflow_id: workflow.id, event, per_page: 100 };
+              if (event !== 'pull_request_target') runQuery.head_sha = headSha;
+              const response = await github.rest.actions.listWorkflowRuns(runQuery);
               const runs = response.data.workflow_runs.filter(run =>
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
                 matchesPullRequestRun(run, auditedPr, fallbackEvidence, event) && !isMetadataOnlyCiRun(run, headSha) &&
@@ -123,7 +123,8 @@ jobs:
                       ': ' + (error && error.message ? error.message : String(error)));
                     continue;
                   }
-                  if (attempt.head_sha !== headSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
+                  const expectedAttemptSha = event === 'pull_request_target' ? run.head_sha : headSha;
+                  if (attempt.head_sha !== expectedAttemptSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
                       attempt.event !== event || attempt.run_attempt !== attemptNumber) continue;
                   if (event === 'pull_request_target' &&
                       (attempt.id !== run.id || !matchesPullRequestRun(attempt, auditedPr, undefined, event))) continue;
@@ -134,7 +135,7 @@ jobs:
                   const attemptCompletedAt = Date.parse(attemptCompletionEvidence || '');
                   const attemptStartedAt = Date.parse(attempt.run_started_at || attempt.created_at || '');
                   const summary = {
-                    runId: run.id, runAttempt: attemptNumber, headSha,
+                    runId: run.id, runAttempt: attemptNumber, headSha, runHeadSha: attempt.head_sha,
                     status: attempt.status || 'unknown', conclusion: attempt.conclusion || null,
                     completedAt: attemptCompletionEvidence || null, jobs: []
                   };
@@ -176,7 +177,7 @@ jobs:
                       ? 'completed_after_merge' : job.status
                   })) };
               }
-              return { runId: null, runAttempt: null, headSha, status: 'missing',
+              return { runId: null, runAttempt: null, headSha, runHeadSha: null, status: 'missing',
                 conclusion: null, completedAt: null, jobs: [] };
             };
             const mergeSha = pr.merge_commit_sha || 'UNKNOWN';
@@ -223,6 +224,8 @@ jobs:
               'lib/agent-path-safety.mjs',
               'lib/agent-scratch-evidence.mjs',
               'lib/agent-publisher-branch.mjs',
+              'tests/agent-factory-local-publisher.test.mjs',
+              'lib/agent-factory-local-publisher.mjs',
               'lib/agent-task-pr-metadata.mjs',
               'scripts/resolve-agent-task-pr.mjs',
               'lib/agent-factory-policy.mjs',
@@ -246,6 +249,17 @@ jobs:
               'tests/agent-scratch-evidence.test.mjs',
               'tests/agent-publisher-branch.test.mjs',
               'tests/agent-task-pr-metadata.test.mjs',
+              '.github/workflows/factory-local-loop-windows-validation.yml',
+              '.github/workflows/main-merge-audit.yml',
+              '.github/workflows/pr-acceptance.yml',
+              'lib/agent-factory-coordinator-oidc-identity.mjs',
+              'scripts/factory-coordinator-smoke-test.mjs',
+              'scripts/pr-acceptance-policy.cjs',
+              'tests/agent-factory-coordinator-oidc-identity.test.mjs',
+              'tests/factory-local-loop-workflow-policy.test.mjs',
+              'tests/pr-acceptance-policy.test.mjs',
+              'supabase/functions/factory-coordinator/authorization.ts',
+              'tests/factory-coordinator-authorization.test.mjs',
               'eslint.config.mjs',
               'package.json',
               '.github/workflows/ci.yml'
@@ -285,6 +299,8 @@ jobs:
             // when the historical exact-candidate target-event evidence is unavailable.
             const factoryApplicable = [789].includes(prNumber);
             let factory = { applicable: false, status: 'not_applicable' };
+            let trustedLiveFencing = { applicable: false, status: 'not_applicable' };
+            let expectedTrustedWorkflowId = null;
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
                 'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
@@ -292,6 +308,7 @@ jobs:
                   headers: { accept: 'application/vnd.github+json' } }
               );
               const factoryWorkflow = factoryWorkflowResponse.data;
+              expectedTrustedWorkflowId = factoryWorkflow.id;
               if (factoryWorkflow.path !== '.github/workflows/factory-local-loop-windows-validation.yml') {
                 throw new Error('Factory Windows E2E workflow path did not match the required trusted workflow.');
               }
@@ -303,6 +320,79 @@ jobs:
                 applicable: true, workflowId: factoryWorkflow.id, workflowPath: factoryWorkflow.path,
                 event: 'pull_request_target', ...factoryAttempt
               };
+
+              const trustedDisplayTitle = 'Factory Trusted Live Fencing PR-' + prNumber + ' @ ' + headSha;
+              const trustedRunsResponse = await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main', per_page: 100
+              });
+              const trustedRuns = trustedRunsResponse.data.workflow_runs
+                .filter(run => run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
+                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
+                  run.display_title === trustedDisplayTitle && run.actor?.login?.toLowerCase() === owner.toLowerCase() &&
+                  run.triggering_actor?.login?.toLowerCase() === owner.toLowerCase() && Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0)
+                .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+              const selectedTrustedRun = trustedRuns[0] || null;
+              trustedLiveFencing = {
+                applicable: true, workflowId: factoryWorkflow.id,
+                workflowPath: factoryWorkflow.path, event: 'workflow_dispatch',
+                runId: selectedTrustedRun ? selectedTrustedRun.id : null,
+                runAttempt: selectedTrustedRun ? selectedTrustedRun.run_attempt : null,
+                candidatePrNumber: prNumber, candidateHeadSha: headSha,
+                displayTitle: selectedTrustedRun ? selectedTrustedRun.display_title : null,
+                trustedHeadSha: selectedTrustedRun ? selectedTrustedRun.head_sha : null,
+                trustedRef: selectedTrustedRun?.head_branch === 'main' ? 'refs/heads/main' : null,
+                actor: selectedTrustedRun?.actor?.login || null,
+                triggeringActor: selectedTrustedRun?.triggering_actor?.login || null,
+                status: selectedTrustedRun ? selectedTrustedRun.status : 'missing',
+                conclusion: selectedTrustedRun ? selectedTrustedRun.conclusion : null,
+                createdAt: selectedTrustedRun?.created_at || null,
+                completedAt: selectedTrustedRun?.updated_at || null,
+                trustedHeadIsAncestorOfMerge: false,
+                jobs: []
+              };
+              if (selectedTrustedRun) {
+                // Use only the latest attempt of the latest matching run. A failed
+                // rerun must not fall back to an earlier successful attempt.
+                const trustedAttemptResponse = await github.request(
+                  'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}',
+                  { owner, repo, run_id: selectedTrustedRun.id, attempt_number: selectedTrustedRun.run_attempt,
+                    headers: { accept: 'application/vnd.github+json' } }
+                );
+                const trustedAttempt = trustedAttemptResponse.data;
+                const trustedAttemptMatches = trustedAttempt.id === selectedTrustedRun.id &&
+                  trustedAttempt.run_attempt === selectedTrustedRun.run_attempt &&
+                  trustedAttempt.head_sha === selectedTrustedRun.head_sha &&
+                  trustedAttempt.event === 'workflow_dispatch' && trustedAttempt.head_branch === 'main' &&
+                  normalizeWorkflowPath(trustedAttempt.path) === '.github/workflows/factory-local-loop-windows-validation.yml';
+                trustedLiveFencing.status = trustedAttemptMatches ? trustedAttempt.status : 'identity_mismatch';
+                trustedLiveFencing.conclusion = trustedAttemptMatches ? trustedAttempt.conclusion : null;
+                trustedLiveFencing.trustedHeadSha = trustedAttempt.head_sha || null;
+                trustedLiveFencing.completedAt = trustedAttempt.completed_at ?? trustedAttempt.updated_at ?? null;
+                const trustedJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: selectedTrustedRun.id,
+                  attempt_number: selectedTrustedRun.run_attempt, per_page: 100
+                });
+                trustedLiveFencing.jobs = trustedJobsResponse.data.jobs.map(job => ({
+                  id: job.id, name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  completedAt: job.completed_at || null,
+                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                    name: step.name, status: step.status, conclusion: step.conclusion
+                  })) : []
+                }));
+                try {
+                  const ancestry = await github.request(
+                    'GET /repos/{owner}/{repo}/compare/{base}...{head}',
+                    { owner, repo, base: trustedAttempt.head_sha, head: mergeSha,
+                      headers: { accept: 'application/vnd.github+json' } }
+                  );
+                  trustedLiveFencing.trustedHeadIsAncestorOfMerge =
+                    ancestry.data.status === 'ahead' || ancestry.data.status === 'identical';
+                } catch (error) {
+                  core.warning('Unable to prove trusted main SHA is an ancestor of the merge commit: ' +
+                    (error && error.message ? error.message : String(error)));
+                }
+              }
             }
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
@@ -326,9 +416,14 @@ jobs:
 
             const evaluation = evaluateAcceptance({
               currentHeadSha: headSha,
+              prNumber,
+              repositoryOwner: owner,
+              evidenceCutoff,
               ci,
               preflight,
               factory,
+              trustedLiveFencing,
+              expectedTrustedWorkflowId,
               hasCurrentHeadApproval: approved,
               mergeable: true,
               draft: false
@@ -344,6 +439,7 @@ jobs:
               '- Result: **' + (evaluation.accepted ? 'COMPLIANT' : 'ACCEPTANCE BREACH') + '**',
               '- Preflight: ' + evaluation.preflight,
               '- Factory: ' + evaluation.factory,
+              '- Trusted live fencing: ' + evaluation.trustedLiveFencing,
               '',
               '### Findings',
               failures || '- No acceptance-policy violation detected.',

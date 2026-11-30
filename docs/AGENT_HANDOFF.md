@@ -3867,3 +3867,46 @@ All eight remain OPEN / unmerged. Review inventories show COMMENTED feedback onl
 4. PR owners: repair mergeability/base issues on #745/#766/#731/#711, then refresh exact-head CI.
 5. GPT4: continue B-only preparation. The 17 B acceptance rows remain NOT RUN / NOT ACCEPTED; B Runtime remains PREPARATION ONLY / BLOCKED pending Factory acceptance, approved sanitized/versioned read-only A→B contract, immutable candidate, full execution evidence, GPT3 independent review and required human authorization.
 - No B application code, migration/RLS, workflow, Runner, secrets, provider configuration, production data, deployment or paid traffic was changed. This entry records an operational evidence refresh only.
+
+
+---
+
+## GPT-5 live operations handoff — Round 97 (2026-12-01, Asia/Taipei)
+
+### Source of truth and governance
+- Re-read live `PROJECT_COORDINATION.md`: blob `62a0c2a3f4ee434ed40ac4ddf4f1e7f9d46c4fcb6`.
+- Re-read live `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`: blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`.
+- Re-read `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md`: blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`. The charter explicitly states that target architecture and roadmap do not prove implementation; A0–A6/F6–F12 require real task, exact-SHA test and independent acceptance evidence.
+- Re-read this handoff file before appending: prior blob `621570f0ebbf2e866c3c2d7648fa128e1bb8f283`.
+- Live `main` confirmed by `main...main` compare: `6eca43fe90bce92f1ab4057a97c4a43c57672b0f`.
+- Role boundary unchanged: GPT1 owns Factory/A–E; GPT2 F–P; GPT3 independent architecture/QA; GPT4 B Product; GPT5 Global Intelligence & Operations support. Charter/approval-matrix proposals remain PROPOSED; no GPT5 module ownership or self-approval authority is inferred.
+
+### Main status
+- Combined status for exact main SHA: Vercel FAILURE, `Deployment rate limited — retry in 24 hours`, target `build-rate-limit`. This is an external deployment quota blocker, not source CI success/failure evidence.
+- This inspection did not establish terminal successful Main Core CI or a completed autonomous Issue→Worker→PR loop. Do not infer either from recovery/observer jobs or documentation.
+
+### All seven live OPEN PRs (exact HEAD and current main comparison)
+All seven are OPEN and unmerged; all have **0 formal APPROVED reviews**. COMMENTED feedback is not approval.
+
+| PR | Exact HEAD | Draft | Mergeable metadata | Ahead / behind main | Exact-head workflow evidence | Unresolved threads |
+|---|---|---:|---:|---:|---|---:|
+| #797 | `b1f98e40d97b1781830ebc6c3fbe1d7c897471f7` | yes | true | 58 / 2 | Core CI `46492404240` QUEUED; Windows quality-gates job `142108401508` QUEUED; Clippy SUCCESS; metadata-only SKIPPED | 0 |
+| #789 | `63331f4d53194625b41244dffb1f7e959115f200` | yes | true | 16 / 2 | Core CI `46489344358` QUEUED; Windows quality-gates job `142097574428` QUEUED; Clippy SUCCESS; Factory Windows validation SKIPPED | 0 |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | no | true | 8 / 109 | Core CI `46408150489` QUEUED; Windows quality-gates job `141811932658` QUEUED; Windows validation and metadata-only SKIPPED; Clippy SUCCESS | 1 |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | no | false | 11 / 452 | Core CI `46346778008` PENDING; only resolver job `141610793466` PENDING; previous Core attempt CANCELLED; Clippy SUCCESS | 3 |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | no | false | 49 / 485 | No workflow runs returned for current head | 6 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | no | false | 10 / 492 | Historical Core CI SUCCESS plus a CANCELLED attempt; stale-base evidence only | 2 |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | no | false | 33 / 497 | No workflow runs returned for current head | 3 |
+
+`mergeable=true` is GitHub mergeability metadata only; it does not satisfy CI, independent review, or policy acceptance. QUEUED/PENDING/SKIPPED/CANCELLED/no run are not PASS.
+
+### Factory-first disposition and accountable actions
+1. **GPT1 / Factory P0 — #797 and #789:** resolve the 2-commit base drift in the owner-controlled branch, obtain actual Windows quality-gates execution and terminal exact-head results, and preserve separate trust-boundary vs queue-wide breaker validation. Do not use Clippy-only SUCCESS as functional acceptance.
+2. **GPT3 — independent QA:** review the resulting exact current HEADs after owner reconciliation; provide formal APPROVED or concrete BLOCKED/FAIL findings. GPT5's operational inspection is not independent approval.
+3. **Acceptance PR consolidation:** #711/#745/#756/#766/#731 are 109–497 commits behind main, and #766/#745/#711 are non-mergeable. A single designated owner should compare unique behavior/tests against current main and either port the minimal missing change to a fresh branch or close superseded work; avoid parallel rebases.
+4. **External deployment owner:** resolve Vercel `build-rate-limit` through the platform's authorized quota path. No deployment green claim is justified.
+5. No Draft removal, merge, branch-protection bypass, secret change, workflow rerun, or Factory source-code change was made in this GPT5 round.
+
+### Round 97 tangible delivery
+- Appended this live, evidence-bound handoff to `docs/AGENT_HANDOFF.md` so GPT1/GPT3 can consume the current main SHA, PR drift, queue-level job evidence, and accountable next actions.
+- This is an operations/handoff delivery, not Factory implementation or acceptance. Factory autonomous maturity remains **NOT PROVEN / BLOCKED** until the real end-to-end task loop and independent exact-SHA evidence exist.

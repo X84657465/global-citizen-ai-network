@@ -6,7 +6,8 @@ const repo = EXPECTED_REPOSITORY;
 const workerScope = "repo/" + repo + "/factory-worker";
 const smokeScope = "repo/" + repo + "/factory-smoke/123/2";
 function claims(workflow, ref, event_name, extra = {}) {
-  return { repository: repo, workflow_ref: repo + "/.github/workflows/" + workflow + "@" + ref, ref, event_name, run_id: "123", run_attempt: "2", ...extra };
+  return { repository: repo, repository_owner: "X84657465", actor: "X84657465", workflow_sha: "a".repeat(40),
+    workflow_ref: repo + "/.github/workflows/" + workflow + "@" + ref, ref, event_name, run_id: "123", run_attempt: "2", ...extra };
 }
 const smoke = claims("factory-local-loop-windows-validation.yml", "refs/pull/706/merge", "pull_request");
 const worker = claims("agent-task-preflight.yml", "refs/heads/main", "schedule");
@@ -37,6 +38,30 @@ test("PR preflight cannot obtain production scope", () => {
 test("workflow reference must match exact repository, path, ref and event", () => {
   for (const c of [{ ...smoke, repository: "other/repo" }, { ...smoke, workflow_ref: "other/repo/.github/workflows/factory-local-loop-windows-validation.yml@refs/pull/706/merge" }, { ...smoke, ref: "refs/pull/707/merge" }, { ...smoke, event_name: "workflow_dispatch" }, { ...worker, ref: "refs/heads/other" }]) assert.equal(factoryWorkflowRole(c), null);
 });
+test("smoke credentials are bound to the repository owner while worker intake remains event-driven", () => {
+  for (const candidate of [
+    { ...smoke, actor: "untrusted-contributor" },
+    { ...claims("factory-local-loop-windows-validation.yml", "refs/heads/feat/factory-local-loop-v1", "push"), actor: "untrusted-contributor" },
+    { ...claims("factory-local-loop-windows-validation.yml", "refs/heads/main", "workflow_dispatch"), actor: "untrusted-contributor" },
+  ]) {
+    assert.equal(factoryWorkflowRole(candidate), null);
+    assert.equal(factoryActionAuthorized(candidate, "acquire", smokeScope), false);
+  }
+  assert.equal(factoryWorkflowRole({ ...worker, actor: "issue-author" }), "worker",
+    "issue intake remains available to ordinary issue authors through the trusted preflight workflow");
+});
+
+test("repository owner and trusted workflow SHA claims are mandatory", () => {
+  for (const candidate of [
+    { ...smoke, repository_owner: "other-owner" },
+    { ...smoke, workflow_sha: "invalid" },
+    { ...worker, repository_owner: "other-owner" },
+    { ...worker, workflow_sha: "invalid" },
+  ]) {
+    assert.equal(factoryWorkflowRole(candidate), null);
+  }
+});
+
 test("legacy push and explicit branch dispatch remain smoke-only", () => {
   for (const c of [claims("factory-local-loop-windows-validation.yml", "refs/heads/feat/factory-local-loop-v1", "push"), claims("factory-local-loop-windows-validation.yml", "refs/heads/codex/factory-p0-local-loop-682", "workflow_dispatch")]) {
     assert.equal(factoryWorkflowRole(c), "smoke");

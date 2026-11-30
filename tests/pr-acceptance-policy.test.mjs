@@ -3,12 +3,39 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
+const trustedMainSha = "d".repeat(40);
+function trustedFencingJob(runId, runAttempt) {
+  return { id: 654321, name: REQUIRED_TRUSTED_LIVE_FENCING_JOB, runId, runAttempt,
+    headSha: trustedMainSha, status: "completed", conclusion: "success", completedAt: "2026-11-30T07:55:00Z",
+    steps: REQUIRED_TRUSTED_LIVE_FENCING_STEPS.map(name => ({ name, status: "completed", conclusion: "success" })) };
+}
+function validTrustedLiveFencing(overrides = {}) {
+  const runId = 65432, runAttempt = 3;
+  return {
+    workflowId: 765,
+    workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
+    event: "workflow_dispatch", runId, runAttempt,
+    candidatePrNumber: 789, candidateHeadSha: sha,
+    displayTitle: `Factory Trusted Live Fencing PR-789 @ ${sha}`,
+    trustedHeadSha: trustedMainSha, trustedRef: "refs/heads/main",
+    actor: "owner", triggeringActor: "owner",
+    status: "completed", conclusion: "success",
+    createdAt: "2026-11-30T07:00:00Z", completedAt: "2026-11-30T08:00:00Z",
+    jobs: [trustedFencingJob(runId, runAttempt)],
+    ...overrides,
+  };
+}
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
   return {
     currentHeadSha: sha,
+    currentBaseSha: trustedMainSha,
+    expectedTrustedWorkflowId: 765,
+    prNumber: 789,
+    repositoryOwner: "owner",
+    trustedLiveFencing: validTrustedLiveFencing(),
     ci: { workflowId: 987, workflowPath: ".github/workflows/ci.yml", event: "pull_request",
       runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
       jobs: REQUIRED_CI_JOBS.map(name => ({ name, runId, runAttempt, status: "completed", conclusion: "success" })) },
@@ -33,7 +60,7 @@ function validFactory(overrides = {}) {
   return {
     applicable: true, workflowId: 765,
     workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
-    event: "pull_request_target", runId, runAttempt, headSha: sha,
+    event: "pull_request_target", runId, runAttempt, headSha: sha, runHeadSha: sha,
     status: "completed", conclusion: "success",
     jobs: [
       factoryJob(REQUIRED_FACTORY_JOB, runId, runAttempt, factoryWindowsStepNames),
@@ -44,6 +71,13 @@ function validFactory(overrides = {}) {
 }
 test("accepts both Windows and Linux Factory E2E jobs only from the exact successful workflow run and attempt", () => {
   assert.equal(evaluateAcceptance(valid({ factory: validFactory() })).accepted, true);
+});
+test("binds pull_request_target candidate HEAD separately from the trusted base-run SHA", () => {
+  const factory = validFactory({ runHeadSha: trustedMainSha });
+  factory.jobs = factory.jobs.map(job => ({ ...job, headSha: trustedMainSha }));
+  assert.equal(evaluateAcceptance(valid({ factory })).accepted, true);
+  const wrongRunSha = { ...factory, jobs: factory.jobs.map(job => ({ ...job, headSha: sha })) };
+  assert.ok(evaluateAcceptance(valid({ factory: wrongRunSha })).failures.some(item => item.code === "FACTORY_JOB_NOT_SUCCESS"));
 });
 test("rejects queued, failed and skipped Factory Windows E2E evidence", () => {
   const cases = [
@@ -87,6 +121,69 @@ test("rejects missing, duplicate, wrong-SHA, wrong-run and wrong-attempt Factory
   assert.ok(evaluateAcceptance(valid({ factory: duplicate })).failures.some(x => x.code === "FACTORY_JOB_DUPLICATE"));
 });
 
+test("trusted live fencing is mandatory and binds owner-dispatched main evidence to the exact Factory candidate", () => {
+  const validInput = valid({ factory: validFactory() });
+  assert.equal(evaluateAcceptance(validInput).accepted, true);
+  const missing = evaluateAcceptance(valid({ factory: validFactory(), trustedLiveFencing: null }));
+  assert.ok(missing.failures.some(item => item.code === "TRUSTED_FENCING_RUN_IDENTITY_INVALID"));
+  assert.ok(missing.failures.some(item => item.code === "TRUSTED_FENCING_JOB_MISSING"));
+
+  const cases = [
+    [evidence => { evidence.candidateHeadSha = "b".repeat(40); }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
+    [evidence => { evidence.candidatePrNumber = 790; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
+    [evidence => { evidence.displayTitle += " replay"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
+    [evidence => { evidence.workflowPath = ".github/workflows/other.yml"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
+    [evidence => { evidence.workflowId = 999; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
+    [evidence => { evidence.event = "pull_request_target"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
+    [evidence => { evidence.trustedRef = "refs/heads/feature"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
+    [evidence => { evidence.actor = "attacker"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
+    [evidence => { evidence.triggeringActor = "attacker"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
+    [evidence => { evidence.trustedHeadSha = "b".repeat(40); }, "TRUSTED_FENCING_BASE_SHA_MISMATCH"],
+    [evidence => { evidence.status = "queued"; evidence.conclusion = null; }, "TRUSTED_FENCING_NOT_SUCCESS"],
+    [evidence => { evidence.conclusion = "failure"; }, "TRUSTED_FENCING_NOT_SUCCESS"],
+    [evidence => { evidence.jobs[0].id = null; }, "TRUSTED_FENCING_JOB_NOT_SUCCESS"],
+    [evidence => { evidence.jobs.push({ ...evidence.jobs[0] }); }, "TRUSTED_FENCING_JOB_DUPLICATE"],
+    [evidence => { evidence.jobs[0].runId += 1; }, "TRUSTED_FENCING_JOB_NOT_SUCCESS"],
+    [evidence => { evidence.jobs[0].runAttempt += 1; }, "TRUSTED_FENCING_JOB_NOT_SUCCESS"],
+    [evidence => { evidence.jobs[0].headSha = "b".repeat(40); }, "TRUSTED_FENCING_JOB_NOT_SUCCESS"],
+    [evidence => { evidence.jobs[0].steps.pop(); }, "TRUSTED_FENCING_STEP_MISSING"],
+    [evidence => { evidence.jobs[0].steps.push({ ...evidence.jobs[0].steps[0] }); }, "TRUSTED_FENCING_STEP_DUPLICATE"],
+    [evidence => { evidence.jobs[0].steps[0].conclusion = "failure"; }, "TRUSTED_FENCING_STEP_NOT_SUCCESS"],
+    [evidence => { evidence.createdAt = "2026-11-30T09:00:00Z"; }, "TRUSTED_FENCING_TIME_INVALID"],
+  ];
+  for (const [mutate, code] of cases) {
+    const evidence = validTrustedLiveFencing();
+    mutate(evidence);
+    const result = evaluateAcceptance(valid({ factory: validFactory(), trustedLiveFencing: evidence }));
+    assert.equal(result.accepted, false, code);
+    assert.ok(result.failures.some(item => item.code === code), code);
+  }
+  const staleBase = evaluateAcceptance(valid({ factory: validFactory(), currentBaseSha: "e".repeat(40) }));
+  assert.ok(staleBase.failures.some(item => item.code === "TRUSTED_FENCING_BASE_SHA_MISMATCH"));
+  const advancedBase = evaluateAcceptance(valid({ factory: validFactory(), currentBaseSha: "e".repeat(40),
+    trustedLiveFencing: validTrustedLiveFencing({ trustedHeadIsAncestorOfBase: true }) }));
+  assert.equal(advancedBase.accepted, true, "a later main commit must retain a previously verified trusted-main ancestor run");
+  const divergedBase = evaluateAcceptance(valid({ factory: validFactory(), currentBaseSha: "e".repeat(40),
+    trustedLiveFencing: validTrustedLiveFencing({ trustedHeadIsAncestorOfBase: false }) }));
+  assert.ok(divergedBase.failures.some(item => item.code === "TRUSTED_FENCING_BASE_SHA_MISMATCH"));
+  const late = evaluateAcceptance(valid({ factory: validFactory(), evidenceCutoff: Date.parse("2026-11-30T07:30:00Z") }));
+  assert.ok(late.failures.some(item => item.code === "TRUSTED_FENCING_TIME_INVALID"));
+  const lateJob = validTrustedLiveFencing();
+  lateJob.jobs[0].completedAt = "2026-11-30T08:30:00Z";
+  const lateJobResult = evaluateAcceptance(valid({ factory: validFactory(), trustedLiveFencing: lateJob,
+    evidenceCutoff: Date.parse("2026-11-30T09:00:00Z") }));
+  assert.ok(lateJobResult.failures.some(item => item.code === "TRUSTED_FENCING_JOB_TIME_INVALID"));
+});
+
+test("post-merge trusted fencing must be an ancestor of the immutable merge commit", () => {
+  const evidence = validTrustedLiveFencing({ trustedHeadIsAncestorOfMerge: false });
+  const rejected = evaluateAcceptance(valid({ factory: validFactory(), currentBaseSha: undefined, trustedLiveFencing: evidence }));
+  assert.ok(rejected.failures.some(item => item.code === "TRUSTED_FENCING_NOT_ANCESTOR_OF_MERGE"));
+  evidence.trustedHeadIsAncestorOfMerge = true;
+  const accepted = evaluateAcceptance(valid({ factory: validFactory(), currentBaseSha: undefined, trustedLiveFencing: evidence }));
+  assert.equal(accepted.accepted, true);
+});
+
 test("rejects incomplete, ambiguous or unsuccessful Factory critical step evidence", () => {
   for (const [mutate, code] of [
     [job => delete job.steps, "FACTORY_STEP_MISSING"],
@@ -116,12 +213,37 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.ok(source.includes("const factoryApplicable = [789].includes(prNumber);"));
   assert.ok(source.includes("event: 'pull_request_target', per_page: 100"));
   assert.ok(source.includes("matchesPullRequestRun(run, pr, undefined, 'pull_request_target')"));
+  assert.doesNotMatch(source, /head_sha: headSha,\s*event: 'pull_request_target'/);
+  assert.match(source, /runHeadSha: selectedFactoryRun \? selectedFactoryRun\.head_sha : null/);
+  assert.match(source, /getBranch\(\{ owner, repo, branch: 'main' \}\)/);
+  assert.match(source, /trustedHeadIsAncestorOfBase/);
+  assert.match(source, /workflowRun\.event === 'pull_request_target'/);
+  assert.match(source, /eventSha = payloadPrs\[0\]\.head\?\.sha/);
   assert.match(source, /factory\.jobs = factoryJobsResponse\.data\.jobs\.map/);
-  assert.match(source, /headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,\s*steps: Array\.isArray\(job\.steps\)/);
+  assert.match(source, /trustedLiveFencing =/);
+  assert.match(source, /display_title === trustedDisplayTitle/);
+  assert.match(source, /trustedLiveFencing,\s*expectedTrustedWorkflowId,[\s\S]*?hasCurrentHeadApproval/);
+  assert.match(source, /id: job\.id, name: job\.name, runId: job\.run_id, runAttempt: job\.run_attempt,[\s\S]*?headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,[\s\S]*?steps: Array\.isArray\(job\.steps\)/);
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
   for (const name of factoryStepNames) assert.ok(localWorkflow.includes("- name: " + name), name);
-  assert.match(source, /factory,\s*hasCurrentHeadApproval/);
 });
+test("PR Acceptance Gate embedded script compiles after trusted-run binding changes", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const marker = "          script: |\n";
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, "PR Acceptance Gate script block must exist");
+  const lines = source.slice(start + marker.length).split("\n");
+  const scriptLines = [];
+  for (const line of lines) {
+    if (line.trim() && !line.startsWith("            ")) break;
+    scriptLines.push(line.trim() ? line.slice(12) : "");
+  }
+  const compile = () => new Function("require", "process", "context", "github", "core",
+    "return (async () => {\n" + scriptLines.join("\n") + "\n})();");
+  assert.doesNotThrow(compile);
+});
+
 test("rejects a required job with SKIPPED", () => {
   const input=valid(); input.ci.jobs[1].conclusion="skipped";
   assert.ok(evaluateAcceptance(input).failures.some(x=>x.code==="REQUIRED_JOB_SKIPPED"));
@@ -210,6 +332,8 @@ test("accepts Preflight only from the exact trusted workflow run and attempt", (
   const input = valid({ preflight: {
     applicable: true, workflowId: 654, workflowPath: ".github/workflows/agent-task-preflight.yml",
     event: "pull_request", runId: 456, runAttempt: 3, headSha: sha,
+    status: "completed", conclusion: "success",
+    jobs: [{ name: "Linux offline scratch fixture validation", runId: 456, runAttempuest", runId: 456, runAttempt: 3, headSha: sha,
     status: "completed", conclusion: "success",
     jobs: [{ name: "Linux offline scratch fixture validation", runId: 456, runAttempt: 3,
       status: "completed", conclusion: "success" }]
@@ -365,15 +489,16 @@ test("main merge audit runs from the trusted base and accepts only the immutable
   assert.doesNotMatch(source, /context\.payload\.inputs|expected_head_sha|commits\/\{commit_sha\}\/pulls/);
 });
 
-test("matches a PR workflow run by authoritative top-level SHA when nested PR SHA is stale", () => {
+test("matches PR target runs by exact nested candidate identity and trusted base SHA", () => {
   const currentSha = "a".repeat(40);
   const staleNestedSha = "b".repeat(40);
+  const baseSha = "d".repeat(40);
   const pull = {
     number: 706,
     head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { id: 11 } },
-    base: { ref: "main", repo: { id: 22 } },
+    base: { ref: "main", sha: baseSha, repo: { id: 22 } },
   };
-  const run = {
+  const prRun = {
     event: "pull_request",
     head_sha: currentSha,
     head_branch: pull.head.ref,
@@ -382,21 +507,28 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     pull_requests: [{
       number: pull.number,
       head: { sha: staleNestedSha, ref: pull.head.ref, repo: { id: 11 } },
-      base: { ref: pull.base.ref, repo: { id: 22 } },
+      base: { ref: pull.base.ref, sha: baseSha, repo: { id: 22 } },
     }],
   };
-  assert.equal(matchesPullRequestRun(run, pull), true);
-  const trustedTargetRun = { ...run, event: "pull_request_target" };
-  assert.equal(matchesPullRequestRun(trustedTargetRun, pull, undefined, "pull_request_target"), false);
-  const exactTargetRun = { ...trustedTargetRun, pull_requests: [{ ...run.pull_requests[0],
-    head: { ...run.pull_requests[0].head, sha: currentSha } }] };
-  assert.equal(matchesPullRequestRun(exactTargetRun, pull, undefined, "pull_request_target"), true);
-  assert.equal(matchesPullRequestRun(trustedTargetRun, pull), false);
-  assert.equal(matchesPullRequestRun({ ...run, head_sha: staleNestedSha }, pull), false);
-  assert.equal(matchesPullRequestRun({
-    ...run,
-    pull_requests: [{ ...run.pull_requests[0], number: 999 }],
-  }, pull), false);
+  assert.equal(matchesPullRequestRun(prRun, pull), true);
+  assert.equal(matchesPullRequestRun({ ...prRun, head_sha: staleNestedSha }, pull), false);
+  const targetRun = {
+    ...prRun,
+    event: "pull_request_target",
+    head_sha: baseSha,
+    head_branch: "main",
+    pull_requests: [{
+      number: pull.number,
+      head: { sha: currentSha, ref: pull.head.ref, repo: { id: 11 } },
+      base: { ref: pull.base.ref, sha: baseSha, repo: { id: 22 } },
+    }],
+  };
+  assert.equal(matchesPullRequestRun(targetRun, pull, undefined, "pull_request_target"), true);
+  assert.equal(matchesPullRequestRun({ ...targetRun, head_sha: currentSha }, pull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, pull_requests: [{ ...targetRun.pull_requests[0],
+    head: { ...targetRun.pull_requests[0].head, sha: staleNestedSha } }] }, pull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, pull_requests: [{ ...targetRun.pull_requests[0], number: 999 }] },
+    pull, undefined, "pull_request_target"), false);
 });
 
 test("merge audit accepts pre-merge evidence for the event HEAD after the source branch advances", async () => {
@@ -585,52 +717,84 @@ test("merge audit accepts documented workflow attempt updated_at without complet
   }
 });
 
-test("post-merge audit requires Factory E2E for PR 789", async () => {
+test("post-merge audit requires exact Factory E2E and trusted live fencing for PR 789", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /requiredJobNames: \[REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB\]/);
+  assert.match(source, /Factory Trusted Live Fencing PR-/);
   const audit = new Function("require", "process", "context", "github", "core",
     "return (async () => { " + source.split("          script: |\n")[1] + " })();");
-  const eventPr = { number: 789, head: { sha, ref: "factory/work", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
+  const trustedMainSha = "d".repeat(40), mergeSha = "e".repeat(40);
+  const eventPr = { number: 789, head: { sha, ref: "factory/work", repo: { id: 11 } },
+    base: { ref: "main", sha: trustedMainSha, repo: { id: 22 } } };
   const start = "2026-11-30T07:00:00Z", end = "2026-11-30T08:00:00Z", merge = "2026-11-30T09:00:00Z";
-  const makeRun = (id, event, path) => ({ id, head_sha: sha, head_branch: eventPr.head.ref, head_repository: { id: 11 }, repository: { id: 22 },
-    event, path, run_attempt: 1, status: "completed", conclusion: "success", updated_at: end, run_started_at: start, pull_requests: [eventPr] });
+  const makeRun = (id, event, path) => ({ id,
+    head_sha: event === "pull_request_target" ? trustedMainSha : sha,
+    head_branch: event === "pull_request_target" ? "main" : eventPr.head.ref,
+    head_repository: { id: 11 }, repository: { id: 22 },
+    event, path, run_attempt: 1, status: "completed", conclusion: "success", created_at: start, updated_at: end,
+    pull_requests: [eventPr] });
   const ci = makeRun(101, "pull_request", ".github/workflows/ci.yml");
   const factory = makeRun(102, "pull_request_target", ".github/workflows/factory-local-loop-windows-validation.yml");
-  const windowsJob = { name: REQUIRED_FACTORY_JOB, run_id: 102, run_attempt: 1,
-    head_sha: sha, status: "completed", conclusion: "success", completed_at: end,
+  const trustedRun = { id: 103, head_sha: trustedMainSha, head_branch: "main", event: "workflow_dispatch",
+    path: ".github/workflows/factory-local-loop-windows-validation.yml", run_attempt: 1,
+    status: "completed", conclusion: "success", created_at: start, updated_at: end,
+    display_title: `Factory Trusted Live Fencing PR-789 @ ${sha}`,
+    actor: { login: "owner" }, triggering_actor: { login: "owner" } };
+  const windowsJob = { id: 1021, name: REQUIRED_FACTORY_JOB, run_id: 102, run_attempt: 1,
+    head_sha: trustedMainSha, status: "completed", conclusion: "success", completed_at: end,
     steps: factoryWindowsStepNames.map(name => ({name, status: "completed", conclusion: "success"})) };
-  const linuxJob = { name: REQUIRED_FACTORY_AGENT_JOB, run_id: 102, run_attempt: 1,
-    head_sha: sha, status: "completed", conclusion: "success", completed_at: end,
+  const linuxJob = { id: 1022, name: REQUIRED_FACTORY_AGENT_JOB, run_id: 102, run_attempt: 1,
+    head_sha: trustedMainSha, status: "completed", conclusion: "success", completed_at: end,
     steps: factoryAgentStepNames.map(name => ({name, status: "completed", conclusion: "success"})) };
+  const trustedJob = { id: 1031, name: REQUIRED_TRUSTED_LIVE_FENCING_JOB, run_id: 103, run_attempt: 1,
+    head_sha: trustedMainSha, status: "completed", conclusion: "success", completed_at: end,
+    steps: REQUIRED_TRUSTED_LIVE_FENCING_STEPS.map(name => ({name, status: "completed", conclusion: "success"})) };
   const files = Symbol("files"), reviews = Symbol("reviews"), checkRuns = Symbol("checks"), issues = Symbol("issues");
-  for (const mode of ["missing", "skipped", "late", "wrong-sha", "missing-step", "success"]) {
+  for (const mode of ["missing", "skipped", "late", "wrong-sha", "missing-step", "trusted-missing", "trusted-failure",
+    "trusted-wrong-sha", "trusted-wrong-attempt", "trusted-missing-step", "trusted-late", "trusted-wrong-actor",
+    "trusted-not-ancestor", "success"]) {
     const incidents = [], notices = [], failures = [];
     const observed = { ...factory, updated_at: mode === "late" ? "2026-11-30T10:00:00Z" : end };
     const actualWindowsJob = { ...windowsJob, conclusion: mode === "skipped" ? "skipped" : "success",
-      head_sha: mode === "wrong-sha" ? "b".repeat(40) : sha,
+      head_sha: mode === "wrong-sha" ? "b".repeat(40) : trustedMainSha,
       steps: mode === "missing-step" ? windowsJob.steps.slice(1) : windowsJob.steps };
     const actualLinuxJob = { ...linuxJob };
+    const actualTrustedRun = { ...trustedRun,
+      updated_at: mode === "trusted-late" ? "2026-11-30T10:00:00Z" : end,
+      conclusion: mode === "trusted-failure" ? "failure" : "success",
+      actor: { login: mode === "trusted-wrong-actor" ? "attacker" : "owner" } };
+    const actualTrustedJob = { ...trustedJob,
+      head_sha: mode === "trusted-wrong-sha" ? "b".repeat(40) : trustedMainSha,
+      run_attempt: mode === "trusted-wrong-attempt" ? 2 : 1,
+      completed_at: mode === "trusted-late" ? "2026-11-30T10:00:00Z" : end,
+      steps: mode === "trusted-missing-step" ? trustedJob.steps.slice(1) : trustedJob.steps };
     const github = {
       rest: {
-        pulls: { get: async () => ({ data: {...eventPr, merged: true, merged_at: merge, user: {login:"author"}} }), listFiles: files, listReviews: reviews },
+        pulls: { get: async () => ({ data: {...eventPr, merged: true, merged_at: merge, merge_commit_sha: mergeSha, user: {login:"author"}} }), listFiles: files, listReviews: reviews },
         checks: { listForRef: checkRuns },
         actions: {
-          listWorkflowRuns: async ({event}) => ({data:{workflow_runs: event === "pull_request_target" ? (mode === "missing" ? [] : [observed]) : [ci]}}),
-          listJobsForWorkflowRunAttempt: async ({run_id}) => ({data:{jobs:run_id === 102 ? [actualWindowsJob, actualLinuxJob] : REQUIRED_CI_JOBS.map(name => ({
-            name, run_id:101, run_attempt:1,status:"completed",conclusion:"success",completed_at:end
+          listWorkflowRuns: async ({event}) => ({data:{workflow_runs: event === "pull_request_target" ? (mode === "missing" ? [] : [observed]) :
+            event === "workflow_dispatch" ? (mode === "trusted-missing" || mode === "trusted-wrong-actor" ? [] : [actualTrustedRun]) : [ci]}}),
+          listJobsForWorkflowRunAttempt: async ({run_id}) => ({data:{jobs:run_id === 102 ? [actualWindowsJob, actualLinuxJob] : run_id === 103 ? [actualTrustedJob] : REQUIRED_CI_JOBS.map(name => ({
+            id:1010, name, run_id:101, run_attempt:1,status:"completed",conclusion:"success",completed_at:end
           }))}})
         },
         issues: {listForRepo:issues,create:async ({body})=>{incidents.push(body); return {data:{number:1000}};}}
       },
-      request: async (route, args) => route.includes("/attempts/") ? {data:args.run_id === 102 ? observed : ci} :
-        {data:args.workflow_id === "ci.yml" ? {id:987,path:ci.path} : {id:765,path:factory.path}},
+      request: async (route, args) => {
+        if (route.includes("/attempts/")) {
+          const base = args.run_id === 102 ? observed : args.run_id === 103 ? actualTrustedRun : ci;
+          return {data:{...base, id:args.run_id, run_attempt:args.attempt_number,
+            head_sha:args.run_id === 103 ? trustedMainSha : base.head_sha,
+            event:base.event, path:base.path,
+            updated_at:(args.run_id === 103 && mode === "trusted-late") || (args.run_id === 102 && mode === "late") ? "2026-11-30T10:00:00Z" : end}};
+        }
+        if (route.includes("/compare/")) return {data:{status:mode === "trusted-not-ancestor" ? "diverged" : "ahead"}};
+        return {data:args.workflow_id === "ci.yml" ? {id:987,path:ci.path} : {id:765,path:factory.path}};
+      },
       paginate: async endpoint => endpoint === reviews ? [{user:{login:"reviewer"},state:"APPROVED",commit_id:sha,submitted_at:end}] :
         endpoint === files || endpoint === checkRuns || endpoint === issues ? [] : assert.fail("unexpected API")
     };
     await audit(require, {env:{GITHUB_WORKSPACE:fileURLToPath(new URL("../", import.meta.url))}}, {repo:{owner:"owner",repo:"repo"},payload:{pull_request:eventPr}}, github,
-      {info:message=>notices.push(message),warning:assert.fail,setFailed:message=>failures.push(message)});
-    if (mode === "success") { assert.equal(notices.length,1,mode); assert.equal(incidents.length,0,mode); }
-    else { assert.equal(incidents.length,1,mode); assert.match(incidents[0],/FACTORY_/); assert.equal(failures.length,1,mode); }
-  }
-});
+      {info:message=>notices.push(messa

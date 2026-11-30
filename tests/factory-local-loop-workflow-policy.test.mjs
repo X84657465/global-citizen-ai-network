@@ -50,7 +50,8 @@ test("non-PR triggers cannot bypass hosted Windows candidate admission", () => {
   const admission = /^    if: (.+)$/m.exec(windowsJob[1]);
   assert.ok(admission, "Windows job admission must be explicit");
   assert.match(admission[1], /github\.event_name == 'push' && github\.ref == 'refs\/heads\/feat\/factory-local-loop-v1' && github\.actor == github\.repository_owner/);
-  assert.match(admission[1], /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && github\.actor == github\.repository_owner/);
+  assert.doesNotMatch(admission[1], /workflow_dispatch/,
+    "main workflow_dispatch is reserved for the trusted OIDC fencing job, never candidate execution");
   assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request_target'/);
 });
 
@@ -92,9 +93,18 @@ test("trusted OIDC control-plane smoke is isolated from both candidate execution
   assert.match(trusted[1], /id-token: write/);
   assert.doesNotMatch(trusted[1], /github\.event_name == 'push'/);
   assert.match(trusted[1], /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/);
+  assert.match(trusted[1], /github\.triggering_actor == github\.repository_owner/);
+  assert.match(trusted[1], /inputs\.candidate_pr_number == 789/);
   assert.match(trusted[1], /ref: \$\{\{ github\.workflow_sha \}\}/);
+  assert.match(trusted[1], /Verify trusted main ref and candidate identity before requesting OIDC/);
+  assert.match(trusted[1], /Verify GitHub Actions OIDC identity claims and cross-executor lease fencing/);
   assert.match(trusted[1], /node scripts\/factory-coordinator-smoke-test\.mjs/);
+  assert.match(workflow, /run-name:.*Factory Trusted Live Fencing PR/);
+  assert.match(workflow, /candidate_head_sha:/);
+  assert.match(workflow, /FACTORY_CANDIDATE_HEAD_SHA: \$\{\{ inputs\.candidate_head_sha \}\}/);
+  assert.match(workflow, /agent-factory-coordinator-oidc-identity\.mjs/);
   assert.doesNotMatch(trusted[1], /Checkout exact branch revision|pull_request\.head\.sha/);
+  assert.doesNotMatch(trusted[1], /FACTORY_EXPECTED_HEAD/);
   assert.match(windows[1], /runs-on: windows-latest/);
   assert.doesNotMatch(windows[1], /id-token: write|live_fencing|factory-coordinator-smoke-test/);
   assert.match(linux[1], /runs-on: ubuntu-latest/);
@@ -108,6 +118,24 @@ test("trusted OIDC control-plane smoke is isolated from both candidate execution
   assert.match(local[1], /tests\/agent-factory-issue-intake-reservation\.test\.mjs/);
   assert.match(local[1], /tests\/agent-factory-cross-executor-coordinator\.test\.mjs/);
   assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
+});
+
+test("trusted live-fencing dispatch re-fetches and verifies the exact owner PR before requesting OIDC", () => {
+  const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
+  assert.ok(trusted);
+  assert.match(trusted[1], /pull-requests: read/);
+  const verify = trusted[1].indexOf("- name: Re-fetch exact owner PR #789 and bind candidate HEAD");
+  const oidc = trusted[1].indexOf("- name: Verify GitHub Actions OIDC identity claims and cross-executor lease fencing");
+  assert.ok(verify >= 0 && verify < oidc, "candidate identity must be verified before the OIDC token is requested");
+  const step = trusted[1].slice(verify, oidc);
+  assert.match(step, /uses: actions\/github-script@v7/);
+  assert.match(step, /github\.rest\.pulls\.get/);
+  assert.match(step, /candidate\.state !== 'open'/);
+  assert.match(step, /candidate\.merged !== false/);
+  assert.match(step, /candidate\.base\?\.ref !== 'main'/);
+  assert.match(step, /candidate\.head\?\.sha !== candidateHeadSha/);
+  assert.match(step, /candidate\.head\?\.repo\?\.full_name !== expectedRepository/);
+  assert.match(step, /candidate\.user\?\.login\?\.toLowerCase\(\) !== context\.repo\.owner\.toLowerCase\(\)/);
 });
 
 test("Windows E2E admits only the exact authorized Factory loop PR HEAD", () => {

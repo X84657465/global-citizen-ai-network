@@ -5,14 +5,20 @@ const smokeActions = new Set(["acquire", "renew", "release", "assert", "persist_
 const workerActions = new Set([...smokeActions, "issue_intake_intent"]);
 
 export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | "worker" | null {
-  if (claims.repository !== EXPECTED_REPOSITORY || typeof claims.ref !== "string" ||
-      typeof claims.event_name !== "string") return null;
-  if (claims.workflow_ref === workflowPrefix + "factory-local-loop-windows-validation.yml@" + claims.ref) {
-    if (claims.event_name === "pull_request" && claims.ref === "refs/pull/706/merge") return "smoke";
-    if (claims.event_name === "push" && claims.ref === "refs/heads/feat/factory-local-loop-v1") return "smoke";
-    if (claims.event_name === "workflow_dispatch" && ["refs/heads/main", "refs/heads/feat/factory-local-loop-v1", "refs/heads/codex/factory-p0-local-loop-682"].includes(claims.ref)) return "smoke";
+  const expectedOwner = EXPECTED_REPOSITORY.split("/")[0];
+  const normalize = (value: unknown): string => typeof value === "string" ? value.toLowerCase() : "";
+  if (normalize(claims.repository) !== EXPECTED_REPOSITORY.toLowerCase() ||
+      normalize(claims.repository_owner) !== expectedOwner.toLowerCase() ||
+      typeof claims.ref !== "string" || typeof claims.event_name !== "string" ||
+      typeof claims.workflow_sha !== "string" || !/^[0-9a-f]{40}$/i.test(claims.workflow_sha)) return null;
+  const workflowRef = normalize(claims.workflow_ref);
+  if (workflowRef === (workflowPrefix + "factory-local-loop-windows-validation.yml@" + claims.ref).toLowerCase()) {
+    const ownerTriggeredSmoke = normalize(claims.actor) === expectedOwner.toLowerCase();
+    if (ownerTriggeredSmoke && claims.event_name === "pull_request" && claims.ref === "refs/pull/706/merge") return "smoke";
+    if (ownerTriggeredSmoke && claims.event_name === "push" && claims.ref === "refs/heads/feat/factory-local-loop-v1") return "smoke";
+    if (ownerTriggeredSmoke && claims.event_name === "workflow_dispatch" && ["refs/heads/main", "refs/heads/feat/factory-local-loop-v1", "refs/heads/codex/factory-p0-local-loop-682"].includes(claims.ref)) return "smoke";
   }
-  if (claims.workflow_ref === workflowPrefix + "agent-task-preflight.yml@refs/heads/main" &&
+  if (workflowRef === (workflowPrefix + "agent-task-preflight.yml@refs/heads/main").toLowerCase() &&
       claims.ref === "refs/heads/main" &&
       ["push", "issues", "schedule", "repository_dispatch", "workflow_dispatch"].includes(claims.event_name)) return "worker";
   return null;

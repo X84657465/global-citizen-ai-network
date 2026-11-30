@@ -1,4 +1,5 @@
 name: Factory Local Loop Windows Validation
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Factory Trusted Live Fencing PR-{0} @ {1}', inputs.candidate_pr_number, inputs.candidate_head_sha) || format('Factory candidate validation {0}', github.event.pull_request.number || github.ref_name) }}
 
 on:
   push:
@@ -18,11 +19,23 @@ on:
       - supabase/tests/*.sql
       - supabase/functions/factory-coordinator/**
       - lib/agent-factory-cross-executor-coordinator.mjs
+      - lib/agent-factory-coordinator-oidc-identity.mjs
+      - tests/agent-factory-coordinator-oidc-identity.test.mjs
       - tests/agent-factory-trusted-oracle.test.mjs
       - tests/factory-local-loop-e2e-oracle.test.mjs
+      - tests/factory-coordinator-authorization.test.mjs
       - tests/factory-local-loop-workflow-policy.test.mjs
       - tests/ci-trigger-policy.test.mjs
   workflow_dispatch:
+    inputs:
+      candidate_pr_number:
+        description: "Factory PR number whose exact HEAD is being fenced"
+        required: true
+        type: number
+      candidate_head_sha:
+        description: "Exact 40-character candidate PR HEAD SHA"
+        required: true
+        type: string
   pull_request_target:
     branches: [main]
     types: [opened, synchronize, reopened, labeled]
@@ -39,13 +52,19 @@ concurrency:
 
 jobs:
   trusted-live-fencing:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.candidate_pr_number == 789
     name: Trusted main Coordinator smoke — no candidate checkout
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
       id-token: write
     timeout-minutes: 10
+    env:
+      FACTORY_CANDIDATE_PR_NUMBER: ${{ inputs.candidate_pr_number }}
+      FACTORY_CANDIDATE_HEAD_SHA: ${{ inputs.candidate_head_sha }}
+      FACTORY_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+      FACTORY_WORKFLOW_REF: ${{ github.workflow_ref }}
     steps:
       - name: Checkout trusted workflow revision
         uses: actions/checkout@v5
@@ -58,20 +77,52 @@ jobs:
         with:
           node-version: "22.13.0"
 
-      - name: Verify trusted main ref before requesting OIDC
+      - name: Verify trusted main ref and candidate identity before requesting OIDC
+        shell: bash
         run: |
+          set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/main"
-          test "$GITHUB_EVENT_NAME" = "push" -o "$GITHUB_EVENT_NAME" = "workflow_dispatch"
+          test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
+          [[ "${GITHUB_ACTOR,,}" == "${GITHUB_REPOSITORY_OWNER,,}" ]]
+          [[ "${FACTORY_TRIGGERING_ACTOR,,}" == "${GITHUB_REPOSITORY_OWNER,,}" ]]
+          test "$FACTORY_CANDIDATE_PR_NUMBER" = "789"
+          [[ "$FACTORY_CANDIDATE_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$GITHUB_WORKFLOW_SHA"
+          test "$FACTORY_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/factory-local-loop-windows-validation.yml@refs/heads/main"
 
-      - name: Verify cross-executor lease fencing against the live Factory control plane
+      - name: Re-fetch exact owner PR #789 and bind candidate HEAD
+        uses: actions/github-script@v7
+        env:
+          FACTORY_CANDIDATE_PR_NUMBER: ${{ inputs.candidate_pr_number }}
+          FACTORY_CANDIDATE_HEAD_SHA: ${{ inputs.candidate_head_sha }}
+        with:
+          script: |
+            const expectedRepository = `${context.repo.owner}/${context.repo.repo}`;
+            const candidatePrNumber = Number(process.env.FACTORY_CANDIDATE_PR_NUMBER);
+            const candidateHeadSha = process.env.FACTORY_CANDIDATE_HEAD_SHA;
+            if (candidatePrNumber !== 789 || !/^[0-9a-f]{40}$/i.test(candidateHeadSha || '')) {
+              throw new Error('Trusted live fencing requires PR #789 and a full candidate HEAD SHA.');
+            }
+            const response = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: candidatePrNumber
+            });
+            const candidate = response.data;
+            if (candidate.number !== 789 || candidate.state !== 'open' || candidate.merged !== false ||
+                candidate.base?.ref !== 'main' || candidate.base?.repo?.full_name !== expectedRepository ||
+                candidate.head?.repo?.full_name !== expectedRepository || candidate.head?.sha !== candidateHeadSha ||
+                candidate.user?.login?.toLowerCase() !== context.repo.owner.toLowerCase()) {
+              throw new Error('PR #789 is not the open, owner-authored, same-repository candidate at the supplied exact HEAD.');
+            }
+            core.info(`Verified PR #${candidate.number} exact candidate HEAD ${candidate.head.sha}.`);
+
+      - name: Verify GitHub Actions OIDC identity claims and cross-executor lease fencing
         env:
           GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
           GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
         run: node scripts/factory-coordinator-smoke-test.mjs
 
   windows-local-loop-validation:
-    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '63331f4d53194625b41244dffb1f7e959115f200') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner))
+    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '63331f4d53194625b41244dffb1f7e959115f200') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner))
     name: Windows local queue, worker and SQLite read-back
     runs-on: windows-latest
     permissions:
@@ -214,7 +265,7 @@ jobs:
           Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
 
   linux-ollama-agent-validation:
-    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '63331f4d53194625b41244dffb1f7e959115f200') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner) || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner)
+    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789 && github.event.pull_request.head.sha == '63331f4d53194625b41244dffb1f7e959115f200') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/factory-local-loop-v1' && github.actor == github.repository_owner)
     name: Linux Ollama agent and sandbox read-back
     runs-on: ubuntu-latest
     permissions:

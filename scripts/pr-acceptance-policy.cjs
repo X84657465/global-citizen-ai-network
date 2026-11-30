@@ -6,6 +6,12 @@ const REQUIRED_CI_JOBS = [
 ];
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_AGENT_JOB = "Linux Ollama agent and sandbox read-back";
+const REQUIRED_TRUSTED_LIVE_FENCING_JOB = "Trusted main Coordinator smoke — no candidate checkout";
+const REQUIRED_TRUSTED_LIVE_FENCING_STEPS = Object.freeze([
+  "Verify trusted main ref and candidate identity before requesting OIDC",
+  "Re-fetch exact owner PR #789 and bind candidate HEAD",
+  "Verify GitHub Actions OIDC identity claims and cross-executor lease fencing"
+]);
 const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Verify trusted workflow policy",
   "Verify exact checked-out candidate",
@@ -24,6 +30,7 @@ const REQUIRED_FACTORY_AGENT_STEPS = Object.freeze([
 
 function evaluateAcceptance(input) {
   const failures = [];
+  const validSha = value => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
   const ci = input.ci || {};
   if (!input.currentHeadSha || ci.headSha !== input.currentHeadSha) {
     failures.push({ code: "CI_SHA_MISMATCH", detail: "CI result is missing or does not match the current PR HEAD SHA." });
@@ -97,6 +104,11 @@ function evaluateAcceptance(input) {
       failures.push({ code: "FACTORY_NOT_SUCCESS",
         detail: `Factory E2E workflow run must be completed/success; observed ${factory.status || "UNKNOWN"}/${factory.conclusion || "UNKNOWN"}.` });
     }
+    const factoryRunHeadSha = factory.runHeadSha ?? factory.headSha;
+    if (factory.event === "pull_request_target" && !validSha(factory.runHeadSha)) {
+      failures.push({ code: "FACTORY_RUN_BASE_SHA_INVALID",
+        detail: "Trusted pull_request_target evidence must retain the exact base-branch SHA used to execute the workflow." });
+    }
     const factoryJobs = Array.isArray(factory.jobs) ? factory.jobs : [];
     const requiredFactoryJobs = [
       { name: REQUIRED_FACTORY_JOB, steps: REQUIRED_FACTORY_STEPS },
@@ -110,7 +122,7 @@ function evaluateAcceptance(input) {
         continue;
       }
       const job = matches[0];
-      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factory.headSha ||
+      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factoryRunHeadSha ||
           job.status !== "completed" || job.conclusion !== "success") {
         failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
           detail: `${required.name}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and exact HEAD ${factory.headSha}; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, head=${job.headSha || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
@@ -128,6 +140,80 @@ function evaluateAcceptance(input) {
       }
     }
   }
+  if (factory.applicable) {
+    const trusted = input.trustedLiveFencing || {};
+    const expectedDisplayTitle = Number.isSafeInteger(input.prNumber) && input.prNumber > 0 && input.currentHeadSha
+      ? `Factory Trusted Live Fencing PR-${input.prNumber} @ ${input.currentHeadSha}` : null;
+    if (!Number.isSafeInteger(trusted.workflowId) || trusted.workflowId < 1 ||
+        !Number.isSafeInteger(input.expectedTrustedWorkflowId) || trusted.workflowId !== input.expectedTrustedWorkflowId ||
+        trusted.workflowPath !== ".github/workflows/factory-local-loop-windows-validation.yml" ||
+        trusted.event !== "workflow_dispatch" ||
+        !Number.isSafeInteger(trusted.runId) || trusted.runId < 1 ||
+        !Number.isSafeInteger(trusted.runAttempt) || trusted.runAttempt < 1 ||
+        trusted.candidatePrNumber !== input.prNumber ||
+        trusted.candidateHeadSha !== input.currentHeadSha ||
+        trusted.displayTitle !== expectedDisplayTitle ||
+        trusted.trustedRef !== "refs/heads/main" ||
+        typeof trusted.actor !== "string" || trusted.actor.toLowerCase() !== String(input.repositoryOwner || "").toLowerCase() ||
+        typeof trusted.triggeringActor !== "string" || trusted.triggeringActor.toLowerCase() !== String(input.repositoryOwner || "").toLowerCase() ||
+        !validSha(trusted.trustedHeadSha)) {
+      failures.push({ code: "TRUSTED_FENCING_RUN_IDENTITY_INVALID",
+        detail: "Trusted live fencing requires an owner-triggered main workflow_dispatch run whose workflow, run identity, PR number, candidate SHA, main ref, actor, and run title all match." });
+    }
+    if (typeof input.currentBaseSha === "string") {
+      if (!validSha(input.currentBaseSha) ||
+          (trusted.trustedHeadSha !== input.currentBaseSha && trusted.trustedHeadIsAncestorOfBase !== true)) {
+        failures.push({ code: "TRUSTED_FENCING_BASE_SHA_MISMATCH",
+          detail: "Trusted live fencing must run from the current main base SHA or a commit proven to be its ancestor; stale or divergent evidence is rejected." });
+      }
+    } else if (trusted.trustedHeadIsAncestorOfMerge !== true) {
+      failures.push({ code: "TRUSTED_FENCING_NOT_ANCESTOR_OF_MERGE",
+        detail: "Post-merge audit must prove the trusted main workflow revision is an ancestor of the immutable merge commit." });
+    }
+    const createdAt = Date.parse(trusted.createdAt || "");
+    const completedAt = Date.parse(trusted.completedAt || "");
+    if (!Number.isFinite(createdAt) || !Number.isFinite(completedAt) || createdAt > completedAt ||
+        (Number.isFinite(input.evidenceCutoff) && completedAt > input.evidenceCutoff)) {
+      failures.push({ code: "TRUSTED_FENCING_TIME_INVALID",
+        detail: "Trusted live fencing must have a valid creation/completion interval and, for merge audit, complete before the merge cutoff." });
+    }
+    if (trusted.status !== "completed" || trusted.conclusion !== "success") {
+      failures.push({ code: "TRUSTED_FENCING_NOT_SUCCESS",
+        detail: `Trusted live fencing must be completed/success; observed ${trusted.status || "UNKNOWN"}/${trusted.conclusion || "UNKNOWN"}.` });
+    }
+    const trustedJobs = Array.isArray(trusted.jobs) ? trusted.jobs : [];
+    const matchingTrustedJobs = trustedJobs.filter(job => job.name === REQUIRED_TRUSTED_LIVE_FENCING_JOB);
+    if (matchingTrustedJobs.length !== 1) {
+      failures.push({ code: matchingTrustedJobs.length === 0 ? "TRUSTED_FENCING_JOB_MISSING" : "TRUSTED_FENCING_JOB_DUPLICATE",
+        detail: `Expected exactly one ${REQUIRED_TRUSTED_LIVE_FENCING_JOB} job in trusted run ${trusted.runId || "UNKNOWN"} attempt ${trusted.runAttempt || "UNKNOWN"}; observed ${matchingTrustedJobs.length}.` });
+    } else {
+      const job = matchingTrustedJobs[0];
+      const jobCompletedAt = Date.parse(job.completedAt || "");
+      if (!Number.isSafeInteger(job.id) || job.id < 1 ||
+          job.runId !== trusted.runId || job.runAttempt !== trusted.runAttempt ||
+          job.headSha !== trusted.trustedHeadSha ||
+          job.status !== "completed" || job.conclusion !== "success") {
+        failures.push({ code: "TRUSTED_FENCING_JOB_NOT_SUCCESS",
+          detail: `${REQUIRED_TRUSTED_LIVE_FENCING_JOB}: job ID, run ID, attempt, trusted main SHA, and completed/success state must match the selected workflow run.` });
+      }
+      if (!Number.isFinite(jobCompletedAt) || jobCompletedAt < createdAt || jobCompletedAt > completedAt ||
+          (Number.isFinite(input.evidenceCutoff) && jobCompletedAt > input.evidenceCutoff)) {
+        failures.push({ code: "TRUSTED_FENCING_JOB_TIME_INVALID",
+          detail: "Trusted fencing job must complete within its selected run and before the merge cutoff." });
+      }
+      const steps = Array.isArray(job.steps) ? job.steps : [];
+      for (const name of REQUIRED_TRUSTED_LIVE_FENCING_STEPS) {
+        const matches = steps.filter(step => step?.name === name);
+        if (matches.length !== 1) {
+          failures.push({ code: matches.length === 0 ? "TRUSTED_FENCING_STEP_MISSING" : "TRUSTED_FENCING_STEP_DUPLICATE",
+            detail: `${name}: expected exactly one critical trusted fencing step; observed ${matches.length}.` });
+        } else if (matches[0].status !== "completed" || matches[0].conclusion !== "success") {
+          failures.push({ code: "TRUSTED_FENCING_STEP_NOT_SUCCESS",
+            detail: `${name}: critical trusted fencing step must be completed/success; observed ${matches[0].status || "UNKNOWN"}/${matches[0].conclusion || "UNKNOWN"}.` });
+        }
+      }
+    }
+  }
   if (input.hasCurrentHeadApproval !== true) failures.push({ code: "APPROVAL_MISSING", detail: "No APPROVED review by someone other than the PR author is recorded against the current HEAD SHA." });
   if (input.mergeable !== true) failures.push({ code: input.mergeable === false ? "NOT_MERGEABLE" : "MERGEABILITY_UNKNOWN", detail: "GitHub must explicitly report mergeable=true; false or unknown is rejected." });
   if (input.draft !== false) failures.push({ code: "DRAFT_NOT_READY", detail: "Pull request must be Ready for review, not Draft." });
@@ -135,8 +221,10 @@ function evaluateAcceptance(input) {
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE",
     factory: factory.applicable ? "REQUIRED" : "NOT_APPLICABLE",
+    trustedLiveFencing: factory.applicable ? "REQUIRED" : "NOT_APPLICABLE",
     failures, requiredCiJobs: REQUIRED_CI_JOBS,
-    requiredFactoryJobs: factory.applicable ? [REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB] : [] };
+    requiredFactoryJobs: factory.applicable ? [REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB] : [],
+    requiredTrustedLiveFencingJob: factory.applicable ? REQUIRED_TRUSTED_LIVE_FENCING_JOB : null };
 }
 function normalizeWorkflowPath(path) {
   return typeof path === "string" ? path.replace(/@.*$/, "") : null;
@@ -153,12 +241,34 @@ function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_reques
       typeof pull.head?.sha !== "string" || !/^[0-9a-f]{40}$/i.test(pull.head.sha) ||
       typeof pull.head.ref !== "string" || !pull.head.ref.trim() ||
       typeof pull.base?.ref !== "string" || !pull.base.ref.trim()) return false;
-  if (!["pull_request", "pull_request_target"].includes(event) || run?.event !== event || run.head_sha !== pull.head.sha ||
-      run.head_branch !== pull.head.ref) return false;
+  if (!["pull_request", "pull_request_target"].includes(event) || run?.event !== event) return false;
+
+  // pull_request_target executes the base repository's trusted workflow at the
+  // base SHA. Candidate identity therefore comes from the single nested PR
+  // association, while run.head_sha must match that association's base SHA.
+  if (event === "pull_request_target") {
+    if (!Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+    const candidate = run.pull_requests[0];
+    const headRepoId = pull.head?.repo?.id;
+    const baseRepoId = pull.base?.repo?.id;
+    const candidateBaseSha = candidate?.base?.sha;
+    return Number.isSafeInteger(headRepoId) && headRepoId > 0 &&
+      Number.isSafeInteger(baseRepoId) && baseRepoId > 0 &&
+      typeof candidateBaseSha === "string" && /^[0-9a-f]{40}$/i.test(candidateBaseSha) &&
+      run.head_sha === candidateBaseSha &&
+      run.repository?.id === baseRepoId &&
+      candidate?.number === pull.number &&
+      candidate.head?.sha === pull.head.sha &&
+      candidate.head?.ref === pull.head.ref &&
+      candidate.head?.repo?.id === headRepoId &&
+      candidate.base?.ref === pull.base.ref &&
+      candidate.base?.repo?.id === baseRepoId;
+  }
+
+  if (run.head_sha !== pull.head.sha || run.head_branch !== pull.head.ref) return false;
   // GitHub can omit pull_requests entirely. A caller may enable the fallback
   // only after proving this exact head branch/SHA/base identifies one PR.
   if (run.pull_requests == null || (Array.isArray(run.pull_requests) && run.pull_requests.length === 0)) {
-    if (event !== "pull_request") return false;
     const expectedHeadRepository = pull.head?.repo?.full_name;
     return typeof expectedHeadRepository === "string" && expectedHeadRepository.length > 0 &&
       run.head_repository?.full_name === expectedHeadRepository &&
@@ -169,15 +279,10 @@ function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_reques
       isUnambiguousPullRequestFallback(run, pull, fallbackEvidence?.candidates) &&
       hasHistoricalBaseEvidence(run, pull, fallbackEvidence.issueEvents);
   }
-  // GitHub may retain a stale nested PR association SHA. The workflow run's
-  // top-level head_sha is authoritative; nested metadata identifies PR and refs.
-  // Require a single explicit association with immutable repository identities.
-  // The top-level run SHA remains authoritative when the nested SHA is stale.
+  // GitHub may retain a stale nested PR association SHA for pull_request.
+  // The top-level run SHA remains authoritative for that event.
   if (!Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
   const candidate = run.pull_requests[0];
-  // A trusted target event can execute at the base revision. Never let the
-  // ordinary PR stale-association exception stand in for candidate identity.
-  if (event === "pull_request_target" && candidate?.head?.sha !== pull.head.sha) return false;
   const headRepoId = pull.head?.repo?.id;
   const baseRepoId = pull.base?.repo?.id;
   return Number.isSafeInteger(headRepoId) && headRepoId > 0 &&
@@ -239,4 +344,4 @@ function isUnambiguousPullRequestFallback(run, pull, candidates) {
     possiblePulls[0]?.head?.ref === headRef;
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isUnambiguousPullRequestFallback, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isUnambiguousPullRequestF
