@@ -1169,7 +1169,7 @@ test("queue-wide system breaker blocks unrelated tasks across restart and proces
     const sql = new DatabaseSync(databasePath);
     try {
       const breaker = sql.prepare("SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1").get();
-      assert.deepEqual(breaker, { failure_count: 0, cooldown_until: 0, last_error: null });
+      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: 0, last_error: null });
     } finally {
       sql.close();
     }
@@ -1189,7 +1189,7 @@ test("task-scoped failures do not trip the queue-wide system breaker", () => {
     const sql = new DatabaseSync(join(directory, "factory.sqlite"));
     try {
       const breaker = sql.prepare("SELECT failure_count,cooldown_until FROM factory_local_system_breaker WHERE id=1").get();
-      assert.deepEqual(breaker, { failure_count: 0, cooldown_until: 0 });
+      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: 0 });
     } finally {
       sql.close();
     }
