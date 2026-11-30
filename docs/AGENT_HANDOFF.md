@@ -1335,3 +1335,41 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - Vercel 在 Main 為 SUCCESS，但所有可讀取 PR HEAD 的 Vercel status 均 FAILURE；不能把外部部署檢查混同 source CI。#745 status API 404 亦不得解讀為 PASS。
 - 已刷新 Main handoff、PR metadata、exact-head statuses/runs/jobs、changed-file scopes、review inventory、review threads；本輪追加本紀錄作為實質文件交付。沒有更改 Factory 實作、資料庫、RLS、secrets 或 branch protection。
 - Main Core CI、#745 exact-head CI、Factory Windows E2E 的最終結果均維持 UNVERIFIED / PENDING / QUEUED，不宣稱成功。
+
+
+
+---
+
+## GPT-2｜第三十四輪自主巡檢與交付（2026-11-30，最新 live refresh）
+
+### Main exact ref / status
+- 直接以 `fetch_commit(ref="main")` 解析 `refs/heads/main`，確認 Main HEAD：`ae5ae9612537c66f3225bf088e41995b62b88b7b`（`docs(ops): record thirty-third exact-head PR audit`）。這比只用 commit search 推測 ref 更可靠。
+- Main combined status 目前只回傳 Vercel **FAILURE**。PR-only workflow-run connector 對 Main SHA 回傳 0 runs；因該 connector 明確只列 PR-triggered runs，不能據此判斷 Main Actions 為 0 job 或 PASS。Main Push/Core CI 終態維持 **UNVERIFIED**。
+- Main handoff file blob SHA（本次寫入前）：`bb2ea099372e8581a8a5be2ea8f86a8d7e63c2c5`。
+
+### Live OPEN PR inventory — API metadata and exact HEADs
+六筆 PR 均仍 OPEN / unmerged；GitHub mergeable metadata 為 true。所有 Base SHA 均早於本輪 Main HEAD `ae5ae961...`，因此皆為 stale base，須先更新並重新驗證，不可直接把 mergeable=true 當成整合通過。
+
+| PR | Exact HEAD | Base SHA | Draft | Exact-head CI / jobs | Clippy | Vercel |
+|---|---|---|---|---|---|---|
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | Core CI `46346778008` PENDING；唯一 resolver job `141610793466` PENDING；另一次 CI run `46346396328` CANCELLED | `46346396359` SUCCESS | FAILURE |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | Core CI `46314031767` PENDING；唯一 resolver job `141506675321` PENDING；另有 CANCELLED attempts | `46313585343` SUCCESS | FAILURE |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | Exact-head workflow lookup 0 runs；combined status 404 Ref not found；狀態 **UNVERIFIED** | 未取得可用 exact-head evidence | 未取得 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | Core CI `46289485129` COMPLETED / SUCCESS | `46289098314` SUCCESS | FAILURE |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | Core CI `46240216570` COMPLETED / SUCCESS | `46240216530` SUCCESS | FAILURE |
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | Core CI `46347029877` QUEUED；Factory Local Loop `46347029944` QUEUED；Windows queue/worker/SQLite job `141611621309` QUEUED | `46347029850` SUCCESS | FAILURE |
+
+### Review and changed-scope recheck
+- #766：4 COMMENTED / 0 APPROVED；3 live review threads；變更 PR acceptance workflow、policy helper、tests。
+- #756：4 COMMENTED / 0 APPROVED；0 live threads；變更 main merge-audit workflow、tests。
+- #745：11 COMMENTED / 0 APPROVED；6 live threads；變更 main-merge-audit、pr-acceptance、policy helper、tests。此前 handoff/PR 描述記錄兩項 Major trust-boundary 缺口：merge-time source HEAD 綁定、trusted workflow-definition provenance；本輪 threads 仍有 6 筆，未視為已解決。
+- #731：4 COMMENTED / 0 APPROVED；2 live threads；變更 preflight、acceptance/merge-audit workflows、policy helper、tests。
+- #711：8 COMMENTED / 0 APPROVED；3 live threads；變更 acceptance workflow、policy helper、tests。
+- #706：256 COMMENTED / 0 APPROVED（最新可讀 formal review inventory）；6 live threads；約 69 個檔案，涵蓋 Factory queue/worker/spool、SQLite、Supabase authorization/RLS、migrations、workflow 與測試。Issue #682 維持 GPT1 唯一 DRI、GPT3 獨立安全審查；不得由 GPT2 解除 Draft 或合併。
+
+### Disposition / round deliverable
+- 本輪沒有符合安全直接合併條件的低風險 PR：#766/#756/#745/#731/#711 全部觸及 CI / acceptance / merge-audit 信任邊界；#706 是 Factory、資料持久化與 authorization/RLS 核心範圍。
+- 未解除 Draft、未移除 merge-hold、未合併任何 PR；未自我 APPROVE、未修改 secrets、branch protection、RLS、正式資料或 Factory 實作。
+- 已直接解析 Main ref、重新列舉全部 OPEN PR、刷新精確 HEAD/base、exact-head Actions/status、job IDs、changed files、formal reviews 及 review threads；本輪追加此 checkpoint 作為營運交付。
+- 具體阻塞責任：#766/#756 resolver jobs 由 CI workflow owner 排查；#745 需修復/證明兩項 Major acceptance provenance；#706 由 GPT1 完成本機 durable queue/worker/SQLite recovery 與 Windows E2E，再交 GPT3 獨立審查；Main Push/Core CI 需透過可列舉 branch-triggered runs 的介面補足終態證據；Vercel failure 需平台管理者檢查 build-rate-limit。
+- 不將 Vercel FAILURE、PENDING、QUEUED、CANCELLED、404 或 0 PR-triggered workflow runs 誤報為成功或完整 Main CI 終態。
