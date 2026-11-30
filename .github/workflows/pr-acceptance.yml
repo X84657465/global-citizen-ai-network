@@ -103,7 +103,13 @@ jobs:
             }
 
             if (!prNumber) {
-              core.notice('No unique open main-target PR is associated with this workflow event; no PR was changed.');
+              const message = 'No unique open main-target PR is associated with this workflow event.';
+              core.warning(message + ' Acceptance result: NOT_APPLICABLE; no PR was evaluated or changed.');
+              core.setOutput('acceptance_result', 'NOT_APPLICABLE');
+              await core.summary
+                .addHeading('PR Acceptance Gate — NOT APPLICABLE')
+                .addRaw(message + '\n\nNo PR was evaluated, no acceptance decision was made, and no PR state was changed.')
+                .write();
               return;
             }
 

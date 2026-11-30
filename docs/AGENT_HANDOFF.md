@@ -2899,3 +2899,291 @@ All six remain OPEN, non-Draft, unmerged, and have zero formal APPROVED reviews 
 - **Next bounded work:** keep the exact-head Windows queue and gate evidence under observation; inspect Factory workflow's eligibility/recovery conditions on trusted Main to identify a safe, testable path that does not weaken exact-head proof or run PR-controlled code with privileged permissions.
 
 **Round 74 result:** PR #784's HEAD rollover and precise Gate failure causes are documented; all open PRs remain unapproved and not merge-ready.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 75 (2026-11-30, queue dependencies and external quota evidence)
+
+### Latest Main and workflow state at inspection
+- Main HEAD before this round's documentation update: `3e21dcef25457fde0a6d15d6a9371a5f3cda94cf`.
+- Main Core CI run `46371666743`: resolver `141689681273` SUCCESS; Windows quality gates `141689838946` QUEUED. The connector could not retrieve logs for this queued job (404/BlobNotFound); this is not a job failure.
+- Main Clippy `46371666801`: SUCCESS.
+- Main Debricked run `46371666813`, job `141689676378`: FAILURE. Log confirms CLI invocation prints access-token usage and fails; prior exact run log established empty `DEBRICKED_TOKEN` / Unauthorized. No secret value exposed or changed.
+- Main Push orchestrator `46371666954`: IN_PROGRESS at snapshot.
+- Main Acceptance Gate `46371678018`: SUCCESS for the Main push event only; it is not evidence that any PR was accepted.
+- Main Factory System Health Recovery `46371678204`: resolver SUCCESS, both verification and Windows recovery jobs SKIPPED. Safe no-op, not a recovery.
+- Recovery Failure Observer `46371722468`: SUCCESS.
+
+### CI dependency diagnosis (important)
+- Inspected trusted Main `.github/workflows/ci.yml` and `scripts/pr-acceptance-policy.cjs`.
+- The required Windows Ollama/local integration and Windows Supabase/PostgreSQL/RLS jobs explicitly depend on `quality` succeeding (`needs: [resolve-candidate, quality]`). They are only instantiated after the Windows quality job completes successfully and the candidate remains current.
+- Thus for Main and PR #784, while the self-hosted Windows quality job is QUEUED, the two downstream jobs are not yet created. The Acceptance Gate correctly remains HOLD; its current `REQUIRED_JOB_MISSING` findings are a snapshot of not-yet-instantiated dependent jobs, not proof that their workflow definitions are absent. Do not alter fail-closed acceptance policy to accept missing jobs.
+- Factory Local Loop Windows workflow intentionally runs on its own workflow path for PRs #706/#710 (plus push/dispatch); PR #784 is not a Factory code PR and its Factory E2E NOT_APPLICABLE/SKIPPED state must not be misreported as a failed Factory validation for #784.
+
+### Exact PR status snapshot
+- #784 HEAD `f9237197fe722d991e00d1dab16d8866caf9f319`, base `1cac00b8e8baf797d9ee84acea0c57590f3cac9f`, OPEN, non-Draft, mergeable=true; exact-head CI `46371467107` QUEUED, Clippy `46371467148` SUCCESS, Factory validation `46371467154` SKIPPED, formal APPROVED=0.
+- #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, base `6c295147262e7d20ce5a467671d6f5c8556dd7af`, mergeable=false; CI `46346778008` PENDING, Clippy SUCCESS, formal APPROVED=0.
+- #756 HEAD `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`, base `bea49d776c7d1c8861e881d3cae2342275387021`, mergeable=false; CI `46314031767` PENDING, Clippy SUCCESS, formal APPROVED=0.
+- #745 HEAD `3e994b7873a753af5ec237308e04e02a67fb54be`, base `e64cd4114906b292e623f9abd6b01292061de695`, mergeable=false; CI `46317202059` PENDING, Clippy SUCCESS, formal APPROVED=0.
+- #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`, base `d31678b7fda978e29dd455bc4b73891d46e5a1e4`, mergeable=false; CI and Clippy SUCCESS, formal APPROVED=0.
+- #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1`, base `ea777132f503d0e25bdfbe5879a41600406ab578`, mergeable=false; CI and Clippy SUCCESS, formal APPROVED=0.
+- All six remain OPEN, non-Draft, unmerged, with zero formal approvals. No merge action is safe.
+
+### External quota signals found in #784 comments
+- Vercel deployment bot reports `api-deployments-free-per-day`: resource limit exceeded, retry after 1 day. This is an external deployment quota, not a CI code failure.
+- Codex review bot reports code review could not complete and explicitly says the Codex usage limit has been reached. It is not an independent review or approval. Do not repeatedly trigger reviews until quota recovers.
+- AI Agent Task Preflight run `46371113187` remains PENDING: read-only plan job `141687898476` PENDING; Linux offline fixture `141687900075` SKIPPED; Windows project validation `141687900324` SKIPPED. This is not a completed task execution or valid preflight pass.
+
+### Round 75 completed work and disposition
+- **Completed:** diagnosed the apparent missing CI jobs as downstream dependencies waiting on the queued Windows quality job; confirmed exact current HEADs and review counts for all six PRs; read the latest Debricked failure log; identified Vercel and Codex quota limits from PR #784 bot comments; confirmed Factory recovery jobs remain safe no-op skips.
+- No workflow rerun, secret mutation, review-trigger spam, branch rewrite, Draft toggle, or merge was performed.
+- **External owner actions:** restore the repository's Debricked Actions secret; allow Vercel daily deployment quota to reset or change plan; wait for Codex review quota to recover or obtain a human independent reviewer.
+- **Factory priority:** once the current read-only Preflight plan resolves, validate the entire task execution path; ensure a real task proceeds through trusted validation and evidence persistence. Do not mark it complete while fixture/Windows validation is skipped.
+- **Automation:** daily inspection automation creation was attempted again and failed with `too_many_active_automations` (current count 3, plan limit 3). No daily schedule exists. A slot must be freed by the user before creation can succeed.
+
+**Round 75 result:** workflow dependency root cause and three external quota/configuration blockers documented; acceptance remains fail-closed.
+
+
+---
+
+## GPT-2 autonomous inspection — Round 79 (2026-11-30, current-head refresh and duplicate cleanup)
+
+### Verified repository snapshot
+- Latest commit search result / current observed Main: `4d2378f232fe7b4e167913dedede95c2fed57fdc` (`docs(ops): diagnose queued CI dependencies and round 75 blockers`).
+- Main combined status: Vercel **FAILURE**, target `build-rate-limit`. This is an external deployment quota signal, not a compiler result.
+- Main push CI terminal state is **NOT VERIFIED** by the available commit-workflow lookup; that lookup returns PR-triggered runs only. Do not infer Main CI PASS from an empty result.
+
+### Live PR inventory — exact current HEADs and latest workflow runs
+| PR | Exact HEAD | Latest Core CI | Clippy | Other latest run evidence | GitHub mergeable |
+|---|---|---|---|---|---|
+| #786 | `fad7729adc69554864b38e3de68249de6138a953` | #46374002051 QUEUED; resolver SUCCESS, Windows quality job QUEUED | #46374001991 SUCCESS | Acceptance Gate #46374244451 FAILURE/HOLD; Debricked #46373997395 FAILURE; Factory Local Loop #46374001909 SKIPPED; metadata-only #46374243911 SKIPPED | true |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | #46346778008 PENDING; prior attempt #46346396328 CANCELLED | #46346396359 SUCCESS | no newer terminal Core CI evidence | false |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | #46314031767 PENDING; earlier attempts CANCELLED | #46313585343 SUCCESS | no newer terminal Core CI evidence | false |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | #46317202059 PENDING; prior attempt #46316565968 CANCELLED | #46316565976 SUCCESS | prior handoff records two live Major findings; no fresh evidence here that they are resolved | false |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 COMPLETED / SUCCESS | #46289098314 SUCCESS | historical exact-head success only; base is stale | false |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 COMPLETED / SUCCESS | #46240216530 SUCCESS | historical exact-head success only; base is stale | false |
+
+### Gate / external blocker details
+- #786 Acceptance Gate run #46374244451 evaluated exact HEAD `fad7729...` and returned HOLD: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING`, and `APPROVAL_MISSING`. Windows quality job is still queued; dependent Windows Ollama/local and Supabase/RLS jobs have not materialized yet. Do not weaken the fail-closed gate.
+- #786 Debricked job #141697148640 log explicitly shows `DEBRICKED_TOKEN:` empty and `Unauthorized. Specify access token.` This is a credential/configuration blocker, not a vulnerability result. Repository administrator must restore the Actions secret; no token was exposed or changed.
+- Vercel comment reports `api-deployments-free-per-day` quota exhaustion. Codex review comment reports usage limit reached; neither is code review approval.
+- #786 has two COMMENTED formal reviews and no APPROVED review. Do not self-approve.
+
+### Completed work and disposition
+- Closed duplicate PR #784 after confirming it overlaps #786 across exactly three files: `.github/workflows/main-merge-audit.yml`, `scripts/pr-acceptance-policy.cjs`, and `tests/pr-acceptance-run-association.test.mjs`. #786 is the current-main port with additional safe handling for failed candidate-PR lookup. A closing comment records the reason. #784 is no longer open.
+- Refreshed the remaining six open PRs by exact HEAD and latest workflow run. #766/#756/#745 remain pending and non-mergeable; #731/#711 have historical green CI but stale bases and are non-mergeable. All remaining PRs modify acceptance/CI trust-boundary behavior; none is a docs-only or clearly low-risk merge candidate.
+- No merge, force push, branch protection bypass, token mutation, or queued-job rerun was performed. No successful Main push CI is claimed.
+
+**Round 79 result:** one duplicate PR closed; current exact-head blockers and Debricked credential root cause recorded. Acceptance remains fail-closed.
+
+
+---
+
+## GPT-2 autonomous inspection — Round 80 (2026-11-30, Main/PR exact-head refresh)
+
+### Verified Main
+- Main HEAD: `92b9c251c961b4a5461a0929ec728ffde123a10b` (`docs(ops): record round 79 live PR audit and duplicate cleanup`).
+- Combined status on this exact SHA: Vercel **SUCCESS**.
+- Main PR Acceptance Gate run `46375221727`: **SUCCESS** for the Main event; this is not approval of an open PR.
+- Main Core CI run `46375212695`: resolver job `141701033052` **SUCCESS**; Windows Runner quality gates job `141701158126` remains **QUEUED**. Main push workflow lookup returned no terminal run evidence; do not infer Core CI PASS.
+- Latest documented Main Debricked job `141701023872` still reports empty `DEBRICKED_TOKEN` / Unauthorized. This is an unavailable security scan, not a clean scan or vulnerability finding.
+
+### Exact open PR inventory
+All six remain OPEN and non-Draft. Exact HEADs and latest available workflow runs were re-queried this round.
+
+| PR | Exact HEAD | Latest Core CI | Clippy | Mergeable | Changed files |
+|---|---|---|---|---|---:|
+| #786 | `fad7729adc69554864b38e3de68249de6138a953` | #46374002051 QUEUED (resolver SUCCESS; Windows quality job `141697297078` QUEUED) | #46374001991 SUCCESS | true | 3 |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | #46346778008 PENDING; previous #46346396328 CANCELLED | #46346396359 SUCCESS | false | 3 |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | #46314031767 PENDING; previous attempts CANCELLED | #46313585343 SUCCESS | false | 2 |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | #46317202059 PENDING; previous #46316565968 CANCELLED | #46316565976 SUCCESS | false | 4 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | #46289485129 COMPLETED / SUCCESS | #46289098314 SUCCESS | false | 5 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | #46240216570 COMPLETED / SUCCESS | #46240216530 SUCCESS | false | 3 |
+
+- All six PRs modify acceptance / CI evidence trust-boundary workflows, scripts, or tests; none is a documentation-only or clearly low-risk candidate.
+- Review API for each PR returned COMMENTED reviews only; no formal APPROVED review. #786 remains particularly sensitive: exact-head CI queued, previous Acceptance Gate #46374456467 HOLD, Debricked scan failure, and no independent approval. Its mergeable=true flag is not sufficient.
+- #731/#711 have historical exact-head CI success but stale bases and mergeable=false. #766/#756/#745 remain PENDING and mergeable=false. No forced merge or stale-base bypass is safe.
+
+### Round 80 completed work / disposition
+- Re-queried Main SHA, combined status, all six PR identities, exact-head workflow runs, changed filenames, review states, and the Main/#786 Windows quality job states.
+- Confirmed Main Vercel SUCCESS and Main Acceptance Gate SUCCESS, while keeping Main Core CI QUEUED distinct from terminal success.
+- No source code, secrets, branch protection, Draft state, merge-hold label, or review state was altered. No unsafe merge or duplicate CI rerun was triggered.
+- **Deliverable:** this Round 80 exact-head status and merge-risk record appended to the handoff on Main. No source-code repair is claimed.
+
+**Round 80 result:** Main deployment and Main Acceptance signals are green; Windows Core CI and Debricked remain unresolved. All six open PRs are still high-risk acceptance/CI trust-boundary changes or stale/pending branches; none is safe to merge in this snapshot.
+
+
+---
+
+## GPT-2 autonomous inspection — Round 81 (2026-11-30, exact-head refresh)
+
+### Main
+- Verified current Main HEAD: `0d2e73b08e3c837dc1d580fd1635a3c618fbb409`, message `docs(ops): record round 80 exact-head audit and merge holds`.
+- Combined status on this exact SHA: Vercel **FAILURE**, target URL indicates `build-rate-limit`. This is an external deployment quota failure; do not label the latest Main green.
+- Workflow lookup for this exact Main SHA returned no workflow runs. The prior SHA `92b9c251c961b4a5461a0929ec728ffde123a10b` had Vercel SUCCESS and Main Acceptance run `46375221727` SUCCESS, but those results do not certify the current SHA.
+- The earlier Main Core CI run `46375212695` had resolver SUCCESS and Windows Quality Gates job `141701158126` QUEUED. No newer terminal result was available in this refresh.
+
+### Current OPEN PR exact-head state
+All six PRs remain OPEN and non-Draft. The workflow list was refreshed using each currently fetched PR HEAD.
+
+| PR | HEAD | Core CI latest | Clippy | Other observed |
+|---|---|---|---|---|
+| #786 | `fad7729adc69554864b38e3de68249de6138a953` | `46374002051` QUEUED | `46374001991` SUCCESS | metadata-only `46374243911` SKIPPED; Factory Local Loop `46374001909` SKIPPED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `46346778008` PENDING; previous `46346396328` CANCELLED | `46346396359` SUCCESS | — |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `46314031767` PENDING; previous `46313748885` and `46313585337` CANCELLED | `46313585343` SUCCESS | — |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | `46317202059` PENDING; previous `46316565968` CANCELLED | `46316565976` SUCCESS | — |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `46289485129` COMPLETED / SUCCESS | `46289098314` SUCCESS | prior attempt `46289098328` CANCELLED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `46240216570` COMPLETED / SUCCESS | `46240216530` SUCCESS | — |
+
+- GitHub PR metadata: #786 mergeable=true; #766/#756/#745/#731/#711 mergeable=false. All are non-Draft.
+- Diff inspection confirms the six PRs alter acceptance policy, workflow triggers, CI run association/evidence selection, immutable merge-event identity, or trusted Factory E2E gating. These are security/release-integrity-sensitive surfaces, not low-risk documentation/config-only changes.
+- #786 adds uniqueness-based fallback logic for empty PR run associations and fails closed if uniqueness cannot be established. It remains sensitive because it changes which CI evidence qualifies for a merge audit; its queued Core CI and prior gate HOLD are not waived.
+- #766 changes exact PR-run association matching; #756 and #745 change merge-event source-HEAD proof; #731 changes Factory E2E trigger coverage and acceptance evidence behavior; #711 changes authoritative workflow-run selection. No forced merge or branch-base bypass is justified.
+- All six PR review lists still have no formal APPROVED state in the last review query. No PR was merged.
+
+### Round 81 completed work
+- Re-fetched Main, current open PR inventory, exact PR HEADs, workflow runs, changed-file lists, and inspected the diffs of all six PRs.
+- Confirmed current Main Vercel build-rate-limit failure separately from the previous SHA's successful status.
+- **Deliverable:** appended this Round 81 audit and exact-head merge-risk record to `docs/AGENT_HANDOFF.md` on Main. No source code, secret, branch protection, PR state, or merge-hold setting was modified.
+
+**Round 81 disposition:** No safe merge candidate found. Current Main deployment is externally rate-limited; PR Core CI remains queued/pending on four branches, while two older PRs have successful historical Core CI but stale bases. Keep the acceptance trust boundary fail-closed.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 82 (2026-11-30 15:46 Asia/Taipei)
+
+### Main / repository state
+- Repository access verified: Admin / Maintain / Push permissions; default branch `main`.
+- Latest observed Main commit before this handoff update: `acac2daf5c5c5c4aefab22584a3b5c7b3163cfaf` (`docs(ops): record round 81 exact-head audit and rate-limit state`). The current Main handoff file contains that Round 81 entry.
+- Combined status on the observed Main SHA: Vercel **FAILURE**, target indicates `build-rate-limit` (external deployment quota). Actions lookup returned no workflow runs for this SHA; do not infer Core CI or acceptance success.
+- Main previous checkpoint SHA `0d2e73b08e3c837dc1d580fd1635a3c618fbb409` had the same Vercel failure and no workflow runs.
+
+### Exact OPEN PR inventory (current API snapshot)
+| PR | HEAD | Mergeable | Core CI | Clippy | Review evidence |
+|---|---|---:|---|---|---|
+| #786 | `fad7729adc69554864b38e3de68249de6138a953` | true | #46374002051: resolver SUCCESS; Windows quality gates QUEUED | #46374001991 SUCCESS | 2 COMMENTED, 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | false | #46346778008 PENDING; prior #46346396328 CANCELLED | #46346396359 SUCCESS | COMMENTED only; 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | false | #46314031767 PENDING; earlier attempts CANCELLED | #46313585343 SUCCESS | COMMENTED only; 0 APPROVED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | false | #46317202059 PENDING; #46316565968 CANCELLED | #46316565976 SUCCESS | COMMENTED only; 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | false | #46289485129 COMPLETED/SUCCESS; older attempt CANCELLED | #46289098314 SUCCESS | COMMENTED only; 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | false | #46240216570 COMPLETED/SUCCESS | #46240216530 SUCCESS | COMMENTED only; 0 APPROVED |
+
+- #786's exact-head CI is not terminal: resolver succeeded but the required Windows quality-gates job remains QUEUED. Metadata-only run #46374243911 is SKIPPED, and Factory Local Loop #46374001909 is SKIPPED; neither is a green substitute.
+- #766/#756/#745 have PENDING exact-head Core CI. #731/#711 have historical exact-head success, but both report mergeable=false and their base SHAs predate current Main.
+- All six PRs change acceptance policy, CI run identity/evidence selection, immutable merge-event source identity, or trusted Factory E2E acceptance. These are release-integrity/security-boundary changes, not low-risk documentation or isolated cosmetic fixes. No PR has a formal APPROVED review in the current review inventory.
+- #786 patch inspection confirms the empty-association fallback is gated by exact head repo/ref/SHA and unique PR across bases; however, it changes which workflow evidence can qualify for the post-merge audit. Keep it HOLD until exact-head Core CI terminates successfully and independent review is recorded. Do not treat mergeable=true as authorization.
+- #756/#745 retain unresolved trust-provenance / immutable merge-event acceptance requirements in their recorded review discussions. #731/#711 still require independent formal review and current-base reconciliation; #766's exact PR identity selection remains pending runtime validation.
+
+### (A) Merged / validated this round
+- Re-fetched repository permissions, open PR inventory, six current PR HEADs, combined Main status, exact-head Actions runs/jobs, review inventories, changed files, and inspected the full #786 patch.
+- Confirmed Main deployment quota failure separately from source CI; confirmed queued/pending/skipped/cancelled states are not green.
+- No PR was safely eligible for merge in this snapshot. No merge, Draft transition, forced update, or rerun of queued/pending jobs was performed.
+
+### (B) True HOLD items
+- #786: acceptance-evidence association fallback; exact-head Windows quality gates QUEUED, no APPROVED review.
+- #766: exact PR identity association fix; exact-head Core CI PENDING, mergeable=false, no APPROVED review.
+- #756: immutable closed-event source HEAD / post-merge audit trust boundary; exact-head Core CI PENDING and no APPROVED review.
+- #745: Factory E2E provenance and merge-time evidence trust boundary; exact-head Core CI PENDING and no APPROVED review.
+- #731: trusted Factory E2E gate; base drift / mergeable=false, no APPROVED review (historical Core CI success does not cure these gaps).
+- #711: authoritative exact-head CI run selection; mergeable=false and no APPROVED review. Its prior CI success is not a substitute for current independent acceptance.
+- Main: Vercel `build-rate-limit`; deployment provider quota owner must restore capacity. Current Main Actions result remains unverified.
+
+### (C) Next round direct-release candidates
+- No unconditional merge candidate. Re-evaluate #786 first when run #46374002051 reaches a terminal result and an independent formal APPROVED review exists.
+- Re-evaluate #766/#756/#745 when exact-head Core CI exits PENDING and mergeability/base state is refreshed.
+- Re-evaluate #731/#711 only after rebasing or otherwise reconciling against current Main and obtaining independent formal approval.
+
+**Round 82 disposition:** No safe merge; six open PRs remain on acceptance/CI trust-boundary scope. This entry is the completed operational handoff; no green status is claimed for queued, pending, skipped, cancelled, or rate-limited checks.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 83 (2026-11-30, live refresh)
+
+### Main
+- Latest commit search confirms Main HEAD: `8b300ff376d4448b1f2f187a89a595c1dd88febc` (`docs(ops): record round 82 exact-head inspection and merge holds`).
+- Combined status on this exact SHA: Vercel **FAILURE**, target `build-rate-limit`. This is an external deployment quota failure; no Actions workflow runs were returned for this SHA. Do not report Main as fully green.
+
+### Exact open PRs and latest observed exact-HEAD runs
+| PR | Current HEAD | Mergeable | Latest Core CI | Clippy | Formal APPROVED |
+|---|---|---:|---|---|---:|
+| #786 | `fad7729adc69554864b38e3de68249de6138a953` | true | #46374002051 QUEUED | #46374001991 SUCCESS | 0 |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | false | #46346778008 PENDING | #46346396359 SUCCESS | 0 |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | false | #46314031767 PENDING | #46313585343 SUCCESS | 0 |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | false | no workflow run returned for exact HEAD in this query | #46316565976 SUCCESS (historical) | 0 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | false | #46289485129 COMPLETED/SUCCESS | #46289098314 SUCCESS | 0 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | false | #46240216570 COMPLETED/SUCCESS | #46240216530 SUCCESS | 0 |
+
+- #786 also has a same-HEAD metadata-only run #46374243911 COMPLETED/SKIPPED and Factory Local Loop #46374001909 COMPLETED/SKIPPED. These are not substitutes for the queued Core CI.
+- #766 and #756 remain PENDING; prior attempts were CANCELLED. #731/#711 have completed successful Core CI but remain mergeable=false and have no formal approval. #745 has no current workflow run in the returned exact-head listing and is mergeable=false.
+- Review API returned COMMENTED-only records for all six; none has a formal APPROVED review.
+- PR scopes remain acceptance evidence identity, merge-event source HEAD, trusted Factory E2E, or authoritative CI run selection. These are release-integrity trust-boundary changes; no obvious low-risk docs-only/test-only PR is present in the six-item open inventory.
+
+### (A) This round's completed work
+- Re-fetched Main combined status; fetched all six PR metadata records; queried each current exact HEAD's workflow history and formal review records.
+- Corrected the previous handoff's #745 characterization: the current query returned no workflow run for its HEAD; prior Clippy success is historical only.
+- No safe merge or independent low-risk candidate was verified. No PR was merged, no Draft state was changed, and no queued/pending job was rerun.
+
+### (B) Actual HOLDs / owners
+- #786 — CI/Runner owner: complete queued Core CI; independent reviewer: formal approval; acceptance maintainer: validate exact-head evidence fallback.
+- #766 — CI/Runner owner: resolve pending Core CI; acceptance maintainer: verify exact PR/base/head association.
+- #756 — CI/Runner owner: resolve pending Core CI; acceptance maintainer and independent security reviewer: validate immutable closed-event HEAD binding.
+- #745 — acceptance workflow owner: restore/verify exact-head workflow evidence, reconcile base drift, close recorded trust-provenance findings; independent reviewer: formal approval.
+- #731/#711 — PR maintainers: reconcile base/mergeability; independent reviewer: formal approval; prior CI success alone does not authorize merge.
+- Main — deployment platform owner: resolve Vercel build-rate-limit; Actions result for current SHA remains unverified.
+
+### (C) Next direct-release queue
+1. #786 first after Core CI is terminal-success and independent formal approval is present; recheck branch base and mergeability immediately before merge.
+2. #766/#756 after Core CI leaves PENDING and exact-head checks plus independent review pass.
+3. #745 after a fresh exact-head run is visible, base/mergeability are reconciled, and recorded security findings are closed.
+4. #731/#711 after base/mergeability reconciliation and formal independent approval.
+
+**Round 83 disposition:** Main handoff updated; no merge authorized. The external Vercel quota failure is not conflated with code CI. QUEUED, PENDING, SKIPPED, absent run evidence, and historical success are all kept distinct.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 84 (2026-11-30, live refresh)
+
+### Main / CI
+- Latest commit search and commit readback confirm Main HEAD `94cbee317d87188e4b101d42c08d14f2acf607f1` (Round 83 handoff commit).
+- Combined status on this exact SHA: Vercel **FAILURE**, target `build-rate-limit`. No GitHub Actions workflow runs were returned for this SHA. This is an external deployment quota failure; Main CI is unverified, not green.
+
+### Current open PR snapshot
+| PR | HEAD | Base SHA | Mergeable | Exact-head Core CI | Clippy | APPROVED |
+|---|---|---|---:|---|---|---:|
+| #786 | `fad7729adc69554864b38e3de68249de6138a953` | `4d2378f232fe7b4e167913dedede95c2fed57fdc` | true | #46374002051 QUEUED | #46374001991 SUCCESS | 0 |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | false | #46346778008 PENDING | #46346396359 SUCCESS | 0 |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | false | #46314031767 PENDING | #46313585343 SUCCESS | 0 |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | false | no run returned for this HEAD | historical #46316565976 SUCCESS | 0 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | false | #46289485129 COMPLETED/SUCCESS | #46289098314 SUCCESS | 0 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | false | #46240216570 COMPLETED/SUCCESS | #46240216530 SUCCESS | 0 |
+
+- #786 same-HEAD metadata-only run #46374243911 is SKIPPED; Factory Local Loop #46374001909 is SKIPPED. Neither substitutes for queued Core CI.
+- #766/#756 Core CI remains PENDING; earlier attempts CANCELLED. #745 has no exact-head workflow run in the current returned history. #731/#711 historical Core CI success does not resolve their `mergeable=false` base state.
+- All six review inventories contain COMMENTED-only reviews; formal APPROVED count is zero.
+- PR #786 is no longer Draft and reports mergeable=true, but it changes CI acceptance evidence identity and is not a low-risk documentation/test-only patch. Keep HOLD pending actual Core CI terminal evidence and independent review; mergeable metadata alone is not authorization.
+- Other five PRs alter acceptance/CI identity or trusted Factory/merge-event evidence. No low-risk independent merge candidate was identified in the current six-PR open inventory.
+
+### (A) Completed this round
+- Refreshed Main HEAD and combined status; fetched live PR metadata for all six open PRs; refreshed exact-head workflow histories and formal review inventories.
+- Verified no PR state changed to merged and no formal approval appeared in this snapshot.
+- Updated this handoff on Main. No workflow reruns, Draft transitions, or merges were performed because current evidence does not authorize them.
+
+### (B) Genuine HOLD / owners
+- #786 — CI/Runner owner: finish queued Core CI; independent reviewer: submit formal approval; acceptance maintainer: validate exact-head fallback behavior.
+- #766 — CI/Runner owner: resolve pending Core CI; acceptance maintainer: verify exact PR/base/head identity behavior.
+- #756 — CI/Runner owner: resolve pending Core CI; acceptance/security reviewer: validate immutable closed-event HEAD binding.
+- #745 — acceptance workflow owner: provide fresh exact-head run, reconcile stale base, and independently close provenance findings.
+- #731/#711 — PR maintainers: reconcile stale base/mergeability; independent reviewer: formal approval.
+- Main — deployment platform owner: resolve Vercel `build-rate-limit`; Actions CI for current Main SHA is not verified.
+
+### (C) Next direct-release queue
+1. #786: first candidate for renewed assessment once exact-head Core CI is terminal-success and independent formal review is recorded; recheck base and mergeability immediately before merge.
+2. #766/#756: reassess after pending Core CI resolves and exact-head acceptance evidence is available.
+3. #745: obtain a fresh exact-head workflow run and reconcile its base before security re-review.
+4. #731/#711: reconcile base SHA with Main and obtain independent formal review.
+
+**Round 84 disposition:** Main handoff updated; no merge performed. No all-green claim. External Vercel quota failure is kept separate from unverified Actions CI; QUEUED, PENDING, SKIPPED, absent workflow evidence, and historical success remain distinct.

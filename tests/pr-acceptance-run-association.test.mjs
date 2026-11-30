@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -109,4 +110,12 @@ test("fallback uniqueness spans every base branch but remains scoped to the exac
     { ...candidate, number: pull.number + 2, head: { ...candidate.head, repo: { full_name: "other-fork/project" } } },
   ]), true);
   assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, staleAssociatedSha, [candidate]), false);
+});
+
+test("marks workflow events without a unique PR as NOT_APPLICABLE, not accepted", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const noPrBranch = workflow.split("if (!prNumber) {")[1]?.split("const prResponse")[0] ?? "";
+  assert.match(noPrBranch, /acceptance_result', 'NOT_APPLICABLE'/);
+  assert.match(noPrBranch, /PR Acceptance Gate — NOT APPLICABLE/);
+  assert.match(noPrBranch, /no acceptance decision was made/);
 });
