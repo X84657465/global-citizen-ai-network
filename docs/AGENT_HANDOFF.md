@@ -572,3 +572,9 @@ Compared each live PR exact HEAD against exact Main SHA `0a885f884ea63b3a0f35202
 - This entry records the twelfth-round exact-HEAD evidence. The latest Main SHA supersedes the previous `0f73cc...` baseline; prior run IDs and review inventories remain historical where newer exact-head evidence differs.
 
 **Round result:** Main `deff47a9b4cf88efab9cb3abb0f24d77249429d7` / Vercel SUCCESS / Actions UNKNOWN; five OPEN PRs DIVERGED / 0 APPROVED; #706 quality + Factory E2E QUEUED; #745/#756 resolver PENDING; #711/#731 core CI SUCCESS but not accepted or authorized. No false green and no unsafe merge.
+
+
+### Post-write status correction — 2026-11-30
+- The documentation-only audit commit was written to `main` as `3adb51d0557ca4c9fbf126e2e1a063b159d0a44c`; compare confirms this SHA is identical to current `main`.
+- Immediately after the write, combined status for this new Main SHA reports Vercel FAILURE with external target `build-rate-limit`. The previous `deff47...` Vercel SUCCESS applied to the prior Main SHA only; it must not be carried forward to the new Main HEAD.
+- Main Actions remains UNKNOWN / NOT VERIFIED. No source or workflow changes were made; this was documentation-only.
