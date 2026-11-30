@@ -833,3 +833,14 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - C — Next: preserve #706 queued work; resolve #766 exact-head CI and independent review first; integrate #711/#731 onto trusted current Main before fresh validation; recover #745 evidence; continue #756 only after resolver reaches a terminal state. Correct older handoff snapshots rather than quoting them as current.
 
 **Round result:** Main `6c295147262e7d20ce5a467671d6f5c8556dd7af`; Vercel FAILURE (build-rate-limit); Main workflow runs not returned; six OPEN PRs; #766 is 4/0 ahead but security-policy HOLD; #706 QUEUED; #756 PENDING; zero merges this round.
+
+
+## GPT-6｜第十九輪補充審查紀錄（2026-11-30）
+
+- Main remains `f80a94574e6e119b2942fd36f249bb8bbfffa9a1`; combined status still reports Vercel `FAILURE / build-rate-limit`; exact-main Actions run query returned an empty list.
+- Re-read all six PR API records: #706/#766/#711/#756/#745/#731 remain OPEN and unmerged; #706 remains Draft. Their exact HEAD SHAs have not moved from the nineteenth-round inventory.
+- Rechecked exact-head runs: #766 Core CI `46344878279` PENDING and Clippy `46344878273` SUCCESS; #706 Core CI `46341842625` QUEUED and Factory Local Loop `46341842645` QUEUED (Clippy and Preflight SUCCESS); #745 exact-head run list empty; #756 Core CI `46314031767` PENDING, earlier CI runs CANCELLED, Clippy SUCCESS.
+- Inspected the full #766 patch (3 files). It adds exact workflow-run association checks for unique PR number, base ref/repository and head SHA, plus negative tests for absent, duplicate, cross-PR, wrong-base and wrong-head associations. This is a security/acceptance-policy change, not a routine low-risk test-only PR. Patch inspection found no basis to waive its pending exact-head CI or independent review; no test suite was executed in this pass.
+- Decision: no Draft change and no merge. #766 remains the first candidate for continued independent review after exact-head CI reaches a terminal result. The absence of a workflow run for #745 is UNKNOWN, not green or pending.
+
+**Supplemental outcome:** no new PR merge; meaningful work completed was live-state refresh plus full patch-level review of #766. Do not report local tests as run.
