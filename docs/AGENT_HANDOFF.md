@@ -984,3 +984,42 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 完成 Main 與七筆 OPEN PR 的 HEAD / Draft / mergeability 盤點；對 #767 取得完整變更檔案、review submissions、review threads、exact-HEAD workflow/job、combined status 及 compare。
 - 重新查核 #766/#756/#745/#731/#711/#706 的 exact-HEAD workflow runs 與 combined status；#745 的 404 / empty runs 明確記錄為 UNKNOWN。
 - 本輪將 #767 文件重疊問題繞過，直接更新 Main 的 `docs/AGENT_HANDOFF.md`，確保巡檢交付持續前進。
+
+
+---
+
+## GPT-6｜第二十六輪 live 巡檢與 Factory P0 queue（2026-11-30，Asia/Taipei）
+
+### Main 最新快照
+- 本輪最新 refs/heads/main：`68c86912234357e35af0e1b907a1959d60c5c377`。
+- Main combined status：Vercel **FAILURE**，target 明確指向 `build-rate-limit`。
+- Main GitHub Actions：
+  - Core CI run `46347446656`：PENDING；唯一 job `141612992115`「Resolve exact candidate PR metadata」PENDING。
+  - Debricked Scan run `46347446890`：COMPLETED / FAILURE；job `141612248546` 為前一 SHA 的失敗，不混用作最新 SHA 的 job 證據。最新 SHA Debricked run 的失敗 job 尚待展開。
+  - Rust Clippy `46347446708`：COMPLETED / SUCCESS。
+  - Push on main `46347446509`：IN_PROGRESS。
+  - PR Acceptance Gate `46347457733`：COMPLETED / SUCCESS。
+  - Agent Factory System Health Recovery `46347457683`：COMPLETED / SUCCESS。
+  - Agent Factory Recovery Failure Observer `46347491396`：COMPLETED / SUCCESS。
+- Main Core CI 仍未完成；Vercel quota failure、Debricked failure、Core CI pending 分開列示，不能互相抵銷。
+
+### 七筆 OPEN PR 精確狀態
+- #767 `aae07dcdffebc9b505b552c63754066ca7837ca1`：OPEN / DRAFT / mergeable=false；CI run `46347129555` PENDING；Clippy `46347129534` SUCCESS；review 0、threads 0。相對最新 Main compare：1 ahead / 2 behind；與 Main 同時改動 `docs/AGENT_HANDOFF.md`，屬文件重疊，不強制合併。
+- #706 `eb1d1a59c41afec79f2c059d66653981a801a969`：OPEN / DRAFT；CI run `46347029877` QUEUED；Factory Local Loop Windows Validation `46347029944` QUEUED，唯一 job `141611621309`「Windows local queue, worker and SQLite read-back」QUEUED；Clippy `46347029850` SUCCESS；Preflight `46347029820` SUCCESS。相對最新 Main：256 ahead / 49 behind；6 個 unresolved review threads、256 reviews 全 COMMENTED、0 APPROVED。Factory P0 仍未驗收。
+- #745 `3e994b7873a753af5ec23730804e02a67fb54be`：OPEN / ready；exact-head workflow query 回傳 0 runs；compare API 404；6 個 unresolved threads、11 reviews 全 COMMENTED、0 APPROVED。狀態 UNKNOWN / NOT VERIFIED。
+- #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`：OPEN / ready；舊 exact-head CI `46289485129` SUCCESS、Clippy `46289098314` SUCCESS；2 個 unresolved threads、4 reviews 全 COMMENTED、0 APPROVED。相對最新 Main：10 ahead / 47 behind。舊 SHA 成功不代表最新 Main 整合通過。
+- #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`：OPEN / ready；CI `46346778008` PENDING，先前 run `46346396328` CANCELLED；Clippy `46346396359` SUCCESS；3 個 unresolved threads、4 reviews 全 COMMENTED、0 APPROVED。相對最新 Main：11 ahead / 7 behind。
+- #711 `17137923cd59da3a841c259a90bcc811160213a1`：OPEN / ready；舊 exact-head CI `46240216570` SUCCESS、Clippy `46240216530` SUCCESS；3 個 unresolved threads、8 reviews 全 COMMENTED、0 APPROVED。相對最新 Main：31 ahead / 52 behind。
+- #756 `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`：OPEN / ready；CI `46314031767` PENDING，較早 runs CANCELLED；Clippy `46313585343` SUCCESS；0 unresolved threads、4 reviews 全 COMMENTED、0 APPROVED。相對最新 Main：4 ahead / 36 behind。
+
+### 本輪決策
+- #706 是唯一直接對應 Factory P0 的主線，但 Windows Local Loop job 仍 QUEUED，CI 也 QUEUED；不解除 Draft、不宣稱 E2E 成功。避免重複 dispatch 造成 runner 競爭。
+- #766/#756 的 Resolver PENDING；#745 exact-head 證據缺失且 compare 404；全部 HOLD。
+- #711/#731 舊 HEAD 必要工作曾成功，但分支與最新 Main 已明顯分歧，且沒有正式 APPROVED；需 owner 決定 rebase/整合後再跑 exact-head gate。
+- #767 文件 PR 與 Main 的 handoff 檔重疊，且 mergeable=false；不覆蓋、不強制更新 branch。應以基於最新 Main 的新證據快照取代舊文件 PR。
+- 本輪未解除 Draft、未合併任何 PR、未繞過 required checks、未修改 secrets / permissions / branch protection。
+
+### 本輪交付與下一步
+- 完成最新 Main、七筆 PR exact HEAD、workflow runs、Core/Factory jobs、review counts、unresolved threads、branch divergence 盤點。
+- Factory P0 下一個可驗收節點：等待 #706 job `141611621309` 真正啟動並完成，確認 Windows local queue、worker、SQLite read-back 的測試日誌與 artifact；若 job 長期 QUEUED，改查 runner capacity / concurrency / workflow dispatch，而非重複排隊。
+- 本文件為營運證據快照，不是 GPT3 獨立審查、不是 Factory acceptance，也不代表背景代理已被啟動。
