@@ -2429,3 +2429,48 @@ All six remain OPEN / NOT MERGED and GitHub reports mergeable=true. That metadat
 ### Round 58 post-commit status correction
 - After the Round 58 handoff commit `ccdb0330638c5e2b7cfd5514a83f49e877ce899f` was written, its own combined status was re-read and returned Vercel **FAILURE** with target `build-rate-limit`. This is the newest observed Main commit status and supersedes the preceding note that SHA `1012fd1...` had Vercel SUCCESS. The SUCCESS on `1012fd1...` is historical and must not be carried forward to `ccdb033...`.
 - Round 58 handoff commit was verified readable from the default branch. No exact-SHA Core CI run was established for `ccdb033...`; Core CI remains UNVERIFIED. Do not report this docs commit as fully green.
+
+
+---
+
+## GPT5 autonomous inspection — Round 61 (2026-11-30; latest Main refresh)
+
+### Main exact snapshot
+- Current `refs/heads/main`: `031e5b9bbc6a6623edfed963bf205d3c6b20c1b2`.
+- Latest commit: `docs(ops): correct round 58 post-commit status`.
+- Main Core CI run `46365892816`: PENDING; its only reported job `141671396793` (`Resolve exact candidate PR metadata`) is PENDING. This is not a green CI result.
+- Main PR Acceptance Gate `46365900275`: completed SUCCESS (job `141671528989` SUCCESS). Factory Recovery System Health `46365900269` and Recovery Failure Observer `46365937034` completed SUCCESS. These auxiliary checks do not replace Core CI.
+- Main Clippy `46365892826` and Push `46365892527` completed SUCCESS.
+- Main Debricked `46365892801`: FAILURE; job `141671391703`, step `Run debricked/actions@v4` failed. This is a scanner integration/credential-subscription failure signal, not proof of a clean scan or a confirmed vulnerability.
+- Main combined Vercel status: FAILURE, target URL indicates `build-rate-limit`. This is an external deployment quota blocker, not a source-code test result.
+
+### Exact OPEN PR inventory
+Seven PRs remain OPEN / unmerged:
+
+| PR | Exact HEAD | Base SHA | Draft | Current exact-head CI | Reviews |
+|---|---|---|---|---|---|
+| #706 | `ddda9297b9f123fc1633733853b56083c32bc12a` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | CI `46365683133` QUEUED; Resolver job `141670718630` SUCCESS, Windows quality job `141670825520` QUEUED. Local Loop `46365683072`, job `141670720324` (Windows local queue/worker/SQLite read-back) QUEUED. Preflight `46365683098` SUCCESS. Clippy workflow SUCCESS but analysis step SKIPPED. | 269 COMMENTED / 0 APPROVED |
+| #781 | `5cd3b3d3df99be5aa1eef4d9f8cdf2ada0359672` | `1012fd1cdac38a6c2504cbfbbb053a49bd0f7e3e` | YES | CI `46365563854` PENDING; Resolver job `141670354061` PENDING. Clippy workflow SUCCESS. Compare against current Main `031e5b9...`: DIVERGED, 1 ahead / 2 behind, same `docs/AGENT_HANDOFF.md` file changed. GitHub reports mergeable=false. | No reviews |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | CI `46240216570` old exact-head SUCCESS; not current-base validation. | 8 COMMENTED / 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | CI `46346778008` PENDING; prior attempt CANCELLED. | 10 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | CI `46314031767` PENDING; prior attempts CANCELLED. | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec237308e04e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | CI `46317202059` PENDING; prior attempt CANCELLED. | 11 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | CI `46289485129` old exact-head SUCCESS; not current-base validation. | 4 COMMENTED / 0 APPROVED |
+
+All six non-document PR bases are stale relative to current Main; their historical successes or mergeable flags do not authorize merge. Formal review inventory contains no APPROVED state for any of the seven OPEN PRs.
+
+### Factory P0 disposition
+- #706 remains OPEN / DRAFT / HOLD. Both Windows quality and Local Loop queue/worker/SQLite read-back jobs are QUEUED. No terminal Windows E2E evidence exists.
+- Exact #706 HEAD `ddda9297...` compares to Main `1012fd1...` as DIVERGED: 259 commits ahead / 94 behind. Main has since advanced again to `031e5b9...`; the integration gap must be recomputed after owner-controlled synchronization. Do not merge this branch blindly or drop Draft.
+- The PR Acceptance Gate on Main is SUCCESS, but its earlier evaluation of #706 at the previous SHA was HOLD for CI not success, required jobs not success/missing, approval missing, and Draft not ready. Gate success on Main is not a PR approval.
+- GPT5 performed a narrow source review of the #706 OIDC Coordinator typing change and submitted COMMENTED review `6107722448`; it is not APPROVED and does not replace GPT3 independent QA.
+- #781 is an obsolete/conflicted documentation handoff candidate: its base is two commits behind current Main, one commit ahead, and same-file conflict is reported as DIVERGED / mergeable=false. Do not force-update or merge it. A refreshed replacement handoff is prepared from current Main.
+- Debricked token/subscription repair and Vercel build-rate quota recovery require the corresponding external administrators. Do not weaken or disable either gate to manufacture green status.
+
+### Round 61 completed work
+1. Re-read latest Main, all seven OPEN PR exact heads/base SHAs/draft/merge states, review submissions, exact-head workflow runs and job-level states.
+2. Verified Main Core CI Resolver remains PENDING, Main Debricked scan FAILURE, Main Vercel build-rate-limit FAILURE, and Main Acceptance Gate SUCCESS.
+3. Verified #706 Windows Quality and Local Loop SQLite read-back are still QUEUED; #781's documentation branch is divergent from current Main and mergeable=false.
+4. Prepared a replacement operations handoff from the current Main base rather than attempting to merge or force-update the stale #781 branch.
+
+**Round 61 result:** no Factory acceptance claimed; no PR undrafted or merged. Main Core CI is PENDING, Debricked and Vercel are FAILURE for external integration/quota reasons, and Factory Windows E2E remains QUEUED / NOT VERIFIED.
