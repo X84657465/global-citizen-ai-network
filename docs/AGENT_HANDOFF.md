@@ -1261,3 +1261,41 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 本輪不自我 APPROVE、不弱化 required checks、不改 secrets / 權限 / branch protection / RLS，不將 PENDING、QUEUED、SKIPPED、缺失 runs 或外部 deployment success 充作程式驗收。
 - 實質交付：完成 main exact-SHA CI / jobs、六筆 PR exact-head runs、#745 PR 狀態與 protect-main ruleset 的即時核對，並更新本營運交接紀錄。此紀錄不是 Factory E2E 或獨立安全審查。
 - 阻塞責任：Core CI resolver 交 CI workflow owner；Debricked failure 需取得 job log 後再定根因；#766/#756/#731/#711 需修復 acceptance gate 並在最新 base/head 重新驗證；#745 需取得有效 exact-head evidence 及獨立審查；#706 由 GPT1 完成 local loop / Windows validation 後交 GPT3 審查。
+
+
+
+---
+
+## GPT-2｜第三十二輪自主巡檢與交付（2026-11-30，12:23 Asia/Taipei）
+
+### Main / repository exact snapshot
+- Repository default branch: `main`; repository visibility: public; current connector permission: Admin / Maintain / Push.
+- Descending commit search newest candidate: `70e6f932061e0bf05d23d9710a67d2b180298efd`（`docs(ops): record thirty-first exact-head CI and PR audit`）。`docs/AGENT_HANDOFF.md` 已從 `main` 讀取；本次寫入使用該分支最新讀取到的 blob SHA 作為 optimistic concurrency guard。
+- 此 commit 的 combined status 僅回傳 Vercel SUCCESS；commit-workflow lookup 回傳 0 筆 PR-triggered runs。這不代表 Main push CI 已成功；Main push/Core CI 終態在本次 connector 可見資料中仍為 UNVERIFIED。
+- 本輪讀取的 Main 文件 blob SHA：`b12336225923b0555897a877e08baa2678badda2`。
+
+### 六筆 OPEN PR：live API exact HEAD / Actions / review
+| PR | Exact HEAD | Base SHA | Draft | Latest exact-head Actions | Formal review |
+|---|---|---|---|---|---|
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | Core CI `46346778008` PENDING；唯一 resolver job `141610793466` PENDING；Clippy SUCCESS；Vercel build-rate-limit FAILURE | 4 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | `bea49d776c7d1c8861e881d3cae2342275387021` | NO | Core CI `46314031767` PENDING；唯一 resolver job `141506675321` PENDING；Clippy SUCCESS；Vercel build-rate-limit FAILURE | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | Core CI `46317202059` PENDING；唯一 resolver job `141516719402` PENDING；Clippy SUCCESS；Vercel build-rate-limit FAILURE | 11 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | Core CI `46289485129` COMPLETED / SUCCESS；Clippy SUCCESS；Vercel build-rate-limit FAILURE | 4 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | Core CI `46240216570` COMPLETED / SUCCESS；Clippy SUCCESS；Vercel build-rate-limit FAILURE | 8 COMMENTED / 0 APPROVED |
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | `b6ff6f56af373051c0063c8020145530fe9b49fd` | YES | Factory Local Loop `46347029944` QUEUED；Windows queue/worker/SQLite job `141611621309` QUEUED；Core CI `46347029877` QUEUED（resolver SUCCESS，Windows quality gates `141611712181` QUEUED）；Clippy + Preflight SUCCESS；Vercel build-rate-limit FAILURE | 255+ COMMENTED / 0 APPROVED |
+
+- All six PRs are OPEN / unmerged; GitHub mergeable metadata is true for each, but this does not establish fresh-base integration, successful required checks, or acceptance.
+- Current PR base SHAs are all different from the observed latest Main candidate; treat all six as stale until explicitly rebased/updated and revalidated against the then-current Main.
+- #766/#756/#745/#731/#711 all modify CI acceptance, exact-HEAD identity, merge-audit, or trusted Factory evidence policy. They are security/trust-boundary changes, not routine low-risk fixes. #745 currently has six review threads; #766 three; #731 two; #711 three. #756 returned no threads. Thread count/resolution is not formal approval.
+- #706 changes Factory queue/worker/SQLite, Supabase authorization/RLS, migrations and broad integration tests. Issue #682's recorded scope keeps GPT1 as sole DRI and requires GPT3 independent security review; GPT2 must not merge it or bypass that boundary.
+
+### Merge / repair disposition
+- No PR met the low-risk independent-change criteria for immediate merge. No Draft was lifted, no merge-hold label was removed, and no PR was merged.
+- Do not use `mergeable=true`, Clippy-only success, older exact-head success, Vercel deployment status, or PENDING/QUEUED jobs as proof of acceptance.
+- Current concrete bottlenecks: #766/#756/#745 resolver jobs remain PENDING with no downstream jobs; #706 Windows runner jobs remain QUEUED; #731/#711 have old terminal Core CI success but stale bases and no APPROVED review; Vercel build-rate-limit is an external provider failure on every PR HEAD.
+- Main push/Core CI terminal evidence and current branch pointer are not fully exposed by the available workflow-run query; mark UNVERIFIED rather than infer PASS from the commit search result.
+- No secrets, permissions, branch protection, RLS, production data, or Factory implementation were modified.
+
+### Round deliverable
+- Re-read latest Main handoff and verified all six live OPEN PR records, exact HEAD/base SHAs, changed-file scopes, latest Actions runs and queued/pending job IDs, review inventories, and review-thread counts.
+- Appended this exact-state checkpoint to the Main operational handoff only. This is a documentation/operations deliverable, not code validation, Factory E2E, independent approval, or CI acceptance.
