@@ -68,11 +68,19 @@ jobs:
             // only allow fallback when that repository/ref/SHA maps to one PR.
             // Deleted fork repositories cannot establish fallback identity.
             const headFilter = getPullRequestHeadFilter(pr);
-            const matchingHeadPulls = headFilter
-              ? await github.paginate(github.rest.pulls.list, {
+            let matchingHeadPulls = [];
+            if (headFilter) {
+              try {
+                matchingHeadPulls = await github.paginate(github.rest.pulls.list, {
                   owner, repo, state: 'all', head: headFilter, per_page: 100
-                })
-              : [];
+                });
+              } catch (error) {
+                // Explicit run.pull_requests associations remain usable. A failed
+                // uniqueness lookup only disables the empty-association fallback.
+                core.warning('Unable to prove unique head PR identity; empty-association fallback disabled: ' +
+                  (error && error.message ? error.message : String(error)));
+              }
+            }
             const allowUnambiguousFallback = isUnambiguousPullRequestFallback(
               pr, prNumber, headSha, matchingHeadPulls
             );
