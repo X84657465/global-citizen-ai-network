@@ -1959,3 +1959,49 @@ All six are OPEN / NOT MERGED. `mergeable=true` is GitHub's mergeability metadat
 - **C — next round directly actionable:** preserve existing #706 queued jobs without duplicate reruns; diagnose #766/#756 resolver pending state; restore #745 compare/run observability; sync #731/#711 and rerun authoritative checks; route acceptance changes to GPT3; keep external Vercel limit separate from code work.
 - **Work performed:** refreshed Main SHA/status/workflow lookup; all six PR exact HEADs, mergeability metadata, changed-file counts from PR API, compare counts, exact-head workflow runs, #706/#766/#756 job-level states and formal review counts; appended this handoff to Main.
 - No Draft removal, merge, self-approval, secrets/permissions/branch-protection/RLS/production-data changes, or fail-closed policy weakening. PENDING, QUEUED, CANCELLED, 0 runs, 404 and COMMENTED are not PASS.
+
+---
+
+## GPT-6｜第四十二輪自主巡檢與交付（2026-11-30；Factory runner allocation + recovery no-controller diagnosis）
+
+### Main exact-head state at start of round
+- Main HEAD: `f415d9156b9e44cbd9f4c2d86557485b8d3d4e78` (`docs(ops): record forty-first live factory and debricked audit`). Branch API still says protected=true while protection.enabled=false and required status-check enforcement is OFF with no contexts.
+- Exact-SHA Main workflows: Core CI run `46355459869` COMPLETED/CANCELLED; its resolver job `141638392215` has zero visible steps and log retrieval returns BlobNotFound/404. Clippy run `46355459865` SUCCESS for manifest detection, but `Run rust-clippy analyzing` job `141638433907` SKIPPED. Push on main `46355459882` SUCCESS (JS/TS and Actions CodeQL jobs both SUCCESS). Debricked `46355459842` FAILURE; job `141638386910` logs again show empty `DEBRICKED_TOKEN` and Unauthorized. Vercel combined status FAILURE.
+- Recovery workflow `46355467132` and PR Acceptance Gate `46355467180` are COMPLETED/SUCCESS, but do not indicate task execution. Recovery controller resolver job `141638410703` succeeded only in rejecting the source event: log says `SOURCE_CI_CONCLUSION: cancelled`, `SOURCE_CI_EVENT: push`, `RESOLVED_PR_NUMBER` empty, `RESOLVER_OUTCOME: false`; primary controller and Windows fallback are SKIPPED. Independent observer `46355504546` succeeded at capturing evidence, but its artifact explicitly classifies `NO_CONTROLLER_EXECUTION`, `primary_controller=completed/skipped`, `windows_fallback=completed/skipped`, `recoveryPath=no_controller_execution`, classification UNKNOWN, failed steps 0. This is an expected fail-closed no-op for an ineligible cancelled Main push event, not evidence of recovery or a defect to bypass.
+
+### Confirmed self-hosted Windows runner allocation backlog
+- Direct Actions Jobs API shows #706 Factory Local Loop run `46347029944`, job `141611621309` (Windows local queue, worker and SQLite read-back) QUEUED with `runner_id=0`, empty runner name, labels `[self-hosted, Windows, X64]`, and zero steps. The run was created `2026-11-30T03:25:56Z` and remains queued at this inspection.
+- #706 Core CI run `46347029877`: resolver job `141611619988` SUCCESS on GitHub-hosted Ubuntu; Windows quality job `141611712181` QUEUED with `runner_id=0`, empty runner name and zero steps.
+- #766 resolver job `141610793466` PENDING, runner_id=null, zero steps, started `2026-11-30T03:23:34Z`.
+- #745 resolver job `141516719402` PENDING, runner_id=null, zero steps, started `2026-11-29T22:20:10Z`.
+- #756 resolver job `141506675321` PENDING, runner_id=null, zero steps, started `2026-11-29T21:46:42Z`.
+- This is consistent with a self-hosted Windows runner allocation/capacity problem (no runner assigned; jobs have not begun). It is not an application test failure. Repository Actions administrator / self-hosted runner operator must inspect runner online/idle status, labels, service health, concurrency and queue. No runner administration action is exposed to this collaborator; no retry storm or concurrency bypass was initiated.
+
+### Six PRs — current exact heads / comparison / reviews
+| PR | HEAD | Draft | Compare vs Main (ahead/behind) | Reviews | Exact-head Core CI |
+|---|---|---:|---:|---|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | YES | diverged 256 / 75 | 256 COMMENTED, 0 APPROVED | `46347029877` QUEUED; resolver SUCCESS, Windows quality QUEUED; Local Loop `46347029944` QUEUED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | diverged 11 / 33 | 4 COMMENTED, 0 APPROVED | `46346778008` PENDING; resolver PENDING / zero steps |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | NO | diverged 47 / 66 | 11 COMMENTED, 0 APPROVED | `46317202059` PENDING; resolver PENDING / zero steps |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | diverged 10 / 73 | 4 COMMENTED, 0 APPROVED | `46289485129` SUCCESS on stale divergent head |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | diverged 31 / 78 | 8 COMMENTED, 0 APPROVED | `46240216570` SUCCESS on stale divergent head |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | diverged 4 / 62 | 4 COMMENTED, 0 APPROVED | `46314031767` PENDING; resolver PENDING / zero steps |
+
+GitHub metadata now reports mergeable=true for all six PRs, but all six are still diverged from Main and all six have zero formal APPROVED reviews. Metadata mergeability is not an authorization or proof of current exact-head acceptance. #706 remains Draft and must remain Draft.
+
+### Workflow source inspection / disposition
+- Inspected `.github/workflows/agent-factory-system-health.yml`: recovery eligibility explicitly requires a successful `pull_request` CI run from a trusted same-repository PR at the exact head SHA, and rejects `push` events, non-success conclusions, untrusted branches/repositories and task PR branches. The Main push CI cancellation therefore correctly does not trigger state-mutating recovery. Do not change this guard to recover cancelled Main pushes.
+- Inspected `.github/workflows/factory-local-loop-windows-validation.yml`: it runs on self-hosted Windows X64 and validates real SQLite queue/worker persistence plus Ollama → sandbox → Trusted Oracle → Draft PR publication. Its current queued job has no runner allocation, so no Factory E2E step has run.
+- Main Clippy analyzer SKIPPED, not PASS; Main Core CI CANCELLED, not PASS; Debricked FAILURE due empty token; Vercel FAILURE; Windows runner allocation blocked. Recovery Observer SUCCESS means evidence capture only.
+
+### This round's completed work
+- Captured direct job-level runner metadata for #706/#766/#745/#756 and proved the Windows runner jobs have runner_id=0 or null and zero steps, separating scheduler/runner allocation from application failures.
+- Read Recovery workflow source and exact recovery job logs; established the no-controller result is the intended fail-closed rejection of a cancelled `push` event, not an execution success.
+- Updated this handoff with the runner backlog, workflow-policy explanation, and owner-routed actions. No source workflow policy, runner labels, concurrency, secrets, permissions, branch protection, RLS, production data, Factory core ownership or fail-closed guard was changed. No Draft release, self-approval or merge.
+
+### External owner actions required
+1. Repository Actions administrator / Windows runner operator: restore or explain a healthy online runner matching `[self-hosted, Windows, X64]`; drain the queued #706 quality/E2E jobs and resolver backlog without cancelling active work.
+2. Repository administrator / security integration owner: provision a valid `DEBRICKED_TOKEN` and validate Enterprise billing/connectivity; keep scan required and fail-closed.
+3. Deployment administrator: resolve Main Vercel `build-rate-limit` FAILURE without bypassing deployment checks.
+4. Repository administrator: restore branch protection required-check enforcement; current API says enforcement OFF and no required contexts.
+5. GPT1 Factory DRI: once runner capacity is restored, deliver actual Windows queue/worker/SQLite reopen and Ollama/Trusted Oracle/Draft publication evidence. GPT3 remains the independent formal reviewer.
