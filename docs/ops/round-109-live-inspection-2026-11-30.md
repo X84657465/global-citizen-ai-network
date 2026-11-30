@@ -1,68 +1,88 @@
 # Round 109 — live main / CI / PR inspection
 
 Date: 2026-11-30 (Asia/Taipei)
+Repository: `X84657465/global-citizen-ai-network`
 
-## 1. Main snapshot
-- Latest repository commit-search result confirmed by direct fetch: `bb19daefc0790d147e0ab7122c42afa100021527` — `docs(ops): record round 108 live main and PR inspection`.
-- Combined status: Vercel FAILURE, target `build-rate-limit` (external quota). This is not evidence of a source compilation failure.
-- PR-filtered workflow lookup on this SHA returned no runs; do not interpret that endpoint response as zero Actions jobs or green CI.
-- Branch-tip SHA is not independently exposed by the branch-search connector; this is the latest observed repository commit-search SHA.
+## A. Main snapshot
+- Latest repository commit-search result and directly fetched commit: `2574b45c35a4022d809c091b09a76b28a366f852`, `docs(ops): correct round 108 review and PR state details`.
+- Main commit combined status: Vercel SUCCESS.
+- PR-filtered workflow lookup on this commit returned 0 runs; this is not evidence of globally zero Actions jobs or a successful full CI run.
+- Branch search does not expose refs/heads/main directly. This is the latest observed repository commit-search result, not an independently confirmed branch-tip SHA.
 
-## 2. PR state, exact HEAD, CI and divergence
+## B. PR inventory
+All six known PRs remain OPEN, unmerged and non-Draft. No additional open PR appeared in the repository-scoped open PR search. All six now report `mergeable=false`.
 
-| PR | HEAD | Mergeable | CI state | Clippy | Ahead / behind Main |
-|---|---|---:|---|---|---:|
-| #756 | `68c48dc8a710ff5df139fb58c201105bc72060a5` | true | 46406694884 QUEUED; resolver SUCCESS; Windows quality gates QUEUED | SUCCESS | 7 / 31 |
-| #786 | `e502bc3a64c7eb727fb54048a5f10b65d32fbe48` | true | 46405508461 QUEUED; resolver SUCCESS; Windows quality gates QUEUED | SUCCESS | 13 / 31 |
-| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | false | status/compare 404; no runs returned | unavailable | unavailable |
-| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | false | 46346778008 PENDING; resolver PENDING only; prior run CANCELLED | SUCCESS | 11 / 374 |
-| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | false | 46289485129 SUCCESS; required integration jobs SUCCESS; conditional jobs SKIPPED | SUCCESS | 10 / 414 |
-| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | false | 46240216570 SUCCESS; required integration jobs SUCCESS; conditional jobs SKIPPED | SUCCESS | 31 / 419 |
+| PR | Exact HEAD | Mergeable | Core CI | Clippy | Formal review |
+|---|---|---:|---|---|---|
+| #786 | `e502bc3a64c7eb727fb54048a5f10b65d32fbe48` | false | 46405508461 QUEUED | 46405507603 SUCCESS | 12 COMMENTED / 0 APPROVED |
+| #756 | `68c48dc8a710ff5df139fb58c201105bc72060a5` | false | 46406694884 QUEUED | 46406694915 SUCCESS | 5 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | false | exact-head status/compare 404 | unavailable | 11 COMMENTED / 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | false | 46346778008 PENDING; resolver only | 46346396359 SUCCESS | 10 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | false | 46289485129 SUCCESS | 46289098314 SUCCESS | 4 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | false | 46240216570 SUCCESS | 46240216530 SUCCESS | 8 COMMENTED / 0 APPROVED |
 
-All six remain OPEN, unmerged and non-Draft, targeting `main`. #756's current HEAD differs from its previous Round 108 snapshot? No: current observed HEAD remains `68c48...`; its latest run set includes metadata-only run 46407236787 SKIPPED, Factory Local Loop 46406694907 SKIPPED, Clippy 46406694915 SUCCESS, and full CI 46406694884 QUEUED. #786 Factory Local Loop is SKIPPED. Vercel reports external build-rate-limit on all accessible heads.
+All six already non-Draft. COMMENTED is not APPROVED.
 
-## 3. Job-level state
-- #756 run 46406694884: resolver COMPLETED/SUCCESS; Windows Runner quality gates QUEUED.
-- #786 run 46405508461: resolver COMPLETED/SUCCESS; Windows Runner quality gates QUEUED.
-- #766 run 46346778008: resolver PENDING; no downstream job materialized.
-- #731 run 46289485129 and #711 run 46240216570: resolver, Windows quality gates, Supabase/PostgreSQL/RLS integration, and Ollama/local integration all COMPLETED/SUCCESS. Conditional diagnostics/persistence are SKIPPED; they are not failed required gates.
-- #745 exact ref/status/compare API returns 404. Unavailable evidence is not success.
-- Avoid duplicate reruns for queued/pending attempts. No 0-job run was established.
+## C. Job-level interpretation
+- #786 run 46405508461: metadata resolver SUCCESS; Windows Runner quality gates QUEUED. Factory Local Loop 46405507614 SKIPPED.
+- #756 run 46406694884: metadata resolver SUCCESS; Windows Runner quality gates QUEUED. Factory Local Loop 46406694907 SKIPPED. Metadata-only run 46407236787 is SKIPPED and does not substitute for full CI.
+- #766 run 46346778008: metadata resolver PENDING only; no downstream jobs materialized. Previous run 46346396328 CANCELLED.
+- #731 run 46289485129 and #711 run 46240216570: required core CI and Clippy SUCCESS. Conditional diagnostics/persistence jobs are SKIPPED, not successes.
+- #745 exact-head status/compare return 404; unavailable evidence, not a pass.
+- PR exact-head combined statuses still show Vercel FAILURE with external `build-rate-limit`; main's observed commit currently has Vercel SUCCESS.
+- Do not relaunch queued/pending runs. Queued/PENDING is not 0 jobs; SKIPPED is not SUCCESS.
 
-## 4. Review counts
-- #756: 5 COMMENTED, 0 APPROVED.
-- #786: 12 COMMENTED, 0 APPROVED.
-- #745: 11 COMMENTED, 0 APPROVED.
-- #766: 10 COMMENTED, 0 APPROVED.
-- #731: 4 COMMENTED, 0 APPROVED.
-- #711: 8 COMMENTED, 0 APPROVED.
+## D. Divergence vs observed latest commit `2574b45...`
 
-COMMENTED is not APPROVED. Formal approval absence is not by itself the merge blocker; code risk and validation are.
+| PR | Ahead | Behind | Result |
+|---|---:|---:|---|
+| #786 | 13 | 32 | diverged |
+| #756 | 7 | 32 | diverged |
+| #745 | unavailable | unavailable | compare 404 |
+| #766 | 11 | 375 | diverged |
+| #731 | 10 | 415 | diverged |
+| #711 | 31 | 420 | diverged |
 
-## 5. Diff-based risk inspection
-Fetched the current unified diff for all six PRs. No docs-only/config-only/low-coupling repair PR was found.
+These are compare API counts against the observed latest commit, not independently fetched main ref SHA values.
 
-- #756 changes `.github/workflows/main-merge-audit.yml` from `pull_request` to privileged `pull_request_target`, modifies permissions/checkout context, and binds audit evidence to closed-event HEAD. This is privileged workflow and audit identity logic; hold until exact-head CI and adversarial review.
-- #786 modifies main merge audit and `scripts/pr-acceptance-policy.cjs` to add fallback association for empty `workflow_run.pull_requests`, including historical issue-event/base validation. This is trust-boundary logic and must be validated against duplicate head refs, branch reuse, base retarget, fork deletion, pagination and ambiguous historical event ordering. Hold.
-- #745 changes privileged main merge audit to accept immutable expected HEAD and compare it against merged PR commit history, retaining manual dispatch path. Exact head ref/status/compare are 404 and mergeable=false. Hold until ref restored and exact tests/evidence verified.
-- #766 modifies PR acceptance workflow and policy to enforce exact PR association using PR number, base ref/repository ID and head SHA; fallback path currently depends on association payload. This is acceptance evidence identity logic; resolver is PENDING and the open review concern about mutable `workflow_run.pull_requests` identity remains. Hold.
-- #731 modifies Factory publisher path/test trigger coverage and privileged acceptance/audit workflows, including Factory Local Loop workflow provenance. It is 414 commits behind. Despite recorded core CI success, do not wholesale merge this stale trust-policy branch; selectively transplant owner-approved minimal changes to fresh main.
-- #711 modifies acceptance workflow run selection, pagination, and metadata-only run discrimination. Core CI/Clippy passed on its old head, but it is 419 commits behind and changes the acceptance evidence authority. Do not wholesale merge; selectively port after current-main tests.
+## E. Review-thread state
+- #786: 4 threads, all resolved. One current non-outdated resolved comment flags historical base evidence being sourced from timeline events rather than issue events.
+- #756: 0 threads.
+- #745: 6 threads, all resolved. Resolved comments identify prior Factory audit and workflow correctness hazards; resolution alone does not prove all code fixes landed.
+- #766: 3 threads; 1 live unresolved finding in `.github/workflows/pr-acceptance.yml`: `workflow_run.pull_requests` may describe currently open PRs matching SHA/ref, not the PR that triggered the run. A later PR reusing branch/SHA/base can be associated with an old run.
+- #731: 2 threads, all resolved.
+- #711: 3 threads, all resolved.
 
-## 6. Merge decision
-No merge this round. This is not a blanket demand for all checks green or APPROVED reviews: all six PR diffs alter privileged workflows, acceptance evidence identity, or Factory provenance, and none is a routine low-risk patch. #756/#786 still have required Windows gates queued; #766 has a pending resolver; #745 has unavailable exact-head evidence; #731/#711 are hundreds of commits behind. No merge-hold or branch protection settings were changed. All PRs are already non-Draft, so no draft transition is needed.
+## F. Risk and merge decision
+1. **#756/#786:** Both now report `mergeable=false`, whereas earlier metadata showed true. Core CI still queued, no formal approval, privileged audit/acceptance changes. HOLD pending mergeability reconciliation, terminal exact-head quality gates and independent security review.
+2. **#766:** `mergeable=false`, resolver PENDING, 375 commits behind, one live unresolved trigger-identity finding. HOLD.
+3. **#745:** `mergeable=false`; exact ref/status/compare unavailable. Factory evidence provenance and historical audit hazards remain unverified. HOLD.
+4. **#731/#711:** Required CI/Clippy successful on recorded old heads, but 415/420 commits behind and change trusted acceptance/Factory/CI policy. Do not merge stale branches wholesale; transplant only minimal necessary behavior to fresh current main and retest.
+5. **Vercel:** Main observed commit is SUCCESS, while all six PR exact-head statuses still report external `build-rate-limit` FAILURE. Treat statuses per ref.
+6. No low-risk independent PR exists in the six-item inventory. All are privileged acceptance/Factory/CI changes and currently non-mergeable. No merge or Draft transition was appropriate.
 
-## 7. Round 109 work completed
-- Re-fetched latest commit, main combined status, all six PR metadata/HEADs, exact-head combined statuses, workflow run states and job-level details.
-- Compared every accessible PR head against latest observed main.
-- Re-fetched formal review counts.
-- Downloaded and inspected all six PR diffs; confirmed there is no safe docs-only or isolated low-risk merge candidate in the current inventory.
-- Documented why the six PRs are true trust-boundary changes rather than merely waiting on optional SKIPPED checks.
-- Published this report to main; no PR merge or risky source change performed.
+## G. A / B / C handoff
 
-## 8. Next actions
-1. Monitor #756/#786 Windows quality gates; once terminal, inspect all required jobs on the same run attempt.
-2. Diagnose #766 resolver and immutable triggering-PR identity.
-3. Restore #745 exact HEAD evidence.
-4. Rebase/port the minimal required #731/#711 behaviors to current main rather than merging their stale branches wholesale.
-5. Resolve Vercel build quota with project administrator.
+### A. Completed
+- Refreshed latest commit-search snapshot and direct commit fetch.
+- Confirmed main observed Vercel status SUCCESS.
+- Refreshed all six PR exact HEADs, states, mergeability and target branch.
+- Checked exact-head CI runs and job-level states for queued/pending candidates.
+- Refreshed review counts, thread resolution and branch divergence.
+- Recorded the new mergeability=false state for all six PRs.
+
+### B. True high-risk blockers
+- #756/#786: privileged acceptance/merge-audit logic, queued Core CI, no formal approval, mergeable=false.
+- #766: unresolved trigger-identity ambiguity, resolver pending, mergeable=false, 375 commits behind.
+- #745: exact ref unavailable, mergeable=false, Factory evidence provenance.
+- #731/#711: trusted policy branches 415/420 commits behind, mergeable=false, no formal approval.
+- PR-ref Vercel build-rate-limit remains distinct from main's successful status.
+
+### C. Next direct release candidates
+1. #756/#786 owners: reconcile why mergeability changed to false; allow existing Windows quality gates to finish; perform independent security review.
+2. #766 owner: prove immutable trigger identity for CI and Preflight; do not rely only on mutable `workflow_run.pull_requests`.
+3. #745 owner: restore exact ref and validate Factory evidence provenance.
+4. #731/#711 owners: transplant only minimal required behavior onto a fresh current-main branch; exact-head tests and formal review.
+5. Project/Vercel administrator: investigate PR-ref build-rate-limit separately from successful main status.
+
+No PR merged this round. All six currently report mergeable=false and modify privileged acceptance/Factory/CI trust boundaries; #756/#786 are queued, #766 is pending with a live identity issue, #745 ref evidence is unavailable, and #731/#711 are hundreds of commits behind. This is a targeted evidence-based hold, not a blanket all-checks-green requirement.
