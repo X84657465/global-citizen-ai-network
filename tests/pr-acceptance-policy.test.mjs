@@ -246,3 +246,20 @@ test("workflow runs must be uniquely associated with the exact PR, base and head
   assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], base: { ref: "main", repo: null } }] }, expected), false);
   assert.equal(isExactPullRequestRunAssociation({ pull_requests: [{ ...run.pull_requests[0], head: null }] }, expected), false);
 });
+
+
+test("malformed PR run associations always return strict boolean false", () => {
+  const expected = { number: 711, baseRef: "main", repositoryId: 1460944830, headSha: sha };
+  const malformed = [
+    { pull_requests: [{ number: 711, head: { sha } }] },
+    { pull_requests: [{ number: 711, base: null, head: { sha } }] },
+    { pull_requests: [{ number: 711, base: { ref: "main", repo: null }, head: { sha } }] },
+    { pull_requests: [{ number: 711, base: { ref: "main", repo: { id: 1460944830 } }, head: null }] },
+    { pull_requests: [{ number: 711, base: { ref: "main", repo: { id: 1460944830 } } }] },
+  ];
+  for (const run of malformed) {
+    const result = isExactPullRequestRunAssociation(run, expected);
+    assert.equal(result, false);
+    assert.equal(typeof result, "boolean");
+  }
+});
