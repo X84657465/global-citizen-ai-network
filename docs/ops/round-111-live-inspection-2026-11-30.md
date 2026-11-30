@@ -65,3 +65,27 @@ All PRs are OPEN, unmerged and non-Draft. No formal APPROVED review appears in t
 6. Project/Vercel administrator: resolve external build-rate-limit separately.
 
 No PR merged. #756 received a concrete low-risk test-path repair, but merging the whole PR is still a separate privileged acceptance-boundary decision and is not authorized by mergeable=true alone. #786/#756 have queued or not-yet-materialized exact-head CI and no formal approval; #766 has a live identity issue; #745 ref is unavailable; #731/#711 are deeply stale. This is a targeted risk hold, not a blanket requirement for every unrelated check to be green.
+
+
+## E. 19:18 Asia/Taipei live refresh — superseding current-state corrections
+The following live refresh supersedes the earlier current-state statements above where they conflict. Historical entries are retained for traceability.
+
+- **Main branch SHA is now directly confirmed:** resolving `main` with the commit-fetch API returned `1aff56c6036e1d7450c759146789b8193931ef3d`. The earlier caveat that this was only a commit-search result is superseded.
+- Main combined status: Vercel FAILURE, external `build-rate-limit`. Workflow lookup filtered to PR-triggered runs for this exact main SHA returned an empty array; this is not proof that all repository Actions are absent or green.
+- Current exact PR metadata and exact-head CI:
+  - #756 HEAD `4677629960250a3b322804f80ac720ca659282ee`, OPEN / non-Draft / mergeable=true. Core CI run `46408150489` is IN_PROGRESS; resolver SUCCESS, Windows Runner quality gates QUEUED. Clippy `46408150501` SUCCESS; Factory Local Loop `46408150497` SKIPPED.
+  - #786 HEAD `e502bc3a64c7eb727fb54048a5f10b65d32fbe48`, OPEN / non-Draft / mergeable=true. Core CI run `46405508461` is QUEUED; its job listing shows resolver SUCCESS and Windows quality gates QUEUED. Clippy `46405507603` SUCCESS; Factory Local Loop `46405507614` SKIPPED.
+  - #745 HEAD `3e994b7873a753af5ec23730804e02a67fb54be`, OPEN / non-Draft / mergeable=false. Core CI run `46317202059` is PENDING at the metadata resolver; earlier run `46316565968` CANCELLED; Clippy `46316565976` SUCCESS. The earlier "exact ref/status 404" is not the current run state.
+  - #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, OPEN / non-Draft / mergeable=false. Core CI run `46346778008` is PENDING at the metadata resolver; prior run `46346396328` CANCELLED; Clippy `46346396359` SUCCESS.
+  - #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`, OPEN / non-Draft / mergeable=false. Core CI `46289485129` SUCCESS, including resolver, Windows quality gates, Supabase/PostgreSQL/RLS integration and Ollama/local integration. Conditional diagnostics and persistence jobs SKIPPED; Clippy `46289098314` SUCCESS.
+  - #711 current HEAD is `17137923cd59da3a841c259a90bcc811160213a1` (not the older `a0f3...` HEAD recorded in historical review text), OPEN / non-Draft / mergeable=false. Its matching exact-head Core CI `46240216570` SUCCESS and Clippy `46240216530` SUCCESS. Its base SHA remains `ea777132f503d0e25bdfbe5879a41600406ab578`, stale relative to current main `1aff56c...`.
+- Exact-head combined status for all six PRs still reports only the external Vercel `build-rate-limit` FAILURE. It does not establish a source compile failure.
+- Formal review counts remain: #756 6 COMMENTED / 0 APPROVED; #786 12 / 0; #745 11 / 0; #766 10 / 0; #731 4 / 0; #711 8 / 0.
+- No Draft changes, hold-label removals, merges, CI reruns or branch-protection changes were made. No PR is a routine low-risk docs/config change; all six touch acceptance evidence identity, privileged workflows or Factory provenance. #756/#786 remain pending their queued Windows checks; #745/#766 are stalled at metadata resolution; #731/#711 have old-head CI success but stale bases and mergeable=false.
+
+### E.1 Updated next actions
+1. Preserve existing #756/#786 queued Windows work; inspect the terminal results on the same exact HEAD before deciding.
+2. Diagnose #745/#766 resolver queue using their current job logs and runner availability; do not create duplicate runs while pending.
+3. Review #756's Windows path fix on the new exact HEAD and close the review thread only after reviewer verification.
+4. Reconcile #731/#711 selectively on a fresh main-based branch rather than merging stale policy branches wholesale.
+5. Keep Vercel quota remediation separate from source CI and request the project administrator's action.
