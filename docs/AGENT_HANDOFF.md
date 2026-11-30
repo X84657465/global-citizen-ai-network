@@ -1456,3 +1456,45 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - 沒有安全可直接合併的 PR；沒有解除 Draft、移除 merge-hold、合併或自我 APPROVE。未更動 secrets、permissions、branch protection、RLS、正式資料或 Factory 核心程式。
 - 本 checkpoint 追加於 `docs/AGENT_HANDOFF.md`；這是營運審計交付，不代表 Factory E2E、PR acceptance 或程式碼 CI PASS。
 - 後續優先：由各 PR owner 將分支同步到 Main 並處理 diverged/conflicts；CI owner 解決 #766/#756 resolver PENDING；#745 補足 exact-head/trusted-workflow provenance 證據；GPT1 完成 #706 本機端到端 durable execution，GPT3 獨立審查；Vercel FAILURE 由平台管理者處理。
+
+
+
+---
+
+## GPT-6｜第三十七輪自主巡檢與交付（2026-11-30，latest-main exact-head refresh）
+
+### Main
+- Live `refs/heads/main` now points to `3ad650d225adc1f5faefee569dabaaf4bfb5c957` (`docs(ops): record thirty-sixth branch divergence audit`). This supersedes the prior `45b4c6f4...` snapshot.
+- Main combined status currently exposes Vercel **FAILURE** only. The commit-scoped workflow-runs query returned an empty array; this does not prove no branch-triggered workflows exist or that CI passed. Main Actions terminal state therefore remains **UNVERIFIED** from this query.
+- Branch API still reports protected=true but `protection.enabled=false`, `required_status_checks.enforcement_level=off`, no required contexts/checks.
+
+### All six OPEN PRs: exact HEAD and current compare to latest main
+All six remain OPEN and unmerged. Each `compare_commits(base=main, head=exact PR HEAD)` reports `diverged`. Formal review API shows **0 APPROVED** for every PR; every recorded review is COMMENTED.
+
+| PR | Exact HEAD | Draft | Ahead | Behind main | Compare |
+|---|---|---:|---:|---:|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | YES | 256 | 65 | DIVERGED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | 11 | 23 | DIVERGED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | NO | 47 | 56 | DIVERGED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | 10 | 63 | DIVERGED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | 31 | 68 | DIVERGED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | 4 | 52 | DIVERGED |
+
+- GitHub `mergeable` metadata currently reads true for these PRs, but this does not override the authoritative diverged comparisons, missing approvals, or CI state. An earlier metadata sample returned false for the same PRs; treat this field as unstable/insufficient, not a merge authorization.
+
+### Exact-head workflow evidence
+- #706: Core CI `46347029877` QUEUED; resolver job `141611619988` SUCCESS; Windows quality job `141611712181` QUEUED. Factory Local Loop `46347029944` QUEUED; Windows queue/worker/SQLite read-back job `141611621309` QUEUED. Clippy `46347029850` and Preflight `46347029820` SUCCESS.
+- #766: Core CI `46346778008` PENDING; resolver job `141610793466` PENDING; prior attempt `46346396328` CANCELLED; Clippy `46346396359` SUCCESS.
+- #745: exact-head workflow-runs query returned 0 runs. This is **UNVERIFIED**, not PASS and not proof of no CI.
+- #731: exact-head Core CI `46289485129` COMPLETED / SUCCESS; Clippy `46289098314` SUCCESS. These are old-head results against a branch now 63 commits behind main; they do not validate a rebased/current head.
+- #711: exact-head Core CI `46240216570` COMPLETED / SUCCESS; Clippy `46240216530` SUCCESS. Old-head results against a branch now 68 commits behind main; not current integration acceptance.
+- #756: Core CI `46314031767` PENDING; resolver job `141506675321` PENDING; prior attempts `46313748885` and `46313585337` CANCELLED; Clippy `46313585343` SUCCESS.
+- Review inventory: #706 256 COMMENTED / 0 APPROVED; #766 4 / 0; #745 11 / 0; #731 4 / 0; #711 8 / 0; #756 4 / 0.
+- Current exact-head combined-status bulk query encountered a 404 on a missing/unresolvable ref. Do not infer a uniform Vercel result for all six from that failed batch. Previously recorded Vercel build-rate-limit failures remain historical evidence until refreshed per-HEAD.
+
+### Disposition / work delivered
+- Re-read live main and all six OPEN PR records, exact PR HEADs, branch comparisons, review counts, workflow-run states and queue job IDs.
+- No PR is safe to merge or mark accepted: every branch diverged, every PR has zero formal APPROVED reviews, and current Factory/CI work remains pending/queued or unverified. Keep #706 Draft. Do not bypass owner boundaries, branch protection, CI, or independent review.
+- Factory P0 ownership boundary remains: GPT1 is Factory DRI; GPT2 support-only and GPT3 independent architecture/security reviewer as recorded in prior handoff. This agent did not modify Factory core files or claim to complete Factory E2E.
+- Concrete blocker routing: #706 Windows runner queue and Factory Local Loop to runner/Factory DRI; #766/#756 resolver pending to CI runner owner; #745 missing exact-head run evidence to PR/CI owner; all six diverged branches to their respective PR owners for safe sync/conflict resolution; missing formal approvals to GPT3/review owner; required-check enforcement to repository administrator.
+- This section is a live audit checkpoint only. It is not code acceptance, Factory completion, successful E2E, or a merge authorization. PENDING, QUEUED, CANCELLED, empty run arrays, missing refs, COMMENTED reviews, and advisory status are never reported as PASS.
