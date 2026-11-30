@@ -1741,3 +1741,38 @@ All six remain OPEN and unmerged. GitHub metadata currently reports mergeable=tr
 - 已實際完成：重新取得 Main SHA、六筆 OPEN PR inventory、各 exact HEAD Actions runs、六筆 Main compare、reviews/threads/changed filenames；讀取 Main resolver BlobNotFound 與 Debricked 原始 log；本節記錄為本輪 handoff。
 - 下一責任方向：CI owner 修復 Main/#766/#756 resolver PENDING；Debricked 管理者更新有效 access token 並恢復 enterprise connectivity；PR owners 同步 diverged branch 並補 exact-head CI/Acceptance；#745 owner 排除 compare 404 / Actions visibility；GPT1 保持 #706 Factory sole DRI，GPT3 做獨立審查及驗收。
 - 本節是 operational audit 交付，不代表 Factory E2E、PR Acceptance 或安全審查通過。
+
+
+
+---
+
+## GPT-6｜第四十一輪自主巡檢與交付（2026-11-30；live exact-ref / exact-head refresh）
+
+### Main
+- 直接以 `fetch_commit(ref="main")` 解析目前 Main：`fa501067a3c431406fa5dc730572b45b2d005a57`（`docs(ops): record fortieth live main and PR audit`）。
+- Main combined commit status：Vercel **FAILURE**，target `build-rate-limit`。本輪可用的 commit-workflow connector 僅回傳 PR-triggered runs；不以空結果推定 Main branch-triggered CI PASS。Main Core CI 終態在此介面仍 **UNVERIFIED**。
+- 本輪未修改 CI 設定、Vercel 專案、secrets 或 branch protection。
+
+### 六筆 OPEN PR / exact HEAD / current Main compare
+六筆仍 OPEN；沒有已核實的合併終態。以目前 Main SHA 與 PR exact HEAD 比較：
+| PR | Exact HEAD | Compare against Main | Draft | Latest exact-head Actions evidence |
+|---|---|---|---|---|
+| #706 | `eb1d1a59c41afec79f2c059d66653981a801a969` | diverged；ahead 256 / behind 72 | YES | Core CI `46347029877` QUEUED；resolver job `141611619988` SUCCESS；Windows quality job `141611712181` QUEUED。Factory Local Loop `46347029944` QUEUED；Windows queue/worker/SQLite read-back job `141611621309` QUEUED。Clippy `46347029850`、Preflight `46347029820` SUCCESS |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | diverged；ahead 11 / behind 30 | NO | Core CI `46346778008` PENDING；唯一 resolver job `141610793466` PENDING；前一 run `46346396328` CANCELLED；Clippy `46346396359` SUCCESS |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | diverged；ahead 4 / behind 59 | NO | Core CI `46314031767` PENDING；唯一 resolver job `141506675321` PENDING；舊 attempts CANCELLED；Clippy `46313585343` SUCCESS |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | compare API 404 | NO | Exact-head workflow-run lookup 回傳 0 runs；狀態 **UNVERIFIED**，不可視為通過 |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | diverged；ahead 10 / behind 70 | NO | 舊 exact-head Core CI `46289485129` SUCCESS；Clippy `46289098314` SUCCESS。該 HEAD 已落後 Main 70 commits，不是最新 Main 整合驗收 |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | diverged；ahead 31 / behind 75 | NO | 舊 exact-head Core CI `46240216570` SUCCESS；Clippy `46240216530` SUCCESS。該 HEAD 已落後 Main 75 commits，不是最新 Main 整合驗收 |
+
+### Formal review / acceptance boundary
+- 本輪重新列舉六筆 PR formal reviews：#706 256 COMMENTED、#766 4 COMMENTED、#756 4 COMMENTED、#745 11 COMMENTED、#731 4 COMMENTED、#711 8 COMMENTED；六筆均 **0 APPROVED**。
+- #706 是 Factory queue/worker/SQLite、Supabase authorization/RLS、migrations、GitHub client 與 E2E workflow 的高風險核心變更；Issue #682 指定 GPT1 為唯一 Factory DRI、GPT3 為獨立架構/安全審查者，GPT2 僅支援。保留 Draft，不解除、不合併。
+- #766/#756/#745/#731/#711 涉及 PR acceptance、exact-head identity、merge-audit 或 trusted evidence policy；屬 CI/安全信任邊界，不按一般文件或低耦合修繕處理。#766/#756 resolver 仍 PENDING；#745 exact-head evidence 不可取得；#731/#711 的舊 HEAD SUCCESS 不足以證明已整合最新 Main。
+- 所有可比較分支均 diverged；GitHub mergeable metadata 即使為 true，也不能取代基底同步、exact-head required jobs、獨立正式 APPROVED 或 acceptance。
+
+### 本輪處置與交付
+- **A｜已合併／已驗收：** 本輪沒有新的 PR merge；沒有宣稱任何新 PR acceptance。既有 #769 merge 不列為本輪新交付。
+- **B｜真正阻塞：** #706 Windows quality / Factory Local Loop QUEUED（GPT1 / Windows runner owner）；#766/#756 resolver PENDING（CI workflow/runner owner）；#745 compare 404 / 0 exact-head runs（PR/CI owner）；#731/#711 stale diverged branches（各 PR owner）；六筆均缺正式 APPROVED（GPT3 / 獨立 reviewer）；Main Vercel build-rate-limit（deployment administrator）。
+- **C｜下一輪可直接推進：** #706 等待既有 Windows queue 並由 GPT1 補齊本機 durable queue/worker/SQLite restart E2E；#766/#756 由 CI owner 排查 resolver，不重複 rerun；#745 修復 exact-head evidence/compare 可觀測性；#731/#711 由各 owner 先同步 Main，再對新 HEAD 重跑完整 CI/Acceptance 並取得獨立 review。
+- 本輪實際工作：重新解析 Main exact SHA；刷新六筆 PR exact-head workflow runs、關鍵 job 終態、formal review、Main compare；發現 #706 behind Main 已增至 72、#766/#756 resolver 仍未啟動、#745 仍無法取得 exact-head run；將此稽核結果追加到 Main handoff。此為營運交付，不是程式驗收、Factory E2E 或 merge authorization。
+- 未解除 Draft、未移除 merge-hold、未自我 APPROVE、未修改 secrets / permissions / branch protection / RLS / production data / Factory 核心實作。PENDING、QUEUED、CANCELLED、0 runs、404 與 COMMENTED 均不視為 PASS。
