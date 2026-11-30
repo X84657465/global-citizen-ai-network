@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { matchesPullRequestRun, getPullRequestHeadFilter, isUnambiguousPullRequestFallback } = require("../scripts/pr-acceptance-policy.cjs");
 
 const currentSha = "a".repeat(40);
 const staleAssociatedSha = "b".repeat(40);
 const pull = {
   number: 706,
-  head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682" },
+  head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { full_name: "fork-owner/project", owner: { login: "fork-owner" } } },
   base: { ref: "main" },
 };
 
@@ -83,4 +83,27 @@ test("treats absent or null nested PR associations as unavailable, not as an ide
     assert.equal(matchesPullRequestRun(run, pull), false);
     assert.equal(matchesPullRequestRun(run, pull, true), true);
   }
+});
+
+test("uses the fork owner for head filtering and refuses fallback when the fork repository was deleted", () => {
+  assert.equal(getPullRequestHeadFilter(pull), "fork-owner:codex/factory-p0-local-loop-682");
+  assert.equal(getPullRequestHeadFilter({ ...pull, head: { ...pull.head, repo: null } }), null);
+});
+
+test("fallback uniqueness spans every base branch but remains scoped to the exact head repository", () => {
+  const candidate = {
+    number: pull.number,
+    head: { sha: currentSha, ref: pull.head.ref, repo: { full_name: "fork-owner/project" } },
+    base: { ref: "main" },
+  };
+  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, currentSha, [candidate]), true);
+  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, currentSha, [
+    candidate,
+    { ...candidate, number: pull.number + 1, base: { ref: "release" } },
+  ]), false);
+  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, currentSha, [
+    candidate,
+    { ...candidate, number: pull.number + 2, head: { ...candidate.head, repo: { full_name: "other-fork/project" } } },
+  ]), true);
+  assert.equal(isUnambiguousPullRequestFallback(pull, pull.number, staleAssociatedSha, [candidate]), false);
 });
