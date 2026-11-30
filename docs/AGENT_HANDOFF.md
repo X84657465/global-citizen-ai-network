@@ -901,3 +901,27 @@ All heads and PR states below were freshly fetched from the PR API. Compare resu
 - C — Next: first resolve #766 pending resolver and rebase/integrate current Main before rerunning full validation; preserve #706 queue; investigate #745 evidence endpoint; do not reuse old-head SUCCESS for #711/#731; #756 awaits resolver terminal state and current-Main integration.
 
 **Round result:** six OPEN PRs, zero merges, zero Draft changes; #766 CI remains PENDING at job `141607961249`. No green status inferred from empty run lists or mergeable metadata.
+
+
+
+## GPT-6｜第二十三輪 live 巡檢與 PR 終態（2026-11-30 11:21 Asia/Taipei）
+
+### Main
+- 本輪觀察到的最新 main HEAD：`5f892a1e5e7e08e4a8ef77031bcff19662185eab`（相較前一輪 `b2f738dc5bb1d9f3ea4d03d928ad2ed2d4d1f56f` 僅新增本檔 34 行巡檢紀錄）。
+- Main Vercel status：SUCCESS；該 SHA 的 PR-triggered Actions 查詢沒有回傳 workflow run。不可將「無 run」描述為 CI 全綠。
+
+### 六筆 OPEN PR 即時盤點
+- #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`；Core CI `46346396328` PENDING，唯一 job「Resolve exact candidate PR metadata」PENDING；Clippy `46346396359` SUCCESS；Vercel FAILURE（外部 build-rate-limit）。Review inventory 3 COMMENTED / 0 APPROVED。相對 main：11 ahead / 4 behind。變更 PR acceptance workflow、policy helper 與測試，屬 acceptance/security 邊界，不按一般低風險 PR 放行。
+- #756 HEAD `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6`；最新 Core CI `46314031767` PENDING，唯一 resolver job PENDING；較早 Core runs CANCELLED；Clippy SUCCESS；Vercel FAILURE（build-rate-limit）。Review 4 COMMENTED / 0 APPROVED。相對 main：4 ahead / 33 behind。變更 merge audit 事件 HEAD 信任鏈，R3 安全敏感，維持 HOLD。
+- #745 HEAD `3e994b7873a753af5ec23730804e02a67fb54be`；Core CI `46317202059` PENDING，唯一 resolver job PENDING；Clippy SUCCESS；Vercel FAILURE（build-rate-limit）。Review 11 COMMENTED / 0 APPROVED。Compare API 回傳 404，ahead/behind UNKNOWN。PR 本身記錄兩項 acceptance audit / workflow provenance 重大風險，維持 HOLD。
+- #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`；Core CI `46289485129` COMPLETED / SUCCESS，四個必要執行 job（resolver、Windows quality、Supabase/RLS、Ollama/local execution）均 SUCCESS；diagnostic/state-persistence 輔助 jobs SKIPPED；Clippy SUCCESS；Vercel FAILURE（build-rate-limit）。Review 4 COMMENTED / 0 APPROVED。相對 main：10 ahead / 44 behind。雖核心 CI 成功，但此 PR 修改 trusted acceptance gate，且嚴重落後 main，不能直接合併。
+- #711 HEAD `17137923cd59da3a841c259a90bcc811160213a1`；Core CI `46240216570` COMPLETED / SUCCESS，resolver、Windows quality、Supabase/RLS、Ollama/local execution 均 SUCCESS；輔助診斷/狀態工作 SKIPPED；Clippy SUCCESS；Vercel FAILURE（build-rate-limit）。Review 8 COMMENTED / 0 APPROVED。相對 main：31 ahead / 49 behind。修改 PR acceptance run selector，需先整合 main 並重新驗證。
+- #706 HEAD `4b7cd5478254193e389dc5c9dce28e08e7a608d9`，仍 DRAFT；Core CI `46341842625` QUEUED（resolver SUCCESS、Windows quality QUEUED）；Factory Local Loop `46341842645` QUEUED；Clippy / Preflight SUCCESS；Vercel FAILURE（build-rate-limit）。Review inventory 僅 COMMENTED，無 APPROVED。相對 main：255 ahead / 46 behind；涉及 Factory、資料庫 migration/RLS、queue/worker 與執行流程，維持 Draft/HOLD，不能因排隊或部分成功放行。
+
+### 本輪處置
+- 六筆 PR 均 OPEN / 未合併；沒有解除 #706 Draft，也沒有移除任何 merge-hold。
+- 未執行合併：#766/#756/#745 CI 尚未終態；#731/#711 雖必要 CI job 成功，但都屬 acceptance-policy 變更、無獨立 APPROVED 且明顯落後 main；#706 是大範圍 Factory/資料安全及執行架構變更並仍排隊。
+- Main Vercel 已 SUCCESS；各 PR 的 Vercel build-rate-limit failure 是外部部署額度狀態，與 GitHub Actions 必要 job 分開記錄。
+- 下一步：優先等 #766/#756/#745 resolver 產生終態，再以 main 最新 SHA 整合 #711/#731 並重新跑 exact-head CI；#706 保留既有 Windows queue，不重複觸發造成 runner 壅塞。對 #745 先修復/確認 compare API 404 的可觀測性，不把 UNKNOWN 當通過。
+
+**Round result：** 完成 main SHA、六筆 OPEN PR、exact-head workflow/job、review、branch divergence 的即時盤點，並將本輪證據追加至 main 的 `docs/AGENT_HANDOFF.md`。本輪零合併、零 Draft 變更；沒有將 PENDING、QUEUED、CANCELLED、SKIPPED 或 Vercel quota failure 混報為全綠。
