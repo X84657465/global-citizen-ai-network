@@ -62,6 +62,15 @@ jobs:
             const normalizeWorkflowRunPath = typeof acceptancePolicy.normalizeWorkflowRunPath === 'function'
               ? acceptancePolicy.normalizeWorkflowRunPath
               : workflowPath => typeof workflowPath === 'string' ? workflowPath.split('@', 1)[0] : '';
+            function matchesPullRequestRun(run, pr) {
+              return Array.isArray(run.pull_requests) && run.pull_requests.some(associatedPr =>
+                associatedPr.number === pr.number &&
+                associatedPr.head && associatedPr.head.ref === pr.head.ref &&
+                associatedPr.head.sha === pr.head.sha &&
+                associatedPr.base && associatedPr.base.ref === pr.base.ref
+              );
+            }
+
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const marker = '<!-- pr-acceptance-gate -->';
@@ -122,7 +131,8 @@ jobs:
               event: 'pull_request', per_page: 100
             });
             const matchingRuns = workflowRuns
-              .filter(run => run.head_sha === headSha && run.head_branch === pr.head.ref &&
+              .filter(run => matchesPullRequestRun(run, pr) &&
+                run.head_sha === headSha && run.head_branch === pr.head.ref &&
                 run.event === 'pull_request' &&
                 normalizeWorkflowRunPath(run.path) === '.github/workflows/ci.yml')
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
