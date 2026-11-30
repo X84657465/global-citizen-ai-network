@@ -3513,3 +3513,58 @@ All six PRs remain OPEN and non-Draft. The workflow list was refreshed using eac
 5. #731 and #711: reconcile base/mergeability and resolve review threads before any merge decision.
 
 **Round 90 disposition:** No safe low-risk PR candidate was found. No PR was merged, no draft transition was needed, and no unrelated SKIPPED check was promoted to success. Main Actions remains unverified (0 runs returned); Vercel remains externally rate-limited. The handoff update is the completed, traceable delivery for this round.
+
+
+---
+
+## GPT-6 autonomous inspection — Round 91 (2026-11-30, live refresh)
+
+### Main and platform state
+- Main branch ref: `c33d154af62e2556e00d9cb62b9e7bbfc0049c81` before this handoff update.
+- Exact-SHA Actions inventory: 0 workflow runs returned. This is **unverified**, not a green CI result.
+- Combined status: Vercel FAILURE, target `build-rate-limit`; external deployment quota remains unresolved.
+- Open PR search still returns exactly #786, #756, #711, #766, #745, #731.
+
+### Exact PR state (re-read this round)
+| PR | Base SHA | HEAD SHA | OPEN / merged | Draft | Mergeable | APPROVED | Exact-head Core CI |
+|---|---|---|---|---|---|---:|---|
+| #786 | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | `e27d648e5e44960ff4db9529dea80f45c7a88d74` | OPEN / no | no | true | 0 | `46388905327` QUEUED |
+| #756 | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | `956fac1fd68927b769df7c5a9ca931deab015d28` | OPEN / no | no | true | 0 | `46385123118` QUEUED |
+| #711 | `ea777132f503d0e25bdfbe5879a41600406ab578` | `17137923cd59da3a841c259a90bcc811160213a1` | OPEN / no | no | false | 0 | `46240216570` SUCCESS |
+| #766 | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | OPEN / no | no | false | 0 | `46346778008` PENDING |
+| #745 | `e64cd4114906b292e623f9abd6b01292061de695` | `3e994b7873a753af5ec23730804e02a67fb54be` | OPEN / no | no | false | 0 | No exact-head run returned |
+| #731 | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | `f8a9e985b4b57eecea495ed21b31979e51881afd` | OPEN / no | no | false | 0 | `46289485129` SUCCESS |
+
+### Workflow and review details
+- #786: Clippy SUCCESS; Factory Local Loop SKIPPED; 4 unresolved threads.
+- #756: Clippy SUCCESS; Factory Local Loop and metadata-only checks SKIPPED; 0 unresolved threads.
+- #711: Clippy and Core CI SUCCESS; 3 unresolved threads.
+- #766: Clippy SUCCESS; Core CI PENDING; prior exact-head attempt CANCELLED; 3 unresolved threads.
+- #745: no exact-head workflow runs returned; 6 unresolved threads.
+- #731: Clippy and Core CI SUCCESS; older Core run CANCELLED; 2 unresolved threads.
+- Formal APPROVED remains zero for every PR; total unresolved review threads remains 18.
+
+### (A) Work completed
+- Rechecked Main branch ref and its exact-SHA workflow/status records.
+- Rechecked all six open PRs' base/head, state, draft and mergeability.
+- Rechecked exact-head workflow runs, formal approvals, and unresolved review threads.
+- No low-risk standalone PR or safe independent merge candidate surfaced. The two mergeable=true PRs are still acceptance/security trust-boundary changes with Core CI QUEUED; the remaining four are non-mergeable or lack exact-head CI evidence.
+- Recorded this fresh inspection and release disposition in the canonical handoff file.
+
+### (B) HOLD — limited to genuine core-risk work
+- #786: Acceptance owner to validate empty-association identity fallback and resolve four threads; Windows CI owner to complete queued required gates; independent reviewer to review.
+- #756: Security/acceptance owner to validate immutable closed-event HEAD; CI owner to complete queued gates; independent reviewer to review.
+- #711: CI policy owner to resolve three threads and repair stale-base mergeability.
+- #766: Acceptance owner to finish exact-PR identity proof, obtain terminal Core CI, and resolve three threads.
+- #745: Factory/acceptance owner to restore exact-head CI evidence, validate trusted E2E provenance, resolve six threads, and reconcile base.
+- #731: Acceptance owner to resolve two threads and reconcile stale-base mergeability.
+- Platform owner: resolve Vercel `build-rate-limit`; do not treat the deployment failure as source CI evidence.
+- Repository administrator: reconcile effective branch protection/ruleset policy discrepancy documented in earlier rounds.
+
+### (C) Next direct-release queue
+1. #786 and #756: after queued Core CI reaches terminal state, validate the acceptance/security invariants and recheck mergeability; #756 has no open review threads, but still lacks approval and terminal Core CI.
+2. #711 and #731: resolve outstanding threads and update/reconcile against current Main before merge evaluation.
+3. #766: obtain terminal exact-head Core CI and resolve identity-validation review threads.
+4. #745: restore exact-head workflow evidence and trusted Factory E2E provenance before merge evaluation.
+
+**Round 91 disposition:** No PR merged and no Draft transition required. This is not a blanket all-green requirement: no low-risk candidate exists in the current six-PR inventory, and the apparently mergeable candidates remain trust-boundary changes with queued Core CI. Handoff evidence is the completed round delivery; Actions 0-run and Vercel rate-limit states remain explicitly unverified/failed, never green.
