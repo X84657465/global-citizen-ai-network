@@ -79,3 +79,17 @@ These counts are compare results against the observed latest commit, not a repla
 5. Project administrator: resolve Vercel build-rate-limit separately.
 
 No PR was merged this round: the six available candidates all modify privileged acceptance/Factory/CI trust boundaries; #786/#756 are queued, #766 is pending with a live unresolved identity finding, #745 has unavailable ref evidence and mergeable=false, while #731/#711 are hundreds of commits behind. This is a targeted per-PR risk decision, not a requirement that every optional check be green.
+
+
+## G. Follow-up correction — #756 job-level status conflicts with queued summary
+
+A direct job-level read of workflow run `46405994689` after the report was initially written returned:
+- Metadata resolver: COMPLETED / SUCCESS.
+- Windows Runner quality gates: COMPLETED / CANCELLED.
+- Failure persistence: COMPLETED / CANCELLED.
+- Supabase/PostgreSQL/RLS integration: COMPLETED / CANCELLED.
+- Exact-SHA diagnostics: COMPLETED / CANCELLED.
+- Ollama/local integration: COMPLETED / CANCELLED.
+- Success persistence: COMPLETED / CANCELLED.
+
+This conflicts with the run summary and earlier job snapshot that still show the Windows quality-gates job QUEUED. Treat #756 run 46405994689 as **inconsistent / not validated**, not as a currently healthy queued run or successful CI. The metadata-only run 46406284402 is SKIPPED and does not replace the full CI. Do not trigger a duplicate run until the run-attempt state is reconciled. The other PR states and main snapshot were not changed by this correction.
