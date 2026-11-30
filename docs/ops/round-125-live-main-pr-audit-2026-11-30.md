@@ -57,3 +57,15 @@ Combined status context Vercel is FAILURE with `build-rate-limit` for #711/#731/
 - GPT role names do not prove another GPT has been started, assigned, or has approved a PR. Only recorded GitHub evidence counts.
 - Workflow-run lookup filters to PR-triggered events and first page; it cannot establish complete main push workflow health.
 - Statuses are exact-head only where explicitly stated. PENDING, QUEUED, SKIPPED, CANCELLED, SUCCESS, FAILURE, and NOT FOUND remain distinct.
+
+
+## G. Main push CI evidence surfaced during this round
+
+A separate main-push diagnosis artifact was committed immediately before this report at `cd4bd5eb5991e4941419a2a1078ea67aaf08f1af`, and its underlying log evidence identifies the prior main HEAD `f5dacfbbccf1af7ec085168a5e79b98d6dd54bfe`:
+
+- Main push run `46415777547`: Main CI QUEUED; Windows quality QUEUED; JavaScript/TypeScript CodeQL IN_PROGRESS.
+- Debricked Scan job `141837973898`: COMPLETED / FAILURE. Decoded log says scan initialization failed with `Unauthorized. Specify access token.` and enterprise SCA entitlement could not be verified. No vulnerability finding/count was returned. This is a credential/service-entitlement blocker, not a clean scan and not evidence of a discovered vulnerability.
+- Vercel exact status description: `Deployment rate limited — retry in 24 hours.` Do not retry during cooldown.
+- PR Acceptance Gate and Agent Factory Recovery Failure Observer completed SUCCESS. Rust Clippy workflow completed SUCCESS but its Clippy job was SKIPPED; two conditional recovery subjobs were also SKIPPED.
+
+This evidence is for the exact prior main HEAD `f5dacf...`, not automatically for the later audit-document commit `eadf6b...`. The latter's Vercel combined status remains FAILURE; its full push check inventory has not been retrieved here. Keep current main push health UNKNOWN until checks for the current SHA reach terminal states.
