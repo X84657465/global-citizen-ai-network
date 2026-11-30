@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, getPullRequestHeadFilter, isUnambiguousPullRequestFallback } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -64,21 +64,18 @@ jobs:
             }
             const evidenceCutoff = mergedAt;
             // GitHub Actions may return pull_requests: [] even for a genuine
-            // pull_request run. Permit fallback only when the PR API independently
-            // proves this exact head SHA/ref/base tuple identifies exactly one PR.
-            const matchingHeadPulls = await github.paginate(github.rest.pulls.list, {
-              owner, repo, state: 'all', head: owner + ':' + pr.head.ref,
-              base: pr.base.ref, per_page: 100
-            });
-            const exactHeadPulls = matchingHeadPulls.filter(candidate =>
-              candidate.number === prNumber && candidate.head.sha === headSha &&
-              candidate.head.ref === pr.head.ref && candidate.base.ref === pr.base.ref
+            // pull_request run. Query all bases for the exact head repository/ref;
+            // only allow fallback when that repository/ref/SHA maps to one PR.
+            // Deleted fork repositories cannot establish fallback identity.
+            const headFilter = getPullRequestHeadFilter(pr);
+            const matchingHeadPulls = headFilter
+              ? await github.paginate(github.rest.pulls.list, {
+                  owner, repo, state: 'all', head: headFilter, per_page: 100
+                })
+              : [];
+            const allowUnambiguousFallback = isUnambiguousPullRequestFallback(
+              pr, prNumber, headSha, matchingHeadPulls
             );
-            const allowUnambiguousFallback = exactHeadPulls.length === 1 &&
-              matchingHeadPulls.filter(candidate =>
-                candidate.head.sha === headSha && candidate.head.ref === pr.head.ref &&
-                candidate.base.ref === pr.base.ref
-              ).length === 1;
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch, requiredJobNames }) => {
               const response = await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
