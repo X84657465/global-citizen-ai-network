@@ -1,14 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
+import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const cli = join(repositoryRoot, "scripts", "factory-local.mjs");
+const submitCli = join(repositoryRoot, "scripts", "factory-local-submit.mjs");
 const queueTest = { schema_version: 1, kind: "local-queue-tests" };
 
 function openFixture(t) {
@@ -21,7 +23,9 @@ function openFixture(t) {
       cwd,
       env: { ...process.env, ...env, GCAN_FACTORY_DB: databasePath },
       encoding: "utf8",
-      timeout: 30_000,
+      // A batch may run several allowlisted suites sequentially; budget the
+      // parent process for the full batch rather than one worker's deadline.
+      timeout: 600_000,
     });
     assert.ifError(result.error);
     assert.equal(result.status, exit, result.stderr);
@@ -30,6 +34,54 @@ function openFixture(t) {
 
   return { databasePath, directory, invoke };
 }
+
+test("publication retry outcomes count only confirmed Draft PR creation as recovered", () => {
+  assert.deepEqual(summarizePublicationOutcomes([
+    { state: "draft_pr_created" },
+    { state: "pending", error: "network unavailable" },
+    { state: "failed", error: "invalid contract" },
+  ]), { attempts: 3, recovered: 1, pending: 1, failed: 1 });
+  assert.deepEqual(summarizePublicationOutcomes([
+    { state: "pending" }, { state: "pending" },
+  ]), { attempts: 2, recovered: 0, pending: 2, failed: 0 });
+});
+
+test("remote publication failures remain pending or failed instead of reporting full delivery", () => {
+  assert.deepEqual(classifyPublicationAttempt({ publication_error: "network unavailable" }), {
+    status: "failed", publication_state: null,
+  });
+  for (const state of ["prepared", "branch_created", "draft_pr_created"]) {
+    assert.deepEqual(classifyPublicationAttempt({
+      publication: { state }, publication_error: "coordinator write was not confirmed",
+    }), { status: "pending", publication_state: state });
+  }
+  assert.deepEqual(classifyPublicationAttempt({ publication: { state: "prepared" } }), {
+    status: "pending", publication_state: "prepared",
+  });
+  assert.deepEqual(classifyPublicationAttempt({ publication: { state: "pending" } }), {
+    status: "pending", publication_state: "pending",
+  });
+  assert.deepEqual(classifyPublicationAttempt({ publication: { state: "failed" } }), {
+    status: "failed", publication_state: "failed",
+  });
+  assert.equal(classifyPublicationAttempt({ publication: { state: "draft_pr_created" } }), null);
+  assert.equal(classifyPublicationAttempt({
+    publication: { state: "deferred_local_only" },
+  }), null);
+});
+
+test("coordinator lease contention is not reported as an empty task queue", () => {
+  assert.deepEqual(classifyUnclaimedRun({
+    claimed: false,
+    coordinator_lease: "lease_held_by_other_executor",
+  }), {
+    stop_reason: "coordinator_lease_unavailable",
+    coordinator_lease_reason: "lease_held_by_other_executor",
+  });
+  assert.deepEqual(classifyUnclaimedRun({ claimed: false }), {
+    stop_reason: "no_eligible_task",
+  });
+});
 
 test("a stored local agent task reaches Ollama configuration validation after CLI restart", (t) => {
   const { directory, invoke } = openFixture(t);
@@ -79,10 +131,10 @@ test("one batch runs multiple queued tasks and their evidence survives CLI resta
 
   assert.deepEqual(invoke(["run-until-idle", "--max-tasks", "101"], { exit: 1 }), null);
   assert.deepEqual(invoke(["run-until-idle", "--max-tasks", "2"]), {
-    processed: 2, completed: 2, failed: 0, stop_reason: "limit_reached",
+    processed: 2, completed: 2, failed: 0, publication_deferred: 0, publication_delivered: 0, publication_pending: 0, publication_failed: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "limit_reached",
   });
   assert.deepEqual(invoke(["run-until-idle"]), {
-    processed: 1, completed: 1, failed: 0, stop_reason: "no_eligible_task",
+    processed: 1, completed: 1, failed: 0, publication_deferred: 0, publication_delivered: 0, publication_pending: 0, publication_failed: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "no_eligible_task",
   });
 
   const tasks = invoke(["status"]);
@@ -110,11 +162,52 @@ test("a task failure is persisted and does not block the next ready task", (t) =
   invoke(["task", "add", "--title", "Next task"]);
 
   assert.deepEqual(invoke(["run-until-idle"], { exit: 1 }), {
-    processed: 2, completed: 1, failed: 1, stop_reason: "no_eligible_task",
+    processed: 2, completed: 1, failed: 1, publication_deferred: 0, publication_delivered: 0, publication_pending: 0, publication_failed: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "no_eligible_task",
   });
   assert.deepEqual(invoke(["status"]).map((task) => [task.status, task.attempts]), [
     ["quarantined", 1], ["succeeded", 1],
   ]);
+});
+
+test("long worker diagnostics persist a bounded failure and release the task lease", (t) => {
+  const { directory, invoke } = openFixture(t);
+  mkdirSync(join(directory, "lib"), { recursive: true });
+  mkdirSync(join(directory, "tests"), { recursive: true });
+  for (const filename of [
+    "agent-factory-local-queue.mjs",
+    "agent-factory-local-adapter.mjs",
+    "agent-plan-validation.mjs",
+    "agent-neural-decision.mjs",
+    "agent-patch-validation.mjs",
+    "agent-path-safety.mjs",
+    "agent-factory-policy.mjs",
+    "agent-write-policy.mjs",
+    "agent-generated-test-contract.mjs",
+    "agent-factory-issue-intake-reservation.mjs",
+    "agent-factory-trusted-oracle.mjs",
+    "agent-factory-local-publication-contract.mjs",
+    "agent-factory-local-spool-contract.mjs",
+  ]) {
+    copyFileSync(join(repositoryRoot, "lib", filename), join(directory, "lib", filename));
+  }
+  writeFileSync(join(directory, "tests", "agent-factory-local-queue.test.mjs"),
+    'import test from "node:test"; test("long diagnostic fixture", () => { throw new Error("X".repeat(4000)); });');
+  writeFileSync(join(directory, "tests", "agent-factory-local-queue-regression.test.mjs"),
+    'import test from "node:test"; test("fixture passes", () => {});');
+  const env = { GCAN_FACTORY_COORDINATOR_URL: "" };
+  const id = invoke(["task", "add", "--title", "Long diagnostic"], { env }).task.id;
+  const result = invoke(["run-once"], { cwd: directory, exit: 1, env });
+  assert.equal(result.claimed, true);
+  assert.equal(result.completed, false);
+  assert.equal(result.failure_scope, "task");
+  const saved = invoke(["status"], { env }).find((task) => task.id === id);
+  assert.equal(saved.status, "retry_wait");
+  assert.equal(saved.failures, 1);
+  assert.ok(saved.last_error.length <= 1200);
+  assert.match(saved.last_error, /Allowlisted local queue tests failed/);
+  assert.match(saved.last_error, /\[truncated\]$/);
+  assert.equal(saved.lease_owner, null);
+  assert.ok(invoke(["logs", id], { env }).some((event) => event.event_type === "task_failure_recorded"));
 });
 
 test("a system failure ends the batch and leaves the remaining task queued", (t) => {
@@ -128,7 +221,7 @@ test("a system failure ends the batch and leaves the remaining task queued", (t)
   }
 
   assert.deepEqual(invoke(["run-until-idle"], { cwd: directory, exit: 1 }), {
-    processed: 1, completed: 0, failed: 1, stop_reason: "system_failure",
+    processed: 1, completed: 0, failed: 1, publication_deferred: 0, publication_delivered: 0, publication_pending: 0, publication_failed: 0, recovered_publications: 0, publication_retry_attempts: 0, publication_retry_pending: 0, publication_retry_failed: 0, stop_reason: "system_failure",
   });
   assert.deepEqual(invoke(["status"]).map((task) => [task.status, task.attempts, task.system_failures]), [
     ["queued", 1, 1], ["queued", 0, 0],
@@ -146,4 +239,79 @@ test("publish command rejects malformed task IDs before any GitHub request", (t)
   const { invoke } = openFixture(t);
   const result = invoke(["publish", "../outside"], { exit: 1 });
   assert.equal(result, null);
+});
+
+test("local spool submit rejects oversized stdin with a bounded read", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-factory-spool-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const child = spawn(process.execPath, [submitCli, "bounded-input"], {
+    stdio: ["pipe", "pipe", "pipe"],
+    env: { ...process.env, GCAN_FACTORY_SPOOL_DIR: directory },
+  });
+  let stdout = "";
+  let stderr = "";
+  let inputError = null;
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.on("data", (chunk) => { stdout += chunk; });
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  // The child intentionally closes stdin after maxManifestBytes + 1.
+  // Windows/libuv may report write EOF (-4095) instead of EPIPE.
+  // Only these early-close errors are allowed; exit=1 and the bounded-read
+  // diagnostic below are still required, so an unrelated crash cannot pass.
+  child.stdin.on("error", (error) => {
+    const expectedEarlyClose = error.code === "EPIPE" ||
+      (process.platform === "win32" && error.code === "EOF" && error.syscall === "write");
+    if (!expectedEarlyClose) inputError = error;
+  });
+  const closed = new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code, signal) => resolve({ code, signal }));
+  });
+  child.stdin.end(Buffer.alloc(2 * 1024 * 1024, 0x20));
+  const result = await closed;
+  assert.equal(inputError, null, inputError?.message);
+  assert.equal(result.code, 1, stderr || stdout || result.signal);
+  assert.match(stderr, /Manifest exceeds 32 KiB/);
+});
+
+test("run-once reports recovery and coordinator failures even without a newly claimed task", () => {
+  assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "pending" }] }), true);
+  assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "failed" }] }), true);
+  assert.equal(runOnceNeedsRetry({ claimed: false, coordinator_lease: "lease_held" }), true);
+  assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "draft_pr_created" }] }), false);
+  assert.equal(runOnceNeedsRetry({ claimed: false }), false);
+  assert.equal(runOnceNeedsRetry({ claimed: true, completed: true, publication: { state: "deferred_local_only" } }), false);
+});
+
+test("run-once returns nonzero for an accepted task whose required publication is pending or failed", () => {
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "prepared" },
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "branch_created" },
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "pending" },
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "failed" },
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "draft_pr_created" },
+    publication_error: "required post-publication recovery is incomplete",
+  }), true);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "draft_pr_created" },
+  }), false);
+  assert.equal(runOnceNeedsRetry({
+    claimed: true, completed: true, publication: { state: "deferred_local_only" },
+  }), false);
+});
+
+test("blocked or unknown recovery outcomes cannot masquerade as completed", () => {
+  const outcomes = [{ state: "blocked" }, { state: "unexpected" }, null, { state: "draft_pr_created" }];
+  assert.deepEqual(summarizePublicationOutcomes(outcomes), { attempts: 4, recovered: 1, pending: 0, failed: 3 });
+  assert.equal(hasIncompletePublicationRecovery(outcomes), true);
+  assert.equal(hasIncompletePublicationRecovery([]), false);
 });

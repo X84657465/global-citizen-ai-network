@@ -1,17 +1,17 @@
 name: CI
-run-name: CI — ${{ github.event.pull_request.head.sha || github.sha }}
+run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'CI metadata-only' || 'CI' }} — ${{ github.event.pull_request.head.sha || github.sha }}
 # Superseded main/non-task PR runs are safe to cancel: only the newest exact SHA matters.
 # Never cancel task PR or task-dispatch runs because their CI jobs can write durable Factory state.
 
 concurrency:
-  group: global-citizen-ai-network-ci-${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
-  cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/')) }}
+  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) && format('task-run-{0}', github.run_id) || github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
+  cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) }}
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121]
+    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]
     types: [opened, edited, reopened, synchronize]
   repository_dispatch:
     types: [ai-task-ci]
@@ -30,13 +30,16 @@ jobs:
     name: Resolve exact candidate PR metadata
     if: >-
       github.event_name != 'pull_request' ||
-      (github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.action != 'edited' || github.event.changes.base.ref.from != '') &&
+       github.event.pull_request.head.repo.full_name == github.repository &&
        (github.event.pull_request.user.login == github.repository_owner ||
         github.event.pull_request.user.login == 'github-actions[bot]'))
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: ubuntu-latest
+    # Resolver work is read-only; keep metadata lookup off the scarce Windows Factory Runner pool.
+    # Isolate concurrency per run so unrelated PRs
+    # are queued by the native Runner scheduler instead of a repository-wide lock.
     concurrency:
-      group: global-citizen-ai-network-ci-resolver
-      queue: max
+      group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}
       cancel-in-progress: false
     timeout-minutes: 10
     permissions:
@@ -58,6 +61,7 @@ jobs:
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || github.sha }}
           WORKFLOW_EVENT: ${{ github.event_name }}
           WORKFLOW_REF: ${{ github.ref }}
+        shell: pwsh
         run: |
           $fallback = [ordered]@{
             schemaVersion = 1
@@ -86,6 +90,7 @@ jobs:
           node-version: "22.13.0"
       - name: Resolve current PR head and task marker
         id: resolve
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -164,6 +169,7 @@ jobs:
       - name: Verify bounded local Ollama inference
         env:
           OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+          GCAN_OLLAMA_MODEL: "qwen3:8b"
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
       - name: Migration filename safety guard
@@ -313,6 +319,7 @@ jobs:
       - name: Verify bounded local Ollama inference
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
+          GCAN_OLLAMA_MODEL: qwen3:8b
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
       - name: Classify Windows integration failure
@@ -483,6 +490,8 @@ jobs:
           & $env:DOCKER_BIN inspect --format "{{.State.Running}}" $containerId
           if ($LASTEXITCODE -ne 0) { throw "Resolved PostgreSQL container verification failed." }
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "failure_scope=task" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          node scripts/factory-coordinator-replay-test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Cross-executor SQLite and PostgreSQL replay validation failed." }
           node --test tests/security/two-member-rls.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "Two-member application RLS integration tests failed." }
       - name: Stop Supabase services

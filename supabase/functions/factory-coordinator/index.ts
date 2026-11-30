@@ -1,13 +1,11 @@
-const EXPECTED_REPOSITORY = "X84657465/global-citizen-ai-network";
-const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
-const ALLOWED_WORKFLOWS = [
-  "/.github/workflows/agent-task-preflight.yml@",
-  "/.github/workflows/factory-local-loop-windows-validation.yml@",
-];
-const encoder = new TextEncoder();
-let jwksCache: { expiresAt: number; keys: JsonWebKey[] } | null = null;
+import { factoryWorkflowRole, factoryActionAuthorized } from "./authorization.ts";
 
-function decodeBase64Url(value: string): Uint8Array {
+const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
+const encoder = new TextEncoder();
+type GitHubSigningKey = JsonWebKey & { kid?: string };
+let jwksCache: { expiresAt: number; keys: GitHubSigningKey[] } | null = null;
+
+function decodeBase64Url(value: string) {
   const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
   const binary = atob(padded);
@@ -18,7 +16,7 @@ function decodeJsonSegment(value: string): Record<string, unknown> {
   return JSON.parse(new TextDecoder().decode(decodeBase64Url(value)));
 }
 
-async function getSigningKeys(): Promise<JsonWebKey[]> {
+async function getSigningKeys(): Promise<GitHubSigningKey[]> {
   if (jwksCache && jwksCache.expiresAt > Date.now()) return jwksCache.keys;
   const response = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks", {
     headers: { accept: "application/json" },
@@ -59,11 +57,9 @@ async function verifyGitHubActionsToken(token: string): Promise<Record<string, u
   const audience = claims.aud;
   const audienceValid = audience === EXPECTED_AUDIENCE ||
     (Array.isArray(audience) && audience.includes(EXPECTED_AUDIENCE));
-  const workflowRef = typeof claims.workflow_ref === "string" ? claims.workflow_ref : "";
   if (claims.iss !== "https://token.actions.githubusercontent.com" ||
       !audienceValid ||
-      claims.repository !== EXPECTED_REPOSITORY ||
-      !ALLOWED_WORKFLOWS.some((suffix) => workflowRef.includes(suffix)) ||
+      factoryWorkflowRole(claims) === null ||
       typeof claims.exp !== "number" || claims.exp <= now ||
       (typeof claims.nbf === "number" && claims.nbf > now + 30) ||
       typeof claims.run_id !== "string" || !/^[0-9]+$/.test(claims.run_id) ||
@@ -79,6 +75,7 @@ const RPC_ALLOWLIST: Record<string, string> = {
   release: "factory_release_lease",
   assert: "factory_assert_lease",
   persist_state: "factory_persist_task_state",
+  issue_intake_intent: "factory_issue_intake_intent",
   reserve_publication: "factory_reserve_publication",
   record_publication: "factory_record_publication",
 };
@@ -113,10 +110,17 @@ Deno.serve(async (request: Request) => {
     return Response.json({ error: "unsupported_factory_action" }, { status: 400 });
   }
 
+  const args = body.args as Record<string, unknown>;
+
   // Bind every database mutation to the authenticated Actions run identity.
   const expectedOwner = "github-actions:" + String(claims.run_id) + ":" + String(claims.run_attempt);
-  if (body.args.p_owner_id !== expectedOwner) {
+  if (args.p_owner_id !== expectedOwner) {
     return Response.json({ error: "factory_owner_identity_mismatch" }, { status: 403 });
+  }
+
+  // Authorize all RPCs, not just Issue intake, against the authenticated workflow role.
+  if (typeof body.action !== "string" || !factoryActionAuthorized(claims, body.action, args.p_scope_key)) {
+    return Response.json({ error: "factory_action_scope_forbidden" }, { status: 403 });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -134,7 +138,7 @@ Deno.serve(async (request: Request) => {
         "content-type": "application/json",
         accept: "application/json",
       },
-      body: JSON.stringify(body.args),
+      body: JSON.stringify(args),
     });
     const responseText = await response.text();
     if (!response.ok) {
