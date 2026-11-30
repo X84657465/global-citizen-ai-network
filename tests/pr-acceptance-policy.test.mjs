@@ -325,10 +325,16 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
   assert.match(source, /merge-hold/);
 });
 
-test("main merge audit accepts only the immutable merged pull_request closed-event HEAD", async () => {
+test("main merge audit runs from the trusted base and accepts only the immutable merged closed-event HEAD", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
-  assert.match(source, /pull_request:\s*branches: \[main\]\s*types: \[closed\]/);
+  assert.match(source, /pull_request_target:\s*branches: \[main\]\s*types: \[closed\]/);
+  assert.doesNotMatch(source, /^  pull_request:/m);
+  assert.match(source, /github\.event_name == 'pull_request_target' && github\.event\.pull_request\.merged == true/);
+  assert.match(source, /repository: \$\{\{ github\.repository \}\}/);
+  assert.match(source, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(source, /persist-credentials: false/);
+  assert.doesNotMatch(source, /ref:\s*(?:main|\$\{\{\s*github\.event\.pull_request\.head)/);
   assert.doesNotMatch(source, /^  workflow_dispatch:/m);
   assert.match(source, /const eventPr = context\.payload\.pull_request;/);
   assert.match(source, /eventPr\.head && eventPr\.head\.sha/);

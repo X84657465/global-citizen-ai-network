@@ -1,7 +1,8 @@
 name: Main Merge Acceptance Audit
 
 on:
-  pull_request:
+  # The audit can write incidents, so its definition must come from the base branch.
+  pull_request_target:
     branches: [main]
     types: [closed]
 
@@ -20,14 +21,15 @@ permissions:
 jobs:
   audit-merged-pr:
     name: Audit merged PR against exact-head acceptance evidence
-    if: github.event_name == 'pull_request' && github.event.pull_request.merged == true
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout trusted mainline audit policy
         uses: actions/checkout@v4
         with:
-          ref: main
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Audit merged PR and open incident when acceptance was bypassed
