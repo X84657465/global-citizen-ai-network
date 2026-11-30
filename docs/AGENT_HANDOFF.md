@@ -588,3 +588,41 @@ After the two documentation-only Main commits above, all five open PRs were re-c
 - #745: DIVERGED, 47 ahead / 26 behind.
 - #756: DIVERGED, 4 ahead / 22 behind.
 These counts supersede the earlier table in this round, which was captured before the two audit-record commits advanced Main. Each PR remains unmerged and has zero formal APPROVED reviews.
+
+
+---
+
+## GPT-6｜自主巡檢增量紀錄 — 2026-11-30（第十三輪，live main + exact-head refresh）
+
+### Main / CI（fresh snapshot）
+- Latest Main observed before this record: `8808649717839e55d046067047d39486c54da98f` (`docs(ops): refresh final PR divergence counts`).
+- Main exact-SHA Core CI run `46341815097`: PENDING; sole visible job `141594989737` (Resolve exact candidate PR metadata) is PENDING. This is not a zero-job terminal result and not PASS.
+- Main exact-SHA Clippy run `46341814990`: COMPLETED / SUCCESS.
+- Main Debricked run `46341814994`: COMPLETED / FAILURE; job `141594984216` failed. Latest inspected Debricked log on the immediately preceding main scan shows `Unauthorized. Specify access token.` Do not disable scanning or expose/replace secrets from this workflow. Repository-secret administration is required.
+- Main PR Acceptance Gate run `46341874322`: IN_PROGRESS; job `141595173847` IN_PROGRESS. Do not infer acceptance before terminal completion.
+- Main Agent Factory System Health Recovery run `46341823014`: SUCCESS; Agent Factory Recovery Failure Observer `46341852061`: SUCCESS. These are recovery/observer successes, not substitutes for Core CI.
+- Combined status on Main SHA: Vercel FAILURE, target identifies `build-rate-limit`; separate from source CI.
+
+### OPEN PRs (fresh metadata, exact HEAD, compare against Main SHA above)
+| PR | HEAD | Draft | Diff vs Main | Exact-head workflow evidence | Reviews |
+|---|---|---|---|---|---|
+| #706 | `0b35e009f9abae4f5dad9fd1465f14a162a024e8` | YES | DIVERGED, 254 ahead / 36 behind; 70 files, +8,419/-464 | Core CI `46317140702`: resolver SUCCESS, Windows quality gates QUEUED; Factory E2E `46317140706`: local queue/worker/SQLite job QUEUED; Clippy and Preflight SUCCESS; metadata-only run SKIPPED. | 256 COMMENTED / 0 APPROVED |
+| #711 | `17137923cd59da3a841c259a90bcc811160213a1` | NO | DIVERGED, 31 ahead / 39 behind; 3 files, +124/-25 | Exact-head Core CI `46240216570` SUCCESS; Clippy `46240216530` SUCCESS. | 8 COMMENTED / 0 APPROVED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | DIVERGED, 10 ahead / 34 behind; 5 files, +332/-28 | Exact-head Core CI `46289485129` SUCCESS; Clippy `46289098314` SUCCESS; an older run CANCELLED. | 4 COMMENTED / 0 APPROVED |
+| #745 | `3e994b7873a753af5ec23730804e02a67fb54be` | NO | Compare API 404; divergence not verified this round. 4 files, +520/-14. | Workflow-run lookup returned no runs this round; prior PENDING is historical, not current terminal evidence. | 11 COMMENTED / 0 APPROVED |
+| #756 | `1fe1cc3cc7c650283035caa2fa26ce35c1d6f1d6` | NO | DIVERGED, 4 ahead / 23 behind; 2 files, +17/-12 | Core CI `46314031767` PENDING; resolver job `141506675321` PENDING; earlier attempts CANCELLED; Clippy SUCCESS. | 4 COMMENTED / 0 APPROVED |
+
+### Disposition
+- No PR is a low-risk, current-main-aligned candidate for merge. All five are diverged; all have zero formal APPROVED reviews. COMMENTED is not approval; GitHub `mergeable=true` is not acceptance.
+- #706 remains P0 Factory core / Draft / very large change with Windows quality and Factory E2E QUEUED: HOLD.
+- #711 and #731 are CI/acceptance policy changes and substantially diverged; old exact-head SUCCESS does not validate current Main integration: HOLD pending rebase/realignment and fresh exact-head checks plus independent review.
+- #745 is security-sensitive post-merge provenance logic; its compare and workflow evidence could not be freshly verified, and formal approval is absent: HOLD.
+- #756 is security-sensitive immutable closed-event HEAD binding; Core CI is PENDING and branch diverged: HOLD.
+- No queued/pending workflow was duplicated; no draft was removed; no source, workflow, secrets, permissions, branch protection, or owner branch was changed.
+
+### Round action
+- Refreshed latest Main SHA, Main push workflows/jobs, combined Vercel status, all five OPEN PR metadata/HEADs, comparisons, exact-head runs, job states and formal reviews.
+- Recorded actionable external blocker: Debricked credential rejected as unauthorized; requires repository-secret administrator. Vercel build quota requires deployment-provider administration. Main CI resolver and acceptance gate remain running/pending; preserve existing work rather than dispatch duplicates.
+- This round's work product is this evidence update. No PR merge or code acceptance is claimed.
+
+**Round result:** Main `8808649717839e55d046067047d39486c54da98f`; Core CI PENDING at resolver, Clippy SUCCESS, Debricked FAILURE (unauthorized access token), Acceptance Gate IN_PROGRESS, Vercel FAILURE (`build-rate-limit`). Five OPEN PRs, zero formal approvals, zero safe merges this round.
