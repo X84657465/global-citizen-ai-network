@@ -51,7 +51,11 @@ test("Windows validation proves regression, supervisor, and durable SQLite read-
     "FACTORY_TRUSTED_WINDOWS_CANDIDATE_ADMISSION_PASSED",
   ]) assert.ok(workflow.includes(marker), "missing admission evidence: " + marker);
   assert.match(workflow, /\$testPaths = @\(/);
-  assert.match(workflow, /node --test @testPaths/);
+  assert.match(workflow, /node --test --test-reporter=tap @testPaths/);
+  assert.match(workflow, /Validate Windows TAP report with trusted base parser/);
+  assert.match(workflow, /parseStrictTapSummary/);
+  assert.match(workflow, /TAP_REPORT_PATH/);
+  assert.match(workflow, /Trusted TAP acceptance rejected/);
   assert.match(workflow, /tests\/factory-coordinator-authorization\.test\.mjs/);
   assert.match(workflow, /tests\/agent-factory-coordinator-oidc-identity\.test\.mjs/);
 });
