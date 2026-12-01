@@ -6,6 +6,7 @@ on:
     branches:
       - feat/factory-local-loop-v1
       - fix/factory-windows-validation-admit-pr-789
+      - codex/factory-global-system-breaker-v1
     paths:
       - .github/workflows/factory-local-loop-windows-validation.yml
       - .github/workflows/ci.yml
@@ -29,6 +30,14 @@ on:
       - tests/factory-coordinator-authorization.test.mjs
       - tests/factory-local-loop-workflow-policy.test.mjs
       - tests/ci-trigger-policy.test.mjs
+      - lib/agent-patch-validation.mjs
+      - lib/ollama-patch-batches.mjs
+      - lib/ollama-generate-stream.mjs
+      - scripts/windows/Start-FactoryWorker.ps1
+      - scripts/windows/Test-FactoryWorker.ps1
+      - tests/agent-patch-validation.test.mjs
+      - tests/ollama-patch-batches.test.mjs
+      - tests/ollama-generate-stream.test.mjs
   workflow_dispatch:
     inputs:
       candidate_pr_number:
@@ -188,7 +197,7 @@ jobs:
         run: node scripts/factory-coordinator-smoke-test.mjs
 
   windows-local-loop-validation:
-    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') && github.actor == github.repository_owner))
+    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1') && github.actor == github.repository_owner))
     name: Windows local queue, worker and SQLite read-back
     runs-on: windows-latest
     permissions:
@@ -363,7 +372,7 @@ jobs:
           Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
 
   linux-ollama-agent-validation:
-    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') && github.actor == github.repository_owner)
+    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1') && github.actor == github.repository_owner)
     name: Linux Ollama agent and sandbox read-back
     runs-on: ubuntu-latest
     permissions:

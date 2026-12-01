@@ -355,3 +355,31 @@ test("Factory diagnostic push validates admission policy changes", () => {
   assert.ok(paths.includes("- scripts/pr-acceptance-policy.cjs"));
   assert.ok(paths.includes("- tests/pr-acceptance-policy.test.mjs"));
 });
+
+test("Factory diagnostic push admits the active #789 branch and relevant runtime changes", () => {
+  const push = /^  push:\n([\s\S]*?)(?=^  workflow_dispatch:)/m.exec(workflow);
+  assert.ok(push);
+  const lines = push[1].split("\n").map(line => line.trim());
+  for (const entry of [
+    "codex/factory-global-system-breaker-v1",
+    "lib/agent-patch-validation.mjs",
+    "lib/ollama-patch-batches.mjs",
+    "lib/ollama-generate-stream.mjs",
+    "scripts/windows/Start-FactoryWorker.ps1",
+    "scripts/windows/Test-FactoryWorker.ps1",
+    "tests/agent-patch-validation.test.mjs",
+    "tests/ollama-patch-batches.test.mjs",
+    "tests/ollama-generate-stream.test.mjs"
+  ]) {
+    assert.ok(lines.includes("- " + entry), "missing diagnostic trigger: " + entry);
+  }
+  for (const name of ["windows-local-loop-validation", "linux-ollama-agent-validation"]) {
+    const job = workflowJob(name);
+    assert.ok(job, name);
+    const admission = /^    if: (.+)$/m.exec(job);
+    assert.ok(admission, name);
+    assert.ok(admission[1].includes("github.ref == 'refs/heads/codex/factory-global-system-breaker-v1'"), name);
+    assert.ok(admission[1].includes("github.actor == github.repository_owner"), name);
+    assert.doesNotMatch(job.split("    steps:")[0], /id-token: write|contents: write|pull-requests: write/);
+  }
+});
