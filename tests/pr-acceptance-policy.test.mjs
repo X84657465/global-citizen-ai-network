@@ -525,3 +525,13 @@ test("candidate admission policy changes require exact CI jobs and executed TAP 
     assert.equal(evaluateAcceptance(input).accepted, name === "valid" || name === "unrelated", name);
   }
 });
+
+test("trusted PR acceptance workflow tolerates an older default-branch policy module", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /typeof policy\.isFactoryAcceptanceApplicable === "function"/);
+  assert.match(source, /typeof policy\.isCandidateAdmissionPolicyApplicable === "function"/);
+  assert.match(source, /Factory applicability fallback requires complete changed-file paths/);
+  assert.match(source, /Candidate admission applicability fallback requires complete changed-file paths/);
+  assert.doesNotMatch(source, /const \{ evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable \} = policy;/);
+});
