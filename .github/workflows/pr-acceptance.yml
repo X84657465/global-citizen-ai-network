@@ -495,7 +495,7 @@ jobs:
                 .filter(run => run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
                   normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
                   run.display_title === trustedDisplayTitle && run.actor?.login?.toLowerCase() === owner.toLowerCase() &&
-                  run.triggering_actor?.login?.toLowerCase() === owner.toLowerCase() && Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0)
+                  Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0)
                 .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const selectedTrustedRun = trustedRuns[0] || null;
               trustedLiveFencing = {
@@ -523,11 +523,15 @@ jobs:
                     headers: { accept: 'application/vnd.github+json' } }
                 );
                 const trustedAttempt = trustedAttemptResponse.data;
+                trustedLiveFencing.actor = trustedAttempt.actor?.login || null;
+                trustedLiveFencing.triggeringActor = trustedAttempt.triggering_actor?.login || null;
                 const trustedAttemptMatches = trustedAttempt.id === selectedTrustedRun.id &&
                   trustedAttempt.run_attempt === selectedTrustedRun.run_attempt &&
                   trustedAttempt.head_sha === selectedTrustedRun.head_sha &&
                   trustedAttempt.event === 'workflow_dispatch' && trustedAttempt.head_branch === 'main' &&
-                  normalizeWorkflowPath(trustedAttempt.path) === '.github/workflows/factory-local-loop-windows-validation.yml';
+                  normalizeWorkflowPath(trustedAttempt.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
+                  trustedAttempt.actor?.login?.toLowerCase() === owner.toLowerCase() &&
+                  trustedAttempt.triggering_actor?.login?.toLowerCase() === owner.toLowerCase();
                 trustedLiveFencing.status = trustedAttemptMatches ? trustedAttempt.status : 'identity_mismatch';
                 trustedLiveFencing.conclusion = trustedAttemptMatches ? trustedAttempt.conclusion : null;
                 trustedLiveFencing.trustedHeadSha = trustedAttempt.head_sha || null;

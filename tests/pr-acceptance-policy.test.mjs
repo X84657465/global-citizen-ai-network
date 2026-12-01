@@ -375,6 +375,15 @@ test("manual PR acceptance dispatch always checks out policy from the repository
   assert.doesNotMatch(source, /github\.event_name == 'workflow_dispatch' && github\.ref/);
 });
 
+test("trusted PR acceptance checks the selected attempt actor instead of the run-list triggering actor", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /run\\.actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
+  assert.doesNotMatch(source, /run\\.triggering_actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
+  assert.match(source, /trustedAttempt\\.actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
+  assert.match(source, /trustedAttempt\\.triggering_actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
+});
+
 test("PR acceptance retains a dedicated serial queue without occupying the Windows Runner queue", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
