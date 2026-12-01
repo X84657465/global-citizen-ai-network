@@ -1290,13 +1290,13 @@ test("legacy breaker schema migrates zero to NULL and preserves active deadlines
 
 test("global breaker supports negative Unix timestamps and opens at the exact cooldown boundary", () => {
   let current = -100_000;
-  withQueue((queue) => {
+  withQueue((queue, directory) => {
     queue.add({ id: "A", title: "negative clock first task", payload: {} });
     queue.add({ id: "B", title: "negative clock second task", payload: {} });
     const first = queue.claim("worker-before-cooldown");
     assert.equal(first.id, "A");
     queue.fail(first.id, "worker-before-cooldown", first.lease_token, "shared dependency unavailable", { scope: "system" });
-    const sql = new DatabaseSync(queue.databasePath ?? "");
+    const sql = new DatabaseSync(join(directory, "factory.sqlite"));
     try {
       const breaker = sql.prepare("SELECT cooldown_until FROM factory_local_system_breaker WHERE id=1").get();
       assert.equal(breaker.cooldown_until, -70_000);
@@ -1329,7 +1329,7 @@ test("global breaker expiry admits exactly one of eight competing processes", as
     '  try { process.stdout.write(JSON.stringify(q.claim(process.argv[3], { excludeTaskIds: ["A"] })?.id ?? null)); }',
     '  finally { q.close(); }',
     '});',
-  ].join("\\n");
+  ].join("\n");
   const race = async (clock) => {
     const racers = Array.from({ length: 8 }, (_, i) => {
       const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(clock), "racer-" + i], {
@@ -1343,7 +1343,7 @@ test("global breaker expiry admits exactly one of eight competing processes", as
       child.stderr.setEncoding("utf8");
       child.stdout.on("data", chunk => {
         stdout += chunk;
-        if (!readySeen && stdout.includes("READY\\n")) {
+        if (!readySeen && stdout.includes("READY\n")) {
           readySeen = true;
           resolveReady();
         }
@@ -1356,7 +1356,7 @@ test("global breaker expiry admits exactly one of eight competing processes", as
           rejectClosed(new Error("Breaker racer closed with code " + code + ": " + stderr));
           return;
         }
-        const resultLine = stdout.trim().split(/\\r?\\n/).at(-1);
+        const resultLine = stdout.trim().split(/\r?\n/).at(-1);
         try { resolveClosed(JSON.parse(resultLine)); } catch (error) { rejectClosed(error); }
       });
       return { child, ready, closed };
@@ -1367,7 +1367,7 @@ test("global breaker expiry admits exactly one of eight competing processes", as
     });
     try {
       await wait(Promise.all(racers.map(racer => racer.ready)), "Eight breaker racers did not become ready in time.");
-      for (const racer of racers) racer.child.stdin.end("GO\\n");
+      for (const racer of racers) racer.child.stdin.end("GO\n");
       return await wait(Promise.all(racers.map(racer => racer.closed)), "Eight breaker racers did not close in time.");
     } finally {
       for (const racer of racers) {
