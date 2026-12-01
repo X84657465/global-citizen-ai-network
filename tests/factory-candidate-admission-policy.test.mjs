@@ -555,11 +555,11 @@ test("CI candidate applicability fails closed on incomplete changed-file metadat
 });
 
 test("candidate changed-file pagination accepts exactly the 3000-file API ceiling", async () => {
-  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const producer = ci.slice(ci.indexOf("  candidate-admission-policy-tap:"));
-  const match = producer.match(/node --input-type=module <<'NODE'\\n([\\s\\S]*?)\\n\\s*NODE\\n/);
+  const match = producer.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE\n/);
   assert.ok(match, "candidate applicability script missing");
-  const script = match[1].replace(/^\\s*import \\{ appendFileSync, existsSync \\} from "node:fs";\\s*/m, "");
+  const script = match[1].replace(/^\s*import \{ appendFileSync, existsSync \} from "node:fs";\s*/m, "");
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
   const evaluate = new AsyncFunction("process", "fetch", "appendFileSync", "existsSync", "console", script);
   const expectedSha = "a".repeat(40);
