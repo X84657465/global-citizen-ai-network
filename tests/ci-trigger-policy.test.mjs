@@ -143,7 +143,7 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
   assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
   const groupExpressions = [...workflowLevelConcurrency.matchAll(/\\$\\{\\{\\s*([\\s\\S]*?)\\s*\\}\\}/g)];
   assert.ok(groupExpressions.length >= 2, "CI must expose metadata and concurrency group expressions");
-  const groupExpression = groupExpressions[2][1];
+  const groupExpression = groupExpressions[groupExpressions.length - 2][1];
   const contextFor = ({
     eventName = "pull_request", pullRequestRef = "", pullRequestBody = "",
     pullRequestNumber = 789, dispatchRef = "", dispatchAction = "ai-task-ci",
