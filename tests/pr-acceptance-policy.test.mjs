@@ -403,3 +403,16 @@ test("trusted PR acceptance workflow derives Factory applicability from paginate
   assert.match(source, /isFactoryAcceptanceApplicable\(/);
   assert.doesNotMatch(source, /\[706,\s*710\]\.includes\(prNumber\)/);
 });
+
+test("PR acceptance github-script compiles and shares one changed-file snapshot", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const lines = source.replace(/\r\n/g, "\n").split("\n");
+  const start = lines.findIndex(line => line.trim() === "script: |");
+  assert.ok(start >= 0, "expected github-script block");
+  const script = lines.slice(start + 1).map(line => line.slice(12)).join("\n");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", "require", script));
+  assert.equal([...script.matchAll(/const changedFiles =/g)].length, 1);
+  assert.match(script, /changedFiles\.flatMap\(file => \[file\.filename, file\.previous_filename\]/);
+});
