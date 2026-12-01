@@ -222,7 +222,7 @@ const mergeAuditWorkflow = readFileSync(
 
 test("manual merge-audit backfill is owner-only and bound to exact PR and merge SHAs", () => {
   assert.match(mergeAuditWorkflow, /workflow_dispatch:[\s\S]*?pr_number:[\s\S]*?source_head_sha:[\s\S]*?merge_commit_sha:/);
-  assert.match(mergeAuditWorkflow, /github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner && github\.ref == 'refs\/heads\/main'/);
+  assert.match(mergeAuditWorkflow, /github\.actor == github\.repository_owner &&\s*github\.triggering_actor == github\.repository_owner &&\s*github\.ref == 'refs\/heads\/main'/);
   assert.match(mergeAuditWorkflow, /matchesManualMergeBackfill/);
   assert.match(mergeAuditWorkflow, /Manual merge audit backfill identity does not match the exact merged PR metadata/);
 });
