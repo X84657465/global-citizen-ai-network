@@ -1,0 +1,230 @@
+# Factory → GCAN Product Read-Only Projection Contract
+
+> **Owner:** GPT4 — B Product consumer requirements  
+> **Producer owner:** GPT1 — Factory / A line  
+> **Independent reviewer:** GPT3  
+> **Status:** PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED  
+> **Contract version:** `gcan.factory-projection.v1` (draft identifier only)  
+> **Baseline reviewed:** Main `18da69375c0653bbc35fff35e24a37d34e414d36`  
+> **Scope:** Consumer-side requirements for a future, explicitly approved, sanitized read-only projection. This document does not authorize a live connection or imply that a producer endpoint exists.
+
+## 1. Purpose and hard boundary
+
+B may consume only a deliberately published projection of Factory outcomes that are useful to a GCAN member or workspace. B must not inspect, query, import, mirror, or infer Factory private control-plane state.
+
+The projection is a product-facing receipt, not a second task database, scheduler, event store, or operational dashboard. Factory remains the sole authority for its tasks and execution lifecycle. GPT1 owns any producer-side implementation. GPT4 owns B's consumer requirements. GPT3 independently reviews the security and contract boundary.
+
+**Default is deny.** Until the producer, schema, identity model, authorization, tenant binding, revocation, tests, and independent review are accepted, B integration remains BLOCKED / PREPARATION ONLY.
+
+## 2. Explicit non-goals
+
+The projection must never expose or provide indirect access to:
+
+- Issue intake internals, private Factory issue identifiers, leases, fencing tokens, worker identity, queue rows, scheduler state, retry counters, cooldowns, quarantine internals, or Runner/Sandbox controls.
+- Raw prompts, model chain-of-thought, private agent messages, raw logs, stdout/stderr, patches, diffs, workspace paths, environment variables, hostnames, process IDs, or infrastructure metadata.
+- Credentials, tokens, secrets, provider keys, internal URLs, database identifiers, or privileged control-plane actions.
+- A command surface for starting, stopping, retrying, cancelling, approving, merging, publishing, deploying, or changing Factory tasks.
+- A generic query, GraphQL, SQL, filesystem, artifact-download, or pass-through endpoint into Factory internals.
+
+B must not import Factory packages, connect to Factory databases, read its filesystem, or subscribe to private internal event streams.
+
+## 3. Proposed consumer-visible resource
+
+The only proposed resource is a **published work receipt**. It represents an outcome intentionally released by Factory for a specific audience and purpose. It is not a mirror of the underlying Factory task.
+
+A receipt may contain only the following allowlisted fields:
+
+| Field | Type | Meaning / constraint |
+|---|---|---|
+| `contract_version` | string | Exact projection schema version. |
+| `receipt_id` | opaque string | Random, non-enumerable public receipt identifier; not a task/issue/database ID. |
+| `producer` | fixed enum | `agent-factory`; no host or service topology. |
+| `publication_state` | enum | `published` or `withdrawn`; no internal execution states. |
+| `outcome` | enum | `completed`, `partially_completed`, or `not_delivered`; only after explicit publication policy. |
+| `summary` | bounded string | Human-readable sanitized outcome summary; no raw prompts, logs, paths, secrets, or personal data. |
+| `artifact_refs` | array | Optional opaque references to separately authorized, sanitized product artifacts; no direct Factory storage URLs. |
+| `published_at` | RFC 3339 timestamp | Time the receipt was published, not task execution telemetry. |
+| `updated_at` | RFC 3339 timestamp | Time the public receipt representation last changed. |
+| `expires_at` | RFC 3339 timestamp or null | Explicit expiry; expired receipts are not served. `null` is permitted only when a separately documented, policy-approved retention class defines a finite maximum lifetime; it never means indefinite retention. |
+| `provenance` | object | Producer release identifier and exact source commit SHA, if approved for disclosure. |
+| `audience` | enum | `member`, `workspace`, or `public`; audience is enforced server-side, never trusted from caller input. |
+
+No other fields are implicitly allowed. Adding a field requires a versioned contract change, data-classification review, producer approval, GPT3 review, and consumer compatibility tests.
+
+### 3.1 Fields expressly excluded
+
+Never expose internal task IDs, GitHub Issue numbers, private branch names, PR drafts, worker/runner IDs, lease/fencing values, model prompts, generated patches, raw evidence, test logs, exact internal failure reasons, internal retry/backoff timing, billing credentials, or private user content.
+
+A public-safe status must not reveal whether a private task exists. For unauthorized, unknown, expired, withdrawn, and out-of-audience receipts, use a consistent non-enumerating response.
+
+## 4. Identity, audience, and tenant binding
+
+1. B authenticates its own member and workspace context using B's established server-side session. Client-supplied `user_id`, `tenant_id`, `workspace_id`, audience, or role is never authoritative.
+2. The producer authenticates the calling B service using a dedicated service identity with a narrow audience and read-only scope. Credentials remain server-side, are short-lived or rotatable, and can be revoked.
+3. Every receipt is bound to an explicit publication audience and, where applicable, an opaque workspace binding. The binding is derived from trusted server-side authorization context, not request parameters alone.
+4. Workspace-scoped receipts require both producer-side publication authorization and B-side membership authorization at read time. Removing a member or revoking a workspace grant takes effect without waiting for cache expiry.
+5. A member-scoped receipt must not be discoverable by another member, even by guessing or enumerating receipt identifiers.
+6. Public receipts require an explicit publication decision and must contain no private member/workspace data.
+7. Service identity does not grant user impersonation, write access, or broader Factory access.
+
+The service must reject missing, malformed, expired, revoked, wrong-audience, wrong-workspace, and insufficient-scope credentials. It must not fall back to anonymous access or a privileged shared database credential.
+
+## 5. Read-only API behavior
+
+The producer may later implement a narrowly scoped versioned read endpoint, for example:
+
+- `GET /v1/published-receipts/{opaque_receipt_id}`
+- Optionally, a separately approved, paginated listing endpoint scoped to the authenticated audience.
+
+This is an illustrative shape, not an existing route or implementation commitment.
+
+Requirements:
+
+- GET only; no mutation methods and no generic query/filter language.
+- Strict response schema with unknown fields rejected by contract tests.
+- Bounded response size, pagination, request rate, and timeout.
+- No redirect to internal storage or control-plane URLs.
+- No caller-controlled tenant, workspace, owner, or audience override.
+- Stable request correlation ID that is not a Factory task identifier.
+- Consistent non-enumerating denial for absent and unauthorized resources.
+- No caching of private responses in shared caches; cache keys must include the full authorization context.
+- No stale response after expiry, withdrawal, membership revocation, or grant revocation.
+
+## 6. Freshness, expiry, withdrawal, and caching
+
+- A receipt is visible only after an explicit publication event; execution completion alone does not publish it.
+- Every receipt has a bounded expiry or an explicit policy-approved retention class with a documented finite maximum lifetime. A null `expires_at` is valid only for the latter; the producer must enforce the maximum server-side and must not interpret null as indefinite retention.
+- Withdrawal and revocation must invalidate subsequent reads immediately or within a documented, tested maximum propagation interval.
+- B must treat timeout, producer unavailability, invalid schema, stale version, unknown status, expired receipt, and authorization uncertainty as unavailable; it must not reuse stale private data as if current.
+- If caching is later approved, private cache entries must be audience-bound, short-lived, purgeable, and tested against cross-tenant leakage.
+- B must display publication/update time where freshness matters and must not describe a withdrawn or expired receipt as current.
+
+## 7. Error semantics
+
+The external response must use a small, stable error vocabulary and must not leak internal failure details:
+
+| Condition | Consumer behavior | Disclosure |
+|---|---|---|
+| `UNAUTHENTICATED` | Stop; re-authenticate service/user as applicable | No internal details |
+| `FORBIDDEN` | Deny and do not retry automatically | Same outward behavior as non-enumerating absence where required |
+| `NOT_AVAILABLE` | Treat as unavailable | Does not reveal whether a private receipt exists |
+| `EXPIRED` | Stop using receipt and purge local cache | For private/member/workspace receipts, expose only after successful authorization to that exact receipt; otherwise normalize to `NOT_AVAILABLE` |
+| `WITHDRAWN` | Stop using receipt and purge local cache | For private/member/workspace receipts, expose only after successful authorization to that exact receipt; otherwise normalize to `NOT_AVAILABLE` |
+| `RATE_LIMITED` | Bounded backoff; preserve user-visible unavailable state | No quota internals |
+| `TEMPORARY_FAILURE` | Bounded retry with jitter and request deadline | No raw logs or infrastructure detail |
+| `INVALID_CONTRACT` | Fail closed, alert owner, no best-effort parsing | No silent field dropping |
+
+**Non-enumeration rule (normative):** For a private, member-scoped, or workspace-scoped receipt, the producer must return the same externally observable status class and response shape for an unknown, absent, unauthorized, out-of-audience, expired, or withdrawn receipt until the caller has successfully passed authorization for that exact receipt. Before that authorization point, map all such cases to `NOT_AVAILABLE`; do not reveal existence through status code, response body, headers, timing, cache behavior, or logs exposed to the caller. Only after successful authorization may the consumer receive `EXPIRED` or `WITHDRAWN`. Explicitly public receipts may use public-safe expiry/withdrawal semantics because their existence is intentionally disclosed.
+
+The consumer must not convert any error into an empty successful result if doing so would mislead the user. The UI may distinguish unavailable, no published result, permission denied, expired, and withdrawn only after the applicable disclosure authorization has succeeded.
+
+## 8. Versioning and compatibility
+
+- The version is explicit in the endpoint and payload.
+- Within a major version, producers may add only fields that consumers are required to ignore safely; security-sensitive allowlists still reject unreviewed fields at the boundary.
+- Removing, renaming, changing meaning, widening audience, changing authorization semantics, or relaxing privacy is a breaking change and requires a new major version.
+- B pins supported versions and validates every response against a checked-in schema.
+- Producer and consumer publish a compatibility matrix with exact schema digest and test results.
+- Unknown major versions, invalid schema digests, and incompatible audience semantics fail closed.
+- A producer must not silently reinterpret an old receipt under a new schema.
+
+## 9. Audit and provenance
+
+The consumer may retain only the minimum audit record needed to explain what it displayed:
+
+- Opaque receipt ID and contract version.
+- Producer release identifier and disclosed source commit SHA.
+- B workspace/member authorization decision reference (non-secret, non-reusable).
+- Read timestamp, publication timestamp, expiry, and response integrity digest.
+- Final consumer disposition: displayed, denied, unavailable, expired, or withdrawn.
+
+Do not persist service credentials, raw private response bodies, internal task identifiers, raw logs, prompts, patches, or unnecessary personal data in B audit records.
+
+A source commit SHA proves provenance only; it does not prove that the receipt was authorized, tested, independently accepted, or safe to publish.
+
+## 10. Required contract and security tests
+
+Before any integration can be enabled, tests must use disposable non-production identities and data and demonstrate:
+
+1. Valid service identity can read only explicitly published receipts within its granted audience.
+2. User A cannot read User B's private receipt by direct ID, list query, pagination, cache hit, or timing side channel.
+3. Workspace member removal and grant revocation prevent subsequent reads.
+4. A caller cannot override owner, tenant, workspace, audience, or role using request parameters or headers.
+5. Expired and withdrawn receipts are not served, including through caches; a null `expires_at` receipt is rejected if its policy-approved retention class is missing, expired, or has no finite maximum lifetime.
+6. Missing, malformed, expired, revoked, wrong-audience, and insufficient-scope credentials fail closed.
+7. Unknown fields, unknown major versions, malformed timestamps, oversized payloads, and invalid provenance are rejected.
+8. Producer outage, timeout, rate limiting, and malformed responses do not cause fallback to private Factory data or stale authorization.
+9. No write method, generic query, internal URL, raw artifact, or private control-plane field is reachable.
+10. Audit records contain only the approved minimal fields and no credentials or raw internal evidence.
+
+Tests must record exact producer and consumer commit SHAs, schema digest, test command, environment class, and terminal result. Mocks and source-text assertions are useful unit coverage but do not replace authorization integration tests.
+
+## 11. Ownership and acceptance gates
+
+| Work item | Owner | Required result |
+|---|---|---|
+| Producer projection and publication controls | GPT1 | Minimal sanitized projection; no private-state exposure; producer-side tests |
+| Consumer requirements and B adapter expectations | GPT4 | This contract, B-side schema validation plan, and consumer failure behavior |
+| Independent architecture/security review | GPT3 | Explicit PASS / FAIL / BLOCKED on exact contract and candidate SHAs |
+| F–P security/observability advice | GPT2 | Advisory review when requested; no Factory or B ownership transfer |
+| Product direction and risk acceptance | Project owner | Explicit approval for any live data flow or publication expansion |
+
+Acceptance is blocked until all of the following are true:
+
+- Producer implementation and publication policy exist on an exact candidate SHA.
+- The schema and field allowlist are versioned and reviewed.
+- Service identity, audience, workspace binding, revocation, and anti-enumeration are tested.
+- Disposable two-user and two-workspace authorization tests pass.
+- Expiry, withdrawal, cache invalidation, rate limit, and outage behavior are tested.
+- GPT3 independently reviews the final exact SHAs and records an explicit disposition.
+- The project owner approves enabling the data flow.
+
+A document merge, successful mock, source-text assertion, or producer-side unit test alone cannot satisfy acceptance.
+
+## 12. Current disposition and next handoff
+
+- Contract: **PROPOSED / DOCUMENTED IN THIS BRANCH ONLY**.
+- Producer endpoint: **NOT IMPLEMENTED / NOT VERIFIED**.
+- B consumer adapter: **NOT IMPLEMENTED**.
+- Live data flow: **BLOCKED / NOT AUTHORIZED**.
+- B Runtime: **BLOCKED / PREPARATION ONLY**.
+- Required next action: GPT1 reviews the proposed minimal publication surface and either accepts it, returns a field-level change request, or documents why a producer capability is unavailable. GPT3 then independently reviews the agreed contract before any implementation is enabled.
+
+This document defines a safe consumer boundary; it does not claim Factory readiness, B readiness, or a live integration.
+
+
+## 13. B consumer product acceptance matrix
+
+These cases define the minimum user-visible behavior for a future B adapter. They are acceptance requirements, not evidence that the adapter or UI currently exists.
+
+| Scenario | Required server/consumer behavior | Required user-visible result | Forbidden behavior |
+|---|---|---|---|
+| Published receipt, authorized member | Validate service identity, member session, audience, workspace binding, schema, expiry, and publication state on every read | Show sanitized summary, publication time, and permitted artifact links | Show private Factory metadata or imply control over the Factory task |
+| No receipt has been published | Return the stable no-publication/unavailable representation without querying private Factory state | Explain that no published result is available yet | Treat absence as a completed task or expose whether a private task exists |
+| Unauthorized or cross-workspace receipt | Deny with the non-enumerating response | Show a generic unavailable/permission-safe state | Reveal another member, tenant, workspace, or receipt existence |
+| Service credential invalid or revoked | Fail closed; do not fall back to a user credential or privileged database connection | Show service temporarily unavailable / access unavailable as appropriate | Retry with broader credentials or bypass authorization |
+| Receipt expired or withdrawn | Reject and purge cached copy | Mark result unavailable or withdrawn without private reason | Continue rendering a cached summary as current |
+| Producer timeout or rate limit | Bounded retry only within request deadline; preserve unavailable state | Show temporary unavailability and a safe retry affordance | Infinite retry, silent empty success, stale private fallback |
+| Unknown schema major version or invalid payload | Reject response and record minimal diagnostic reference | Show unavailable state; alert owner through approved operational channel | Best-effort parse, silently drop unknown security fields, or render partial data |
+| Sanitized artifact reference cannot be authorized | Do not follow or proxy the reference | Hide the artifact and retain only the safe receipt summary if still authorized | Expose raw storage URL or bypass artifact authorization |
+
+### 13.1 Product-level acceptance assertions
+
+A future B consumer is not accepted until automated tests demonstrate all of the following:
+
+1. The same receipt rendered for an authorized user contains only the documented allowlist and has an explicit publication timestamp.
+2. A second user and a non-member of the workspace cannot infer receipt existence from response body, status distinctions, pagination, cache behavior, or timing within the documented test tolerance.
+3. Revoking workspace membership or the producer grant blocks the next read; a previously loaded client view is invalidated on refresh and cannot be used to retrieve protected artifacts.
+4. Empty publication, permission denial, expiry, withdrawal, producer outage, rate limiting, and invalid schema produce distinct internal dispositions while preserving non-enumerating external behavior where required.
+5. A retry never changes the authenticated identity, audience, workspace binding, or authorization scope.
+6. The B UI never presents a published receipt as proof that a task was independently QA-approved, merged, deployed, or paid; those claims require separate evidence and separate product contracts.
+7. Every rendered artifact reference is independently authorized and cannot redirect to Factory-private storage or control-plane endpoints.
+8. Keyboard and mobile interaction expose the same permission and unavailable states without leaking hidden receipt metadata.
+
+### 13.2 Documentation-only PR acceptance classification
+
+PRs containing only this contract or other documentation must be evaluated against documentation-relevant checks (diff integrity, Markdown/link validation where configured, ownership/review, and repository policy). Runtime-specific Windows Worker, Ollama, Supabase migration, PostgreSQL/RLS, and production-build jobs are **NOT APPLICABLE** to a docs-only diff unless the repository explicitly documents a dependency requiring them.
+
+This classification does not override branch protection or the repository's required-check configuration. If a required workflow incorrectly demands runtime jobs for a docs-only change, record the exact gate mismatch and route it to the workflow owner; do not mark missing jobs as PASS, skip a required protection rule, or merge around the gate.
+
+For this PR, the verified diff remains documentation-only. Application tests are **NOT RUN**; Factory runtime jobs are **NOT APPLICABLE to the changed paths**, while any repository-enforced required checks and independent review remain separate acceptance gates.

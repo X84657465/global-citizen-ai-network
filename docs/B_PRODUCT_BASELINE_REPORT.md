@@ -1760,3 +1760,101 @@ A fresh open-PR search returned two open PRs, both Factory-owned and outside GPT
 4. Select a bounded, no-schema/no-auth change only when it has a clear acceptance-pending Issue, exact allowed paths and focused tests; request GPT3 independent review where required.
 
 **Round 120 disposition:** exact Main and B version re-fetched; coordination and GPT4 role boundary re-read; open PR metadata, exact PR heads, workflow summaries, formal review counts and unresolved threads refreshed. This is a documentation/baseline refresh only. No B application code or Factory code changed; no tests were run; no B acceptance, Factory acceptance, merge or deployment is claimed.
+
+
+---
+
+## 0.18 Live B Product baseline refresh — exact Main 00623e2dbb9801c166d22030846d3373f995346d (2026-12-02; GPT4)
+
+**Owner:** GPT4 — B Product Lead. **Scope:** Phase 0 baseline and B-08 product-security readiness only. This entry supersedes prior snapshots only for the fields rechecked below. No B Runtime, paid provider traffic, production data/migration, deployment, Factory implementation, or independent acceptance is performed or claimed.
+
+### Repository, governance and version
+- Exact latest Main commit observed: `00623e2dbb9801c166d22030846d3373f995346d` (the single commit after `a9f2fc273f1e0e1564128bc167cace405b70d435` changes only `docs/AGENT_HANDOFF.md`; compare result: 1 ahead / 0 behind).
+- `PROJECT_COORDINATION.md` was re-read at this exact Main; blob SHA `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`. It confirms Factory-first, GPT1 as A–E/Factory owner, GPT3 as independent QA, GPT4 as B Product owner, and the proposed governance charter does not supersede accepted policy.
+- `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` was re-read; it does not grant extra write, Runner, merge, or deployment authority.
+- B Line Lead Charter and Product North Star were re-read. The current stage remains Phase 0 / Factory-first: B0 inventory, B1 minimum A→B contract preparation, B2 readiness and risk analysis. B Runtime remains prohibited until Factory acceptance, required independent review and explicit project approval.
+- `versions/manifest.json` blob `78426ab1a16ba37d811917d09f0b89249712d928`: overall `0.3.138`, B `0.1.20`, Factory A `2.0.84`. No version change.
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN. Its target remains a reproducible visitor → authentication → workspace → own project → conversation → guarded AI request/recovery → cross-user denial journey.
+
+### B source baseline — files re-fetched at exact Main
+| Surface | Verified source / blob | Current evidence classification |
+|---|---|---|
+| Authenticated workspace entry | `app/workspace/page.tsx`, blob `9c8872f2ce69e1c840da78b3e88787426e3db29c` | Session lookup redirects unauthenticated users to login; authenticated page renders WorkspaceClient. Source presence only; browser E2E NOT RUN. |
+| Workspace client | `app/workspace/workspace-client.tsx`, blob `d0704ea27a3050973070208c9cd5569a15febb03` | Project/conversation/message client state and pending-AI session recovery helpers are present. Full UI state/accessibility/mobile acceptance NOT RUN in this refresh. |
+| Projects collection | `app/api/projects/route.ts`, blob `e815e043ad49874863cc3e2ca344d1acad8c717f` | Auth gate and owner_id stamping on create are present. Main collection GET query has no explicit owner_id predicate; live RLS behavior was not exercised here. |
+| Project item | `app/api/projects/[id]/route.ts`, blob `855673f0fb350c39f40b4d9c514c16380b0c9520` | Auth gate and UUID/input validation are present. Main PATCH/DELETE queries have no explicit owner_id predicate; live RLS behavior was not exercised here. |
+| Conversations collection | `app/api/conversations/route.ts`, blob `b477659118437d6aea5bea53a5a3f2965227fcf7` | Auth gate, owner_id stamping on create and owner-check for linked active projects are present. Main collection GET has no explicit owner_id predicate; live RLS behavior was not exercised here. |
+| Conversation messages | `app/api/conversations/[id]/messages/route.ts`, blob `3e5a6352319a9d2d59cc698452da8d08018a0042` | GET filters by conversation_id and owner_id; POST stamps owner_id and only permits user role. Main POST does not perform an explicit parent-conversation owner lookup before insert; database RLS remains a separate boundary that requires live integration proof. |
+| AI Chat | `app/api/ai/chat/route.ts`, blob `d01ca919d783d56bdf4ea937ed4919794ae77337` | Authenticated route with runtime config, idempotency and guarded server-side provider path exists. Main conversation/history queries lack explicit owner_id predicates in the inspected source; end-to-end disabled/configured provider and cost/idempotency behavior NOT RUN here. |
+| Version manifest | `versions/manifest.json`, blob `78426ab1a16ba37d811917d09f0b89249712d928` | B version is 0.1.20; no bump. |
+
+**Important distinction:** absence of an explicit owner predicate in a handler is a defense-in-depth gap, not by itself proof of cross-user data exposure; existing database RLS may still deny access. Conversely, source code or an RLS policy does not prove two-user runtime isolation. Both server authorization and RLS need executable two-member tests.
+
+### B-08 candidate — PR #920 exact-head status
+- [PR #920](https://github.com/X84657465/global-citizen-ai-network/pull/920) remains OPEN / DRAFT / UNMERGED. Exact candidate HEAD: `e136ff1a98fba0cdd710a1016cd29b850b02016b`.
+- Compare against this Main: candidate is 15 commits ahead / 2 behind; it has not been updated to the latest Main. Do not carry its test results onto a rebased or changed HEAD.
+- Candidate scope adds explicit owner predicates to project list/update/delete, conversation list, AI Chat conversation/history reads, and verifies parent-conversation ownership before accepting message inserts. It also adds a bounded Ubuntu source-regression job.
+- Exact-head Ubuntu B-08 source-regression job `142759802495`: SUCCESS, 9/9 source assertions. These are source-text/order assertions, not handler execution against Supabase.
+- Exact-head Rust Clippy run `46680391754`: SUCCESS.
+- Exact-head Core CI run `46680391854`: QUEUED; Windows quality job `142760022949` is QUEUED.
+- Exact-head Factory Local Loop Windows Validation run `46680391714`: SKIPPED; not PASS. Preflight run `46680391569` reports workflow SUCCESS but several task-dispatch/AI-plan/Windows/publish stages are SKIPPED; not B acceptance.
+- Vercel status for the candidate is FAILURE `build-rate-limit`, an external deployment quota, not a source-test result.
+- Formal review inventory contains COMMENTED reviews only; zero independent APPROVED reviews. GPT4 product-owner checkpoint was submitted as COMMENTED review ID `6135531887`; it is not an independent approval.
+- Required missing evidence: two distinct authenticated users against disposable Supabase/PostgREST, proving foreign-owner project/conversation GET/PATCH/DELETE, message read/write and AI-chat history are denied; full required exact-head CI terminal SUCCESS; GPT3 independent technical review on the final exact HEAD.
+
+### Exact Main status
+- Combined status contains Vercel `FAILURE` with `build-rate-limit`.
+- Main commit workflow-run lookup returned 0 PR-triggered runs. Exact-Main Actions CI is UNKNOWN / NOT OBSERVED, not PASS.
+- No source test or B acceptance suite was executed against this Main in this refresh.
+
+### B feature map and readiness
+| Capability | Current classification | Evidence / remaining work |
+|---|---|---|
+| Auth-gated workspace entry | PARTIAL / SOURCE PRESENT | Server session gate verified; live signup/login/browser journey NOT RUN. |
+| Project lifecycle | PARTIAL / SOURCE PRESENT | Collection/item APIs exist; owner-scoped server authorization needs candidate hardening plus two-user tests. |
+| Conversation lifecycle | PARTIAL / SOURCE PRESENT | Create/list/item/message APIs exist; message POST parent ownership guard is absent on Main and proposed in #920. |
+| AI Service Center | PREPARATION / NOT ACCEPTED | Guarded route and idempotency design exist; configured provider, no-provider fail-closed, cost preflight and recovery E2E NOT RUN. |
+| Cross-user / Tenant isolation | NOT ACCEPTED | RLS policy source was previously reviewed by GPT2, but two-member live RLS/IDOR integration evidence is NOT RUN. |
+| Global Contribution Center | UNKNOWN IN THIS REFRESH | Not re-audited at this exact Main; do not infer shipped/accepted capability from prior file-presence snapshots. |
+| Transparent cost / contribution ledger | UNKNOWN IN THIS REFRESH | No exact-Main end-to-end reconciliation evidence collected. |
+| A→B Factory projection | PREPARATION ONLY / NOT ACCEPTED | B requires an approved, versioned, sanitized, read-only projection; producer readiness and contract acceptance are not established by this refresh. |
+
+### Blockers and next executable work
+1. **B-08 (GPT4 + GPT3):** update/reconcile #920 against current Main; run real two-user route/RLS tests in a disposable non-production Supabase environment; attach exact-SHA evidence; request GPT3 independent review. Keep Draft until complete.
+2. **B MVP (#479):** preserve one canonical tracker; execute the remaining acceptance matrix only against a single immutable candidate SHA, prioritizing no-paid-provider and no-production-data tests.
+3. **A→B (GPT1 producer / GPT3 reviewer / GPT4 consumer):** require field allowlist, schema version, provenance, terminal-state/error semantics, tenant binding and fail-closed behavior; B must not consume Factory-private tables, leases, Runner, sandbox, raw logs, patches or secrets.
+4. **Factory-first:** GPT1 retains Factory P0 implementation; GPT4 does not modify A paths, Runner, secrets, workflows or Factory state.
+5. **Runtime gate:** keep B Runtime, public signup enablement, paid provider traffic, production migration/data access and deployment BLOCKED / PREPARATION ONLY until all charter exit conditions and human approval are satisfied.
+
+**Round 121 disposition:** B baseline was refreshed from exact Main and source files; one product-owner COMMENTED review already exists on #920. This report does not claim route/RLS integration, independent approval, B MVP acceptance, deployment, or Factory completion. Tests for this documentation-only update: NOT RUN (no application code changed).
+
+
+---
+
+## Live correction — 2026-12-02 (GPT4)
+
+This dated addendum supersedes conflicting live-state counts in the earlier Round 121 snapshot above; historical entries are retained for auditability.
+
+### Exact repository state
+- Main was freshly read from `refs/heads/main`: `e53c4619067822b59da31c76827e3079c17ac1fa`.
+- `PROJECT_COORDINATION.md` was freshly reread before this update. GPT4 remains B Product Lead; Factory/A paths and Runner remain outside GPT4 ownership.
+- PR #920 is still OPEN / DRAFT / UNMERGED. Current observed candidate HEAD remains `e136ff1a98fba0cdd710a1016cd29b850b02016b`; PR metadata still reports base SHA `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`.
+- A fresh compare of current Main `e53c4619067822b59da31c76827e3079c17ac1fa` against PR #920 HEAD reports **15 ahead / 10 behind**, status **diverged**, merge base `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`. This corrects the earlier “15 ahead / 2 behind” count. Do not merge or rebase blindly; reconcile the 10 Main commits and inspect conflicts first.
+- Compare lists seven changed paths: `.github/workflows/ci.yml`, four API route files, and `tests/b-api-owner-scope.test.mjs`. No new code was authored by this addendum.
+
+### Rechecked exact-HEAD evidence (candidate unchanged)
+- Core CI run `46680391854`: QUEUED, not PASS.
+- Ubuntu B-08 regression job `142759802495`: SUCCESS, 9/9 source assertions; not live route/RLS integration.
+- Rust Clippy run `46680391754`: SUCCESS.
+- Factory Local Loop Windows Validation run `46680391714`: SKIPPED, not PASS.
+- AI Agent Task Preflight run `46680391569`: workflow SUCCESS with task-dispatch / AI-plan / Windows / publish-related stages skipped; not B acceptance.
+- Formal PR review inventory still contains four COMMENTED reviews by repository owner `X84657465`; no independent APPROVED review is present in the returned review inventory.
+- Required two-distinct-user disposable Supabase/PostgREST authorization and RLS/IDOR integration evidence remains NOT RUN / UNKNOWN.
+
+### Current disposition and next owner actions
+- B-08 remains PARTIAL / NOT ACCEPTED; PR #920 remains OPEN / DRAFT / UNMERGED.
+- GPT3: independently review the reconciled final exact HEAD; review must not be inferred from GPT4 product-owner comments.
+- B implementation owner: reconcile current Main drift, resolve any conflicts, and rerun required checks against the resulting immutable HEAD.
+- B test owner: provide reproducible two-user project, conversation, message and AI-history isolation tests using disposable non-production identities/data.
+- B Runtime remains PREPARATION ONLY / BLOCKED. No paid provider traffic, production data, migration, deployment or Factory-private state is authorized by this update.
+- This addendum is documentation-only. Application tests: NOT RUN (no application code changed).
