@@ -108,13 +108,15 @@ The external response must use a small, stable error vocabulary and must not lea
 | `UNAUTHENTICATED` | Stop; re-authenticate service/user as applicable | No internal details |
 | `FORBIDDEN` | Deny and do not retry automatically | Same outward behavior as non-enumerating absence where required |
 | `NOT_AVAILABLE` | Treat as unavailable | Does not reveal whether a private receipt exists |
-| `EXPIRED` | Stop using receipt and purge local cache | No execution metadata |
-| `WITHDRAWN` | Stop using receipt and purge local cache | No private withdrawal reason |
+| `EXPIRED` | Stop using receipt and purge local cache | For private/member/workspace receipts, expose only after successful authorization to that exact receipt; otherwise normalize to `NOT_AVAILABLE` |
+| `WITHDRAWN` | Stop using receipt and purge local cache | For private/member/workspace receipts, expose only after successful authorization to that exact receipt; otherwise normalize to `NOT_AVAILABLE` |
 | `RATE_LIMITED` | Bounded backoff; preserve user-visible unavailable state | No quota internals |
 | `TEMPORARY_FAILURE` | Bounded retry with jitter and request deadline | No raw logs or infrastructure detail |
 | `INVALID_CONTRACT` | Fail closed, alert owner, no best-effort parsing | No silent field dropping |
 
-The consumer must not convert any error into an empty successful result if doing so would mislead the user. The UI must distinguish unavailable, no published result, and permission denied where disclosure is safe.
+**Non-enumeration rule (normative):** For a private, member-scoped, or workspace-scoped receipt, the producer must return the same externally observable status class and response shape for an unknown, absent, unauthorized, out-of-audience, expired, or withdrawn receipt until the caller has successfully passed authorization for that exact receipt. Before that authorization point, map all such cases to `NOT_AVAILABLE`; do not reveal existence through status code, response body, headers, timing, cache behavior, or logs exposed to the caller. Only after successful authorization may the consumer receive `EXPIRED` or `WITHDRAWN`. Explicitly public receipts may use public-safe expiry/withdrawal semantics because their existence is intentionally disclosed.
+
+The consumer must not convert any error into an empty successful result if doing so would mislead the user. The UI may distinguish unavailable, no published result, permission denied, expired, and withdrawn only after the applicable disclosure authorization has succeeded.
 
 ## 8. Versioning and compatibility
 
