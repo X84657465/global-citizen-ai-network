@@ -195,7 +195,13 @@ jobs:
       - name: Run PR #797 workflow and acceptance policy tests
         if: always()
         shell: bash
+        env:
+          EXPECTED_CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          actual_sha=$(git rev-parse HEAD) || exit 1
+          [[ "$actual_sha" == "$EXPECTED_CHECKOUT_SHA" ]] || { echo "Checkout SHA mismatch"; exit 1; }
+          evidence="$RUNNER_TEMP/factory-policy-evidence.txt"
+          printf 'run_id=%s\nrun_attempt=%s\nexpected_sha=%s\nactual_sha=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$EXPECTED_CHECKOUT_SHA" "$actual_sha" > "$evidence" || exit 1
           set +e
           node --experimental-strip-types --test \
             tests/agent-factory-coordinator-oidc-identity.test.mjs \
@@ -205,7 +211,10 @@ jobs:
             tests/pr-acceptance-policy.test.mjs \
             tests/pr-acceptance-run-association.test.mjs \
             2>&1 | tee "$RUNNER_TEMP/factory-policy-test.log"
-          test_status=${PIPESTATUS[0]}
+          pipeline_status=("${PIPESTATUS[@]}")
+          test_status=${pipeline_status[0]}
+          printf 'test_exit_code=%s\nlog_exit_code=%s\n' "$test_status" "${pipeline_status[1]}" >> "$evidence" || exit 1
+          [[ "${pipeline_status[1]}" == 0 ]] || exit 1
           {
             echo "PR #797 policy test exit code: ${test_status}"
             echo
@@ -256,7 +265,13 @@ jobs:
            github.event.pull_request.user.login == github.repository_owner)
         working-directory: factory-candidate
         shell: bash
+        env:
+          EXPECTED_CHECKOUT_SHA: ${{ steps.resolve-factory-candidate.outputs.head_sha }}
         run: |
+          actual_sha=$(git rev-parse HEAD) || exit 1
+          [[ "$actual_sha" == "$EXPECTED_CHECKOUT_SHA" ]] || { echo "Checkout SHA mismatch"; exit 1; }
+          evidence="$RUNNER_TEMP/factory-candidate-evidence.txt"
+          printf 'run_id=%s\nrun_attempt=%s\nexpected_sha=%s\nactual_sha=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$EXPECTED_CHECKOUT_SHA" "$actual_sha" > "$evidence" || exit 1
           set +e
           node --test \
             tests/agent-factory-local-adapter.test.mjs \
@@ -267,7 +282,10 @@ jobs:
             tests/ollama-generate-stream.test.mjs \
             tests/ollama-patch-batches.test.mjs \
             2>&1 | tee "$RUNNER_TEMP/factory-candidate-test.log"
-          test_status=${PIPESTATUS[0]}
+          pipeline_status=("${PIPESTATUS[@]}")
+          test_status=${pipeline_status[0]}
+          printf 'test_exit_code=%s\nlog_exit_code=%s\n' "$test_status" "${pipeline_status[1]}" >> "$evidence" || exit 1
+          [[ "${pipeline_status[1]}" == 0 ]] || exit 1
           {
             echo "PR #789 exact-head Factory test exit code: ${test_status}"
             echo
@@ -278,10 +296,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: factory-regression-validation-${{ github.run_id }}
+          name: factory-regression-validation-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/factory-policy-test.log
             ${{ runner.temp }}/factory-candidate-test.log
+            ${{ runner.temp }}/factory-policy-evidence.txt
+            ${{ runner.temp }}/factory-candidate-evidence.txt
           if-no-files-found: warn
           retention-days: 3
 

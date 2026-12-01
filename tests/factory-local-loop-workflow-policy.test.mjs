@@ -295,3 +295,22 @@ test("Linux candidate validation runs Issue intake and shared coordinator contra
     "Issue intake and coordinator contracts must pass before the live Ollama agent task");
   assert.ok(workflow.includes("node --test tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs"));
 });
+
+test("Linux regression artifacts bind each actual checkout and run attempt", () => {
+  const start = preflightWorkflow.indexOf("      - name: Run PR #797 workflow and acceptance policy tests");
+  const end = preflightWorkflow.indexOf("      - name: Upload Linux fixture failure evidence", start);
+  assert.ok(start >= 0 && end > start);
+  const source = preflightWorkflow.slice(start, end);
+  assert.match(source, /name: Run PR #797 workflow and acceptance policy tests[\s\S]*?EXPECTED_CHECKOUT_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}[\s\S]*?actual_sha=\$\(git rev-parse HEAD\)[\s\S]*?\[\[ "\$actual_sha" == "\$EXPECTED_CHECKOUT_SHA" \]\]/);
+  assert.match(source, /name: Run exact PR #789 Factory regression tests[\s\S]*?EXPECTED_CHECKOUT_SHA: \$\{\{ steps\.resolve-factory-candidate\.outputs\.head_sha \}\}[\s\S]*?actual_sha=\$\(git rev-parse HEAD\)[\s\S]*?\[\[ "\$actual_sha" == "\$EXPECTED_CHECKOUT_SHA" \]\]/);
+  assert.match(source, /name: factory-regression-validation-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}/);
+  assert.match(source, /\$\{\{ runner\.temp \}\}\/factory-policy-evidence\.txt/);
+  assert.match(source, /\$\{\{ runner\.temp \}\}\/factory-candidate-evidence\.txt/);
+  const policyStep = source.slice(0, source.indexOf("      - name: Resolve exact owner-controlled PR #789 HEAD"));
+  const candidateStep = source.slice(source.indexOf("      - name: Run exact PR #789 Factory regression tests"));
+  for (const step of [policyStep, candidateStep]) {
+    assert.ok(step.includes("$GITHUB_RUN_ID") && step.includes("$GITHUB_RUN_ATTEMPT"));
+    assert.ok(step.includes("test_exit_code=%s") && step.includes("log_exit_code=%s"));
+    assert.ok(step.indexOf("actual_sha=$(git rev-parse HEAD)") < step.indexOf("node --"));
+  }
+});
