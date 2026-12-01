@@ -4226,7 +4226,7 @@ All seven open PRs were refreshed from PR metadata; exact-head workflow runs, co
 All seven PR metadata were refreshed this round. Mergeable values above are GitHub's current PR metadata; `mergeable_state` was not returned by the PR tool and is not inferred. Formal review inventories show **zero APPROVED** for each PR; COMMENTED reviews, including CodeRabbit comments and author comments, are not approval.
 
 ### (A) Merged / accepted this round
-- No additional PR merged in this patrol. Round 106's #855 is already on main at the starting SHA; it is historical, not a Round 107 merge.
+- This handoff is the Round 107 documentation-only delivery candidate (PR #857); no application-code PR was merged in this patrol. Round 106's #855 is already on main at the starting SHA and is historical, not a Round 107 merge.
 - Substantive Round 107 work: refreshed main's 12 exact-SHA check-runs and combined status; refreshed all seven PR exact HEAD workflow inventories, mergeability and formal review inventories; corrected current Vercel state to SUCCESS and recorded current scan failure / Windows queue without false-green claims.
 - No code fix, Draft change, secret/policy change, or deployment mutation was made.
 
