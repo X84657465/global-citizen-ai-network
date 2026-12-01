@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryAcceptanceApplicable, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -357,4 +357,49 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
+});
+
+
+test("Factory acceptance applicability follows changed Factory paths rather than PR numbers", async () => {
+  const oldFactoryPr = [
+    ".github/workflows/factory-local-loop-windows-validation.yml",
+    "lib/agent-factory-local-adapter.mjs",
+    "lib/agent-factory-local-queue.mjs",
+    "tests/agent-factory-local-queue.test.mjs",
+  ];
+  const oldCoordinatorPr = [
+    ".github/workflows/factory-local-loop-windows-validation.yml",
+    "scripts/factory-coordinator-smoke-test.mjs",
+    "lib/agent-factory-coordinator-oidc-identity.mjs",
+    "supabase/functions/factory-coordinator/index.ts",
+    "tests/factory-coordinator-authorization.test.mjs",
+  ];
+  assert.equal(isFactoryAcceptanceApplicable(oldFactoryPr), true,
+    "Factory runtime changes must require the full Windows E2E regardless of PR number");
+  assert.equal(isFactoryAcceptanceApplicable(oldCoordinatorPr), true,
+    "Coordinator and OIDC changes must require the full Windows E2E regardless of PR number");
+  assert.equal(isFactoryAcceptanceApplicable([
+    ".github/workflows/ci.yml",
+    ".github/workflows/factory-candidate-admission.yml",
+    "scripts/factory-candidate-policy-applicability.mjs",
+    "scripts/pr-acceptance-policy.cjs",
+    "tests/pr-acceptance-policy.test.mjs",
+    "tests/factory-candidate-admission-policy.test.mjs",
+  ]), false,
+    "the bootstrap and acceptance-classifier repair must not require a trusted Factory workflow that does not yet exist on Main");
+  assert.equal(isFactoryAcceptanceApplicable([
+    "docs/AGENT_HANDOFF.md",
+    "docs/B_PRODUCT_BASELINE_REPORT.md",
+    "app/api/projects/route.ts",
+  ]), false,
+    "documentation-only and unrelated B Product changes must not trigger Factory E2E");
+  assert.throws(() => isFactoryAcceptanceApplicable([""]), /changed-file paths are required/);
+});
+
+test("trusted PR acceptance workflow derives Factory applicability from paginated changed files", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
+  assert.match(source, /isFactoryAcceptanceApplicable\(/);
+  assert.doesNotMatch(source, /\[706,\s*710\]\.includes\(prNumber\)/);
 });
