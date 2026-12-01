@@ -155,6 +155,17 @@ test("trusted live-fencing dispatch re-fetches and verifies the exact owner PR b
 
 test("Windows E2E admits same-repository owner PRs for Factory changed paths", () => {
   assert.match(workflow, /pull_request_target:\n    branches: \[main\]\n    types: \[opened, synchronize, reopened, labeled\]\n    paths:/);
+  for (const path of [
+    "scripts/factory-local.mjs",
+    "scripts/run-unit-tests.mjs",
+    "scripts/pr-acceptance-policy.cjs",
+    "lib/github-pagination.mjs",
+    "tests/pr-acceptance-policy.test.mjs",
+    "tests/pr-acceptance-run-association.test.mjs",
+    "tests/factory-local-loop-e2e-oracle.test.mjs",
+    "supabase/migrations/*.sql",
+    "supabase/tests/*.sql"
+  ]) assert.ok(workflow.includes(path), "Factory acceptance path must trigger E2E: " + path);
   assert.doesNotMatch(workflow, /^\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
   assert.match(workflow, /github\.event_name == 'pull_request_target'/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
