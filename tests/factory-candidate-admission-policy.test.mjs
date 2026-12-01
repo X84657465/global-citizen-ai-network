@@ -75,7 +75,8 @@ test("Factory publication contract receives explicit syntax validation and path-
   const syntaxStep = workflow.split("name: Verify Factory source syntax")[1]?.split("name: Run Windows Factory regression")[0] ?? "";
   assert.ok(pathFilter.split("\n").some((entry) => entry.trim() === "- lib/agent-factory-local-*.mjs"),
     "publication contract must remain covered by the Factory module glob");
-  assert.match(syntaxStep, /"lib\\/agent-factory-local-publication-contract\\.mjs"/);
+  assert.ok(syntaxStep.includes("\"lib/agent-factory-local-publication-contract.mjs\""),
+    "publication contract must be included in the explicit syntax-check list");
 });
 
 test("trusted admission policy is checked from base before candidate checkout", () => {
