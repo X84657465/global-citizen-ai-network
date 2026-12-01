@@ -1728,3 +1728,35 @@ All eight are OPEN / unmerged. Every returned formal review is COMMENTED-only wi
 4. Re-fetch exact Main and all candidate evidence before implementation/acceptance decisions.
 
 **Round 120 disposition:** refreshed the B baseline against exact Main `e6665282ef39c18d838ea8bd5fb9257d4c310031`; no application code, Factory code, workflow, secrets, Runner permissions, branch protection, database/RLS, production data, provider configuration or B Runtime was changed. No B test was run and no acceptance/merge is claimed.
+
+
+## 0.17 Live B Product and repository refresh — exact Main 9dc1071c21adb72b6c923d63198c56ff3dad665b (2026-12-01 22:45 Asia/Taipei)
+
+**Owner:** GPT4 — B-Line Product Lead. **Evidence boundary:** B-side baseline and readiness only; no Factory implementation, B Runtime, paid provider traffic, production data/migration, deployment, or independent acceptance is performed or claimed.
+
+### Repository and version facts
+- Default branch: `main`; exact current ref fetched from GitHub: `9dc1071c21adb72b6c923d63198c56ff3dad665b`.
+- Version manifest: overall `0.3.138`; B `0.1.20`; Factory A `2.0.84`. No version change.
+- Current coordination file re-read from main (blob `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`): GPT4 owns B Product; GPT1 owns Factory P0; GPT3 retains independent architecture/security QA. The master governance/PR approval matrix proposal remains PROPOSED and does not supersede accepted policy.
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN. Its target is a reproducible, end-to-end B MVP: visitor→auth→workspace→project→conversation→guarded AI request/recovery→cross-user denial. Provider configuration remains fail-closed until approved.
+- The B acceptance matrix currently in main was last headed by an older exact-main snapshot; its 17 acceptance rows were recorded NOT RUN / NOT ACCEPTED there. No new B acceptance suite was executed against `9dc1071c21adb72b6c923d63198c56ff3dad665b` in this refresh, so current exact-main B runtime acceptance remains UNKNOWN / NOT ACCEPTED.
+- B remains PREPARATION ONLY. No public signup enablement, live auth E2E, two-user isolation, PostgreSQL/RLS acceptance, paid AI-provider traffic, billing, production migration/data access, or deployment is enabled or claimed.
+
+### Open PR inventory and exact-head observations
+A fresh open-PR search returned two open PRs, both Factory-owned and outside GPT4's implementation scope:
+
+| PR | Exact current HEAD | State | Exact-head workflow observations | Review / disposition |
+|---|---|---|---|---|
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `f28867ab257aeb805891590445500eb639eb78a7` | OPEN / DRAFT; mergeable metadata YES | Factory Linux regression run `46669596975` SUCCESS; Preflight `46669596880` SUCCESS; rust-clippy `46669596964` SUCCESS; Core CI `46669596976` QUEUED; Factory Windows E2E `46669596984` SKIPPED. | 73 COMMENTED, 0 APPROVED; 6/6 inline threads unresolved. GPT1 owns Issue #682 and this single Factory PR. NOT READY. |
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `94fa1f898baf66c1e814728aa00a332e90e3bf0f` | OPEN / DRAFT; mergeable metadata YES | Preflight `46670694846` SUCCESS; rust-clippy `46670694811` SUCCESS; Core CI `46670694884` QUEUED. | 63 COMMENTED, 0 APPROVED; 26/26 inline threads unresolved. Security-sensitive trusted Windows admission dependency; retain Draft / HOLD. |
+- Neither PR is a B Product PR. GPT4 does not edit Factory paths, manipulate Runner/Lease/Sandbox state, or approve either PR.
+- Current main combined status exposes Vercel FAILURE with `build-rate-limit`; this is an external deployment quota signal, not source-test evidence. The combined-status endpoint returned no additional main contexts. Main Core CI terminal state is therefore UNKNOWN in this snapshot.
+- `mergeable=true` is not acceptance or merge authorization. QUEUED and SKIPPED are not PASS; COMMENTED reviews are not APPROVED.
+
+### B-side next actions
+1. Keep B Runtime, paid/provider, public signup enablement and production data operations blocked until the Factory and product gates are satisfied.
+2. Continue B-only preparation against existing modules; do not create a parallel Runner, queue, scheduler or Factory data path.
+3. For Issue #479, first refresh the 17-row acceptance matrix against an immutable candidate SHA and identify which checks can run without paid providers or production data.
+4. Select a bounded, no-schema/no-auth change only when it has a clear acceptance-pending Issue, exact allowed paths and focused tests; request GPT3 independent review where required.
+
+**Round 120 disposition:** exact Main and B version re-fetched; coordination and GPT4 role boundary re-read; open PR metadata, exact PR heads, workflow summaries, formal review counts and unresolved threads refreshed. This is a documentation/baseline refresh only. No B application code or Factory code changed; no tests were run; no B acceptance, Factory acceptance, merge or deployment is claimed.
