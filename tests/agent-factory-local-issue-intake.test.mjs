@@ -186,3 +186,105 @@ test("Issue intake rejects same-timestamp changes to selected task contract befo
     assert.equal(writes, 0);
   }
 });
+
+
+test("Issue intake stages one validated task through the shared lease and replays idempotently", async () => {
+  const repository = "X84657465/global-citizen-ai-network";
+  const issue = taskIssue({
+    title: "[AI Task] Verify durable Issue intake handoff",
+    body: `## Goal
+Verify the durable Issue-to-Factory task handoff without bypassing the shared coordinator lease.
+
+## Allowed Paths
+- tests/agent-factory-local-issue-intake.test.mjs
+- tests/agent-factory-local-queue.test.mjs
+
+## Acceptance Criteria
+- The exact owner-authored Issue is revalidated before reservation.
+- The shared coordinator reservation is persisted before local queue insertion.
+- Replaying the same Issue does not create a second reservation.
+
+## Explicit Exclusions
+- No workflow permission changes.
+- No production deployment.
+`,
+  });
+  const lease = {
+    acquired: true,
+    scope_key: `repo/${repository}/factory-worker`,
+    lease_id: "issue-intake-lease-1",
+  };
+  const requests = [];
+  const api = {
+    request: async (path, options = {}) => {
+      requests.push({ path, method: options.method ?? "GET" });
+      if (path === `/repos/${repository}/issues?state=all&per_page=100&sort=created&direction=asc&page=1`) {
+        return [issue];
+      }
+      if (path === `/repos/${repository}/pulls?state=all&per_page=100&page=1`) return [];
+      if (path === `/repos/${repository}/issues/42`) return issue;
+      throw new Error("Unexpected Issue intake API request: " + path);
+    },
+  };
+  let reservedPayload = null;
+  let reserveCalls = 0;
+  let leaseAssertions = 0;
+  const coordinator = {
+    assertLease: async (candidate) => {
+      leaseAssertions += 1;
+      return candidate === lease;
+    },
+    getIssueIntakeIntent: async (_candidate, issueNumber) => {
+      assert.equal(issueNumber, 42);
+      return reservedPayload
+        ? { reserved: true, replayed: true, payload: reservedPayload }
+        : { reserved: false, replayed: false, payload: null };
+    },
+    reserveIssueIntakeIntent: async (_candidate, issueNumber, payload) => {
+      assert.equal(issueNumber, 42);
+      reserveCalls += 1;
+      reservedPayload = structuredClone(payload);
+      return { reserved: true, replayed: false, payload: reservedPayload };
+    },
+  };
+  const queueCalls = [];
+  const queue = {
+    addFromSource: async (input) => {
+      queueCalls.push(input);
+      return {
+        created: queueCalls.length === 1,
+        task: { id: input.id, title: input.title, status: "queued" },
+      };
+    },
+  };
+  const input = {
+    api,
+    queue,
+    coordinator,
+    lease,
+    repository,
+    repositoryRoot: process.cwd(),
+    oracleTestFiles: ["tests/agent-factory-local-issue-intake.test.mjs"],
+    baseSha: "00cdeeb987861a4f39aa87e8c5366260226994db",
+    baseBranch: "main",
+  };
+
+  const first = await intakeNextGitHubIssue(input);
+  assert.equal(first.queued, true);
+  assert.equal(first.duplicate, false);
+  assert.equal(first.reason, "issue_intake_persisted");
+  assert.equal(first.task.id, "github-issue-42");
+  assert.equal(first.source_envelope.source_state_version, 0);
+  assert.equal(reserveCalls, 1);
+  assert.equal(queueCalls.length, 1);
+
+  const replay = await intakeNextGitHubIssue(input);
+  assert.equal(replay.queued, false);
+  assert.equal(replay.duplicate, true);
+  assert.equal(replay.reason, "same_issue_already_intaken");
+  assert.equal(reserveCalls, 1);
+  assert.equal(queueCalls.length, 2);
+  assert.deepEqual(queueCalls[0].payload, queueCalls[1].payload);
+  assert.ok(leaseAssertions >= 6);
+  assert.ok(requests.every((request) => request.method === "GET"));
+});
