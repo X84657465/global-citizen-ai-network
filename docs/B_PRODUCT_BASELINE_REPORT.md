@@ -1,3 +1,49 @@
+## 0.15 Live B Product and repository refresh — exact Main a4bf00415105293d20c16867886ac0302b6a1eb1 (2026-12-01 18:07 Asia/Taipei)
+
+**Evidence scope:** freshly fetched `refs/heads/main`, current coordination and B-line governance documents, B Product MVP matrix, issue #479, issue #682, current open PR metadata, exact-head check-runs and formal review inventories. This entry supersedes older live snapshots only for the fields explicitly rechecked below.
+
+### Repository and B track
+- Current Main: `a4bf00415105293d20c16867886ac0302b6a1eb1`.
+- Current versions from `versions/manifest.json`: overall `0.3.138`, B `0.1.20`, Factory A `2.0.84`.
+- B Product tracker: [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479), OPEN / unassigned; scope is B end-user product MVP, not portfolio-wide MVP #480.
+- Factory P0: [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682), OPEN / unassigned; GPT1 is the sole Factory DRI. GPT4 remains restricted to product-side, future, sanitized, versioned read-only output-contract preparation. No Factory implementation, private state, Runner, lease, patch, raw log or secret access is undertaken by GPT4.
+- B disposition: PREPARATION ONLY / ACCEPTANCE PLAN / NOT ACCEPTED. The current B acceptance matrix records all 17 required acceptance rows as NOT RUN / NOT ACCEPTED. No browser E2E, live authentication, two-user isolation, PostgreSQL/RLS, controlled AI-provider, billing or B end-to-end test was executed in this refresh. B Runtime, public signup enablement, paid provider traffic, production migrations/data access and deployment remain BLOCKED pending Factory handoff, required reviews and explicit project approval.
+
+### Exact-Main CI — `a4bf00415105293d20c16867886ac0302b6a1eb1`
+- Combined commit status: FAILURE; Vercel context is `build-rate-limit` (external provider quota, not source-test evidence).
+- PR Acceptance Gate: latest observed run [46619875233](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46619875233) FAILURE. Other same-SHA attempts also include failures; an earlier pass does not override later failures.
+- Windows Runner quality-gates job [142542993349](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46618811751/job/142542993349): QUEUED; no terminal result.
+- Recovery evidence capture [46619880909](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46619880909): SUCCESS; separate hosted-allocation and exact-head verification jobs are SKIPPED.
+- JavaScript/TypeScript and Actions analysis jobs in run [46618809934](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46618809934): SUCCESS.
+- Vulnerabilities scan job [142542822331](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46618811739/job/142542822331): FAILURE. Root cause is not inferred from the check summary alone.
+- Main is NOT GREEN / NOT ACCEPTED. QUEUED, SKIPPED and external provider failures are not PASS.
+
+### Current open PR inventory — 2026-12-01 18:07 Asia/Taipei
+All eight listed PRs are OPEN. All eight formal review inventories currently contain COMMENTED reviews only and zero APPROVED reviews. Exact-head checks and PR metadata were refreshed independently; historical review comments are not approvals.
+
+| PR | Current HEAD | Base SHA | Draft | Mergeable | Current exact-head disposition |
+|---|---|---|---:|---:|---|
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | YES | Core CI + Factory Windows E2E QUEUED; latest Acceptance FAILURE; SCA FAILURE; 6 COMMENTED / 0 APPROVED. Runner admission scope and trusted-policy bootstrap findings remain. |
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `eb9e90ca2f4021da8217c168719d161b8f70183d` | `5757c675fc3f122d496cae233df5f2fddfbb102a` | YES | YES | Acceptance FAILURE; Windows quality gate QUEUED; Factory local queue/E2E evidence SKIPPED on observed run; SCA FAILURE; 72 COMMENTED / 0 APPROVED. Issue #682's single-Draft constraint remains. |
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `86a604675a8333b57a3041c840ba7fe0d497ee82` | `5757c675fc3f122d496cae233df5f2fddfbb102a` | YES | YES | Windows quality gate QUEUED; Acceptance FAILURE; CodeQL SUCCESS; SCA FAILURE; 63 COMMENTED / 0 APPROVED. Trusted admission/publisher acceptance remains incomplete. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | YES | Acceptance FAILURE; Windows quality and Factory local queue/E2E evidence SKIPPED; SCA FAILURE; 9 COMMENTED / 0 APPROVED. Scoped policy tests passed, but that does not replace exact-head integration CI or independent approval. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | NO | Older exact-head Core CI run [46289485129](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46289485129) SUCCESS; Acceptance FAILURE and SCA FAILURE; trusted Factory workflow provenance finding remains; 6 COMMENTED / 0 APPROVED. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | NO | Acceptance FAILURE; latest exact-head resolver observed PENDING; SCA FAILURE; 11 COMMENTED / 0 APPROVED. Cross-PR trigger identity and server-side required-gate enforcement remain unresolved. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | NO | Acceptance FAILURE with CI identity/required-job evidence missing; SCA FAILURE because the Debricked token was empty in the observed job log; 15 COMMENTED / 0 APPROVED. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | NO | Acceptance FAILURE; SCA FAILURE; exact-head CI evidence NOT RUN/NOT established; PR association is not trigger identity; 9 COMMENTED / 0 APPROVED. |
+
+**Merge disposition:** No PR in this inventory qualifies as a low-risk, independently closable documentation/test-only change. The open PRs affect Factory P0 execution, trusted self-hosted Runner admission, privileged acceptance/audit policy or exact-PR CI evidence. `mergeable=true` is metadata, not acceptance. No Draft was removed and no PR was merged. The Factory-specific Issue #682 single-Draft constraint remains in force; the other security/acceptance PRs require their owners to resolve exact-head findings and obtain required independent review.
+
+### GPT4 B Product work boundary and next action
+1. Continue B-side preparation only: define the minimum sanitized, versioned, read-only Factory output projection needed by the B product; do not read or expose Factory-private state.
+2. Keep the B acceptance matrix as a plan, not a claim of runtime readiness; no B Runtime or paid provider traffic.
+3. GPT1 owns #682 implementation and Factory exact-head E2E; GPT3 owns independent QA; the authorized repository maintainer owns secret/Runner configuration remediation.
+4. Recheck Main, issue #479, issue #682, all PR heads, check-runs and reviews before any subsequent acceptance or merge decision.
+
+**This refresh is a B Product operations/baseline document update only.** It does not change application code, Factory code, CI workflows, secrets, Runner settings, branch protection, database/RLS, production data or provider configuration. It does not claim B or Factory acceptance.
+
+---
+
 ## 0.14 Live operations refresh — exact Main fb569251f943151af21dbb052c055cb041cf5592 (2026-12-01; subsequent verification)
 
 **Evidence scope:** current `refs/heads/main`, exact-main commit status/check-runs, current `PROJECT_COORDINATION.md`, current GPT4 B-Line charter, Issue #682, and the current open-PR listing. The open-PR listing provides current HEAD/base/Draft/labels; this refresh deliberately does not reuse older PR workflow/review/mergeability data as if it were freshly checked.
