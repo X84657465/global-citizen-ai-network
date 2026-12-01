@@ -126,3 +126,33 @@ test("fails closed when GitHub cannot provide current main provenance", async ()
   const malformed = async () => new Response(JSON.stringify({ commit: { sha: "not-a-sha" } }), { status: 200 });
   assert.equal(await isCurrentFactoryWorkflowRevision(smoke, malformed), false);
 });
+
+
+test("caches freshness only within the same OIDC run attempt and rechecks a GitHub re-run", async () => {
+  const currentSha = "f".repeat(40);
+  const currentRun = {
+    ...smoke,
+    sha: currentSha,
+    workflow_sha: currentSha,
+    run_id: "991827",
+    run_attempt: "1",
+    exp: Math.floor(Date.now() / 1000) + 300,
+  };
+  let fetchCalls = 0;
+  const currentMainFetch = async () => {
+    fetchCalls += 1;
+    return new Response(JSON.stringify({ commit: { sha: currentSha } }), { status: 200 });
+  };
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, currentMainFetch), true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, async () => {
+    throw new Error("same run attempt should use its successful freshness cache");
+  }), true);
+  assert.equal(fetchCalls, 1, "repeated Coordinator RPCs in one run attempt must not spend one GitHub API request each");
+
+  const rerun = { ...currentRun, run_attempt: "2" };
+  assert.equal(await isCurrentFactoryWorkflowRevision(rerun, async () => {
+    fetchCalls += 1;
+    return new Response(JSON.stringify({ commit: { sha: "e".repeat(40) } }), { status: 200 });
+  }), false, "a GitHub re-run has a new attempt and must revalidate against current main");
+  assert.equal(fetchCalls, 2);
+});
