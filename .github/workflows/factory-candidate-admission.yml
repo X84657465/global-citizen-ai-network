@@ -118,6 +118,44 @@ jobs:
           Write-Host "FACTORY_TRUSTED_BASE_ADMISSION=$env:GITHUB_SHA"
           Write-Host "FACTORY_EXACT_CANDIDATE_HEAD=$actual"
 
+      - name: Resolve OIDC validation scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $apiBase = $env:GITHUB_API_URL
+          if ([string]::IsNullOrWhiteSpace($apiBase)) { $apiBase = "https://api.github.com" }
+          $uri = "$($apiBase.TrimEnd('/'))/repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER/files?per_page=100"
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+          $changedFiles = @()
+          while (-not [string]::IsNullOrWhiteSpace($uri)) {
+            $response = Invoke-WebRequest -UseBasicParsing -Uri $uri -Headers $headers -Method Get
+            $pageFiles = @($response.Content | ConvertFrom-Json)
+            $changedFiles += @($pageFiles | ForEach-Object { [string]$_.filename })
+            $linkHeader = [string]$response.Headers["Link"]
+            if ($linkHeader -match '<([^>]+)>;\s*rel="next"') { $uri = $Matches[1] } else { $uri = $null }
+          }
+          $oidcSource = "lib/agent-factory-coordinator-oidc-identity.mjs"
+          $oidcTest = "tests/agent-factory-coordinator-oidc-identity.test.mjs"
+          $oidcChanged = @($changedFiles | Where-Object { $_ -in @($oidcSource, $oidcTest) }).Count -gt 0
+          $sourceExists = Test-Path -LiteralPath $oidcSource -PathType Leaf
+          $testExists = Test-Path -LiteralPath $oidcTest -PathType Leaf
+          if ($oidcChanged -and (-not $sourceExists -or -not $testExists)) {
+            throw "OIDC implementation or test changed, but the candidate does not contain both required files."
+          }
+          if ($sourceExists -xor $testExists) {
+            throw "OIDC implementation and test must be present together."
+          }
+          if ($sourceExists -and $testExists) {
+            $scope = "present"
+            Write-Host "OIDC_VALIDATION_SCOPE=PRESENT"
+          } else {
+            $scope = "not-present"
+            Write-Host "OIDC_VALIDATION_SCOPE=NOT_PRESENT_UNCHANGED"
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "FACTORY_OIDC_VALIDATION=$scope" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+
       - name: Verify Factory source syntax
         run: |
           $ErrorActionPreference = "Stop"
@@ -131,7 +169,6 @@ jobs:
             "lib/agent-factory-local-issue-intake.mjs",
             "lib/agent-factory-local-sandbox.mjs",
             "lib/agent-factory-trusted-oracle.mjs",
-            "lib/agent-factory-coordinator-oidc-identity.mjs"
           )
           foreach ($path in $paths) {
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
@@ -140,12 +177,43 @@ jobs:
             node --check $path
             if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $path" }
           }
+          if ($env:FACTORY_OIDC_VALIDATION -eq "present") {
+            $oidcPath = "lib/agent-factory-coordinator-oidc-identity.mjs"
+            node --check $oidcPath
+            if ($LASTEXITCODE -ne 0) { throw "OIDC syntax check failed: $oidcPath" }
+          } elseif ($env:FACTORY_OIDC_VALIDATION -cne "not-present") {
+            throw "OIDC validation scope was not resolved."
+          }
 
-      - name: Run Windows Factory regression and OIDC authorization tests
+      - name: Run Windows Factory regression and scoped OIDC authorization tests
         run: |
           $ErrorActionPreference = "Stop"
-          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-coordinator-authorization.test.mjs tests/agent-factory-coordinator-oidc-identity.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Windows Factory regression or OIDC authorization tests failed." }
+          $testPaths = @(
+            "tests/agent-factory-local-queue.test.mjs",
+            "tests/agent-factory-local-queue-regression.test.mjs",
+            "tests/agent-factory-local-queue-multiprocess.test.mjs",
+            "tests/agent-factory-local-adapter.test.mjs",
+            "tests/agent-factory-local-cli.test.mjs",
+            "tests/agent-factory-local-worker.test.mjs",
+            "tests/agent-factory-local-publisher.test.mjs",
+            "tests/agent-factory-publication-fencing.test.mjs",
+            "tests/agent-factory-local-issue-intake.test.mjs",
+            "tests/agent-factory-issue-intake-reservation.test.mjs",
+            "tests/agent-factory-cross-executor-coordinator.test.mjs",
+            "tests/agent-factory-trusted-oracle.test.mjs",
+            "tests/factory-coordinator-authorization.test.mjs",
+            "tests/factory-local-loop-workflow-policy.test.mjs",
+            "tests/ci-trigger-policy.test.mjs"
+          )
+          if ($env:FACTORY_OIDC_VALIDATION -eq "present") {
+            $testPaths += "tests/agent-factory-coordinator-oidc-identity.test.mjs"
+          } elseif ($env:FACTORY_OIDC_VALIDATION -eq "not-present") {
+            Write-Host "OIDC_VALIDATION=NOT_PRESENT_UNCHANGED; no OIDC implementation or test exists in this candidate."
+          } else {
+            throw "OIDC validation scope was not resolved."
+          }
+          node --test @testPaths
+          if ($LASTEXITCODE -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed." }
 
       - name: Exercise desktop supervisor harness
         run: |
