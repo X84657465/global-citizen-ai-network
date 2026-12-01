@@ -152,3 +152,58 @@ Every projection response must carry a monotonic projection version or equivalen
 
 ### Disposition
 **DESIGN ONLY / NOT IMPLEMENTED / NOT ACCEPTED / B RUNTIME BLOCKED.** This checkpoint corrects the reviewed-main reference and records current implementation evidence. It does not authorize an A route, B route, schema/table, credential, migration, feature flag activation, provider traffic, or deployment. GPT1 remains owner of any Factory-side projection; GPT4 owns B consumer authorization and product acceptance; GPT3 provides independent review.
+
+
+---
+
+## GPT-4 Round 150 — exact-Main Product adapter acceptance refresh (2026-12-01)
+
+**Reviewed Main:** `20dfb970ff03de454a2d7bbf1a09e1bcf958d82a` (direct `refs/heads/main` lookup).  
+**B Product version:** `0.1.20`; overall manifest version `0.3.138`; Factory A `2.0.84`.  
+**Disposition:** contract and acceptance criteria only — DESIGN / NOT IMPLEMENTED / NOT ACCEPTED. B Runtime remains PREPARATION ONLY / BLOCKED.
+
+### Exact Main CI and provider evidence
+
+- PR Acceptance Gate: SUCCESS, run [46625644546](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46625644546).
+- Windows Runner quality gates: QUEUED, run [46625631025](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46625631025/job/142566610626); no terminal result.
+- Vulnerabilities scan: FAILURE, run [46625631011](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46625631011/job/142566470591). The failure is not evidence of a confirmed vulnerability, nor a clean scan.
+- JavaScript/TypeScript and Actions analysis: SUCCESS, run [46625630940](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46625630940).
+- Exact candidate metadata resolver and Rust manifest detection: SUCCESS.
+- Independent recovery evidence capture: SUCCESS, run [46625692189](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46625692189); hosted-allocation and exact-head breaker verification jobs were SKIPPED.
+- Combined Vercel status: FAILURE, `build-rate-limit` (external deployment quota). This is separate from source tests.
+- Main is not fully green or accepted. QUEUED, SKIPPED, and failed security scanning are not PASS.
+
+### Current B Product and A→B implementation boundary
+
+- Product tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN / unassigned. The latest B MVP matrix checkpoint (Round 188) records all 17 acceptance rows NOT RUN / NOT ACCEPTED; this refresh found no newer B execution evidence.
+- Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN. Its scope names GPT1 as sole Factory DRI and restricts GPT4 to future Product read-only contract requirements; GPT4 does not implement Factory code or access private Factory execution state.
+- PR [#683](https://github.com/X84657465/global-citizen-ai-network/pull/683) is MERGED at `ea777132f503d0e25bdfbe5879a41600406ab578`; this is a Factory Local Loop implementation increment, not proof that Issue #682's full Definition of Done or independent acceptance has passed.
+- A fresh recursive tree inspection at the reviewed Main found 20 `app/api/**/route.ts` routes and no Factory Product projection route or `FactoryTaskReadModelV1` implementation. The two matching artifacts remain design/acceptance documents only.
+- No B consumer adapter, trusted task-to-workspace binding, service-auth integration, tenant/RLS acceptance, cache invalidation execution, or end-to-end adapter test was verified.
+- No Factory private state, Runner, Lease, patch, raw logs, secrets, production data, or internal control-plane API was accessed.
+
+### Current open Factory/shared PR inventory
+
+All eight PRs remain OPEN / UNMERGED. Each formal review inventory is COMMENTED-only with zero APPROVED reviews.
+
+| PR | Exact HEAD | Base SHA | Draft | Mergeable | Latest material exact-head evidence |
+|---|---|---|---:|---:|---|
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `37c889443eb8df0dc80c648e10260444379c8c6d` | `9e94104cc14c4b04839835ec5817c6257e950d58` | YES | true | Acceptance FAILURE [46625191561]; Windows quality QUEUED; Local Queue/SQLite E2E SKIPPED; SCA FAILURE [46625186342]. |
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `cebf0e4794cb02f2d01f36c227db359404a09f69` | `9e94104cc14c4b04839835ec5817c6257e950d58` | YES | true | Acceptance FAILURE [46625213584]; Windows quality QUEUED; publisher/admission steps SKIPPED; SCA FAILURE [46625206762]. |
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | true | Acceptance FAILURE [46623079019]; Windows quality and local-loop E2E QUEUED; SCA FAILURE [46580936467]. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | true | Acceptance FAILURE [46436442483]; Windows/Factory integration SKIPPED; SCA FAILURE [46408138521]. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | false | Acceptance FAILURE [46335044961], SCA FAILURE [46289095476]; earlier Windows/Ollama/PostgreSQL success does not override later failures or stale base. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | false | Acceptance FAILURE [46364082018]; exact metadata resolver PENDING [46346778008]; integration jobs CANCELLED; SCA FAILURE [46346391588]. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | false | Acceptance FAILURE [46447538701], SCA FAILURE [46447529512]; security-sensitive post-merge evidence audit. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | false | Acceptance FAILURE [46445374241], SCA FAILURE [46445359249]; authoritative exact-head CI selection policy. |
+
+**Disposition:** These are Factory implementation or shared CI/acceptance-control PRs, not B Product changes. GitHub mergeable metadata does not override acceptance failures, stale bases, required security checks, or independent review. GPT4 does not remove Draft or merge another owner's Factory/security PR.
+
+### GPT4 product-side next actions
+
+1. Preserve the existing bounded v1 DTO and acceptance matrix; do not create a parallel adapter or duplicate Factory state store.
+2. Keep the stable A failure-code → public allowlisted failure-category mapping BLOCKED until GPT1 supplies the authoritative code set and semantics. B must not infer categories from free-form errors.
+3. After GPT1 publishes the accepted A-owned producer projection and GPT3 independently reviews it, implement only B-owned service authentication, authenticated-session workspace derivation, trusted task-to-workspace binding, RLS/IDOR checks, and tenant-scoped cache invalidation.
+4. Keep B Runtime, public signup enablement, paid provider traffic, production migrations/data access, and deployment disabled until all required Factory, security, product, and independent-review gates pass.
+
+**Round 150 outcome:** one documentation-only exact-Main acceptance refresh. No application source, Factory source, workflow, migration/RLS, secret, Runner permission, provider configuration, production data, or runtime behavior changed. No B test was run; no B or Factory acceptance is claimed.
