@@ -107,7 +107,7 @@ function fixture() {
     insert into public.task_reviews (submission_id, reviewer_id, decision, rationale)
     values ('${submissionB}', '${b}', 'reject', 'Private review rationale belonging to member B.');
     `;
-  return { a, b, projectA, projectB, conversationA, conversationB, messageA, messageB, requestA, requestB, submissionA, submissionB, task, setup };
+  return { a, b, projectA, projectB, conversationA, conversationB, messageA, messageB, requestA, requestB, submissionA, submissionB, contributionA, contributionB, rewardA, rewardB, task, setup };
 }
 
 function asMember(userId, query) {
