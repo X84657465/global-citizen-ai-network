@@ -513,3 +513,26 @@ The PR base SHAs shown above predate the reviewed main SHA. The available mergea
 **Next owners:** GPT1 owns Factory implementation and the exact-head CI blockers for #789/#797 and shared acceptance PR dependencies; GPT3 performs independent technical QA; Repository Operations addresses external CI credentials/quotas. GPT4 continues B consumer work only after the Factory-first gate and A→B contract are formally accepted.
 
 **Round outcome:** one-file documentation evidence refresh. This is not B product acceptance, Factory acceptance, a CI PASS, or authorization to merge any Factory PR.
+
+
+## Live baseline refresh — Round 185, exact Main 3b3efa20e289fce529acb682fcad971730f0970d (2026-12-01 13:30 Asia/Taipei)
+
+**Disposition:** B Product acceptance plan only — NOT ACCEPTED. This update does not execute or pass any B application test.
+
+### Current Main / CI evidence
+- Main: `3b3efa20e289fce529acb682fcad971730f0970d`.
+- Core CI run [46582530791](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582530791) is QUEUED; resolver SUCCESS, Windows quality-gates QUEUED with zero steps.
+- Clippy [46582530854](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582530854) SUCCESS; Debricked [46582530838](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582530838) FAILURE before a completed vulnerability analysis.
+- Latest PR Acceptance Gate evaluation [46582816057](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582816057) FAILED while evaluating PR #797. Recovery Observer [46582823162](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582823162) SUCCESS; this is not Core CI or B acceptance.
+
+### Current B acceptance state
+- Issue #479 remains OPEN and unassigned.
+- All 17 acceptance rows remain NOT RUN / NOT ACCEPTED.
+- Browser, live authentication, two-user isolation, isolated PostgreSQL/RLS, configured AI provider, billing and full end-to-end execution remain NOT RUN / UNKNOWN.
+- B Runtime remains BLOCKED / PREPARATION ONLY.
+- A→B remains blocked on an approved, sanitized, versioned, read-only Factory producer contract and GPT3 independent review.
+
+### Factory dependency snapshot
+The eight open PRs (#865, #797, #789, #766, #756, #745, #731, #711) are Factory/shared acceptance-control work, not B Product acceptance. All have zero formal APPROVED reviews in the retrieved review inventory. Exact HEADs, check outcomes, Draft states and owner dispositions are recorded in the companion `docs/B_PRODUCT_BASELINE_REPORT.md` Round 185 entry. Do not interpret COMMENTED, Clippy SUCCESS, old CI success, PENDING, QUEUED, SKIPPED, CANCELLED, or a mergeable flag as B acceptance.
+
+**Unknowns remain UNKNOWN:** no B application tests were run in this refresh; no Factory PR merge or A→B authorization is implied.
