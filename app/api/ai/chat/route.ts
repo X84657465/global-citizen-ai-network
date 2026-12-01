@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
     .from("conversations")
     .select("id,project_id")
     .eq("id", conversationId)
+    .eq("owner_id", auth.user.id)
     .maybeSingle();
   if (conversationError || !conversation) {
     return NextResponse.json({ error: "找不到這個對話，或你沒有存取權限。" }, { status: 404 });
