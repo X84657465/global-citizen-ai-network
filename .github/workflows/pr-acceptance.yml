@@ -392,7 +392,9 @@ jobs:
               'tests/factory-coordinator-authorization.test.mjs',
               'eslint.config.mjs',
               'package.json',
-              '.github/workflows/ci.yml'
+              '.github/workflows/ci.yml',
+              '.github/workflows/agent-task-preflight.yml',
+              'tests/ci-trigger-policy.test.mjs'
             ]);
             const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
               owner, repo, pull_number: prNumber, per_page: 100

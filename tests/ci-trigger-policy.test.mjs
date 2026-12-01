@@ -246,7 +246,7 @@ test("preflight coalesces only scheduled pollers while preserving actionable tri
   assert.ok(preflight.includes("      - feat/agent-factory-v2\n"), "A-line pushes must run the synthetic factory validation on the active development branch");
   assert.ok(preflight.includes('      - "lib/agent-failure-scope.mjs"\n'), "changes to the task-failure scope helper must trigger factory validation");
   assert.ok(preflight.includes('      - "tests/agent-failure-scope.test.mjs"\n'), "changes to the helper regression tests must trigger factory validation");
-  assert.equal(preflight.includes('      - ".github/workflows/agent-task-preflight.yml"\n'), false, "workflow-only changes are validated by CI policy tests, not by the unrelated Linux scratch fixture");
+  assert.ok(preflight.includes('      - ".github/workflows/agent-task-preflight.yml"\n'), "Preflight workflow changes must trigger their own exact-head validation");
   assert.ok(runnerSmoke.includes("      - feat/agent-factory-v2\n"), "Runner smoke must remain runnable on the active development branch");
 
   const workflowHeader = preflight.slice(0, preflight.indexOf("\njobs:"));
@@ -1288,6 +1288,13 @@ test("Agent Task Preflight PR and push path filters cover every acceptance-requi
     return entries;
   }
 
+  const auditSource = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const auditMatch = auditSource.match(/const preflightPaths = new Set\(\[([\s\S]*?)\]\);/);
+  assert.ok(auditMatch, "merge audit must expose its authoritative Preflight path set");
+  const auditPaths = [...auditMatch[1].matchAll(/^\s*'([^']+)'[,]?\s*$/gm)].map((match) => match[1]);
+  assert.deepEqual([...auditPaths].sort(), [...requiredPaths].sort(), "merge audit and acceptance must require identical Preflight evidence");
+  const policyStep = findNamedStepBlock(preflight, "Run PR #797 workflow and acceptance policy tests");
+  assert.ok(policyStep.includes("tests/ci-trigger-policy.test.mjs"), "the Linux exact-head suite must run this policy regression");
   const expected = [...requiredPaths].sort();
   for (const eventName of ["push", "pull_request"]) {
     const actual = extractEventPaths(preflight, eventName).sort();
@@ -1295,9 +1302,11 @@ test("Agent Task Preflight PR and push path filters cover every acceptance-requi
       "AI Agent Task Preflight " + eventName + ".paths must exactly match PR Acceptance Gate preflightPaths");
   }
   for (const requiredPath of [
+    ".github/workflows/agent-task-preflight.yml",
+    "tests/ci-trigger-policy.test.mjs",
     "lib/agent-task-validation.mjs",
-    "tests/agent-task-validation.test.mjs",
     "tests/agent-plan-validation.test.mjs",
+    "tests/agent-task-validation.test.mjs",
   ]) {
     assert.ok(requiredPaths.includes(requiredPath), "acceptance path policy must retain " + requiredPath);
   }

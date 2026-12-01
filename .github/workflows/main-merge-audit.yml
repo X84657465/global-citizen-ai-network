@@ -363,7 +363,9 @@ jobs:
               'tests/factory-coordinator-authorization.test.mjs',
               'eslint.config.mjs',
               'package.json',
-              '.github/workflows/ci.yml'
+              '.github/workflows/ci.yml',
+              '.github/workflows/agent-task-preflight.yml',
+              'tests/ci-trigger-policy.test.mjs'
             ]);
             let files = null;
             let changedFilesEvidenceError = null;
