@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { PatchValidationError, validatePatchManifest } from "../lib/agent-patch-validation.mjs";
+import { PatchValidationError, scopePatchTaskToBatch, validatePatchManifest } from "../lib/agent-patch-validation.mjs";
 
 const registeredScripts = [
   "scripts/agent-factory-v2-controller.mjs",
@@ -112,4 +112,33 @@ test("rejects add operations and missing tracked script paths", () => {
     ),
     /exact existing repository path/,
   );
+});
+
+test("batch scoping rejects case-folded registered control-plane script paths", () => {
+  const path = registeredScripts[0];
+  const upperPath = "scripts/Agent-factory-v2-controller.mjs";
+
+  assert.throws(
+    () => scopePatchTaskToBatch(approvedTask([upperPath]), [path]),
+    /cannot expand or normalize a registered control-plane script path/,
+  );
+  assert.throws(
+    () => scopePatchTaskToBatch(approvedTask([path]), [upperPath]),
+    /cannot expand or normalize a registered control-plane script path/,
+  );
+  assert.throws(
+    () => scopePatchTaskToBatch(approvedTask([upperPath]), [upperPath]),
+    /cannot expand or normalize a registered control-plane script path/,
+  );
+
+  const exact = scopePatchTaskToBatch(approvedTask([path]), [path]);
+  assert.deepEqual(exact.allowed_paths, [path]);
+
+  const ordinaryLibPath = "lib/agent-factory-state-machine.mjs";
+  const caseVariant = "LIB/Agent-factory-state-machine.mjs";
+  const ordinary = scopePatchTaskToBatch(
+    approvedTask([ordinaryLibPath]),
+    [caseVariant],
+  );
+  assert.deepEqual(ordinary.allowed_paths, [caseVariant]);
 });
