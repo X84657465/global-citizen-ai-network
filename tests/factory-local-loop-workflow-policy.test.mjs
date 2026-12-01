@@ -21,9 +21,17 @@ const EXPECTED_PUSH_BRANCHES = Object.freeze([
 function assertExactPushBranchAllowlist(source) {
   const push = /^  push:\n([\s\S]*?)(?=^  workflow_dispatch:)/m.exec(source);
   assert.ok(push, "push trigger must exist");
-  const branches = /^    branches:\n((?:      - [^\n]+\n)+)/m.exec(push[1]);
-  assert.ok(branches, "push branch allowlist must be an explicit YAML list");
-  const actual = branches[1].trim().split("\n").map((line) => line.trim().replace(/^- /, ""));
+  const lines = push[1].split("\n");
+  const start = lines.indexOf("    branches:");
+  assert.notEqual(start, -1, "push branch allowlist must be an explicit YAML list");
+  const actual = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^\s*(?:#.*)?$/.test(line)) continue;
+    if (/^    [^\s#]/.test(line)) break;
+    const entry = /^      - ([^\s#]+)(?:\s+#.*)?\s*$/.exec(line);
+    assert.ok(entry, "unexpected push branch allowlist syntax");
+    actual.push(entry[1]);
+  }
   assert.deepEqual(actual, EXPECTED_PUSH_BRANCHES,
     "push branch allowlist must contain exactly the Coordinator-authorized branches");
   return actual;
@@ -123,6 +131,18 @@ test("push branch allowlist rejects appended or removed branches", () => {
   );
   assert.notEqual(removed, workflow, "mutation fixture must remove an authorized branch");
   assert.throws(() => assertExactPushBranchAllowlist(removed), assert.AssertionError);
+});
+
+test("push branch allowlist scans past YAML comments and blank lines", () => {
+  const finalBranch = /^      - codex\/factory-global-system-breaker-v1$/m;
+  for (const separator of ["\n", "\n      # branch annotation"]) {
+    const annotated = workflow.replace(finalBranch, (line) => line + separator);
+    assert.notEqual(annotated, workflow, "mutation fixture must change the allowlist");
+    assert.deepEqual(assertExactPushBranchAllowlist(annotated), EXPECTED_PUSH_BRANCHES);
+    const appended = workflow.replace(finalBranch, (line) => line + separator + "\n      - unexpected-branch");
+    assert.notEqual(appended, workflow, "mutation fixture must append an unexpected branch");
+    assert.throws(() => assertExactPushBranchAllowlist(appended), assert.AssertionError);
+  }
 });
 
 test("trusted OIDC control-plane smoke is isolated from both candidate execution jobs", () => {
