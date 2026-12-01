@@ -705,7 +705,7 @@ test("provider error text cannot spoof task-scoped response-limit classification
     start(controller) {
       controller.enqueue(new TextEncoder().encode(JSON.stringify({
         error: "provider reports maximum response size unavailable",
-      }) + "\\n"));
+      }) + "\n"));
       controller.close();
     },
   });
