@@ -925,7 +925,7 @@ jobs:
               !Number.isSafeInteger(prNumber) || prNumber < 1) {
             throw new Error("Candidate policy applicability inputs are invalid.");
           }
-          const [owner, name] = repository.split("/");
+          const [owner, name] = repoParts;
           const changedFiles = [];
           for (let page = 1; page <= 30; page += 1) {
             const response = await fetch(
