@@ -347,3 +347,11 @@ test("Linux candidate regression covers queue races, Issue intake, publication a
   assert.match(step, /working-directory: factory-candidate/);
   assert.match(step, /git rev-parse HEAD/);
 });
+
+test("Factory diagnostic push validates admission policy changes", () => {
+  const push = /^  push:\n([\s\S]*?)(?=^  workflow_dispatch:)/m.exec(workflow);
+  assert.ok(push);
+  const paths = push[1].split("\n").map(line => line.trim());
+  assert.ok(paths.includes("- scripts/pr-acceptance-policy.cjs"));
+  assert.ok(paths.includes("- tests/pr-acceptance-policy.test.mjs"));
+});
