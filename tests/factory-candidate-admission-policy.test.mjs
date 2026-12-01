@@ -55,6 +55,20 @@ test("Windows validation proves regression, supervisor, and durable SQLite read-
   assert.match(workflow, /tests\/agent-factory-coordinator-oidc-identity\.test\.mjs/);
 });
 
+test("every directly executed Factory validation input triggers trusted admission", () => {
+  const requiredPaths = [
+    "scripts/windows/Test-FactoryWorker.ps1",
+    "scripts/windows/Start-FactoryWorker.ps1",
+    "tests/agent-factory-publication-fencing.test.mjs",
+    "tests/agent-factory-issue-intake-reservation.test.mjs",
+    "tests/ci-trigger-policy.test.mjs",
+  ];
+  const pathFilter = workflow.split("    paths:\n")[1]?.split("\n\npermissions:")[0] ?? "";
+  for (const path of requiredPaths) {
+    assert.ok(pathFilter.split("\n").some((entry) => entry.trim() === "- " + path),
+      "missing trusted-admission path filter for executed input: " + path);
+  }
+});
 
 test("trusted admission policy is checked from base before candidate checkout", () => {
   assert.match(workflow, /name: Checkout trusted base policy\n[\s\S]*?ref: \$\{\{ github.sha \}\}/);
