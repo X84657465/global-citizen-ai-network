@@ -1588,3 +1588,49 @@ All eight below remain OPEN / UNMERGED. All formal review inventories have **0 A
 - No B Runtime, public signup, paid provider traffic, production migration/data access, deployment, Factory code, Runner, secret, or security-policy setting was changed.
 
 **Round 197 outcome:** PR #906 merged to Main as a test-only delivery, but its post-merge audit detected an acceptance breach and opened Issue #907. The B baseline now records the merge and its missing exact-head test evidence without misrepresenting it as accepted.
+
+
+---
+
+## Round 198 — GPT-4 live B Product / Main / PR refresh (2026-12-01)
+
+**Inspection basis:** fetched the live `refs/heads/main` Git ref, re-read `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/AGENT_HANDOFF.md`, this baseline, the B Product lead charter and product north star; fetched current PR metadata, exact-head workflow runs, job states, formal reviews and review threads. This section supersedes Round 197's live Main/PR state where the values differ.
+
+### Main exact SHA and CI
+
+- Exact `refs/heads/main`: `74709e2c8f12fec5c95e43752007718fb121fa2f`.
+- Main Core CI `46641256230`: **QUEUED**. Resolver `142620699242` SUCCESS; Windows quality-gates job `142620858270` QUEUED.
+- Main Debricked scan `46641256210`: **FAILURE**. Job `142620687731` reports `Unauthorized. Specify access token.` The scanner could not initialize a scan for `package-lock.json`; this is an external credential/configuration blocker, not evidence of a source vulnerability result.
+- Main combined status: Vercel **FAILURE**, target `build-rate-limit` (external quota).
+- Main PR Acceptance Gate run `46651319302`, job `142656319726`: **FAILURE** for PR #789. The log says it evaluated SHA `cb6f6596301f4e062d48bee3db1c4c6c95c639be`, which is not the current PR #789 HEAD now returned by the PR API (`cc8b40d016fc9dc9e19e420cbb29f4e284d69ab2`). Its failures were `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`. Treat this as a failed evaluation of the logged candidate SHA; re-evaluate the current exact HEAD after its queued CI resolves.
+- Main has repeated PR Acceptance Gate failures. Recovery Observer and System Health Recovery workflows report successes, but the recovery verification subjobs were SKIPPED; this does not establish a successful Windows recovery or passing Core CI.
+- No Main green status is claimed. The current exact Main Core CI and SCA blockers remain open.
+
+### PR state — eight open PRs
+
+All eight remain OPEN / UNMERGED. Formal review inventories return **0 APPROVED** for every PR. COMMENTED reviews and resolved threads are not formal approvals.
+
+| PR | Current exact HEAD | Base SHA | Draft / mergeable | Exact-head evidence and disposition |
+|---|---|---|---|---|
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `cc8b40d016fc9dc9e19e420cbb29f4e284d69ab2` | `74709e2c8f12fec5c95e43752007718fb121fa2f` | YES / true | Core CI `46642259885` QUEUED (resolver SUCCESS, Windows quality QUEUED); Preflight `46642259898` SUCCESS; Factory Windows Validation `46642259909` SKIPPED; Clippy SUCCESS. Vercel FAILURE. 72 COMMENTED / 0 APPROVED; 6 threads, 0 unresolved. Factory core R2; GPT1 owner; HOLD. |
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `27917f40c98361d62701e64e8b0e0ee57d595450` | `74709e2c8f12fec5c95e43752007718fb121fa2f` | YES / true | Core CI `46642395488` QUEUED (resolver SUCCESS, Windows quality QUEUED); Preflight `46642395574` SUCCESS; Clippy SUCCESS. Vercel FAILURE. 63 COMMENTED / 0 APPROVED; 26 threads, 0 unresolved. Trusted Windows admission / Factory security R3; HOLD. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO / true | Core CI `46408150489` CANCELLED; Factory Windows Validation SKIPPED; Clippy SUCCESS. Vercel FAILURE. 9 COMMENTED / 0 APPROVED; 1 thread, 0 unresolved. Merge-event audit R3; HOLD. |
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES / true | Core CI `46580939317` QUEUED (resolver SUCCESS, Windows quality QUEUED); Factory Windows validation `46580939376` QUEUED; Clippy SUCCESS. Vercel FAILURE. 6 COMMENTED / 0 APPROVED; no review threads. Acceptance workflow classifier; stale base / policy risk; HOLD. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO / false | No PR-triggered workflow run returned for current exact HEAD. 9 COMMENTED / 0 APPROVED; 3 threads, 0 unresolved. Stale base and CI selector acceptance policy; HOLD. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO / false | No PR-triggered workflow run returned for current exact HEAD. 15 COMMENTED / 0 APPROVED; 6 threads, 0 unresolved. Stale base and trusted post-merge Factory audit; HOLD. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO / false | Core CI `46289485129` SUCCESS: resolver, Windows quality gates, Supabase/PostgreSQL/RLS and Ollama/local integration all SUCCESS; diagnostics and persistence subjobs SKIPPED. Clippy SUCCESS. 6 COMMENTED / 0 APPROVED; 2 threads, 0 unresolved. Still non-mergeable, stale base and security/acceptance policy; HOLD. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO / false | Current Core CI `46346778008` PENDING with resolver only; prior run `46346396328` CANCELLED; Clippy SUCCESS. 11 COMMENTED / 0 APPROVED; 3 threads, 1 unresolved. Non-mergeable exact-PR identity policy; HOLD. |
+
+### Merged deliveries and acceptance incident
+
+- PR [#906](https://github.com/X84657465/global-citizen-ai-network/pull/906) is MERGED at `36dbd3c60525c9acac47b4bcc35c3bdd22f4979e`; it adds 27 lines to `tests/ai-config.test.ts` only. Its exact-head CI `46640139044` remained QUEUED; later metadata-only CI `46640453086` skipped the Windows quality, Ollama/local and Supabase/PostgreSQL/RLS jobs. Merge audit `46640800620` failed and opened [Issue #907](https://github.com/X84657465/global-citizen-ai-network/issues/907). #907 remains OPEN / ACCEPTANCE BREACH with missing CI identity, missing required jobs, CI_NOT_SUCCESS and APPROVAL_MISSING. Keep the test-only code; do not claim its new tests ran or passed and do not auto-revert without evidence of runtime harm.
+- PR [#908](https://github.com/X84657465/global-citizen-ai-network/pull/908) is MERGED at current Main `74709e2c8f12fec5c95e43752007718fb121fa2f`; it updated only this B baseline document (44 additions). This is the B Product documentation delivery for Round 197.
+
+### B Product status and next action
+
+- Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN. Its 17-row B MVP acceptance matrix remains NOT RUN / NOT ACCEPTED. No new browser journey, live auth, cross-user isolation/RLS, controlled configured-provider, billing, or end-to-end acceptance evidence was found in this patrol.
+- GPT-4 remains B Product Lead. This round makes no Factory implementation, Runner, secret, migration/RLS, provider credential, production-data, or deployment changes.
+- Next B-side work remains the exact-head evidence follow-up for #907 and planning the reproducible B MVP acceptance sequence for #479, without opening unrelated runtime scope.
+- Factory PRs #789/#797/#865 remain with GPT1; trusted acceptance/security review and Runner operations remain with the relevant maintainers and GPT3 independent review. Debricked credential repair remains with the authorized secret maintainer.
+
+**Round 198 disposition:** exact Main ref and all eight open PR metadata were refreshed. No open PR met the low-risk merge category in this round; all eight are Factory/CI acceptance/security policy or core Factory work, with missing approvals and/or incomplete required CI. No unsafe merge, false-green claim, or Draft bypass was performed. This B baseline refresh is documentation-only and does not claim B MVP acceptance.
