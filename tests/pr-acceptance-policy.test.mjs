@@ -273,7 +273,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.ok(source.includes("event: 'pull_request_target', per_page: 100"));
   assert.ok(source.includes("matchesPullRequestRun(run, pr, undefined, 'pull_request_target')"));
   assert.match(source, /workflowRun\.head_sha !== factoryTarget\.candidateHeadSha/);
-  assert.match(source, /workflowRun\.head_branch !== targetPr\.head\?\.ref/);
+  assert.match(source, /targetPr\.head\?\.ref !== workflowRun\.head_branch/);
   assert.match(source, /workflowRun\.head_repository\?\.id !== targetPr\.head\?\.repo\?\.id/);
   assert.match(source, /branch: pr\.head\.ref, event: 'pull_request_target'/);
   assert.doesNotMatch(source, /branch: pr\.base\.ref, event: 'pull_request_target'/);
@@ -286,7 +286,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.match(source, /runBaseIsAncestorOfCurrentMain/);
   assert.match(source, /workflowRun\.event === 'pull_request_target' && factoryTarget/);
   assert.match(source, /workflowRun\.head_sha !== factoryTarget\.candidateHeadSha/);
-  assert.match(source, /workflowRun\.head_branch !== targetPr\.head\?\.ref/);
+  assert.match(source, /targetPr\.head\?\.ref !== workflowRun\.head_branch/);
   assert.match(source, /workflowRun\.head_repository\?\.id !== targetPr\.head\?\.repo\?\.id/);
   assert.match(source, /Factory candidate validation PR-/);
   assert.match(source, /eventSha = factoryTarget\.candidateHeadSha/);
@@ -605,7 +605,7 @@ test("main merge audit runs from the trusted base and accepts only the immutable
   assert.match(source, /github\.triggering_actor == github\.repository_owner && github\.ref == 'refs\/heads\/main'/);
   assert.match(source, /const isManualBackfill = context\.eventName === 'workflow_dispatch'/);
   assert.match(source, /matchesManualMergeBackfill\(pr, context\.payload\.inputs, owner \+ '\/' \+ repo\)/);
-  assert.match(source, /const eventPr = context\.payload\.pull_request;/);
+  assert.match(source, /const eventPr = context\.payload\.pull_request \|\| null;/);
   assert.match(source, /const sourcePr = isManualBackfill \? pr : eventPr/);
   assert.match(source, /sourcePr\.head && sourcePr\.head\.sha/);
   assert.doesNotMatch(source, /expected_head_sha|commits\/\{commit_sha\}\/pulls/);
