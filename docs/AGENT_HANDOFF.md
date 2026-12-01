@@ -5352,3 +5352,13 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 - Authorized Vercel owner: resolve external build quota.
 
 **Round 128 result:** exact live Main and all three open PR heads checked; #789 synchronization and 219/219 Linux regression recorded as real progress, while Windows/Core CI and independent review remain blockers. Main Actions UNKNOWN / NOT OBSERVED; no false-green, self-approval, unsafe overlapping write, un-Draft, or merge. Factory autonomous end-to-end acceptance remains NOT ACCEPTED.
+
+
+
+### Round 128 post-commit verification — current Main advanced by this handoff
+- Round 128 evidence was committed to Main as `d93462e3be0793531a3be46ae430b5a7756f584f`; only `docs/AGENT_HANDOFF.md` changed. This is now the latest Main HEAD.
+- Re-compared all open PR heads against this new Main:
+  - #789 `1b580a8397653228f1f14330e501ad0b8856b9da`: DIVERGED, 92 ahead / 1 behind; merge base `291d095f7b06665bf7b9343d2bb32dd91e3b22d2`.
+  - #797 `d9670645f38df8085fc81eadc2292dc9bedd561f`: DIVERGED, 163 ahead / 5 behind; merge base `cf6a38e41e8c40e911f182cb749fd23ffac8db17`.
+  - #920 `e136ff1a98fba0cdd710a1016cd29b850b02016b`: DIVERGED, 15 ahead / 14 behind; merge base `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`.
+- The new Main commit is documentation-only; no code paths changed. Exact-SHA workflow-run lookup on this Main SHA returned 0 runs; combined status remains Vercel `FAILURE / build-rate-limit`; Main Actions remain UNKNOWN / NOT OBSERVED.
