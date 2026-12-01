@@ -390,6 +390,7 @@ test("trusted PR acceptance binds the initial owner actor and does not reject a 
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /run\.actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
   assert.doesNotMatch(source, /run\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
+  assert.doesNotMatch(source, /trustedAttempt\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
   assert.match(audit, /actor: selectedTrustedRun\?\.actor\?\.login \|\| null/);
   assert.doesNotMatch(audit, /trustedAttempt\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
 });
