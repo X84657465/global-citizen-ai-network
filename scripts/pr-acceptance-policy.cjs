@@ -591,7 +591,8 @@ function isFactoryE2EApplicable(changedFiles, expectedChangedFiles) {
         !file || typeof file.filename !== "string" || file.filename.length === 0 ||
         (file.status === "renamed" && (typeof file.previous_filename !== "string" || file.previous_filename.length === 0)) ||
         (file.previous_filename != null && (typeof file.previous_filename !== "string" || file.previous_filename.length === 0))) ||
-      new Set(changedFiles.map(file => file.filename)).size !== changedFiles.length) {
+      new Set(changedFiles.map(file => file.filename)).size !== changedFiles.length ||
+      new Set(changedFiles.map(file => file.previous_filename).filter(value => value != null)).size !== changedFiles.filter(file => file.previous_filename != null).length) {
     throw new Error("Factory path classification requires complete changed-file metadata.");
   }
   return changedFiles.some(file => [file.filename, file.previous_filename].some(isFactoryE2EPath));
