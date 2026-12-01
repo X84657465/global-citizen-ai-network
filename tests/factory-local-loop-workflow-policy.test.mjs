@@ -109,14 +109,14 @@ test("Windows harness treats missing GitHub CLI authentication as blocked", () =
 
 
 test("PR #789 receives a dedicated Windows local E2E job without OIDC permissions", () => {
-  const job = /^  windows-local-loop-pr789-validation:\n([\\s\\S]*)$/m.exec(workflow);
+  const job = /^  windows-local-loop-pr789-validation:\n([\s\S]*)$/m.exec(workflow);
   assert.ok(job, "PR #789 local-only Windows validation job must exist");
-  assert.match(job[1], /^    if: github\\.event_name == 'pull_request' && github\\.event\\.pull_request\\.number == 789 && github\\.event\\.pull_request\\.head\\.repo\\.full_name == github\\.repository && github\\.event\\.pull_request\\.user\\.login == github\\.repository_owner$/m);
+  assert.match(job[1], /^    if: github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.event\.pull_request\.user\.login == github\.repository_owner$/m);
   assert.match(job[1], /^    permissions:\n      contents: read$/m);
-  assert.doesNotMatch(job[1], /^\\s*id-token:\\s*write\\s*$/m, "PR #789 local-only job must not receive OIDC token permission");
+  assert.doesNotMatch(job[1], /^\s*id-token:\s*write\s*$/m, "PR #789 local-only job must not receive OIDC token permission");
   assert.match(job[1], /persist-credentials: false/);
-  assert.match(job[1], /ref: \\$\\{\\{ github\\.event\\.pull_request\\.head\\.sha \\}\\}/);
-  assert.match(job[1], /node --test[\\s\\S]*agent-factory-local-queue-multiprocess\\.test\\.mjs[\\s\\S]*agent-factory-publication-fencing\\.test\\.mjs/);
+  assert.match(job[1], /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(job[1], /node --test[\s\S]*agent-factory-local-queue-multiprocess\.test\.mjs[\s\S]*agent-factory-publication-fencing\.test\.mjs/);
   assert.match(job[1], /FACTORY_PR789_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
   assert.doesNotMatch(job[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)|factory-coordinator-smoke-test/);
 });
