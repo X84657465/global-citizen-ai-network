@@ -218,7 +218,10 @@ Verify the durable Issue-to-Factory task handoff without bypassing the shared co
   const api = {
     request: async (path, options = {}) => {
       requests.push({ path, method: options.method ?? "GET" });
-      if (path === `/repos/${repository}/issues?state=all&per_page=100&sort=created&direction=asc&page=1`) {
+      if (
+        path === `/repos/${repository}/issues?state=all&per_page=100&sort=created&direction=asc&page=1` ||
+        path === `/repos/${repository}/issues?state=all&per_page=100&page=1`
+      ) {
         return [issue];
       }
       if (path === `/repos/${repository}/pulls?state=all&per_page=100&page=1`) return [];
