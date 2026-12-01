@@ -247,18 +247,18 @@ test("Windows TAP verification avoids native argument quoting", () => {
 
 
 test("candidate tampering cannot modify the verifier or its parser in a fresh trusted job", () => {
-  const verifierJob = workflow.split("  windows-trusted-tap-verification:\\n")[1] ?? "";
+  const verifierJob = workflow.split("  windows-trusted-tap-verification:\n")[1] ?? "";
   assert.ok(verifierJob, "trusted TAP verification must run as a separate job");
   assert.match(workflow, /name: Upload candidate TAP report/);
   assert.match(verifierJob, /needs: windows-candidate-admission/);
   assert.match(verifierJob, /runs-on: windows-latest/);
-  assert.match(verifierJob, /ref: \\$\\{\\{ github\\.sha \\}\\}/);
-  assert.match(verifierJob, /actions\\/download-artifact@v4/);
+  assert.match(verifierJob, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(verifierJob, /actions\/download-artifact@v4/);
   assert.match(verifierJob, /parseStrictTapSummary/);
   assert.match(verifierJob, /git hash-object/);
   assert.match(verifierJob, /FACTORY_TRUSTED_VERIFIER_TAMPER_FIXTURE_PASSED/);
   assert.doesNotMatch(
-    workflow.split("  windows-candidate-admission:\\n")[1]?.split("  windows-trusted-tap-verification:\\n")[0] ?? "",
+    workflow.split("  windows-candidate-admission:\n")[1]?.split("  windows-trusted-tap-verification:\n")[0] ?? "",
     /Validate Windows TAP report with trusted base parser/,
   );
 });
