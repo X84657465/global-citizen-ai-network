@@ -215,7 +215,7 @@ test("daily report suppresses only the linked check and retains another Actions 
   assert.equal(report.split("\n").filter((value) => value === line).length, 1, report);
 });
 
-test("daily report stops target-run history paging after the exact candidate is found", async () => {
+test("daily report scans every target-run page before selecting the newest exact candidate", async () => {
   const { api } = fixture();
   const request = api.request.bind(api);
   let targetPages = 0;
@@ -223,21 +223,47 @@ test("daily report stops target-run history paging after the exact candidate is 
     const url = new URL("https://api.github.com" + suffix);
     if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
       targetPages += 1;
-      if (url.searchParams.get("page") !== "1") throw new Error("unexpected second target-run page");
       const response = await request(suffix);
       const match = response.workflow_runs[0];
-      const unrelated = Array.from({ length: 99 }, (_, index) => ({
-        ...match,
-        id: 2000 + index,
-        display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
-      }));
-      return { workflow_runs: [...unrelated, match] };
+      if (url.searchParams.get("page") === "1") {
+        const unrelated = Array.from({ length: 99 }, (_, index) => ({
+          ...match,
+          id: 2000 + index,
+          display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
+          pull_requests: [{ number: 999, head: match.pull_requests[0].head, base: match.pull_requests[0].base }],
+        }));
+        const older = { ...match, id: 104, created_at: "2026-11-27T23:30:00Z" };
+        return { workflow_runs: [...unrelated, older] };
+      }
+      if (url.searchParams.get("page") === "2") {
+        return { workflow_runs: [{ ...match, id: 103, created_at: "2026-11-28T00:30:00Z" }] };
+      }
+      throw new Error("unexpected third target-run page");
     }
     return request(suffix);
   };
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
   assert.equal(complete, true, report);
-  assert.equal(targetPages, 1, 'must stop after finding the newest exact candidate');
+  assert.equal(targetPages, 2, "all candidate pages must be inspected before selecting the latest run");
+  assert.match(report, /Factory E2E.*actions\/runs\/103/);
+  assert.doesNotMatch(report, /actions\/runs\/104/);
+});
+
+test("daily report fails closed when matching runs have indistinguishable creation timestamps", async () => {
+  const { api } = fixture();
+  const request = api.request.bind(api);
+  api.request = async (suffix) => {
+    const url = new URL("https://api.github.com" + suffix);
+    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+      const response = await request(suffix);
+      const match = response.workflow_runs[0];
+      return { workflow_runs: [match, { ...match, id: 104 }] };
+    }
+    return request(suffix);
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, false);
+  assert.match(report, /indistinguishable creation timestamp/);
 });
 test("daily report deduplicates the exact Factory job but preserves another Actions suite failure", async () => {
   const { api } = fixture();
