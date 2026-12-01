@@ -1155,9 +1155,9 @@ test("queue-wide system breaker blocks unrelated tasks across restart and proces
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", (chunk) => { output += chunk; });
       child.once("error", reject);
-      child.once("exit", (code) => code === 0
+      child.once("close", (code) => code === 0
         ? resolve(output)
-        : reject(new Error("Breaker child process exited with code " + code + ".")));
+        : reject(new Error("Breaker child process closed with code " + code + ".")));
     });
     assert.equal(childOutput, "null");
 
@@ -1169,7 +1169,7 @@ test("queue-wide system breaker blocks unrelated tasks across restart and proces
     const sql = new DatabaseSync(databasePath);
     try {
       const breaker = sql.prepare("SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1").get();
-      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: 0, last_error: null });
+      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: null, last_error: null });
     } finally {
       sql.close();
     }
@@ -1189,7 +1189,7 @@ test("task-scoped failures do not trip the queue-wide system breaker", () => {
     const sql = new DatabaseSync(join(directory, "factory.sqlite"));
     try {
       const breaker = sql.prepare("SELECT failure_count,cooldown_until FROM factory_local_system_breaker WHERE id=1").get();
-      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: 0 });
+      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: null });
     } finally {
       sql.close();
     }
@@ -1231,7 +1231,7 @@ test("existing queue databases acquire the global breaker table without losing q
       assert.deepEqual({ ...breaker }, {
         id: 1,
         failure_count: 0,
-        cooldown_until: 0,
+        cooldown_until: null,
         last_error: null,
       });
     } finally {
@@ -1242,6 +1242,75 @@ test("existing queue databases acquire the global breaker table without losing q
     rmSync(directory, { recursive: true, force: true });
   }
 });
+test("legacy breaker schema migrates zero to NULL and preserves active deadlines", () => {
+  for (const legacyCooldown of [0, 12_345]) {
+    const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-legacy-schema-"));
+    const databasePath = join(directory, "factory.sqlite");
+    let queue = null;
+    try {
+      queue = createLocalFactoryQueue({ databasePath });
+      queue.close();
+      queue = null;
+      const legacy = new DatabaseSync(databasePath);
+      try {
+        legacy.exec("DROP TABLE factory_local_system_breaker");
+        legacy.exec(`
+          CREATE TABLE factory_local_system_breaker (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            failure_count INTEGER NOT NULL DEFAULT 0 CHECK (failure_count >= 0),
+            cooldown_until INTEGER NOT NULL DEFAULT 0 CHECK (cooldown_until >= 0),
+            last_error TEXT,
+            updated_at TEXT NOT NULL
+          );
+        `);
+        legacy.prepare(
+          "INSERT INTO factory_local_system_breaker(id,failure_count,cooldown_until,last_error,updated_at) VALUES(1,2,?,?,?)"
+        ).run(legacyCooldown, "legacy failure", "2026-12-01T00:00:00.000Z");
+      } finally {
+        legacy.close();
+      }
+      queue = createLocalFactoryQueue({ databasePath });
+      const migrated = new DatabaseSync(databasePath);
+      try {
+        const breaker = migrated.prepare(
+          "SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1"
+        ).get();
+        assert.equal(breaker.failure_count, 2);
+        assert.equal(breaker.cooldown_until, legacyCooldown === 0 ? null : legacyCooldown);
+        assert.equal(breaker.last_error, "legacy failure");
+      } finally {
+        migrated.close();
+      }
+    } finally {
+      queue?.close();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
+});
+
+test("global breaker supports negative Unix timestamps and opens at the exact cooldown boundary", () => {
+  let current = -100_000;
+  withQueue((queue) => {
+    queue.add({ id: "A", title: "negative clock first task", payload: {} });
+    queue.add({ id: "B", title: "negative clock second task", payload: {} });
+    const first = queue.claim("worker-before-cooldown");
+    assert.equal(first.id, "A");
+    queue.fail(first.id, "worker-before-cooldown", first.lease_token, "shared dependency unavailable", { scope: "system" });
+    const sql = new DatabaseSync(queue.databasePath ?? "");
+    try {
+      const breaker = sql.prepare("SELECT cooldown_until FROM factory_local_system_breaker WHERE id=1").get();
+      assert.equal(breaker.cooldown_until, -70_000);
+    } finally {
+      sql.close();
+    }
+    current = -70_001;
+    assert.equal(queue.claim("worker-before-expiry", { excludeTaskIds: ["A"] }), null);
+    current = -70_000;
+    const second = queue.claim("worker-at-expiry", { excludeTaskIds: ["A"] });
+    assert.equal(second.id, "B");
+  }, { now: () => current, systemRetryDelayMs: 30_000, maxSystemRetryDelayMs: 30_000 });
+});
+
 test("global breaker expiry admits exactly one of eight competing processes", async () => {
   const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-expiry-"));
   const databasePath = join(directory, "factory.sqlite");
@@ -1255,21 +1324,58 @@ test("global breaker expiry admits exactly one of eight competing processes", as
   const script = [
     `import { createLocalFactoryQueue } from ${JSON.stringify(moduleUrl)};`,
     'const q = createLocalFactoryQueue({ databasePath: process.argv[1], now: () => Number(process.argv[2]) });',
-    'try { process.stdout.write(JSON.stringify(q.claim(process.argv[3], { excludeTaskIds: ["A"] })?.id ?? null)); } finally { q.close(); }',
-  ].join("\n");
-  const race = (clock) => Promise.all(Array.from({ length: 8 }, (_, i) => new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(clock), "racer-" + i], {
-      stdio: ["ignore", "pipe", "pipe"],
+    'process.stdout.write("READY\\n");',
+    'process.stdin.once("data", () => {',
+    '  try { process.stdout.write(JSON.stringify(q.claim(process.argv[3], { excludeTaskIds: ["A"] })?.id ?? null)); }',
+    '  finally { q.close(); }',
+    '});',
+  ].join("\\n");
+  const race = async (clock) => {
+    const racers = Array.from({ length: 8 }, (_, i) => {
+      const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(clock), "racer-" + i], {
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      let stdout = "", stderr = "", readySeen = false;
+      let resolveReady, rejectReady, resolveClosed, rejectClosed;
+      const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
+      const closed = new Promise((resolve, reject) => { resolveClosed = resolve; rejectClosed = reject; });
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      child.stdout.on("data", chunk => {
+        stdout += chunk;
+        if (!readySeen && stdout.includes("READY\\n")) {
+          readySeen = true;
+          resolveReady();
+        }
+      });
+      child.stderr.on("data", chunk => { stderr += chunk; });
+      child.once("error", error => { rejectReady(error); rejectClosed(error); });
+      child.once("close", code => {
+        if (!readySeen) rejectReady(new Error("Breaker racer exited before READY."));
+        if (code !== 0) {
+          rejectClosed(new Error("Breaker racer closed with code " + code + ": " + stderr));
+          return;
+        }
+        const resultLine = stdout.trim().split(/\\r?\\n/).at(-1);
+        try { resolveClosed(JSON.parse(resultLine)); } catch (error) { rejectClosed(error); }
+      });
+      return { child, ready, closed };
     });
-    let stdout = "", stderr = "";
-    child.stdout.on("data", chunk => { stdout += chunk; });
-    child.stderr.on("data", chunk => { stderr += chunk; });
-    child.once("error", reject);
-    child.once("close", code => {
-      if (code !== 0) return reject(new Error("Breaker racer failed: " + stderr));
-      try { resolve(JSON.parse(stdout)); } catch (error) { reject(error); }
+    const wait = (promise, message) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(message)), 15_000);
+      promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
     });
-  })));
+    try {
+      await wait(Promise.all(racers.map(racer => racer.ready)), "Eight breaker racers did not become ready in time.");
+      for (const racer of racers) racer.child.stdin.end("GO\\n");
+      return await wait(Promise.all(racers.map(racer => racer.closed)), "Eight breaker racers did not close in time.");
+    } finally {
+      for (const racer of racers) {
+        if (racer.child.exitCode === null && racer.child.signalCode === null) racer.child.kill();
+      }
+      await Promise.allSettled(racers.map(racer => racer.closed));
+    }
+  };
   try {
     for (const id of ["A", "B", "C"]) queue.add({ id, title: "breaker " + id, payload: {} });
     const task = queue.claim("initial");
@@ -1333,7 +1439,7 @@ test("committed system cooldown survives abrupt worker termination and replaceme
     const sql = new DatabaseSync(databasePath);
     try {
       assert.deepEqual({ ...sql.prepare("SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1").get() }, {
-        failure_count: 0, cooldown_until: 0, last_error: null,
+        failure_count: 0, cooldown_until: null, last_error: null,
       });
     } finally { sql.close(); }
   } finally {
@@ -1389,7 +1495,7 @@ test("breaker transitions roll back atomically when coordinator outbox insertion
       unblockOutbox();
       assert.equal(queue.complete("B", "worker-b", b.lease_token, { ok: true }).status, "succeeded");
       assert.equal(breaker().failure_count, 0);
-      assert.equal(breaker().cooldown_until, 0);
+      assert.equal(breaker().cooldown_until, null)
       const [nextRunning, succeeded] = queue.listPendingCoordinatorStates();
       assert.equal(succeeded.state.predecessor_event_id, nextRunning.event_id);
       assert.equal(succeeded.state.status, "succeeded");
