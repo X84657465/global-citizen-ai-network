@@ -198,9 +198,9 @@ test("long worker diagnostics persist a bounded failure and release the task lea
     copyFileSync(join(repositoryRoot, "lib", filename), join(directory, "lib", filename));
   }
   writeFileSync(join(directory, "tests", "agent-factory-local-queue.test.mjs"),
-    'import test from "node:test"; test("long diagnostic fixture", () => { throw new Error("X".repeat(4000)); });');
+    'import test from "node:test"; test("local queue persists a task with long diagnostic fixture", () => { throw new Error("X".repeat(4000)); });');
   writeFileSync(join(directory, "tests", "agent-factory-local-queue-regression.test.mjs"),
-    'import test from "node:test"; test("fixture passes", () => {});');
+    'import test from "node:test"; test("queue rejects invalid payloads fixture passes", () => {});');
   const env = { GCAN_FACTORY_COORDINATOR_URL: "" };
   const id = invoke(["task", "add", "--title", "Long diagnostic"], { env }).task.id;
   const result = invoke(["run-once"], { cwd: directory, exit: 1, env });
