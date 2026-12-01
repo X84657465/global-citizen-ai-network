@@ -40,10 +40,14 @@ test("conversation collection and item mutations remain owner-scoped", () => {
   assert.match(patch, /\.eq\("owner_id", auth\.user\.id\)/);
 });
 
-test("AI chat loads only a conversation owned by the authenticated member", () => {
+test("AI chat loads only a conversation and history owned by the authenticated member", () => {
   assert.match(
     aiChat,
     /from\("conversations"\)[\s\S]*?\.eq\("id", conversationId\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)/,
+  );
+  assert.match(
+    aiChat,
+    /from\("messages"\)[\s\S]*?\.eq\("conversation_id", conversationId\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)/,
   );
 });
 
