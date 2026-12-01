@@ -20,7 +20,7 @@ function sql(query, { expectFailure = false, expectSqlState, expectMessage } = {
     result.stderr,
     result.stdout,
     `command=${command}`,
-    `args=${JSON.stringify(args.slice(0, -1))}`,
+    "connection arguments omitted to avoid exposing database credentials",
     result.signal ? `signal=${result.signal}` : "",
     result.status === null ? "process did not return an exit status" : "",
   ].filter(Boolean).join("\n");
