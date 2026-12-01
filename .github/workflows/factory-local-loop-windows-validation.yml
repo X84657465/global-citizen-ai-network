@@ -25,6 +25,34 @@ on:
   workflow_dispatch:
   pull_request:
     branches: [main, codex/factory-p0-local-loop-682]
+    paths:
+      - .github/workflows/factory-local-loop-windows-validation.yml
+      - .github/workflows/agent-task-preflight.yml
+      - .github/workflows/main-merge-audit.yml
+      - .github/workflows/pr-acceptance.yml
+      - lib/agent-factory-*.mjs
+      - lib/agent-factory/**
+      - lib/agent-publisher-*.mjs
+      - lib/agent-task-pr-metadata*.mjs
+      - lib/agent-failure-scope.mjs
+      - lib/ollama-patch-batches.mjs
+      - lib/ollama-generate-stream.mjs
+      - scripts/agent-factory-*.mjs
+      - scripts/factory-coordinator-*.mjs
+      - scripts/publish-agent-patch*.mjs
+      - scripts/resolve-agent-task-pr*.mjs
+      - scripts/generate-agent-patch*.mjs
+      - scripts/apply-agent-patch-to-scratch*.mjs
+      - supabase/functions/factory-coordinator/**
+      - tests/agent-factory*.test.mjs
+      - tests/agent-publisher*.test.mjs
+      - tests/agent-task-pr-metadata*.test.mjs
+      - tests/factory-coordinator-*.test.mjs
+      - tests/agent-failure-scope.test.mjs
+      - tests/ollama-patch-batches.test.mjs
+      - tests/ollama-generate-stream.test.mjs
+      - tests/factory-local-loop-workflow-policy.test.mjs
+      - tests/ci-trigger-policy.test.mjs
 
 permissions:
   contents: read
@@ -34,12 +62,12 @@ permissions:
 # cancel the obsolete SHA run so the single Windows Runner validates the latest
 # revision; manual dispatches do not cancel a running diagnostic attempt.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 706 && github.event.action == 'synchronize' }}
+  group: ${{ github.event_name == 'pull_request' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 jobs:
   windows-local-loop-validation:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner)
     name: Windows local queue, worker and SQLite read-back
     runs-on: [self-hosted, Windows, X64]
     permissions:
