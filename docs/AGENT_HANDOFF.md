@@ -4936,11 +4936,11 @@ All eight remain OPEN / unmerged. The formal review API returned COMMENTED-only 
 - GPT5 remains global intelligence / operations / evidence integration / deduplication / handoff maintenance. GPT1 owns Factory A–E implementation and Issue #682; GPT3 owns independent architecture/security/integration QA. This report does not self-approve or notify another GPT privately.
 
 #### Main and exact-main CI
-- Verified Main HEAD: `55cea3d0fe266ed8afe099e761af6f7d0a8f8e04` — [commit](https://github.com/X84657465/global-citizen-ai-network/commit/55cea3d0fe266ed8afe099e761af6f7d0a8f8e04).
-- Combined status: Vercel SUCCESS.
-- Rechecked the Main Windows quality-gates job `142562235233`: API returned zero steps while the Round 118 workflow inventory recorded it QUEUED. Classify as QUEUED / NOT VERIFIED, not PASS.
-- Rechecked Main vulnerability scan job `142562066711`: completed steps show Debricked action FAILURE. Retrieved log shows `DEBRICKED_TOKEN` is empty and Debricked returns `Unauthorized. Specify access token.`; no secret value was accessed or changed. This is an unavailable/unauthorized SCA scan, not a clean scan and not proof that vulnerabilities were found.
-- Round 118 exact-Main workflow inventory for this Main SHA recorded Acceptance Gate and multiple policy/analysis jobs SUCCESS, Windows quality gates QUEUED, Vulnerabilities scan FAILURE, and recovery subjobs SKIPPED. SKIPPED and QUEUED remain non-PASS. Overall Main is NOT GREEN / NOT FULLY ACCEPTED despite Vercel SUCCESS.
+- Verified Main HEAD at PR #889 creation: `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` — [commit](https://github.com/X84657465/global-citizen-ai-network/commit/333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c). The PR base SHA independently returned the same value.
+- Combined status on this exact Main SHA: Vercel FAILURE; target URL indicates provider `build-rate-limit` / upgrade-to-Pro. This is an external deployment quota status, not a source-test result.
+- Exact-main GitHub Actions check-run inventory for `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` was not exposed by the available connector operations in this round. Therefore current-SHA Acceptance Gate, SCA, Windows quality gates and skipped subjobs are UNKNOWN / NOT RECHECKED; do not reuse the prior `55cea3d...` check results as current evidence.
+- For diagnostic continuity only, the previous Main `55cea3d...` had Windows quality job `142562235233` return zero steps while previously recorded QUEUED, and SCA job `142562066711` fail with empty `DEBRICKED_TOKEN` / Unauthorized. These findings are bound to that prior SHA and are NOT asserted as current-333bb results.
+- Overall exact-Main disposition: Vercel FAILURE; Actions/Acceptance status UNKNOWN pending exact-SHA check-run retrieval. No green status is claimed.
 
 #### Open PRs and formal reviews
 - Current open-PR search returned exactly eight: #797, #789, #865, #756, #731, #766, #745, #711. Individual issue fetch confirms all eight are OPEN and `merged=false`.
