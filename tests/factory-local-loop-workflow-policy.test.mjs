@@ -91,3 +91,18 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
   }
   assert.doesNotMatch(sqlite[1], /\bnode\s+-e\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
 });
+
+test("Windows harness treats missing GitHub CLI authentication as blocked", () => {
+  const script = readFileSync(
+    new URL("../scripts/windows/Test-FactoryWorker.ps1", import.meta.url),
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  const auth = /^\s{2}if \(\$gh\) \{([\s\S]*?)^\s{2}\} else \{/m.exec(script);
+  assert.ok(auth, "GitHub CLI authentication check must remain explicit");
+  assert.match(auth[1], /\$previousErrorActionPreference = \$ErrorActionPreference/);
+  assert.match(auth[1], /\$ErrorActionPreference = "Continue"/);
+  assert.match(auth[1], /& \$gh\.Source auth status \*> \$null/);
+  assert.match(auth[1], /\$ghAuthExitCode = \$LASTEXITCODE/);
+  assert.match(auth[1], /finally\s*\{\s*\$ErrorActionPreference = \$previousErrorActionPreference/);
+  assert.match(auth[1], /Add-Check "GitHub CLI authentication" "BLOCKED" "GitHub CLI is installed but is not authenticated\."/);
+});

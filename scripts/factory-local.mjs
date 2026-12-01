@@ -275,9 +275,17 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
     activeTask = task;
     const claimSyncError = await syncState();
     if (!task) {
+      const systemBreaker = queue.getSystemBreaker();
+      const cooldownActive = systemBreaker?.cooldown_active === true;
       return {
         claimed: false,
-        ...(claimSyncError ? { coordinator_sync_error: claimSyncError } : { message: "No eligible task is ready." }),
+        ...(claimSyncError ? { coordinator_sync_error: claimSyncError } : {}),
+        ...(cooldownActive ? {
+          message: "Queue-wide system cooldown is active; queued work remains paused.",
+          queue_wide_system_cooldown: true,
+          cooldown_until: systemBreaker.cooldown_until,
+          system_failure_count: systemBreaker.failure_count,
+        } : claimSyncError ? {} : { message: "No eligible task is ready." }),
         recovered_publications: recoveredPublications,
       };
     }
@@ -672,7 +680,7 @@ try {
     print(summary);
     if (summary.coordinator_sync_error || summary.failed > 0 || summary.publication_pending > 0 || summary.publication_failed > 0 ||
         summary.publication_retry_pending > 0 || summary.publication_retry_failed > 0 ||
-        summary.stop_reason === "coordinator_lease_unavailable") process.exitCode = 1;
+        summary.stop_reason === "coordinator_lease_unavailable" || summary.stop_reason === "system_cooldown_active") process.exitCode = 1;
   } else {
     usage();
     throw new Error("Unknown command.");

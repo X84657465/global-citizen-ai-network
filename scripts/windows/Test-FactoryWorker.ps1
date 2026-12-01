@@ -294,8 +294,19 @@ try {
   $gh = Get-Command gh.exe -ErrorAction SilentlyContinue
   if (-not $gh) { $gh = Get-Command gh -ErrorAction SilentlyContinue }
   if ($gh) {
-    & $gh.Source auth status *> $null
-    if ($LASTEXITCODE -eq 0) {
+    $ghAuthExitCode = 1
+    $previousErrorActionPreference = $ErrorActionPreference
+    try {
+      # Windows PowerShell 5.1 promotes native stderr to ErrorRecord; unauthenticated gh is BLOCKED, not a harness exception.
+      $ErrorActionPreference = "Continue"
+      & $gh.Source auth status *> $null
+      $ghAuthExitCode = $LASTEXITCODE
+    } catch {
+      $ghAuthExitCode = 1
+    } finally {
+      $ErrorActionPreference = $previousErrorActionPreference
+    }
+    if ($ghAuthExitCode -eq 0) {
       Add-Check "GitHub CLI authentication" "PASS" "GitHub CLI has an authenticated account; no token is displayed or written to the report."
     } else {
       Add-Check "GitHub CLI authentication" "BLOCKED" "GitHub CLI is installed but is not authenticated."
