@@ -190,6 +190,15 @@ jobs:
             throw "Factory candidate checkout does not match the admitted revision."
           }
 
+      - name: Verify candidate Windows harness has non-interactive GitHub auth handling
+        run: |
+          $ErrorActionPreference = "Stop"
+          $harness = Get-Content scripts/windows/Test-FactoryWorker.ps1 -Raw
+          if ($harness -notmatch '\$ErrorActionPreference = "Continue"' -or
+              $harness -notmatch 'Add-Check "GitHub CLI authentication" "BLOCKED"') {
+            throw "Candidate Windows harness must classify unauthenticated GitHub CLI as BLOCKED."
+          }
+
       - name: Verify local Factory source syntax
         id: factory_syntax
         run: |

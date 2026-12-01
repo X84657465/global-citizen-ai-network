@@ -276,3 +276,12 @@ test("Windows harness classifies unauthenticated GitHub CLI as BLOCKED instead o
   assert.ok(source.includes('Add-Check "GitHub CLI authentication" "BLOCKED"'));
   assert.ok(source.includes("$ErrorActionPreference = $previousErrorActionPreference"));
 });
+
+
+test("candidate Windows harness auth policy is checked before the harness executes", () => {
+  const verification = workflow.indexOf("name: Verify candidate Windows harness has non-interactive GitHub auth handling");
+  const execution = workflow.indexOf("name: Exercise desktop one-click Windows supervisor harness");
+  assert.ok(verification >= 0 && verification < execution, "candidate harness policy must be checked before execution");
+  assert.ok(workflow.includes("$harness = Get-Content scripts/windows/Test-FactoryWorker.ps1 -Raw"));
+  assert.ok(workflow.includes('Add-Check "GitHub CLI authentication" "BLOCKED"'));
+});
