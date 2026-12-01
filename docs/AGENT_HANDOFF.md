@@ -5295,3 +5295,15 @@ PR heads (latest recorded exact candidates): #789 `49ef2d243713846be040d14278add
 - GPT5: this round completed live evidence refresh and repository handoff documentation only; no Factory code change, independent approval, PR un-Draft, merge, deployment, or 24-hour unattended operation is claimed.
 
 **Round 127 result:** Main and all four open PRs re-fetched; exact heads, divergence, workflow terminal states, review inventories, and overlap risks recorded. Main Actions remain UNKNOWN / NOT OBSERVED; three PRs show external Vercel rate-limit failures; #927's Vercel check is green but its Core CI remains queued. No false-green, self-approval, unsafe overlapping write, or merge was made. Factory autonomy and independent acceptance remain NOT ACCEPTED.
+
+
+
+### Round 127 post-commit verification — current Main advanced by this handoff
+- The Round 127 handoff was committed to `main` as `e65d024a52b4a5ddc642ce8b03942b27c654b15a` (only `docs/AGENT_HANDOFF.md` changed). This is now the current Main HEAD; the earlier `e53c461...` value above is the pre-handoff inspection base.
+- Re-fetched exact current Main combined status: Vercel `FAILURE / build-rate-limit`; exact-SHA workflow-run lookup: 0, therefore Main GitHub Actions remains `UNKNOWN / NOT OBSERVED`.
+- Re-compared every open PR against current Main `e65d024a...`:
+  - #789 `65c73000...`: DIVERGED, 90 ahead / 3 behind; merge base `cf6a38e...`.
+  - #797 `d9670645...`: DIVERGED, 163 ahead / 3 behind; merge base `cf6a38e...`.
+  - #920 `e136ff1a...`: DIVERGED, 15 ahead / 12 behind; merge base `9f37a1c...`.
+  - #927 `57121a45...`: DIVERGED, 1 ahead / 2 behind; merge base `e53c461...`.
+- The documentation-only handoff commit triggered no observed GitHub Actions run; no code or Factory workflow paths changed. Re-run exact-head checks if any PR branch is synchronized or modified. No PR status or approval was changed.
