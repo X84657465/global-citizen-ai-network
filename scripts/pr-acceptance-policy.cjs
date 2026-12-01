@@ -451,6 +451,29 @@ async function collectCompleteWorkflowRuns({ query, startAt, endAt, fetchRuns, m
   return [...unique.values()];
 }
 
+
+function matchesManualMergeBackfill(pr, inputs, repositoryFullName) {
+  const validSha = value => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
+  const sourceHeadSha = inputs?.source_head_sha;
+  const mergeCommitSha = inputs?.merge_commit_sha;
+  const inputPrNumber = Number(inputs?.pr_number);
+  const createdAt = Date.parse(pr?.created_at || "");
+  const mergedAt = Date.parse(pr?.merged_at || "");
+  return Boolean(
+    pr && pr.state === "closed" && pr.merged === true &&
+    Number.isSafeInteger(inputPrNumber) && inputPrNumber > 0 && pr.number === inputPrNumber &&
+    pr.base?.ref === "main" &&
+    typeof repositoryFullName === "string" && repositoryFullName.length > 0 &&
+    pr.base?.repo?.full_name?.toLowerCase() === repositoryFullName.toLowerCase() &&
+    typeof pr.head?.ref === "string" && pr.head.ref.length > 0 &&
+    validSha(sourceHeadSha) && validSha(pr.head?.sha) &&
+    sourceHeadSha.toLowerCase() === pr.head.sha.toLowerCase() &&
+    validSha(mergeCommitSha) && validSha(pr.merge_commit_sha) &&
+    mergeCommitSha.toLowerCase() === pr.merge_commit_sha.toLowerCase() &&
+    Number.isFinite(createdAt) && Number.isFinite(mergedAt) && createdAt <= mergedAt
+  );
+}
+
 function getPullRequestHeadFilter(pull) {
   const owner = pull?.head?.repo?.owner?.login;
   const ref = pull?.head?.ref;
@@ -484,4 +507,4 @@ function isUnambiguousPullRequestFallback(run, pull, candidates) {
     possiblePulls[0]?.head?.ref === headRef;
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, selectLatestPreMergeAttempt, splitCreatedAtRange, collectCompleteWorkflowRuns };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesManualMergeBackfill, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, selectLatestPreMergeAttempt, splitCreatedAtRange, collectCompleteWorkflowRuns };

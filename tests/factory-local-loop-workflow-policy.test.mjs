@@ -214,3 +214,15 @@ test("candidate code runs only on hosted unprivileged runners; OIDC exists only 
   assert.doesNotMatch(trusted[1], /Checkout exact branch revision|github\.event\.pull_request\.head\.sha/);
   assert.doesNotMatch(workflow, /runs-on: \[self-hosted/);
 });
+
+const mergeAuditWorkflow = readFileSync(
+  new URL("../.github/workflows/main-merge-audit.yml", import.meta.url),
+  "utf8",
+).replace(/\r\n/g, "\n");
+
+test("manual merge-audit backfill is owner-only and bound to exact PR and merge SHAs", () => {
+  assert.match(mergeAuditWorkflow, /workflow_dispatch:[\s\S]*?pr_number:[\s\S]*?source_head_sha:[\s\S]*?merge_commit_sha:/);
+  assert.match(mergeAuditWorkflow, /github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner && github\.ref == 'refs\/heads\/main'/);
+  assert.match(mergeAuditWorkflow, /matchesManualMergeBackfill/);
+  assert.match(mergeAuditWorkflow, /Manual merge audit backfill identity does not match the exact merged PR metadata/);
+});

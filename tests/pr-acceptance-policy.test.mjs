@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, isPullRequestBasedOnCurrentMain, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, matchesPullRequestRun, parseFactoryTargetRunTitle } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, isPullRequestBasedOnCurrentMain, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, matchesManualMergeBackfill, matchesPullRequestRun, parseFactoryTargetRunTitle } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 const trustedMainSha = "d".repeat(40);
 function trustedFencingJob(runId, runAttempt) {
@@ -959,4 +959,30 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for P
     }
     else { assert.equal(incidents.length,1,mode); assert.match(incidents[0],/ACCEPTANCE BREACH/); assert.equal(failures.length,1,mode); }
   }
+});
+
+test("manual merge audit backfill requires the exact still-current merged PR HEAD and merge commit", () => {
+  const repository = "X84657465/global-citizen-ai-network";
+  const sourceHeadSha = "a".repeat(40);
+  const mergeCommitSha = "b".repeat(40);
+  const pull = {
+    number: 789,
+    state: "closed",
+    merged: true,
+    created_at: "2026-11-30T09:00:00Z",
+    merged_at: "2026-12-01T10:00:00Z",
+    merge_commit_sha: mergeCommitSha,
+    head: { sha: sourceHeadSha, ref: "factory/candidate", repo: { full_name: "fork/factory" } },
+    base: { ref: "main", repo: { full_name: repository } },
+  };
+  const inputs = { pr_number: "789", source_head_sha: sourceHeadSha, merge_commit_sha: mergeCommitSha };
+  assert.equal(matchesManualMergeBackfill(pull, inputs, repository), true);
+  assert.equal(matchesManualMergeBackfill({ ...pull, head: { ...pull.head, sha: "c".repeat(40) } }, inputs, repository), false);
+  assert.equal(matchesManualMergeBackfill({ ...pull, merge_commit_sha: "d".repeat(40) }, inputs, repository), false);
+  assert.equal(matchesManualMergeBackfill({ ...pull, merged: false }, inputs, repository), false);
+  assert.equal(matchesManualMergeBackfill({ ...pull, state: "open" }, inputs, repository), false);
+  assert.equal(matchesManualMergeBackfill({ ...pull, base: { ...pull.base, ref: "develop" } }, inputs, repository), false);
+  assert.equal(matchesManualMergeBackfill({ ...pull, base: { ...pull.base, repo: { full_name: "other/repo" } } }, inputs, repository), false);
+  assert.equal(matchesManualMergeBackfill(pull, { ...inputs, source_head_sha: "not-a-sha" }, repository), false);
+  assert.equal(matchesManualMergeBackfill(pull, { ...inputs, pr_number: "790" }, repository), false);
 });

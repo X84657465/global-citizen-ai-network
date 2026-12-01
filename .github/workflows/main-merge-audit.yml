@@ -5,9 +5,23 @@ on:
   pull_request_target:
     branches: [main]
     types: [closed]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Merged PR number to audit"
+        required: true
+        type: number
+      source_head_sha:
+        description: "Exact source HEAD at merge time; must still match the merged PR"
+        required: true
+        type: string
+      merge_commit_sha:
+        description: "Exact merge commit SHA recorded by GitHub"
+        required: true
+        type: string
 
 concurrency:
-  group: merge-audit-pr-${{ github.event.pull_request.number || github.run_id }}
+  group: merge-audit-pr-${{ github.event.pull_request.number || github.event.inputs.pr_number || github.run_id }}
   cancel-in-progress: false
 
 permissions:
@@ -21,7 +35,10 @@ permissions:
 jobs:
   audit-merged-pr:
     name: Audit merged PR against exact-head acceptance evidence
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.merged == true
+    if: >-
+      (github.event_name == 'pull_request_target' && github.event.pull_request.merged == true) ||
+      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner &&
+       github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -29,7 +46,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository }}
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
           persist-credentials: false
 
       - name: Audit merged PR and open incident when acceptance was bypassed
@@ -37,25 +54,39 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns, matchesManualMergeBackfill } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
             const repo = context.repo.repo;
-            // Only the closed-event payload proves the source HEAD at merge time.
-            const eventPr = context.payload.pull_request;
-            const prNumber = eventPr.number;
-            if (!prNumber) throw new Error('A valid merged PR number is required.');
+            const isManualBackfill = context.eventName === 'workflow_dispatch';
+            const eventPr = context.payload.pull_request || null;
+            const prNumber = isManualBackfill
+              ? Number(context.payload.inputs && context.payload.inputs.pr_number)
+              : eventPr && eventPr.number;
+            if (!Number.isSafeInteger(prNumber) || prNumber < 1) throw new Error('A valid merged PR number is required.');
 
             const prResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             const pr = prResponse.data;
-            if (!pr.merged) {
+            if (isManualBackfill && !matchesManualMergeBackfill(pr, context.payload.inputs, owner + '/' + repo)) {
+              throw new Error('Manual merge audit backfill identity does not match the exact merged PR metadata; verify PR HEAD and merge commit SHA.');
+            }
+            if (!isManualBackfill && !pr.merged) {
               core.notice('PR #' + prNumber + ' is not merged; merge audit is not applicable.');
               return;
             }
-            const headSha = String(eventPr.head && eventPr.head.sha || '').trim();
-            if (!/^[0-9a-f]{40}$/i.test(headSha)) throw new Error('Merged PR event is missing its immutable source HEAD SHA.');
-            const auditedPr = { number: prNumber, head: { sha: headSha, ref: eventPr.head.ref, repo: eventPr.head.repo }, base: eventPr.base, created_at: eventPr.created_at, merged_at: eventPr.merged_at };
+            const sourcePr = isManualBackfill ? pr : eventPr;
+            const headSha = String(isManualBackfill
+              ? context.payload.inputs.source_head_sha
+              : sourcePr.head && sourcePr.head.sha || '').trim();
+            if (!/^[0-9a-f]{40}$/i.test(headSha)) throw new Error('Merged PR evidence is missing its exact source HEAD SHA.');
+            const auditedPr = {
+              number: prNumber,
+              head: { sha: headSha, ref: sourcePr.head.ref, repo: sourcePr.head.repo },
+              base: sourcePr.base,
+              created_at: pr.created_at,
+              merged_at: pr.merged_at,
+            };
             const mergedAt = Date.parse(pr.merged_at || '');
             if (!Number.isFinite(mergedAt)) {
               throw new Error('PR merged_at is missing or invalid; historical acceptance evidence cannot be established.');
@@ -506,6 +537,7 @@ jobs:
               marker,
               '## Merge acceptance incident',
               '- PR: #' + prNumber,
+              '- Audit trigger: ' + (isManualBackfill ? 'owner-only manual backfill; exact source HEAD and merge SHA matched GitHub PR metadata' : 'pull_request_target closed event'),
               '- Merged commit: ' + mergeSha,
               '- Audited PR HEAD SHA: ' + headSha,
               '- Result: **' + (evaluation.accepted ? 'COMPLIANT' : 'ACCEPTANCE BREACH') + '**',
