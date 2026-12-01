@@ -214,7 +214,11 @@ jobs:
           exit "$test_status"
       - name: Resolve exact owner-controlled PR #789 HEAD
         id: resolve-factory-candidate
-        if: github.event_name == 'push'
+        if: >-
+          github.event_name == 'push' ||
+          (github.event_name == 'pull_request' &&
+           github.event.pull_request.number == 797 &&
+           github.event.pull_request.user.login == github.repository_owner)
         uses: actions/github-script@v7
         with:
           script: |
@@ -232,7 +236,11 @@ jobs:
             core.setOutput('head_sha', pr.head.sha);
             core.setOutput('head_ref', pr.head.ref);
       - name: Checkout exact PR #789 candidate
-        if: github.event_name == 'push'
+        if: >-
+          github.event_name == 'push' ||
+          (github.event_name == 'pull_request' &&
+           github.event.pull_request.number == 797 &&
+           github.event.pull_request.user.login == github.repository_owner)
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository }}
@@ -241,7 +249,11 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
       - name: Run exact PR #789 Factory regression tests
-        if: github.event_name == 'push'
+        if: >-
+          github.event_name == 'push' ||
+          (github.event_name == 'pull_request' &&
+           github.event.pull_request.number == 797 &&
+           github.event.pull_request.user.login == github.repository_owner)
         working-directory: factory-candidate
         shell: bash
         run: |
