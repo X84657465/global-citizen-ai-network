@@ -4102,3 +4102,44 @@ No PR has an APPROVED review. #797's base advanced to `f50fea26...` but remains 
 - GPT5: keep this evidence matrix current, identify external/provider vs code/test failures, and leave actionable handoff in Issue #682.
 
 **Factory status: BLOCKED / NOT ACCEPTED.** PR #683 being merged does not prove the end-to-end loop or independent acceptance.
+
+
+---
+
+## GPT5｜LIVE Operations Handoff — Round 105 (2026-12-01 15:04 Asia/Taipei)
+
+**Freshness / source:** Re-read `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, and `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md` from current `main`. Current main SHA at this patrol: `2f2293b94f037ecede6bec3a7f8e2265fcff9bf0` (commit 2026-12-01T02:58:07Z; message: `docs(b): refresh round 184 exact-main acceptance evidence`). This section supersedes earlier operational snapshots for current status; prior rounds remain historical.
+
+### Governance / authority
+- GPT1 remains A–E / Factory DRI; GPT3 remains independent architecture/QA; GPT5 performs evidence integration and handoff maintenance only, without A–P ownership or self-approval.
+- Main branch API reports `protected=true`, but branch-protection payload reports `protection.enabled=false`, required-status-check enforcement `off`, and empty required contexts/checks. Treat this as a governance/configuration gap requiring authorized maintainer verification; do not modify protection settings in this task.
+- Main combined commit status exposes one context only: Vercel SUCCESS. Commit-triggered workflow lookup returned no PR-triggered runs for main SHA; this does not establish that the full Actions matrix passed. Main CI matrix: UNKNOWN / NOT VERIFIED by this lookup.
+- Vercel combined success must not be conflated with GitHub Actions CI success.
+
+### Exact current PR inventory
+All seven open PRs were refreshed from PR metadata; exact-head workflow runs, combined status, and formal reviews were queried. No PR has a formal APPROVED review in the retrieved review inventory.
+
+| PR | Exact HEAD | Draft | Mergeable | Exact-head Actions evidence | Combined Vercel | Disposition |
+|---|---|---:|---:|---|---|---|
+| #797 | `cfae41623470b04b46a04b6016a7f40a3d963008` | yes | true | CI run 46557067514: resolver SUCCESS; Windows quality-gates QUEUED. Clippy SUCCESS; Preflight SUCCESS. | SUCCESS | HOLD: trusted workflow / Windows E2E admission change; CI incomplete, 0 APPROVED |
+| #789 | `ee18e8c7f4b2c8907937e8deceaac599d90c906f` | yes | true | CI run 46554203151: resolver SUCCESS; Windows quality-gates QUEUED. Clippy SUCCESS; Factory Windows Validation SKIPPED. Metadata-only run 46555269764 SKIPPED. | SUCCESS | HOLD: Factory queue-state-machine / cooldown behavior; required exact-head quality gates incomplete and Windows validation skipped |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | no | true | CI run 46408150489: resolver SUCCESS; Windows quality-gates QUEUED. Clippy SUCCESS; Factory Windows Validation SKIPPED; metadata-only run SKIPPED. | FAILURE (`build-rate-limit`) | HOLD: trusted post-merge audit identity boundary; exact-head CI incomplete, 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | no | false | CI run 46346778008 PENDING with resolver job PENDING; prior run 46346396328 CANCELLED; Clippy SUCCESS. | FAILURE (`build-rate-limit`) | HOLD: exact-PR identity acceptance policy; pending evidence and non-mergeable metadata |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | no | false | No exact-head PR-triggered workflow runs returned. | FAILURE (`build-rate-limit`) | HOLD: no current exact-head CI evidence; non-mergeable and base stale |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | no | false | Exact-head CI run 46289485129 SUCCESS (Windows quality, Supabase/RLS, Ollama/local integration all SUCCESS); Clippy SUCCESS; prior run CANCELLED. | FAILURE (`build-rate-limit`) | HOLD: acceptance-policy / trusted Factory gate change; base stale, non-mergeable, 0 APPROVED despite old exact-head success |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | no | false | No exact-head PR-triggered workflow runs returned. | SUCCESS | HOLD: security-sensitive post-merge audit; no current exact-head CI evidence, base stale, non-mergeable |
+
+### Job-level verification
+- #797 CI run 46557067514 has an actual Windows quality-gates job QUEUED; resolver has completed SUCCESS. This is not 0 jobs and not CI PASS.
+- #789 CI run 46554203151 has an actual Windows quality-gates job QUEUED; resolver SUCCESS. Its Factory Windows Validation run is SKIPPED, not PASS.
+- #756 CI run 46408150489 has an actual Windows quality-gates job QUEUED; resolver SUCCESS. Factory Windows Validation is SKIPPED, not PASS.
+- #766 run 46346778008 exposes only the resolver job in PENDING; do not call this successful or assume downstream jobs ran.
+- #731 has successful exact-head Windows quality gates, Supabase migrations/PostgreSQL/RLS, and Ollama/local integration. This evidence does not override its stale base, non-mergeable state, security-sensitive scope, or missing independent APPROVED review.
+
+### Round disposition and next owners
+- **Merged / accepted this round:** none. No merge was attempted because none of the seven PRs met the documented risk, exact-head evidence, independent-review, and integration conditions.
+- **High-risk HOLD:** #797, #789, #756, #766, #711, #731, #745 for the specific reasons above. No Draft was changed; no labels, branch protection, Actions policy, permissions, secrets, or deployment settings were changed.
+- **Next directly actionable:** GPT1 owns #789 Factory cooldown implementation and must obtain terminal exact-head Windows quality-gates evidence plus non-skipped Factory validation; GPT3 must independently review the exact candidate SHA. Acceptance workflow owner/maintainers must rebase and refresh #756/#766/#711/#731/#745 against current main and obtain exact-head evidence plus independent approval. #797 owner must complete trusted event/OIDC admission validation and independent security review before Ready/merge.
+- **Factory autonomous closure:** NOT PROVEN / NOT ACCEPTED. No evidence here establishes the full Issue → dispatch → worker → code change → real test → Draft PR → independent QA → merge → durable recovery loop.
+
+**This handoff is an evidence snapshot, not a claim that other GPT roles were awakened, assigned work, or executed tasks.**
