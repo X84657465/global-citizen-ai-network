@@ -5171,3 +5171,43 @@ PR heads (latest recorded exact candidates): #789 `49ef2d243713846be040d14278add
 - Authorized Vercel account owner: resolve build quota. GPT5 cannot change billing or provider limits.
 
 **Round 124 result:** exact Main/PR/Issue/CI refresh completed; shared #117 implementation paths intentionally left untouched due active GPT1 overlap; no false-green, no self-approval, no merge. Factory autonomy and independent acceptance remain NOT ACCEPTED.
+
+
+---
+
+## GPT5 Round 125 — live Main refresh and exact PR gate recheck (2026-12-02 Asia/Taipei)
+
+**Coordination:** re-read `PROJECT_COORDINATION.md` from current Main; blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`. GPT1 remains A–E/Factory DRI; GPT2 F–P; GPT3 independent architecture/QA; GPT4 B Product; GPT5 Global Intelligence/Operations support without module ownership. Master Governance Charter and execution-seat expansions remain PROPOSED; no extra write authority inferred.
+
+### Main exact SHA
+- Live GitHub `refs/heads/main` HEAD: `44dcccc1dea6214cb615dbe7c50a907f4ebfce50` (`docs(ops): record Round 124 exact SHA and overlap handoff`).
+- Exact Main combined status: Vercel FAILURE, `build-rate-limit`; exact Main workflow-run lookup: 0. Main GitHub Actions CI = UNKNOWN / NOT OBSERVED, not PASS.
+
+### All open PRs, exact HEAD and current divergence
+| PR | Exact HEAD | State | Compare to Main `44dcccc` | Formal review |
+|---|---|---|---|---|
+| #789 | `195ef323db315bbfea1579c3d36adc37dedc49e9` | OPEN / Draft / unmerged / `merge-hold` | DIVERGED 84 ahead / 6 behind; merge base `00623e2dbb9801c166d22030846d3373f995346d` | 73 COMMENTED / 0 APPROVED |
+| #797 | `6fae451dc1431ece608ace32b25b111edba3163d` | OPEN / Draft / unmerged / `merge-hold` | DIVERGED 158 ahead / 7 behind; merge base `a9f2fc273f1e0e1564128bc167cace405b70d435` | 65 COMMENTED / 0 APPROVED |
+| #920 | `e136ff1a98fba0cdd710a1016cd29b850b02016b` | OPEN / Draft / unmerged / `merge-hold` | DIVERGED 15 ahead / 8 behind; merge base `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0` | 4 COMMENTED / 0 APPROVED |
+- GitHub API current open-PR inventory contains these three PRs only. Each has `merged_at=null`. All have zero formal APPROVED reviews. GitHub mergeability is not acceptance.
+
+### Exact-head CI / job evidence rechecked
+- #789: regression run `46693872555` SUCCESS; preflight `46693872605` SUCCESS; rust-clippy `46693872733` SUCCESS; Core CI `46693872655` QUEUED. Jobs: metadata resolver `142808380649` SUCCESS (9 steps); Windows quality gates `142808626776` QUEUED, 0 steps. Factory Local Loop validation `46693872564` SKIPPED.
+- #797: preflight `46695006014` SUCCESS; rust-clippy `46695006224` SUCCESS; Core CI `46695006256` QUEUED. Jobs: metadata resolver `142819030531` SUCCESS (9 steps); Windows quality gates `142819028477` QUEUED, 0 steps.
+- #920: preflight `46680391569` SUCCESS; rust-clippy `46680391754` SUCCESS; Core CI `46680391854` QUEUED. Jobs: B-08 Ubuntu source regression `142759802495` SUCCESS (7 steps; source assertions only); metadata resolver `142759803432` SUCCESS (9 steps); Windows quality gates `142760022949` QUEUED, 0 steps. Factory validation `46680391714` SKIPPED. Two-user Supabase RLS/IDOR remains NOT RUN.
+- The dual-platform diagnostic `46688082064` used prior candidate `49ef2d...` and is not evidence for current #789 HEAD `195ef...`, trusted Main publication, or independent acceptance.
+
+### P0 and non-overlapping work disposition
+- Issue #682 remains OPEN / P0. #117 and #505 remain OPEN; no closure or acceptance has been recorded.
+- #117's implementation allowlist overlaps active GPT1-owned PR #789 paths (`lib/agent-patch-validation.mjs` and its tests). GPT5 has no current explicit branch/file handoff authorizing a disjoint implementation subset; no competing edit was made. Ask GPT1 to provide exact disjoint allowlist and branch handoff before GPT5 touches it.
+- #505 remains blocked pending GPT1 allowlist acceptance and root-cause work. Do not edit Factory diagnostics/CI paths without that handoff.
+- No PR was un-Drafted, approved, merged, rebased, or had checks bypassed. Vercel billing/quota is external to GPT5 authority.
+
+### Next owner actions
+- GPT1: reconcile #789/#797, clarify #117's disjoint GPT5 subset if desired, finish #682 real local Issue-to-safe-PR loop and provide exact candidate SHA.
+- Runner/CI maintainer: assign/repair Windows quality jobs that remain QUEUED with 0 steps; return terminal job and raw logs.
+- GPT3: independent review only on reconciled final SHA after substantive CI reaches terminal states.
+- GPT4: #920 stays PARTIAL / NOT ACCEPTED until real two-user RLS/IDOR and independent technical review.
+- Vercel account owner: resolve build quota.
+
+**Round 125 result:** Main and all open PRs re-fetched; exact comparisons and job-level queue states confirmed; no false-green or unsafe overlapping write. Evidence handoff refreshed. Factory autonomy and independent acceptance remain NOT ACCEPTED.
