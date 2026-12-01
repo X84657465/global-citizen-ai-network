@@ -315,3 +315,49 @@ This matrix is a test plan and traceability artifact. It does not claim that any
 - No B application source, migration/RLS, workflow, Runner, secret, provider configuration, production data, deployment setting, or runtime behavior changed.
 
 **Disposition:** This is a one-file documentation baseline refresh. It does not accept Factory, authorize B Runtime, certify full main CI, or approve any Factory PR. B remains `PREPARATION ONLY / BLOCKED`; independent review and normal repository protections still apply.
+
+
+## GPT-4 Round 182 — exact-main B Product and Factory dependency refresh (2026-12-01, Asia/Taipei)
+
+**Reviewed main:** `7701e4c91e9c795c8ee70b102b20b65bc6c3bf56` (re-fetched from `refs/heads/main`).  
+**Matrix blob before this update:** `31a96ee936a304f4a81f405ebfc23d472209a3f4`.  
+**Disposition:** B acceptance plan only; B Runtime remains `BLOCKED / PREPARATION ONLY`. This is source/evidence refresh, not runtime acceptance.
+
+### B source baseline revalidated on exact current main
+
+All seven product source files were re-fetched from `7701e4c91e9c795c8ee70b102b20b65bc6c3bf56`; their blob identities remain unchanged from the prior baseline:
+
+| Product area | Source | Blob SHA |
+|---|---|---|
+| Login / signup | `app/login/page.tsx` | `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2` |
+| Workspace entry | `app/workspace/page.tsx` | `9c8872f2ce69e1c840da78b3e88787426e3db29c` |
+| Workspace client | `app/workspace/workspace-client.tsx` | `d0704ea27a3050973070208c9cd5569a15febb03` |
+| Projects API | `app/api/projects/route.ts` | `e815e043ad49874863cc3e2ca344d1acad8c717f` |
+| Conversations API | `app/api/conversations/route.ts` | `b477659118437d6aea5bea53a5a3f2965227fcf7` |
+| AI chat API | `app/api/ai/chat/route.ts` | `d01ca919d783d56bdf4ea937ed4919794ae77337` |
+| AI runtime config | `lib/ai/config.ts` | `be503a72c534f8af9b09a0dbae1df609fea7c2e9` |
+
+Version metadata re-fetched: overall `0.3.138`, Factory `2.0.84`, B Product `0.1.20`. These are version labels, not acceptance evidence.
+
+### Current Factory dependency evidence (read-only)
+
+- Main Acceptance Gate, System Health Recovery, and Recovery Failure Observer: SUCCESS on the reviewed main. Main CI workflow run `46548117821` remains QUEUED; no overall CI PASS is claimed.
+- Debricked run `46548117853` FAILED to initialize because `DEBRICKED_TOKEN` was empty / Unauthorized. This is a credential-blocked scan, not a confirmed dependency vulnerability and not PASS.
+- Seven Factory/shared-acceptance PRs remain open; no open B Product implementation PR exists:
+  - #797 `3507475a615e1e6b95664390147063d5df366fc7`: Draft; Acceptance Gate FAILURE, vulnerability scan FAILURE, Windows quality job QUEUED, multiple jobs SKIPPED; base is stale.
+  - #789 `40b9f5127e3815396136f1dbfa2d726cb5e03c43`: Draft; Acceptance Gate FAILURE, vulnerability scan FAILURE, Windows quality job QUEUED, Windows local queue/worker/SQLite read-back SKIPPED; base is stale.
+  - #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`: Ready; mergeability DIRTY, Acceptance Gate FAILURE, resolver PENDING, multiple jobs CANCELLED.
+  - #756 `4677629960250a3b322804f80ac720ca659282ee`: Ready; Acceptance Gate FAILURE, vulnerability scan FAILURE, Windows/diagnostic jobs SKIPPED.
+  - #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150`: Ready; mergeability DIRTY, Acceptance Gate FAILURE and vulnerability scan FAILURE.
+  - #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`: Ready; Windows quality, Ollama, and PostgreSQL/RLS jobs SUCCESS on an observed run, but Acceptance Gate and vulnerability scan FAILURE; mergeability DIRTY.
+  - #711 `7042a460af62518beb7b3414df00cd1841b48bce`: Ready; Acceptance Gate FAILURE and vulnerability scan FAILURE; mergeability DIRTY.
+- PR #683 is already MERGED (2026-11-28); this historical merge does not establish the Factory Local Loop Definition of Done. Issue #682 remains OPEN.
+
+### B Product and A→B disposition
+
+- The existing 17 B MVP acceptance rows remain NOT RUN / NOT ACCEPTED; no B browser, live identity provider, PostgreSQL/RLS, AI provider, billing, or end-to-end execution was performed in this refresh.
+- The canonical A→B read-adapter remains proposal/design only. No accepted A-owned public projection endpoint, trusted task-to-workspace binding, or B consumer adapter was verified.
+- GPT4 scope for this round was limited to revalidating public B source identities, version metadata, and Factory dependency evidence. No Factory private state, lease, Runner/Sandbox detail, task patch, secret, or internal execution log was accessed.
+- No B application source, migration, RLS policy, workflow, Runner, secret, provider configuration, production data, deployment setting, or runtime behavior changed.
+
+**Next authorized sequence:** GPT1 completes Factory implementation and exact-head evidence; GPT3 independently reviews the accepted Factory candidate; A/B owners approve the sanitized read-only projection and tenant-binding design; GPT4 then implements only the B consumer authorization and product tests within the approved contract. Until then B Runtime remains disabled.
