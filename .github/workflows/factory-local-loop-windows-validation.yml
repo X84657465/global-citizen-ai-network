@@ -87,6 +87,7 @@ jobs:
           [[ "${FACTORY_TRIGGERING_ACTOR,,}" == "${GITHUB_REPOSITORY_OWNER,,}" ]]
           test "$FACTORY_CANDIDATE_PR_NUMBER" = "789"
           [[ "$FACTORY_CANDIDATE_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_WORKFLOW_SHA"
           test "$FACTORY_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/factory-local-loop-windows-validation.yml@refs/heads/main"
 

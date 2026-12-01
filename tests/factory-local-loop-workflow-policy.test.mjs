@@ -97,6 +97,8 @@ test("trusted OIDC control-plane smoke is isolated from both candidate execution
   assert.match(trusted[1], /github\.triggering_actor == github\.repository_owner/);
   assert.match(trusted[1], /inputs\.candidate_pr_number == 789/);
   assert.match(trusted[1], /ref: \$\{\{ github\.workflow_sha \}\}/);
+  assert.match(trusted[1], /test "\$GITHUB_WORKFLOW_SHA" = "\$GITHUB_SHA"/,
+    "trusted OIDC smoke must prove the checked-out workflow revision equals the run's main HEAD");
   assert.match(trusted[1], /Verify trusted main ref and candidate identity before requesting OIDC/);
   assert.match(trusted[1], /Verify GitHub Actions OIDC identity claims and cross-executor lease fencing/);
   assert.match(trusted[1], /node scripts\/factory-coordinator-smoke-test\.mjs/);
