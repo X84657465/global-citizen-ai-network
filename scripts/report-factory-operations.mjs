@@ -109,18 +109,26 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const data = await request(suffix + separator + "per_page=100&page=" + page);
     return field ? data?.[field] : data;
   });
-  const firstMatchingRun = async (suffix, field, predicate) => {
-    for (let page = 1; page <= 10; page += 1) {
+  const latestMatchingRun = async (suffix, field, predicate) => {
+    // GitHub's workflow-runs endpoint does not document a stable cross-page
+    // ordering contract. Collect every page before selecting the newest match.
+    const runs = await collectGitHubPages(async (page) => {
       const separator = suffix.includes('?') ? '&' : '?';
       const data = await request(suffix + separator + 'page=' + page);
-      const batch = field ? data?.[field] : data;
-      if (!Array.isArray(batch)) throw new Error('Workflow runs response is incomplete.');
-      const matches = batch.filter(predicate)
-        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
-      if (matches.length) return matches[0];
-      if (batch.length < 100) return null;
+      return field ? data?.[field] : data;
+    });
+    const matches = runs.filter(predicate);
+    for (const candidate of matches) {
+      if (!Number.isSafeInteger(candidate.id) || candidate.id < 1 ||
+          !Number.isFinite(Date.parse(candidate.created_at || ''))) {
+        throw new Error('Matching workflow run is missing a valid ID or creation timestamp; refusing to infer the latest run.');
+      }
     }
-    throw new Error('Workflow run search exceeded the 10-page safety limit without a matching candidate; refusing incomplete history.');
+    matches.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    if (matches.length > 1 && Date.parse(matches[0].created_at) === Date.parse(matches[1].created_at)) {
+      throw new Error('Matching workflow runs share an indistinguishable creation timestamp; refusing to infer the latest run.');
+    }
+    return matches[0] || null;
   };
   const lines = ["# 工廠每日巡檢", "", "- 採樣時間 " + timestamp(now), ""];
 
@@ -134,9 +142,7 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       query.set("head_sha", sha);
       query.set("branch", branch);
     }
-    query.set("sort", "created");
-    query.set("direction", "desc");
-    const run = await firstMatchingRun(
+    const run = await latestMatchingRun(
       "/actions/workflows/" + file + "/runs?" + query,
       "workflow_runs",
       (candidate) => candidate.event === event &&
