@@ -107,9 +107,10 @@ permissions:
 
 # Factory E2E evidence is bound to one exact PR head. On a new PR synchronize,
 # cancel the obsolete SHA run so ephemeral hosted runners validate the latest
-# revision; manual dispatches do not cancel a running diagnostic attempt.
+# revision. Branch diagnostics have their own concurrency group and cannot
+# cancel trusted PR evidence or a manual fencing run.
 concurrency:
-  group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' && 'factory-local-loop-windows-validation-pr-789') || 'factory-local-loop-windows-validation' }}
+  group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && format('factory-local-loop-windows-validation-diagnostic-{0}', github.ref_name)) || 'factory-local-loop-windows-validation' }}
   cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}
 
 jobs:
