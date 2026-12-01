@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ReadableStream } from "node:stream/web";
-import { collectOllamaGenerateStream, collectOllamaGenerateStreamWithRetry } from "../lib/ollama-generate-stream.mjs";
+import { OllamaResponseLimitError, collectOllamaGenerateStream, collectOllamaGenerateStreamWithRetry } from "../lib/ollama-generate-stream.mjs";
 
 function streamOf(chunks) {
   return new ReadableStream({
@@ -213,5 +213,13 @@ test("validates the Ollama stream retry budget", async () => {
       { maxAttempts: 3 },
     ),
     /between 1 and 2/,
+  );
+});
+
+test("uses a typed error for the bounded response-size limit", async () => {
+  const body = streamOf(['{"response":"1234","done":true}\\n']);
+  await assert.rejects(
+    collectOllamaGenerateStream(body, () => {}, { maxResponseBytes: 3 }),
+    (error) => error instanceof OllamaResponseLimitError && error.code === "OLLAMA_RESPONSE_LIMIT",
   );
 });

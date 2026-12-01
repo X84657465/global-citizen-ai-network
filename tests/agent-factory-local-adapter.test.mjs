@@ -699,3 +699,24 @@ test("oversized Ollama output is task-scoped and cannot trip the shared system b
     (error) => error.scope === "task" && /maximum response size/i.test(error.message),
   );
 });
+
+test("provider error text cannot spoof task-scoped response-limit classification", async () => {
+  const providerErrorBody = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(JSON.stringify({
+        error: "provider reports maximum response size unavailable",
+      }) + "\\n"));
+      controller.close();
+    },
+  });
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) {
+      return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+    }
+    return { ok: true, status: 200, body: providerErrorBody };
+  };
+  await assert.rejects(
+    generateLocalFactoryPlan({ task: task(), fetchImpl }),
+    (error) => error.scope === "system" && /maximum response size/i.test(error.message),
+  );
+});
