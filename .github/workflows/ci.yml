@@ -952,7 +952,7 @@ jobs:
           const expectedCount = await readIdentity();
           const changedFiles = [];
           let complete = false;
-          for (let page = 1; page <= 30; page += 1) {
+          for (let page = 1; page <= 31; page += 1) {
             const response = await fetch(
               api + "/pulls/" + prNumber + "/files?per_page=100&page=" + page,
               { headers }
