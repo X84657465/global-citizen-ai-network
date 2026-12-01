@@ -259,3 +259,31 @@ This matrix is a test plan and traceability artifact. It does not claim that any
 - B Product acceptance remains 17/17 rows NOT RUN / NOT ACCEPTED. No browser, live auth, PostgreSQL/RLS, AI-provider, billing, or B end-to-end test was executed. No B application source, migration, RLS, provider secret, runtime, production data, or deployment was changed.
 - A→B remains preparation-only: no accepted Factory public projection, no authorized B runtime integration. Continue fail-closed; do not infer runtime readiness from source presence or manifest metadata.
 - This round is a documentation-only baseline correction. It records the exact current Main SHA and confirms unchanged B source blobs; it does not claim product acceptance or deployment readiness.
+
+## GPT-4 Round 180 — exact-main and Factory dependency refresh (2026-12-01, Asia/Taipei)
+
+- Exact main HEAD: `2bdddb46e783adde575aa9ced20d046136b9fbb7`, resolved directly from `refs/heads/main`.
+- Overall version: `0.3.138`; B track version: `0.1.20`; B manifest `active` remains version metadata only and is not product acceptance.
+- Re-fetched all seven B source files from this exact main. All blob identities are unchanged:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- Main combined status reports Vercel `FAILURE` with target `build-rate-limit`. The available commit-workflow lookup returned zero PR-triggered workflow runs for this main SHA; this does not enumerate push-triggered runs. Main Actions CI therefore remains `UNKNOWN / NOT VERIFIED`, not PASS.
+- Current open PR inventory: seven Factory/shared-acceptance PRs; no open B Product implementation PR:
+  - #797 `3507475a615e1e6b95664390147063d5df366fc7`: Draft; Core CI QUEUED; Preflight and Clippy SUCCESS; two explicitly named metadata-only CI runs SKIPPED.
+  - #789 `40b9f5127e3815396136f1dbfa2d726cb5e03c43`: Draft; Core CI QUEUED; Factory Windows Validation SKIPPED; Clippy SUCCESS.
+  - #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`: Ready; latest Core CI PENDING, prior run CANCELLED; Clippy SUCCESS; mergeability false at observation.
+  - #756 `4677629960250a3b322804f80ac720ca659282ee`: Ready; Core CI QUEUED; Factory Windows Validation and metadata-only CI SKIPPED; Clippy SUCCESS.
+  - #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150`: Ready; no workflow runs returned for this exact head; Vercel SUCCESS; mergeability false at observation.
+  - #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`: Ready; one exact-head Core CI SUCCESS and one CANCELLED; Clippy SUCCESS; mergeability false at observation.
+  - #711 `7042a460af62518beb7b3414df00cd1841b48bce`: Ready; no workflow runs returned for this exact head; mergeability false at observation.
+- Review inventories for all seven PRs contained COMMENTED submissions only; no formal APPROVED review was observed. The Factory/shared-acceptance PRs remain with their designated owners and GPT3 independent QA; this B refresh does not approve, accept, or take ownership of them.
+- B acceptance remains 17/17 rows `NOT RUN / NOT ACCEPTED`. No B browser, auth-provider, PostgreSQL/RLS, AI-provider, billing, or end-to-end test was executed in this round.
+- No B application source, migration, RLS policy, workflow, Runner, secret, provider configuration, production data, deployment setting, or runtime behavior changed.
+- A→B remains `PREPARATION ONLY / BLOCKED`: no accepted Factory public projection and no B Runtime authorization are evidenced by this snapshot.
+
+**Evidence status:** seven B source blob identities revalidated; B acceptance NOT RUN / NOT ACCEPTED; main Actions CI UNKNOWN / NOT VERIFIED; Factory dependency remains unaccepted. This is a one-file documentation baseline refresh only.
