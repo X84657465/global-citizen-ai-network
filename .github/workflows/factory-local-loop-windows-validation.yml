@@ -46,6 +46,13 @@ on:
       - .github/workflows/agent-task-preflight.yml
       - .github/workflows/main-merge-audit.yml
       - .github/workflows/pr-acceptance.yml
+      - scripts/factory-local.mjs
+      - scripts/run-unit-tests.mjs
+      - scripts/pr-acceptance-policy.cjs
+      - lib/github-pagination.mjs
+      - tests/pr-acceptance-policy.test.mjs
+      - tests/pr-acceptance-run-association.test.mjs
+      - tests/factory-local-loop-e2e-oracle.test.mjs
       - lib/agent-factory-*.mjs
       - lib/agent-factory/**
       - lib/agent-publisher-*.mjs
