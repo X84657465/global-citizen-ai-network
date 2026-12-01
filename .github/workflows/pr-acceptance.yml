@@ -138,18 +138,18 @@ jobs:
                 const payloadAssociationValid = payloadPrs == null ||
                   (Array.isArray(payloadPrs) && payloadPrs.length === 0) ||
                   (payloadPr && payloadPr.number === prNumber &&
-                    payloadPr.head?.ref === workflowRun.head_branch &&
-                    payloadPr.head?.repo?.id === workflowRun.head_repository?.id &&
+                    payloadPr.base?.ref === workflowRun.head_branch &&
+                    payloadPr.base?.repo?.id === workflowRun.head_repository?.id &&
                     payloadPr.base?.ref === 'main' &&
                     payloadPr.base?.repo?.id === workflowRun.repository?.id);
                 const targetPrResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
                 const targetPr = targetPrResponse.data;
                 if (normalizeWorkflowPath(workflowRun.path) !== factoryWorkflowPath ||
-                    workflowRun.head_sha !== factoryTarget.candidateHeadSha ||
+                    workflowRun.head_sha !== factoryTarget.trustedBaseSha ||
                     targetPr.number !== prNumber || targetPr.state !== 'open' ||
                     targetPr.head?.sha !== factoryTarget.candidateHeadSha ||
-                    targetPr.head?.ref !== workflowRun.head_branch ||
-                    targetPr.head?.repo?.id !== workflowRun.head_repository?.id ||
+                    targetPr.base?.ref !== workflowRun.head_branch ||
+                    targetPr.base?.repo?.id !== workflowRun.head_repository?.id ||
                     targetPr.base?.repo?.id !== workflowRun.repository?.id ||
                     targetPr.head?.repo?.full_name !== repositoryFullName ||
                     targetPr.base?.ref !== 'main' || targetPr.base?.repo?.full_name !== repositoryFullName ||
