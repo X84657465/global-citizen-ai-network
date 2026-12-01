@@ -873,3 +873,34 @@ jobs:
           path: ${{ runner.temp }}/ci-failure-diagnostics.json
           if-no-files-found: error
           retention-days: 90
+
+
+  trusted-admission-policy:
+    name: Trusted admission policy regression — GitHub-hosted
+    needs: [resolve-candidate]
+    if: >-
+      github.event_name == 'pull_request' &&
+      needs.resolve-candidate.result == 'success' &&
+      needs.resolve-candidate.outputs.is_current_head == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout exact candidate revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+      - name: Run trusted admission policy regression tests
+        run: node --test tests/factory-candidate-admission-policy.test.mjs
