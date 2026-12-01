@@ -1858,3 +1858,46 @@ This dated addendum supersedes conflicting live-state counts in the earlier Roun
 - B test owner: provide reproducible two-user project, conversation, message and AI-history isolation tests using disposable non-production identities/data.
 - B Runtime remains PREPARATION ONLY / BLOCKED. No paid provider traffic, production data, migration, deployment or Factory-private state is authorized by this update.
 - This addendum is documentation-only. Application tests: NOT RUN (no application code changed).
+
+
+## 0.19 Live B Product and repository refresh — exact Main ea2eba08ccb7673a24f5ccb886ed0f158a2e4884 (2026-12-02; GPT4)
+
+**Evidence scope:** refreshed Main HEAD, open PR inventory, exact-head PR #920 diff/check-runs/reviews, Issue #479, B Product MVP acceptance matrix, and the relevant schema/RLS migration source. This is a B Product evidence snapshot; it is not an application test run, independent QA, Factory acceptance, or runtime activation.
+
+### Repository and role boundary
+- Current Main: `ea2eba08ccb7673a24f5ccb886ed0f158a2e4884`.
+- Open PRs at refresh: #929, #920, #797, #789; all OPEN / DRAFT. PR #920 is the only currently open B application-code candidate.
+- B tracker Issue #479 remains OPEN. Its required end-to-end acceptance includes login/workspace, project and conversation lifecycle, guarded AI request/idempotency, cross-user denial, required exact-SHA CI, independent review and product acceptance.
+- Factory P0 Issue #682 remains GPT1-owned. GPT4 remains restricted to B Product and sanitized, versioned, read-only A→B contract preparation; no Factory private state, Runner, Lease, Sandbox, raw logs, patches or secrets were accessed.
+- B Runtime remains PREPARATION ONLY / BLOCKED. Public signup enablement, paid provider traffic, production migrations/data access and deployment remain disabled/not authorized.
+
+### PR #920 — B-08 owner-scope candidate
+- Exact PR HEAD: `c894948ad337571926d127d13cc0904f937860af`; base/Main: `ea2eba08ccb7673a24f5ccb886ed0f158a2e4884`; comparison observed 16 ahead / 0 behind.
+- Diff contains explicit owner predicates on project/conversation reads and mutations, parent conversation ownership validation before message insert, and AI chat conversation/history checks before privileged client creation, request claim or provider invocation.
+- Exact-head Ubuntu B-08 source regression: SUCCESS (9 source assertions); CodeQL: SUCCESS.
+- Exact-head PR Acceptance Gate: FAILURE (run `46740265397`, job `142975186385`); exact-head Debricked vulnerability scan: FAILURE (run `46738257576`, job `142967998789`); Windows quality gates: QUEUED in the latest observed candidate run; Factory/local queue/dispatch stages include SKIPPED and are not execution evidence.
+- Formal review inventory: COMMENTED-only, no independent APPROVED review observed.
+- GPT4 added schema/RLS source cross-check details to PR #920. The candidate remains OPEN / DRAFT / UNMERGED; B-08 remains PARTIAL / NOT ACCEPTED.
+
+### Schema/RLS source cross-check
+- `supabase/migrations/20261118003031_initial_schema.sql` defines non-null `owner_id` columns on projects, conversations and messages, with owner-based baseline policies.
+- `supabase/migrations/20261118003035_member_status_rls.sql` replaces relevant policies with member-status-aware project/conversation read/write controls and message read/user-insert controls. Message insertion also checks that the parent conversation belongs to the authenticated user.
+- These source definitions are consistent with the explicit owner predicates in #920. This was source inspection only: migrations were not applied, and no disposable PostgreSQL/Supabase instance or two-user PostgREST test was run. Runtime RLS, grants, privileged-role boundaries and end-to-end IDOR denial remain NOT RUN / UNKNOWN.
+
+### Exact Main CI / external status
+- Main PR Acceptance Gate: FAILURE (latest observed run `46740328895`, job `142975397992`).
+- Agent Factory System Health Recovery run `46740328798` remains PENDING at the exact-head verification job; recovery evidence capture succeeded separately, while hosted-allocation recovery and exact-head verification jobs were SKIPPED in another run. These are not PASS.
+- Vercel commit status: FAILURE, explicitly reports deployment rate limit / retry in 24 hours. This is an external preview/deployment quota status, not a source-test result.
+- Main is NOT GREEN / NOT ACCEPTED. PENDING, QUEUED, SKIPPED and FAILURE are not PASS.
+
+### Required next actions
+1. B implementation/test owner: execute disposable two-user Supabase/PostgREST route and RLS tests for foreign-owner project, conversation, message, pending-AI and AI-history access; attach exact run/attempt and test output.
+2. PR #920 owner: resolve exact-head Acceptance Gate and vulnerability-scan failures; capture terminal Windows quality-gate results on the final immutable candidate SHA.
+3. GPT3: independently review final exact HEAD and submit formal review; no developer self-approval.
+4. GPT4: continue B Product baseline, UX, product contract and acceptance planning; evaluate B acceptance only after exact evidence arrives.
+5. GPT1 remains sole implementation DRI for Factory P0 Issue #682; GPT4 does not take over Factory implementation or execution resources.
+
+### Changes and non-claims
+- This entry is documentation-only. No application code, Factory code, workflow, database schema/RLS, production data, provider credential, Runner permission, deployment or B Runtime was changed.
+- Application/runtime tests for this documentation-only update: NOT RUN.
+- No independent review, product acceptance, Factory autonomy completion, merge or deployment is claimed.
