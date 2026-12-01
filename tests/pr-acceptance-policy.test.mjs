@@ -929,7 +929,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
   for (const mode of ["missing", "skipped", "late", "wrong-sha", "missing-step", "trusted-missing", "trusted-failure",
     "trusted-wrong-sha", "trusted-wrong-attempt", "trusted-missing-step", "trusted-late", "trusted-wrong-actor",
     "trusted-not-ancestor", "factory-not-ancestor", "post-merge-rerun", "failed-pre-merge-rerun",
-    "premerge-rerun-by-collaborator", "attempt-unavailable", "jobs-unavailable", "success"]) {
+    "premerge-rerun-by-collaborator", "attempt-unavailable", "jobs-unavailable", "changed-files-incomplete", "success"]) {
     const incidents = [], notices = [], failures = [];
     const observed = { ...factory, updated_at: mode === "late" ? "2026-11-30T10:00:00Z" : end };
     const actualWindowsJob = { ...windowsJob, conclusion: mode === "skipped" ? "skipped" : "success",
@@ -993,7 +993,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
           return runs.filter(run => run.event === params.event &&
             (!params.branch || run.head_branch === params.branch) && (!params.head_sha || run.head_sha === params.head_sha));
         }
-        if (endpoint === files) return [{ filename: "docs/renamed-cli.md", previous_filename: "scripts/factory-local.mjs" }];
+        if (endpoint === files) return mode === "changed-files-incomplete" ? [] : [{ filename: "docs/renamed-cli.md", previous_filename: "scripts/factory-local.mjs" }];
         return endpoint === reviews ? [{user:{login:"reviewer"},state:"APPROVED",commit_id:sha,submitted_at:end}] :
         endpoint === checkRuns || endpoint === issues ? [] : assert.fail("unexpected API");
       }
@@ -1003,7 +1003,9 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
     if (mode === "success" || mode === "post-merge-rerun" || mode === "premerge-rerun-by-collaborator") {
       assert.equal(notices.length,1,mode); assert.equal(incidents.length,0,mode);
     }
-    else { assert.equal(incidents.length,1,mode); assert.match(incidents[0],/ACCEPTANCE BREACH/); assert.equal(failures.length,1,mode); }
+    else { assert.equal(incidents.length,1,mode); assert.match(incidents[0],/ACCEPTANCE BREACH/); assert.equal(failures.length,1,mode);
+      if (mode === "changed-files-incomplete") assert.match(incidents[0], /Factory changed-file evidence unavailable/);
+    }
   }
 });
 
