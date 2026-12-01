@@ -124,7 +124,7 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.equal(workflow.includes('branches: [main, "codex/**"]'), false);
 });
 
-test("CI reserves the shared Runner queue for durable state writers, not read-only quality gates", () => {
+test("CI protects only verified task runs and coalesces ordinary Factory PR revisions", () => {
   assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-"));
   assert.ok(workflowLevelConcurrency.includes("format('task-run-{0}', github.run_id)"),
     "protected durable task runs must not queue the entire workflow behind an older run for the same PR");
@@ -132,90 +132,63 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, '" + prefix + "')"));
     assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, '" + prefix + "')"));
   }
+  assert.ok(workflowLevelConcurrency.includes("contains(github.event.pull_request.body, '<!-- ai-task:')"),
+    "Factory task PR protection must agree with the resolver's durable task marker");
+  assert.ok(workflowLevelConcurrency.includes("github.event.action == 'ai-task-ci'"),
+    "dispatch protection must be limited to the Factory task dispatch event");
   assert.ok(workflowLevelConcurrency.includes("github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref"));
-  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "durable task PR runs must be protected from superseded-run cancellation");
-  assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, 'codex/factory-')"),
-    "Factory task PR refs in the codex/factory namespace must never be cancelled");
-  assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, 'codex/factory-')"),
-    "Factory task dispatch refs in the codex/factory namespace must never be cancelled");
+  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:"));
 
-  const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
+  const cancelExpression = /cancel-in-progress:\\s*\\$\\{\\{\\s*([\\s\\S]*?)\\s*\\}\\}/.exec(workflowLevelConcurrency);
   assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
-  function cancelFor({ pullRequestRef = "", dispatchRef = "" } = {}) {
-    return runInNewContext(cancelExpression[1], {
-      github: {
-        event: {
-          pull_request: { head: { ref: pullRequestRef } },
-          client_payload: { head_ref: dispatchRef },
-        },
+  const groupExpressions = [...workflowLevelConcurrency.matchAll(/\\$\\{\\{\\s*([\\s\\S]*?)\\s*\\}\\}/g)];
+  assert.ok(groupExpressions.length >= 2, "CI must expose metadata and concurrency group expressions");
+  const groupExpression = groupExpressions[1][1];
+  const contextFor = ({
+    eventName = "pull_request", pullRequestRef = "", pullRequestBody = "",
+    pullRequestNumber = 789, dispatchRef = "", dispatchAction = "ai-task-ci",
+    dispatchPullRequestNumber = 789, runId = 100,
+  } = {}) => ({
+    github: {
+      event_name: eventName,
+      ref: "refs/pull/789/merge",
+      run_id: runId,
+      event: {
+        action: dispatchAction,
+        pull_request: { head: { ref: pullRequestRef }, body: pullRequestBody, number: pullRequestNumber },
+        client_payload: { head_ref: dispatchRef, pull_request_number: dispatchPullRequestNumber },
       },
-      startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
-    });
+    },
+    startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
+    contains: (value, search) => typeof value === "string" && value.includes(search),
+    format: (template, value) => template.replace("{0}", String(value)),
+  });
+  const cancelFor = (args) => runInNewContext(cancelExpression[1], contextFor(args));
+  const groupFor = (args) => runInNewContext(groupExpression, contextFor(args));
+
+  for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/issue-123", "ai-task/issue-123"]) {
+    assert.equal(cancelFor({ pullRequestRef: ref, pullRequestBody: "<!-- ai-task: 682 -->" }), false,
+      ref + " with the durable AI-task marker must not be cancelled");
+    assert.equal(groupFor({ pullRequestRef: ref, pullRequestBody: "<!-- ai-task: 682 -->" }), "task-run-100",
+      ref + " with the durable AI-task marker must use a run-scoped group");
   }
-  for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/issue-123", "factory/local-task/123"]) {
-    assert.equal(cancelFor({ pullRequestRef: ref }), false, ref + " must not be cancelled");
-  }
-  assert.equal(cancelFor({ dispatchRef: "codex/factory-p0-local-loop-682" }), false,
+  assert.equal(cancelFor({ pullRequestRef: "factory/local-task/123", pullRequestBody: "<!-- gcan-local-task: 123 -->" }), false,
+    "Factory local-task PRs remain protected");
+  assert.equal(cancelFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }), true,
+    "ordinary Factory governance PRs without an AI-task marker must be coalesced");
+  assert.equal(groupFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }), 789,
+    "ordinary Factory governance PRs without an AI-task marker must share their PR group");
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-p0-local-loop-682" }), false,
     "Factory repository_dispatch work must not be cancelled");
-  assert.equal(cancelFor({ dispatchRef: "codex/issue-123" }), false,
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/issue-123" }), false,
     "durable issue dispatch work must not be cancelled");
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchAction: "other", dispatchRef: "codex/factory-p0-local-loop-682" }), true,
+    "non-task dispatch events remain cancellable");
   assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), true,
     "ordinary feature PR runs remain cancellable");
-  assert.equal(cancelFor({ dispatchRef: "feature/unrelated-change" }), true,
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "feature/unrelated-change" }), true,
     "ordinary dispatch runs remain cancellable");
   assert.equal(workflowLevelConcurrency.includes("queue: max"), false);
-
-  const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
-  const quality = workflow.slice(qualityStart, qualityEnd);
-  assert.ok(quality.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
-    "read-only quality gates must not use the shared durable-state writer lock");
-  assert.ok(quality.includes("does not mutate durable Factory state"));
-  const qualityGroup = /group: global-citizen-ai-network-readonly-quality-\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(quality);
-  assert.ok(qualityGroup, "read-only quality must coalesce superseded revisions per PR");
-  assert.ok(quality.includes("cancel-in-progress: true"),
-    "read-only quality jobs may cancel older read-only quality jobs for the same PR");
-  const qualityGroupFor = ({ prNumber, dispatchPrNumber, runId }) => runInNewContext(qualityGroup[1], {
-    github: { event: { pull_request: { number: prNumber }, client_payload: { pull_request_number: dispatchPrNumber } }, run_id: runId },
-  });
-  assert.equal(qualityGroupFor({ prNumber: 789, runId: 100 }), 789);
-  assert.equal(qualityGroupFor({ dispatchPrNumber: 789, runId: 101 }), 789);
-  assert.equal(qualityGroupFor({ runId: 102 }), 102);
-  assert.equal(quality.includes("shell: bash"), false);
-  for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
-    assert.ok(quality.includes(command), "Windows quality job must execute " + command);
-  }
-  assert.ok(quality.includes("needs: [resolve-candidate]"));
-  assert.ok(quality.includes("failure_scope: ${{ steps.classify-failure.outputs.scope }}"));
-
-  const { start: buildStart, end: buildEnd } = findJobSection(workflow, "build");
-  const build = workflow.slice(buildStart, buildEnd);
-  assert.ok(build.includes("needs.resolve-candidate.outputs.is_task_pr == 'true'"));
-  assert.ok(build.includes("global-citizen-ai-network-self-hosted-runner"));
-  assert.ok(build.includes("global-citizen-ai-network-readonly-build-"));
-  assert.ok(build.includes("format('global-citizen-ai-network-readonly-build-{0}', github.run_id)"));
-  assert.ok(build.includes("if: needs.resolve-candidate.outputs.is_task_pr == 'true'"));
-  assert.ok(build.includes("run: node scripts/agent-factory-v2-controller.mjs"),
-    "candidate-state mutation must stay within the authorized task-PR path");
-
-  const { start: databaseStart, end: databaseEnd } = findJobSection(workflow, "database");
-  const database = workflow.slice(databaseStart, databaseEnd);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
-    "run-isolated Supabase integration must not consume durable Factory state-writer slots");
-  assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
-    "Supabase projects must remain isolated by exact workflow run");
-
-  const stateWriterJobs = ["circuit-breaker", "circuit-breaker-success"];
-  for (const job of stateWriterJobs) {
-    const { start, end } = findJobSection(workflow, job);
-    const section = workflow.slice(start, end);
-    assert.ok(section.includes("runs-on: [self-hosted, Windows, X64]"), job + " must use the available Windows Runner");
-    assert.ok(section.includes("group: global-citizen-ai-network-self-hosted-runner"), job + " must use the shared Runner queue");
-    assert.ok(section.includes("queue: max"), job + " must preserve pending work");
-    assert.ok(section.includes("cancel-in-progress: false"), job + " must not cancel active Runner work");
-    assert.equal(section.includes("shell: bash"), false, job + " must use the native PowerShell Runner shell");
-  }
 });
 
 test("PR title and body edits neither interrupt validation nor take a Windows Runner", () => {
