@@ -50,7 +50,8 @@ test("Windows validation proves regression, supervisor, and durable SQLite read-
     "FACTORY_SQLITE_REOPEN_READBACK_PASSED",
     "FACTORY_TRUSTED_WINDOWS_CANDIDATE_ADMISSION_PASSED",
   ]) assert.ok(workflow.includes(marker), "missing admission evidence: " + marker);
-  assert.match(workflow, /node --test tests\/agent-factory-local-queue\.test\.mjs/);
+  assert.match(workflow, /\$testPaths = @\(/);
+  assert.match(workflow, /node --test @testPaths/);
   assert.match(workflow, /tests\/factory-coordinator-authorization\.test\.mjs/);
   assert.match(workflow, /tests\/agent-factory-coordinator-oidc-identity\.test\.mjs/);
 });
