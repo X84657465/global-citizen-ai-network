@@ -23,7 +23,7 @@ function assertExactPushBranchAllowlist(source) {
   assert.ok(push, "push trigger must exist");
   const branches = /^    branches:\n((?:      - [^\n]+\n)+)/m.exec(push[1]);
   assert.ok(branches, "push branch allowlist must be an explicit YAML list");
-  const actual = branches[1].trim().split("\n").map((line) => line.replace(/^      - /, ""));
+  const actual = branches[1].trim().split("\n").map((line) => line.trim().replace(/^- /, ""));
   assert.deepEqual(actual, EXPECTED_PUSH_BRANCHES,
     "push branch allowlist must contain exactly the Coordinator-authorized branches");
   return actual;
@@ -111,14 +111,14 @@ test("push-triggered candidate validation uses the exact Coordinator-authorized 
 
 test("push branch allowlist rejects appended or removed branches", () => {
   const appended = workflow.replace(
-    /^([ \\t]*- codex\\/factory-global-system-breaker-v1)$/m,
-    (_, line) => line + "\\n" + line.match(/^[ \\t]*/)[0] + "- unexpected-branch",
+    /^([ ]*- codex\/factory-global-system-breaker-v1)$/m,
+    (_, line) => line + "\n" + line.match(/^[ ]*/)[0] + "- unexpected-branch",
   );
   assert.notEqual(appended, workflow, "mutation fixture must append an unexpected branch");
   assert.throws(() => assertExactPushBranchAllowlist(appended), assert.AssertionError);
 
   const removed = workflow.replace(
-    /^[ \\t]*- fix\\/factory-windows-validation-admit-pr-789\\n/m,
+    /^[ ]*- fix\/factory-windows-validation-admit-pr-789\n/m,
     "",
   );
   assert.notEqual(removed, workflow, "mutation fixture must remove an authorized branch");
