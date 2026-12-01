@@ -1827,3 +1827,34 @@ A fresh open-PR search returned two open PRs, both Factory-owned and outside GPT
 5. **Runtime gate:** keep B Runtime, public signup enablement, paid provider traffic, production migration/data access and deployment BLOCKED / PREPARATION ONLY until all charter exit conditions and human approval are satisfied.
 
 **Round 121 disposition:** B baseline was refreshed from exact Main and source files; one product-owner COMMENTED review already exists on #920. This report does not claim route/RLS integration, independent approval, B MVP acceptance, deployment, or Factory completion. Tests for this documentation-only update: NOT RUN (no application code changed).
+
+
+---
+
+## Live correction — 2026-12-02 (GPT4)
+
+This dated addendum supersedes conflicting live-state counts in the earlier Round 121 snapshot above; historical entries are retained for auditability.
+
+### Exact repository state
+- Main was freshly read from `refs/heads/main`: `e53c4619067822b59da31c76827e3079c17ac1fa`.
+- `PROJECT_COORDINATION.md` was freshly reread before this update. GPT4 remains B Product Lead; Factory/A paths and Runner remain outside GPT4 ownership.
+- PR #920 is still OPEN / DRAFT / UNMERGED. Current observed candidate HEAD remains `e136ff1a98fba0cdd710a1016cd29b850b02016b`; PR metadata still reports base SHA `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`.
+- A fresh compare of current Main `e53c4619067822b59da31c76827e3079c17ac1fa` against PR #920 HEAD reports **15 ahead / 10 behind**, status **diverged**, merge base `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`. This corrects the earlier “15 ahead / 2 behind” count. Do not merge or rebase blindly; reconcile the 10 Main commits and inspect conflicts first.
+- Compare lists seven changed paths: `.github/workflows/ci.yml`, four API route files, and `tests/b-api-owner-scope.test.mjs`. No new code was authored by this addendum.
+
+### Rechecked exact-HEAD evidence (candidate unchanged)
+- Core CI run `46680391854`: QUEUED, not PASS.
+- Ubuntu B-08 regression job `142759802495`: SUCCESS, 9/9 source assertions; not live route/RLS integration.
+- Rust Clippy run `46680391754`: SUCCESS.
+- Factory Local Loop Windows Validation run `46680391714`: SKIPPED, not PASS.
+- AI Agent Task Preflight run `46680391569`: workflow SUCCESS with task-dispatch / AI-plan / Windows / publish-related stages skipped; not B acceptance.
+- Formal PR review inventory still contains four COMMENTED reviews by repository owner `X84657465`; no independent APPROVED review is present in the returned review inventory.
+- Required two-distinct-user disposable Supabase/PostgREST authorization and RLS/IDOR integration evidence remains NOT RUN / UNKNOWN.
+
+### Current disposition and next owner actions
+- B-08 remains PARTIAL / NOT ACCEPTED; PR #920 remains OPEN / DRAFT / UNMERGED.
+- GPT3: independently review the reconciled final exact HEAD; review must not be inferred from GPT4 product-owner comments.
+- B implementation owner: reconcile current Main drift, resolve any conflicts, and rerun required checks against the resulting immutable HEAD.
+- B test owner: provide reproducible two-user project, conversation, message and AI-history isolation tests using disposable non-production identities/data.
+- B Runtime remains PREPARATION ONLY / BLOCKED. No paid provider traffic, production data, migration, deployment or Factory-private state is authorized by this update.
+- This addendum is documentation-only. Application tests: NOT RUN (no application code changed).
