@@ -95,3 +95,22 @@ test("conversation creation and reassignment reject foreign or archived projects
     assert.ok(write > failClosed, `${name}: conversation mutation must happen only after project ownership is verified`);
   }
 });
+
+test("AI chat rejects a missing or foreign conversation before reading history or starting billable work", () => {
+  const post = exportedFunction(aiChat, "POST");
+  const conversationLookup = post.indexOf('.from("conversations")');
+  const ownerScope = post.indexOf('.eq("owner_id", auth.user.id)', conversationLookup);
+  const failClosed = post.indexOf("if (conversationError || !conversation)", ownerScope);
+  const historyRead = post.indexOf('.from("messages")', failClosed);
+  const adminClient = post.indexOf("createAdminClient()", failClosed);
+  const claim = post.indexOf('rpc("claim_ai_request"', failClosed);
+  const providerCall = post.indexOf('fetch(`${config.baseUrl}/chat/completions`', failClosed);
+
+  assert.notEqual(conversationLookup, -1, "missing conversation ownership lookup");
+  assert.ok(ownerScope > conversationLookup, "AI chat must scope the conversation to the authenticated owner");
+  assert.ok(failClosed > ownerScope, "missing/foreign conversations and lookup errors must fail closed");
+  assert.ok(historyRead > failClosed, "history must not be read before conversation ownership is verified");
+  assert.ok(adminClient > failClosed, "privileged database client must not be created before ownership is verified");
+  assert.ok(claim > failClosed, "AI request claim must not occur before ownership is verified");
+  assert.ok(providerCall > failClosed, "provider request must not occur before ownership is verified");
+});
