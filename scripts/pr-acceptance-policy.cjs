@@ -358,6 +358,34 @@ function hasHistoricalBaseEvidence(run, pull, issueEvents) {
       (entry.event !== "base_ref_changed" || Date.parse(entry.created_at) < runCreatedAt));
 }
 
+function selectLatestPreMergeAttempt(attempts, evidenceCutoff) {
+  const cutoff = typeof evidenceCutoff === "number"
+    ? evidenceCutoff
+    : Date.parse(evidenceCutoff || "");
+  if (!Array.isArray(attempts) || !Number.isFinite(cutoff)) {
+    return { status: "invalid_evidence_cutoff", attempt: null };
+  }
+
+  const candidates = [];
+  for (const attempt of attempts) {
+    const startedAt = Date.parse(attempt?.startedAt || "");
+    if (!Number.isFinite(startedAt)) {
+      return { status: "unknown_attempt_start_time", attempt: attempt || null };
+    }
+    if (startedAt <= cutoff) candidates.push({ attempt, startedAt });
+  }
+  if (candidates.length === 0) return { status: "no_pre_merge_attempt", attempt: null };
+
+  candidates.sort((left, right) =>
+    left.startedAt - right.startedAt ||
+    (Number.isSafeInteger(left.attempt.runId) ? left.attempt.runId : 0) -
+      (Number.isSafeInteger(right.attempt.runId) ? right.attempt.runId : 0) ||
+    (Number.isSafeInteger(left.attempt.runAttempt) ? left.attempt.runAttempt : 0) -
+      (Number.isSafeInteger(right.attempt.runAttempt) ? right.attempt.runAttempt : 0)
+  );
+  return { status: "selected", attempt: candidates[candidates.length - 1].attempt };
+}
+
 function getPullRequestHeadFilter(pull) {
   const owner = pull?.head?.repo?.owner?.login;
   const ref = pull?.head?.ref;
@@ -391,4 +419,4 @@ function isUnambiguousPullRequestFallback(run, pull, candidates) {
     possiblePulls[0]?.head?.ref === headRef;
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, selectLatestPreMergeAttempt };

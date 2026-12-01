@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { matchesPullRequestRun, getPullRequestHeadFilter, isUnambiguousPullRequestFallback } = require("../scripts/pr-acceptance-policy.cjs");
+const { matchesPullRequestRun, getPullRequestHeadFilter, isUnambiguousPullRequestFallback, selectLatestPreMergeAttempt } = require("../scripts/pr-acceptance-policy.cjs");
 
 const currentSha = "a".repeat(40);
 const staleAssociatedSha = "b".repeat(40);
@@ -271,6 +271,63 @@ test("merge audit paginates historical runs, uses the trusted base branch, and e
   assert.ok(workflow.includes("created: '<=' + new Date(evidenceCutoff).toISOString()"));
   assert.ok(workflow.includes("const trustedRuns = (await github.paginate(github.rest.actions.listWorkflowRuns"));
   assert.ok(workflow.includes("Date.parse(run.created_at) <= evidenceCutoff"));
+  assert.ok(workflow.includes("selectLatestPreMergeAttempt(attempts, evidenceCutoff)"));
+  assert.ok(!workflow.includes("eligible.sort"), "the audit must not select any earlier successful attempt");
+});
+
+
+test("merge audit selects the latest pre-merge attempt before evaluating success", () => {
+  const cutoff = Date.parse("2026-12-01T12:00:00Z");
+  const earlierSuccess = {
+    runId: 100, runAttempt: 1, startedAt: "2026-12-01T10:00:00Z", conclusion: "success",
+  };
+  const laterFailure = {
+    runId: 100, runAttempt: 2, startedAt: "2026-12-01T11:00:00Z", conclusion: "failure",
+  };
+  const selected = selectLatestPreMergeAttempt([earlierSuccess, laterFailure], cutoff);
+  assert.equal(selected.status, "selected");
+  assert.equal(selected.attempt, laterFailure);
+});
+
+test("merge audit ignores a rerun that started after merge and retains the last pre-merge attempt", () => {
+  const cutoff = Date.parse("2026-12-01T12:00:00Z");
+  const earlierSuccess = {
+    runId: 100, runAttempt: 1, startedAt: "2026-12-01T10:00:00Z", conclusion: "success",
+  };
+  const postMergeFailure = {
+    runId: 100, runAttempt: 2, startedAt: "2026-12-01T12:01:00Z", conclusion: "failure",
+  };
+  const selected = selectLatestPreMergeAttempt([earlierSuccess, postMergeFailure], cutoff);
+  assert.equal(selected.status, "selected");
+  assert.equal(selected.attempt, earlierSuccess);
+});
+
+test("merge audit fails closed when no attempt started by the merge cutoff", () => {
+  const cutoff = Date.parse("2026-12-01T12:00:00Z");
+  const postMergeAttempt = {
+    runId: 100, runAttempt: 1, startedAt: "2026-12-01T12:01:00Z", conclusion: "success",
+  };
+  assert.deepEqual(selectLatestPreMergeAttempt([postMergeAttempt], cutoff), {
+    status: "no_pre_merge_attempt", attempt: null,
+  });
+});
+
+test("merge audit fails closed when any attempt start time is unavailable", () => {
+  const cutoff = Date.parse("2026-12-01T12:00:00Z");
+  const earlierSuccess = {
+    runId: 100, runAttempt: 1, startedAt: "2026-12-01T10:00:00Z", conclusion: "success",
+  };
+  const unknownAttempt = { runId: 101, runAttempt: 1, startedAt: null };
+  const selected = selectLatestPreMergeAttempt([earlierSuccess, unknownAttempt], cutoff);
+  assert.equal(selected.status, "unknown_attempt_start_time");
+  assert.equal(selected.attempt, unknownAttempt);
+});
+
+test("merge audit deterministically breaks equal start-time ties by run and attempt identity", () => {
+  const cutoff = Date.parse("2026-12-01T12:00:00Z");
+  const earlierRun = { runId: 100, runAttempt: 1, startedAt: "2026-12-01T10:00:00Z" };
+  const laterRun = { runId: 101, runAttempt: 1, startedAt: "2026-12-01T10:00:00Z" };
+  assert.equal(selectLatestPreMergeAttempt([laterRun, earlierRun], cutoff).attempt, laterRun);
 });
 
 test("acceptance gate rechecks main and persists HOLD on early provenance failures", () => {
