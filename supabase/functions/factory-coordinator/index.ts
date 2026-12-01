@@ -137,6 +137,12 @@ Deno.serve(async (request: Request) => {
     return Response.json({ error: "factory_coordinator_not_configured" }, { status: 503 });
   }
 
+  // The asynchronous main-ref lookup can outlive the signed token. Recheck
+  // immediately before dispatch, including at the exact expiry boundary.
+  if (typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) {
+    return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
+  }
+
   try {
     const response = await fetch(supabaseUrl.replace(/\/+$/, "") + "/rest/v1/rpc/" + rpcName, {
       method: "POST",
