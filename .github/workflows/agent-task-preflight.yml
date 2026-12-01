@@ -124,7 +124,7 @@ on:
       - "eslint.config.mjs"
       - "package.json"
       - ".github/workflows/ci.yml"
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, edited]
 
   issues:
     types: [opened, reopened]
@@ -154,6 +154,7 @@ jobs:
     name: Linux offline scratch fixture validation
     if: >-
       github.event_name == 'pull_request' &&
+      (github.event.action != 'edited' || github.event.changes.base != null) &&
       github.event.pull_request.base.ref == 'main' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest

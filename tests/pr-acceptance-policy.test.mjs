@@ -846,7 +846,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for P
         checks: { listForRef: checkRuns },
         actions: {
           listWorkflowRuns: async ({event}) => ({data:{workflow_runs: event === "pull_request_target" ? (mode === "missing" ? [] : [observed]) :
-            event === "workflow_dispatch" ? (mode === "trusted-missing" || mode === "trusted-wrong-actor" ? [] : [actualTrustedRun]) : [ci]}}),
+            event === "workflow_dispatch" ? (mode === "trusted-missing" ? [] : [actualTrustedRun]) : [ci]}}),
           listJobsForWorkflowRunAttempt: async ({run_id}) => ({data:{jobs:run_id === 102 ? [actualWindowsJob, actualLinuxJob] : run_id === 103 ? [actualTrustedJob] : REQUIRED_CI_JOBS.map(name => ({
             id:1010, name, run_id:101, run_attempt:1,status:"completed",conclusion:"success",completed_at:end
           }))}})

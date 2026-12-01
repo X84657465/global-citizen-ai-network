@@ -258,6 +258,30 @@ test("trusted target run uses immutable run-name identity despite refreshed nest
     targetPull, undefined, "pull_request_target"), false);
 });
 
+test("Preflight emits exact-HEAD evidence when a PR is retargeted to main", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/agent-task-preflight.yml", import.meta.url), "utf8");
+  assert.ok(workflow.includes("types: [opened, reopened, synchronize, edited]"));
+  assert.ok(workflow.includes("(github.event.action != 'edited' || github.event.changes.base != null)"));
+});
+
+test("merge audit paginates historical runs, uses the trusted base branch, and excludes post-merge evidence", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.ok(workflow.includes("github.paginate(github.rest.actions.listWorkflowRuns, runQuery)"));
+  assert.ok(workflow.includes("runQuery.branch = auditedPr.base.ref"));
+  assert.ok(workflow.includes("created: '<=' + new Date(evidenceCutoff).toISOString()"));
+  assert.ok(workflow.includes("const trustedRuns = (await github.paginate(github.rest.actions.listWorkflowRuns"));
+  assert.ok(workflow.includes("Date.parse(run.created_at) <= evidenceCutoff"));
+});
+
+test("acceptance gate rechecks main and persists HOLD on early provenance failures", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.ok(workflow.includes("const persistEarlyHold = async (reason, expectedHeadSha) =>"));
+  assert.ok(workflow.includes("await persistEarlyHold(message, headSha);"));
+  const mainRecheck = workflow.indexOf("const latestMainResponse = await github.rest.repos.getBranch");
+  const writes = workflow.indexOf("if (!evaluation.accepted)");
+  assert.ok(mainRecheck >= 0 && mainRecheck < writes, "main must be re-read before acceptance state is written");
+  assert.ok(workflow.includes("latestMainResponse.data.commit.sha !== currentBaseSha"));
+});
 test("rejects incomplete PR identity even when malformed fields compare equal", () => {
   const runFor = candidate => ({
     ...fallbackRun,

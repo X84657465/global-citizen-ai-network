@@ -102,7 +102,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
         { id: 79, head_sha: head, name: policy.REQUIRED_FACTORY_AGENT_JOB, status: "queued", conclusion: null,
           app: { id: 15368, slug: "github-actions" }, check_suite: { id: 24 } },
         ...(collision ? [
-          { id: 7, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "skipped",
+          { id: 7, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "failure",
             app: { id: 15368, slug: "github-actions" }, check_suite: { id: 21 } },
           { id: 8, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "failure",
             app: { id: 15368, slug: "github-actions" }, check_suite: { id: 22 } },
@@ -215,6 +215,30 @@ test("daily report suppresses only the linked check and retains another Actions 
   assert.equal(report.split("\n").filter((value) => value === line).length, 1, report);
 });
 
+test("daily report stops target-run history paging after the exact candidate is found", async () => {
+  const { api } = fixture();
+  const request = api.request.bind(api);
+  let targetPages = 0;
+  api.request = async (suffix) => {
+    const url = new URL("https://api.github.com" + suffix);
+    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+      targetPages += 1;
+      if (url.searchParams.get("page") !== "1") throw new Error("unexpected second target-run page");
+      const response = await request(suffix);
+      const match = response.workflow_runs[0];
+      const unrelated = Array.from({ length: 99 }, (_, index) => ({
+        ...match,
+        id: 2000 + index,
+        display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
+      }));
+      return { workflow_runs: [...unrelated, match] };
+    }
+    return request(suffix);
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true, report);
+  assert.equal(targetPages, 1, 'must stop after finding the newest exact candidate');
+});
 test("daily report deduplicates the exact Factory job but preserves another Actions suite failure", async () => {
   const { api } = fixture();
   const request = api.request.bind(api);

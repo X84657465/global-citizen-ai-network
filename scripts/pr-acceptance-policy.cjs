@@ -159,7 +159,7 @@ function evaluateAcceptance(input) {
       if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factoryRunHeadSha ||
           job.status !== "completed" || job.conclusion !== "success") {
         failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
-          detail: `${required.name}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and exact HEAD ${factory.headSha}; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, head=${job.headSha || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
+          detail: `${required.name}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and exact workflow-run HEAD ${factoryRunHeadSha}; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, head=${job.headSha || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
       for (const name of required.steps) {

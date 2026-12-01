@@ -93,16 +93,19 @@ jobs:
               }
             }
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, requiredJobNames }) => {
-              const runQuery = { owner, repo, workflow_id: workflow.id, event, per_page: 100 };
-              if (event === 'pull_request_target') runQuery.branch = auditedPr.head.ref;
+              const runQuery = { owner, repo, workflow_id: workflow.id, event,
+                created: '<=' + new Date(evidenceCutoff).toISOString(), per_page: 100 };
+              if (event === 'pull_request_target') runQuery.branch = auditedPr.base.ref;
               else runQuery.head_sha = headSha;
-              const response = await github.rest.actions.listWorkflowRuns(runQuery);
-              const runs = response.data.workflow_runs.filter(run =>
+              const runHistory = await github.paginate(github.rest.actions.listWorkflowRuns, runQuery);
+              const runs = runHistory.filter(run =>
+                Number.isFinite(Date.parse(run.created_at || '')) &&
+                Date.parse(run.created_at) <= evidenceCutoff &&
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
                 matchesPullRequestRun(run, auditedPr, fallbackEvidence, event) &&
                 (event === 'pull_request_target' || !isMetadataOnlyCiRun(run, headSha)) &&
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
-              );
+              ).sort((a,b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
               const eligible = [];
               let latestObserved = null;
               for (const run of runs) {
@@ -346,14 +349,15 @@ jobs:
               };
 
               const trustedDisplayTitle = 'Factory Trusted Live Fencing PR-' + prNumber + ' @ ' + headSha;
-              const trustedRunsResponse = await github.rest.actions.listWorkflowRuns({
-                owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main', per_page: 100
-              });
-              const trustedRuns = trustedRunsResponse.data.workflow_runs
-                .filter(run => run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
-                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
-                  run.display_title === trustedDisplayTitle && run.actor?.login?.toLowerCase() === owner.toLowerCase() &&
-                  run.triggering_actor?.login?.toLowerCase() === owner.toLowerCase() && Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0)
+              const trustedRuns = (await github.paginate(github.rest.actions.listWorkflowRuns, {
+                owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main',
+                created: '<=' + new Date(evidenceCutoff).toISOString(), per_page: 100
+              })).filter(run => Number.isFinite(Date.parse(run.created_at || '')) &&
+                Date.parse(run.created_at) <= evidenceCutoff &&
+                run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
+                normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
+                run.display_title === trustedDisplayTitle && run.actor?.login?.toLowerCase() === owner.toLowerCase() &&
+                run.triggering_actor?.login?.toLowerCase() === owner.toLowerCase() && Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0)
                 .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const selectedTrustedRun = trustedRuns[0] || null;
               trustedLiveFencing = {

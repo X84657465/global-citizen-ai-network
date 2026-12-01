@@ -109,6 +109,19 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const data = await request(suffix + separator + "per_page=100&page=" + page);
     return field ? data?.[field] : data;
   });
+  const firstMatchingRun = async (suffix, field, predicate) => {
+    for (let page = 1; page <= 10; page += 1) {
+      const separator = suffix.includes('?') ? '&' : '?';
+      const data = await request(suffix + separator + 'page=' + page);
+      const batch = field ? data?.[field] : data;
+      if (!Array.isArray(batch)) throw new Error('Workflow runs response is incomplete.');
+      const matches = batch.filter(predicate)
+        .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
+      if (matches.length) return matches[0];
+      if (batch.length < 100) return null;
+    }
+    throw new Error('Workflow run search exceeded the 10-page safety limit without a matching candidate; refusing incomplete history.');
+  };
   const lines = ["# 工廠每日巡檢", "", "- 採樣時間 " + timestamp(now), ""];
 
   async function exactRun(file, sha, branch, event, pull = null) {
@@ -121,14 +134,17 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       query.set("head_sha", sha);
       query.set("branch", branch);
     }
-    const runs = await pages("/actions/workflows/" + file + "/runs?" + query, "workflow_runs");
-    if (!Array.isArray(runs)) throw new Error("Workflow runs response is incomplete.");
-    const matchingRuns = runs.filter((run) =>
-      run.event === event && normalizeWorkflowPath(run.path) === ".github/workflows/" + file &&
-      !isMetadataOnlyCiRun(run, sha) &&
-      (pull ? matchesPullRequestRun(run, pull, undefined, event) : run.head_sha === sha && run.head_branch === branch))
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
-    const [run] = matchingRuns;
+    query.set("sort", "created");
+    query.set("direction", "desc");
+    const run = await firstMatchingRun(
+      "/actions/workflows/" + file + "/runs?" + query,
+      "workflow_runs",
+      (candidate) => candidate.event === event &&
+        normalizeWorkflowPath(candidate.path) === ".github/workflows/" + file &&
+        !isMetadataOnlyCiRun(candidate, sha) &&
+        (pull ? matchesPullRequestRun(candidate, pull, undefined, event)
+          : candidate.head_sha === sha && candidate.head_branch === branch)
+    );
     if (!run) return null;
     if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) {
       throw new Error("Exact workflow run is missing an attempt identity.");

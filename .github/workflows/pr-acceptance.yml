@@ -180,11 +180,63 @@ jobs:
               return;
             }
             const headSha = pr.head.sha;
+            const persistEarlyHold = async (reason, expectedHeadSha) => {
+              const snapshot = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+              if (snapshot.data.state !== 'open' || snapshot.data.base?.ref !== 'main' ||
+                  snapshot.data.head?.sha !== expectedHeadSha || snapshot.data.head?.ref !== pr.head.ref ||
+                  snapshot.data.draft !== pr.draft) {
+                core.warning('Skipped early HOLD update because PR #' + prNumber + ' changed during evaluation.');
+                return false;
+              }
+              const labels = await github.rest.issues.listLabelsOnIssue({
+                owner, repo, issue_number: prNumber, per_page: 100
+              });
+              if (!labels.data.some(label => label.name === holdLabel)) {
+                try {
+                  await github.rest.issues.createLabel({
+                    owner, repo, name: holdLabel, color: 'B60205',
+                    description: 'Advisory hold: PR acceptance gate has not passed.'
+                  });
+                } catch (error) {
+                  if (error.status !== 422) throw error;
+                }
+                await github.rest.issues.addLabels({ owner, repo, issue_number: prNumber, labels: [holdLabel] });
+              }
+              const verifiedPr = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+              if (verifiedPr.data.state !== 'open' || verifiedPr.data.base?.ref !== 'main' ||
+                  verifiedPr.data.head?.sha !== expectedHeadSha || verifiedPr.data.head?.ref !== pr.head.ref ||
+                  verifiedPr.data.draft !== pr.draft) {
+                core.warning('PR #' + prNumber + ' changed while applying the early HOLD label; skipped the comment update.');
+                return false;
+              }
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: prNumber, per_page: 100
+              });
+              const holdBody = [
+                marker,
+                '## PR Acceptance Gate',
+                '- PR: #' + prNumber,
+                '- Evaluated HEAD SHA: ' + expectedHeadSha,
+                '- Result: **HOLD**',
+                '- Reason: ' + reason,
+                '',
+                '> Advisory only: this label and report do not create a server-side merge lock.'
+              ].join('\n');
+              const previous = comments.find(comment => comment.body && comment.body.includes(marker));
+              if (previous) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: previous.id, body: holdBody });
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body: holdBody });
+              }
+              return true;
+            };
             const mainBranchResponse = await github.rest.repos.getBranch({ owner, repo, branch: 'main' });
             const currentBaseSha = mainBranchResponse.data.commit.sha;
             const validSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value);
             if (!validSha(pr.base.sha) || !validSha(currentBaseSha) || !validSha(headSha)) {
-              core.setFailed('PR #' + prNumber + ' has incomplete base, main, or HEAD SHA metadata; refusing unverified Factory evidence.');
+              const message = 'PR #' + prNumber + ' has incomplete base, main, or HEAD SHA metadata; refusing unverified Factory evidence.';
+              await persistEarlyHold(message, headSha);
+              core.setFailed(message);
               return;
             }
             const [baseToCurrentResponse, currentToHeadResponse] = await Promise.all([
@@ -206,7 +258,9 @@ jobs:
               baseToCurrentStatus: baseToCurrentResponse.data.status,
               currentToHeadStatus: currentToHeadResponse.data.status
             })) {
-              core.setFailed('PR #' + prNumber + ' base/main/HEAD ancestry is not linear: the pinned PR base must be an ancestor of current main, and current main must be an ancestor of the candidate HEAD.');
+              const message = 'PR #' + prNumber + ' base/main/HEAD ancestry is not linear: the pinned PR base must be an ancestor of current main, and current main must be an ancestor of the candidate HEAD.';
+              await persistEarlyHold(message, headSha);
+              core.setFailed(message);
               return;
             }
             if (eventSha && eventSha !== headSha) {
@@ -574,6 +628,14 @@ jobs:
                 currentPrResponse.data.draft !== pr.draft) {
               core.setFailed('PR #' + prNumber + ' changed while evaluating ' + headSha + ' against ' + pr.base.ref +
                 '; skipping stale acceptance updates.');
+              return;
+            }
+            const latestMainResponse = await github.rest.repos.getBranch({ owner, repo, branch: 'main' });
+            if (latestMainResponse.data.commit.sha !== currentBaseSha) {
+              const message = 'main advanced from ' + currentBaseSha + ' to ' + latestMainResponse.data.commit.sha +
+                ' while evaluating PR #' + prNumber + '; stale acceptance state was not published.';
+              await persistEarlyHold(message, headSha);
+              core.setFailed(message);
               return;
             }
             if (!evaluation.accepted) {
