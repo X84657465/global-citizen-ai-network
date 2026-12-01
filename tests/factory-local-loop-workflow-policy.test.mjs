@@ -21,13 +21,15 @@ function workflowJob(name) {
   return next ? rest.slice(0, next.index) : rest;
 }
 
-test("Factory Windows E2E supersedes stale owner-PR synchronize runs only", () => {
+test("Factory Windows E2E isolates branch diagnostics from trusted PR concurrency", () => {
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' && 'factory-local-loop-windows-validation-pr-789') || 'factory-local-loop-windows-validation' }}"));
+  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && format('factory-local-loop-windows-validation-diagnostic-{0}', github.ref_name)) || 'factory-local-loop-windows-validation' }}"));
   assert.ok(concurrency.includes("cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}"),
-    "only the same PR's newer synchronize may supersede its stale E2E run");
+    "only a same-PR synchronize or a diagnostic branch update may supersede its own run");
+  assert.doesNotMatch(concurrency, /factory-local-loop-windows-validation-pr-789[\x27\x22]/,
+    "branch diagnostics must not use a trusted PR concurrency group");
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
