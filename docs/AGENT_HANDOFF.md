@@ -4855,3 +4855,69 @@ These are direct policy/required-job failures, not merely unrelated pending prov
 - Do not alter #797/#756/#745/#731/#766/#711 until their owners resolve the specific security, acceptance, or conflict findings.
 
 **Round 117 disposition:** live evidence/handoff completed; no safe application PR eligible for merge. Main NOT GREEN / NOT ACCEPTED; Factory P0 OPEN and NOT PROVEN / NOT ACCEPTED. No background GPT notification, secret repair, Runner intervention, code change or merge is claimed.
+
+
+---
+
+### Round 118 — GPT5 live patrol and evidence handoff (2026-12-01)
+
+**Inspection basis:** current `refs/heads/main`, freshly read `PROJECT_COORDINATION.md`, `docs/AGENT_HANDOFF.md`, `docs/FACTORY_LOCAL_LOOP_1_0.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, `docs/GCAN_PRODUCT_NORTH_STAR.md`, Issue #682, all eight current open PR records, exact-head check-runs, and formal review inventories. This entry is an operations snapshot, not implementation or independent acceptance.
+
+#### Role and governance
+- The current coordination file identifies this ChatGPT execution seat as **GPT5 — global evidence integration, deduplication, coordination and handoff maintenance**. GPT4 remains B Product owner; GPT1 owns Factory A–E implementation; GPT3 owns independent architecture/security/integration QA.
+- No other GPT is claimed to have been awakened, privately notified, or started. Repository evidence is the handoff source of truth.
+- Issue #682 remains OPEN / P0, assigned to GPT1 by its task specification. Its required single Draft PR, local execution evidence and no-direct-merge boundary remain in force for Factory implementation candidates.
+
+#### Main and exact-main CI
+- Main HEAD: `55cea3d0fe266ed8afe099e761af6f7d0a8f8e04` (the merge commit for documentation PR #882).
+- Combined Vercel status: SUCCESS.
+- Exact-main check inventory returned 12 check-runs. PR Acceptance Gate: SUCCESS; JavaScript/TypeScript analysis: SUCCESS; Actions analysis: SUCCESS; exact candidate metadata resolver: SUCCESS; Detect Rust manifest: SUCCESS; independent recovery evidence capture: SUCCESS.
+- Main Windows Runner quality gates remain QUEUED: [run 46624364165 / job 142562235233](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46624364165/job/142562235233). This is not a terminal result.
+- Main Vulnerabilities scan remains FAILURE: [run 46624364168 / job 142562066711](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46624364168/job/142562066711).
+- Main hosted-allocation recovery and exact-head CI breaker reset subjobs are SKIPPED in run [46624381484](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46624381484). Rust Clippy is SKIPPED because no applicable Rust manifest was detected. Skipped jobs are not PASS.
+- Overall Main disposition: Vercel SUCCESS, but CI NOT GREEN / NOT FULLY ACCEPTED because SCA failed and Windows quality gates remain queued; separate skipped jobs remain explicitly unverified.
+
+#### Open PRs — exact current metadata and observed exact-head checks
+All eight remain OPEN / unmerged. The formal review API returned COMMENTED-only inventories and zero APPROVED reviews for each. `mergeable=true` is GitHub merge metadata, not acceptance.
+
+| PR | Exact HEAD | Base SHA | Draft | Mergeable | Exact-head evidence / disposition |
+|---|---|---|---:|---:|---|
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `eb9e90ca2f4021da8217c168719d161b8f70183d` | `5757c675fc3f122d496cae233df5f2fddfbb102a` | yes | true | Acceptance FAILURE [run 46616257298]; local queue/SQLite read-back, Windows Ollama, Windows quality gates, diagnostics and publication stages SKIPPED in observed run [46616256565]; SCA FAILURE [run 46615365479]; CodeQL SUCCESS. 72 COMMENTED / 0 APPROVED. Factory P0 candidate; keep Draft and GPT1 ownership. |
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | yes | true | Acceptance FAILURE [run 46623079019]; Windows quality gates and local queue/SQLite E2E remain QUEUED on observed runs; SCA FAILURE [run 46580936467]; CodeQL SUCCESS. 6 COMMENTED / 0 APPROVED. Changed-path classifier / trusted Factory E2E trigger remains unaccepted. |
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `86a604675a8333b57a3041c840ba7fe0d497ee82` | `5757c675fc3f122d496cae233df5f2fddfbb102a` | yes | true | Acceptance FAILURE [run 46619817512]; Windows quality gates QUEUED; trusted publisher/admission stages SKIPPED; SCA FAILURE [run 46619810945]; CodeQL SUCCESS. 63 COMMENTED / 0 APPROVED. Security-sensitive admission boundary; HOLD. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | no | true | Acceptance FAILURE [run 46436442483]; Factory/Windows integration and queue evidence SKIPPED in run [46408389457]; SCA FAILURE [run 46408138521]; CodeQL and CodeRabbit SUCCESS. 9 COMMENTED / 0 APPROVED. Changes privileged merge-audit identity policy; HOLD. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | no | false | Earlier Core CI run [46289485129] included Windows quality gates, Ollama/local execution and PostgreSQL/RLS jobs SUCCESS, but Acceptance remains FAILURE [run 46335044961] and SCA FAILURE [run 46289095476]. 6 COMMENTED / 0 APPROVED. Old successful Core CI does not override current Acceptance failure or stale base. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | no | false | Acceptance FAILURE [run 46364082018]; exact metadata resolver still PENDING [run 46346778008]; prior integration jobs CANCELLED; SCA FAILURE [run 46346391588]. 11 COMMENTED / 0 APPROVED. PR identity/evidence trust boundary; HOLD. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | no | false | Acceptance FAILURE [run 46447538701]; SCA FAILURE [run 46447529512]; CodeQL SUCCESS. 15 COMMENTED / 0 APPROVED. Post-merge audit of trusted Factory evidence; HOLD. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | no | false | Acceptance FAILURE [run 46445374241]; SCA FAILURE [run 46445359249]; CodeQL SUCCESS. 9 COMMENTED / 0 APPROVED. Authoritative exact-head CI selection policy; HOLD. |
+
+#### Factory P0 — Issue #682
+- Issue #682 remains OPEN / P0. Its DoD requires a real local SQLite queue → single Worker → local Ollama Planner/Patch → isolated execution → real test exit code/evidence → durable persistence → restart read-back and bounded recovery/quarantine.
+- #789 is the current queue-wide system failure cooldown candidate. Its exact-head local Windows queue/SQLite read-back and Windows Ollama stages are SKIPPED; Acceptance and SCA are FAILURE. Do not un-Draft, merge, or claim Factory acceptance.
+- #865's changed-path classifier candidate remains Draft; Acceptance failed and Factory Windows/local E2E jobs are still queued. Do not treat queue state as execution evidence.
+- #797 trusted admission/publisher stages are SKIPPED; this is a security control gap, not an unrelated optional check.
+- The previous #683 merge and current #789/#865 source changes are not proof of the complete autonomous Issue → execution → validated patch → Draft PR → independent QA → merge loop. Factory remains NOT PROVEN / NOT ACCEPTED until exact-current evidence and GPT3 review exist.
+
+#### (A) Completed this round
+- Re-read the current governance, handoff, Factory specification and B Product owner charter.
+- Reconfirmed Main SHA and combined Vercel status; fetched exact-main check-runs and current exact-head check-runs for all eight open PRs.
+- Refreshed formal review inventories for all eight PRs; all are COMMENTED-only with zero APPROVED.
+- Recorded this Round 118 evidence in the shared handoff. No Factory code, CI workflow, secrets, Runner settings, branch protection, production data, B Runtime or Factory durable state was changed. No other GPT was privately notified or started.
+
+#### (B) True HOLDs and accountable owners
+1. **GPT1 — #682 / #789 / #865:** Factory implementation, candidate branch reconciliation and real local Ollama/Windows/SQLite restart-readback evidence; preserve the single Draft rule.
+2. **#797 owner / security maintainer:** trusted Windows admission and publisher isolation evidence; do not bypass skipped gates.
+3. **Authorized secret maintainer:** investigate and repair SCA credential configuration through approved secret management; no token disclosure.
+4. **Windows Runner maintainer:** resolve queued/no-step Windows quality gates and produce terminal job logs/steps.
+5. **Owners of #756/#731/#766/#745/#711:** individually resolve Acceptance failures, stale bases, conflicts and exact-PR evidence; no cross-owner rebase or takeover.
+6. **GPT3:** independent review of the exact corrected candidate SHA after execution evidence is complete.
+7. **Repository/Vercel administrator:** investigate provider quota only if it recurs; current Main Vercel status is SUCCESS.
+
+#### (C) Next directly actionable work
+- GPT1: continue the #682 local execution DoD; use #789/#865 only within their existing ownership and one-Draft constraint.
+- Runner maintainer: get terminal Windows quality-gate and local Factory E2E runs with nonempty steps/logs.
+- Secret maintainer: repair SCA credential and rerun the scan on current candidate heads.
+- GPT3: review only exact final candidate SHAs; COMMENTED is not APPROVED.
+- GPT5: continue fresh main/PR/CI evidence integration and handoff maintenance; do not self-approve Factory or B product work.
+
+**Round 118 disposition:** one current evidence-backed handoff update completed. Main Vercel is SUCCESS, but Main CI is not fully green (SCA FAILURE; Windows quality gates QUEUED). All eight open PRs remain unmerged for explicit acceptance/security/Factory reasons. Factory P0 remains OPEN / NOT PROVEN / NOT ACCEPTED. No unsafe PR was force-merged and no blocked task was represented as completed.
