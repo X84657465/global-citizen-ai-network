@@ -606,3 +606,33 @@ test("candidate changed-file pagination accepts exactly the 3000-file API ceilin
   assert.equal(identityReads, 2);
   assert.match(output, /applicable=false/);
 });
+
+test("acceptance policy consumer changes and renames require the admission policy lane", async () => {
+  const { isCandidateAdmissionPolicyApplicable } = (await import("../scripts/pr-acceptance-policy.cjs")).default;
+  const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs","scripts/pr-acceptance-policy.cjs",".github/workflows/pr-acceptance.yml","tests/pr-acceptance-policy.test.mjs"];
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const producer = ci.slice(ci.indexOf("  candidate-admission-policy-tap:"));
+  const match = producer.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE\n/);
+  assert.ok(match, "candidate applicability script missing");
+  const script = match[1].replace(/^\s*import \{ appendFileSync, existsSync \} from "node:fs";\s*/, "");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const evaluate = new AsyncFunction("process", "fetch", "appendFileSync", "existsSync", "console", script);
+  for (const path of paths) {
+    assert.equal(isCandidateAdmissionPolicyApplicable([path]), true, path);
+    assert.throws(() => resolveCandidateAdmissionPolicyApplicability({ changedFiles: [path], candidateTestExists: false }), /omits its required regression test/, path);
+    for (const renamed of [false, true]) {
+      const files = [renamed ? { filename: "docs/renamed.md", previous_filename: path, status: "renamed" } : { filename: path, status: "modified" }];
+      const env = { GH_TOKEN: "fixture", GH_REPOSITORY: "owner/repo", PR_NUMBER: "1",
+        EXPECTED_BASE_SHA: "a".repeat(40), EXPECTED_HEAD_SHA: "b".repeat(40), GITHUB_OUTPUT: "fixture" };
+      const fetch = async url => ({ ok: true, json: async () => url.includes("/files?") ? files : {
+        base: { sha: env.EXPECTED_BASE_SHA }, head: { sha: env.EXPECTED_HEAD_SHA }, changed_files: 1
+      } });
+      let output = "";
+      const invoke = exists => evaluate({ env }, fetch, (_, data) => { output += data; }, () => exists, { log() {} });
+      await assert.rejects(() => invoke(false), /omits its required regression test/, path);
+      assert.equal(output, "", path);
+      await invoke(true);
+      assert.match(output, /applicable=true/, path);
+    }
+  }
+});

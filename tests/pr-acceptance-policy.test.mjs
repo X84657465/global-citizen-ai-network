@@ -480,7 +480,7 @@ test("acceptance rejects incomplete changed-file snapshots before classification
 
 test("candidate admission policy changes require exact CI jobs and executed TAP steps", () => {
   const { isCandidateAdmissionPolicyApplicable } = require("../scripts/pr-acceptance-policy.cjs");
-  const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs"];
+  const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs","scripts/pr-acceptance-policy.cjs",".github/workflows/pr-acceptance.yml","tests/pr-acceptance-policy.test.mjs"];
   for (const path of paths) assert.equal(isCandidateAdmissionPolicyApplicable([path]), true);
   assert.equal(isCandidateAdmissionPolicyApplicable(["docs/a.md"]), false);
   assert.equal(isCandidateAdmissionPolicyApplicable(["lib/agent-factory-local-worker.mjs"]), false);

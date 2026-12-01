@@ -51,7 +51,10 @@ const CANDIDATE_ADMISSION_POLICY_PATHS = new Set([
   ".github/workflows/ci.yml",
   ".github/workflows/factory-candidate-admission.yml",
   "tests/factory-candidate-admission-policy.test.mjs",
-  "scripts/factory-candidate-policy-applicability.mjs"
+  "scripts/factory-candidate-policy-applicability.mjs",
+  "scripts/pr-acceptance-policy.cjs",
+  ".github/workflows/pr-acceptance.yml",
+  "tests/pr-acceptance-policy.test.mjs",
 ]);
 function isCandidateAdmissionPolicyApplicable(changedFiles) {
   if (!Array.isArray(changedFiles) || changedFiles.some(path => typeof path !== "string" || !path.trim())) {

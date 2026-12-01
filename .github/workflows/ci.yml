@@ -980,6 +980,9 @@ jobs:
             ".github/workflows/factory-candidate-admission.yml",
             "tests/factory-candidate-admission-policy.test.mjs",
             "scripts/factory-candidate-policy-applicability.mjs",
+            "scripts/pr-acceptance-policy.cjs",
+            ".github/workflows/pr-acceptance.yml",
+            "tests/pr-acceptance-policy.test.mjs",
           ]);
           const touchesPolicy = changedFiles.some((file) =>
             policyPaths.has(file.filename) || policyPaths.has(file.previous_filename)

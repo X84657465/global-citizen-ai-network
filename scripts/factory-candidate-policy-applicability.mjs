@@ -3,6 +3,9 @@ export const CANDIDATE_ADMISSION_POLICY_PATHS = Object.freeze([
   ".github/workflows/factory-candidate-admission.yml",
   "tests/factory-candidate-admission-policy.test.mjs",
   "scripts/factory-candidate-policy-applicability.mjs",
+  "scripts/pr-acceptance-policy.cjs",
+  ".github/workflows/pr-acceptance.yml",
+  "tests/pr-acceptance-policy.test.mjs",
 ]);
 
 export function resolveCandidateAdmissionPolicyApplicability({ changedFiles, candidateTestExists } = {}) {
