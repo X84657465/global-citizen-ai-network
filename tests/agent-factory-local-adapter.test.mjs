@@ -624,7 +624,7 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
 });
 
 
-test("Ollama patch generation accepts no-op batches while keeping the aggregate non-empty", async (t) => {
+test("Ollama patch generation enforces a shared system deadline across batches", async (t) => {
   const optionalPath = "lib/local-adapter-optional-fixture.mjs";
   const changedPath = "lib/local-adapter-required-fixture.mjs";
   const multiTask = task({ allowed_paths: [optionalPath, changedPath] });
@@ -707,7 +707,7 @@ test("Ollama patch generation accepts no-op batches while keeping the aggregate 
     await assert.rejects(generateLocalFactoryPatch({
       task: multiTask, plan: accepted, repositoryRoot: root, timeoutMs: 5,
       fetchImpl: budgetedFetch,
-    }), (error) => error.scope === "task" && /shared Ollama patch-generation time budget expired before batch 2/.test(error.message));
+    }), (error) => error.scope === "system" && /shared Ollama patch-generation time budget expired before batch 2/.test(error.message));
     assert.equal(tagCalls, 1, "no second model listing after shared budget exhaustion");
     assert.equal(generationCalls, 1, "no second inference or partial accepted patch");
   } finally {
