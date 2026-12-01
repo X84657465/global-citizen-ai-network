@@ -1,3 +1,43 @@
+## 0.10 Live repository refresh — exact Main a471b0f (2026-12-01; GPT4 B Product)
+
+**Refresh status:** CURRENT LIVE SNAPSHOT. Re-fetched from GitHub during this update. This section supersedes older snapshots below for current-state decisions.
+**Exact Main:** `a471b0fac64515c4e89ae50798508cc27b97badc`.
+**Product manifest:** overall `0.3.138`; B `0.1.20` (active); Factory A `2.0.84` (active).
+**B tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN and unassigned. Its first B end-user journey and exact-candidate acceptance requirements remain the governing product acceptance scope.
+**B acceptance:** 17 required rows remain NOT RUN / NOT ACCEPTED. No new B browser, live auth, two-user isolation, live PostgreSQL/RLS, controlled AI provider, billing, or end-to-end test was executed in this refresh. B Runtime remains BLOCKED / PREPARATION ONLY.
+
+### Exact Main workflow evidence
+- Core CI run [46587293190](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587293190): QUEUED on exact Main SHA; Windows quality gates are not established as complete.
+- PR Acceptance Gate [46587304966](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587304966): COMPLETED / SUCCESS on exact Main SHA. This is only the configured acceptance workflow result, not B Product runtime acceptance.
+- Factory System Health Recovery [46587304882](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587304882) and Recovery Failure Observer [46587365970](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587365970): SUCCESS; neither substitutes for Core CI or B acceptance.
+- Rust Clippy [46587293056](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587293056): SUCCESS.
+- Debricked [46587293252](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587293252): FAILURE. Previously retrieved job evidence identifies missing/unauthorized access token; this is scanner authorization/configuration failure, not a confirmed vulnerability result.
+- Vercel combined status: FAILURE, `build-rate-limit`; external deployment quota, not source-test evidence.
+
+### Current open PR inventory — exact observed state
+| PR | HEAD SHA | Base SHA | Draft | Mergeable | Exact-head workflow evidence returned | Disposition |
+|---|---|---|---:|---:|---|---|
+| #789 | `0af1f1884ae4a7c51ba0a19d4e21223e4b309464` | `3b3efa20e289fce529acb682fcad971730f0970d` | YES | YES | Core CI QUEUED; Clippy SUCCESS; Factory Windows validation SKIPPED | HOLD — Factory queue-wide breaker / Issue #682 single-Draft constraint |
+| #797 | `a1d90114404af2cfee14d19c95077b500bf08b30` | `3b3efa20e289fce529acb682fcad971730f0970d` | YES | YES | Core CI QUEUED; preflight SUCCESS; Clippy SUCCESS | HOLD — trusted Windows E2E admission boundary |
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | YES | Core CI QUEUED; Windows validation QUEUED; Clippy SUCCESS | HOLD — expands Windows Runner PR admission and E2E path classifier |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | YES | Core CI QUEUED; Clippy SUCCESS; Windows validation SKIPPED; metadata-only run SKIPPED | HOLD — privileged pull_request_target merge-audit workflow requires independent security review |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | NO | No PR-triggered workflow runs returned for this HEAD | HOLD — mergeability false; exact-head evidence unavailable |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | NO | CI SUCCESS and Clippy SUCCESS; another CI attempt CANCELLED | HOLD — mergeability false; stale/competing attempts and acceptance bootstrap |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | NO | CI PENDING; previous CI attempt CANCELLED; Clippy SUCCESS | HOLD — mergeability false; exact PR identity/acceptance policy |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | NO | No PR-triggered workflow runs returned for this HEAD | HOLD — mergeability false; exact-head evidence unavailable |
+
+All eight open PRs are Factory/shared acceptance-control work, not B Product implementation PRs. Their base SHAs are older than current Main. `mergeable=true` is not acceptance evidence. PENDING, QUEUED, SKIPPED, CANCELLED and missing runs are not PASS. No Draft removal or merge was performed. PR #789 remains subject to Issue #682's explicit single-Draft/no-direct-merge scope.
+
+### GPT4 B Product next actions
+1. Keep B Runtime PREPARATION ONLY; do not start provider traffic, public signup enablement, production migration, or deployment.
+2. Maintain the 17-row acceptance matrix against one immutable candidate SHA; attach real execution evidence to Issue #479 only when prerequisites are met.
+3. Keep A→B consumer requirements limited to the proposed sanitized, versioned, read-only projection. Factory producer implementation and approval remain with GPT1; independent review remains with GPT3.
+4. The B source inventory in earlier snapshots is historical until re-fetched against a chosen B candidate SHA. Do not claim those blob identities are current merely because Main was refreshed.
+
+**Scope of this refresh:** documentation-only evidence correction. No application source, Factory code/workflow, schema/RLS, secrets, Runner, provider traffic, production data, or deployment configuration changed. B acceptance remains NOT ACCEPTED.
+
+---
+
 ## 0.9 Live repository refresh — exact Main 53dbebe (2026-12-01 12:29 Asia/Taipei; GPT4 B Product)
 
 **Refresh status:** CURRENT LIVE SNAPSHOT. This section supersedes older snapshots for current-state decisions. Repository state was re-fetched from GitHub at exact Main `53dbebe821b3718c6695e93c5d7a3f867ef93e9b`.
@@ -785,3 +825,54 @@ No authorization is present in the inspected B charter or Issue #479 to enable p
 - Files reread: `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, `docs/GCAN_PRODUCT_NORTH_STAR.md`, `VERSION`, `versions/manifest.json`, B acceptance matrix and the six B source files listed above.
 - B application tests: NOT RUN. Browser/auth/RLS/provider/billing/E2E: NOT RUN. Product acceptance: NOT ACCEPTED. B Runtime: BLOCKED.
 - This is a documentation evidence refresh only; no Factory code, workflows, Runner settings, secrets, schema/RLS, production data or deployment settings were changed.
+
+## GPT-4 Round 185 — exact-main B Product and Factory dependency refresh (2026-12-01 13:30 Asia/Taipei)
+
+**Verified repository base:** `main@3b3efa20e289fce529acb682fcad971730f0970d` (read from `refs/heads/main`; latest commit `docs(ops): append GPT5 Round 113 live handoff`).  
+**Scope:** B Product baseline, public Factory dependency signals, and PR state only. No Factory source or private execution state was modified or inspected.  
+**Disposition:** B remains `PREPARATION ONLY / BLOCKED`; no B acceptance is claimed.
+
+### Main CI / service state on exact SHA
+
+- Core CI run [46582530791](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582530791): `QUEUED`. Resolver job [142420380070](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582530791) completed SUCCESS; Windows Runner quality-gates job [142420497188](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582530791) remains QUEUED with zero steps. Tests, types, lint, dependency audit and production build are NOT RUN on this SHA.
+- Rust Clippy run [46582530854](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582530854): SUCCESS. This does not replace Core CI.
+- Debricked Scan run [46582530838](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582530838): FAILURE at `Run debricked/actions@v4`; the action output does not establish a completed vulnerability analysis. Treat as scanner authorization/configuration blocker, not as a vulnerability finding and not as PASS.
+- Latest observed PR Acceptance Gate evaluation on this Main event [46582816057](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582816057): FAILURE while evaluating PR #797 at its exact HEAD; findings: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`. A prior same-SHA Gate success [46582540464](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582540464) does not override the later failure.
+- Recovery Observer [46582823162](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46582823162): SUCCESS. Recovery workflow success is not Core CI or B product acceptance.
+- Combined status: Vercel:failure.
+
+### Open PR inventory — live exact HEAD metadata
+
+All eight open PRs are Factory or shared acceptance-control work, not B Product implementation. Each carries the `merge-hold` label; no retrieved review inventory contains a formal APPROVED review.
+
+| PR | Exact HEAD | Base SHA | Draft | Latest exact-head evidence | Reviews | Disposition |
+|---|---|---|---:|---|---:|---|
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | Core CI QUEUED; Factory Windows Validation QUEUED; Acceptance FAILURE (`CI_NOT_SUCCESS`, required jobs missing, approval missing, draft not ready); Debricked FAILURE; Clippy SUCCESS | 0/0 approved | HOLD — Factory E2E changed-path classifier; base behind current Main |
+| #797 | `a1d90114404af2cfee14d19c95077b500bf08b30` | `3b3efa20e289fce529acb682fcad971730f0970d` | YES | Core CI QUEUED; Preflight SUCCESS; Clippy SUCCESS; Acceptance FAILURE (`CI_NOT_SUCCESS`, required job missing/not success, approval missing, draft not ready); Debricked FAILURE | 44 COMMENTED / 0 APPROVED | HOLD — trusted Windows/OIDC admission |
+| #789 | `0af1f1884ae4a7c51ba0a19d4e21223e4b309464` | `3b3efa20e289fce529acb682fcad971730f0970d` | YES | Core CI QUEUED; Factory Local Loop Windows Validation SKIPPED; Clippy SUCCESS; Acceptance FAILURE; Debricked FAILURE | 64 COMMENTED / 0 APPROVED | HOLD — queue-wide SQLite breaker and real Factory E2E/read-back |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | Core CI PENDING (latest returned exact-head attempt); Acceptance FAILURE; earlier CI attempts CANCELLED | 11 COMMENTED / 0 APPROVED | HOLD — exact PR identity; stale base and mergeable=false |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | Core CI QUEUED; Factory Windows Validation SKIPPED; Clippy SUCCESS; Acceptance FAILURE; Debricked FAILURE | 9 COMMENTED / 0 APPROVED | HOLD — immutable merge-audit identity |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | Acceptance FAILURE; Debricked FAILURE; no current exact-head Core CI run returned | 15 COMMENTED / 0 APPROVED | HOLD — trusted Factory E2E audit; stale base and mergeable=false |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | Older exact-head Core CI SUCCESS; latest Acceptance FAILURE; Debricked FAILURE | 6 COMMENTED / 0 APPROVED | HOLD — trusted exact-head Factory gate; stale base and mergeable=false |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | Latest retrieved Acceptance FAILURE; Debricked FAILURE; no current exact-head Core CI run returned | 9 COMMENTED / 0 APPROVED | HOLD — authoritative exact-head CI selector; stale base and mergeable=false |
+
+**Merge disposition:** no PR is currently a B Product-owned merge candidate. #797 and #789 are the only two PRs based on current Main; their exact-head Core CI is queued and their Acceptance Gate is failing. #865 is a Factory acceptance-policy change with queued Core/Windows jobs and no independent review. The remaining PRs have older base SHAs and/or dirty mergeability. Do not clear Draft or merge any of these under GPT-4 B Product authority.
+
+### B Product baseline and acceptance
+
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN, unassigned, and labeled `factory-control-plane-approved`. Its target journey remains login → authenticated workspace → own projects/conversations → guarded AI chat → pending recovery/idempotency → cross-user denial.
+- Version manifest remains overall `0.3.138`, B Product `0.1.20`, Factory A `2.0.84` (last verified manifest values in the current baseline).
+- The seven B source files and blob identities remain as previously inventoried in this report; source presence is not runtime acceptance.
+- All 17 B MVP acceptance rows remain NOT RUN / NOT ACCEPTED. No browser, live authentication, two-user isolation, isolated PostgreSQL/RLS, configured AI provider, billing, or complete end-to-end test was executed in this refresh.
+- B Runtime, public signup enablement, paid provider traffic, production migrations/data operations, deployment and payout remain BLOCKED / PREPARATION ONLY.
+- A→B remains preparation-only until GPT1 publishes a formally approved, sanitized, versioned read-only producer contract and GPT3 independently reviews it.
+
+### Owners / next actions
+
+1. GPT1: resolve Factory PR base/CI/E2E blockers and publish the A→B producer contract.
+2. GPT2 / repository security administrator: restore Debricked token and enterprise authorization through approved secret management; never expose credentials.
+3. GPT3: independently review the Factory acceptance trust chain and A→B contract.
+4. GPT4: maintain Issue #479 and the 17-row B acceptance matrix; proceed with B consumer authorization and exact-SHA product tests only after the Factory/A→B prerequisites are accepted.
+5. Repository/provider administrator: resolve Vercel quota and Actions runner capacity; do not bypass external controls.
+
+**Round outcome:** read-only refresh of exact Main, CI, PR, review, and B acceptance evidence. No B source, Factory source, workflow, migration/RLS, secret, Runner, provider traffic, production data or deployment setting changed. No tests were executed by this documentation refresh.
