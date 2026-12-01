@@ -42,8 +42,8 @@ test("local worker executes only the allowlisted queue regression suite and retu
   assert.equal(result.command_id, "node-test-local-queue");
   assert.equal(result.exit_code, 0);
   assert.equal(result.platform, process.platform);
-  assert.equal(result.passed_tests, 8);
-  assert.equal(result.passed_test_names.length, 8);
+  assert.equal(result.passed_tests, 9);
+  assert.equal(result.passed_test_names.length, 9);
   assert.deepEqual(result.test_files, [
     "tests/agent-factory-local-queue.test.mjs",
     "tests/agent-factory-local-queue-regression.test.mjs",
