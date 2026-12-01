@@ -219,8 +219,20 @@ jobs:
           } else {
             throw "OIDC validation scope was not resolved."
           }
-          node --test @testPaths
-          if ($LASTEXITCODE -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed." }
+          $tapPath = Join-Path $env:RUNNER_TEMP "factory-admission-tests.tap"
+          node --test --test-reporter=tap @testPaths > $tapPath
+          $testExitCode = $LASTEXITCODE
+          if ($testExitCode -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed." }
+          if (-not (Test-Path -LiteralPath $tapPath -PathType Leaf)) { throw "Windows Factory TAP report was not created." }
+
+      - name: Validate Windows TAP report with trusted base parser
+        working-directory: .
+        env:
+          TAP_REPORT_PATH: ${{ runner.temp }}/factory-admission-tests.tap
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import { parseStrictTapSummary } from "./lib/agent-factory-local-sandbox.mjs"; const result = parseStrictTapSummary(readFileSync(process.argv[1], "utf8")); console.log(JSON.stringify(result)); if (!result.valid) process.exit(1);' $env:TAP_REPORT_PATH
+          if ($LASTEXITCODE -ne 0) { throw "Trusted TAP acceptance rejected missing, skipped, cancelled, todo, or incomplete test evidence." }
 
       - name: Exercise desktop supervisor harness
         run: |
