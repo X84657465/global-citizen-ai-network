@@ -134,10 +134,11 @@ jobs:
             "lib/agent-factory-coordinator-oidc-identity.mjs"
           )
           foreach ($path in $paths) {
-            if (Test-Path $path) {
-              node --check $path
-              if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $path" }
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+              throw "Required Factory source file is missing: $path"
             }
+            node --check $path
+            if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $path" }
           }
 
       - name: Run Windows Factory regression and OIDC authorization tests
