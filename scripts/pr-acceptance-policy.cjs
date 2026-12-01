@@ -377,14 +377,13 @@ function selectLatestPreMergeAttempt(attempts, evidenceCutoff) {
   }
   if (candidates.length === 0) return { status: "no_pre_merge_attempt", attempt: null };
 
-  candidates.sort((left, right) =>
-    left.startedAt - right.startedAt ||
-    (Number.isSafeInteger(left.attempt.runId) ? left.attempt.runId : 0) -
-      (Number.isSafeInteger(right.attempt.runId) ? right.attempt.runId : 0) ||
-    (Number.isSafeInteger(left.attempt.runAttempt) ? left.attempt.runAttempt : 0) -
-      (Number.isSafeInteger(right.attempt.runAttempt) ? right.attempt.runAttempt : 0)
-  );
-  return { status: "selected", attempt: candidates[candidates.length - 1].attempt };
+  candidates.sort((left, right) => right.startedAt - left.startedAt);
+  const latest = candidates[0];
+  if (candidates.some(({ startedAt, attempt }) => startedAt === latest.startedAt &&
+      (attempt.runId !== latest.attempt.runId || attempt.runAttempt !== latest.attempt.runAttempt))) {
+    return { status: "ambiguous_attempt_start_time", attempt: null };
+  }
+  return { status: "selected", attempt: latest.attempt };
 }
 
 function splitCreatedAtRange(startAt, endAt) {

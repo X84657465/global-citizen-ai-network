@@ -1,4 +1,5 @@
 name: AI Agent Task Preflight
+run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'Preflight metadata-only' || 'AI Agent Task Preflight' }} — ${{ github.event.pull_request.head.sha || github.sha }}
 
 on:
   push:

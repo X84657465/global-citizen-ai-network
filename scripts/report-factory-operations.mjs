@@ -127,9 +127,9 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
   async function exactRun(file, sha, branch, event, pull = null) {
     const query = new URLSearchParams({ event, per_page: "100" });
     if (event === "pull_request_target" && pull) {
-      // pull_request_target runs are attached to the trusted base ref/SHA.
-      // The immutable run-name and PR association bind the candidate HEAD.
-      query.set("branch", pull.base.ref);
+      // REST head fields identify the candidate; the immutable run-name binds
+      // that candidate HEAD to the trusted workflow base SHA.
+      query.set("branch", pull.head.ref);
     } else {
       query.set("head_sha", sha);
       query.set("branch", branch);

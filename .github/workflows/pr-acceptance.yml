@@ -72,6 +72,9 @@ jobs:
                 trustedBaseSha: match[3].toLowerCase() } : null;
             });
             const matchesPullRequestRun = (run, pull, fallbackEvidence, event = 'pull_request') => {
+              if (typeof policy.matchesPullRequestRun === 'function') {
+                return policy.matchesPullRequestRun(run, pull, fallbackEvidence, event);
+              }
               if (event === 'pull_request_target') {
                 if (run?.event !== event || !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
                 const identity = parseFactoryTargetRunTitle(run);
@@ -80,15 +83,14 @@ jobs:
                 return !!identity && identity.prNumber === pull.number &&
                   identity.candidateHeadSha === pull.head.sha &&
                   /^[0-9a-f]{40}$/i.test(identity.trustedBaseSha) &&
-                  identity.trustedBaseSha === run.head_sha && run.head_branch === pull.base.ref &&
-                  run.head_repository?.id === baseRepoId &&
+                  run.head_sha === pull.head.sha && run.head_branch === pull.head.ref &&
+                  Number.isSafeInteger(baseRepoId) && baseRepoId > 0 &&
+                  Number.isSafeInteger(pull.head?.repo?.id) && pull.head.repo.id > 0 &&
+                  run.head_repository?.id === pull.head.repo.id &&
                   run.repository?.id === baseRepoId &&
-                  candidate.number === pull.number && candidate.head?.ref === pull.head.ref &&
+                  candidate?.number === pull.number && candidate.head?.ref === pull.head.ref &&
                   candidate.head?.repo?.id === pull.head?.repo?.id &&
                   candidate.base?.ref === pull.base.ref && candidate.base?.repo?.id === baseRepoId;
-              }
-              if (typeof policy.matchesPullRequestRun === 'function') {
-                return policy.matchesPullRequestRun(run, pull, fallbackEvidence, event);
               }
               return run?.event === event && run.head_sha === pull.head.sha &&
                 run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
@@ -250,7 +252,10 @@ jobs:
                 { owner, repo, base: currentBaseSha, head: headSha,
                   headers: { accept: 'application/vnd.github+json' } }
               )
-            ]);
+            ]).catch(async error => {
+              await persistEarlyHold('Unable to verify PR base/main/HEAD ancestry.', headSha);
+              throw error;
+            });
             if (!isPullRequestBasedOnCurrentMain({
               baseSha: pr.base.sha,
               currentBaseSha,
@@ -383,7 +388,8 @@ jobs:
               event: 'pull_request', per_page: 100
             });
             const matchingPreflightRuns = preflightRuns
-              .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/agent-task-preflight.yml')
+              .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/agent-task-preflight.yml' &&
+                run.display_title !== 'Preflight metadata-only — ' + headSha)
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
             const selectedPreflightRun = matchingPreflightRuns[0] || null;
             preflight = {
@@ -477,10 +483,15 @@ jobs:
               }
 
               const trustedDisplayTitle = 'Factory Trusted Live Fencing PR-' + prNumber + ' @ ' + headSha;
-              const trustedRunsResponse = await github.rest.actions.listWorkflowRuns({
-                owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main', per_page: 100
-              });
-              const trustedRuns = trustedRunsResponse.data.workflow_runs
+              const fetchTrustedRuns = params => github.paginate(github.rest.actions.listWorkflowRuns, params);
+              // Older main policies lack the range collector. Paginate without search
+              // filters in that case to avoid the filtered endpoint's 1,000-result cap.
+              const trustedRunHistory = policy.collectCompleteWorkflowRuns ? await policy.collectCompleteWorkflowRuns({
+                query: { owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main' },
+                startAt: pr.created_at, endAt: Date.now(),
+                fetchRuns: fetchTrustedRuns
+              }) : await fetchTrustedRuns({ owner, repo, workflow_id: factoryWorkflow.id, per_page: 100 });
+              const trustedRuns = trustedRunHistory
                 .filter(run => run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
                   normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
                   run.display_title === trustedDisplayTitle && run.actor?.login?.toLowerCase() === owner.toLowerCase() &&

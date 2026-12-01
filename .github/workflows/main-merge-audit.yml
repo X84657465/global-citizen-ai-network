@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository }}
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
 
       - name: Audit merged PR and open incident when acceptance was bypassed
@@ -101,20 +101,7 @@ jobs:
               fetchRuns: (params) => github.paginate(github.rest.actions.listWorkflowRuns, params),
             });
 
-            const selectPreMergeAttempt = async ({ workflow, workflowPath, event, requiredJobNames }) => {
-              const runQuery = { owner, repo, workflow_id: workflow.id, event, per_page: 100 };
-              if (event === 'pull_request_target') runQuery.branch = auditedPr.base.ref;
-              else runQuery.head_sha = headSha;
-              const runHistory = await listCompleteWorkflowRuns(runQuery, pullCreatedAt, evidenceCutoff);
-              const runs = runHistory.filter(run =>
-                Number.isFinite(Date.parse(run.created_at || '')) &&
-                Date.parse(run.created_at) >= pullCreatedAt &&
-                Date.parse(run.created_at) <= evidenceCutoff &&
-                run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
-                matchesPullRequestRun(run, auditedPr, fallbackEvidence, event) &&
-                (event === 'pull_request_target' || !isMetadataOnlyCiRun(run, headSha)) &&
-                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
-              ).sort((a,b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+            const selectHistoricalAttempt = async runs => {
               // Collect attempt metadata first, then choose the latest attempt that actually
               // started before merge. Never fall back to an earlier success when a later
               // pre-merge attempt failed or was incomplete.
@@ -135,11 +122,29 @@ jobs:
                     core.warning('Unable to retrieve historical attempt ' + run.id + '/' + attemptNumber +
                       ': ' + message);
                     // Unknown attempt timing is not permission to reuse an older success.
-                    attempts.push({ runId: run.id, runAttempt: attemptNumber, startedAt: null });
+                    attempts.push({ runId: run.id, runAttempt: attemptNumber, startedAt: null, error: message });
                   }
                 }
               }
-              const selection = selectLatestPreMergeAttempt(attempts, evidenceCutoff);
+              return selectLatestPreMergeAttempt(attempts, evidenceCutoff);
+            };
+
+            const selectPreMergeAttempt = async ({ workflow, workflowPath, event, requiredJobNames }) => {
+              const runQuery = { owner, repo, workflow_id: workflow.id, event, per_page: 100 };
+              if (event === 'pull_request_target') runQuery.branch = auditedPr.head.ref;
+              else runQuery.head_sha = headSha;
+              const runHistory = await listCompleteWorkflowRuns(runQuery, pullCreatedAt, evidenceCutoff);
+              const runs = runHistory.filter(run =>
+                Number.isFinite(Date.parse(run.created_at || '')) &&
+                Date.parse(run.created_at) >= pullCreatedAt &&
+                Date.parse(run.created_at) <= evidenceCutoff &&
+                run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
+                (workflowPath !== '.github/workflows/agent-task-preflight.yml' || run.display_title !== 'Preflight metadata-only — ' + headSha) &&
+                matchesPullRequestRun(run, auditedPr, fallbackEvidence, event) &&
+                (event === 'pull_request_target' || !isMetadataOnlyCiRun(run, headSha)) &&
+                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
+              ).sort((a,b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+              const selection = await selectHistoricalAttempt(runs);
               if (selection.status !== 'selected') {
                 const unavailable = selection.attempt;
                 return { runId: unavailable?.runId || null, runAttempt: unavailable?.runAttempt || null,
@@ -387,77 +392,78 @@ jobs:
               };
 
               const trustedDisplayTitle = 'Factory Trusted Live Fencing PR-' + prNumber + ' @ ' + headSha;
-              const trustedRuns = (await listCompleteWorkflowRuns({
-                owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main'
-              }, pullCreatedAt, evidenceCutoff)).filter(run => Number.isFinite(Date.parse(run.created_at || '')) &&
-                Date.parse(run.created_at) >= pullCreatedAt &&
-                Date.parse(run.created_at) <= evidenceCutoff &&
-                run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
-                normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
-                run.display_title === trustedDisplayTitle && run.actor?.login?.toLowerCase() === owner.toLowerCase() &&
-                run.triggering_actor?.login?.toLowerCase() === owner.toLowerCase() && Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0)
-                .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              const selectedTrustedRun = trustedRuns[0] || null;
-              trustedLiveFencing = {
-                applicable: true, workflowId: factoryWorkflow.id,
-                workflowPath: factoryWorkflow.path, event: 'workflow_dispatch',
-                runId: selectedTrustedRun ? selectedTrustedRun.id : null,
-                runAttempt: selectedTrustedRun ? selectedTrustedRun.run_attempt : null,
-                candidatePrNumber: prNumber, candidateHeadSha: headSha,
-                displayTitle: selectedTrustedRun ? selectedTrustedRun.display_title : null,
-                trustedHeadSha: selectedTrustedRun ? selectedTrustedRun.head_sha : null,
-                trustedRef: selectedTrustedRun?.head_branch === 'main' ? 'refs/heads/main' : null,
-                actor: selectedTrustedRun?.actor?.login || null,
-                triggeringActor: selectedTrustedRun?.triggering_actor?.login || null,
-                status: selectedTrustedRun ? selectedTrustedRun.status : 'missing',
-                conclusion: selectedTrustedRun ? selectedTrustedRun.conclusion : null,
-                createdAt: selectedTrustedRun?.created_at || null,
-                completedAt: selectedTrustedRun?.updated_at || null,
-                trustedHeadIsAncestorOfMerge: false,
-                jobs: []
-              };
-              if (selectedTrustedRun) {
-                // Use only the latest attempt of the latest matching run. A failed
-                // rerun must not fall back to an earlier successful attempt.
-                const trustedAttemptResponse = await github.request(
-                  'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}',
-                  { owner, repo, run_id: selectedTrustedRun.id, attempt_number: selectedTrustedRun.run_attempt,
-                    headers: { accept: 'application/vnd.github+json' } }
-                );
-                const trustedAttempt = trustedAttemptResponse.data;
-                const trustedAttemptMatches = trustedAttempt.id === selectedTrustedRun.id &&
-                  trustedAttempt.run_attempt === selectedTrustedRun.run_attempt &&
-                  trustedAttempt.head_sha === selectedTrustedRun.head_sha &&
-                  trustedAttempt.event === 'workflow_dispatch' && trustedAttempt.head_branch === 'main' &&
-                  normalizeWorkflowPath(trustedAttempt.path) === '.github/workflows/factory-local-loop-windows-validation.yml';
-                trustedLiveFencing.status = trustedAttemptMatches ? trustedAttempt.status : 'identity_mismatch';
-                trustedLiveFencing.conclusion = trustedAttemptMatches ? trustedAttempt.conclusion : null;
-                trustedLiveFencing.trustedHeadSha = trustedAttempt.head_sha || null;
-                trustedLiveFencing.completedAt = trustedAttempt.completed_at ?? trustedAttempt.updated_at ?? null;
-                const trustedJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: selectedTrustedRun.id,
-                  attempt_number: selectedTrustedRun.run_attempt, per_page: 100
-                });
-                trustedLiveFencing.jobs = trustedJobsResponse.data.jobs.map(job => ({
-                  id: job.id, name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
-                  completedAt: job.completed_at || null,
-                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
-                    name: step.name, status: step.status, conclusion: step.conclusion
-                  })) : []
-                }));
-                try {
-                  const ancestry = await github.request(
-                    'GET /repos/{owner}/{repo}/compare/{base}...{head}',
-                    { owner, repo, base: trustedAttempt.head_sha, head: mergeSha,
-                      headers: { accept: 'application/vnd.github+json' } }
-                  );
-                  trustedLiveFencing.trustedHeadIsAncestorOfMerge =
-                    ancestry.data.status === 'ahead' || ancestry.data.status === 'identical';
-                } catch (error) {
-                  core.warning('Unable to prove trusted main SHA is an ancestor of the merge commit: ' +
-                    (error && error.message ? error.message : String(error)));
+              try {
+                const trustedRuns = (await listCompleteWorkflowRuns({
+                  owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main'
+                }, pullCreatedAt, evidenceCutoff)).filter(run => Number.isFinite(Date.parse(run.created_at || '')) &&
+                  Date.parse(run.created_at) >= pullCreatedAt &&
+                  Date.parse(run.created_at) <= evidenceCutoff &&
+                  run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
+                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
+                  run.display_title === trustedDisplayTitle && run.actor?.login?.toLowerCase() === owner.toLowerCase() &&
+                  Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0);
+                const selection = await selectHistoricalAttempt(trustedRuns);
+                const selected = selection.status === 'selected' ? selection.attempt : null;
+                const selectedTrustedRun = selected?.run;
+                trustedLiveFencing = {
+                  applicable: true, workflowId: factoryWorkflow.id,
+                  workflowPath: factoryWorkflow.path, event: 'workflow_dispatch',
+                  runId: selectedTrustedRun ? selectedTrustedRun.id : null,
+                  runAttempt: selected?.attemptNumber || null,
+                  candidatePrNumber: prNumber, candidateHeadSha: headSha,
+                  displayTitle: selectedTrustedRun ? selectedTrustedRun.display_title : null,
+                  trustedHeadSha: selectedTrustedRun ? selectedTrustedRun.head_sha : null,
+                  trustedRef: selectedTrustedRun?.head_branch === 'main' ? 'refs/heads/main' : null,
+                  actor: selected?.attempt.actor?.login || null,
+                  triggeringActor: selected?.attempt.triggering_actor?.login || null,
+                  status: selection.status,
+                  conclusion: null,
+                  createdAt: selectedTrustedRun?.created_at || null,
+                  completedAt: null,
+                  trustedHeadIsAncestorOfMerge: false,
+                  jobs: []
+                };
+                if (selection.attempt?.error) trustedLiveFencing.error = selection.attempt.error;
+                if (selectedTrustedRun) {
+                  const trustedAttempt = selected.attempt;
+                  const trustedAttemptMatches = trustedAttempt.id === selectedTrustedRun.id &&
+                    trustedAttempt.run_attempt === selected.attemptNumber &&
+                    trustedAttempt.head_sha === selectedTrustedRun.head_sha &&
+                    trustedAttempt.event === 'workflow_dispatch' && trustedAttempt.head_branch === 'main' &&
+                    normalizeWorkflowPath(trustedAttempt.path) === '.github/workflows/factory-local-loop-windows-validation.yml';
+                  trustedLiveFencing.status = trustedAttemptMatches ? trustedAttempt.status : 'identity_mismatch';
+                  trustedLiveFencing.conclusion = trustedAttemptMatches ? trustedAttempt.conclusion : null;
+                  trustedLiveFencing.trustedHeadSha = trustedAttempt.head_sha || null;
+                  trustedLiveFencing.completedAt = trustedAttempt.completed_at ?? trustedAttempt.updated_at ?? null;
+                  const trustedJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                    owner, repo, run_id: selectedTrustedRun.id,
+                    attempt_number: selected.attemptNumber, per_page: 100
+                  });
+                  trustedLiveFencing.jobs = trustedJobsResponse.data.jobs.map(job => ({
+                    id: job.id, name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                    headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                    completedAt: job.completed_at || null,
+                    steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                      name: step.name, status: step.status, conclusion: step.conclusion
+                    })) : []
+                  }));
+                  try {
+                    const ancestry = await github.request(
+                      'GET /repos/{owner}/{repo}/compare/{base}...{head}',
+                      { owner, repo, base: trustedAttempt.head_sha, head: mergeSha,
+                        headers: { accept: 'application/vnd.github+json' } }
+                    );
+                    trustedLiveFencing.trustedHeadIsAncestorOfMerge =
+                      ancestry.data.status === 'ahead' || ancestry.data.status === 'identical';
+                  } catch (error) {
+                    core.warning('Unable to prove trusted main SHA is an ancestor of the merge commit: ' +
+                      (error && error.message ? error.message : String(error)));
+                  }
                 }
+              } catch (error) {
+                trustedLiveFencing = { applicable: true, status: 'unavailable', jobs: [],
+                  error: error.message || String(error) };
+                core.warning('Unable to retrieve trusted fencing evidence: ' + trustedLiveFencing.error);
               }
             }
             const reviews = await github.paginate(github.rest.pulls.listReviews, {

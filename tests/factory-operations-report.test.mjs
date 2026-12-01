@@ -71,7 +71,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     ];
     if (path === "/actions/workflows/agent-task-preflight.yml/runs") return { workflow_runs: [] };
     if (path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs") return { workflow_runs: [{
-      id: 103, run_attempt: 2, head_sha: main, head_branch: "main", head_repository: { id: 22, full_name: repository },
+      id: 103, run_attempt: 2, head_sha: head, head_branch: "factory/work", head_repository: { id: 11, full_name: repository },
       repository: { id: 22 }, event: "pull_request_target",
       path: ".github/workflows/factory-local-loop-windows-validation.yml@main",
       display_title: "Factory candidate validation PR-7 @ " + head + " base " + main,
@@ -82,10 +82,10 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     }] };
     if (path === "/actions/runs/103/attempts/2/jobs") return { jobs: [
       { id: 77, name: policy.REQUIRED_FACTORY_JOB, status: "queued", conclusion: null,
-        run_id: 103, run_attempt: 2, head_sha: main,
+        run_id: 103, run_attempt: 2, head_sha: head,
         check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/77" },
       { id: 79, name: policy.REQUIRED_FACTORY_AGENT_JOB, status: "queued", conclusion: null,
-        run_id: 103, run_attempt: 2, head_sha: main,
+        run_id: 103, run_attempt: 2, head_sha: head,
         check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/79" },
     ] };
     if (path === "/commits/" + head + "/check-runs") {
@@ -140,7 +140,7 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   assert.ok(called.every(({ path }) => !/99[5-9]/.test(path)));
   const factoryRunsRequest = called.find(({ path }) => path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs");
   assert.equal(factoryRunsRequest?.query.get("head_sha"), null);
-  assert.equal(factoryRunsRequest?.query.get("branch"), "main");
+  assert.equal(factoryRunsRequest?.query.get("branch"), "factory/work");
   assert.equal(policy.normalizeWorkflowPath(".github/workflows/ci.yml@factory/work"), ".github/workflows/ci.yml");
   assert.equal(policy.isMetadataOnlyCiRun({
     event: "pull_request", path: ".github/workflows/ci.yml@factory/work",

@@ -264,14 +264,13 @@ test("Preflight emits exact-HEAD evidence when a PR is retargeted to main", () =
   assert.ok(workflow.includes("(github.event.action != 'edited' || github.event.changes.base != null)"));
 });
 
-test("merge audit paginates historical runs, uses the trusted base branch, and excludes post-merge evidence", () => {
+test("merge audit paginates historical runs, and excludes post-merge evidence", () => {
   const workflow = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.ok(workflow.includes("const listCompleteWorkflowRuns = async (query, startAt, endAt) => collectCompleteWorkflowRuns"));
   assert.ok(workflow.includes("fetchRuns: (params) => github.paginate(github.rest.actions.listWorkflowRuns, params)"));
   assert.ok(workflow.includes("listCompleteWorkflowRuns(runQuery, pullCreatedAt, evidenceCutoff)"));
   assert.ok(workflow.includes("Date.parse(run.created_at) >= pullCreatedAt"));
   assert.ok(workflow.includes("listCompleteWorkflowRuns({"));
-  assert.ok(workflow.includes("runQuery.branch = auditedPr.base.ref"));
   assert.ok(workflow.includes("Date.parse(run.created_at) <= evidenceCutoff"));
   assert.ok(workflow.includes("selectLatestPreMergeAttempt(attempts, evidenceCutoff)"));
   assert.ok(!workflow.includes("eligible.sort"), "the audit must not select any earlier successful attempt");
@@ -375,11 +374,12 @@ test("merge audit fails closed when any attempt start time is unavailable", () =
   assert.equal(selected.attempt, unknownAttempt);
 });
 
-test("merge audit deterministically breaks equal start-time ties by run and attempt identity", () => {
+test("merge audit rejects ambiguous latest attempts with equal start times", () => {
   const cutoff = Date.parse("2026-12-01T12:00:00Z");
   const earlierRun = { runId: 100, runAttempt: 1, startedAt: "2026-12-01T10:00:00Z" };
   const laterRun = { runId: 101, runAttempt: 1, startedAt: "2026-12-01T10:00:00Z" };
-  assert.equal(selectLatestPreMergeAttempt([laterRun, earlierRun], cutoff).attempt, laterRun);
+  assert.deepEqual(selectLatestPreMergeAttempt([laterRun, earlierRun], cutoff),
+    { status: "ambiguous_attempt_start_time", attempt: null });
 });
 
 test("acceptance gate rechecks main and persists HOLD on early provenance failures", () => {
