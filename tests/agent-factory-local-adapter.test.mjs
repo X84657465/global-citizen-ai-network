@@ -624,7 +624,7 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
 });
 
 
-test("Ollama patch generation accepts no-op batches while keeping the aggregate non-empty", async () => {
+test("Ollama patch generation accepts no-op batches while keeping the aggregate non-empty", async (t) => {
   const optionalPath = "lib/local-adapter-optional-fixture.mjs";
   const changedPath = "lib/local-adapter-required-fixture.mjs";
   const multiTask = task({ allowed_paths: [optionalPath, changedPath] });
@@ -688,6 +688,28 @@ test("Ollama patch generation accepts no-op batches while keeping the aggregate 
     await assert.rejects(generateLocalFactoryPatch({
       task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([]),
     }), /Patch manifest failed independent validation: Patch must contain between 1 and 20 files/);
+
+    // A valid first batch can consume the shared task budget. Do not grant
+    // a fresh timeout to the second batch or trip the global system breaker.
+    let clock = 0;
+    t.mock.method(performance, "now", () => clock);
+    let tagCalls = 0;
+    let generationCalls = 0;
+    const baseFetch = patchFetch([optionalPath, changedPath]);
+    const budgetedFetch = async (url, options = {}) => {
+      if (url.endsWith("/api/tags")) tagCalls += 1;
+      else {
+        generationCalls += 1;
+        clock += 4.5;
+      }
+      return baseFetch(url, options);
+    };
+    await assert.rejects(generateLocalFactoryPatch({
+      task: multiTask, plan: accepted, repositoryRoot: root, timeoutMs: 5,
+      fetchImpl: budgetedFetch,
+    }), (error) => error.scope === "task" && /shared Ollama patch-generation time budget expired before batch 2/.test(error.message));
+    assert.equal(tagCalls, 1, "no second model listing after shared budget exhaustion");
+    assert.equal(generationCalls, 1, "no second inference or partial accepted patch");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -718,16 +740,26 @@ test("Ollama adapter cancels an invalid provider stream instead of leaving gener
 });
 
 
-test("oversized Ollama output is task-scoped and cannot trip the shared system breaker", async () => {
+test("oversized Ollama output is task-scoped unless the provider deadline has expired", async (t) => {
+  let clock = 0;
+  let elapsed = 4;
+  t.mock.method(performance, "now", () => clock);
   const fetchImpl = async (url) => {
     if (url.endsWith("/api/tags")) {
       return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
     }
+    clock += elapsed;
     return { ok: true, status: 200, body: ollamaStreamBody("x".repeat(256 * 1024 + 1)) };
   };
   await assert.rejects(
-    generateLocalFactoryPlan({ task: task(), fetchImpl }),
+    generateLocalFactoryPlan({ task: task(), timeoutMs: 5, fetchImpl }),
     (error) => error.scope === "task" && /maximum response size/i.test(error.message),
+  );
+  clock = 0;
+  elapsed = 5;
+  await assert.rejects(
+    generateLocalFactoryPlan({ task: task(), timeoutMs: 5, fetchImpl }),
+    (error) => error.scope === "system" && /time budget expired before accepting generation/.test(error.message),
   );
 });
 
