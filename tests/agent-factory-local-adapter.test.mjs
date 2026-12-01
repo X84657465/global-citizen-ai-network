@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 import { parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
 import { validatePlannerGenerationContract } from "../lib/agent-factory-policy.mjs";
 import {
@@ -711,6 +712,57 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
     }), (error) => error.scope === "task" && /shared Ollama patch-generation time budget expired before batch 2/.test(error.message));
     assert.equal(tagCalls, 1, "no second model listing after shared budget exhaustion");
     assert.equal(generationCalls, 1, "no second inference or partial accepted patch");
+
+    // Propagate the actual adapter error scope through the existing durable
+    // queue. A healthy provider with an expensive task must not starve a
+    // short unrelated task, including after a database reopen.
+    let queueClock = 1_800_000_000_000;
+    const queueOptions = {
+      databasePath: join(root, "budget-isolation.sqlite"),
+      retryDelayMs: 100,
+      now: () => queueClock,
+    };
+    let queue = createLocalFactoryQueue(queueOptions);
+    try {
+      queue.add({ id: "budget-a", title: "expensive patch", payload: {} });
+      queue.add({ id: "budget-b", title: "unrelated work", payload: {} });
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const claimed = queue.claim("budget-worker");
+        assert.equal(claimed.id, "budget-a");
+        clock = 0;
+        const priorCalls = generationCalls;
+        let failure;
+        await assert.rejects(generateLocalFactoryPatch({
+          task: multiTask, plan: accepted, repositoryRoot: root,
+          timeoutMs: 5, fetchImpl: budgetedFetch,
+        }), (error) => {
+          failure = error;
+          return error.scope === "task" &&
+            /shared Ollama patch-generation time budget expired before batch 2/.test(error.message);
+        });
+        assert.equal(generationCalls, priorCalls + 1);
+        const failed = queue.fail(claimed.id, "budget-worker", claimed.lease_token,
+          failure.message, { scope: failure.scope });
+        assert.equal(failed.failures, attempt);
+        assert.equal(failed.system_failures, 0);
+        assert.equal(failed.status, attempt === 3 ? "quarantined" : "retry_wait");
+        if (attempt === 1) {
+          queue.close();
+          queue = null;
+          queue = createLocalFactoryQueue(queueOptions);
+          const unrelated = queue.claim("other-worker");
+          assert.equal(unrelated.id, "budget-b");
+          queue.complete(unrelated.id, "other-worker", unrelated.lease_token,
+            { test_exit_code: 0 });
+        }
+        queueClock += 100;
+      }
+      assert.equal(queue.get("budget-b").status, "succeeded");
+      assert.equal(queue.get("budget-a").status, "quarantined");
+      assert.equal(queue.claim("other-worker"), null);
+    } finally {
+      queue?.close();
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
