@@ -1901,3 +1901,52 @@ This dated addendum supersedes conflicting live-state counts in the earlier Roun
 - This entry is documentation-only. No application code, Factory code, workflow, database schema/RLS, production data, provider credential, Runner permission, deployment or B Runtime was changed.
 - Application/runtime tests for this documentation-only update: NOT RUN.
 - No independent review, product acceptance, Factory autonomy completion, merge or deployment is claimed.
+
+
+---
+
+## 0.17 Live B Product baseline refresh — exact Main `9e46f1ba7870108e27d544ea1fe6fc99d72f7a72` (2026-12-02, Asia/Taipei)
+
+**Evidence scope:** exact Main ref, current B Product charter, Product North Star, coordination/neural-agent rules, B tracker Issue #479, B acceptance matrix, B read-adapter proposal, version manifest, selected current B API source files, open PR metadata and exact-head checks for PR #937. This is a documentation-only baseline refresh; it is not B Runtime execution or product acceptance.
+
+### Current product and track status
+- Main SHA: `9e46f1ba7870108e27d544ea1fe6fc99d72f7a72`.
+- Version manifest: overall `0.3.138`; B Product `0.1.20`; Factory A `2.0.84`. No version bump is made.
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN with `factory-control-plane-approved`; it is the B end-user product MVP, distinct from portfolio-wide Issue #480.
+- Factory-first remains in force. Issue #682 is the Factory P0 implementation line; GPT1 remains its owner. B Runtime remains **PREPARATION ONLY / BLOCKED**. Public signup enablement, production migrations/data access, paid AI provider traffic, and deployment are not activated or claimed.
+- The 17-row B MVP acceptance matrix remains **NOT RUN / NOT ACCEPTED**. Existing source files and migration/test inventory are implementation evidence only; they do not establish end-to-end acceptance.
+
+### B capability inventory — source presence vs acceptance
+| Product capability | Current repository evidence | Maturity / acceptance |
+|---|---|---|
+| Public product entry | `app/page.tsx`, `README.md`, public product routes | Source present; live UX/E2E acceptance NOT RUN |
+| Authentication/account | `app/login`, `app/account`, `app/auth`, `lib/supabase/authenticated.ts` | Source present; live auth/browser acceptance NOT RUN |
+| Workspace/projects | `app/workspace`, `app/projects`, `app/api/projects/*`, `app/api/conversations/*` | Source present; full user journey NOT ACCEPTED |
+| AI chat | `app/api/ai/chat/route.ts`, `lib/ai/*`, AI lifecycle migrations/tests | Guarded code and database controls present; configured provider E2E and controlled cost test NOT RUN |
+| Contribution tasks/submissions | `app/contribute`, `app/contributions`, `app/api/contribution/*`, task migrations/tests | Source present; complete member journey NOT ACCEPTED |
+| Reviews and appeals | `app/admin/contribution*`, `app/admin/appeals`, review/appeal API and SQL tests | Source present; role-boundary and end-to-end acceptance NOT RUN |
+| AI cost / reconciliation | `app/admin/ai-costs`, `app/admin/ai-operations`, reconciliation APIs and migrations | Source present; operational reconciliation E2E NOT RUN |
+| Factory product projection | `docs/architecture/agent-factory-product-read-adapter.md`, `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md` | PROPOSAL / NOT IMPLEMENTED / NOT ACCEPTED; no B access to Factory private state |
+
+### Current B-08 security candidate and exact status
+- [PR #920](https://github.com/X84657465/global-citizen-ai-network/pull/920) is OPEN / DRAFT / UNMERGED, HEAD `129dc43702f880d9fbc877444ef0b004d1d79fa5`, base `88e9a99c97ac885dcdac31518796116ef02ea238`; it is 17 commits ahead / 1 behind current Main and is not integrated.
+- Main `package-lock.json` resolves `cross-spawn 7.1.2`; PR #920's lockfile resolves vulnerable `7.0.6` (GHSA-ghv9-86vm-4v8m). Dependency remediation belongs to the shared dependency/security owner, not GPT4's B route scope.
+- The current Main AI Chat route selects the conversation by ID before history access; PR #920 is the candidate that adds explicit authenticated-owner scoping across B API paths. Do not treat candidate code as Main behavior until integrated.
+- The candidate's source-regression checks do not replace two-distinct-user Supabase/PostgREST RLS/IDOR integration. That live integration remains NOT RUN. Formal GPT3 independent APPROVED review on the final candidate HEAD is NOT PRESENT.
+- Keep B-08 **PARTIAL / NOT ACCEPTED** and PR #920 Draft until the dependency mismatch is resolved, exact-head CI/security checks pass, two-user authorization integration is executed, and GPT3 independently reviews the final SHA.
+
+### PR #937 documentation handoff and CI status
+- [PR #937](https://github.com/X84657465/global-citizen-ai-network/pull/937) is OPEN / DRAFT / UNMERGED; its documentation commit is `ae2386682f64de785e48383a1b72d8e4986e157b`.
+- Exact-head check inventory: CodeQL SUCCESS; JavaScript/TypeScript and Actions analysis SUCCESS; Core CI / Windows quality gates QUEUED; Vulnerabilities scan FAILURE; Acceptance Gate FAILURE / HOLD; no formal APPROVED review.
+- Acceptance Gate run `46752757390` reported `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, three `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`. These are policy findings, not a successful acceptance.
+- Debricked run `46752719127` failed before a valid scan: job log showed empty `DEBRICKED_TOKEN` and `Unauthorized. Specify access token.` Authorized repository administrator must repair the secret through approved settings; never put credentials in repository content or comments.
+- Vercel reported `api-deployments-free-per-day` quota exhaustion. This is an external deployment quota, not a source test result; a docs-only PR does not need a new deployment to prove its content.
+- PR #937 remains Draft / HOLD; no gate is bypassed and no deployment is claimed.
+
+### A→B contract and runtime gate
+- The current Factory→Product read-adapter remains a proposal only. It requires an A-owned sanitized projection, explicit allowlisted DTO, server-derived B workspace authorization, exact candidate SHA/run/attempt binding, and fail-closed handling of stale/unknown evidence.
+- B must not read Factory private tables, lease/Runner/Sandbox state, patches, raw logs, prompts, secrets, or internal state enums.
+- A Factory acceptance, GPT3 independent review, adapter implementation/security review, B's own RLS/tenant tests, cost guard, rollback plan, and project-owner authorization remain prerequisites before any B Runtime activation.
+
+### Round 198 disposition
+This refresh adds a current B capability map and corrects stale baseline metadata against exact Main. It changes no application code, Factory code, CI workflow, migration/RLS, secret, Runner permission, provider configuration, production data, or deployment. No B acceptance, Factory acceptance, merge, or Runtime activation is claimed.
