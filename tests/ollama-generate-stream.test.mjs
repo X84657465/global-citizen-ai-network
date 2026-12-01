@@ -217,7 +217,7 @@ test("validates the Ollama stream retry budget", async () => {
 });
 
 test("uses a typed error for the bounded response-size limit", async () => {
-  const body = streamOf(['{"response":"1234","done":true}\\n']);
+  const body = streamOf(['{"response":"1234","done":true}\n']);
   await assert.rejects(
     collectOllamaGenerateStream(body, () => {}, { maxResponseBytes: 3 }),
     (error) => error instanceof OllamaResponseLimitError && error.code === "OLLAMA_RESPONSE_LIMIT",
