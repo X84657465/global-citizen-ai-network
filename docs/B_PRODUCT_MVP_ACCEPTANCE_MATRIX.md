@@ -1,4 +1,4 @@
-## Live baseline refresh — exact Main a471b0f (2026-12-01 15:xx Asia/Taipei)
+## Live baseline refresh — exact Main a471b0f (2026-12-01 Asia/Taipei)
 
 **Repository base:** `main@a471b0fac64515c4e89ae50798508cc27b97badc` (freshly fetched from `refs/heads/main`).
 **B version:** `0.1.20`; overall `0.3.138`; Factory A `2.0.84`.
