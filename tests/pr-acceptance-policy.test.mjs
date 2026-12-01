@@ -268,7 +268,9 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /Factory Local Loop Windows Validation/);
   assert.match(source, /factory-local-loop-windows-validation\.yml/);
-  assert.ok(source.includes("const factoryApplicable = [789].includes(prNumber);"));
+  assert.match(source, /policy\.isFactoryE2EApplicable\(changedFiles\)/);
+  assert.match(source, /missing the Factory changed-path classifier/);
+  assert.doesNotMatch(source, /const factoryApplicable = \[789\]/);
   assert.ok(source.includes("runCandidateHeadSha: parseFactoryTargetRunTitle(selectedFactoryRun)?.candidateHeadSha || null"));
   assert.ok(source.includes("event: 'pull_request_target', per_page: 100"));
   assert.ok(source.includes("matchesPullRequestRun(run, pr, undefined, 'pull_request_target')"));
