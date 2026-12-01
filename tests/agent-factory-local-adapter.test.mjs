@@ -690,7 +690,8 @@ test("Ollama patch generation enforces a shared system deadline across batches",
     }), /Patch manifest failed independent validation: Patch must contain between 1 and 20 files/);
 
     // A valid first batch can consume the shared task budget. Do not grant
-    // a fresh timeout to the second batch or trip the global system breaker.
+    // a fresh timeout to the second batch; the exhausted shared deadline is a
+    // system-scoped failure so the queue-wide breaker can pause all workers.
     let clock = 0;
     t.mock.method(performance, "now", () => clock);
     let tagCalls = 0;
