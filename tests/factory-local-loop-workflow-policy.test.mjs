@@ -96,11 +96,13 @@ test("Windows harness treats missing GitHub CLI authentication as blocked", () =
   const script = readFileSync(
     new URL("../scripts/windows/Test-FactoryWorker.ps1", import.meta.url),
     "utf8",
-  ).replace(/\\r\\n/g, "\\n");
-  const auth = /if \\(\\$gh\\) \\{([\\s\\S]*?)\\n\\s{2}\\} else \\{/.exec(script);
+  ).replace(/\r\n/g, "\n");
+  const auth = /^\s{2}if \(\$gh\) \{([\s\S]*?)^\s{2}\} else \{/m.exec(script);
   assert.ok(auth, "GitHub CLI authentication check must remain explicit");
-  assert.match(auth[1], /\\$ErrorActionPreference = "Continue"/);
-  assert.match(auth[1], /& \\$gh\\.Source auth status \\*> \\$null/);
-  assert.match(auth[1], /finally/);
-  assert.match(auth[1], /GitHub CLI is installed but is not authenticated/);
+  assert.match(auth[1], /\$previousErrorActionPreference = \$ErrorActionPreference/);
+  assert.match(auth[1], /\$ErrorActionPreference = "Continue"/);
+  assert.match(auth[1], /& \$gh\.Source auth status \*> \$null/);
+  assert.match(auth[1], /\$ghAuthExitCode = \$LASTEXITCODE/);
+  assert.match(auth[1], /finally\s*\{\s*\$ErrorActionPreference = \$previousErrorActionPreference/);
+  assert.match(auth[1], /Add-Check "GitHub CLI authentication" "BLOCKED" "GitHub CLI is installed but is not authenticated\."/);
 });
