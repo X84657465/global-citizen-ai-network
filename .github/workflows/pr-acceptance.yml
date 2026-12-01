@@ -54,7 +54,47 @@ jobs:
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
             const policy = require(policyPath);
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryE2EApplicable } = policy;
+            const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
+            // This workflow deliberately executes trusted default-branch policy. The
+            // candidate PR may add the shared helper before that helper exists on main,
+            // so keep a self-contained equivalent fallback until the policy is promoted.
+            const isFactoryE2EApplicable = policy.isFactoryE2EApplicable || ((files) => {
+              const exactPaths = new Set([
+                '.github/workflows/factory-local-loop-windows-validation.yml',
+                '.github/workflows/ci.yml',
+                '.github/workflows/agent-task-preflight.yml',
+                '.github/workflows/main-merge-audit.yml',
+                '.github/workflows/pr-acceptance.yml',
+                'lib/agent-task-validation.mjs', 'lib/agent-plan-validation.mjs',
+                'lib/agent-patch-validation.mjs', 'lib/agent-task-queue.mjs',
+                'lib/agent-path-safety.mjs', 'lib/agent-scratch-evidence.mjs',
+                'lib/agent-failure-scope.mjs', 'lib/agent-factory-policy.mjs',
+                'lib/ollama-patch-batches.mjs', 'lib/ollama-generate-stream.mjs',
+                'lib/github-api-client.mjs', 'scripts/prepare-agent-task.mjs',
+                'scripts/select-agent-task.mjs', 'scripts/generate-agent-plan.mjs',
+                'scripts/generate-agent-patch.mjs', 'scripts/apply-agent-patch-to-scratch.mjs',
+                'scripts/windows/Start-FactoryWorker.ps1', 'scripts/windows/Test-FactoryWorker.ps1',
+                'tests/agent-task-validation.test.mjs', 'tests/agent-plan-validation.test.mjs',
+                'tests/agent-patch-validation.test.mjs', 'tests/agent-task-queue.test.mjs',
+                'tests/agent-path-safety.test.mjs', 'tests/agent-scratch-evidence.test.mjs',
+                'tests/agent-failure-scope.test.mjs', 'tests/agent-factory-policy.test.mjs',
+                'tests/ollama-patch-batches.test.mjs', 'tests/ollama-generate-stream.test.mjs',
+                'tests/github-api-client.test.mjs', 'tests/github-pagination.test.mjs',
+                'tests/factory-local-loop-workflow-policy.test.mjs', 'tests/ci-trigger-policy.test.mjs'
+              ]);
+              const prefixes = [
+                'lib/agent-factory-', 'lib/agent-factory/', 'lib/agent-publisher-',
+                'lib/agent-task-pr-metadata', 'scripts/agent-factory-',
+                'scripts/agent-factory/', 'scripts/factory-coordinator-',
+                'scripts/publish-agent-patch', 'scripts/resolve-agent-task-pr',
+                'supabase/functions/factory-coordinator/', 'tests/agent-factory',
+                'tests/agent-publisher', 'tests/agent-task-pr-metadata',
+                'tests/factory-coordinator-'
+              ];
+              return Array.isArray(files) && files.some(file => file &&
+                [file.filename, file.previous_filename].some(value => typeof value === 'string' &&
+                  (exactPaths.has(value) || prefixes.some(prefix => value.startsWith(prefix)))));
+            });
             // The workflow checks out trusted main policy; keep metadata-run filtering local
             // so an older default-branch policy export cannot crash the acceptance gate.
             const normalizeWorkflowPath = policy.normalizeWorkflowPath ??
