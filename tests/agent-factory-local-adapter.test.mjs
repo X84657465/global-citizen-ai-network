@@ -590,6 +590,21 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     task: task(), timeoutMs: 1, fetchImpl: timeoutFetch,
   }), (error) => error.scope === "system" && /Local Ollama planner generation failed or timed out/.test(error.message));
   assert.equal(generateCalls, 1);
+
+  await assert.rejects(() => generateLocalFactoryPlan({
+    task: task(),
+    timeoutMs: 5,
+    fetchImpl: makeFetch(JSON.stringify(validPlan), () => { clock += 5; }),
+  }), (error) => error.scope === "system" && /time budget expired before accepting generation/.test(error.message),
+  "a complete, valid model response at the deadline must not be accepted");
+
+  const withinDeadline = await generateLocalFactoryPlan({
+    task: task(),
+    timeoutMs: 5,
+    fetchImpl: makeFetch(JSON.stringify(validPlan), () => { clock += 4; }),
+  });
+  assert.equal(withinDeadline.status, "VALIDATED_PLAN",
+    "a complete valid response before the deadline remains accepted");
 });
 
 
