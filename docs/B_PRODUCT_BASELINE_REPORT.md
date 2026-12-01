@@ -1,3 +1,42 @@
+## 0.11 Live repository refresh — exact Main ee9454cd3ff0d1638f98840bf78d14b977e10827 (2026-12-01; GPT4 B Product)
+
+**Refresh status:** CURRENT LIVE SNAPSHOT; supersedes 0.10 and older snapshots for current-state decisions. Main, PR metadata, exact-head workflow runs, Issue #479 and Issue #682 were re-fetched from GitHub.
+**Exact Main:** `ee9454cd3ff0d1638f98840bf78d14b977e10827`. **B version:** `0.1.20`.
+**B tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN and unassigned; it defines the first B end-user journey and acceptance evidence requirements.
+**Factory priority constraint:** [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN and unassigned; GPT1 is DRI. GPT4 must not develop B features now and may only confirm future Product read-only contract needs. Issue #682 explicitly prohibits direct merge of its single Draft PR.
+**B acceptance:** 17 required rows remain NOT RUN / NOT ACCEPTED. No browser, live auth, two-user isolation, live PostgreSQL/RLS, controlled AI provider, billing, or B end-to-end test was executed. B Runtime remains BLOCKED / PREPARATION ONLY.
+
+### Exact Main CI and status evidence
+- Combined commit status is FAILURE because Vercel reports `build-rate-limit` (external deployment quota; retry in 24 hours), not a source-test result.
+- Latest observed exact-Main PR Acceptance Gate [46602325632](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46602325632) is IN_PROGRESS. Earlier exact-Main attempts [46601980168](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46601980168), [46601904683](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46601904683), [46601053585](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46601053585), [46601023547](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46601023547), [46600249121](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46600249121), [46600215157](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46600215157), [46600210307](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46600210307), and [46599031085](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46599031085) returned FAILURE. A prior SUCCESS does not override later attempts.
+- Core CI Windows Runner quality-gates job [142473994467](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46598600560) remains QUEUED on exact Main; required test/type/lint/audit/build completion is not established.
+- Recovery capture [46601960496](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46601960496) is SUCCESS, but hosted-allocation recovery and exact-head CI verification jobs in run [46601904724](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46601904724) are SKIPPED. Recovery evidence does not substitute for Core CI.
+- Vulnerabilities scan job [142473837741](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46598600566) is FAILURE; root cause and scan result are UNKNOWN from available metadata. This is neither a confirmed vulnerability nor a successful scan.
+
+### Current open PR inventory — exact observed state
+| PR | HEAD SHA | Base SHA | Draft | Mergeability | Exact-head workflow evidence | Disposition |
+|---|---|---|---:|---|---|---|
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | mergeable / unstable | Core CI QUEUED; Windows validation QUEUED; Clippy SUCCESS | HOLD — expands Factory E2E path admission |
+| #797 | `0a12327beb23d48aedc2a10ba6d85e198295eb12` | `ee9454cd3ff0d1638f98840bf78d14b977e10827` | YES | mergeable / unstable | Core CI QUEUED; preflight SUCCESS; Clippy SUCCESS; metadata-only SKIPPED | HOLD — trusted Windows E2E/OIDC admission boundary |
+| #789 | `e70bad00a65e460ddebea6499ecd568df8e9ff72` | `ee9454cd3ff0d1638f98840bf78d14b977e10827` | YES | mergeable / unstable | Core CI QUEUED; Clippy SUCCESS; Factory Windows validation SKIPPED | HOLD — durable queue-wide breaker; Issue #682 explicitly prohibits direct merge |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | dirty | CI PENDING; earlier attempt CANCELLED; Clippy SUCCESS | HOLD — conflict + exact PR identity/acceptance policy |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | mergeable / unstable | Core CI QUEUED; Clippy SUCCESS; Factory validation SKIPPED; metadata-only SKIPPED | HOLD — privileged `pull_request_target` merge-audit workflow requires independent security review |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | dirty | No PR-triggered workflow runs returned for this exact HEAD | HOLD — conflict; exact-head evidence unavailable |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | dirty | CI SUCCESS and Clippy SUCCESS; another CI attempt CANCELLED | HOLD — conflict and stale/competing attempts |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | dirty | No PR-triggered workflow runs returned for this exact HEAD | HOLD — conflict; exact-head evidence unavailable |
+
+All eight open PRs are Factory/shared acceptance-control changes, not B Product implementation PRs. PENDING, QUEUED, SKIPPED, CANCELLED and missing runs are not PASS. `mergeable=true` is not acceptance evidence. No Draft removal, approval, or merge was performed. GPT4 does not own these Factory changes; GPT1 owns Factory implementation and GPT3 owns independent technical review. Issue #682's explicit no-direct-merge rule remains binding for its scope.
+
+### GPT4 B Product disposition
+1. Keep B Runtime PREPARATION ONLY; no provider traffic, public signup enablement, production migration or deployment.
+2. Keep Issue #479 and the 17-row acceptance matrix as the B product acceptance tracker; do not claim any row passed without executable evidence on one immutable candidate SHA.
+3. A→B remains a proposed, versioned, sanitized, read-only projection only. Factory producer implementation belongs to GPT1; independent review belongs to GPT3.
+4. The matrix's older source inventory and workflow references are historical unless re-fetched at the exact current candidate SHA.
+
+**Scope:** documentation-only refresh. No application source, Factory code/workflow, schema/RLS, secrets, Runner, provider traffic, production data, or deployment configuration changed. B acceptance remains NOT ACCEPTED.
+
+---
+
 ## 0.10 Live repository refresh — exact Main a471b0f (2026-12-01; GPT4 B Product)
 
 **Refresh status:** CURRENT LIVE SNAPSHOT. Re-fetched from GitHub during this update. This section supersedes older snapshots below for current-state decisions.
