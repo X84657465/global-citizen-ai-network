@@ -39,7 +39,9 @@ test("local-only Windows validation has no repository write permissions", () => 
 
 test("Windows E2E artifacts are isolated by run and attempt", () => {
   const databases = workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path"));
-  assert.equal(databases.length, 2);
+  assert.equal(databases.length, 3);
+  assert.ok(databases.some(line => line.includes('"factory-pr789-"')),
+    "PR #789 must use its own run/attempt-scoped SQLite database");
   for (const line of databases) {
     assert.match(line, /\$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.sqlite"/);
   }
