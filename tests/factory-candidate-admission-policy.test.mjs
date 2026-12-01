@@ -303,6 +303,31 @@ test("candidate policy TAP verification is isolated and fails closed", () => {
   }
 });
 
+test("candidate policy verifier fails closed on producer failure or missing applicability", () => {
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+  const job = ci.split("\\n  candidate-admission-policy-regression:\\n")[1] ?? "";
+  const condition = job.split("\\n    runs-on:")[0] ?? "";
+  assert.doesNotMatch(condition, /needs\\.candidate-admission-policy-tap\\.outputs\\.applicable/);
+  assert.match(job, /PRODUCER_RESULT: \\${\\{ needs\\.candidate-admission-policy-tap\\.result \\}\\}/);
+  assert.match(job, /APPLICABLE: \\${\\{ needs\\.candidate-admission-policy-tap\\.outputs\\.applicable \\}\\}/);
+  assert.match(job, /test "\\$PRODUCER_RESULT" = success/);
+  assert.match(job, /case "\\$APPLICABLE" in[\\s\\S]*true\\|false/);
+  assert.match(job, /Record non-applicable candidate policy lane[\\s\\S]*?if: needs\\.candidate-admission-policy-tap\\.outputs\\.applicable != 'true'/);
+  const guardedSteps = [
+    "Checkout trusted base TAP verifier",
+    "Set up Node.js",
+    "Verify immutable trusted parser",
+    "Verify trusted TAP parser fixtures",
+    "Download candidate admission policy TAP",
+    "Verify candidate-controlled TAP in isolated job",
+  ];
+  for (const name of guardedSteps) {
+    const step = job.split("- name: " + name + "\\n")[1]?.split("\\n      - name:")[0] ?? "";
+    assert.match(step, /if: needs\\.candidate-admission-policy-tap\\.outputs\\.applicable == 'true'/,
+      name + " must run only when the producer explicitly reports applicable=true");
+  }
+});
+
 test("Windows TAP evidence is persisted as UTF-8 without losing the native test exit code", () => {
   const step = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Validate Windows TAP report with trusted base parser")[0] ?? "";
   assert.match(step, /\$tapLines = @\(node --test --test-reporter=tap @testPaths\)\n\s+\$testExitCode = \$LASTEXITCODE\n\s+\[System\.IO\.File\]::WriteAllLines\(\$tapPath, \[string\[\]\]\$tapLines, \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/);
