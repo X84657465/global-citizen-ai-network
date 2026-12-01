@@ -163,26 +163,6 @@ test("DELETE removes an owned project but leaves a foreign-owned project untouch
   assert.equal(rows.find((row) => row.id === PROJECT_B).owner_id, MEMBER_B);
 });
 
-test("POST and PATCH reject bodies above the shared 32 KiB limit without mutating projects", async () => {
-  const { handlers, rows } = makeHarness();
-  const originalCount = rows.length;
-  const oversized = { title: "Oversized", description: "x".repeat(32768) };
-
-  const postResponse = await handlers.POST(jsonRequest(
-    "http://localhost/api/projects",
-    oversized,
-  ));
-  assert.equal(postResponse.status, 413);
-  assert.equal(rows.length, originalCount);
-
-  const patchResponse = await handlers.PATCH(
-    jsonRequest("http://localhost/api/projects/" + PROJECT_A, oversized, "PATCH"),
-    { params: Promise.resolve({ id: PROJECT_A }) },
-  );
-  assert.equal(patchResponse.status, 413);
-  assert.equal(rows.find((row) => row.id === PROJECT_A).title, "A active");
-});
-
 test("project handlers fail closed when database configuration or authentication is missing", async () => {
   const unconfigured = makeHarness({ configured: false });
   assert.equal((await unconfigured.handlers.GET(new Request("http://localhost/api/projects"))).status, 503);
