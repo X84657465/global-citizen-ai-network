@@ -418,8 +418,31 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
   ], "default model selection chooses the faster installed model while honoring an explicit local override");
   assert.match(validRequests[0].prompt, /propose_patch tasks, output budget must be 16384/);
   assert.equal(validRequests[0].keep_alive, "10m", "the model must stay loaded across the plan and patch stages");
-  assert.deepEqual(validRequests[0].options, { temperature: 0, num_ctx: 4096, num_predict: 1024 });
+  assert.equal(validRequests[0].options.temperature, 0);
+  assert.equal(validRequests[0].options.num_predict, 1024);
+  const defaultPlannerPromptBytes = new TextEncoder().encode(validRequests[0].prompt).byteLength;
+  assert.ok(validRequests[0].options.num_ctx >= defaultPlannerPromptBytes + 1024 + 512,
+    "planner context must reserve space for the complete task prompt and output");
+  assert.ok(validRequests[0].options.num_ctx <= 32768);
   assert.ok(observedTimeouts.includes(420_000), "cold local model inference gets a bounded five-minute timeout");
+
+
+  const largeTask = task({
+    goal: "g".repeat(3000),
+    acceptance_criteria: Array.from({ length: 8 }, (_, index) => "criterion-" + index + " " + "c".repeat(280)),
+    explicit_exclusions: Array.from({ length: 12 }, (_, index) => "exclusion-" + index + " " + "e".repeat(280)),
+  });
+  const largePlannerRequests = [];
+  await generateLocalFactoryPlan({
+    task: largeTask,
+    fetchImpl: makeFetch(JSON.stringify(validPlan), (request) => largePlannerRequests.push(request)),
+  });
+  const largePlannerPromptBytes = new TextEncoder().encode(largePlannerRequests[0].prompt).byteLength;
+  assert.ok(largePlannerPromptBytes > 4096, "the regression fixture must exceed the old fixed context size");
+  assert.ok(largePlannerRequests[0].options.num_ctx > 4096,
+    "planner context must grow for a valid large task instead of truncating its prompt");
+  assert.ok(largePlannerRequests[0].options.num_ctx >= largePlannerPromptBytes + 1024 + 512);
+  assert.ok(largePlannerRequests[0].options.num_ctx <= 32768);
 
   const patchRoot = mkdtempSync(join(tmpdir(), "gcan-local-model-options-"));
   try {
