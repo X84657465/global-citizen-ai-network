@@ -232,3 +232,9 @@ test("candidate policy CI rejects skipped TAP results using the trusted base par
   assert.ok(ci.includes("node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs"));
   assert.ok(ci.includes("trusted-base/lib/agent-factory-local-sandbox.mjs"));
 });
+
+test("Windows TAP evidence is persisted as UTF-8 without losing the native test exit code", () => {
+  const step = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Validate Windows TAP report with trusted base parser")[0] ?? "";
+  assert.match(step, /\$tapLines = @\(node --test --test-reporter=tap @testPaths\)\n\s+\$testExitCode = \$LASTEXITCODE\n\s+\[System\.IO\.File\]::WriteAllLines\(\$tapPath, \[string\[\]\]\$tapLines, \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/);
+  assert.doesNotMatch(step, /node --test[^\n]*>\s*\$tapPath/);
+});
