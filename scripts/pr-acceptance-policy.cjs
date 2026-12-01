@@ -9,7 +9,7 @@ const REQUIRED_FACTORY_AGENT_JOB = "Linux Ollama agent and sandbox read-back";
 const REQUIRED_TRUSTED_LIVE_FENCING_JOB = "Trusted main Coordinator smoke — no candidate checkout";
 const REQUIRED_TRUSTED_LIVE_FENCING_STEPS = Object.freeze([
   "Verify trusted main ref and candidate identity before requesting OIDC",
-  "Re-fetch exact owner PR #789 and bind candidate HEAD",
+  "Re-fetch exact owner PR and bind candidate HEAD",
   "Verify GitHub Actions OIDC identity claims and cross-executor lease fencing"
 ]);
 const REQUIRED_FACTORY_STEPS = Object.freeze([
@@ -236,7 +236,11 @@ function evaluateAcceptance(input) {
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
       for (const name of REQUIRED_TRUSTED_LIVE_FENCING_STEPS) {
-        const matches = steps.filter(step => step?.name === name);
+        // Older trusted main runs used the PR-specific name only for PR 789.
+        // Count both spellings as one logical step to reject ambiguous evidence.
+        const legacyName = name === "Re-fetch exact owner PR and bind candidate HEAD" && input.prNumber === 789
+          ? "Re-fetch exact owner PR #789 and bind candidate HEAD" : null;
+        const matches = steps.filter(step => step?.name === name || (legacyName !== null && step?.name === legacyName));
         if (matches.length !== 1) {
           failures.push({ code: matches.length === 0 ? "TRUSTED_FENCING_STEP_MISSING" : "TRUSTED_FENCING_STEP_DUPLICATE",
             detail: `${name}: expected exactly one critical trusted fencing step; observed ${matches.length}.` });

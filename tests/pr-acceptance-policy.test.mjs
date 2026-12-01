@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const { evaluateAcceptance, isPullRequestBasedOnCurrentMain, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, matchesManualMergeBackfill, matchesPullRequestRun, parseFactoryTargetRunTitle } = require("../scripts/pr-acceptance-policy.cjs");
@@ -149,6 +150,40 @@ test("rejects missing, duplicate, wrong-SHA, wrong-run and wrong-attempt Factory
   assert.ok(evaluateAcceptance(valid({ factory: wrongAttempt })).failures.some(x => x.code === "FACTORY_JOB_NOT_SUCCESS"));
   const duplicate = validFactory(); duplicate.jobs.push({ ...duplicate.jobs[0] });
   assert.ok(evaluateAcceptance(valid({ factory: duplicate })).failures.some(x => x.code === "FACTORY_JOB_DUPLICATE"));
+});
+
+test("trusted fencing policy uses the actual generalized workflow step names", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
+  const trustedJob = workflow.split("  windows-local-loop-validation:")[0];
+  const stepNames = Array.from(trustedJob.matchAll(/^\s+- name: (.+)$/gm), match => match[1]);
+  for (const name of REQUIRED_TRUSTED_LIVE_FENCING_STEPS) {
+    assert.equal(stepNames.filter(step => step === name).length, 1, name);
+  }
+  const input = valid({ factory: validFactory() });
+  input.trustedLiveFencing.jobs[0].steps = stepNames.map(name => ({ name, status: "completed", conclusion: "success" }));
+  assert.equal(evaluateAcceptance(input).accepted, true);
+});
+
+test("legacy PR 789 fencing step is accepted only for PR 789 and cannot duplicate the generalized step", () => {
+  const generalized = "Re-fetch exact owner PR and bind candidate HEAD";
+  const legacy = "Re-fetch exact owner PR #789 and bind candidate HEAD";
+  const input = valid({ factory: validFactory() });
+  const steps = input.trustedLiveFencing.jobs[0].steps;
+  const binding = steps.find(step => step.name === generalized);
+  assert.ok(binding);
+  binding.name = legacy;
+  assert.equal(evaluateAcceptance(input).accepted, true);
+
+  steps.push({ ...binding, name: generalized });
+  assert.ok(evaluateAcceptance(input).failures.some(item => item.code === "TRUSTED_FENCING_STEP_DUPLICATE"));
+  steps.pop();
+
+  input.prNumber = 790;
+  input.trustedLiveFencing.candidatePrNumber = 790;
+  input.trustedLiveFencing.displayTitle = `Factory Trusted Live Fencing PR-790 @ ${sha}`;
+  assert.ok(evaluateAcceptance(input).failures.some(item => item.code === "TRUSTED_FENCING_STEP_MISSING"));
+  binding.name = generalized;
+  assert.equal(evaluateAcceptance(input).accepted, true);
 });
 
 test("trusted live fencing is mandatory and binds owner-dispatched main evidence to the exact Factory candidate", () => {
