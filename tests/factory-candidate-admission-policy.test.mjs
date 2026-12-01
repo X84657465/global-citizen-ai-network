@@ -344,14 +344,14 @@ test("changing the applicability helper itself requires the candidate regression
 });
 
 test("CI resolves applicability from immutable event SHAs without importing candidate helper", () => {
-  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
-  const producer = ci.split("\\n  candidate-admission-policy-tap:\\n")[1]?.split("\\n  candidate-admission-policy-regression:\\n")[0] ?? "";
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const producer = ci.split("\n  candidate-admission-policy-tap:\n")[1]?.split("\n  candidate-admission-policy-regression:\n")[0] ?? "";
   assert.ok(producer, "candidate policy TAP producer must exist");
-  assert.match(producer, /EXPECTED_BASE_SHA: \\$\\{\\{ github\\.event\\.pull_request\\.base\\.sha \\}\\}/);
-  assert.match(producer, /EXPECTED_HEAD_SHA: \\$\\{\\{ github\\.event\\.pull_request\\.head\\.sha \\}\\}/);
-  assert.match(producer, /\\/compare\\/\\$\\{baseSha\\}\\.\\.\\.\\$\\{headSha\\}/);
-  assert.match(producer, /comparison\\.base_commit\\.sha !== baseSha/);
+  assert.match(producer, /EXPECTED_BASE_SHA: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+  assert.match(producer, /EXPECTED_HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(producer, /\/compare\/" \+ baseSha \+ "\.\.\." \+ headSha/);
+  assert.match(producer, /comparison\.base_commit\?\.sha !== baseSha/);
   assert.match(producer, /previous_filename/);
-  assert.doesNotMatch(producer, /import \\{ resolveCandidateAdmissionPolicyApplicability \}/);
-  assert.match(producer, /scripts\\/factory-candidate-policy-applicability\\.mjs/);
+  assert.doesNotMatch(producer, /import\s+\{\s*resolveCandidateAdmissionPolicyApplicability\s*\}/);
+  assert.match(producer, /scripts\/factory-candidate-policy-applicability\.mjs/);
 });
