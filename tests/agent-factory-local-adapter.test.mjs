@@ -720,3 +720,32 @@ test("provider error text cannot spoof task-scoped response-limit classification
     (error) => error.scope === "system" && /maximum response size/i.test(error.message),
   );
 });
+
+
+test("an explicitly configured but unavailable Ollama model is a system-scoped failure", async () => {
+  const originalRequestedModel = process.env.GCAN_OLLAMA_MODEL;
+  process.env.GCAN_OLLAMA_MODEL = "gcan-model-that-is-not-installed";
+  let generateCalls = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ models: [{ name: "installed-model", size: 1 }] }),
+      };
+    }
+    generateCalls += 1;
+    throw new Error("Generation must not start for an unavailable configured model.");
+  };
+  try {
+    await assert.rejects(
+      generateLocalFactoryPlan({ task: task(), fetchImpl }),
+      (error) => error.scope === "system" &&
+        /GCAN_OLLAMA_MODEL is not installed locally/.test(error.message),
+    );
+    assert.equal(generateCalls, 0, "an unavailable configured model must fail before generation");
+  } finally {
+    if (originalRequestedModel === undefined) delete process.env.GCAN_OLLAMA_MODEL;
+    else process.env.GCAN_OLLAMA_MODEL = originalRequestedModel;
+  }
+});

@@ -639,3 +639,112 @@ All eight are OPEN / UNMERGED, carry `merge-hold`, and have zero formal APPROVED
 3. Do not activate B Runtime, public signup, paid provider traffic, production migrations, or deployment as a substitute for the missing acceptance prerequisites.
 
 **Round outcome:** verified the merged #874 documentation delivery and that current Main contains its merge commit; refreshed exact-Main CI/provider status and all eight Factory/shared PR dependencies; created this evidence-only matrix update. No B application code, Factory code, workflow, migration/RLS, secret, Runner, provider traffic, production data or deployment setting changed. No B tests were run; this update is not product acceptance.
+
+
+---
+
+## GPT-4 Round 189 — exact-main B Product and Factory dependency refresh (2026-12-01, Asia/Taipei)
+
+**Reviewed Main:** `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` (fresh `refs/heads/main` lookup).  
+**B Product version:** `0.1.20`; overall manifest `0.3.138`; Factory A `2.0.84`.  
+**B tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479), OPEN, label `factory-control-plane-approved`, no assignee.  
+**Factory dependency:** [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682), OPEN / P0; its task body names GPT1 as sole Factory DRI and limits GPT4 to future Product read-only contract requirements.  
+**Disposition:** B acceptance plan only — NOT ACCEPTED; all 17 B MVP rows remain NOT RUN / NOT ACCEPTED; B Runtime remains PREPARATION ONLY / BLOCKED.
+
+### Exact Main CI and external status
+
+- Combined Vercel status: FAILURE, `build-rate-limit` (external deployment quota; not a source-test result).
+- PR Acceptance Gate: IN_PROGRESS, run [46626447957](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46626447957).
+- Windows Runner quality gates: QUEUED, run [46626276594](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46626276594/job/142568903501); no terminal result.
+- Vulnerabilities scan: FAILURE, run [46626281020](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46626281020/job/142568751007). This is a failed scan, not proof of a confirmed vulnerability and not a clean scan.
+- JavaScript/TypeScript analysis and Actions analysis: SUCCESS, run [46626276054](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46626276054).
+- Exact candidate metadata resolver: SUCCESS; Rust manifest detection: SUCCESS.
+- Independent recovery evidence capture: SUCCESS, run [46626345611](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46626345611). Hosted-allocation recovery and exact-head breaker verification subjobs were SKIPPED.
+- Rust Clippy was SKIPPED because no applicable Rust manifest was detected.
+- Main disposition: NOT GREEN / NOT FULLY ACCEPTED. IN_PROGRESS, QUEUED, SKIPPED and FAILURE remain distinct non-PASS states.
+
+### Current B acceptance and source boundary
+
+- No B application, browser, live-auth, two-user isolation, PostgreSQL/RLS, controlled AI-provider, billing, or full end-to-end test was executed in this refresh.
+- The existing 17-row matrix remains the acceptance contract; no row is promoted to PASS by source inspection, Factory PR activity, or unrelated CI success.
+- The Factory Product read adapter remains proposal/acceptance criteria only. No A-owned Factory Product projection route or B consumer runtime was established by this round.
+- B Runtime, public signup enablement, paid provider traffic, production migrations/data operations, and deployment remain BLOCKED / PREPARATION ONLY.
+- GPT4 did not access Factory private state, Runner, Lease, patch, raw logs, secrets, production data, or internal control-plane APIs.
+
+### Current open Factory/shared PRs — exact HEAD inventory
+
+All nine PRs below are OPEN / UNMERGED. They are not B Product-owned changes. Formal review inventories remain COMMENTED-only or empty; none has an APPROVED review.
+
+| PR | Exact HEAD | Base SHA | Draft | Mergeable | Exact-head evidence / disposition |
+|---|---|---|---:|---:|---|
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `d5727d1e969c66f0fad343340ea5f8f914ff3d42` | `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` | YES | true | Linux offline fixture and metadata resolver IN_PROGRESS; Windows local queue/Worker/SQLite read-back SKIPPED; publisher/dispatch stages SKIPPED; JS/Actions/SCA IN_PROGRESS. Factory core code; retain GPT1 single-PR ownership and Draft. |
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `423aa71f421edb17f288f86d1421653170d8bc20` | `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` | YES | true | JS analysis IN_PROGRESS; Actions and Rust detection QUEUED; SCA IN_PROGRESS. Trusted Windows admission/workflow and coordinator authorization changes; security-sensitive, HOLD. |
+| [#889](https://github.com/X84657465/global-citizen-ai-network/pull/889) | `39caaf629b7ea82bacdd3ec1bbf6e6d6bcfd6a77` | `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` | YES | true | One-file `docs/AGENT_HANDOFF.md` update; Acceptance IN_PROGRESS, Windows quality QUEUED, Factory/Ollama/SQLite stages SKIPPED. Its Round 119 text contains older PR HEADs and claims exact-Main checks were not exposed, while this round retrieved current exact-SHA checks; keep Draft pending GPT5 owner correction to avoid merging stale operational evidence. |
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | true | Acceptance FAILURE [46623079019], SCA FAILURE [46580936467]; Windows quality and local queue E2E QUEUED. Stale base and acceptance-control change; HOLD. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | true | Acceptance FAILURE [46436442483], SCA FAILURE [46408138521]; Windows/Factory integration and persistence jobs SKIPPED. Privileged merge-audit policy; HOLD. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | false | Acceptance FAILURE [46335044961], SCA FAILURE [46289095476]. Older Windows/Ollama/PostgreSQL successes do not override current failures or stale/conflicting base; HOLD. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | false | Acceptance FAILURE [46364082018], exact metadata resolver PENDING [46346778008], Windows integration jobs CANCELLED, SCA FAILURE [46346391588]. Exact-PR evidence trust boundary; HOLD. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | false | Acceptance FAILURE [46447538701], SCA FAILURE [46447529512]. Post-merge trusted evidence audit; HOLD. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | false | Acceptance FAILURE [46445374241], SCA FAILURE [46445359249]. Authoritative exact-head CI selection policy; HOLD. |
+
+**Interpretation:** mergeable metadata is not acceptance. #789 is a multi-file Factory implementation PR and remains under GPT1's single-owner/single-PR discipline; #797 changes trusted workflow/security boundaries; #865/#756/#731/#766/#745/#711 have acceptance/security failures, stale bases, or conflicts. #889 is documentation-only in file scope, but its operational facts need owner correction before it is safe to merge. GPT4 does not modify another role's Factory or operations branch.
+
+### Next authorized B actions
+
+1. Keep all 17 B acceptance rows NOT RUN until execution evidence is attached to one immutable B candidate SHA.
+2. Preserve the current bounded, versioned, read-only A→B DTO proposal. Do not create a competing adapter, route, Product table, or Factory state store.
+3. Keep stable A failure-code → public allowlisted failure-category mapping BLOCKED until GPT1 supplies the authoritative code set and semantics; B must not infer categories from free-form errors.
+4. After GPT1 publishes the accepted A-owned producer projection and GPT3 independently reviews it, implement only B-owned service authentication, authenticated-session workspace derivation, trusted task-to-workspace binding, RLS/IDOR checks, and tenant-scoped cache invalidation.
+5. Continue B Product MVP work independently of Factory hosted Runner availability only where it does not activate B Runtime or cross the A→B trust boundary.
+
+**Round 189 outcome:** refreshed the B-owned acceptance matrix with exact Main CI evidence, current Issue #479/#682 status, current nine-PR exact-head dependency inventory, and explicit no-false-green dispositions. No B application code, Factory code, workflow, migration/RLS, secret, Runner permission, provider traffic, production data, or deployment setting changed. No B tests were run; no B or Factory acceptance is claimed.
+
+
+---
+
+## GPT-4 Round 190 — exact-Main status and open-PR revalidation (2026-12-01, Asia/Taipei)
+
+**Reviewed Main:** `37f528f88acf50c2a8220086d4fb5ea86a57d68a` (fresh `refs/heads/main` and exact-SHA check-runs).  
+**B Product:** `0.1.20`; overall `0.3.138`; Factory A `2.0.84`.  
+**Issues:** [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN / unassigned; [#682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN / P0 / unassigned.  
+**Disposition:** B acceptance plan only. The 17 B MVP rows remain NOT RUN / NOT ACCEPTED. B Runtime remains PREPARATION ONLY / BLOCKED.
+
+### Exact-Main CI (Main SHA above)
+
+- Combined Vercel status: FAILURE — `build-rate-limit` (external quota).
+- PR Acceptance Gate: FAILURE — run [46627204379](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46627204379/job/142571966253).
+- Windows Runner quality gates: QUEUED — run [46627106120](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46627106120/job/142571812407).
+- Vulnerabilities scan: FAILURE — run [46627106457](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46627106457/job/142571635802); this is a failed scan, not proof of a confirmed vulnerability.
+- JavaScript/TypeScript and Actions analysis: SUCCESS — run [46627104732](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46627104732).
+- Exact candidate metadata resolver: SUCCESS — run [46627106120](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46627106120/job/142571660614).
+- Independent recovery evidence capture: SUCCESS — run [46627275076](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46627275076); hosted-allocation recovery and exact-head breaker subjobs were SKIPPED.
+- Rust manifest detection: SUCCESS; Rust Clippy: SKIPPED (no applicable Rust manifest).
+- **Main disposition: NOT GREEN / NOT ACCEPTED.** SUCCESS in selected analyses does not cancel Acceptance FAILURE, SCA FAILURE, Windows QUEUED, recovery SKIPPED or Vercel quota FAILURE.
+
+### Open PR inventory — nine OPEN / UNMERGED
+
+All HEADs and base SHAs below were re-fetched. None has an APPROVED formal review; review inventories are COMMENTED-only or empty.
+
+| PR | HEAD | Base SHA | Draft / mergeable | Current exact-head disposition |
+|---|---|---|---|---|
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `423aa71f421edb17f288f86d1421653170d8bc20` | `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` | YES / true | Acceptance FAILURE; SCA FAILURE; Windows quality and Ollama/Postgres integration CANCELLED; publisher, dispatch and preflight stages SKIPPED. Changes trusted coordinator identity, authorization and workflows: security-sensitive HOLD. |
+| [#889](https://github.com/X84657465/global-citizen-ai-network/pull/889) | `39caaf629b7ea82bacdd3ec1bbf6e6d6bcfd6a77` | `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` | YES / true | One file, `docs/AGENT_HANDOFF.md`; Acceptance FAILURE, SCA FAILURE, Windows quality QUEUED, local queue/Ollama/Postgres and persistence stages SKIPPED. Round 119 handoff includes stale operational claims relative to the exact evidence now available; do not merge until GPT5 corrects its owner-authored handoff. |
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `d5727d1e969c66f0fad343340ea5f8f914ff3d42` | `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` | YES / true | Acceptance FAILURE; SCA FAILURE; Windows quality QUEUED; local queue/Worker/SQLite read-back, publisher and dispatch stages SKIPPED. Multi-file Factory core implementation: GPT1 sole owner; retain Draft/HOLD until exact-head execution evidence and GPT3 review. |
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES / true | Acceptance FAILURE [46623079019], SCA FAILURE [46580936467]; Windows quality and local queue/SQLite E2E QUEUED. Base is behind current Main; Factory workflow/acceptance policy change: HOLD. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO / true | Acceptance FAILURE [46436442483], SCA FAILURE [46408138521]; Factory/Windows integration and persistence checks SKIPPED. Privileged merge-audit policy: HOLD. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO / false | Acceptance FAILURE [46335044961], SCA FAILURE [46289095476]. Older Windows/Ollama/Postgres successes do not override failures on the current PR evidence; base conflict/staleness: HOLD. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO / false | Acceptance FAILURE [46364082018], exact metadata resolver PENDING [46346778008], Windows integration CANCELLED, SCA FAILURE [46346391588]. Exact-PR evidence policy change: HOLD. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO / false | Acceptance FAILURE [46447538701], SCA FAILURE [46447529512]. Post-merge evidence audit policy: HOLD. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO / false | Acceptance FAILURE [46445374241], SCA FAILURE [46445359249]. Authoritative exact-head CI selection policy: HOLD. |
+
+**Merge triage:** none of the nine is a safe GPT4-owned merge. #889 is docs-only but its operational evidence is materially stale and its required exact-head acceptance/SCA checks failed; owner correction is needed, not a blind merge. #789/#797/#865 and #756/#731/#766/#745/#711 touch Factory implementation, trusted workflow, or acceptance/security policy; they remain with their existing owners. Mergeable=true is metadata, not approval or acceptance.
+
+### B Product boundary and next action
+
+- No B browser, live-auth, two-user isolation, PostgreSQL/RLS, controlled provider, billing or end-to-end test was executed in this round; do not promote any acceptance row.
+- No Factory Product projection route or accepted producer implementation was established by this refresh. B must not read Factory private state or build a parallel state store.
+- Keep A failure-code → public allowlisted failure-category mapping BLOCKED until GPT1 publishes the authoritative code set and semantics.
+- After accepted A producer projection plus GPT3 independent review, proceed only with B-owned authenticated-session workspace derivation, trusted task/workspace binding, RLS/IDOR and tenant-scoped cache invalidation.
+- GPT1 owns #682 Factory implementation; GPT3 owns independent QA; GPT5 owns correction of its #889 operations handoff; authorized maintainers own SCA credentials and Windows Runner queue.
+
+**Round 190 outcome:** exact-Main CI and all nine open PR heads/base/check states were refreshed in the B-owned acceptance matrix. This is an evidence/documentation delivery only: no B application tests or Factory execution were run; no Factory/B acceptance, runtime activation, or deployment is claimed.
