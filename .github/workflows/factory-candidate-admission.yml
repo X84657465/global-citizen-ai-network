@@ -10,6 +10,8 @@ on:
       - .github/workflows/ci.yml
       - scripts/factory-local.mjs
       - scripts/run-unit-tests.mjs
+      - scripts/windows/Test-FactoryWorker.ps1
+      - scripts/windows/Start-FactoryWorker.ps1
       - lib/agent-factory-local-*.mjs
       - lib/agent-factory-cross-executor-coordinator.mjs
       - lib/agent-factory-trusted-oracle.mjs
@@ -18,6 +20,9 @@ on:
       - supabase/migrations/*.sql
       - supabase/tests/*.sql
       - tests/agent-factory-local-*.test.mjs
+      - tests/agent-factory-publication-fencing.test.mjs
+      - tests/agent-factory-issue-intake-reservation.test.mjs
+      - tests/ci-trigger-policy.test.mjs
       - tests/agent-factory-cross-executor-coordinator.test.mjs
       - tests/agent-factory-trusted-oracle.test.mjs
       - tests/factory-coordinator-authorization.test.mjs
