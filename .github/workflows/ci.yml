@@ -898,9 +898,20 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
           fetch-depth: 1
+      - name: Checkout trusted base TAP verifier
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted-base
+          persist-credentials: false
+          fetch-depth: 1
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
-      - name: Run candidate admission policy regression tests
-        run: node --test tests/factory-candidate-admission-policy.test.mjs
+      - name: Verify trusted TAP parser fixtures
+        run: node --test trusted-base/tests/agent-factory-local-sandbox.test.mjs
+      - name: Run candidate admission policy regression tests with TAP evidence
+        run: |
+          node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap"
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import { parseStrictTapSummary } from "./trusted-base/lib/agent-factory-local-sandbox.mjs"; const result = parseStrictTapSummary(readFileSync(process.argv[1], "utf8")); console.log(JSON.stringify(result)); if (!result.valid) process.exit(1);' "$RUNNER_TEMP/factory-candidate-policy.tap"
