@@ -180,15 +180,14 @@ test("pre-bootstrap Factory candidates skip the new policy lane without hiding a
     candidate_test_present: false,
   });
 
-  const oldCoordinatorCandidate = resolveCandidateAdmissionPolicyApplicability({
+  assert.throws(() => resolveCandidateAdmissionPolicyApplicability({
     changedFiles: [
       "scripts/pr-acceptance-policy.cjs",
       "tests/pr-acceptance-policy.test.mjs",
     ],
     candidateTestExists: false,
-  });
-  assert.equal(oldCoordinatorCandidate.applicable, false,
-    "an older PR changing a separate acceptance policy must not be forced to contain the bootstrap test");
+  }), /omits its required regression test/,
+  "a candidate changing protected acceptance policy must contain the bootstrap regression test");
 
   assert.throws(() => resolveCandidateAdmissionPolicyApplicability({
     changedFiles: [".github/workflows/ci.yml"],
@@ -635,4 +634,19 @@ test("acceptance policy consumer changes and renames require the admission polic
       assert.match(output, /applicable=true/, path);
     }
   }
+});
+
+test("every literal Factory acceptance path triggers trusted candidate admission", () => {
+  const policy = readFileSync(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
+  const literals = policy.match(/const FACTORY_ACCEPTANCE_EXACT_PATHS = new Set\(\[([\s\S]*?)\]\);/);
+  assert.ok(literals, "Factory acceptance path inventory must exist");
+  const paths = [...literals[1].matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  assert.ok(paths.length > 0);
+  const filters = (workflow.split("    paths:\n")[1]?.split("\n\npermissions:")[0] ?? "")
+    .split("\n").map(line => line.trim()).filter(line => line.startsWith("- ")).map(line => line.slice(2));
+  const uncovered = paths.filter(path => !filters.some(pattern => {
+    const regex = pattern.split("**").map(part => part.split("*").map(segment => segment.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&")).join("[^/]*")).join(".*");
+    return new RegExp("^" + regex + "$").test(path);
+  }));
+  assert.deepEqual(uncovered, [], "all Factory acceptance paths require a trusted admission trigger");
 });

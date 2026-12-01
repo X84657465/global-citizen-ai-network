@@ -6,6 +6,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - .github/workflows/factory-local-loop-windows-validation.yml
+      - .github/workflows/agent-task-preflight.yml
+      - .github/workflows/factory-exact-head-linux-regression.yml
       - .github/workflows/factory-candidate-admission.yml
       - .github/workflows/ci.yml
       - .github/workflows/pr-acceptance.yml
@@ -20,6 +22,7 @@ on:
       - lib/agent-patch-validation.mjs
       - lib/agent-path-safety.mjs
       - lib/agent-factory-policy.mjs
+      - lib/agent-factory-publication-fencing.mjs
       - lib/agent-write-policy.mjs
       - lib/agent-generated-test-contract.mjs
       - lib/agent-factory-issue-intake-reservation.mjs
