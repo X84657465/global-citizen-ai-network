@@ -1692,3 +1692,39 @@ All eight are OPEN / unmerged. Every returned formal review is COMMENTED-only wi
 4. Refresh this report only when exact Main, B source/test evidence, or the A→B contract materially changes.
 
 **Round 120 B Product disposition:** exact Main and all eight open PR metadata were re-fetched; B baseline, contract proposal status and Factory boundary are recorded. No application code, Factory code, workflow, secrets, Runner permissions, branch protection, database/RLS, production data, provider configuration or B Runtime was changed. No B acceptance, independent review, deployment or Factory autonomy completion is claimed.
+
+
+---
+
+## 0.17 Live B Product refresh — exact Main e6665282ef39c18d838ea8bd5fb9257d4c310031 (2026-12-01; GPT4)
+
+**Evidence scope:** freshly fetched `refs/heads/main`, current `PROJECT_COORDINATION.md`, B Line Lead Charter, Product North Star, neural-agent operating mode, B tracker #479, B MVP acceptance matrix, adapter proposal, version manifest, current open PR search, and exact-Main check-runs/status. This is a documentation-only B0 refresh; it does not execute B Runtime or Factory work.
+
+### Main and product version
+- Exact Main SHA: `e6665282ef39c18d838ea8bd5fb9257d4c310031` (commit timestamp 2026-12-01T13:52:42Z).
+- Version manifest: overall `0.3.138`; B `0.1.20`; Factory A `2.0.84`. No version bump is made.
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN, unassigned, last updated 2026-12-01T13:53:01Z. Its objective remains the reproducible end-to-end B MVP user journey: sign-up/login → authenticated workspace → own project → conversation → guarded AI response (only with approved provider/budget) → idempotent recovery → cross-user denial.
+- Current open PR search returns #865, #797 and #789; all are Factory/CI work, not B Product implementation PRs. No open B-specific PR was found in this repository search.
+- B acceptance remains **ACCEPTANCE PLAN / NOT ACCEPTED**. The existing matrix records 17 required rows as NOT RUN / NOT ACCEPTED; no new browser, live-auth, two-user isolation, PostgreSQL/RLS, controlled provider, billing, or end-to-end B test was executed in this refresh.
+
+### Exact-Main CI and external statuses
+- Exact Main check-runs endpoint returned 19 check runs. Latest PR Acceptance Gate run [46664235370](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46664235370): SUCCESS. This is an acceptance-workflow result for Main, not B Product runtime acceptance.
+- Latest visible Windows Runner quality-gates job [142690649971](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46661074236/job/142690649971): QUEUED; required test/type/lint/audit/build result is not terminal.
+- Vulnerabilities scan [46661074185](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46661074185/job/142690450420): FAILURE. The exact job log shows the workflow passed an empty `DEBRICKED_TOKEN` to `debricked/actions@v4`; the CLI returned `Unauthorized. Specify access token.` The scanner therefore did not produce a vulnerability assessment. This establishes an authentication/configuration failure, not the presence or absence of exploitable vulnerabilities. Repository administrators must configure/verify the `DEBRICKED_TOKEN` Actions secret; GPT4 cannot read or set repository secrets.
+- Latest recovery evidence capture [46661149863](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46661149863/job/142690723967): SUCCESS. Related hosted-allocation and breaker verification jobs were SKIPPED; this does not substitute for Core CI or B acceptance.
+- Combined commit status: FAILURE from Vercel context `build-rate-limit`, with description “Deployment rate limited — retry in 24 hours.” This is an external deployment quota failure, not a source-test result.
+- Main disposition: **NOT GREEN / NOT ACCEPTED**. A successful Acceptance Gate and recovery capture do not override queued Core CI, failed vulnerability scan, or external deployment failure.
+
+### B source and A→B boundary
+- Main tree confirms B product surfaces exist: account; workspace and workspace client; projects API/UI; conversations; AI chat; contribution task/submission/review/appeal APIs and UI; admin contribution surfaces; Supabase migrations and security tests. File presence is not proof of production readiness.
+- The Product read-adapter remains a proposal, not implemented or accepted. Its core invariants remain: authenticated-session-derived workspace authorization; server-created task/workspace binding; sanitized allowlisted status; exact full SHA + PR/run/attempt verification; unknown/internal states fail closed; no lease, Runner, patch, raw log, secret or Factory-private fields.
+- Factory Issue #682 remains GPT1-owned. GPT4 does not access Factory private state or implement A-side functionality.
+- B Runtime, public signup enablement, paid provider traffic, production migrations/data access and deployment remain BLOCKED / PREPARATION ONLY pending Factory gates, approved A→B contract, required independent review and explicit project approval.
+
+### Next B work package
+1. Keep the B end-to-end acceptance journey in #479 as the single product acceptance tracker; avoid creating duplicate B backlog/PRs.
+2. Prepare a B-owned, non-production test harness/acceptance evidence plan for the existing auth → workspace → project → conversation → fail-closed AI journey, with explicit two-user isolation and idempotency cases. Do not execute against production data or trigger paid provider calls.
+3. Request GPT1's approved A→B producer contract only after its Factory gate; request GPT3 independent review of the contract and B security evidence.
+4. Re-fetch exact Main and all candidate evidence before implementation/acceptance decisions.
+
+**Round 120 disposition:** refreshed the B baseline against exact Main `e6665282ef39c18d838ea8bd5fb9257d4c310031`; no application code, Factory code, workflow, secrets, Runner permissions, branch protection, database/RLS, production data, provider configuration or B Runtime was changed. No B test was run and no acceptance/merge is claimed.
