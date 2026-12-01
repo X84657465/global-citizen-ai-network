@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun, isFactoryE2EPath, isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -357,4 +357,93 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
+});
+
+
+
+const factoryPositivePaths = [
+  ".github/workflows/factory-local-loop-windows-validation.yml",
+  ".github/workflows/agent-task-preflight.yml",
+  ".github/workflows/main-merge-audit.yml",
+  ".github/workflows/pr-acceptance.yml",
+  "lib/agent-factory-state-machine.mjs",
+  "lib/agent-factory-local-queue.mjs",
+  "lib/agent-publisher-branch.mjs",
+  "lib/agent-task-pr-metadata.mjs",
+  "lib/agent-task-validation.mjs",
+  "lib/agent-plan-validation.mjs",
+  "lib/agent-patch-validation.mjs",
+  "lib/agent-task-queue.mjs",
+  "lib/agent-path-safety.mjs",
+  "lib/agent-scratch-evidence.mjs",
+  "lib/agent-failure-scope.mjs",
+  "lib/ollama-patch-batches.mjs",
+  "lib/ollama-generate-stream.mjs",
+  "lib/github-api-client.mjs",
+  "scripts/agent-factory-controller.mjs",
+  "scripts/factory-coordinator-dispatch.mjs",
+  "scripts/prepare-agent-task.mjs",
+  "scripts/select-agent-task.mjs",
+  "scripts/generate-agent-plan.mjs",
+  "scripts/generate-agent-patch.mjs",
+  "scripts/apply-agent-patch-to-scratch.mjs",
+  "scripts/publish-agent-patch.mjs",
+  "scripts/resolve-agent-task-pr.mjs",
+  "scripts/windows/Start-FactoryWorker.ps1",
+  "scripts/windows/Test-FactoryWorker.ps1",
+  "supabase/functions/factory-coordinator/index.ts",
+  "tests/agent-factory-controller.test.mjs",
+  "tests/agent-factory-local-queue.test.mjs",
+  "tests/agent-publisher-branch.test.mjs",
+  "tests/agent-task-pr-metadata.test.mjs",
+  "tests/agent-task-validation.test.mjs",
+  "tests/agent-plan-validation.test.mjs",
+  "tests/agent-patch-validation.test.mjs",
+  "tests/agent-task-queue.test.mjs",
+  "tests/agent-path-safety.test.mjs",
+  "tests/agent-scratch-evidence.test.mjs",
+  "tests/agent-failure-scope.test.mjs",
+  "tests/ollama-patch-batches.test.mjs",
+  "tests/ollama-generate-stream.test.mjs",
+  "tests/github-api-client.test.mjs",
+  "tests/github-pagination.test.mjs",
+  "tests/factory-coordinator-smoke.test.mjs",
+  "tests/factory-local-loop-workflow-policy.test.mjs",
+  "tests/ci-trigger-policy.test.mjs"
+];
+
+test("Factory E2E classifier executes positive fixtures for every protected path family", () => {
+  for (const path of factoryPositivePaths) {
+    assert.equal(isFactoryE2EPath(path), true, "protected Factory path must require E2E: " + path);
+  }
+});
+
+test("Factory E2E classifier excludes documentation and Product-only paths", () => {
+  const ordinaryPaths = [
+    "README.md",
+    "docs/ops/FACTORY_HANDOFF.md",
+    "docs/product/GCAN_PRODUCT.md",
+    "app/workspace/page.tsx",
+    "app/api/projects/route.ts",
+    "components/product-dashboard.tsx",
+    "tests/product-workspace.test.ts",
+    "scripts/release-notes.mjs"
+  ];
+  for (const path of ordinaryPaths) {
+    assert.equal(isFactoryE2EPath(path), false, "ordinary path must not require Factory E2E: " + path);
+  }
+});
+
+test("Factory E2E classifier evaluates both sides of renames", () => {
+  assert.equal(isFactoryE2EApplicable([{
+    filename: "docs/ordinary.md",
+    previous_filename: "lib/agent-factory-local-queue.mjs"
+  }]), true, "protected-to-ordinary rename must still require E2E");
+  assert.equal(isFactoryE2EApplicable([{
+    filename: "lib/agent-factory-local-queue.mjs",
+    previous_filename: "docs/ordinary.md"
+  }]), true, "ordinary-to-protected rename must require E2E");
+  assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md", previous_filename: "docs/old.md" }]), false);
+  assert.equal(isFactoryE2EApplicable([]), false);
+  assert.equal(isFactoryE2EApplicable(null), false);
 });
