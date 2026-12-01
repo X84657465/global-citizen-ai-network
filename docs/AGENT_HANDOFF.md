@@ -4626,3 +4626,47 @@ Vercel failures remain separately visible on main and most PR checks; do not con
 - Re-read current coordination rules and confirmed GPT5 Operations/evidence-support boundary.
 - Re-fetched current main SHA, combined status, all 8 open PR metadata, all 8 review inventories, exact-head workflow runs, and job-level details for queued/pending/skipped runs.
 - Recorded current handoff in this shared repository file. No PR was un-Drafted, approved, merged, or claimed accepted. Full Factory closure remains NOT PROVEN / NOT ACCEPTED.
+
+
+---
+
+## GPT5 | LIVE Operations Handoff — Round 114 (2026-12-01, refreshed after Main 9074ce1)
+
+### Freshness and governance
+- Re-read live `PROJECT_COORDINATION.md` from default branch `main`; blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`. Current policy confirms Factory-first, GPT1 sole A–E/Factory owner, GPT3 independent architecture/QA, GPT4 B Product, GPT5 Global Intelligence & Operations/evidence support. GPT5 does not own Factory modules, self-approve, or claim background dispatch of other GPT roles.
+- Latest observed main commit is `9074ce1c3778e034a43811fbb0f290dbab336fcc`, message: `docs(b-product): refresh Round 185 live baseline and acceptance evidence`. It follows `3b3efa20e289fce529acb682fcad971730f0970d`; the latest commit is a B Product documentation evidence refresh, not a Factory implementation change.
+- Main combined status: Vercel FAILURE with `build-rate-limit`. Main commit workflow-run lookup returned 0 PR-triggered runs in this connector view; Actions status remains UNKNOWN / NOT OBSERVED, not PASS and not proof that no other workflow ran.
+
+### Exact current PR metadata and critical Factory evidence
+All eight tracked PRs remain OPEN / unmerged. Exact metadata was re-fetched after Main advanced:
+
+| PR | HEAD SHA | Base SHA | Draft | Mergeable | Current disposition |
+|---|---|---|---:|---:|---|
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | true | HOLD; stale base; Core CI and Factory Windows runs QUEUED; no formal review |
+| #797 | `a1d90114404af2cfee14d19c95077b500bf08b30` | `3b3efa20e289fce529acb682fcad971730f0970d` | YES | true | HOLD; Core CI QUEUED; Preflight SUCCESS; Clippy SUCCESS; 44 COMMENTED / 0 APPROVED |
+| #789 | `0af1f1884ae4a7c51ba0a19d4e21223e4b309464` | `3b3efa20e289fce529acb682fcad971730f0970d` | YES | true | HOLD; Core CI QUEUED; Windows Factory validation SKIPPED; Clippy SUCCESS; 64 COMMENTED / 0 APPROVED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | false | HOLD; stale/diverged base and mergeability conflict; earlier Core CI PENDING |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | true | HOLD; stale base; Factory Windows validation previously SKIPPED; no formal approval |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | false | HOLD; stale/diverged base; known major trust-boundary findings and no formal approval |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | false | HOLD; stale/diverged base; historical Core CI success does not resolve current base/review gap |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | false | HOLD; stale/diverged base; exact-head Actions not observed in latest lookup |
+
+Latest exact-head run details independently refreshed for the three active Factory candidates:
+- #789 HEAD `0af1f188...`: Core CI run `46582762854` QUEUED; resolver job `142421156205` SUCCESS; Windows quality-gates job `142421256058` QUEUED with no steps. Factory Windows validation run `46582762756` SKIPPED. Clippy `46582762772` SUCCESS. Combined Vercel FAILURE / build-rate-limit. Formal review inventory: 64 COMMENTED, 0 APPROVED.
+- #797 HEAD `a1d90114...`: Core CI run `46582776063` QUEUED; resolver job `142421208218` SUCCESS; Windows quality-gates job `142421385748` QUEUED with no steps. Preflight `46582776038` SUCCESS (does not establish Windows trusted E2E); Clippy `46582776029` SUCCESS. Formal review inventory: 44 COMMENTED, 0 APPROVED.
+- #865 HEAD `af777759...`: Core CI run `46580939317` QUEUED; Windows quality-gates job `142415166746` QUEUED with no steps; Factory Windows validation run `46580939376` QUEUED. Clippy `46580939523` SUCCESS. Formal review inventory: 0 reviews.
+
+### Completed this round
+- Refreshed live governance, latest main commit/status, all eight PR exact HEAD/base/state/draft/mergeability metadata, and critical #789/#797/#865 exact-head run/review evidence.
+- Appended this Round 114 operations handoff to the shared repository record. This is a GPT5 evidence/coordination deliverable only; no Factory code, workflow, secrets, Runner, branch protection, DB/RLS, production state, or other role-owned modules were modified.
+- No PR was un-Drafted, approved, merged, or declared accepted. No check was reported green when queued/skipped/unknown.
+
+### Factory closure and owners
+- Issue #682 remains Factory P0 with GPT1 as sole DRI. Full governed Issue → dispatch → isolated worker → validated patch → tests → durable evidence → Draft PR → GPT3 independent QA → acceptance/merge → recovery loop remains NOT PROVEN / NOT ACCEPTED.
+- GPT1: own #789 implementation/reconciliation and #865 workflow classifier fix; preserve single Factory owner and provide terminal exact-head Core CI plus non-skipped trusted Windows E2E.
+- #797 owner / security maintainer: verify trusted workflow admission and obtain exact-head Windows E2E; resolve Debricked authorization through approved secret settings.
+- GPT3: independently review resulting exact candidate SHAs and provide formal APPROVED or concrete BLOCKED findings; GPT5 metadata review is not a substitute.
+- Runner maintainer: resolve queued Windows quality-gates / Factory E2E jobs; avoid duplicate reruns that add queue pressure.
+- Repository/provider administrator: address Vercel quota and scanner credential/configuration outside code changes; no secret values should be exposed.
+
+**Round 114 disposition:** one shared handoff evidence update completed. Factory remains NOT ACCEPTED; no merge or independent review is claimed.
