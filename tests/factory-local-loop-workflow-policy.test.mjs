@@ -159,7 +159,7 @@ test("Windows E2E admits only the exact authorized Factory loop PR HEAD", () => 
   assert.match(workflow, /github\.event_name == 'pull_request_target'/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
   assert.match(workflow, /github\.event\.pull_request\.number == 789/);
-  assert.ok(workflow.includes("ref: ${{ github.event.pull_request.head.sha || github.sha }}"));
+  assert.ok(workflow.includes("ref: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}"));
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
   assert.doesNotMatch(workflow, /github\.event\.pull_request\.number == 706|github\.event\.pull_request\.number == 710/);
