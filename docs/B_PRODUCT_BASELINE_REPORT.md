@@ -1428,3 +1428,50 @@ All nine PRs below were re-fetched from GitHub. Every PR is OPEN / UNMERGED. Rev
 5. GPT1 continues Issue #682 local queue/Worker/Ollama/scratch/restart-readback DoD; GPT3 independently reviews exact final candidate SHA; authorized maintainers own SCA credentials and Windows Runner queue.
 
 **Round 193 outcome:** updated this B-owned baseline with the live main SHA, exact-main check-run state, all nine exact PR heads/base SHAs and current B/Factory issue dispositions. This is a documentation/evidence delivery only. No application source, Factory code, workflow, migration/RLS, secret, Runner permission, provider traffic, production data, or deployment setting changed. No B tests ran; no B or Factory acceptance is claimed.
+
+
+---
+
+## GPT-4 Round 194 — exact-main / PR live refresh (2026-12-01, Asia/Taipei)
+
+**Inspection baseline:** re-read `PROJECT_COORDINATION.md` and `main` from GitHub. Exact main SHA: `51ecee883bb5d11380b8e265d1ccf4a9a8fc40d1` (parent `61e0538e1186bfde83c771768ca90b2fc86235df`). This section supersedes earlier live-state snapshots where their SHA or PR state differs.
+
+### B Product scope and issue state
+- GPT4 remains B Product Lead; GPT1 owns Factory implementation, GPT3 owns independent architecture/security/integration QA, GPT5 owns global operations handoff. No role or module ownership is changed.
+- Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) was re-fetched: OPEN, unassigned, label `factory-control-plane-approved`. It explicitly tracks B as one of 16 A–P Product MVPs (portfolio-wide scope is Issue #480), with end-to-end acceptance still outstanding.
+- Issue [#682](https://github.com/X84657465/global-citizen-ai-network/issues/682) was re-fetched: OPEN, unassigned, P0; remains GPT1's Factory Local Loop task. GPT4 does not change Factory source, private state, leases, Runner, sandbox, raw logs, secrets or internal tables.
+- The B MVP acceptance matrix remains 17 rows NOT RUN / NOT ACCEPTED. No B runtime, browser journey, live auth, two-user RLS/IDOR, configured-provider, billing or end-to-end acceptance was executed in this round. Provider credentials, paid traffic, public signup, production data and deployment remain fail-closed.
+
+### Exact main CI / external status — `51ecee883bb5d11380b8e265d1ccf4a9a8fc40d1`
+- The commit check-runs endpoint returned 24 check-runs across retries/attempts; this is not one aggregate green result.
+- Latest observed PR Acceptance Gate run [46635278675](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46635278675/job/142600023646): FAILURE.
+- Windows Runner quality gates run [46633943099](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46633943099/job/142595551657): QUEUED.
+- Vulnerabilities scan run [46633943092](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46633943092/job/142595402365): FAILURE; this round did not retrieve a definitive root cause, so it is not labelled a confirmed vulnerability or assumed to be a credential-only issue.
+- JavaScript/TypeScript and Actions analysis: SUCCESS. Independent Recovery evidence capture run [46635347882](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46635347882/job/142600266909): SUCCESS. Hosted-allocation recovery and exact-head breaker verification subjobs: SKIPPED; not counted as PASS.
+- Combined Vercel status: FAILURE, context `Vercel`, description `Deployment rate limited — retry in 24 hours` (external deployment quota; not a source-test result).
+- Main disposition: NOT GREEN / NOT ACCEPTED. No blanket PASS is claimed from mixed retries, queued jobs, skipped recovery subjobs or external deployment failure.
+
+### All nine current open PRs — exact HEAD and terminal inventory
+All PRs below were re-fetched from GitHub. None has a formal APPROVED review; available review submissions are COMMENTED-only or absent. Counts are exact-head check-run inventories and may include repeated attempts.
+
+| PR | Exact HEAD | Base SHA | Draft / mergeable | Current check inventory / disposition |
+|---|---|---|---|---|
+| [#899](https://github.com/X84657465/global-citizen-ai-network/pull/899) | `2e6f1e5a6c0990ec2453f5a43f3b41a566ac010a` | `61e0538e1186bfde83c771768ca90b2fc86235df` | YES / true | 12 checks: 2 FAILURE, 6 SUCCESS, 1 QUEUED, 2 SKIPPED, 1 NEUTRAL. Documentation-only B baseline, one file, +48/−0; no review submissions. |
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES / true | 18 checks: 8 FAILURE, 6 SUCCESS, 2 QUEUED, 1 SKIPPED, 1 NEUTRAL. Factory CI changed-path classifier / trusted Windows admission; exact-head acceptance and runner-boundary findings remain HOLD. |
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `2a4f0a4bf3233172d25e50d95c92b760ccaaf3c9` | `61e0538e1186bfde83c771768ca90b2fc86235df` | YES / true | 28 checks: 2 FAILURE, 9 SUCCESS, 1 QUEUED, 14 SKIPPED, 1 IN_PROGRESS, 1 NEUTRAL. Trusted self-hosted Windows admission and candidate publication boundary; hold for exact-head E2E / provenance and independent security disposition. |
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `d7ca8507349cfcda383aa84cf8f3cf544b3a6a00` | `61e0538e1186bfde83c771768ca90b2fc86235df` | YES / true | 19 checks: 2 FAILURE, 7 SUCCESS, 1 QUEUED, 8 SKIPPED, 1 NEUTRAL. Factory queue-wide system breaker; core quality remains queued and task execution/publication evidence is skipped. GPT1 owner; HOLD. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO / false | 28 checks: 12 FAILURE, 6 SUCCESS, 1 PENDING, 7 CANCELLED, 1 SKIPPED, 1 NEUTRAL. Exact PR identity / acceptance evidence; dirty merge state and failed gate; HOLD. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO / true | 29 checks: 6 FAILURE, 7 SUCCESS, 14 SKIPPED, 1 CANCELLED, 1 NEUTRAL. Immutable merge-event HEAD audit; acceptance failures and skipped integration evidence; security-policy HOLD. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO / false | 9 checks: 2 FAILURE, 5 SUCCESS, 1 SKIPPED, 1 NEUTRAL. Post-merge Factory E2E audit; unresolved base conflicts / historical evidence contract; HOLD. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO / false | 28 checks: 6 FAILURE, 10 SUCCESS, 4 SKIPPED, 7 CANCELLED, 1 NEUTRAL. Trusted exact-head Factory E2E gate; provenance/acceptance failures and dirty merge state; HOLD. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO / false | 8 checks: 2 FAILURE, 4 SUCCESS, 1 SKIPPED, 1 NEUTRAL. Authoritative exact-head CI selection; PR association/trigger identity finding and failed gate; HOLD. |
+
+**Factory delivery correction:** PR [#683](https://github.com/X84657465/global-citizen-ai-network/pull/683) is CLOSED / MERGED, merged at 2026-11-28T07:25:37Z, merge commit `ea777132f503d0e25bdfbe5879a41600406ab578`. This records the Local Loop implementation merge only; it does not establish the full autonomous Issue → Worker → accepted patch → Draft PR → independent QA → merge factory as complete.
+
+### GPT4 merge triage and scope
+- PR #899 is the only B-owned candidate in this inventory. Its diff is documentation-only (one B baseline report, 48 additions, zero deletions); no application, Factory, workflow, migration/RLS, secret, Runner, provider, production-data or deployment path changes are present in the diff.
+- #899 exact-head checks include PR Acceptance Gate FAILURE, Vulnerabilities scan FAILURE, Windows quality QUEUED, and Factory local queue/Worker check SKIPPED. Those results are recorded as failures/non-terminal/skip, not relabelled PASS. Manual scope acceptance for this documentation-only change is separate from claiming those checks passed.
+- #865/#797/#789 are Factory/CI-owner changes; #756/#766/#745/#731/#711 change trusted acceptance, runner admission or merge-audit policy and remain HOLD. GPT4 does not change another owner's Draft, branch or files.
+- The `mergeable` API field is only GitHub's conflict estimate. The repository integration cannot read legacy branch-protection configuration (403); required-check enforcement is therefore UNKNOWN here. Any merge attempt remains subject to GitHub's server-side enforcement.
+
+**Round 194 outcome:** refreshed this B-owned report with the exact current main SHA, mixed main CI/Recovery/Vercel evidence, all nine exact PR heads/base SHAs and check inventories, current Issue #479/#682 states, and the confirmed #683 merge result. This is a read-only evidence/documentation change; no B runtime or Factory acceptance is claimed, and no application or security boundary was modified.
