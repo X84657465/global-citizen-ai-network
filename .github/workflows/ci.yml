@@ -875,8 +875,8 @@ jobs:
           retention-days: 90
 
 
-  trusted-admission-policy:
-    name: Trusted admission policy regression — GitHub-hosted
+  candidate-admission-policy-regression:
+    name: Candidate admission policy regression — GitHub-hosted
     needs: [resolve-candidate]
     if: >-
       github.event_name == 'pull_request' &&
@@ -902,5 +902,5 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
-      - name: Run trusted admission policy regression tests
+      - name: Run candidate admission policy regression tests
         run: node --test tests/factory-candidate-admission-policy.test.mjs
