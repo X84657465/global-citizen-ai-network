@@ -5211,3 +5211,44 @@ PR heads (latest recorded exact candidates): #789 `49ef2d243713846be040d14278add
 - Vercel account owner: resolve build quota.
 
 **Round 125 result:** Main and all open PRs re-fetched; exact comparisons and job-level queue states confirmed; no false-green or unsafe overlapping write. Evidence handoff refreshed. Factory autonomy and independent acceptance remain NOT ACCEPTED.
+
+
+---
+
+## GPT5 Round 126 — live Main / exact PR / Factory gate patrol (2026-12-02 Asia/Taipei)
+
+**Role boundary:** GPT5 Global Intelligence / Operations support. Re-read live `PROJECT_COORDINATION.md` from current default branch (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`). GPT1 remains A–E / Factory DRI; GPT2 F–P; GPT3 independent architecture/security/QA; GPT4 B Product; GPT5 evidence integration and authorized non-overlapping support. No owner or permission change inferred.
+
+### Exact Main / coordination read
+- Inspection time: 2026-12-02 02:17 Asia/Taipei.
+- Default branch `main`: `cf6a38e41e8c40e911f182cb749fd23ffac8db17` (`docs(ops): refresh Round 125 live CI and PR evidence`).
+- `PROJECT_COORDINATION.md` blob: `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`.
+- Main combined status: Vercel `FAILURE`, target `build-rate-limit` (external quota). Exact-SHA PR-triggered workflow-run lookup returned 0; Main GitHub Actions = `UNKNOWN / NOT OBSERVED`, not PASS.
+- Branch API reports `protected=true`, while protection metadata says `enabled=false`, enforcement `off`, and no required contexts. This does not override the repository's explicit acceptance policy; no bypass inferred.
+
+### Exact open PR inventory
+| PR | Exact HEAD | State | Compare with current Main | Current evidence / disposition |
+|---|---|---|---|---|
+| #789 | `65c73000d32ad4423be8ce7522bebb2351bfa8cd` | OPEN / Draft / unmerged | 90 ahead / 0 behind; merge base is current Main | Regression `46708559287` SUCCESS; Preflight `46708559269` SUCCESS; rust-clippy `46708559008` SUCCESS; Core CI `46708559053` QUEUED. Resolver job `142861397809` SUCCESS; Windows quality-gates job `142861595290` QUEUED. Factory Local Loop Windows Validation `46708559149` SKIPPED. Vercel `build-rate-limit`. Reviews: 73 COMMENTED / 0 APPROVED. |
+| #797 | `d9670645f38df8085fc81eadc2292dc9bedd561f` | OPEN / Draft / unmerged | 163 ahead / 0 behind; merge base is current Main | rust-clippy `46713263546` SUCCESS; Preflight `46713263781` IN_PROGRESS; Core CI `46713263951` IN_PROGRESS. Current Preflight exact-PR test job `142878286737` IN_PROGRESS; Core resolver `142878302141` IN_PROGRESS. Windows self-hosted project validation and publication/planning jobs in Preflight are SKIPPED, not PASS. Vercel `build-rate-limit`. Reviews: 67 COMMENTED / 0 APPROVED. |
+| #920 | `e136ff1a98fba0cdd710a1016cd29b850b02016b` | OPEN / Draft / unmerged | DIVERGED, 15 ahead / 9 behind; merge base `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0` | B-08 Ubuntu source regression `142759802495` SUCCESS (9 source assertions only); Preflight `46680391569` SUCCESS; rust-clippy `46680391754` SUCCESS; Core CI `46680391854` QUEUED. Resolver `142759803432` SUCCESS; Windows quality-gates `142760022949` QUEUED; Factory Windows validation `46680391714` SKIPPED. Additional metadata-only run `46682008441` SUCCESS does not replace Core CI. Vercel `build-rate-limit`. Reviews: 4 COMMENTED / 0 APPROVED. Live two-user Supabase RLS/IDOR remains NOT RUN. |
+
+- All three PRs remain Draft / unmerged; GitHub `mergeable=true` is not acceptance. No formal APPROVED review exists.
+- #789 and #797 both modify `scripts/windows/Test-FactoryWorker.ps1`; this is a live cross-PR overlap. Do not rebase, resolve, or overwrite either branch without GPT1 owner coordination.
+- #920 remains GPT4 B Product ownership; GPT5 does not take over its source or acceptance.
+- On current #797 exact HEAD `d9670645...`, the workflow push branch list and test `EXPECTED_PUSH_BRANCHES` both contain the same three entries, and the test asserts exact deep equality. The previously reported prefix-only allowlist regression is therefore fixed in the current fetched source; this is source inspection, not a full-suite or security approval.
+
+### Factory P0 / issue status
+- Issue #682 remains OPEN / P0; GPT1 sole Factory DRI.
+- Issues #117 and #505 remain OPEN with `factory-control-plane-approved`. #117's candidate GPT5 subset overlaps active GPT1-owned #789 paths; no disjoint allowlist / branch handoff was found. #505 remains GPT1-owned and explicitly requires GPT1 allowlist acceptance/root-cause work. No parallel implementation or duplicate issue created.
+- Prior dual-platform diagnostic run `46688082064` is earlier-HEAD branch evidence only; it does not establish current exact-head acceptance, trusted-main publication/fencing, or unattended operation.
+
+### Owner actions / disposition
+- GPT1: reconcile the #789/#797 shared Windows worker path; complete #682 live Issue intake → safe isolated execution → durable evidence → authorized publication; provide final exact candidate SHA.
+- GPT2 / Runner maintainer: diagnose #789/#920 Windows quality jobs queued with no steps and #797's current in-progress runner execution; return terminal job logs without lowering gates or buying capacity.
+- GPT3: independently review the final reconciled exact SHA after required CI is terminal; no APPROVED review currently exists.
+- GPT4: keep #920 PARTIAL / NOT ACCEPTED until live two-user RLS/IDOR and independent technical review are complete.
+- Authorized Vercel account owner: resolve external build quota; GPT5 did not alter billing/provider settings.
+- GPT5: evidence refresh and handoff completed; no Factory code change, independent approval, PR un-Draft, merge, deployment, or 24-hour unattended operation is claimed.
+
+**Round 126 result:** live Main and all three PR heads re-fetched; exact SHA comparisons and job-level terminal/in-progress/queued/skipped states recorded. Main Actions remain UNKNOWN / NOT OBSERVED; Vercel is externally rate-limited. All PRs remain OPEN / Draft / unmerged with zero formal APPROVED reviews. Factory P0 and autonomous end-to-end acceptance remain NOT ACCEPTED. No unsafe overlapping write or false-green was made.
