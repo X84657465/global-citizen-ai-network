@@ -920,8 +920,11 @@ jobs:
           const token = process.env.GH_TOKEN;
           const repository = process.env.GH_REPOSITORY;
           const prNumber = Number(process.env.PR_NUMBER);
-          const apiUrl = (process.env.GH_API_URL || "https://api.github.com").replace(/\\/$/, "");
-          if (!token || !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repository || "") ||
+          const apiUrlRaw = process.env.GH_API_URL || "https://api.github.com";
+          const apiUrl = apiUrlRaw.endsWith("/") ? apiUrlRaw.slice(0, -1) : apiUrlRaw;
+          const repoParts = typeof repository === "string" ? repository.split("/") : [];
+          if (!token || repoParts.length !== 2 ||
+              repoParts.some((part) => !/^[A-Za-z0-9_.-]+$/.test(part)) ||
               !Number.isSafeInteger(prNumber) || prNumber < 1) {
             throw new Error("Candidate policy applicability inputs are invalid.");
           }
@@ -945,8 +948,9 @@ jobs:
             changedFiles,
             candidateTestExists: existsSync("tests/factory-candidate-admission-policy.test.mjs"),
           });
-          appendFileSync(process.env.GITHUB_OUTPUT, "applicable=" + String(result.applicable) + "\\n");
+          appendFileSync(process.env.GITHUB_OUTPUT, "applicable=" + String(result.applicable) + String.fromCharCode(10));
           console.log("CANDIDATE_ADMISSION_POLICY_APPLICABILITY=" + JSON.stringify(result));
+          NODE
 
       - name: Run candidate admission policy regression tests with TAP evidence
         if: steps.applicability.outputs.applicable == 'true'
