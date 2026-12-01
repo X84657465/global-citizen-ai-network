@@ -53,10 +53,10 @@ test("Windows validation proves regression, supervisor, and durable SQLite read-
   ]) assert.ok(workflow.includes(marker), "missing admission evidence: " + marker);
   assert.match(workflow, /\$testPaths = @\(/);
   assert.match(workflow, /node --test --test-reporter=tap @testPaths/);
-  assert.match(workflow, /Validate Windows TAP report with trusted base parser/);
+  assert.match(workflow, /Validate candidate TAP using isolated trusted parser/);
   assert.match(workflow, /parseStrictTapSummary/);
   assert.match(workflow, /TAP_REPORT_PATH/);
-  assert.match(workflow, /Trusted TAP acceptance rejected/);
+  assert.match(workflow, /Isolated trusted TAP verification rejected/);
   assert.match(workflow, /tests\/factory-coordinator-authorization\.test\.mjs/);
   assert.match(workflow, /tests\/agent-factory-coordinator-oidc-identity\.test\.mjs/);
 });
@@ -156,7 +156,7 @@ test("candidate CI policy lane runs only for applicable bootstrap-policy changes
   assert.ok(producer && verifier, "candidate policy TAP producer and isolated verifier must remain separate jobs");
   assert.match(producer, /pull-requests: read/);
   assert.match(producer, /Resolve candidate policy-lane applicability/);
-  assert.match(producer, /resolveCandidateAdmissionPolicyApplicability/);
+  assert.match(producer, /const policyPaths = new Set/);
   assert.ok(producer.includes('"/pulls/" + prNumber +'), "applicability must use the PR changed-files API");
   assert.match(producer, /if: steps\.applicability\.outputs\.applicable == 'true'/);
   assert.match(verifier, /needs\.candidate-admission-policy-tap\.outputs\.applicable == 'true'/);
@@ -289,7 +289,7 @@ test("candidate policy TAP verification is isolated and fails closed", () => {
   assert.ok(producer.includes("node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs"));
   assert.ok(!producer.includes("parseStrictTapSummary") && !producer.includes("Checkout trusted base TAP verifier"));
   assert.ok(verifier.includes("needs: [resolve-candidate, candidate-admission-policy-tap]"));
-  assert.ok(verifier.includes("always() &&") && verifier.includes("run: test \"$PRODUCER_RESULT\" = success"));
+  assert.ok(verifier.includes("always() &&") && verifier.includes('test "$PRODUCER_RESULT" = success'));
   assert.ok(verifier.includes("ref: ${{ github.event.pull_request.base.sha }}"));
   assert.ok(!verifier.includes("github.event.pull_request.head.sha") && !verifier.includes("factory-candidate-admission-policy.test.mjs"));
   assert.ok(verifier.includes("git hash-object lib/agent-factory-local-sandbox.mjs") && verifier.includes("git rev-parse HEAD"));
