@@ -46,6 +46,9 @@ test("local worker executes only the allowlisted queue regression suite and retu
     "tests/agent-factory-local-queue.test.mjs",
     "tests/agent-factory-local-queue-regression.test.mjs",
   ]);
+  assert.match(result.test_name_pattern, /local queue persists a task/);
+  assert.match(result.test_name_pattern, /stale lease token is rejected/);
+  assert.doesNotMatch(result.test_name_pattern, /publication retry lane|pending publication retries rotate/);
   assert.match(result.stdout, /tests/);
 });
 
