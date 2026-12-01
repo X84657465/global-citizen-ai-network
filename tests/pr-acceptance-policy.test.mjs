@@ -475,8 +475,8 @@ test("rejects Preflight job from a different run or attempt", () => {
 test("merge audit retains applicable Preflight evidence for final policy evaluation", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
-  const initialDeclaration = source.indexOf("let preflight = { applicable: false, status: 'not_applicable' };");
-  const applicabilityGuard = source.indexOf("if (preflightApplicable) {", initialDeclaration);
+  const initialDeclaration = source.indexOf("let preflight = changedFilesEvidenceError");
+  const applicabilityGuard = source.indexOf("if (preflightApplicable && changedFilesEvidenceError === null) {", initialDeclaration);
   const applicableAssignment = source.indexOf("preflight = {", applicabilityGuard);
   assert.ok(initialDeclaration >= 0, "Preflight must be initialized before the applicability branch");
   assert.ok(applicabilityGuard > initialDeclaration, "Preflight applicability branch must follow initialization");
@@ -929,7 +929,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
   for (const mode of ["missing", "skipped", "late", "wrong-sha", "missing-step", "trusted-missing", "trusted-failure",
     "trusted-wrong-sha", "trusted-wrong-attempt", "trusted-missing-step", "trusted-late", "trusted-wrong-actor",
     "trusted-not-ancestor", "factory-not-ancestor", "post-merge-rerun", "failed-pre-merge-rerun",
-    "premerge-rerun-by-collaborator", "attempt-unavailable", "jobs-unavailable", "changed-files-incomplete", "changed-files-api-error", "changed-files-malformed", "success"]) {
+    "premerge-rerun-by-collaborator", "attempt-unavailable", "jobs-unavailable", "changed-files-incomplete", "changed-files-api-error", "changed-files-malformed", "changed-files-null-entry", "changed-files-non-array", "success"]) {
     const incidents = [], notices = [], failures = [];
     const observed = { ...factory, updated_at: mode === "late" ? "2026-11-30T10:00:00Z" : end };
     const actualWindowsJob = { ...windowsJob, conclusion: mode === "skipped" ? "skipped" : "success",
@@ -996,6 +996,8 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
         if (endpoint === files) {
           if (mode === "changed-files-api-error") throw new Error("listFiles unavailable");
           if (mode === "changed-files-malformed") return [{ filename: 42 }];
+          if (mode === "changed-files-null-entry") return [null];
+          if (mode === "changed-files-non-array") return {};
           return mode === "changed-files-incomplete" ? [] : [{ filename: "docs/renamed-cli.md", previous_filename: "scripts/factory-local.mjs" }];
         }
         return endpoint === reviews ? [{user:{login:"reviewer"},state:"APPROVED",commit_id:sha,submitted_at:end}] :
@@ -1011,6 +1013,8 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
       if (mode.startsWith("changed-files-")) {
         assert.match(incidents[0], /Changed-file evidence unavailable/);
         assert.match(incidents[0], /Preflight, Factory E2E and trusted live fencing were conservatively required/);
+        assert.match(incidents[0], /PREFLIGHT_NOT_SUCCESS/);
+        assert.match(incidents[0], /FACTORY_NOT_SUCCESS/);
       }
     }
   }
