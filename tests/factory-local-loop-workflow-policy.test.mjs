@@ -25,8 +25,8 @@ test("Factory Windows E2E supersedes stale PR #789 synchronize runs only", () =>
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.number == 789 && github.event.action == 'synchronize' }}"),
+  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' && 'factory-local-loop-windows-validation-pr-789') || 'factory-local-loop-windows-validation' }}"));
+  assert.ok(concurrency.includes("cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.pull_request.number == 789 && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}"),
     "only PR #789 synchronize may supersede an in-flight primary E2E run");
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
@@ -55,7 +55,10 @@ test("non-PR triggers cannot bypass hosted Windows candidate admission", () => {
   assert.ok(windowsJob);
   const admission = /^    if: (.+)$/m.exec(windowsJob[1]);
   assert.ok(admission, "Windows job admission must be explicit");
-  assert.match(admission[1], /github\.event_name == 'push' && github\.ref == 'refs\/heads\/feat\/factory-local-loop-v1' && github\.actor == github\.repository_owner/);
+  assert.match(admission[1], /github\.event_name == 'push'/);
+  assert.match(admission[1], /refs\/heads\/feat\/factory-local-loop-v1/);
+  assert.match(admission[1], /refs\/heads\/fix\/factory-windows-validation-admit-pr-789/);
+  assert.match(admission[1], /github\.actor == github\.repository_owner/);
   assert.doesNotMatch(admission[1], /workflow_dispatch/,
     "main workflow_dispatch is reserved for the trusted OIDC fencing job, never candidate execution");
   assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request_target'/);
@@ -67,7 +70,7 @@ test("non-PR triggers cannot bypass hosted Windows candidate admission", () => {
 test("local-only Windows validation has no repository write permissions", () => {
   const job = /^  windows-local-loop-validation:\n([\s\S]*?)^    steps:/m.exec(workflow);
   assert.ok(job);
-  assert.match(job[1], /^    permissions:\n      contents: read$/m);
+  assert.match(job[1], /^    permissions:\n      contents: read\n      pull-requests: read$/m);
   assert.doesNotMatch(job[1], /id-token: write/);
   assert.doesNotMatch(workflow.slice(0, workflow.indexOf("jobs:")), /id-token: write/);
   assert.doesNotMatch(workflow, /^\s*(?:contents|pull-requests): write\s*$/m);
@@ -86,7 +89,7 @@ test("Windows E2E artifacts are isolated by run and attempt", () => {
 test("push-triggered candidate validation uses only the Coordinator-authorized feature branch", () => {
   const push = /^  push:\n([\s\S]*?)(?=^  workflow_dispatch:)/m.exec(workflow);
   assert.ok(push);
-  assert.match(push[1], /branches:\s*\n\s*- feat\/factory-local-loop-v1/);
+  assert.match(push[1], /branches:\s*\n\s*- feat\/factory-local-loop-v1\s*\n\s*- fix\/factory-windows-validation-admit-pr-789/);
   assert.doesNotMatch(push[1], /- main/);
 });
 
@@ -200,7 +203,8 @@ test("trusted policy is validated before exact candidate checkout in both unpriv
     const verify = job.indexOf("- name: Verify exact checked-out candidate");
     assert.ok(trusted >= 0 && trusted < policy && policy < candidate && candidate < verify, jobName);
     assert.ok(job.slice(trusted, policy).includes("ref: ${{ github.workflow_sha }}"), jobName);
-    assert.ok(job.slice(candidate, verify).includes("ref: ${{ github.event.pull_request.head.sha || github.sha }}"), jobName);
+    assert.ok(job.slice(candidate, verify).includes("ref: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}"), jobName);
+    assert.ok(job.includes("name: Resolve exact owner-controlled PR #789 HEAD"), jobName);
     assert.ok(job.slice(verify).includes("$actual = git rev-parse HEAD"), jobName);
     assert.ok(job.slice(verify).includes("[string]$actual -cne $env:FACTORY_EXPECTED_HEAD"), jobName);
   }
