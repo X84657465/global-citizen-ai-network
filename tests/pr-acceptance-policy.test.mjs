@@ -388,8 +388,8 @@ test("trusted PR acceptance binds the initial owner actor and does not reject a 
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
-  assert.match(source, /run\\.actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
-  assert.doesNotMatch(source, /run\\.triggering_actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
+  assert.match(source, /run\.actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
+  assert.doesNotMatch(source, /run\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
   assert.match(audit, /actor: selectedTrustedRun\?\.actor\?\.login \|\| null/);
   assert.doesNotMatch(audit, /trustedAttempt\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
 });
@@ -600,10 +600,14 @@ test("main merge audit runs from the trusted base and accepts only the immutable
   assert.match(source, /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
   assert.match(source, /persist-credentials: false/);
   assert.doesNotMatch(source, /ref:\s*(?:main|\$\{\{\s*github\.event\.pull_request\.head)/);
-  assert.doesNotMatch(source, /^  workflow_dispatch:/m);
+  assert.match(source, /^  workflow_dispatch:/m);
+  assert.match(source, /github\.event_name == 'workflow_dispatch' && github\.actor == github\.repository_owner/);
+  assert.match(source, /github\.triggering_actor == github\.repository_owner && github\.ref == 'refs\/heads\/main'/);
+  assert.match(source, /const isManualBackfill = context\.eventName === 'workflow_dispatch'/);
+  assert.match(source, /matchesManualMergeBackfill\(pr, context\.payload\.inputs, owner \+ '\/' \+ repo\)/);
   assert.match(source, /const eventPr = context\.payload\.pull_request;/);
   assert.match(source, /eventPr\.head && eventPr\.head\.sha/);
-  assert.doesNotMatch(source, /context\.payload\.inputs|expected_head_sha|commits\/\{commit_sha\}\/pulls/);
+  assert.doesNotMatch(source, /expected_head_sha|commits\/\{commit_sha\}\/pulls/);
 });
 
 test("matches PR target runs by exact nested candidate identity and trusted base SHA", () => {
