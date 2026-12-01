@@ -252,6 +252,8 @@ test("candidate tampering cannot modify the verifier or its parser in a fresh tr
   assert.match(workflow, /name: Upload candidate TAP report/);
   assert.match(verifierJob, /needs: windows-candidate-admission/);
   assert.match(verifierJob, /runs-on: windows-latest/);
+  assert.match(verifierJob, /uses: actions\/setup-node@v5/);
+  assert.match(verifierJob, /node-version: "22\.13\.0"/);
   assert.match(verifierJob, /ref: \$\{\{ github\.sha \}\}/);
   assert.match(verifierJob, /actions\/download-artifact@v4/);
   assert.match(verifierJob, /parseStrictTapSummary/);
