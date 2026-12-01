@@ -7,27 +7,34 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
-test("Factory Windows E2E supersedes stale PR synchronize runs only", () => {
+test("Factory Windows E2E admits trusted owner PRs only for Factory-related paths", () => {
+  const pullRequest = /^  pull_request:\n([\s\S]*?)(?=^permissions:)/m.exec(workflow);
+  assert.ok(pullRequest, "pull_request trigger must be present");
+  for (const path of [
+    ".github/workflows/pr-acceptance.yml",
+    ".github/workflows/agent-task-preflight.yml",
+    ".github/workflows/main-merge-audit.yml",
+    "lib/agent-factory-*.mjs",
+    "lib/ollama-generate-stream.mjs",
+    "scripts/factory-coordinator-*.mjs",
+    "supabase/functions/factory-coordinator/**",
+    "tests/factory-local-loop-workflow-policy.test.mjs"
+  ]) assert.ok(pullRequest[1].includes(path), "Factory E2E path filter must include " + path);
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 706 && github.event.action == 'synchronize' }}"),
-    "only PR #706 synchronize may supersede an in-flight primary E2E run");
+  assert.ok(concurrency.includes("factory-local-loop-windows-validation-pr-{0}"));
+  assert.ok(concurrency.includes("cancel-in-progress:") && concurrency.includes("github.event.action == 'synchronize'"));
+  assert.doesNotMatch(concurrency, /github\.event\.pull_request\.number == 706|github\.event\.pull_request\.number == 710/);
   const admission = /^    if: (.+)$/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
-  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))",
-    "only the two explicitly authorized same-repository owner PRs may acquire the self-hosted worker");
-  assert.equal(/^\s*queue:/m.test(concurrency), false,
-    "default single-pending policy must not retain stale queued revisions");
+  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner)");
+  assert.equal(/^\s*queue:/m.test(concurrency), false);
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
   assert.ok(workflow.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(workflow.includes("tests/factory-local-loop-workflow-policy.test.mjs"),
-    "the Windows E2E run must execute its own queue-policy regression");
-  assert.ok(workflow.includes(".github/workflows/ci.yml"),
-    "changes to the core CI dispatch and concurrency policy must trigger the Windows E2E regression");
+  assert.ok(workflow.includes("tests/factory-local-loop-workflow-policy.test.mjs"));
+  assert.ok(workflow.includes(".github/workflows/ci.yml"));
 });
-
 
 test("local-only Windows validation has no repository write permissions", () => {
   const job = /^  windows-local-loop-validation:\n([\s\S]*?)^    steps:/m.exec(workflow);
@@ -62,10 +69,10 @@ test("live fencing remains a hard gate while independent local evidence can stil
   assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
 });
 
-test("Windows E2E validates both the Factory loop PR and its stacked publisher recovery PR", () => {
-  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710/);
+test("Windows E2E admits same-repository owner PRs without fixed PR-number allowlists", () => {
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
+  assert.doesNotMatch(workflow, /github\.event\.pull_request\.number == 706|github\.event\.pull_request\.number == 710/);
 });
 
 test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {
