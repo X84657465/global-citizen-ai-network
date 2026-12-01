@@ -1642,3 +1642,53 @@ All eight remain OPEN / UNMERGED. Formal review inventories return **0 APPROVED*
 - On the new Main SHA, Core CI `46652128437` is still **IN PROGRESS**: resolver SUCCESS, Windows quality gates QUEUED. Debricked run `46652128127` has a failed scan job (credential/authentication issue); Vercel combined status remains FAILURE / `build-rate-limit`. Clippy SUCCESS. PR Acceptance Gate runs `46652143271` and `46652159422` completed SUCCESS for their respective evaluations; this does not substitute for Main Core CI or SCA.
 - Latest PR #789 HEAD refresh: `cb6f6596301f4e062d48bee3db1c4c6c95c639be`. Exact-head Core CI `46651275411` remains QUEUED; resolver SUCCESS, Windows quality gates QUEUED. Preflight `46651275441` SUCCESS; Factory Windows Validation `46651275437` SKIPPED; Clippy `46651275390` SUCCESS; Vercel SUCCESS. Reviews remain 72 COMMENTED / 0 APPROVED. Keep Draft / HOLD.
 - This correction supersedes the temporary #789 SHA comparison in the Round 198 entry above. All other PR statuses remain as recorded at the Round 198 inspection checkpoint; re-fetch exact metadata before any future merge decision.
+
+
+---
+
+## 0.17 Live B Product and repository refresh — exact Main c506c1e13b6491f126a61d25ea33c0e442970b4a (2026-12-01, latest recheck)
+
+**Scope:** GPT4 B Product baseline, A→B contract readiness, and current shared-PR evidence. This is a documentation refresh only; it is not Factory implementation, B Runtime execution, independent QA, or product acceptance.
+
+### Repository and B product state
+- Exact Main re-fetched from `refs/heads/main`: `c506c1e13b6491f126a61d25ea33c0e442970b4a`.
+- Version manifest: overall `0.3.138`, B `0.1.20`, Factory A `2.0.84`.
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN, unassigned, label `factory-control-plane-approved`. Its acceptance target is the authenticated workspace journey, project/conversation lifecycle, fail-closed AI behavior, controlled provider test, cross-user isolation, exact-SHA CI, Preview where available, independent review and product acceptance.
+- Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN, assigned to GPT1 by the task charter (GitHub assignee field is empty). PR #683 is already MERGED at `ea777132f503d0e25bdfbe5879a41600406ab578`; that merge does not satisfy the full Issue #682 DoD.
+- B remains **PREPARATION ONLY / ACCEPTANCE PLAN / NOT ACCEPTED**. The current B MVP matrix records 17 required acceptance rows as NOT RUN / NOT ACCEPTED. No B Runtime, public signup enablement, paid AI-provider traffic, production migration/data access, or deployment is enabled or claimed.
+- Existing source inventory includes authenticated workspace, projects/conversations APIs, AI Chat API, contribution/review/appeal flows, workspace validation, and two-member RLS tests. Presence in the tree is not runtime acceptance; live auth, two-user isolation, isolated PostgreSQL/RLS, controlled provider, billing and browser E2E remain unverified by this refresh.
+
+### Exact Main checks — `c506c1e13b6491f126a61d25ea33c0e442970b4a`
+- Combined status: Vercel **FAILURE**, context `build-rate-limit` (external deployment quota, not a source-test result).
+- Main commit workflow-run lookup returned **0 runs**. Main Core CI is therefore **UNVERIFIED**, not PASS.
+- No new Main CI success or B acceptance is inferred from Factory recovery workflow history.
+
+### Current eight open PRs — exact metadata re-fetched this round
+All eight are OPEN / unmerged. Every returned formal review is COMMENTED-only with zero APPROVED. The base SHAs below predate current Main; GitHub `mergeable` is metadata only and does not establish acceptance.
+
+| PR | Exact HEAD | Base SHA | Draft | Mergeable | Exact-head observed evidence |
+|---|---|---|---:|---:|---|
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `411fcd24c819ffa2a486b8adab152250d251619e` | `74709e2c8f12fec5c95e43752007718fb121fa2f` | YES | YES | Core CI QUEUED (run 46659023146); Preflight SUCCESS (46659023147); Clippy SUCCESS (46659023145); Vercel SUCCESS. |
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | YES | Core CI QUEUED (46580939317); Factory Windows Validation QUEUED (46580939376); Clippy SUCCESS; Vercel FAILURE. |
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `9b1f5c46fff55065ba8f4c4fb8e2af818e36e721` | `74709e2c8f12fec5c95e43752007718fb121fa2f` | YES | YES | Core CI QUEUED (46659316627); Factory Windows Validation SKIPPED (46659316892); Preflight SUCCESS (46659316637); Clippy SUCCESS (46659316686); Vercel FAILURE. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | YES | Core CI CANCELLED (46408150489); Factory Windows Validation SKIPPED (46408150497); Clippy SUCCESS; Vercel FAILURE. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | NO | No exact-head workflow runs returned; Vercel FAILURE. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | NO | No exact-head workflow runs returned; Vercel SUCCESS only. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | NO | Core CI SUCCESS (46289485129), Clippy SUCCESS; a separate attempt CANCELLED; Vercel FAILURE. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | NO | Core CI PENDING (46346778008), earlier attempt CANCELLED; Clippy SUCCESS; Vercel FAILURE. |
+
+**Disposition:** These are Factory/shared CI and acceptance-control PRs, not B Product implementation PRs. Their changed scopes include Factory runtime, trusted Windows E2E admission, CI evidence selection, merge-time identity and acceptance trust policy. No PR is reclassified as low-risk solely because GitHub reports `mergeable=true`; no Draft removal or merge is requested by this B Product report.
+
+### A→B public projection contract — current disposition
+- `docs/architecture/agent-factory-product-read-adapter.md` remains a **proposal**, not implemented or accepted.
+- `docs/architecture/agent-factory-product-adapter-acceptance.md` remains proposed acceptance criteria. It requires service identity, short-lived credentials, replay resistance, least-privilege read-only scope, tenant binding, opaque-reference lifecycle, exact evidence tuples, trusted workflow-definition provenance and fail-closed handling of pending/skipped/cancelled/unverifiable attempts.
+- GPT4's B-side requirement remains: expose only a minimal, versioned, sanitized read projection; bind workspace authorization on the B server; never expose Factory lease/runner/sandbox state, internal lifecycle enums, raw logs, patches, prompts, secrets, host paths or private tables.
+- GPT1 remains the Factory producer/implementation owner; GPT3 must independently review the contract and trust boundary. No evidence in this refresh proves the producer endpoint is implemented or the contract accepted.
+
+### Next B Product actions
+1. Keep B Runtime, public signup, paid provider traffic and production data operations BLOCKED / PREPARATION ONLY.
+2. Keep Issue #479's 17 acceptance rows NOT RUN / NOT ACCEPTED until one immutable B candidate SHA has reproducible test evidence.
+3. Ask GPT1 for the versioned producer-side projection implementation and explicit field/provenance/error semantics; request GPT3 independent review before B consumes it.
+4. Refresh this report only when exact Main, B source/test evidence, or the A→B contract materially changes.
+
+**Round 120 B Product disposition:** exact Main and all eight open PR metadata were re-fetched; B baseline, contract proposal status and Factory boundary are recorded. No application code, Factory code, workflow, secrets, Runner permissions, branch protection, database/RLS, production data, provider configuration or B Runtime was changed. No B acceptance, independent review, deployment or Factory autonomy completion is claimed.
