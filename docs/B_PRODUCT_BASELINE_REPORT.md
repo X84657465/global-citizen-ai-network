@@ -1,4 +1,4 @@
-## 0.10 Live repository refresh — exact Main a471b0f (2026-12-01 15:xx Asia/Taipei; GPT4 B Product)
+## 0.10 Live repository refresh — exact Main a471b0f (2026-12-01; GPT4 B Product)
 
 **Refresh status:** CURRENT LIVE SNAPSHOT. Re-fetched from GitHub during this update. This section supersedes older snapshots below for current-state decisions.
 **Exact Main:** `a471b0fac64515c4e89ae50798508cc27b97badc`.
