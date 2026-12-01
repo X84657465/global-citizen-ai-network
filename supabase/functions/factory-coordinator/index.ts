@@ -1,4 +1,4 @@
-import { factoryWorkflowRole, factoryActionAuthorized } from "./authorization.ts";
+import { factoryWorkflowRole, factoryActionAuthorized, isCurrentFactoryWorkflowRevision } from "./authorization.ts";
 
 const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
 const encoder = new TextEncoder();
@@ -65,6 +65,9 @@ async function verifyGitHubActionsToken(token: string): Promise<Record<string, u
       typeof claims.run_id !== "string" || !/^[0-9]+$/.test(claims.run_id) ||
       typeof claims.run_attempt !== "string" || !/^[0-9]+$/.test(claims.run_attempt)) {
     throw new Error("github_oidc_claims_rejected");
+  }
+  if (!(await isCurrentFactoryWorkflowRevision(claims))) {
+    throw new Error("github_oidc_workflow_revision_stale");
   }
   return claims;
 }

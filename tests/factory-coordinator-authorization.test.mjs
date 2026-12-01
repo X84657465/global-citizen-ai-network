@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized } from "../supabase/functions/factory-coordinator/authorization.ts";
+import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized, isCurrentFactoryWorkflowRevision } from "../supabase/functions/factory-coordinator/authorization.ts";
 
 const repo = EXPECTED_REPOSITORY;
 const workerScope = "repo/" + repo + "/factory-worker";
@@ -9,7 +9,7 @@ function claims(workflow, ref, event_name, extra = {}) {
   return { repository: repo, repository_owner: "X84657465", actor: "X84657465", workflow_sha: "a".repeat(40),
     workflow_ref: repo + "/.github/workflows/" + workflow + "@" + ref, ref, event_name, run_id: "123", run_attempt: "2", ...extra };
 }
-const smoke = claims("factory-local-loop-windows-validation.yml", "refs/pull/706/merge", "pull_request");
+const smoke = claims("factory-local-loop-windows-validation.yml", "refs/heads/main", "workflow_dispatch");
 const worker = claims("agent-task-preflight.yml", "refs/heads/main", "schedule");
 
 test("validation can exercise all existing smoke RPCs only in its own run/attempt", () => {
@@ -36,7 +36,7 @@ test("PR preflight cannot obtain production scope", () => {
   assert.equal(factoryActionAuthorized(pr, "acquire", workerScope), false);
 });
 test("workflow reference must match exact repository, path, ref and event", () => {
-  for (const c of [{ ...smoke, repository: "other/repo" }, { ...smoke, workflow_ref: "other/repo/.github/workflows/factory-local-loop-windows-validation.yml@refs/pull/706/merge" }, { ...smoke, ref: "refs/pull/707/merge" }, { ...smoke, event_name: "workflow_dispatch" }, { ...worker, ref: "refs/heads/other" }]) assert.equal(factoryWorkflowRole(c), null);
+  for (const c of [{ ...smoke, repository: "other/repo" }, { ...smoke, workflow_ref: "other/repo/.github/workflows/factory-local-loop-windows-validation.yml@refs/pull/706/merge" }, { ...smoke, ref: "refs/pull/707/merge" }, { ...smoke, event_name: "push" }, { ...worker, ref: "refs/heads/other" }]) assert.equal(factoryWorkflowRole(c), null);
 });
 test("smoke credentials are bound to the repository owner while worker intake remains event-driven", () => {
   for (const candidate of [
@@ -62,11 +62,15 @@ test("repository owner and trusted workflow SHA claims are mandatory", () => {
   }
 });
 
-test("legacy push and explicit branch dispatch remain smoke-only", () => {
-  for (const c of [claims("factory-local-loop-windows-validation.yml", "refs/heads/feat/factory-local-loop-v1", "push"), claims("factory-local-loop-windows-validation.yml", "refs/heads/codex/factory-p0-local-loop-682", "workflow_dispatch")]) {
-    assert.equal(factoryWorkflowRole(c), "smoke");
-    assert.equal(factoryActionAuthorized(c, "acquire", smokeScope), true);
-    assert.equal(factoryActionAuthorized(c, "acquire", workerScope), false);
+test("legacy pull_request, feature push, and non-main dispatch smoke roles are rejected", () => {
+  for (const candidate of [
+    claims("factory-local-loop-windows-validation.yml", "refs/pull/706/merge", "pull_request"),
+    claims("factory-local-loop-windows-validation.yml", "refs/heads/feat/factory-local-loop-v1", "push"),
+    claims("factory-local-loop-windows-validation.yml", "refs/heads/feat/factory-local-loop-v1", "workflow_dispatch"),
+    claims("factory-local-loop-windows-validation.yml", "refs/heads/codex/factory-p0-local-loop-682", "workflow_dispatch"),
+  ]) {
+    assert.equal(factoryWorkflowRole(candidate), null);
+    assert.equal(factoryActionAuthorized(candidate, "acquire", smokeScope), false);
   }
 });
 
@@ -91,4 +95,34 @@ test("target-event claims cannot authorize coordinator access without a verified
       assert.equal(factoryActionAuthorized(c, action, workerScope), false);
     }
   }
+});
+
+
+test("accepts only the current main run and workflow SHA for smoke authorization", async () => {
+  const currentSha = "c".repeat(40);
+  const currentSmoke = { ...smoke, sha: currentSha, workflow_sha: currentSha };
+  const currentMainFetch = async (input, init) => {
+    assert.equal(String(input), "https://api.github.com/repos/" + repo + "/branches/main");
+    assert.equal(init?.cache, "no-store");
+    return new Response(JSON.stringify({ commit: { sha: currentSha } }), { status: 200 });
+  };
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentSmoke, currentMainFetch), true);
+  assert.equal(await isCurrentFactoryWorkflowRevision({ ...currentSmoke, workflow_sha: "d".repeat(40) }, currentMainFetch), false);
+  assert.equal(await isCurrentFactoryWorkflowRevision({ ...currentSmoke, sha: "e".repeat(40) }, currentMainFetch), false);
+});
+
+test("checks the current main SHA for the trusted preflight worker role too", async () => {
+  const currentSha = "f".repeat(40);
+  const currentWorker = { ...worker, sha: currentSha, workflow_sha: currentSha };
+  const currentMainFetch = async () => new Response(JSON.stringify({ commit: { sha: currentSha } }), { status: 200 });
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentWorker, currentMainFetch), true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentWorker, async () =>
+    new Response(JSON.stringify({ commit: { sha: "e".repeat(40) } }), { status: 200 })), false);
+});
+
+test("fails closed when GitHub cannot provide current main provenance", async () => {
+  const unavailable = async () => new Response("unavailable", { status: 503 });
+  assert.equal(await isCurrentFactoryWorkflowRevision(smoke, unavailable), false);
+  const malformed = async () => new Response(JSON.stringify({ commit: { sha: "not-a-sha" } }), { status: 200 });
+  assert.equal(await isCurrentFactoryWorkflowRevision(smoke, malformed), false);
 });

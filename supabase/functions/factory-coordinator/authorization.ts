@@ -14,14 +14,53 @@ export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | 
   const workflowRef = normalize(claims.workflow_ref);
   if (workflowRef === (workflowPrefix + "factory-local-loop-windows-validation.yml@" + claims.ref).toLowerCase()) {
     const ownerTriggeredSmoke = normalize(claims.actor) === expectedOwner.toLowerCase();
-    if (ownerTriggeredSmoke && claims.event_name === "pull_request" && claims.ref === "refs/pull/706/merge") return "smoke";
-    if (ownerTriggeredSmoke && claims.event_name === "push" && claims.ref === "refs/heads/feat/factory-local-loop-v1") return "smoke";
-    if (ownerTriggeredSmoke && claims.event_name === "workflow_dispatch" && ["refs/heads/main", "refs/heads/feat/factory-local-loop-v1", "refs/heads/codex/factory-p0-local-loop-682"].includes(claims.ref)) return "smoke";
+    if (ownerTriggeredSmoke && claims.event_name === "workflow_dispatch" && claims.ref === "refs/heads/main") return "smoke";
   }
   if (workflowRef === (workflowPrefix + "agent-task-preflight.yml@refs/heads/main").toLowerCase() &&
       claims.ref === "refs/heads/main" &&
       ["push", "issues", "schedule", "repository_dispatch", "workflow_dispatch"].includes(claims.event_name)) return "worker";
   return null;
+}
+
+
+export async function isCurrentFactoryWorkflowRevision(
+  claims: Record<string, unknown>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  const role = factoryWorkflowRole(claims);
+  const isSha = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
+  if (!role || !isSha(claims.sha) || !isSha(claims.workflow_sha)) return false;
+
+  // GitHub re-runs retain their original SHA and actor. Bind both OIDC SHAs to
+  // the live main ref so a superseded privileged workflow run is revoked.
+  const apiUrl = "https://api.github.com/repos/" + EXPECTED_REPOSITORY + "/branches/main";
+  const requestInit: RequestInit = {
+    headers: {
+      accept: "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+    },
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(5_000),
+  };
+
+  try {
+    const response = await fetchImpl(apiUrl, requestInit);
+    if (!response.ok) return false;
+    const branchBody: unknown = await response.json();
+    const branchCommit = branchBody && typeof branchBody === "object"
+      ? (branchBody as Record<string, unknown>).commit
+      : null;
+    const currentMainSha = branchCommit && typeof branchCommit === "object"
+      ? (branchCommit as Record<string, unknown>).sha
+      : null;
+
+    return isSha(currentMainSha) &&
+      currentMainSha.toLowerCase() === claims.sha.toLowerCase() &&
+      currentMainSha.toLowerCase() === claims.workflow_sha.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 export function factoryActionAuthorized(claims: Record<string, unknown>, action: string, scope: unknown): boolean {
