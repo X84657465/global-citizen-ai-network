@@ -71,9 +71,9 @@ test("every directly executed Factory validation input triggers trusted admissio
 });
 
 test("Factory publication contract receives explicit syntax validation and path-trigger coverage", () => {
-  const pathFilter = workflow.split("    paths:\\n")[1]?.split("\\n\\npermissions:")[0] ?? "";
+  const pathFilter = workflow.split("    paths:\n")[1]?.split("\n\npermissions:")[0] ?? "";
   const syntaxStep = workflow.split("name: Verify Factory source syntax")[1]?.split("name: Run Windows Factory regression")[0] ?? "";
-  assert.ok(pathFilter.split("\\n").some((entry) => entry.trim() === "- lib/agent-factory-local-*.mjs"),
+  assert.ok(pathFilter.split("\n").some((entry) => entry.trim() === "- lib/agent-factory-local-*.mjs"),
     "publication contract must remain covered by the Factory module glob");
   assert.match(syntaxStep, /"lib\\/agent-factory-local-publication-contract\\.mjs"/);
 });
