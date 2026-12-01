@@ -191,6 +191,8 @@ test("Issue intake rejects same-timestamp changes to selected task contract befo
 test("Issue intake stages one validated task through the shared lease and replays idempotently", async () => {
   const repository = "X84657465/global-citizen-ai-network";
   const issue = taskIssue({
+    user: { login: "X84657465" },
+    html_url: "https://github.com/X84657465/global-citizen-ai-network/issues/42",
     title: "[AI Task] Verify durable Issue intake handoff",
     body: `## Goal
 Verify the durable Issue-to-Factory task handoff without bypassing the shared coordinator lease.
