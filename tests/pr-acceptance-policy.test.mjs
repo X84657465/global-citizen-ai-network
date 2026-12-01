@@ -606,7 +606,8 @@ test("main merge audit runs from the trusted base and accepts only the immutable
   assert.match(source, /const isManualBackfill = context\.eventName === 'workflow_dispatch'/);
   assert.match(source, /matchesManualMergeBackfill\(pr, context\.payload\.inputs, owner \+ '\/' \+ repo\)/);
   assert.match(source, /const eventPr = context\.payload\.pull_request;/);
-  assert.match(source, /eventPr\.head && eventPr\.head\.sha/);
+  assert.match(source, /const sourcePr = isManualBackfill \? pr : eventPr/);
+  assert.match(source, /sourcePr\.head && sourcePr\.head\.sha/);
   assert.doesNotMatch(source, /expected_head_sha|commits\/\{commit_sha\}\/pulls/);
 });
 
