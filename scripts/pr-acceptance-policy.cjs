@@ -1,3 +1,51 @@
+const FACTORY_ACCEPTANCE_EXACT_PATHS = new Set([
+  ".github/workflows/agent-task-preflight.yml",
+  ".github/workflows/factory-exact-head-linux-regression.yml",
+  ".github/workflows/factory-local-loop-windows-validation.yml",
+  "lib/agent-factory-coordinator-oidc-identity.mjs",
+  "lib/agent-factory-cross-executor-coordinator.mjs",
+  "lib/agent-factory-issue-intake-reservation.mjs",
+  "lib/agent-factory-policy.mjs",
+  "lib/agent-factory-publication-fencing.mjs",
+  "lib/agent-factory-trusted-oracle.mjs",
+  "lib/agent-generated-test-contract.mjs",
+  "lib/agent-neural-decision.mjs",
+  "lib/agent-patch-validation.mjs",
+  "lib/agent-path-safety.mjs",
+  "lib/agent-plan-validation.mjs",
+  "lib/agent-write-policy.mjs",
+  "lib/ollama-generate-stream.mjs",
+  "lib/ollama-patch-batches.mjs",
+  "scripts/factory-coordinator-smoke-test.mjs",
+  "scripts/factory-local.mjs",
+  "scripts/windows/Start-FactoryWorker.ps1",
+  "scripts/windows/Test-FactoryWorker.ps1",
+  "tests/agent-factory-coordinator-oidc-identity.test.mjs",
+  "tests/agent-factory-cross-executor-coordinator.test.mjs",
+  "tests/agent-factory-issue-intake-reservation.test.mjs",
+  "tests/agent-factory-publication-fencing.test.mjs",
+  "tests/agent-factory-trusted-oracle.test.mjs",
+  "tests/ci-trigger-policy.test.mjs",
+  "tests/factory-coordinator-authorization.test.mjs",
+  "tests/factory-local-loop-workflow-policy.test.mjs"
+]);
+
+function isFactoryAcceptancePath(path) {
+  return typeof path === "string" && (
+    FACTORY_ACCEPTANCE_EXACT_PATHS.has(path) ||
+    (path.startsWith("lib/agent-factory-local-") && path.endsWith(".mjs")) ||
+    (path.startsWith("tests/agent-factory-local-") && path.endsWith(".test.mjs"))
+  );
+}
+
+function isFactoryAcceptanceApplicable(changedFiles) {
+  if (!Array.isArray(changedFiles) ||
+      changedFiles.some((path) => typeof path !== "string" || path.length === 0)) {
+    throw new TypeError("Pull request changed-file paths are required for Factory applicability.");
+  }
+  return changedFiles.some(isFactoryAcceptancePath);
+}
+
 const REQUIRED_CI_JOBS = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
@@ -144,4 +192,4 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
