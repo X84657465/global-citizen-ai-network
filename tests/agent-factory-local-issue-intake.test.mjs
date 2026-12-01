@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import {
   buildGitHubIssueSourceEnvelope,
   selectEligibleGitHubTask,
@@ -270,7 +271,7 @@ Verify the durable Issue-to-Factory task handoff without bypassing the shared co
     repository,
     repositoryRoot: process.cwd(),
     oracleTestFiles: ["tests/agent-factory-local-issue-intake.test.mjs"],
-    baseSha: "00cdeeb987861a4f39aa87e8c5366260226994db",
+    baseSha: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
     baseBranch: "main",
   };
 
