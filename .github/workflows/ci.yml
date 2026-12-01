@@ -109,9 +109,11 @@ jobs:
           retention-days: 90
 
   quality:
-    # Read-only validation does not mutate durable Factory state. Let the
-    # single self-hosted Runner's native queue serialize it instead of placing
-    # quality checks behind the shared state-writer concurrency queue.
+    # Read-only validation does not mutate durable Factory state. Coalesce
+    # superseded revisions of the same PR before they consume the single Windows Runner.
+    concurrency:
+      group: global-citizen-ai-network-readonly-quality-${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || github.run_id }}
+      cancel-in-progress: true
     name: Windows Runner quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
     if: >-

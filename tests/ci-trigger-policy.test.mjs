@@ -169,8 +169,18 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   const quality = workflow.slice(qualityStart, qualityEnd);
   assert.ok(quality.includes("runs-on: [self-hosted, Windows, X64]"));
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
-    "read-only quality gates must use the Runner's native queue, not the shared durable-state writer lock");
+    "read-only quality gates must not use the shared durable-state writer lock");
   assert.ok(quality.includes("does not mutate durable Factory state"));
+  const qualityGroup = /group: global-citizen-ai-network-readonly-quality-\\$\\{\\{\\s*([\\s\\S]*?)\\s*\\}\\}/.exec(quality);
+  assert.ok(qualityGroup, "read-only quality must coalesce superseded revisions per PR");
+  assert.ok(quality.includes("cancel-in-progress: true"),
+    "read-only quality jobs may cancel older read-only quality jobs for the same PR");
+  const qualityGroupFor = ({ prNumber, dispatchPrNumber, runId }) => runInNewContext(qualityGroup[1], {
+    github: { event: { pull_request: { number: prNumber }, client_payload: { pull_request_number: dispatchPrNumber } }, run_id: runId },
+  });
+  assert.equal(qualityGroupFor({ prNumber: 789, runId: 100 }), 789);
+  assert.equal(qualityGroupFor({ dispatchPrNumber: 789, runId: 101 }), 789);
+  assert.equal(qualityGroupFor({ runId: 102 }), 102);
   assert.equal(quality.includes("shell: bash"), false);
   for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
     assert.ok(quality.includes(command), "Windows quality job must execute " + command);
