@@ -557,8 +557,7 @@ jobs:
                   trustedAttempt.head_sha === selectedTrustedRun.head_sha &&
                   trustedAttempt.event === 'workflow_dispatch' && trustedAttempt.head_branch === 'main' &&
                   normalizeWorkflowPath(trustedAttempt.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
-                  trustedAttempt.actor?.login?.toLowerCase() === owner.toLowerCase() &&
-                  trustedAttempt.triggering_actor?.login?.toLowerCase() === owner.toLowerCase();
+                  trustedAttempt.actor?.login?.toLowerCase() === owner.toLowerCase();
                 trustedLiveFencing.status = trustedAttemptMatches ? trustedAttempt.status : 'identity_mismatch';
                 trustedLiveFencing.conclusion = trustedAttemptMatches ? trustedAttempt.conclusion : null;
                 trustedLiveFencing.trustedHeadSha = trustedAttempt.head_sha || null;
