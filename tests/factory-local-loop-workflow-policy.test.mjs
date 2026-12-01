@@ -12,6 +12,23 @@ const preflightWorkflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
+const EXPECTED_PUSH_BRANCHES = Object.freeze([
+  "feat/factory-local-loop-v1",
+  "fix/factory-windows-validation-admit-pr-789",
+  "codex/factory-global-system-breaker-v1",
+]);
+
+function assertExactPushBranchAllowlist(source) {
+  const push = /^  push:\n([\s\S]*?)(?=^  workflow_dispatch:)/m.exec(source);
+  assert.ok(push, "push trigger must exist");
+  const branches = /^    branches:\n((?:      - [^\n]+\n)+)/m.exec(push[1]);
+  assert.ok(branches, "push branch allowlist must be an explicit YAML list");
+  const actual = branches[1].trim().split("\n").map((line) => line.replace(/^      - /, ""));
+  assert.deepEqual(actual, EXPECTED_PUSH_BRANCHES,
+    "push branch allowlist must contain exactly the Coordinator-authorized branches");
+  return actual;
+}
+
 function workflowJob(name) {
   const marker = "  " + name + ":\n";
   const start = workflow.indexOf(marker);
@@ -88,11 +105,24 @@ test("Windows E2E artifacts are isolated by run and attempt", () => {
   assert.match(workflow, /\$taskPath = Join-Path \$env:RUNNER_TEMP \("factory-agent-task-" \+ \$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.json"\)/);
 });
 
-test("push-triggered candidate validation uses only the Coordinator-authorized feature branch", () => {
-  const push = /^  push:\n([\s\S]*?)(?=^  workflow_dispatch:)/m.exec(workflow);
-  assert.ok(push);
-  assert.match(push[1], /branches:\s*\n\s*- feat\/factory-local-loop-v1\s*\n\s*- fix\/factory-windows-validation-admit-pr-789\s*\n\s*- codex\/factory-global-system-breaker-v1/);
-  assert.doesNotMatch(push[1], /- main/);
+test("push-triggered candidate validation uses the exact Coordinator-authorized branch allowlist", () => {
+  assert.deepEqual(assertExactPushBranchAllowlist(workflow), EXPECTED_PUSH_BRANCHES);
+});
+
+test("push branch allowlist rejects appended or removed branches", () => {
+  const appended = workflow.replace(
+    "      - codex/factory-global-system-breaker-v1\\n",
+    "      - codex/factory-global-system-breaker-v1\\n      - unexpected-branch\\n",
+  );
+  assert.notEqual(appended, workflow, "mutation fixture must append an unexpected branch");
+  assert.throws(() => assertExactPushBranchAllowlist(appended), assert.AssertionError);
+
+  const removed = workflow.replace(
+    "      - fix/factory-windows-validation-admit-pr-789\\n",
+    "",
+  );
+  assert.notEqual(removed, workflow, "mutation fixture must remove an authorized branch");
+  assert.throws(() => assertExactPushBranchAllowlist(removed), assert.AssertionError);
 });
 
 test("trusted OIDC control-plane smoke is isolated from both candidate execution jobs", () => {
