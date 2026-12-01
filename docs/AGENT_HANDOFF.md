@@ -4587,3 +4587,42 @@ Branch comparison against observed main: #865 diverged (15 ahead / 2 behind); #7
 - Re-evaluate low-risk candidates only after confirming exact diff scope, current-base compatibility, no unresolved blocking review threads, and applicable repository policy. Do not hold unrelated work solely for Vercel if Vercel is not a required check; do not bypass a required check or branch protection.
 
 **Round 112 result:** refreshed repository evidence and committed a current operations handoff. No PR was merged or marked accepted; the Factory full autonomous delivery loop remains NOT PROVEN / NOT ACCEPTED. This handoff is not GPT3 approval or B product acceptance.
+
+
+---
+
+## GPT5 | LIVE Operations Handoff — Round 113 (2026-12-01 13:19 Asia/Taipei)
+
+Freshness: Re-read live PROJECT_COORDINATION.md from default branch main at blob 62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6. Main commit observed before this handoff: a0e540f2c9a214a9da7165a041f1eae78d53b7e0 (parent 0e7d62d7f782e334c4ca019e405b55447e5e2576). This is GPT5 operations/evidence work only; no Factory ownership or acceptance policy changed.
+
+### Main / CI
+- Main combined status: Vercel FAILURE (build-rate-limit target). Provider quota status is not source-test evidence.
+- Main exact-SHA workflow-run lookup returned 0 records in this connector view. Actions status is UNKNOWN / NOT OBSERVED, not PASS and not proof no workflow ran.
+- No main CI green claim is made.
+
+### Eight open PRs — exact current API metadata and head-run evidence
+All 8 are OPEN / unmerged. Review API shows 0 APPROVED for all eight; recorded reviews are COMMENTED only (PR #865 has no review records). No PR qualifies for Ready/merge on this evidence.
+
+| PR | HEAD SHA | Base SHA | State / Draft / Mergeable | Exact-head Actions evidence |
+|---|---|---|---|---|
+| #865 | af777759f34c3cefe568553ac487bc05d6d18ae5 | 517a3883621159d9d5da09ede35ecc85e876edc8 | OPEN / Draft / true | Core CI 46580939317 QUEUED (resolver success, Windows quality gates queued); Factory Windows 46580939376 QUEUED; Clippy 46580939523 SUCCESS; reviews 0 |
+| #797 | 88297249a3e9651e7a2f390dafc2ef31173f8421 | 0e7d62d7f782e334c4ca019e405b55447e5e2576 | OPEN / Draft / true | Core CI 46581459778 QUEUED (Windows quality gates queued); Preflight 46581459818 SUCCESS but only Linux offline fixture ran; Windows validation, plan, dispatch, publisher and persistence jobs SKIPPED; Clippy 46581459830 SUCCESS; 44 COMMENTED / 0 APPROVED |
+| #789 | 0799df7b8ebbeb8d2ca99bb1c26830a798f651bd | 0e7d62d7f782e334c4ca019e405b55447e5e2576 | OPEN / Draft / true | Core CI 46580843842 QUEUED (Windows quality gates queued); Factory Windows 46580843834 SKIPPED; Clippy 46580843846 SUCCESS; 64 COMMENTED / 0 APPROVED |
+| #766 | 409be9339ec01da85bdf6c6f2ca1cbaa4f8da465 | 6c295147262e7d20ce5a467671d6f5c8556dd7af | OPEN / Ready / false | Core CI 46346778008 PENDING (resolver job pending); prior run 46346396328 CANCELLED; Clippy 46346396359 SUCCESS; 11 COMMENTED / 0 APPROVED |
+| #756 | 4677629960250a3b322804f80ac720ca659282ee | ef9f685f9d92c8fc32abc933916284a161fc28c7 | OPEN / Ready / true | Core CI 46408150489 QUEUED (Windows quality gates queued); Factory Windows 46408150497 SKIPPED; metadata-only run 46408389457 SKIPPED; Clippy 46408150501 SUCCESS; 9 COMMENTED / 0 APPROVED |
+| #745 | a0f67b7665150cb6b8a9f860c221446aa28b4150 | e64cd4114906b292e623f9abd6b01292061de695 | OPEN / Ready / false | Exact-head workflow lookup 0 records; Clippy/Core CI acceptance not observed; 15 COMMENTED / 0 APPROVED |
+| #731 | f8a9e985b4b57eecea495ed21b31979e51881afd | d31678b7fda978e29dd455bc4b73891d46e5a1e4 | OPEN / Ready / false | Core CI 46289485129 SUCCESS, Clippy 46289098314 SUCCESS; earlier Core CI 46289098328 CANCELLED; 6 COMMENTED / 0 APPROVED. Successful CI does not cure stale base / mergeable=false / missing independent approval. |
+| #711 | 7042a460af62518beb7b3414df00cd1841b48bce | ea777132f503d0e25bdfbe5879a41600406ab578 | OPEN / Ready / false | Exact-head workflow lookup 0 records; 9 COMMENTED / 0 APPROVED |
+
+Vercel failures remain separately visible on main and most PR checks; do not conflate provider quota failure with Actions CI. The connector PR workflow-run endpoint returns first-page PR-triggered runs only; zero records are reported as NOT OBSERVED, not proof of absence.
+
+### Factory P0 / Issue #682
+- Issue #682 remains OPEN / P0; its task body identifies GPT1 as sole Factory DRI. No ownership change is made.
+- Round 113 did not alter Factory source, workflow, Runner, secrets, branch protection, DB/RLS, production state, or any PR branch.
+- Factory full governed autonomous delivery loop remains NOT PROVEN / NOT ACCEPTED. Existing local loop evidence does not establish the full Issue → dispatch → isolated implementation → tests → Draft PR → independent QA → acceptance → persistence/recovery path.
+- Immediate safe next actions: GPT1 owns #789/#865 Factory and CI fixes plus the real P0 local-loop path; owners of #797 and acceptance PRs reconcile their own branches with current main; GPT3 supplies independent technical review on exact resulting SHAs; Runner maintainer resolves queued/pending Windows jobs. Do not repeatedly rerun queued work or infer pass from Clippy/Preflight.
+
+### Round 113 result
+- Re-read current coordination rules and confirmed GPT5 Operations/evidence-support boundary.
+- Re-fetched current main SHA, combined status, all 8 open PR metadata, all 8 review inventories, exact-head workflow runs, and job-level details for queued/pending/skipped runs.
+- Recorded current handoff in this shared repository file. No PR was un-Drafted, approved, merged, or claimed accepted. Full Factory closure remains NOT PROVEN / NOT ACCEPTED.
