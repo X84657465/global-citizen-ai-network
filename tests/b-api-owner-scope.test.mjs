@@ -57,3 +57,25 @@ test("conversation message creation always stamps the authenticated owner", () =
   const post = exportedFunction(conversationMessages, "POST");
   assert.match(post, /insert\(\{ conversation_id: id, owner_id: auth\.user\.id, role: "user", content \}\)/);
 });
+
+test("conversation creation and reassignment reject foreign or archived projects before mutation", () => {
+  const post = exportedFunction(conversationsCollection, "POST");
+  const patch = exportedFunction(conversationItem, "PATCH");
+
+  for (const [name, handler, mutation] of [
+    ["create", post, '.from("conversations")\\n    .insert('],
+    ["reassign", patch, '.from("conversations")\\n    .update('],
+  ]) {
+    const projectLookup = handler.indexOf('.from("projects")');
+    const ownerScope = handler.indexOf('.eq("owner_id", auth.user.id)', projectLookup);
+    const activeProjectGuard = handler.indexOf('.is("archived_at", null)', ownerScope);
+    const failClosed = handler.indexOf("if (projectError || !project)", activeProjectGuard);
+    const write = handler.indexOf(mutation, failClosed);
+
+    assert.notEqual(projectLookup, -1, `${name}: missing project ownership lookup`);
+    assert.ok(ownerScope > projectLookup, `${name}: project lookup must be scoped to the authenticated owner`);
+    assert.ok(activeProjectGuard > ownerScope, `${name}: archived projects must be excluded`);
+    assert.ok(failClosed > activeProjectGuard, `${name}: lookup errors and missing/foreign projects must fail closed`);
+    assert.ok(write > failClosed, `${name}: conversation mutation must happen only after project ownership is verified`);
+  }
+});
