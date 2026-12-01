@@ -233,9 +233,14 @@ test("manual merge-audit backfill is owner-only and bound to exact PR and merge 
 });
 
 
-test("Linux preflight runs Factory local and acceptance policy regressions", () => {
-  assert.match(preflightWorkflow, /name: Run Factory local and acceptance policy regression tests/);
-  assert.match(preflightWorkflow, /node --experimental-strip-types --test/);
+test("Linux preflight validates PR #797 policy and exact PR #789 candidate", () => {
+  assert.match(preflightWorkflow, /fix\/factory-windows-validation-admit-pr-789/);
+  assert.match(preflightWorkflow, /name: Run PR #797 workflow and acceptance policy tests/);
+  assert.match(preflightWorkflow, /name: Resolve exact owner-controlled PR #789 HEAD/);
+  assert.match(preflightWorkflow, /name: Checkout exact PR #789 candidate/);
+  assert.match(preflightWorkflow, /name: Run exact PR #789 Factory regression tests/);
+  assert.match(preflightWorkflow, /pull-requests: read/);
+  assert.match(preflightWorkflow, /github\.event\.pull_request\.head\.sha \|\| github\.sha/);
   for (const path of [
     "tests/agent-factory-coordinator-oidc-identity.test.mjs",
     "tests/factory-coordinator-authorization.test.mjs",
@@ -243,8 +248,5 @@ test("Linux preflight runs Factory local and acceptance policy regressions", () 
     "tests/factory-local-loop-workflow-policy.test.mjs",
     "tests/pr-acceptance-policy.test.mjs",
     "tests/pr-acceptance-run-association.test.mjs",
-    "tests/agent-factory-local-adapter.test.mjs",
-    "tests/agent-factory-local-queue.test.mjs",
-    "tests/agent-factory-local-worker.test.mjs",
-  ]) assert.ok(preflightWorkflow.includes(path), "preflight regression suite must include " + path);
+  ]) assert.ok(preflightWorkflow.includes(path), "PR #797 regression suite must include " + path);
 });
