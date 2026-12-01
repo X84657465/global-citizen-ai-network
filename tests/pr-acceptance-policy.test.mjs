@@ -929,7 +929,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
   for (const mode of ["missing", "skipped", "late", "wrong-sha", "missing-step", "trusted-missing", "trusted-failure",
     "trusted-wrong-sha", "trusted-wrong-attempt", "trusted-missing-step", "trusted-late", "trusted-wrong-actor",
     "trusted-not-ancestor", "factory-not-ancestor", "post-merge-rerun", "failed-pre-merge-rerun",
-    "premerge-rerun-by-collaborator", "attempt-unavailable", "jobs-unavailable", "changed-files-incomplete", "changed-files-api-error", "changed-files-malformed", "changed-files-null-entry", "changed-files-non-array", "success"]) {
+    "premerge-rerun-by-collaborator", "attempt-unavailable", "jobs-unavailable", "changed-files-incomplete", "changed-files-api-error", "changed-files-malformed", "changed-files-null-entry", "changed-files-non-array", "changed-files-empty-name", "changed-files-rename-missing-source", "success"]) {
     const incidents = [], notices = [], failures = [];
     const observed = { ...factory, updated_at: mode === "late" ? "2026-11-30T10:00:00Z" : end };
     const actualWindowsJob = { ...windowsJob, conclusion: mode === "skipped" ? "skipped" : "success",
@@ -998,6 +998,8 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
           if (mode === "changed-files-malformed") return [{ filename: 42 }];
           if (mode === "changed-files-null-entry") return [null];
           if (mode === "changed-files-non-array") return {};
+          if (mode === "changed-files-empty-name") return [{ filename: "" }];
+          if (mode === "changed-files-rename-missing-source") return [{ filename: "docs/renamed-cli.md", status: "renamed" }];
           return mode === "changed-files-incomplete" ? [] : [{ filename: "docs/renamed-cli.md", previous_filename: "scripts/factory-local.mjs" }];
         }
         return endpoint === reviews ? [{user:{login:"reviewer"},state:"APPROVED",commit_id:sha,submitted_at:end}] :
