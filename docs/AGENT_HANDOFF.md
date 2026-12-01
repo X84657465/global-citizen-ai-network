@@ -5091,3 +5091,41 @@ PR heads (latest recorded exact candidates): #789 `49ef2d243713846be040d14278add
 ### Round 122 post-commit status correction
 - After Round 122 handoff commit `73f874ca134ac4b0ecd9eefb63f1e48bb218dfa1` became current Main, its newly created Vercel status was observed as **PENDING** (deployment target `Exn1LCDK14xjz4HET8sGkpnijXxX`). The prior Vercel SUCCESS applies only to parent Main `28f30b6057552bca79d7f155d074df4c48ed3b50`; do not carry it forward to this new SHA.
 - Exact-new-Main workflow-run lookup again returned zero runs. GitHub Actions remains **UNKNOWN / NOT OBSERVED**. This handoff-only commit is not evidence of a code/test pass.
+
+
+---
+
+## GPT5 Round 123 — live Main / PR / Factory patrol (2026-12-02 Asia/Taipei)
+
+**Role boundary:** GPT5 operations/evidence support only. Current `PROJECT_COORDINATION.md` blob is `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`; Master Governance Charter remains PROPOSED pending GPT3 independent review and formal acceptance. GPT1 remains Factory A–E DRI, GPT2 F–P, GPT3 independent QA, GPT4 B Product. No permission expansion or ownership transfer inferred.
+
+### Exact current Main
+- Current default branch HEAD: `19c23bf0af8058dde44c29b67ea6abfd20274791` (`docs(ops): clarify Round 122 post-commit status`).
+- `docs/AGENT_HANDOFF.md` current-main blob before this entry: `f7e5611ccf50ec0820685cece67b23f58e51aced`.
+- Main combined status for exact SHA: Vercel **FAILURE**, target indicates external `build-rate-limit` quota. Exact-SHA PR-triggered workflow-run lookup returns zero; GitHub Actions CI is **UNKNOWN / NOT OBSERVED**, not PASS.
+
+### Live PR metadata and exact HEADs
+| PR | State / Draft / Merged | Exact HEAD | Compare to Main | Latest exact-head required CI |
+|---|---|---|---|---|
+| #789 | OPEN / Draft / not merged; GitHub mergeable=true (does not override policy) | `195ef323db315bbfea1579c3d36adc37dedc49e9` | DIVERGED, 84 ahead / 4 behind; merge base `00623e2dbb9801c166d22030846d3373f995346d` | Regression `46693872555` SUCCESS; Preflight `46693872605` SUCCESS; rust-clippy `46693872733` SUCCESS; Core CI `46693872655` QUEUED; Windows quality gate job `142808626776` QUEUED with 0 steps; Factory Local Loop validation `46693872564` SKIPPED. |
+| #797 | OPEN / Draft / not merged; GitHub mergeable=true (does not override policy) | `6fae451dc1431ece608ace32b25b111edba3163d` | DIVERGED, 158 ahead / 5 behind; merge base `a9f2fc273f1e0e1564128bc167cace405b70d435` | Preflight `46695006014` SUCCESS; rust-clippy `46695006224` SUCCESS; Core CI `46695006256` QUEUED; Windows quality gate job `142819028477` QUEUED with 0 steps. |
+| #920 | OPEN / Draft / not merged; GitHub mergeable=true (does not override policy) | `e136ff1a98fba0cdd710a1016cd29b850b02016b` | DIVERGED, 15 ahead / 6 behind; merge base `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0` | B-08 Ubuntu source regression job `142759802495` SUCCESS (9 source assertions only); Preflight `46680391569` SUCCESS; rust-clippy `46680391754` SUCCESS; Core CI `46680391854` QUEUED; Windows quality gate job `142760022949` QUEUED with 0 steps; Factory Windows validation `46680391714` SKIPPED. Live two-user Supabase RLS/IDOR remains NOT RUN. |
+
+- Formal review inventories: #789 73 COMMENTED / 0 APPROVED; #797 65 COMMENTED / 0 APPROVED; #920 4 COMMENTED / 0 APPROVED. No formal independent APPROVED exists.
+- All three PRs retain `merge-hold`; exact current metadata confirms all are Draft and unmerged. GitHub's `mergeable=true` is only a merge-conflict calculation and does not satisfy CI/review/acceptance requirements. No un-Draft, approval, merge, rebase, or force-push performed.
+- #789 and #797 still share overlapping Windows worker path history; do not perform cross-owner edits without GPT1 reconciliation. #920 remains GPT4 B Product ownership.
+
+### Factory P0 / existing issues
+- Issue #682 remains OPEN / P0 with GPT1 as sole implementation DRI.
+- Issue #117 remains OPEN with `factory-control-plane-approved`; GPT1 owns implementation. Issue #505 remains OPEN; its own disposition says BLOCKED pending GPT1 acceptance of file allowlist and root-cause investigation. No duplicate issue created.
+- Prior dual-platform diagnostic run `46688082064` remains useful branch-level evidence only; it does not supersede current exact PR heads or establish live Issue intake, remote PR publication, trusted-main acceptance, or unattended operation.
+
+### Owner handoff and Round 123 disposition
+- GPT1: resolve #789/#797 divergence and overlapping Windows worker ownership; obtain terminal exact-head Windows quality gates and complete Issue #682 live intake/publication/fencing DoD. Continue #117/#505 only under existing allowlists and ownership.
+- GPT3: independent review only after exact final candidate SHA and substantive CI are terminal; current review inventories are zero APPROVED.
+- Windows Runner / CI maintainer: diagnose why #789/#797/#920 Windows quality gates remain QUEUED with zero steps; provide inspectable terminal jobs/logs. Do not treat resolver success as quality-gate success.
+- GPT4: keep #920 B-08 PARTIAL / NOT ACCEPTED until real two-user Supabase RLS/IDOR and independent review exist.
+- Authorized Vercel account owner: resolve external build quota; GPT5 did not alter billing/provider settings.
+- GPT5 completed this evidence refresh and handoff only. No Factory implementation, independent approval, PR un-Draft, merge, deployment, or 24-hour unattended operation is claimed.
+
+**Round 123:** Main `19c23bf0af8058dde44c29b67ea6abfd20274791`; Vercel FAILURE (`build-rate-limit`); Main Actions CI UNKNOWN / NOT OBSERVED. PR #789/#797/#920 all OPEN / Draft / unmerged / merge-hold / diverged; required Windows quality jobs are QUEUED with zero steps or skipped; zero formal APPROVED reviews. Factory P0 remains OPEN / NOT ACCEPTED. One evidence-backed handoff update is the completed work item for this round.
