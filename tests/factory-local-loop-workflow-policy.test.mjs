@@ -21,13 +21,13 @@ function workflowJob(name) {
   return next ? rest.slice(0, next.index) : rest;
 }
 
-test("Factory Windows E2E supersedes stale PR #789 synchronize runs only", () => {
+test("Factory Windows E2E supersedes stale owner-PR synchronize runs only", () => {
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
   assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' && 'factory-local-loop-windows-validation-pr-789') || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.pull_request.number == 789 && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}"),
-    "only PR #789 synchronize may supersede an in-flight primary E2E run");
+  assert.ok(concurrency.includes("cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}"),
+    "only the same PR's newer synchronize may supersede its stale E2E run");
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
@@ -43,7 +43,7 @@ test("Factory Windows E2E supersedes stale PR #789 synchronize runs only", () =>
   assert.ok(admission, "Windows job admission must be explicit");
   assert.match(admission[1], /github\.event_name == 'pull_request_target'/);
   assert.match(admission[1], /github\.event\.pull_request\.base\.ref == 'main'/);
-  assert.match(admission[1], /github\.event\.pull_request\.number == 789/);
+  assert.doesNotMatch(admission[1], /github\.event\.pull_request\.number\s*==/);
   assert.doesNotMatch(admission[1], /github\.event\.pull_request\.head\.sha\s*==\s*['\"][0-9a-f]{40}['\"]/i,
     "candidate admission must not pin a stale commit SHA");
   assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request_target'/,
@@ -103,7 +103,7 @@ test("trusted OIDC control-plane smoke is isolated from both candidate execution
   assert.doesNotMatch(trusted[1], /github\.event_name == 'push'/);
   assert.match(trusted[1], /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/);
   assert.match(trusted[1], /github\.triggering_actor == github\.repository_owner/);
-  assert.match(trusted[1], /inputs\.candidate_pr_number == 789/);
+  assert.match(trusted[1], /inputs\.candidate_pr_number > 0/);
   assert.match(trusted[1], /ref: \$\{\{ github\.workflow_sha \}\}/);
   assert.match(trusted[1], /test "\$GITHUB_WORKFLOW_SHA" = "\$GITHUB_SHA"/,
     "trusted OIDC smoke must prove the checked-out workflow revision equals the run's main HEAD");
@@ -139,7 +139,7 @@ test("trusted live-fencing dispatch re-fetches and verifies the exact owner PR b
   const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
   assert.ok(trusted);
   assert.match(trusted[1], /pull-requests: read/);
-  const verify = trusted[1].indexOf("- name: Re-fetch exact owner PR #789 and bind candidate HEAD");
+  const verify = trusted[1].indexOf("- name: Re-fetch exact owner PR and bind candidate HEAD");
   const oidc = trusted[1].indexOf("- name: Verify GitHub Actions OIDC identity claims and cross-executor lease fencing");
   assert.ok(verify >= 0 && verify < oidc, "candidate identity must be verified before the OIDC token is requested");
   const step = trusted[1].slice(verify, oidc);
@@ -153,19 +153,19 @@ test("trusted live-fencing dispatch re-fetches and verifies the exact owner PR b
   assert.match(step, /candidate\.user\?\.login\?\.toLowerCase\(\) !== context\.repo\.owner\.toLowerCase\(\)/);
 });
 
-test("Windows E2E admits only the exact authorized Factory loop PR HEAD", () => {
-  assert.match(workflow, /pull_request_target:\n    branches: \[main\]\n    types: \[opened, synchronize, reopened, labeled\]/);
+test("Windows E2E admits same-repository owner PRs for Factory changed paths", () => {
+  assert.match(workflow, /pull_request_target:\n    branches: \[main\]\n    types: \[opened, synchronize, reopened, labeled\]\n    paths:/);
   assert.doesNotMatch(workflow, /^\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
   assert.match(workflow, /github\.event_name == 'pull_request_target'/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
-  assert.match(workflow, /github\.event\.pull_request\.number == 789/);
+  assert.doesNotMatch(workflow, /github\.event\.pull_request\.number\s*==\s*789/);
   assert.ok(workflow.includes("ref: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}"));
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
   assert.doesNotMatch(workflow, /github\.event\.pull_request\.number == 706|github\.event\.pull_request\.number == 710/);
   const linuxAdmission = /^    if: (.+)$/m.exec(workflowJob("linux-ollama-agent-validation"));
   assert.ok(linuxAdmission);
-  assert.match(linuxAdmission[1], /github\.event\.pull_request\.number == 789/);
+  assert.doesNotMatch(linuxAdmission[1], /github\.event\.pull_request\.number\s*==/);
   assert.doesNotMatch(linuxAdmission[1], /github\.event\.pull_request\.head\.sha\s*==\s*['\"][0-9a-f]{40}['\"]/i);
 });
 
