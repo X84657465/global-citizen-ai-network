@@ -878,6 +878,8 @@ jobs:
   candidate-admission-policy-tap:
     name: Generate candidate admission policy TAP — GitHub-hosted
     needs: [resolve-candidate]
+    outputs:
+      applicable: ${{ steps.applicability.outputs.applicable }}
     if: >-
       github.event_name == 'pull_request' &&
       needs.resolve-candidate.result == 'success' &&
@@ -888,6 +890,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
     defaults:
       run:
         shell: bash
@@ -903,9 +906,59 @@ jobs:
         with:
           node-version: "22.13.0"
           package-manager-cache: false
+      - name: Resolve candidate policy-lane applicability
+        id: applicability
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, existsSync } from "node:fs";
+          const token = process.env.GH_TOKEN;
+          const repository = process.env.GH_REPOSITORY;
+          const prNumber = Number(process.env.PR_NUMBER);
+          const apiUrl = (process.env.GH_API_URL || "https://api.github.com").replace(/\\/$/, "");
+          if (!token || !/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repository || "") ||
+              !Number.isSafeInteger(prNumber) || prNumber < 1) {
+            throw new Error("Candidate policy applicability inputs are invalid.");
+          }
+          const [owner, name] = repository.split("/");
+          const relevantPaths = new Set([
+            ".github/workflows/ci.yml",
+            ".github/workflows/factory-candidate-admission.yml",
+            "tests/factory-candidate-admission-policy.test.mjs"
+          ]);
+          const changedFiles = [];
+          for (let page = 1; page <= 30; page += 1) {
+            const response = await fetch(
+              apiUrl + "/repos/" + owner + "/" + name + "/pulls/" + prNumber +
+                "/files?per_page=100&page=" + page,
+              { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28" } }
+            );
+            if (!response.ok) throw new Error("Unable to resolve PR changed files: HTTP " + response.status);
+            const files = await response.json();
+            if (!Array.isArray(files)) throw new Error("PR changed-files response is invalid.");
+            changedFiles.push(...files.map((file) => file.filename));
+            if (files.length < 100) break;
+            if (page === 30) throw new Error("PR changed-file pagination exceeded the safety limit.");
+          }
+          const touchesPolicy = changedFiles.some((path) => relevantPaths.has(path));
+          const hasCandidateTest = existsSync("tests/factory-candidate-admission-policy.test.mjs");
+          if (touchesPolicy && !hasCandidateTest) {
+            throw new Error("Applicable candidate changes Factory admission policy but omits its required regression test.");
+          }
+          const applicable = touchesPolicy || hasCandidateTest;
+          appendFileSync(process.env.GITHUB_OUTPUT, "applicable=" + String(applicable) + "\\n");
+          console.log("CANDIDATE_ADMISSION_POLICY_APPLICABLE=" + String(applicable));
+          NODE
       - name: Run candidate admission policy regression tests with TAP evidence
+        if: steps.applicability.outputs.applicable == 'true'
         run: node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap"
       - name: Upload candidate admission policy TAP
+        if: success() && steps.applicability.outputs.applicable == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: factory-candidate-policy-tap-${{ github.run_id }}-${{ github.run_attempt }}
@@ -921,6 +974,7 @@ jobs:
       github.event_name == 'pull_request' &&
       needs.resolve-candidate.result == 'success' &&
       needs.resolve-candidate.outputs.is_current_head == 'true' &&
+      needs.candidate-admission-policy-tap.outputs.applicable == 'true' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login == github.repository_owner
     runs-on: ubuntu-latest
