@@ -904,7 +904,11 @@ jobs:
           node-version: "22.13.0"
       - name: Run candidate admission policy regression tests
         run: node --test tests/factory-candidate-admission-policy.test.mjs
-      # Temporary read-only diagnostic for the shared Windows audit blocker.
-      - name: Resolve cross-spawn remediation metadata (diagnostic)
-        timeout-minutes: 2
-        run: npm view cross-spawn@7.1.2 version dist.integrity dist.tarball dependencies engines license --json --registry=https://registry.npmjs.org/ --fetch-retries=0 --fetch-timeout=30000
+      # Temporary hosted verification of the shared dependency remediation.
+      - name: Verify patched dependency lock and audit (diagnostic)
+        timeout-minutes: 6
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node -e 'const v = require("cross-spawn/package.json").version; if (v !== "7.1.2") throw new Error("Unexpected cross-spawn version: " + v); console.log("Verified installed cross-spawn " + v)'
+          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
