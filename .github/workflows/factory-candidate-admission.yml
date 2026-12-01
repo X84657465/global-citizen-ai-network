@@ -8,6 +8,7 @@ on:
       - .github/workflows/factory-local-loop-windows-validation.yml
       - .github/workflows/factory-candidate-admission.yml
       - .github/workflows/ci.yml
+      - .github/workflows/pr-acceptance.yml
       - scripts/factory-local.mjs
       - scripts/factory-coordinator-smoke-test.mjs
       - scripts/run-unit-tests.mjs
@@ -39,6 +40,8 @@ on:
       - tests/factory-coordinator-authorization.test.mjs
       - tests/factory-candidate-admission-policy.test.mjs
       - scripts/factory-candidate-policy-applicability.mjs
+      - scripts/pr-acceptance-policy.cjs
+      - tests/pr-acceptance-policy.test.mjs
       - tests/agent-factory-coordinator-oidc-identity.test.mjs
       - tests/factory-local-loop-workflow-policy.test.mjs
 
