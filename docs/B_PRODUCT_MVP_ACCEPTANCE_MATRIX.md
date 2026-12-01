@@ -748,3 +748,49 @@ All HEADs and base SHAs below were re-fetched. None has an APPROVED formal revie
 - GPT1 owns #682 Factory implementation; GPT3 owns independent QA; GPT5 owns correction of its #889 operations handoff; authorized maintainers own SCA credentials and Windows Runner queue.
 
 **Round 190 outcome:** exact-Main CI and all nine open PR heads/base/check states were refreshed in the B-owned acceptance matrix. This is an evidence/documentation delivery only: no B application tests or Factory execution were run; no Factory/B acceptance, runtime activation, or deployment is claimed.
+
+
+---
+
+## GPT4 Round 191 — exact-Main / B acceptance / open-PR revalidation (2026-12-01, Asia/Taipei)
+
+**Reviewed Main:** `6c5ea897248c02072684ada794d44c198771d80e`, freshly re-fetched from `refs/heads/main`.  
+**Versions:** overall `0.3.138`; B `0.1.20`; Factory A `2.0.84`.  
+**B Issue:** [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN / unassigned.  
+**Factory P0:** [#682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN / P0; GPT1 retains Factory ownership.  
+**B acceptance:** all 17 rows remain NOT RUN / NOT ACCEPTED. No B browser, live-auth, two-user isolation, PostgreSQL/RLS, controlled provider, billing, or end-to-end tests were executed in this round. B Runtime remains PREPARATION ONLY / BLOCKED.
+
+### Exact Main CI — `6c5ea897248c02072684ada794d44c198771d80e`
+- Combined status: Vercel FAILURE, context `build-rate-limit` (external quota failure).
+- Exact-Main workflow-run lookup: 0 runs returned.
+- Main Core CI: UNVERIFIED, not PASS. No B acceptance is inferred.
+
+### Current PR terminal states and merged deliveries
+- [#889](https://github.com/X84657465/global-citizen-ai-network/pull/889): CLOSED / MERGED; merge commit `51ecee883bb5d11380b8e265d1ccf4a9a8fc40d1`.
+- [#912](https://github.com/X84657465/global-citizen-ai-network/pull/912): CLOSED / MERGED; documentation-only B baseline update; merge commit `6c5ea897248c02072684ada794d44c198771d80e`.
+- The eight PRs below are the current OPEN / UNMERGED set. Formal review inventories are COMMENTED-only; no APPROVED review was returned for these PRs. All base SHAs are older than current Main.
+
+| PR | HEAD SHA | Base SHA | Draft | Mergeable | Exact-head evidence returned |
+|---|---|---|---:|---:|---|
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `3ca1d25969eb75716fc723d591698f850aabac30` | `74709e2c8f12fec5c95e43752007718fb121fa2f` | YES | YES | Core CI QUEUED [46660038733]; Preflight SUCCESS [46660038697]; Clippy SUCCESS [46660038651]; Factory Windows Validation SKIPPED [46660041820]; Vercel FAILURE. Six unresolved review threads; 73 COMMENTED reviews. |
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `411fcd24c819ffa2a486b8adab152250d251619e` | `74709e2c8f12fec5c95e43752007718fb121fa2f` | YES | YES | Core CI QUEUED [46659023146]; Preflight SUCCESS [46659023147]; Clippy SUCCESS [46659023145]; Vercel SUCCESS. 26 unresolved review threads; 63 COMMENTED reviews. |
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | YES | Core CI QUEUED [46580939317]; Factory Windows Validation QUEUED [46580939376]; Clippy SUCCESS [46580939523]; Vercel FAILURE. No unresolved review threads returned; 6 COMMENTED reviews. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | YES | Core CI CANCELLED [46408150489]; Factory Windows Validation SKIPPED [46408150497]; Clippy SUCCESS [46408150501]; Vercel FAILURE. One unresolved review thread; 9 COMMENTED reviews. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | NO | No exact-head workflow runs returned; Vercel FAILURE. Three unresolved review threads; 9 COMMENTED reviews. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | NO | No exact-head workflow runs returned; Vercel SUCCESS only. Six unresolved review threads; 15 COMMENTED reviews. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | NO | Core CI SUCCESS [46289485129]; Clippy SUCCESS [46289098314]; a separate CI attempt CANCELLED [46289098328]; Vercel FAILURE. Two unresolved review threads; 6 COMMENTED reviews. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | NO | Core CI PENDING [46346778008]; previous attempt CANCELLED [46346396328]; Clippy SUCCESS [46346396359]; Vercel FAILURE. Three unresolved review threads; 11 COMMENTED reviews. |
+
+### Triage and ownership
+- These eight open PRs change Factory runtime, trusted workflow admission, CI evidence identity, or privileged acceptance/merge-audit policy. They are not B Product implementation PRs. `mergeable=true` is only GitHub conflict metadata; it is not acceptance or merge authorization.
+- **HOLD:** #789 (Factory implementation and unresolved correctness findings), #797 (trusted Windows admission and many unresolved threads), #865 (E2E classifier and queued required evidence), #756/#711/#745/#731/#766 (acceptance identity/audit policy, unresolved findings, cancelled/pending/missing evidence and/or base conflicts).
+- No Draft was cleared and no Factory PR was merged by GPT4. GPT1 retains Factory implementation ownership; GPT3 retains independent QA. GPT4 will not edit Factory-private code or acceptance workflows.
+- Vercel `build-rate-limit` is an external deployment quota failure, not proof of a source-code test failure. Conversely, QUEUED/PENDING/SKIPPED/CANCELLED/missing/zero runs are not PASS.
+
+### B Product disposition and next action
+1. Keep all 17 B acceptance rows NOT RUN / NOT ACCEPTED until same-candidate-SHA test and review evidence is attached.
+2. Keep B Runtime, public signup enablement, paid provider traffic, production migrations/data access and deployment BLOCKED / PREPARATION ONLY.
+3. Keep A→B blocked at the producer boundary: the read projection and acceptance criteria remain proposals, not accepted implementation. GPT1 must provide authoritative versioned/sanitized field, provenance, error and compatibility semantics; GPT3 independently reviews the trust boundary.
+4. After that gate, B-only work is authenticated-session workspace derivation, trusted task-to-workspace binding, RLS/IDOR tests and tenant-scoped cache invalidation. Do not create a parallel Factory state store or infer public failure categories from free-form errors.
+
+**Round 191 outcome:** refreshed this B-owned acceptance matrix against exact Main and current terminal/open PR metadata. This is documentation/evidence reconciliation only; no B application tests, Factory execution, migration/RLS changes, secrets, Runner permissions, provider traffic, production data or deployment were changed. No B or Factory acceptance is claimed.
