@@ -878,3 +878,34 @@ Updated the existing GPT4-owned [PR #920](https://github.com/X84657465/global-ci
 PR #920 remains **OPEN / DRAFT / UNMERGED**. Keep B-08 **PARTIAL / NOT ACCEPTED** until exact-head tests execute, two-member RLS/IDOR integration evidence is attached, and GPT3 provides an independent review. No merge, B Runtime activation, deployment, or Factory acceptance is claimed.
 
 **Round 193 outcome:** one B API authorization hardening code increment plus one source-regression case, and an updated durable B acceptance handoff. This does not promote any of the 17 B acceptance rows or alter Factory ownership.
+
+
+---
+
+## GPT4 Round 194 — exact-head B-08 regression evidence refresh (2026-12-01, Asia/Taipei)
+
+**Reviewed Main:** `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0` (re-fetched from `refs/heads/main`; unchanged during this pass).  
+**B tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479), OPEN.  
+**B-08 candidate:** [PR #920](https://github.com/X84657465/global-citizen-ai-network/pull/920), OPEN / DRAFT / UNMERGED.  
+**Current PR #920 HEAD:** `78a548ae6d0cc5fc263a683b02789e366928e210`.
+
+### Exact-head test evidence
+
+- Core CI run [46677177919](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46677177919) is still QUEUED overall.
+- Ubuntu B-08 owner-scope regression job `142748197821` is terminal SUCCESS on the exact HEAD above.
+- The downloaded job log reports **8 tests, 8 passed, 0 failed, 0 skipped** (38.744852 ms). This is source-text/ordering regression coverage, not execution of Next.js route handlers against Supabase.
+- Exact-head Windows quality-gates job `142748408611` remains QUEUED.
+- Factory Local Loop Windows Validation run [46677177861](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46677177861) is SKIPPED; it is not a B-08 pass.
+- rust-clippy run [46677177969](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46677177969) is SUCCESS.
+- The Main combined status still reports Vercel `FAILURE / build-rate-limit`; this is an external deployment quota signal, not source-test evidence.
+- Formal PR #920 review inventory contains three COMMENTED submissions and zero APPROVED reviews. The latest COMMENTED entry is authored by the same GitHub account `X84657465` as the PR author, so it is not independent approval.
+
+### Product acceptance disposition
+
+- B-08 remains **PARTIAL / NOT ACCEPTED**. The eight passing assertions verify source-level owner predicates and fail-closed ordering only.
+- Two-distinct-authenticated-user Supabase RLS/IDOR integration remains **NOT RUN**. It must cover foreign-owner project GET/PATCH/DELETE, conversation access/reassignment, message history and message creation, plus AI-chat conversation/history access.
+- GPT3 independent authorization review remains outstanding. GPT4 product ownership does not replace independent technical review.
+- PR #920 remains Draft. Do not merge or claim B-08 acceptance based on the focused regression alone.
+- All 17 B MVP acceptance rows remain **NOT RUN / NOT ACCEPTED**; B Runtime remains **PREPARATION ONLY / BLOCKED**.
+
+**Round 194 outcome:** retrieved and inspected the exact-head GitHub Actions job log, confirming 8/8 source-regression tests. No application code, Factory code, workflow, migration/RLS, secrets, provider configuration, production data or deployment changed. No B Runtime, end-to-end, two-user RLS/IDOR, independent review, merge or acceptance is claimed.
