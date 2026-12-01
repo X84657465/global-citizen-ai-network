@@ -370,6 +370,7 @@ function selectLatestPreMergeAttempt(attempts, evidenceCutoff) {
   for (const attempt of attempts) {
     const startedAt = Date.parse(attempt?.startedAt || "");
     if (!Number.isFinite(startedAt)) {
+      if (["queued", "requested", "waiting", "pending"].includes(attempt?.status)) continue;
       return { status: "unknown_attempt_start_time", attempt: attempt || null };
     }
     if (startedAt <= cutoff) candidates.push({ attempt, startedAt });

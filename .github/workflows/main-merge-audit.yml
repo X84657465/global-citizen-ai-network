@@ -119,7 +119,7 @@ jobs:
                         headers: { accept: 'application/vnd.github+json' } }
                     );
                     const attempt = attemptResponse.data;
-                    attempts.push({ runId: run.id, runAttempt: attemptNumber,
+                    attempts.push({ runId: run.id, runAttempt: attemptNumber, status: attempt.status || null,
                       startedAt: attempt.run_started_at || null, run, attemptNumber, attempt });
                   } catch (error) {
                     const message = error && error.message ? error.message : String(error);

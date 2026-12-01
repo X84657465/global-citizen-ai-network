@@ -312,6 +312,17 @@ test("merge audit fails closed when no attempt started by the merge cutoff", () 
   });
 });
 
+test("merge audit does not let a queued attempt without a start time displace a pre-merge success", () => {
+  const cutoff = Date.parse("2026-12-01T12:00:00Z");
+  const earlierSuccess = {
+    runId: 100, runAttempt: 1, startedAt: "2026-12-01T10:00:00Z", conclusion: "success",
+  };
+  const queuedAttempt = { runId: 100, runAttempt: 2, startedAt: null, status: "queued" };
+  const selected = selectLatestPreMergeAttempt([earlierSuccess, queuedAttempt], cutoff);
+  assert.equal(selected.status, "selected");
+  assert.equal(selected.attempt, earlierSuccess);
+});
+
 test("merge audit fails closed when any attempt start time is unavailable", () => {
   const cutoff = Date.parse("2026-12-01T12:00:00Z");
   const earlierSuccess = {
