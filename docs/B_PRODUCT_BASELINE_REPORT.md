@@ -1,3 +1,24 @@
+## 0.12 Post-refresh delta — current Main dc1b27ca554ce01f98cfdee69e91d3fdf38adf36 (2026-12-01; follow-up verification)
+
+The two commits after the 0.11 source baseline are documentation-only: `docs/B_PRODUCT_MVP_ACCEPTANCE_MATRIX.md` and `docs/B_PRODUCT_BASELINE_REPORT.md` (compare: 2 ahead / 0 behind; no application or Factory source paths changed). Therefore 0.11's application/Factory snapshot remains the code baseline, while this section records the post-documentation Main CI state.
+
+### Exact post-refresh Main checks
+- Combined status remains FAILURE from Vercel `build-rate-limit` (external quota).
+- PR Acceptance Gate is SUCCESS on exact post-refresh Main in runs [46602595021](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46602595021) and [46602588122](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46602588122). This is acceptance-workflow success only, not Factory or B Product runtime acceptance.
+- Windows Runner quality gates [142487387800](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46602582162) remain QUEUED.
+- Recovery capture is SUCCESS, but hosted-allocation recovery and exact-head CI verification are SKIPPED. Clippy is SKIPPED. JavaScript/TypeScript and Actions analysis are IN_PROGRESS.
+- Vulnerabilities scan [142487256624](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46602582052) is FAILURE; root cause remains UNKNOWN from current metadata.
+
+### PR #789 exact-head movement after the 0.11 snapshot
+- Current HEAD changed to `577ccc9f04fc00f039a68b57f07ebd7b164d9682`; base remains `ee9454cd3ff0d1638f98840bf78d14b977e10827`; PR remains OPEN / Draft / mergeable=true / unstable / `merge-hold`.
+- Exact-head Core CI [46602317660](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46602317660) is QUEUED; Clippy is SUCCESS; Factory Local Loop Windows Validation is SKIPPED.
+- Review inventory: 66 COMMENTED / 0 APPROVED. Existing GPT3/GPT2 comments contain bounded historical test evidence and review findings on earlier heads; they do not establish approval or exact-current-HEAD acceptance.
+- The changed files include the durable SQLite queue/breaker, local adapter/worker, Ollama patch batching and associated tests. This remains Factory-core/high-risk, not a low-risk documentation PR. Keep Draft and HOLD; Issue #682 explicitly forbids direct merge. GPT1 remains implementation DRI; GPT3 must independently review the current exact head.
+
+**Disposition:** No Factory PR was un-drafted or merged. The documentation refresh is the completed deliverable; all Factory execution and review gates remain honestly classified.
+
+---
+
 ## 0.11 Live repository refresh — exact Main ee9454cd3ff0d1638f98840bf78d14b977e10827 (2026-12-01; GPT4 B Product)
 
 **Refresh status:** CURRENT LIVE SNAPSHOT; supersedes 0.10 and older snapshots for current-state decisions. Main, PR metadata, exact-head workflow runs, Issue #479 and Issue #682 were re-fetched from GitHub.
