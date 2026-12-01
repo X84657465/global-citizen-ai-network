@@ -144,4 +144,70 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+
+const FACTORY_E2E_EXACT_PATHS = new Set([
+  ".github/workflows/factory-local-loop-windows-validation.yml",
+  ".github/workflows/agent-task-preflight.yml",
+  ".github/workflows/main-merge-audit.yml",
+  ".github/workflows/pr-acceptance.yml",
+  "lib/agent-task-validation.mjs",
+  "lib/agent-plan-validation.mjs",
+  "lib/agent-patch-validation.mjs",
+  "lib/agent-task-queue.mjs",
+  "lib/agent-path-safety.mjs",
+  "lib/agent-scratch-evidence.mjs",
+  "lib/agent-failure-scope.mjs",
+  "lib/agent-factory-policy.mjs",
+  "lib/ollama-patch-batches.mjs",
+  "lib/ollama-generate-stream.mjs",
+  "lib/github-api-client.mjs",
+  "scripts/prepare-agent-task.mjs",
+  "scripts/select-agent-task.mjs",
+  "scripts/generate-agent-plan.mjs",
+  "scripts/generate-agent-patch.mjs",
+  "scripts/apply-agent-patch-to-scratch.mjs",
+  "scripts/windows/Start-FactoryWorker.ps1",
+  "scripts/windows/Test-FactoryWorker.ps1",
+  "tests/agent-task-validation.test.mjs",
+  "tests/agent-plan-validation.test.mjs",
+  "tests/agent-patch-validation.test.mjs",
+  "tests/agent-task-queue.test.mjs",
+  "tests/agent-path-safety.test.mjs",
+  "tests/agent-scratch-evidence.test.mjs",
+  "tests/agent-failure-scope.test.mjs",
+  "tests/agent-factory-policy.test.mjs",
+  "tests/ollama-patch-batches.test.mjs",
+  "tests/ollama-generate-stream.test.mjs",
+  "tests/github-api-client.test.mjs",
+  "tests/github-pagination.test.mjs",
+  "tests/factory-local-loop-workflow-policy.test.mjs",
+  "tests/ci-trigger-policy.test.mjs"
+]);
+const FACTORY_E2E_PREFIXES = Object.freeze([
+  "lib/agent-factory-",
+  "lib/agent-factory/",
+  "lib/agent-publisher-",
+  "lib/agent-task-pr-metadata",
+  "scripts/agent-factory-",
+  "scripts/agent-factory/",
+  "scripts/factory-coordinator-",
+  "scripts/publish-agent-patch",
+  "scripts/resolve-agent-task-pr",
+  "supabase/functions/factory-coordinator/",
+  "tests/agent-factory",
+  "tests/agent-publisher",
+  "tests/agent-task-pr-metadata",
+  "tests/factory-coordinator-"
+]);
+
+function isFactoryE2EPath(value) {
+  return typeof value === "string" &&
+    (FACTORY_E2E_EXACT_PATHS.has(value) || FACTORY_E2E_PREFIXES.some(prefix => value.startsWith(prefix)));
+}
+
+function isFactoryE2EApplicable(changedFiles) {
+  return Array.isArray(changedFiles) && changedFiles.some(file =>
+    file && [file.filename, file.previous_filename].some(isFactoryE2EPath));
+}
+
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, isFactoryE2EPath, isFactoryE2EApplicable };
