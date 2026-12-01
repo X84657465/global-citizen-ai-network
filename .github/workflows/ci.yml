@@ -904,11 +904,3 @@ jobs:
           node-version: "22.13.0"
       - name: Run candidate admission policy regression tests
         run: node --test tests/factory-candidate-admission-policy.test.mjs
-      # Temporary hosted verification of the shared dependency remediation.
-      - name: Verify patched dependency lock and audit (diagnostic)
-        timeout-minutes: 6
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          node -e 'const v = require("cross-spawn/package.json").version; if (v !== "7.1.2") throw new Error("Unexpected cross-spawn version: " + v); console.log("Verified installed cross-spawn " + v)'
-          npm audit --omit=dev --audit-level=high
-          npm audit --audit-level=high
