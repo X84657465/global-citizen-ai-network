@@ -197,16 +197,16 @@ test("Issue intake stages one validated task through the shared lease and replay
     body: `## Goal
 Verify the durable Issue-to-Factory task handoff without bypassing the shared coordinator lease.
 
-## Allowed Paths
+## Allowed paths
 - tests/agent-factory-local-issue-intake.test.mjs
 - tests/agent-factory-local-queue.test.mjs
 
-## Acceptance Criteria
+## Acceptance criteria
 - The exact owner-authored Issue is revalidated before reservation.
 - The shared coordinator reservation is persisted before local queue insertion.
 - Replaying the same Issue does not create a second reservation.
 
-## Explicit Exclusions
+## Explicit exclusions
 - No workflow permission changes.
 - No production deployment.
 `,
