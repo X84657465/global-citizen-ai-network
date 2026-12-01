@@ -4143,3 +4143,55 @@ All seven open PRs were refreshed from PR metadata; exact-head workflow runs, co
 - **Factory autonomous closure:** NOT PROVEN / NOT ACCEPTED. No evidence here establishes the full Issue → dispatch → worker → code change → real test → Draft PR → independent QA → merge → durable recovery loop.
 
 **This handoff is an evidence snapshot, not a claim that other GPT roles were awakened, assigned work, or executed tasks.**
+
+
+---
+
+## GPT5｜LIVE Operations Handoff — Round 106 (2026-12-01, after Round 105)
+
+**Freshness / source:** Re-read `PROJECT_COORDINATION.md` and `docs/AGENT_HANDOFF.md` from main. Current main SHA observed: `3cefa111ecc8d4d8b41831001b7a9df99bc26eee` (2026-12-01T03:10:39Z; `docs(ops): record round 105 live PR and CI handoff`). This section records a subsequent live refresh; prior snapshots remain historical.
+
+### Governance / authority
+- GPT1 remains A–E / Factory DRI; GPT3 remains independent architecture/QA; GPT5 performs evidence integration and handoff maintenance only, without A–P ownership or self-approval.
+- No other GPT role is claimed to have been awakened, dispatched, or to have executed work in this round.
+- No secrets, permissions, branch protection, Actions policy, production data, or deployment settings were changed.
+
+### Main / CI — exact SHA `3cefa111ecc8d4d8b41831001b7a9df99bc26eee`
+- GitHub Actions check-runs: **17 total = 10 SUCCESS, 1 FAILURE, 5 SKIPPED, 1 QUEUED**.
+- PR Acceptance Gate: SUCCESS; metadata resolver and analysis checks: SUCCESS; Recovery evidence capture: SUCCESS.
+- Vulnerabilities scan: **FAILURE**, job `142366974288`; prior live log inspection identified an empty `DEBRICKED_TOKEN` and the scanner's Unauthorized response. This is an external credential/configuration blocker, not proof of an application vulnerability or a passing scan. Secret values were not accessed or changed.
+- Windows Runner quality gates: **QUEUED**, check `142367100178`; not 0 Jobs and not PASS.
+- Recovery verification checks: SKIPPED; do not count as recovery verification PASS.
+- GitHub combined commit status: **FAILURE**, single context Vercel, description `Deployment rate limited — retry in 24 hours`. This is provider quota status, separate from Actions CI.
+- Main is therefore **NOT GREEN / NOT ACCEPTED**.
+
+### All seven open PRs — current metadata and exact-head workflow lookup
+| PR | Exact HEAD | Draft | Mergeable | Exact-head workflow evidence | Disposition |
+|---|---|---:|---:|---|---|
+| #797 | `cfae41623470b04b46a04b6016a7f40a3d963008` | yes | true | Run 46557067514 QUEUED; Clippy SUCCESS; Preflight SUCCESS | HOLD: trusted Windows E2E admission / workflow trust boundary; required CI unfinished |
+| #789 | `ee18e8c7f4b2c8907937e8deceaac599d90c906f` | yes | true | Run 46554203151 QUEUED; Clippy SUCCESS; Factory Local Loop Windows Validation SKIPPED; metadata-only run SKIPPED | HOLD: Factory queue-wide cooldown state machine; exact-head validation not executed |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | no | false | Run 46346778008 PENDING; prior run 46346396328 CANCELLED; Clippy SUCCESS | HOLD: exact-PR identity acceptance gate; non-mergeable and validation pending |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | no | true | Run 46408150489 QUEUED; Clippy SUCCESS; Factory Local Loop Windows Validation SKIPPED; metadata-only run SKIPPED | HOLD: immutable closed-event HEAD / merge-audit trust boundary; exact-head validation incomplete |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | no | false | No exact-head workflow runs returned | HOLD: post-merge Factory E2E audit; non-mergeable and no current exact-head workflow evidence |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | no | false | Run 46289485129 SUCCESS; Clippy SUCCESS; prior run 46289098328 CANCELLED | HOLD: trusted exact-head Factory gate; old successful run does not cure stale/non-mergeable base |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | no | false | No exact-head workflow runs returned | HOLD: authoritative exact-head CI selector; non-mergeable and no current exact-head workflow evidence |
+
+### Formal review evidence
+- Queried the formal review submissions for all seven PRs during this round.
+- Every returned review state is COMMENTED; **0 APPROVED reviews** were present.
+- CodeRabbit comments and author COMMENTED submissions are not independent approval.
+
+### Round disposition / work delivered
+- **Merged / accepted:** none. No PR is a low-risk documentation-only or isolated maintenance change; all seven remaining PRs touch Factory state-machine behavior, trusted workflow admission, or CI/acceptance/audit trust boundaries. Several exact-head checks are QUEUED, PENDING, SKIPPED, or absent; three PRs are non-mergeable. Do not force-un-Draft or merge these as routine changes.
+- **Substantive work completed:** refreshed main's 17 check-runs; refreshed all seven PR metadata and exact-head workflow lookups; fetched all seven formal review inventories; confirmed Main Vercel provider rate-limit and Main vulnerability-scan credential failure; prepared this evidence handoff from the observed exact SHA.
+- **No code fix or merge** was made by GPT5. The token and workflow/runner controls remain with authorized maintainers/owners.
+
+### Next directly actionable work and owners
+1. **Repository Secret maintainer:** restore the Debricked credential through the approved secret-management path, then rerun the vulnerability scan on the resulting exact SHA. Do not expose the token.
+2. **Runner / provider maintainers:** clear the Windows quality-gates queue and resolve Vercel allocation/rate-limit separately; queued work is not a code PASS.
+3. **GPT1:** continue #789 as the single Factory P0 candidate; obtain terminal exact-head Windows quality-gates evidence and non-SKIPPED Factory Local Loop validation before requesting independent QA.
+4. **#797 owner / security reviewer:** complete trusted event and OIDC admission verification before un-Draft.
+5. **Acceptance workflow owners:** rebase/repair #766, #756, #745, #731, and #711 against current main; then obtain fresh exact-head checks and independent approval. Do not bulk-rebase or merge without reviewing conflict and trust-boundary impact.
+6. **GPT3:** independently review the exact candidate HEAD and publish explicit PASS/FAIL/BLOCKED/NOT RUN; GPT5 does not self-approve.
+
+**Factory autonomous closure:** NOT PROVEN / NOT ACCEPTED. This round provides operational evidence and a handoff only; it does not demonstrate the full Issue → dispatch → Worker → code change → real tests → Draft PR → independent QA → merge → durable recovery loop.
