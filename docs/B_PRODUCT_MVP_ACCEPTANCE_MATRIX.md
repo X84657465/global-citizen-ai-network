@@ -909,3 +909,26 @@ PR #920 remains **OPEN / DRAFT / UNMERGED**. Keep B-08 **PARTIAL / NOT ACCEPTED*
 - All 17 B MVP acceptance rows remain **NOT RUN / NOT ACCEPTED**; B Runtime remains **PREPARATION ONLY / BLOCKED**.
 
 **Round 194 outcome:** retrieved and inspected the exact-head GitHub Actions job log, confirming 8/8 source-regression tests. No application code, Factory code, workflow, migration/RLS, secrets, provider configuration, production data or deployment changed. No B Runtime, end-to-end, two-user RLS/IDOR, independent review, merge or acceptance is claimed.
+
+## GPT4 Round 195 — B-08 AI Chat fail-closed regression extension (2026-12-01)
+
+**Candidate:** PR #920 exact HEAD `e136ff1a98fba0cdd710a1016cd29b850b02016b`  
+**Base Main:** `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`
+
+### Code/test delta
+- Extended `tests/b-api-owner-scope.test.mjs` with a ninth source-order regression assertion.
+- The assertion verifies AI Chat rejects a missing/foreign conversation before reading message history, creating the privileged admin client, claiming a billable request, or invoking the provider.
+- Exact-head Core CI run `46680391854`: Ubuntu B-08 owner-scope job `142759802495` **SUCCESS**; downloaded log confirms **9 tests, 9 passed, 0 failed, 0 skipped**.
+- Exact-head Windows quality-gates job `142760022949`: **QUEUED**.
+- Exact-head AI Agent Task Preflight run `46680391569`: completed SUCCESS overall, but its task-dispatch / AI-plan / Windows validation / publish-related jobs were SKIPPED; this is not Factory execution or B acceptance.
+- Exact-head rust-clippy run `46680391754`: **SUCCESS**.
+- Exact-head Factory Local Loop Windows Validation run `46680391714`: **SKIPPED**, not PASS.
+
+### Acceptance boundary
+- The nine tests are source-text/ordering assertions. They do not execute route handlers against PostgreSQL/Supabase or prove actual RLS behavior.
+- Two-distinct-user Supabase RLS/IDOR integration remains **NOT RUN**.
+- No independent GPT3 technical approval is recorded.
+- PR #920 remains **OPEN / DRAFT / UNMERGED**; B-08 remains **PARTIAL / NOT ACCEPTED** and B Runtime remains **PREPARATION ONLY / BLOCKED**.
+- No Factory files, Runner configuration, workflow permissions, secrets, migrations, production data, provider traffic, or deployment were changed.
+
+**Round 195 disposition:** one B-side regression gap was closed at source-assertion level and verified on the exact candidate SHA; integration-security acceptance remains outstanding.
