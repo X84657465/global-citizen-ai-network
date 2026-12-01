@@ -553,3 +553,56 @@ test("CI candidate applicability fails closed on incomplete changed-file metadat
     }
   }
 });
+
+test("candidate changed-file pagination accepts exactly the 3000-file API ceiling", async () => {
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+  const producer = ci.slice(ci.indexOf("  candidate-admission-policy-tap:"));
+  const match = producer.match(/node --input-type=module <<'NODE'\\n([\\s\\S]*?)\\n\\s*NODE\\n/);
+  assert.ok(match, "candidate applicability script missing");
+  const script = match[1].replace(/^\\s*import \\{ appendFileSync, existsSync \\} from "node:fs";\\s*/m, "");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const evaluate = new AsyncFunction("process", "fetch", "appendFileSync", "existsSync", "console", script);
+  const expectedSha = "a".repeat(40);
+  const candidateSha = "b".repeat(40);
+  let identityReads = 0;
+  let output = "";
+  const env = {
+    GH_TOKEN: "fixture",
+    GH_API_URL: "https://api.github.com",
+    GH_REPOSITORY: "owner/repo",
+    PR_NUMBER: "1",
+    EXPECTED_BASE_SHA: expectedSha,
+    EXPECTED_HEAD_SHA: candidateSha,
+    GITHUB_OUTPUT: "fixture",
+  };
+  const fetch = async (url) => {
+    if (url.includes("/files?")) {
+      const page = Number(new URL(url).searchParams.get("page"));
+      if (page >= 1 && page <= 30) {
+        return { ok: true, json: async () => Array.from({ length: 100 }, (_, index) => ({
+          filename: "docs/file-" + page + "-" + index + ".md",
+          status: "modified",
+        })) };
+      }
+      return { ok: true, json: async () => [] };
+    }
+    identityReads += 1;
+    return {
+      ok: true,
+      json: async () => ({
+        base: { sha: expectedSha },
+        head: { sha: candidateSha },
+        changed_files: 3000,
+      }),
+    };
+  };
+  await assert.doesNotReject(() => evaluate(
+    { env },
+    fetch,
+    (_path, value) => { output += value; },
+    () => false,
+    { log() {} },
+  ));
+  assert.equal(identityReads, 2);
+  assert.match(output, /applicable=false/);
+});
