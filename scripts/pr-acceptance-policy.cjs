@@ -220,7 +220,8 @@ function evaluateAcceptance(input) {
       }
     }
   }
-  if (input.hasCurrentHeadApproval !== true) failures.push({ code: "APPROVAL_MISSING", detail: "No APPROVED review by someone other than the PR author is recorded against the current HEAD SHA." });
+  if (input.hasCurrentHeadChangesRequested === true) failures.push({ code: "REVIEW_CHANGES_REQUESTED", detail: "An effective non-author CHANGES_REQUESTED review is recorded against the current HEAD SHA." });
+  else if (input.hasCurrentHeadApproval !== true) failures.push({ code: "APPROVAL_MISSING", detail: "No APPROVED review by someone other than the PR author is recorded against the current HEAD SHA." });
   if (input.mergeable !== true) failures.push({ code: input.mergeable === false ? "NOT_MERGEABLE" : "MERGEABILITY_UNKNOWN", detail: "GitHub must explicitly report mergeable=true; false or unknown is rejected." });
   if (input.draft !== false) failures.push({ code: "DRAFT_NOT_READY", detail: "Pull request must be Ready for review, not Draft." });
   return { accepted: failures.length === 0, currentHeadSha: input.currentHeadSha || "UNKNOWN",

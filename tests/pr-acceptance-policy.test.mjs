@@ -568,3 +568,175 @@ test("acceptance uses one resolved PR lock across direct and associated events",
     if (expected === null) assert.equal(outputs.acceptance_result, "NOT_APPLICABLE", name);
   }
 });
+
+test("conflicting current-head reviews hold acceptance, including on pre-bootstrap trusted policy", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            const latestReviewByUser = new Map();");
+  const end = source.indexOf("            const statusResponse =", start);
+  assert.ok(start >= 0 && end > start);
+  const evaluateReviews = new Function("reviews", "pr", "headSha",
+    source.slice(start, end) + "\nreturn { hasCurrentHeadApproval, hasCurrentHeadChangesRequested };");
+  const cases = [
+  [
+    "author only",
+    [
+      [
+        "owner",
+        "APPROVED"
+      ]
+    ],
+    false,
+    false
+  ],
+  [
+    "independent approval",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ]
+    ],
+    true,
+    false
+  ],
+  [
+    "conflicting independent review",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa2",
+        "CHANGES_REQUESTED"
+      ]
+    ],
+    false,
+    true
+  ],
+  [
+    "same reviewer later rejects",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa1",
+        "CHANGES_REQUESTED"
+      ]
+    ],
+    false,
+    true
+  ],
+  [
+    "same reviewer later approves",
+    [
+      [
+        "qa1",
+        "CHANGES_REQUESTED"
+      ],
+      [
+        "qa1",
+        "APPROVED"
+      ]
+    ],
+    true,
+    false
+  ],
+  [
+    "different reviewer dismissal",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa2",
+        "CHANGES_REQUESTED"
+      ],
+      [
+        "qa2",
+        "DISMISSED"
+      ]
+    ],
+    true,
+    false
+  ],
+  [
+    "old-head rejection",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa2",
+        "CHANGES_REQUESTED",
+        "old"
+      ]
+    ],
+    true,
+    false
+  ],
+  [
+    "old-head approval",
+    [
+      [
+        "qa1",
+        "APPROVED",
+        "old"
+      ]
+    ],
+    false,
+    false
+  ],
+  [
+    "comment does not erase objection",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa2",
+        "CHANGES_REQUESTED"
+      ],
+      [
+        "qa2",
+        "COMMENTED"
+      ]
+    ],
+    false,
+    true
+  ],
+  [
+    "author objection excluded",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "owner",
+        "CHANGES_REQUESTED"
+      ]
+    ],
+    true,
+    false
+  ]
+];
+  for (const [name, rows, approval, objection] of cases) {
+    const reviews = rows.map(([login, state, revision], index) => ({
+      user: { login }, state, commit_id: revision === "old" ? "b".repeat(40) : sha,
+      submitted_at: new Date(Date.UTC(2026, 11, 1, 0, index)).toISOString()
+    }));
+    const evidence = evaluateReviews(reviews, { user: { login: "owner" } }, sha);
+    assert.deepEqual(evidence, { hasCurrentHeadApproval: approval, hasCurrentHeadChangesRequested: objection }, name);
+    const result = evaluateAcceptance(valid(evidence));
+    assert.equal(result.accepted, approval && !objection, name);
+    assert.equal(result.failures.some(f => f.code === "REVIEW_CHANGES_REQUESTED"), objection, name);
+  }
+  assert.equal(evaluateAcceptance(valid({ hasCurrentHeadApproval: true, hasCurrentHeadChangesRequested: true })).accepted, false);
+});
