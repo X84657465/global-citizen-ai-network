@@ -685,3 +685,17 @@ test("Ollama adapter cancels an invalid provider stream instead of leaving gener
   );
   assert.equal(cancelled, true, "a rejected provider stream must be cancelled so Ollama can stop generation");
 });
+
+
+test("oversized Ollama output is task-scoped and cannot trip the shared system breaker", async () => {
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) {
+      return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+    }
+    return { ok: true, status: 200, body: ollamaStreamBody("x".repeat(256 * 1024 + 1)) };
+  };
+  await assert.rejects(
+    generateLocalFactoryPlan({ task: task(), fetchImpl }),
+    (error) => error.scope === "task" && /maximum response size/i.test(error.message),
+  );
+});

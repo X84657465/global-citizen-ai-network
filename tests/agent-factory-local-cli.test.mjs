@@ -81,6 +81,11 @@ test("coordinator lease contention is not reported as an empty task queue", () =
   assert.deepEqual(classifyUnclaimedRun({ claimed: false }), {
     stop_reason: "no_eligible_task",
   });
+  assert.deepEqual(classifyUnclaimedRun({
+    claimed: false, queue_wide_system_cooldown: true, cooldown_until: 123, system_failure_count: 2,
+  }), {
+    stop_reason: "system_cooldown_active", cooldown_until: 123, system_failure_count: 2,
+  });
 });
 
 test("a stored local agent task reaches Ollama configuration validation after CLI restart", (t) => {
@@ -277,12 +282,40 @@ test("local spool submit rejects oversized stdin with a bounded read", async (t)
   assert.match(stderr, /Manifest exceeds 32 KiB/);
 });
 
+test("run-once and run-until-idle expose the durable queue-wide cooldown deadline", (t) => {
+  const { databasePath, invoke } = openFixture(t);
+  const queue = createLocalFactoryQueue({
+    databasePath, systemRetryDelayMs: 120_000, maxSystemRetryDelayMs: 120_000,
+  });
+  try {
+    queue.add({ id: "cooldown-a", title: "Cooldown source failure", payload: queueTest });
+    queue.add({ id: "cooldown-b", title: "Waiting task", payload: queueTest });
+    const a = queue.claim("cooldown-worker");
+    assert.equal(a.id, "cooldown-a");
+    queue.fail(a.id, "cooldown-worker", a.lease_token, "shared dependency unavailable", { scope: "system" });
+    assert.equal(queue.getSystemBreaker().cooldown_active, true);
+  } finally {
+    queue.close();
+  }
+
+  const once = invoke(["run-once"], { exit: 1 });
+  assert.equal(once.queue_wide_system_cooldown, true);
+  assert.ok(Number.isSafeInteger(once.cooldown_until) && once.cooldown_until > Date.now());
+  assert.equal(once.system_failure_count, 1);
+  assert.equal(runOnceNeedsRetry(once), true);
+
+  const batch = invoke(["run-until-idle"], { exit: 1 });
+  assert.equal(batch.stop_reason, "system_cooldown_active");
+  assert.equal(batch.cooldown_until, once.cooldown_until);
+});
+
 test("run-once reports recovery and coordinator failures even without a newly claimed task", () => {
   assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "pending" }] }), true);
   assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "failed" }] }), true);
   assert.equal(runOnceNeedsRetry({ claimed: false, coordinator_lease: "lease_held" }), true);
   assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "draft_pr_created" }] }), false);
   assert.equal(runOnceNeedsRetry({ claimed: false }), false);
+  assert.equal(runOnceNeedsRetry({ claimed: false, queue_wide_system_cooldown: true }), true);
   assert.equal(runOnceNeedsRetry({ claimed: true, completed: true, publication: { state: "deferred_local_only" } }), false);
 });
 
