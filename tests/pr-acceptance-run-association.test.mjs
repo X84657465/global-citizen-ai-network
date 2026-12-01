@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { matchesPullRequestRun, getPullRequestHeadFilter, isUnambiguousPullRequestFallback, selectLatestPreMergeAttempt } = require("../scripts/pr-acceptance-policy.cjs");
+const { matchesPullRequestRun, getPullRequestHeadFilter, isUnambiguousPullRequestFallback, selectLatestPreMergeAttempt, splitCreatedAtRange, collectCompleteWorkflowRuns } = require("../scripts/pr-acceptance-policy.cjs");
 
 const currentSha = "a".repeat(40);
 const staleAssociatedSha = "b".repeat(40);
@@ -266,15 +266,55 @@ test("Preflight emits exact-HEAD evidence when a PR is retargeted to main", () =
 
 test("merge audit paginates historical runs, uses the trusted base branch, and excludes post-merge evidence", () => {
   const workflow = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
-  assert.ok(workflow.includes("github.paginate(github.rest.actions.listWorkflowRuns, runQuery)"));
+  assert.ok(workflow.includes("const listCompleteWorkflowRuns = async (query, startAt, endAt) => collectCompleteWorkflowRuns"));
+  assert.ok(workflow.includes("fetchRuns: (params) => github.paginate(github.rest.actions.listWorkflowRuns, params)"));
+  assert.ok(workflow.includes("listCompleteWorkflowRuns(runQuery, auditedPr.created_at, evidenceCutoff)"));
+  assert.ok(workflow.includes("listCompleteWorkflowRuns({"));
   assert.ok(workflow.includes("runQuery.branch = auditedPr.base.ref"));
-  assert.ok(workflow.includes("created: '<=' + new Date(evidenceCutoff).toISOString()"));
-  assert.ok(workflow.includes("const trustedRuns = (await github.paginate(github.rest.actions.listWorkflowRuns"));
   assert.ok(workflow.includes("Date.parse(run.created_at) <= evidenceCutoff"));
   assert.ok(workflow.includes("selectLatestPreMergeAttempt(attempts, evidenceCutoff)"));
   assert.ok(!workflow.includes("eligible.sort"), "the audit must not select any earlier successful attempt");
 });
 
+
+test("workflow-run history collector splits a capped query into contiguous non-overlapping time windows", async () => {
+  const calls = [];
+  const runs = await collectCompleteWorkflowRuns({
+    query: { event: "pull_request", workflow_id: 123 },
+    startAt: "2026-12-01T00:00:00Z",
+    endAt: "2026-12-01T00:00:10Z",
+    maxResults: 3,
+    fetchRuns: async (query) => {
+      calls.push(query.created);
+      if (query.created === "2026-12-01T00:00:00Z..2026-12-01T00:00:10Z") {
+        return [{ id: 1 }, { id: 2 }, { id: 3 }];
+      }
+      if (query.created === "2026-12-01T00:00:00Z..2026-12-01T00:00:05Z") {
+        return [{ id: 1 }, { id: 2 }];
+      }
+      if (query.created === "2026-12-01T00:00:06Z..2026-12-01T00:00:10Z") {
+        return [{ id: 3 }];
+      }
+      throw new Error("unexpected time window: " + query.created);
+    },
+  });
+  assert.deepEqual(calls, [
+    "2026-12-01T00:00:00Z..2026-12-01T00:00:10Z",
+    "2026-12-01T00:00:00Z..2026-12-01T00:00:05Z",
+    "2026-12-01T00:00:06Z..2026-12-01T00:00:10Z",
+  ]);
+  assert.deepEqual(runs.map((run) => run.id), [1, 2, 3]);
+});
+
+test("workflow-run history collector fails closed when a one-second window reaches the API cap", async () => {
+  await assert.rejects(collectCompleteWorkflowRuns({
+    query: { event: "pull_request_target" },
+    startAt: "2026-12-01T00:00:00Z",
+    endAt: "2026-12-01T00:00:00.999Z",
+    maxResults: 2,
+    fetchRuns: async () => [{ id: 1 }, { id: 2 }],
+  }), /2-result API cap within one second/);
+});
 
 test("merge audit selects the latest pre-merge attempt before evaluating success", () => {
   const cutoff = Date.parse("2026-12-01T12:00:00Z");
