@@ -116,6 +116,7 @@ jobs:
             "lib/agent-factory-local-worker.mjs",
             "lib/agent-factory-local-adapter.mjs",
             "lib/agent-factory-local-publisher.mjs",
+            "lib/agent-factory-local-publication-contract.mjs",
             "lib/agent-factory-local-issue-intake.mjs",
             "lib/agent-factory-local-sandbox.mjs",
             "lib/agent-factory-trusted-oracle.mjs",
