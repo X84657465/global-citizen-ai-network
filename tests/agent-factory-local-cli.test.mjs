@@ -174,7 +174,7 @@ test("a task failure is persisted and does not block the next ready task", (t) =
   ]);
 });
 
-test("fail(long worker diagnostics persist a bounded failure and release the task lease", (t) => {
+test("long worker diagnostics persist a bounded failure and release the task lease", (t) => {
   const { directory, invoke } = openFixture(t);
   mkdirSync(join(directory, "lib"), { recursive: true });
   mkdirSync(join(directory, "tests"), { recursive: true });
