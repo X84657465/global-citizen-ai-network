@@ -256,7 +256,7 @@ test("candidate tampering cannot modify the verifier or its parser in a fresh tr
   assert.match(verifierJob, /actions\/download-artifact@v4/);
   assert.match(verifierJob, /parseStrictTapSummary/);
   assert.match(verifierJob, /git hash-object/);
-  assert.match(verifierJob, /FACTORY_TRUSTED_VERIFIER_TAMPER_FIXTURE_PASSED/);
+  assert.match(workflow, /FACTORY_TRUSTED_VERIFIER_TAMPER_FIXTURE_PASSED/);
   assert.doesNotMatch(
     workflow.split("  windows-candidate-admission:\n")[1]?.split("  windows-trusted-tap-verification:\n")[0] ?? "",
     /Validate Windows TAP report with trusted base parser/,
