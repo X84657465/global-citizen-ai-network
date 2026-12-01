@@ -211,6 +211,14 @@ jobs:
             const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
+            if (!Number.isSafeInteger(pr.changed_files) || pr.changed_files < 0 ||
+                !Array.isArray(changedFiles) || changedFiles.length !== pr.changed_files ||
+                new Set(changedFiles.map(file => file?.filename)).size !== changedFiles.length ||
+                changedFiles.some(file => typeof file?.filename !== 'string' || !file.filename.trim() ||
+                  (file.status === 'renamed' && (typeof file.previous_filename !== 'string' || !file.previous_filename.trim())) ||
+                  (file.previous_filename != null && (typeof file.previous_filename !== 'string' || !file.previous_filename.trim())))) {
+              throw new Error('Incomplete or invalid PR changed-file evidence; refusing acceptance classification.');
+            }
             const preflightApplicable = changedFiles.some(file =>
               preflightPaths.has(file.filename) || (file.previous_filename && preflightPaths.has(file.previous_filename))
             );
@@ -368,6 +376,7 @@ jobs:
 
             const currentPrResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             if (currentPrResponse.data.head.sha !== headSha || currentPrResponse.data.base.ref !== pr.base.ref ||
+                currentPrResponse.data.base.sha !== pr.base.sha || currentPrResponse.data.changed_files !== pr.changed_files ||
                 currentPrResponse.data.head.ref !== pr.head.ref || currentPrResponse.data.state !== 'open' ||
                 currentPrResponse.data.draft !== pr.draft) {
               core.setFailed('PR #' + prNumber + ' changed while evaluating ' + headSha + ' against ' + pr.base.ref +

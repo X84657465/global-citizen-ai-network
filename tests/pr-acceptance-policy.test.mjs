@@ -448,3 +448,31 @@ test("isolated Factory Coordinator changes require full Windows E2E", () => {
     assert.equal(isFactoryAcceptanceApplicable([path]), expected, path);
   }
 });
+
+
+test("acceptance rejects incomplete changed-file snapshots before classification", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const begin = source.indexOf("            const changedFiles = await github.paginate(github.rest.pulls.listFiles, {\n              owner, repo, pull_number: prNumber, per_page: 100\n            });\n");
+  const end = source.indexOf("            const preflightApplicable = changedFiles.some(file =>", begin);
+  assert.ok(begin >= 0 && end > begin);
+  const validate = new Function("pr", "changedFiles", source.slice(begin + 166, end));
+  const cases = [
+    ["complete", 1, [{"filename":"a","status":"modified"}], true],
+    ["truncated", 2, [{"filename":"a","status":"modified"}], false],
+    ["unknown count", undefined, [{"filename":"a"}], false],
+    ["duplicate", 2, [{"filename":"a"},{"filename":"a"}], false],
+    ["rename valid", 1, [{"filename":"a","status":"renamed","previous_filename":"b"}], true],
+    ["rename missing source", 1, [{"filename":"a","status":"renamed"}], false],
+    ["empty filename", 1, [{"filename":""}], false],
+    ["invalid previous path", 1, [{"filename":"a","previous_filename":42}], false],
+    ["empty valid", 0, [], true]
+  ];
+  for (const [name, count, files, expected] of cases) {
+    const check = () => validate({ changed_files: count }, files);
+    if (expected) assert.doesNotThrow(check, name);
+    else assert.throws(check, /Incomplete or invalid PR changed-file evidence/, name);
+  }
+  assert.ok(source.includes("currentPrResponse.data.base.sha !== pr.base.sha"));
+  assert.ok(source.includes("currentPrResponse.data.changed_files !== pr.changed_files"));
+});
