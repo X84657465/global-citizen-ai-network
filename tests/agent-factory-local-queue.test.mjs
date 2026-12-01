@@ -600,6 +600,30 @@ test("SQLite refuses to complete a local agent task from proposal or model-only 
   });
 });
 
+test("SQLite classifies missing or null validated patch bodies as task-scoped acceptance failures", () => {
+  withQueue((queue) => {
+    const id = "agent-malformed-patch";
+    queue.add({
+      id,
+      title: "Reject malformed patch evidence",
+      payload: { schema_version: 1, kind: "local-agent-task", task_id: id },
+    });
+    const claimed = queue.claim("worker");
+    for (const patchArtifact of [
+      { status: "VALIDATED_PATCH" },
+      { status: "VALIDATED_PATCH", patch: null },
+    ]) {
+      assert.throws(
+        () => queue.complete(id, "worker", claimed.lease_token, { patch_artifact: patchArtifact }),
+        (error) => error.scope === "task" &&
+          /SQLite Trusted Acceptance Gate rejected task completion/.test(error.message),
+      );
+      assert.equal(queue.get(id).status, "running");
+      assert.deepEqual(queue.events(id).map((event) => event.event_type), ["task_queued", "task_claimed"]);
+    }
+  });
+});
+
 test("SQLite accepts an agent task only when the separate generated and trusted TAP evidence match intake", () => {
   withQueue((queue) => {
     const id = "agent-accepted-fixture";
