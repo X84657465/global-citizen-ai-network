@@ -136,7 +136,7 @@ test("two ordinary members are isolated across profile, workspace, AI, and contr
     `)}
     rollback;
   `);
-  assert.match(output, /1,1,1,1,1,1$/, "member A should only see their own rows in every owner-scoped table");
+  assert.match(output, /1,1,1,1,1,1,1,1$/, "member A should only see their own rows in every owner-scoped table");
 });
 
 test("cross-member reads and mutations cannot expose or alter another member's records", () => {
@@ -157,7 +157,7 @@ test("cross-member reads and mutations cannot expose or alter another member's r
     `)}
     rollback;
   `);
-  assert.match(output, /0,0,0$/, "cross-member update/read must affect and reveal zero rows");
+  assert.match(output, /0,0,0,0,0$/, "cross-member update/read must affect and reveal zero rows");
 });
 
 test("member cannot attach a conversation to another member's project", () => {
