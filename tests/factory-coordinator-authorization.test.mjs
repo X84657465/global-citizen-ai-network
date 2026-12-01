@@ -6,8 +6,11 @@ const repo = EXPECTED_REPOSITORY;
 const workerScope = "repo/" + repo + "/factory-worker";
 const smokeScope = "repo/" + repo + "/factory-smoke/123/2";
 function claims(workflow, ref, event_name, extra = {}) {
+  const workflowRef = repo + "/.github/workflows/" + workflow + "@" + ref;
   return { repository: repo, repository_owner: "X84657465", actor: "X84657465", workflow_sha: "a".repeat(40),
-    workflow_ref: repo + "/.github/workflows/" + workflow + "@" + ref, ref, event_name, run_id: "123", run_attempt: "2", ...extra };
+    workflow_ref: workflowRef, job_workflow_ref: workflowRef,
+    sub: "repo:" + repo.toLowerCase() + ":ref:refs/heads/main",
+    ref, event_name, run_id: "123", run_attempt: "2", ...extra };
 }
 const smoke = claims("factory-local-loop-windows-validation.yml", "refs/heads/main", "workflow_dispatch");
 const worker = claims("agent-task-preflight.yml", "refs/heads/main", "schedule");
@@ -67,6 +70,21 @@ test("smoke credentials are bound to the repository owner while worker intake re
   }
   assert.equal(factoryWorkflowRole({ ...worker, actor: "issue-author" }), "worker",
     "issue intake remains available to ordinary issue authors through the trusted preflight workflow");
+});
+
+test("server-side OIDC roles bind the exact subject and reject unexpected reusable workflows", () => {
+  for (const candidate of [smoke, worker]) {
+    assert.equal(factoryWorkflowRole(candidate), candidate === smoke ? "smoke" : "worker");
+    assert.equal(factoryWorkflowRole({ ...candidate, sub: undefined }), null, "missing subject must fail closed");
+    assert.equal(factoryWorkflowRole({ ...candidate, sub: "repo:other-owner/other-repo:ref:refs/heads/main" }), null,
+      "subject from another repository must be rejected");
+    assert.equal(factoryWorkflowRole({ ...candidate, sub: "repo:" + repo.toLowerCase() + ":pull_request" }), null,
+      "pull-request subject must not authorize a main-branch worker");
+    assert.equal(factoryWorkflowRole({ ...candidate, job_workflow_ref: "other/repo/.github/workflows/reusable.yml@refs/heads/main" }), null,
+      "unexpected reusable workflow identity must be rejected");
+  }
+  assert.equal(factoryWorkflowRole({ ...smoke, job_workflow_ref: undefined }), "smoke",
+    "standard workflows may omit job_workflow_ref");
 });
 
 test("repository owner and trusted workflow SHA claims are mandatory", () => {
