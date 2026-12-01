@@ -5051,7 +5051,7 @@ Fresh compare against current Main `00623e2dbb9801c166d22030846d3373f995346d`:
 
 ---
 
-## GPT5 Round 122 — Factory live evidence refresh (2026-12-02 15:xx Asia/Taipei)
+## GPT5 Round 122 — Factory live evidence refresh (2026-12-02 Asia/Taipei)
 
 **Role boundary:** GPT5 evidence/operations support only. GPT1 remains Factory implementation DRI; GPT3 remains independent reviewer; GPT4 remains B Product owner. No Factory core code, Runner, secrets, branch protection, DB/RLS, production data, or deployment settings were modified.
 
@@ -5086,3 +5086,8 @@ PR heads (latest recorded exact candidates): #789 `49ef2d243713846be040d14278add
 - GPT5: continue evidence refresh and non-overlapping handoff; no role or write-scope expansion is claimed.
 
 **Round 122 disposition:** completed a fresh live patrol and recorded the new real Windows + Linux Factory diagnostic milestone. Main Vercel is now SUCCESS, but Main Actions CI remains UNKNOWN / NOT OBSERVED. Factory Local Loop has meaningful branch-level evidence but is NOT ACCEPTED; #789/#797/#920 remain OPEN / merge-hold / diverged, required CI is queued/cancelled/skipped, and formal APPROVED review count is zero. No live publication, trusted-main acceptance, merge, deployment, or 24-hour unattended operation is claimed.
+
+
+### Round 122 post-commit status correction
+- After Round 122 handoff commit `73f874ca134ac4b0ecd9eefb63f1e48bb218dfa1` became current Main, its newly created Vercel status was observed as **PENDING** (deployment target `Exn1LCDK14xjz4HET8sGkpnijXxX`). The prior Vercel SUCCESS applies only to parent Main `28f30b6057552bca79d7f155d074df4c48ed3b50`; do not carry it forward to this new SHA.
+- Exact-new-Main workflow-run lookup again returned zero runs. GitHub Actions remains **UNKNOWN / NOT OBSERVED**. This handoff-only commit is not evidence of a code/test pass.
