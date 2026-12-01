@@ -198,7 +198,7 @@ test("Issue intake stages one validated task through the shared lease and replay
 Verify the durable Issue-to-Factory task handoff without bypassing the shared coordinator lease.
 
 ## Allowed paths
-- tests/agent-factory-local-issue-intake.test.mjs
+- tests/agent-factory-local-adapter.test.mjs
 - tests/agent-factory-local-queue.test.mjs
 
 ## Acceptance criteria
