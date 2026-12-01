@@ -397,14 +397,27 @@ jobs:
             };
             }
             // Apply the same trusted changed-path policy as pre-merge acceptance.
-            if (typeof isFactoryE2EApplicable !== 'function') {
-              throw new Error('Trusted merge audit policy is missing the Factory changed-path classifier.');
+            // If the evidence is incomplete, preserve the incident instead of
+            // aborting before the post-merge audit can record the violation.
+            let factoryApplicable = true;
+            let factoryClassificationUnavailable = false;
+            try {
+              if (typeof isFactoryE2EApplicable !== 'function') {
+                throw new Error('Trusted merge audit policy is missing the Factory changed-path classifier.');
+              }
+              factoryApplicable = isFactoryE2EApplicable(files, pr.changed_files);
+            } catch {
+              factoryClassificationUnavailable = true;
+              core.warning('Factory changed-file evidence unavailable; treating Factory validation as required.');
             }
-            const factoryApplicable = isFactoryE2EApplicable(files, pr.changed_files);
-            let factory = { applicable: false, status: 'not_applicable' };
-            let trustedLiveFencing = { applicable: false, status: 'not_applicable' };
+            let factory = factoryClassificationUnavailable
+              ? { applicable: true, status: 'unavailable', jobs: [] }
+              : { applicable: false, status: 'not_applicable' };
+            let trustedLiveFencing = factoryClassificationUnavailable
+              ? { applicable: true, status: 'unavailable', jobs: [] }
+              : { applicable: false, status: 'not_applicable' };
             let expectedTrustedWorkflowId = null;
-            if (factoryApplicable) {
+            if (factoryApplicable && !factoryClassificationUnavailable) {
               const factoryWorkflowResponse = await github.request(
                 'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
                 { owner, repo, workflow_id: 'factory-local-loop-windows-validation.yml',
@@ -548,6 +561,7 @@ jobs:
               '- Trusted live fencing: ' + evaluation.trustedLiveFencing,
               '',
               '### Findings',
+              ...(factoryClassificationUnavailable ? ['- Factory changed-file evidence unavailable; required validation cannot be established.'] : []),
               failures || '- No acceptance-policy violation detected.',
               '',
               '### Required CI job evidence',
