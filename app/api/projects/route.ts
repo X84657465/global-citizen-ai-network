@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
   let query = auth.supabase
     .from("projects")
     .select("id,title,description,archived_at,created_at,updated_at")
+    .eq("owner_id", auth.user.id)
     .order("updated_at", { ascending: false })
     .limit(100);
   if (!includeArchived) query = query.is("archived_at", null);
