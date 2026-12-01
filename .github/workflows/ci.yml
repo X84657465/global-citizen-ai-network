@@ -944,8 +944,12 @@ jobs:
             if (pr.base?.sha !== baseSha || pr.head?.sha !== headSha) {
               throw new Error("PR identity changed from the immutable workflow event SHAs.");
             }
+            if (!Number.isSafeInteger(pr.changed_files) || pr.changed_files < 0) {
+              throw new Error("PR changed-file count is invalid.");
+            }
+            return pr.changed_files;
           };
-          await readIdentity();
+          const expectedCount = await readIdentity();
           const changedFiles = [];
           let complete = false;
           for (let page = 1; page <= 30; page += 1) {
@@ -963,7 +967,14 @@ jobs:
             }
           }
           if (!complete) throw new Error("PR changed-file pagination exceeded the safety limit.");
-          await readIdentity();
+          const finalCount = await readIdentity();
+          if (finalCount !== expectedCount || changedFiles.length !== expectedCount ||
+              new Set(changedFiles.map(file => file?.filename)).size !== changedFiles.length ||
+              changedFiles.some(file => typeof file?.filename !== "string" || !file.filename.trim() ||
+                (file.status === "renamed" && (typeof file.previous_filename !== "string" || !file.previous_filename.trim())) ||
+                (file.previous_filename != null && (typeof file.previous_filename !== "string" || !file.previous_filename.trim())))) {
+            throw new Error("Incomplete or invalid candidate policy changed-file evidence.");
+          }
           const policyPaths = new Set([
             ".github/workflows/ci.yml",
             ".github/workflows/factory-candidate-admission.yml",

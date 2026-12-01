@@ -384,3 +384,172 @@ test("CI resolves applicability against stable event PR identity without importi
   assert.doesNotMatch(producer, /import\s+\{\s*resolveCandidateAdmissionPolicyApplicability\s*\}/);
   assert.match(producer, /scripts\/factory-candidate-policy-applicability\.mjs/);
 });
+
+
+test("CI candidate applicability fails closed on incomplete changed-file metadata", async () => {
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const producer = ci.slice(ci.indexOf("  candidate-admission-policy-tap:"));
+  const match = producer.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE\n/);
+  assert.ok(match, "candidate applicability script missing");
+  const script = match[1].replace(/^\s*import \{ appendFileSync, existsSync \} from "node:fs";\s*/, "");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const evaluate = new AsyncFunction("process", "fetch", "appendFileSync", "existsSync", "console", script);
+  const fixtures = [
+  [
+    "complete unrelated",
+    1,
+    1,
+    [
+      {
+        "filename": "docs/a.md",
+        "status": "modified"
+      }
+    ],
+    true,
+    false
+  ],
+  [
+    "complete policy",
+    1,
+    1,
+    [
+      {
+        "filename": ".github/workflows/ci.yml",
+        "status": "modified"
+      }
+    ],
+    true,
+    true
+  ],
+  [
+    "truncated",
+    2,
+    2,
+    [
+      {
+        "filename": "docs/a.md"
+      }
+    ],
+    false,
+    null
+  ],
+  [
+    "duplicate",
+    2,
+    2,
+    [
+      {
+        "filename": "docs/a.md"
+      },
+      {
+        "filename": "docs/a.md"
+      }
+    ],
+    false,
+    null
+  ],
+  [
+    "rename missing origin",
+    1,
+    1,
+    [
+      {
+        "filename": "docs/a.md",
+        "status": "renamed"
+      }
+    ],
+    false,
+    null
+  ],
+  [
+    "rename from policy",
+    1,
+    1,
+    [
+      {
+        "filename": "docs/a.md",
+        "status": "renamed",
+        "previous_filename": ".github/workflows/ci.yml"
+      }
+    ],
+    true,
+    true
+  ],
+  [
+    "invalid filename",
+    1,
+    1,
+    [
+      {
+        "filename": " "
+      }
+    ],
+    false,
+    null
+  ],
+  [
+    "changed total",
+    1,
+    2,
+    [
+      {
+        "filename": "docs/a.md"
+      }
+    ],
+    false,
+    null
+  ],
+  [
+    "unknown total",
+    null,
+    null,
+    [
+      {
+        "filename": "docs/a.md"
+      }
+    ],
+    false,
+    null
+  ],
+  [
+    "malformed origin",
+    1,
+    1,
+    [
+      {
+        "filename": "docs/a.md",
+        "previous_filename": 23
+      }
+    ],
+    false,
+    null
+  ],
+  [
+    "empty valid",
+    0,
+    0,
+    [],
+    true,
+    false
+  ]
+];
+  for (const [name, first, last, files, expected, applicable] of fixtures) {
+    let reads = 0;
+    let output = "";
+    const env = { GH_TOKEN: "fixture", GH_REPOSITORY: "owner/repo", PR_NUMBER: "1",
+      EXPECTED_BASE_SHA: "a".repeat(40), EXPECTED_HEAD_SHA: "b".repeat(40), GITHUB_OUTPUT: "fixture" };
+    const fetch = async url => ({ ok: true, json: async () => url.includes("/files?") ? files : {
+      base: { sha: env.EXPECTED_BASE_SHA }, head: { sha: env.EXPECTED_HEAD_SHA },
+      changed_files: reads++ === 0 ? first : last
+    } });
+    const invoke = () => evaluate({ env }, fetch, (_, data) => { output += data; },
+      () => name === "complete policy" || name === "rename from policy", { log() {} });
+    if (expected) {
+      await assert.doesNotReject(invoke, name);
+      assert.ok(output.includes("applicable=" + applicable), name);
+    } else {
+      await assert.rejects(invoke, /changed-file/, name);
+      assert.equal(output, "", name);
+    }
+  }
+});
