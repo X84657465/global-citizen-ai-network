@@ -180,7 +180,7 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
         markdown(pull.base?.ref) + "` · " + (pull.draft ? "DRAFT" : "READY") + " · " + mergeability +
         " · " + markdown(pull.mergeable_state) + flag);
       const changedFiles = await pages("/pulls/" + pull.number + "/files");
-      const factoryPathMatch = isFactoryE2EApplicable(changedFiles);
+      const factoryPathMatch = isFactoryE2EApplicable(changedFiles, pull.changed_files);
       lines.push("  - Factory 路徑分類 " + (factoryPathMatch ? "FACTORY_CHANGE" : "OTHER_CHANGE") +
         "（提示；不取代可信驗收授權）");
       const reviews = await pages("/pulls/" + pull.number + "/reviews");
