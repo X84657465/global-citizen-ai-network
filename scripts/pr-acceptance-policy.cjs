@@ -33,6 +33,7 @@ const FACTORY_ACCEPTANCE_EXACT_PATHS = new Set([
 function isFactoryAcceptancePath(path) {
   return typeof path === "string" && (
     FACTORY_ACCEPTANCE_EXACT_PATHS.has(path) ||
+    path.startsWith("supabase/functions/factory-coordinator/") ||
     (path.startsWith("lib/agent-factory-local-") && path.endsWith(".mjs")) ||
     (path.startsWith("tests/agent-factory-local-") && path.endsWith(".test.mjs"))
   );

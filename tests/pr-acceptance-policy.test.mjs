@@ -416,3 +416,35 @@ test("PR acceptance github-script compiles and shares one changed-file snapshot"
   assert.equal([...script.matchAll(/const changedFiles =/g)].length, 1);
   assert.match(script, /changedFiles\.flatMap\(file => \[file\.filename, file\.previous_filename\]/);
 });
+
+
+test("isolated Factory Coordinator changes require full Windows E2E", () => {
+  for (const [path, expected] of [
+    [
+      "supabase/functions/factory-coordinator/index.ts",
+      true
+    ],
+    [
+      "supabase/functions/factory-coordinator/authorization.ts",
+      true
+    ],
+    [
+      "supabase/functions/factory-coordinator/deno.json",
+      true
+    ],
+    [
+      "supabase/functions/factory-coordinator-legacy/index.ts",
+      false
+    ],
+    [
+      "supabase/functions/other/index.ts",
+      false
+    ],
+    [
+      "docs/AGENT_HANDOFF.md",
+      false
+    ]
+  ]) {
+    assert.equal(isFactoryAcceptanceApplicable([path]), expected, path);
+  }
+});
