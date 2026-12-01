@@ -30,6 +30,7 @@ on:
       - .github/workflows/agent-task-preflight.yml
       - .github/workflows/main-merge-audit.yml
       - .github/workflows/pr-acceptance.yml
+      - .github/workflows/ci.yml
       - lib/agent-factory-*.mjs
       - lib/agent-factory/**
       - lib/agent-publisher-*.mjs
