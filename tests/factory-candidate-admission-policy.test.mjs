@@ -238,3 +238,9 @@ test("Windows TAP evidence is persisted as UTF-8 without losing the native test 
   assert.match(step, /\$tapLines = @\(node --test --test-reporter=tap @testPaths\)\n\s+\$testExitCode = \$LASTEXITCODE\n\s+\[System\.IO\.File\]::WriteAllLines\(\$tapPath, \[string\[\]\]\$tapLines, \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/);
   assert.doesNotMatch(step, /node --test[^\n]*>\s*\$tapPath/);
 });
+
+test("Windows TAP verification avoids native argument quoting", () => {
+  assert.doesNotMatch(workflow, /node --input-type=module -e /);
+  assert.equal([...workflow.matchAll(/\$tapVerifierSource \| node --input-type=module -\s*$/gm)].length, 2);
+  assert.match(workflow, /readFileSync\(process\.env\.TAP_REPORT_PATH, "utf8"\)/);
+});
