@@ -71,20 +71,21 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     ];
     if (path === "/actions/workflows/agent-task-preflight.yml/runs") return { workflow_runs: [] };
     if (path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs") return { workflow_runs: [{
-      id: 103, run_attempt: 2, head_sha: head, head_branch: "factory/work", head_repository: { id: 11, full_name: repository },
+      id: 103, run_attempt: 2, head_sha: main, head_branch: "main", head_repository: { id: 22, full_name: repository },
       repository: { id: 22 }, event: "pull_request_target",
       path: ".github/workflows/factory-local-loop-windows-validation.yml@main",
+      display_title: "Factory candidate validation PR-7 @ " + head + " base " + main,
       status: "queued", conclusion: null, created_at: created,
       pull_requests: [{ number: 7,
         head: { ref: "factory/work", sha: head, repo: { id: 11 } },
-        base: { ref: "main", repo: { id: 22 } } }],
+        base: { ref: "main", sha: main, repo: { id: 22 } } }],
     }] };
     if (path === "/actions/runs/103/attempts/2/jobs") return { jobs: [
       { id: 77, name: policy.REQUIRED_FACTORY_JOB, status: "queued", conclusion: null,
-        run_id: 103, run_attempt: 2, head_sha: head,
+        run_id: 103, run_attempt: 2, head_sha: main,
         check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/77" },
       { id: 79, name: policy.REQUIRED_FACTORY_AGENT_JOB, status: "queued", conclusion: null,
-        run_id: 103, run_attempt: 2, head_sha: head,
+        run_id: 103, run_attempt: 2, head_sha: main,
         check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/79" },
     ] };
     if (path === "/commits/" + head + "/check-runs") {
@@ -121,7 +122,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
 test("daily report marks zero, skipped, stale and explicitly null attempts without counting self-review", async () => {
   const { api, called } = fixture();
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-  assert.equal(complete, true);
+  assert.equal(complete, true, report);
   assert.match(report, /0_JOB \(SUCCESS\).*0 Job/);
   assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*WRONG_IDENTITY/);
   assert.match(report, /DRAFT · UNKNOWN/);
@@ -137,6 +138,9 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   assert.match(report, /過去 24 小時交付[\s\S]*\/pull\/6/);
   assert.doesNotMatch(report, /\/pull\/5/);
   assert.ok(called.every(({ path }) => !/99[5-9]/.test(path)));
+  const factoryRunsRequest = called.find(({ path }) => path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs");
+  assert.equal(factoryRunsRequest?.query.get("head_sha"), null);
+  assert.equal(factoryRunsRequest?.query.get("branch"), "main");
   assert.equal(policy.normalizeWorkflowPath(".github/workflows/ci.yml@factory/work"), ".github/workflows/ci.yml");
   assert.equal(policy.isMetadataOnlyCiRun({
     event: "pull_request", path: ".github/workflows/ci.yml@factory/work",
@@ -157,7 +161,7 @@ test("daily report preserves gathered evidence and stops subsequent API reads on
 test("daily report marks an actually absent required job as MISSING", async () => {
   const { api } = fixture({ missingRequiredJob: true });
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-  assert.equal(complete, true);
+  assert.equal(complete, true, report);
   assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*MISSING/);
 });
 
@@ -170,7 +174,7 @@ test("daily report requires an exact job HEAD SHA and rejects mismatched, null o
   ]) {
     const { api } = fixture(options[0]);
     const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-    assert.equal(complete, true);
+    assert.equal(complete, true, report);
     assert.ok(report.includes(policy.REQUIRED_CI_JOBS[0] + " = " + options[1]), report);
   }
 });
@@ -184,7 +188,7 @@ test("daily report requires the exact workflow run ID and rejects mismatched, nu
   ]) {
     const { api } = fixture(options);
     const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-    assert.equal(complete, true);
+    assert.equal(complete, true, report);
     assert.ok(report.includes(policy.REQUIRED_CI_JOBS[0] + " = " + expected), report);
   }
 });
@@ -198,7 +202,7 @@ test("daily report rejects mismatched or explicitly null job attempts but accept
   ]) {
     const { api } = fixture(options);
     const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-    assert.equal(complete, true);
+    assert.equal(complete, true, report);
     assert.ok(report.includes(policy.REQUIRED_CI_JOBS[0] + " = " + expected), report);
   }
 });
@@ -206,7 +210,7 @@ test("daily report rejects mismatched or explicitly null job attempts but accept
 test("daily report suppresses only the linked check and retains another Actions suite's same-name failure", async () => {
   const { api } = fixture({ collision: true, jobHeadSha: head });
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-  assert.equal(complete, true);
+  assert.equal(complete, true, report);
   const line = "  - " + policy.REQUIRED_CI_JOBS[0] + " `FAILURE`";
   assert.equal(report.split("\n").filter((value) => value === line).length, 1, report);
 });
@@ -229,7 +233,7 @@ test("daily report deduplicates the exact Factory job but preserves another Acti
     return response;
   };
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-  assert.equal(complete, true);
+  assert.equal(complete, true, report);
   assert.match(report, /Factory E2E `QUEUED`/);
   const prefix = "  - " + policy.REQUIRED_FACTORY_JOB;
   assert.ok(!report.split("\n").includes(prefix + " `QUEUED`"), report);

@@ -39,7 +39,8 @@ test("Factory Windows E2E supersedes stale PR #789 synchronize runs only", () =>
   assert.match(admission[1], /github\.event_name == 'pull_request_target'/);
   assert.match(admission[1], /github\.event\.pull_request\.base\.ref == 'main'/);
   assert.match(admission[1], /github\.event\.pull_request\.number == 789/);
-  assert.match(admission[1], /github\.event\.pull_request\.head\.sha == '40b9f5127e3815396136f1dbfa2d726cb5e03c43'/);
+  assert.doesNotMatch(admission[1], /github\.event\.pull_request\.head\.sha\s*==\s*['\"][0-9a-f]{40}['\"]/i,
+    "candidate admission must not pin a stale commit SHA");
   assert.doesNotMatch(admission[1], /github\.event_name != 'pull_request_target'/,
     "non-PR events must never bypass the trusted-runner allowlist");
 });
@@ -100,6 +101,10 @@ test("trusted OIDC control-plane smoke is isolated from both candidate execution
   assert.match(trusted[1], /Verify GitHub Actions OIDC identity claims and cross-executor lease fencing/);
   assert.match(trusted[1], /node scripts\/factory-coordinator-smoke-test\.mjs/);
   assert.match(workflow, /run-name:.*Factory Trusted Live Fencing PR/);
+  assert.ok(workflow.includes("format('Factory candidate validation PR-{0} @ {1} base {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha)"),
+    "candidate run-name must immutably bind the PR number, candidate HEAD, and trusted base SHA");
+  assert.doesNotMatch(workflow, /github\.event\.pull_request\.head\.sha\s*==\s*['"][0-9a-f]{40}['"]/i,
+    "candidate validation must follow the current PR HEAD instead of pinning a stale SHA");
   assert.match(workflow, /candidate_head_sha:/);
   assert.match(workflow, /FACTORY_CANDIDATE_HEAD_SHA: \$\{\{ inputs\.candidate_head_sha \}\}/);
   assert.match(workflow, /agent-factory-coordinator-oidc-identity\.mjs/);
@@ -143,14 +148,15 @@ test("Windows E2E admits only the exact authorized Factory loop PR HEAD", () => 
   assert.doesNotMatch(workflow, /^\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
   assert.match(workflow, /github\.event_name == 'pull_request_target'/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
-  assert.match(workflow, /github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.sha == '40b9f5127e3815396136f1dbfa2d726cb5e03c43'/);
+  assert.match(workflow, /github\.event\.pull_request\.number == 789/);
+  assert.ok(workflow.includes("ref: ${{ github.event.pull_request.head.sha || github.sha }}"));
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
   assert.doesNotMatch(workflow, /github\.event\.pull_request\.number == 706|github\.event\.pull_request\.number == 710/);
   const linuxAdmission = /^    if: (.+)$/m.exec(workflowJob("linux-ollama-agent-validation"));
   assert.ok(linuxAdmission);
   assert.match(linuxAdmission[1], /github\.event\.pull_request\.number == 789/);
-  assert.match(linuxAdmission[1], /github\.event\.pull_request\.head\.sha == '40b9f5127e3815396136f1dbfa2d726cb5e03c43'/);
+  assert.doesNotMatch(linuxAdmission[1], /github\.event\.pull_request\.head\.sha\s*==\s*['\"][0-9a-f]{40}['\"]/i);
 });
 
 test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {

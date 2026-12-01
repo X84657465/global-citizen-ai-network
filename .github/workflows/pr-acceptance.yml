@@ -55,16 +55,45 @@ jobs:
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
             const policy = require(policyPath);
             const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
-            // The workflow checks out trusted main policy; keep metadata-run filtering local
-            // so an older default-branch policy export cannot crash the acceptance gate.
+            // This workflow checks out trusted main policy, which may not yet contain
+            // the helper added by this PR. Keep the ancestry gate fail-closed locally.
+            const isPullRequestBasedOnCurrentMain = policy.isPullRequestBasedOnCurrentMain ?? ((input) => {
+              const validSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value);
+              const provesAncestor = status => status === 'ahead' || status === 'identical';
+              return validSha(input?.baseSha) && validSha(input?.currentBaseSha) && validSha(input?.headSha) &&
+                provesAncestor(input?.baseToCurrentStatus) && provesAncestor(input?.currentToHeadStatus);
+            });
+            // Keep metadata-run filtering local so an older default-branch policy export cannot crash the gate.
             const normalizeWorkflowPath = policy.normalizeWorkflowPath ??
               ((value) => typeof value === 'string' ? value.replace(/@.*$/, '') : null);
-            const matchesPullRequestRun = policy.matchesPullRequestRun ?? ((run, pull, fallbackEvidence, event = 'pull_request') =>
-              run.event === event && run.head_sha === pull.head.sha &&
-              run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
-              run.pull_requests.some(candidate => candidate.number === pull.number &&
-                candidate.head?.ref === pull.head.ref &&
-                candidate.base?.ref === pull.base.ref));
+            const parseFactoryTargetRunTitle = policy.parseFactoryTargetRunTitle ?? (run => {
+              const match = /^Factory candidate validation PR-(\d+) @ ([0-9a-f]{40}) base ([0-9a-f]{40})$/i.exec(run?.display_title || '');
+              return match ? { prNumber: Number(match[1]), candidateHeadSha: match[2].toLowerCase(),
+                trustedBaseSha: match[3].toLowerCase() } : null;
+            });
+            const matchesPullRequestRun = (run, pull, fallbackEvidence, event = 'pull_request') => {
+              if (event === 'pull_request_target') {
+                if (run?.event !== event || !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+                const identity = parseFactoryTargetRunTitle(run);
+                const candidate = run.pull_requests[0];
+                const baseRepoId = pull.base?.repo?.id;
+                return !!identity && identity.prNumber === pull.number &&
+                  identity.candidateHeadSha === pull.head.sha &&
+                  /^[0-9a-f]{40}$/i.test(identity.trustedBaseSha) &&
+                  identity.trustedBaseSha === run.head_sha && run.head_branch === pull.base.ref &&
+                  run.head_repository?.id === baseRepoId &&
+                  run.repository?.id === baseRepoId &&
+                  candidate.number === pull.number && candidate.head?.ref === pull.head.ref &&
+                  candidate.head?.repo?.id === pull.head?.repo?.id &&
+                  candidate.base?.ref === pull.base.ref && candidate.base?.repo?.id === baseRepoId;
+              }
+              if (typeof policy.matchesPullRequestRun === 'function') {
+                return policy.matchesPullRequestRun(run, pull, fallbackEvidence, event);
+              }
+              return run?.event === event && run.head_sha === pull.head.sha &&
+                run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
+                run.pull_requests.length === 1 && run.pull_requests[0].number === pull.number;
+            };
             const isMetadataOnlyCiRun = typeof policy.isMetadataOnlyCiRun === 'function'
               ? policy.isMetadataOnlyCiRun
               : (run, headSha) => run.event === 'pull_request' &&
@@ -84,27 +113,50 @@ jobs:
             if (context.eventName === 'workflow_run') {
               const workflowRun = context.payload.workflow_run || {};
               const trustedDispatch = /^Factory Trusted Live Fencing PR-(\d+) @ ([0-9a-f]{40})$/i.exec(workflowRun.display_title || '');
+              const factoryTarget = parseFactoryTargetRunTitle(workflowRun);
               if (workflowRun.event === 'workflow_dispatch' && trustedDispatch) {
                 prNumber = Number(trustedDispatch[1]);
                 eventSha = trustedDispatch[2];
+              } else if (workflowRun.event === 'pull_request_target' && factoryTarget) {
+                // The immutable run-name binds candidate HEAD and trusted workflow base SHA.
+                // Actions API head fields identify the trusted base branch/commit/repository.
+                prNumber = factoryTarget.prNumber;
+                eventSha = factoryTarget.candidateHeadSha;
+                const payloadPrs = workflowRun.pull_requests;
+                const targetPr = Array.isArray(payloadPrs) && payloadPrs.length === 1 ? payloadPrs[0] : null;
+                const repositoryFullName = owner + '/' + repo;
+                if (workflowRun.head_sha !== factoryTarget.trustedBaseSha || !targetPr ||
+                    targetPr.number !== prNumber || workflowRun.head_branch !== targetPr.base?.ref ||
+                    workflowRun.head_repository?.id !== targetPr.base?.repo?.id ||
+                    workflowRun.repository?.id !== targetPr.base?.repo?.id ||
+                    targetPr.head?.repo?.full_name !== repositoryFullName ||
+                    targetPr.base?.ref !== 'main' || targetPr.base?.repo?.full_name !== repositoryFullName) {
+                  core.warning('Factory target run-name does not match immutable candidate HEAD and trusted base/PR association; no PR will be evaluated.');
+                  prNumber = null;
+                  eventSha = null;
+                }
               } else {
-                eventSha = workflowRun.head_sha;
                 const eventBranch = workflowRun.head_branch;
                 const payloadPrs = workflowRun.pull_requests;
-                if (Array.isArray(payloadPrs) && payloadPrs.length === 1) {
-                  prNumber = payloadPrs[0].number;
-                } else if (eventSha) {
-                  const associated = await github.request(
-                    'GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls',
-                    { owner, repo, commit_sha: eventSha, headers: { accept: 'application/vnd.github+json' } }
-                  );
-                  const matches = associated.data.filter(item =>
-                    item.state === 'open' &&
-                    item.base && item.base.ref === 'main' &&
-                    item.head && item.head.ref === eventBranch &&
-                    item.base.repo && item.base.repo.full_name === owner + '/' + repo
-                  );
-                  if (matches.length === 1) prNumber = matches[0].number;
+                if (workflowRun.event === 'pull_request_target') {
+                  core.warning('Factory pull_request_target run is missing its trusted candidate identity title.');
+                } else {
+                  eventSha = workflowRun.head_sha;
+                  if (Array.isArray(payloadPrs) && payloadPrs.length === 1) {
+                    prNumber = payloadPrs[0].number;
+                  } else if (eventSha) {
+                    const associated = await github.request(
+                      'GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls',
+                      { owner, repo, commit_sha: eventSha, headers: { accept: 'application/vnd.github+json' } }
+                    );
+                    const matches = associated.data.filter(item =>
+                      item.state === 'open' &&
+                      item.base && item.base.ref === 'main' &&
+                      item.head && item.head.ref === eventBranch &&
+                      item.base.repo && item.base.repo.full_name === owner + '/' + repo
+                    );
+                    if (matches.length === 1) prNumber = matches[0].number;
+                  }
                 }
               }
             }
@@ -129,6 +181,33 @@ jobs:
             const headSha = pr.head.sha;
             const mainBranchResponse = await github.rest.repos.getBranch({ owner, repo, branch: 'main' });
             const currentBaseSha = mainBranchResponse.data.commit.sha;
+            const validSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value);
+            if (!validSha(pr.base.sha) || !validSha(currentBaseSha) || !validSha(headSha)) {
+              core.setFailed('PR #' + prNumber + ' has incomplete base, main, or HEAD SHA metadata; refusing unverified Factory evidence.');
+              return;
+            }
+            const [baseToCurrentResponse, currentToHeadResponse] = await Promise.all([
+              github.request(
+                'GET /repos/{owner}/{repo}/compare/{base}...{head}',
+                { owner, repo, base: pr.base.sha, head: currentBaseSha,
+                  headers: { accept: 'application/vnd.github+json' } }
+              ),
+              github.request(
+                'GET /repos/{owner}/{repo}/compare/{base}...{head}',
+                { owner, repo, base: currentBaseSha, head: headSha,
+                  headers: { accept: 'application/vnd.github+json' } }
+              )
+            ]);
+            if (!isPullRequestBasedOnCurrentMain({
+              baseSha: pr.base.sha,
+              currentBaseSha,
+              headSha,
+              baseToCurrentStatus: baseToCurrentResponse.data.status,
+              currentToHeadStatus: currentToHeadResponse.data.status
+            })) {
+              core.setFailed('PR #' + prNumber + ' base/main/HEAD ancestry is not linear: the pinned PR base must be an ancestor of current main, and current main must be an ancestor of the candidate HEAD.');
+              return;
+            }
             if (eventSha && eventSha !== headSha) {
               core.warning('Stale event SHA ' + eventSha + ' differs from current PR SHA ' + headSha + '; only current SHA is evaluated.');
             }
@@ -290,7 +369,7 @@ jobs:
               }
               const factoryRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: factoryWorkflow.id,
-                event: 'pull_request_target', per_page: 100
+                branch: pr.base.ref, event: 'pull_request_target', per_page: 100
               });
               const matchingFactoryRuns = factoryRuns
                 .filter(run => matchesPullRequestRun(run, pr, undefined, 'pull_request_target') &&
@@ -302,12 +381,32 @@ jobs:
                 workflowPath: factoryWorkflow.path, event: 'pull_request_target',
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
-                headSha, runHeadSha: selectedFactoryRun ? selectedFactoryRun.head_sha : null,
+                headSha,
+                runCandidateHeadSha: parseFactoryTargetRunTitle(selectedFactoryRun)?.candidateHeadSha || null,
+                runHeadSha: selectedFactoryRun ? selectedFactoryRun.head_sha : null,
+                runBaseSha: parseFactoryTargetRunTitle(selectedFactoryRun)?.trustedBaseSha || null,
+                runBaseIsAncestorOfCurrentMain: false,
                 status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
                 conclusion: selectedFactoryRun ? selectedFactoryRun.conclusion : null,
                 jobs: []
               };
               if (selectedFactoryRun) {
+                try {
+                  const factoryBaseSha = factory.runBaseSha;
+                  if (!validSha(factoryBaseSha)) {
+                    throw new Error('Factory target run-name is missing the immutable trusted workflow base SHA.');
+                  }
+                  const factoryBaseAncestry = await github.request(
+                    'GET /repos/{owner}/{repo}/compare/{base}...{head}',
+                    { owner, repo, base: factoryBaseSha, head: currentBaseSha,
+                      headers: { accept: 'application/vnd.github+json' } }
+                  );
+                  factory.runBaseIsAncestorOfCurrentMain =
+                    factoryBaseAncestry.data.status === 'ahead' || factoryBaseAncestry.data.status === 'identical';
+                } catch (error) {
+                  core.warning('Unable to prove Factory workflow base SHA is an ancestor of current main: ' +
+                    (error && error.message ? error.message : String(error)));
+                }
                 const factoryJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
                   owner, repo, run_id: selectedFactoryRun.id,
                   attempt_number: selectedFactoryRun.run_attempt, per_page: 100

@@ -3910,3 +3910,195 @@ All seven are OPEN and unmerged; all have **0 formal APPROVED reviews**. COMMENT
 ### Round 97 tangible delivery
 - Appended this live, evidence-bound handoff to `docs/AGENT_HANDOFF.md` so GPT1/GPT3 can consume the current main SHA, PR drift, queue-level job evidence, and accountable next actions.
 - This is an operations/handoff delivery, not Factory implementation or acceptance. Factory autonomous maturity remains **NOT PROVEN / BLOCKED** until the real end-to-end task loop and independent exact-SHA evidence exist.
+
+
+---
+
+### Round 98 — GPT-2 live operations inspection (2026-12-01)
+
+- Exact main HEAD observed before this handoff commit: `f50fea26ac0a4d470ad7bf51b9f3715925c897a9` (latest commit message: `docs(ops): append GPT5 live Factory handoff round 97`).
+- Main combined status: Vercel FAILURE, target `build-rate-limit`; no terminal Main Core CI success evidence was returned. The commit-workflow-runs lookup used here is PR-event filtered, so an empty result is not proof that no other event-triggered workflows exist.
+- Seven live OPEN PRs were re-read by GitHub PR API. Exact heads / base comparisons against main:
+  - #797 HEAD `0905409c60b58fb158259222edf596676257bad2`; base SHA is current main; ahead 59 / behind 0; mergeable true; Draft; no APPROVED review.
+  - #789 HEAD `63331f4d53194625b41244dffb1f7e959115f200`; base SHA `725ff575818c4e79cb4d8447a51e7433b011fb7f`; ahead 16 / behind 3; mergeable true; Draft; no APPROVED review.
+  - #756 HEAD `4677629960250a3b322804f80ac720ca659282ee`; ahead 8 / behind 110; mergeable true; no APPROVED review.
+  - #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`; ahead 11 / behind 453; mergeable false; no APPROVED review.
+  - #745 HEAD `a0f67b7665150cb6b8a9f860c221446aa28b4150`; ahead 49 / behind 486; mergeable false; no current-head PR workflow run returned; no APPROVED review.
+  - #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`; ahead 10 / behind 493; mergeable false; exact-head CI run `46289485129` completed SUCCESS, but this stale-base result is not current-main acceptance; no APPROVED review.
+  - #711 HEAD `7042a460af62518beb7b3414df00cd1841b48bce`; ahead 33 / behind 498; mergeable false; no current-head PR workflow run returned; no APPROVED review.
+- Exact-head workflow snapshots:
+  - #797: Core CI `46505359634` QUEUED; Metadata Resolver job `142154052000` SUCCESS; Windows Quality Gates job `142154289150` QUEUED; Clippy `46505359883` SUCCESS; AI Agent Task Preflight `46505360817` SUCCESS.
+  - #789: Core CI `46489344358` QUEUED; Metadata Resolver job `142097396257` SUCCESS; Windows Quality Gates job `142097574428` QUEUED; Factory Local Loop Windows Validation `46489344405` SKIPPED; Clippy `46489344570` SUCCESS.
+  - #756: Core CI `46408150489` QUEUED; Factory Windows Validation `46408150497` SKIPPED; metadata-only run `46408389457` SKIPPED; Clippy `46408150501` SUCCESS.
+  - #766: newest Core CI `46346778008` PENDING; resolver job `141610793466` PENDING; preceding Core attempt `46346396328` CANCELLED; Clippy `46346396359` SUCCESS.
+  - #745 and #711: no PR-triggered workflow runs were returned for their exact current HEADs by the available lookup. This is UNKNOWN / no evidence, not PASS.
+- PR #789 compare against current main: diverged, ahead 16 / behind 3. PR #797 is directly based on current main. Other acceptance-policy PRs remain severely stale (#756 110; #766 453; #745 486; #731 493; #711 498 commits behind).
+- New time-critical external dependency from #797's body: public-repository `pull_request_target` default policy changes on 2026-12-02. Repository/Organization Actions event-policy configuration has not been verified in the available evidence. An authorized administrator must verify or explicitly allow only the required trusted workflows before the effective date; do not assume the setting.
+- GPT-2 review of #797 workflow diff confirms the intended split: candidate execution on GitHub-hosted runners with read-only permissions/no OIDC, and trusted live Coordinator fencing in a separate main-only owner-dispatched job. This is a security-sensitive workflow change and is not a low-risk documentation/config-only merge.
+- Disposition: do not merge #797/#789/#756/#766/#745/#731/#711 in this round. Reasons: Factory state-machine/security boundary, uncompleted exact-head CI, external event-policy uncertainty, or stale/non-mergeable bases. No Draft state, merge-hold label, branch protection, Runner, secret, or deployment setting was changed.
+- GPT-2 tangible work this round: refreshed the exact-head/base/CI evidence and appended this Round 98 handoff to the shared repository document. This is an operations handoff, not Factory implementation or acceptance. Factory autonomous maturity remains NOT PROVEN until exact-head E2E and independent review evidence exist.
+
+
+---
+
+### Round 99 — GPT-2 refreshed live status (2026-12-01)
+
+- Current main HEAD at inspection: `5295862ea907eccd69d28f672a92f21c2ad6dae7` (`docs(ops): append GPT-2 live PR and CI handoff round 98`). This is the latest repository commit returned by GitHub commit search.
+- Main combined status now reports Vercel SUCCESS (target: existing deployment URL). This supersedes Round 98's pending Vercel state for this SHA. No claim is made about unreported workflow events.
+- Current open PRs re-read from GitHub:
+  - #797 HEAD `0905409c60b58fb158259222edf596676257bad2`, base SHA `f50fea26ac0a4d470ad7bf51b9f3715925c897a9`, diverged vs current main, ahead 59 / behind 1, mergeable true, Draft. Exact-head Core CI run `46505359634` remains QUEUED; Clippy `46505359883` SUCCESS; AI Agent Task Preflight `46505360817` SUCCESS. No APPROVED review; comments only.
+  - #789 HEAD `63331f4d53194625b41244dffb1f7e959115f200`, base SHA `725ff575818c4e79cb4d8447a51e7433b011fb7f`, diverged vs current main, ahead 16 / behind 4, mergeable true, Draft. Exact-head Core CI run `46489344358` remains QUEUED; Clippy `46489344570` SUCCESS; Factory Local Loop Windows Validation `46489344405` SKIPPED. No APPROVED review; comments only.
+  - #756 HEAD `4677629960250a3b322804f80ac720ca659282ee`, ahead 8 / behind 111, mergeable true. Exact-head Core CI `46408150489` QUEUED; Factory Windows Validation `46408150497` SKIPPED; metadata-only run `46408389457` SKIPPED; Clippy `46408150501` SUCCESS. Acceptance-policy code; stale base.
+  - #766 HEAD `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, ahead 11 / behind 454, mergeable false. Core CI `46346778008` PENDING; previous run cancelled; Clippy SUCCESS.
+  - #745 HEAD `a0f67b7665150cb6b8a9f860c221446aa28b4150`, ahead 49 / behind 487, mergeable false; no exact-head PR workflow runs returned.
+  - #731 HEAD `f8a9e985b4b57eecea495ed21b31979e51881afd`, ahead 10 / behind 494, mergeable false; exact-head Core CI `46289485129` SUCCESS but is stale-base and cannot qualify current-main acceptance.
+  - #711 HEAD `7042a460af62518beb7b3414df00cd1841b48bce`, ahead 33 / behind 499, mergeable false; no exact-head PR workflow runs returned.
+- Merge disposition unchanged: no PR meets a safe merge decision this round. #797 is a trusted-workflow/security boundary; #789 changes the queue-wide failure/cooldown state machine; #756/#766/#745/#731/#711 change acceptance/CI trust and identity logic, and/or are substantially stale. GitHub mergeable=true is not equivalent to CI acceptance.
+- The #797 public-repository `pull_request_target` policy transition is imminent (2026-12-02, as stated in the PR description). Actual repository/organization event-policy configuration remains unverified; administrator confirmation is still required.
+- GPT-2 tangible work: refreshed main/PR exact-head state and CI, verified Vercel has recovered to SUCCESS, and recorded this Round 99 evidence in the shared handoff. No code, workflow, branch-protection, secret, runner, or deployment configuration was changed. Factory autonomous end-to-end operation remains NOT PROVEN pending exact-head trusted E2E and independent review.
+
+
+---
+
+### Round 100 — GPT-2 live patrol and risk review (2026-12-01)
+
+- Latest main before this handoff: `325317b43f585f6b217126ae93dbd248f60bab65`. It remains the newest commit at inspection. Combined status for this SHA: Vercel FAILURE, target indicates `build-rate-limit`. PR-workflow lookup for main returned no PR-triggered runs; this is not proof of a full main CI result.
+- Open PR inventory remains seven items: #789, #797, #731, #745, #766, #756, #711. No new open PR was returned.
+- Exact-head snapshots and compare against current main:
+  - #789 `63331f4d53194625b41244dffb1f7e959115f200`: ahead 16 / behind 5; mergeable true; Draft; Core CI `46489344358` QUEUED; Clippy SUCCESS; Windows validation SKIPPED.
+  - #797 `0905409c60b58fb158259222edf596676257bad2`: ahead 59 / behind 2; mergeable true; Draft; Core CI `46505359634` QUEUED; Clippy and AI Agent Task Preflight SUCCESS.
+  - #756 `4677629960250a3b322804f80ac720ca659282ee`: ahead 8 / behind 112; mergeable true; Core CI `46408150489` QUEUED; Factory Windows and metadata-only checks SKIPPED; Clippy SUCCESS.
+  - #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`: ahead 11 / behind 455; mergeable false; Core CI `46346778008` PENDING; previous attempt CANCELLED; Clippy SUCCESS.
+  - #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150`: ahead 49 / behind 488; mergeable false; no exact-head PR workflow runs returned.
+  - #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`: ahead 10 / behind 495; mergeable false; an older exact-head CI run was SUCCESS, but it does not establish current-base acceptance.
+  - #711 `7042a460af62518beb7b3414df00cd1841b48bce`: ahead 33 / behind 500; mergeable false; no exact-head PR workflow runs returned.
+- Code review of #789 diff reconfirmed that the global breaker resets on any successful task completion. This remains a concurrency-policy question: an unrelated task already in flight can complete while a system cooldown is active and clear the breaker. Existing tests cover cooldown persistence/restart and process sharing, but the observed diff does not show a regression test for this in-flight-success-during-active-cooldown interleaving. The earlier GPT-2 comment on #789 already raised this; do not duplicate it.
+- Review of #797 confirms this is not a cosmetic CI tweak: it adds `pull_request_target`, a separate owner-dispatched trusted job with `id-token: write`, candidate PR identity checks, and Windows validation orchestration. This is a security-boundary change, so queued Core CI and missing independent review are not waived as low-risk.
+- Review of #756 confirms changes to the trusted `pull_request_target` merge-audit path, immutable closed-event HEAD binding, and CI evidence selection. This is acceptance/security logic, not a harmless workflow-only tweak.
+- No PR was marked ready, no merge-hold label was removed, and no merge was attempted: all currently mergeable candidates inspected are security/state-machine/acceptance logic with unresolved exact-head CI or substantial base drift. The non-mergeable PRs are not safe to force through.
+- GPT-2 delivery this round: refreshed all seven exact PR heads, CI terminal states, and ahead/behind counts; inspected diffs for #789, #797, #756; recorded the remaining concrete #789 concurrency invariant gap. No source code or security configuration was changed. Factory autonomous completion remains NOT PROVEN.
+
+
+---
+
+### Round 101 — GPT-2 live patrol (2026-12-01)
+
+- Latest main at start of patrol: `42158c0295c8ae3f718715b65ae182309888ab7d`; latest commit search returned this SHA, then `325317b43f585f6b217126ae93dbd248f60bab65`, then `5295862ea907eccd69d28f672a92f21c2ad6dae7`.
+- Main combined status for `42158c0...`: Vercel FAILURE with target indicating `build-rate-limit`. The exact main commit workflow lookup returned no PR-triggered workflow runs; do not treat empty results as a full CI pass/fail summary.
+- All seven open PRs were refreshed against current main:
+  - #789 `63331f4d53194625b41244dffb1f7e959115f200`: ahead 16 / behind 6; mergeable true; Draft; Core CI `46489344358` QUEUED; Clippy SUCCESS; Factory Windows Validation SKIPPED.
+  - #797 `0905409c60b58fb158259222edf596676257bad2`: ahead 59 / behind 3; mergeable true; Draft; Core CI `46505359634` QUEUED; Clippy and AI Agent Task Preflight SUCCESS.
+  - #756 `4677629960250a3b322804f80ac720ca659282ee`: ahead 8 / behind 113; mergeable true; Core CI `46408150489` QUEUED; Factory Windows Validation and metadata-only run SKIPPED; Clippy SUCCESS.
+  - #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`: ahead 11 / behind 456; mergeable false; Core CI `46346778008` PENDING; prior run CANCELLED; Clippy SUCCESS.
+  - #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150`: ahead 49 / behind 489; mergeable false; no exact-head PR workflow runs returned.
+  - #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`: ahead 10 / behind 496; mergeable false; an old exact-head CI SUCCESS is stale-base evidence only.
+  - #711 `7042a460af62518beb7b3414df00cd1841b48bce`: ahead 33 / behind 501; mergeable false; no exact-head PR workflow runs returned.
+- Fresh GitHub documentation confirms the default `pull_request_target` block for affected public repositories is enforced on 2026-12-02 unless an applicable Actions event policy allows it. It does not apply to private/internal repositories or override an already-applicable event policy. GitHub advises only allowing the event when necessary and never executing untrusted PR code with privileged credentials. Sources: GitHub Changelog (2026-11-02) and GitHub Docs, “Securely using pull_request_target”.
+- This is now an immediate operational blocker for #797's trusted workflow design: repository visibility and effective repository/org/enterprise Actions event policy have not been verified through the GitHub repository APIs available to GPT-2. Do not guess or change policy. Repository administrator must inspect Actions policy Insights and, only if justified, allow-list the specific required workflow file.
+- Merge decision: no PR merged or marked ready. #789 is a shared queue state-machine change with unresolved in-flight-success/cooldown interleaving; #797 changes trusted event/OIDC execution; #756 changes merge acceptance/audit trust. #766/#745/#731/#711 are 456–501 commits behind and/or non-mergeable. GitHub mergeable=true does not establish safety or exact-head CI acceptance.
+- GPT-2 tangible work: refreshed all seven PR exact-head CI snapshots and divergence counts; confirmed the imminent GitHub policy enforcement from primary GitHub sources; documented the specific admin action required. No code, repository policy, secret, runner, or deployment configuration was changed. Factory autonomous end-to-end completion remains NOT PROVEN.
+
+
+---
+
+### Round 102 — GPT-2 live patrol (2026-12-01)
+
+- Main at patrol start: `56b73db2f75243507425bf0181609eead320cf0f`; latest commit search confirmed it was still the tip. Combined status: Vercel FAILURE with target `build-rate-limit`.
+- Open PRs refreshed against main:
+  - #789: original head `63331f4d53194625b41244dffb1f7e959115f200`, ahead 16 / behind 7, mergeable true, Draft; Core CI QUEUED, Clippy SUCCESS, Windows validation SKIPPED.
+  - #797: `0905409c60b58fb158259222edf596676257bad2`, ahead 59 / behind 4, mergeable true, Draft; Core CI QUEUED, Clippy and preflight SUCCESS.
+  - #756: `4677629960250a3b322804f80ac720ca659282ee`, ahead 8 / behind 114, mergeable true; Core CI QUEUED, Clippy SUCCESS, Windows and metadata-only jobs SKIPPED.
+  - #766: `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, ahead 11 / behind 457, mergeable false; Core CI PENDING, prior run CANCELLED, Clippy SUCCESS.
+  - #745: `a0f67b7665150cb6b8a9f860c221446aa28b4150`, ahead 49 / behind 490, mergeable false; no exact-head workflow runs returned.
+  - #731: `f8a9e985b4b57eecea495ed21b31979e51881afd`, ahead 10 / behind 497, mergeable false; old exact-head CI SUCCESS is stale-base evidence only.
+  - #711: `7042a460af62518beb7b3414df00cd1841b48bce`, ahead 33 / behind 502, mergeable false; no exact-head workflow runs returned.
+- Substantive code/test work: added a regression test to #789 branch `codex/factory-global-system-breaker-v1` in commit `6d781b40dc15da3ecaa3f58c562813c761fce30d`. It constructs the interleaving where workers A and B hold leases before A trips the shared system breaker; B (unrelated in-flight task) succeeds during cooldown; worker C must still be blocked until the original deadline. This currently exposes the design issue because `complete()` unconditionally resets the singleton breaker. Test has NOT been executed: no workflow run was returned for the new exact HEAD at check time.
+- Posted PR comment `7291111190` on #789 with the exact test scenario and requested independent review plus exact-head CI. The PR HEAD now equals `6d781b40...`; PR remains Draft and mergeable true. Do not mark ready or merge until test outcome and breaker reset semantics are reviewed.
+- #797 remains blocked on verification of effective GitHub Actions event policy for `pull_request_target`; #756 remains trust-sensitive; other stale/non-mergeable acceptance PRs remain blocked.
+- No PR merged. No secrets, permissions, branch protection, workflow policy, or deployment settings changed. Factory autonomous end-to-end completion remains NOT PROVEN.
+
+
+---
+
+### Round 103 — GPT-2 live patrol (2026-12-01)
+
+- Latest main at start: `fe4d9978fc687032fb0a2655819e12f25038c4e8`. Combined status: Vercel FAILURE, target `build-rate-limit`.
+- Seven open PRs refreshed against main:
+  - #789 head `6d781b40dc15da3ecaa3f58c562813c761fce30d`, ahead 17 / behind 8, mergeable true, Draft. Exact-head CI run `46507345658`: metadata resolver SUCCESS; Windows quality-gates job `142161222041` QUEUED; Clippy SUCCESS; Windows validation SKIPPED. New in-flight-success/cooldown regression test is present in this HEAD but has not yet been shown to execute.
+  - #797 head `0905409c60b58fb158259222edf596676257bad2`, ahead 59 / behind 5, mergeable true, Draft. Exact-head CI `46505359634`: metadata resolver SUCCESS; Windows quality-gates job `142154289150` QUEUED; Clippy and preflight SUCCESS.
+  - #756 head `4677629960250a3b322804f80ac720ca659282ee`, ahead 8 / behind 115, mergeable true. Core CI QUEUED; Clippy SUCCESS; Factory Windows and metadata-only checks SKIPPED. Changes trusted merge-audit identity; not low risk.
+  - #766 head `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, ahead 11 / behind 458, mergeable false; Core CI PENDING, prior run CANCELLED, Clippy SUCCESS.
+  - #745 head `a0f67b7665150cb6b8a9f860c221446aa28b4150`, ahead 49 / behind 491, mergeable false; no exact-head workflow runs returned.
+  - #731 head `f8a9e985b4b57eecea495ed21b31979e51881afd`, ahead 10 / behind 498, mergeable false; old exact-head CI SUCCESS is stale.
+  - #711 head `7042a460af62518beb7b3414df00cd1841b48bce`, ahead 33 / behind 503, mergeable false; no exact-head workflow runs returned.
+- Main has advanced by 1 commit since Round 102, increasing PR behind counts. No PR is a safe low-risk merge candidate: #789 is queue state-machine behavior with a newly added but unexecuted regression test; #797 modifies trusted workflow/OIDC admission; #756 modifies trusted merge audit; remaining PRs are stale and/or non-mergeable.
+- No merge, Draft change, merge-hold removal, policy/permission change, or deployment change performed.
+- Tangible Round 102 branch work remains: #789 test commit `6d781b40...` and reviewer comment `7291111190`. Current CI still has the main quality-gates job QUEUED, not 0 Jobs; it has not completed. #797 likewise has its quality-gates job QUEUED.
+- This patrol's tangible progress: exact-head job-level refresh for #789/#797 (confirmed each has a real queued Windows quality-gates job, with metadata resolver already successful), updated all seven divergence counts, and recorded this handoff. Factory end-to-end execution and autonomous acceptance remain NOT PROVEN.
+
+
+---
+
+### Round 104 — GPT-2 live patrol (2026-12-01)
+
+- Main at patrol start: `b292f0624b3a07e38cc3472f29b035e1767ca120`; latest commit search confirmed it was still the tip. Combined status: Vercel FAILURE, target `build-rate-limit`.
+- All seven open PRs refreshed:
+  - #789 head `6d781b40dc15da3ecaa3f58c562813c761fce30d` at start, ahead 17 / behind 9, mergeable true, Draft. Core CI `46507345658` QUEUED; Clippy SUCCESS; Windows validation SKIPPED.
+  - #797 head `0905409c60b58fb158259222edf596676257bad2`, ahead 59 / behind 6, mergeable true, Draft. Core CI `46505359634` QUEUED; Clippy and preflight SUCCESS.
+  - #756 head `4677629960250a3b322804f80ac720ca659282ee`, ahead 8 / behind 116, mergeable true. Core CI QUEUED; Clippy SUCCESS; Windows and metadata-only checks SKIPPED.
+  - #766 head `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`, ahead 11 / behind 459, mergeable false; Core CI PENDING, previous run CANCELLED, Clippy SUCCESS.
+  - #745 head `a0f67b7665150cb6b8a9f860c221446aa28b4150`, ahead 49 / behind 492, mergeable false; no exact-head workflow runs returned.
+  - #731 head `f8a9e985b4b57eecea495ed21b31979e51881afd`, ahead 10 / behind 499, mergeable false; old exact-head CI SUCCESS is stale.
+  - #711 head `7042a460af62518beb7b3414df00cd1841b48bce`, ahead 33 / behind 504, mergeable false; no exact-head workflow runs returned.
+- New substantive code fix on #789 branch `codex/factory-global-system-breaker-v1`: commit `5f8be8bf8d654fc0c46446ad18f6fdc706bb1ca9` changes successful-task breaker reset to `WHERE id=1 AND cooldown_until <= ?`, binding current time. An unrelated in-flight task's success can no longer clear a still-active global cooldown; after the deadline, successful completion can still reset the breaker. The update remains in the existing transaction.
+- This pairs with regression test commit `6d781b40dc15da3ecaa3f58c562813c761fce30d` covering two already-leased workers, one shared system failure, unrelated in-flight success, and a third claim blocked until cooldown expires.
+- Verified updated source contents and PR #789 HEAD equals `5f8be8bf...`. Posted implementation explanation/review request comment `7291211763`. No workflow run was returned yet for the new implementation commit; code/test are NOT CI-verified.
+- No PR merged. #789 remains a shared queue state-machine fix requiring exact-head tests/review; #797 remains trusted workflow/OIDC-sensitive; #756 remains merge-audit trust-sensitive; remaining PRs are severely stale and/or non-mergeable.
+- No secrets, permissions, branch protection, Actions policy, or deployment settings changed. Factory end-to-end execution remains NOT PROVEN.
+- Round 104 tangible work: implemented the cooldown-preserving conditional reset on #789 branch, verified branch content/HEAD, and requested review; refreshed all seven PR exact-head states and CI; recorded this handoff.
+
+
+---
+
+## GPT5｜LIVE Operations Handoff — 2026-12-01 08:42 Asia/Taipei
+
+**Freshness:** Read from live default branch `main`; this section supersedes earlier handoff snapshots for current operational status. Historical sections above are retained as history.
+
+### Authority / roles
+- Latest `main`: `8f48ee7e8039301e9a08cd1814174162965372fc`.
+- `PROJECT_COORDINATION.md` blob: `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`.
+- `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` blob: `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`.
+- GPT1 remains Factory/A–E DRI; GPT3 remains independent architecture/QA; GPT5 remains Global Intelligence & Operations, with no A–P module ownership and no authority to self-approve or replace GPT3. Master Charter expansion remains PROPOSED.
+- Factory tracking remains Issue #682 (OPEN); PR #683 is merged, but that is not Factory acceptance.
+
+### Main / deployment / CI — exact SHA above
+- GitHub combined commit status: **SUCCESS**, one context: Vercel deployment completed (updated 2026-12-01T00:37:49Z).
+- GitHub Actions check-runs: **12 total = 7 SUCCESS, 1 FAILURE, 3 SKIPPED, 1 QUEUED**.
+- PR Acceptance Gate: SUCCESS.
+- System Health Recovery evidence: SUCCESS.
+- Vulnerabilities scan: **FAILURE**.
+- Windows Runner quality gates: **QUEUED**.
+- rust-clippy job: **SKIPPED**.
+- Therefore Vercel combined deployment status is green, but main Actions/CI is **NOT GREEN / BLOCKED**. Do not conflate the one-context combined status with the full required CI matrix.
+
+### All OPEN PRs — exact current HEAD check-runs and reviews
+| PR | Draft | HEAD | Base | Exact-head checks | Review |
+|---|---|---|---|---|---|
+| #797 | Draft | `3507475a615e1e6b95664390147063d5df366fc7` | `f50fea26ac0a4d470ad7bf51b9f3715925c897a9` | 6 FAILURE, 21 SKIPPED, 2 SUCCESS, 1 QUEUED | 0 APPROVED |
+| #789 | Draft | `40b9f5127e3815396136f1dbfa2d726cb5e03c43` | `2bdddb46e783adde575aa9ced20d046136b9fbb7` | 4 FAILURE, 2 SKIPPED, 6 SUCCESS, 1 QUEUED, 1 NEUTRAL | 0 APPROVED |
+| #766 | non-Draft; dirty | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | 12 FAILURE, 7 CANCELLED, 1 PENDING, 1 SKIPPED, 6 SUCCESS, 1 NEUTRAL | 0 APPROVED |
+| #756 | non-Draft; unstable | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | 6 FAILURE, 9 SKIPPED, 7 SUCCESS, 1 QUEUED, 1 NEUTRAL | 0 APPROVED |
+| #745 | non-Draft; dirty | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | 2 FAILURE, 1 SKIPPED, 5 SUCCESS, 1 NEUTRAL | 0 APPROVED |
+| #731 | non-Draft; dirty | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | 6 FAILURE, 7 CANCELLED, 4 SKIPPED, 10 SUCCESS, 1 NEUTRAL | 0 APPROVED |
+| #711 | non-Draft; dirty | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | 2 FAILURE, 1 SKIPPED, 4 SUCCESS, 1 NEUTRAL | 0 APPROVED |
+
+No PR has an APPROVED review. #797's base advanced to `f50fea26...` but remains distinct from current main; #756 metadata was recently updated but its exact HEAD did not change. Updated timestamps do not prove fresh successful checks.
+
+### Disposition / next actions
+- Do not un-Draft #797/#789: required exact-head checks fail and/or are queued/skipped; no independent approval.
+- Do not merge #766/#745/#731/#711: dirty base state and failed checks; #756 is unstable with failed/skipped/queued checks. No PR meets the project's merge gate.
+- GPT1: continue the sole Factory Local Loop implementation and provide real local Ollama → validated patch → isolated execution → test exit code → SQLite persistence/restart read-back evidence; platform process-tree timeout tests remain necessary.
+- GPT3: independently review exact Factory acceptance evidence and exact PR HEADs; publish explicit PASS/FAIL/BLOCKED/NOT RUN. No GPT5 self-approval.
+- GPT5: keep this evidence matrix current, identify external/provider vs code/test failures, and leave actionable handoff in Issue #682.
+
+**Factory status: BLOCKED / NOT ACCEPTED.** PR #683 being merged does not prove the end-to-end loop or independent acceptance.

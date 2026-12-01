@@ -28,6 +28,19 @@ const REQUIRED_FACTORY_AGENT_STEPS = Object.freeze([
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ]);
 
+function isPullRequestBasedOnCurrentMain({
+  baseSha,
+  currentBaseSha,
+  headSha,
+  baseToCurrentStatus,
+  currentToHeadStatus,
+} = {}) {
+  const validSha = value => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
+  const provesAncestor = status => status === "ahead" || status === "identical";
+  return validSha(baseSha) && validSha(currentBaseSha) && validSha(headSha) &&
+    provesAncestor(baseToCurrentStatus) && provesAncestor(currentToHeadStatus);
+}
+
 function evaluateAcceptance(input) {
   const failures = [];
   const validSha = value => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
@@ -104,10 +117,31 @@ function evaluateAcceptance(input) {
       failures.push({ code: "FACTORY_NOT_SUCCESS",
         detail: `Factory E2E workflow run must be completed/success; observed ${factory.status || "UNKNOWN"}/${factory.conclusion || "UNKNOWN"}.` });
     }
-    const factoryRunHeadSha = factory.runHeadSha ?? factory.headSha;
-    if (factory.event === "pull_request_target" && !validSha(factory.runHeadSha)) {
+    const factoryRunHeadSha = factory.event === "pull_request_target"
+      ? factory.runHeadSha
+      : factory.headSha;
+    if (factory.event === "pull_request_target" &&
+        (!validSha(factory.runCandidateHeadSha) || factory.runCandidateHeadSha !== factory.headSha)) {
+      failures.push({ code: "FACTORY_RUN_CANDIDATE_SHA_INVALID",
+        detail: "The immutable target-run name must bind the exact current candidate PR HEAD SHA." });
+    }
+    if (factory.event === "pull_request_target" &&
+        (!validSha(factory.runHeadSha) || !validSha(factory.runBaseSha) || factory.runHeadSha !== factory.runBaseSha)) {
+      failures.push({ code: "FACTORY_RUN_HEAD_SHA_INVALID",
+        detail: "The pull_request_target run HEAD must equal the trusted base SHA recorded in the immutable run name; candidate HEAD is bound separately." });
+    }
+    if (factory.event === "pull_request_target" && !validSha(factory.runBaseSha)) {
       failures.push({ code: "FACTORY_RUN_BASE_SHA_INVALID",
-        detail: "Trusted pull_request_target evidence must retain the exact base-branch SHA used to execute the workflow." });
+        detail: "Trusted pull_request_target evidence must retain the exact workflow base SHA from its immutable run name." });
+    }
+    if (typeof input.currentBaseSha === "string") {
+      if (factory.runBaseSha !== input.currentBaseSha && factory.runBaseIsAncestorOfCurrentMain !== true) {
+        failures.push({ code: "FACTORY_BASE_SHA_MISMATCH",
+          detail: "Factory E2E must use the current main base SHA or a trusted workflow base SHA proven to be its ancestor." });
+      }
+    } else if (factory.runBaseIsAncestorOfMerge !== true) {
+      failures.push({ code: "FACTORY_RUN_BASE_NOT_ANCESTOR_OF_MERGE",
+        detail: "Post-merge audit must prove the trusted base SHA recorded in the target run name is an ancestor of the immutable merge commit." });
     }
     const factoryJobs = Array.isArray(factory.jobs) ? factory.jobs : [];
     const requiredFactoryJobs = [
@@ -235,6 +269,15 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
+function parseFactoryTargetRunTitle(run) {
+  const title = typeof run === "string" ? run : run?.display_title;
+  const match = /^Factory candidate validation PR-(\d+) @ ([0-9a-f]{40}) base ([0-9a-f]{40})$/i.exec(title || "");
+  if (!match) return null;
+  const prNumber = Number(match[1]);
+  if (!Number.isSafeInteger(prNumber) || prNumber < 1) return null;
+  return { prNumber, candidateHeadSha: match[2].toLowerCase(), trustedBaseSha: match[3].toLowerCase() };
+}
+
 function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_request") {
   // Reject incomplete identity before comparing fields: equal missing values are not evidence.
   if (!Number.isSafeInteger(pull?.number) || pull.number < 1 ||
@@ -243,22 +286,26 @@ function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_reques
       typeof pull.base?.ref !== "string" || !pull.base.ref.trim()) return false;
   if (!["pull_request", "pull_request_target"].includes(event) || run?.event !== event) return false;
 
-  // pull_request_target executes the base repository's trusted workflow at the
-  // base SHA. Candidate identity therefore comes from the single nested PR
-  // association, while run.head_sha must match that association's base SHA.
+  // pull_request_target executes in the trusted base context: Actions run
+  // metadata identifies the base SHA/ref/repository, not the candidate checkout.
+  // The trusted run-name binds the immutable candidate HEAD separately.
   if (event === "pull_request_target") {
     if (!Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
     const candidate = run.pull_requests[0];
+    const identity = parseFactoryTargetRunTitle(run);
     const headRepoId = pull.head?.repo?.id;
     const baseRepoId = pull.base?.repo?.id;
-    const candidateBaseSha = candidate?.base?.sha;
-    return Number.isSafeInteger(headRepoId) && headRepoId > 0 &&
+    return identity !== null &&
+      identity.prNumber === pull.number &&
+      identity.candidateHeadSha === pull.head.sha &&
+      /^[0-9a-f]{40}$/i.test(identity.trustedBaseSha) &&
+      identity.trustedBaseSha === run.head_sha &&
+      run.head_branch === pull.base.ref &&
+      Number.isSafeInteger(headRepoId) && headRepoId > 0 &&
       Number.isSafeInteger(baseRepoId) && baseRepoId > 0 &&
-      typeof candidateBaseSha === "string" && /^[0-9a-f]{40}$/i.test(candidateBaseSha) &&
-      run.head_sha === candidateBaseSha &&
+      run.head_repository?.id === baseRepoId &&
       run.repository?.id === baseRepoId &&
       candidate?.number === pull.number &&
-      candidate.head?.sha === pull.head.sha &&
       candidate.head?.ref === pull.head.ref &&
       candidate.head?.repo?.id === headRepoId &&
       candidate.base?.ref === pull.base.ref &&
@@ -344,4 +391,4 @@ function isUnambiguousPullRequestFallback(run, pull, candidates) {
     possiblePulls[0]?.head?.ref === headRef;
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isUnambiguousPullRequestF
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath };

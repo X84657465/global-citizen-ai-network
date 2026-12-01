@@ -112,12 +112,21 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
   const lines = ["# 工廠每日巡檢", "", "- 採樣時間 " + timestamp(now), ""];
 
   async function exactRun(file, sha, branch, event, pull = null) {
-    const query = new URLSearchParams({ head_sha: sha, branch, event, per_page: "100" });
+    const query = new URLSearchParams({ event, per_page: "100" });
+    if (event === "pull_request_target" && pull) {
+      // pull_request_target runs are attached to the trusted base ref/SHA.
+      // The immutable run-name and PR association bind the candidate HEAD.
+      query.set("branch", pull.base.ref);
+    } else {
+      query.set("head_sha", sha);
+      query.set("branch", branch);
+    }
     const runs = await pages("/actions/workflows/" + file + "/runs?" + query, "workflow_runs");
     if (!Array.isArray(runs)) throw new Error("Workflow runs response is incomplete.");
-    const matchingRuns = runs.filter((run) => run.head_sha === sha && run.head_branch === branch &&
+    const matchingRuns = runs.filter((run) =>
       run.event === event && normalizeWorkflowPath(run.path) === ".github/workflows/" + file &&
-      !isMetadataOnlyCiRun(run, sha) && (!pull || matchesPullRequestRun(run, pull, undefined, event)))
+      !isMetadataOnlyCiRun(run, sha) &&
+      (pull ? matchesPullRequestRun(run, pull, undefined, event) : run.head_sha === sha && run.head_branch === branch))
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
     const [run] = matchingRuns;
     if (!run) return null;

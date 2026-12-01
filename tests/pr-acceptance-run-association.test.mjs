@@ -226,22 +226,36 @@ test("trusted target event never inherits historical empty-association fallback"
   assert.equal(matchesPullRequestRun(fallbackRun, pull, fallbackEvidence, "pull_request_target"), false);
 });
 
-test("trusted target run rejects stale nested candidate SHA even if top-level SHA matches", () => {
-  const targetPull = { ...pull, base: { ...pull.base, sha: currentSha } };
+test("trusted target run uses immutable run-name identity despite refreshed nested PR SHA fields", () => {
+  const trustedBaseSha = "d".repeat(40);
+  const targetPull = { ...pull, base: { ...pull.base, sha: trustedBaseSha } };
   const targetRun = {
     ...fallbackRun,
     event: "pull_request_target",
+    head_sha: trustedBaseSha,
+    head_branch: targetPull.base.ref,
+    head_repository: { id: 22 },
+    repository: { id: 22 },
+    display_title: "Factory candidate validation PR-" + targetPull.number + " @ " + currentSha + " base " + trustedBaseSha,
     pull_requests: [{
       number: targetPull.number,
       head: { ref: targetPull.head.ref, sha: staleAssociatedSha, repo: { id: 11 } },
-      base: { ref: targetPull.base.ref, repo: { id: 22 } },
+      base: { ref: targetPull.base.ref, sha: staleAssociatedSha, repo: { id: 22 } },
     }],
   };
-  assert.equal(matchesPullRequestRun(targetRun, targetPull, undefined, "pull_request_target"), false);
-  const exact = { ...targetRun, pull_requests: [{ ...targetRun.pull_requests[0], head: { ...targetRun.pull_requests[0].head, sha: currentSha } }] };
-  assert.equal(matchesPullRequestRun(exact, targetPull, undefined, "pull_request_target"), true);
-  assert.equal(matchesPullRequestRun({ ...exact, head_sha: staleAssociatedSha }, targetPull, undefined, "pull_request_target"), false);
-  assert.equal(matchesPullRequestRun({ ...exact, pull_requests: [{ ...exact.pull_requests[0], head: { ...exact.pull_requests[0].head, sha: undefined } }] }, targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun(targetRun, targetPull, undefined, "pull_request_target"), true);
+  assert.equal(matchesPullRequestRun({ ...targetRun, head_sha: currentSha }, targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, head_branch: targetPull.head.ref }, targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, head_repository: { id: 11 } }, targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, pull_requests: [{ ...targetRun.pull_requests[0], number: 999 }] },
+    targetPull, undefined, "pull_request_target"), false);
+  const earlierTrustedBase = "e".repeat(40);
+  const earlierBaseRun = { ...targetRun, head_sha: earlierTrustedBase,
+    display_title: "Factory candidate validation PR-" + targetPull.number + " @ " + currentSha + " base " + earlierTrustedBase };
+  assert.equal(matchesPullRequestRun(earlierBaseRun, targetPull, undefined, "pull_request_target"), true,
+    "the caller separately proves that an earlier trusted base SHA is an ancestor of current main or the merge commit");
+  assert.equal(matchesPullRequestRun({ ...targetRun, display_title: "invalid" },
+    targetPull, undefined, "pull_request_target"), false);
 });
 
 test("rejects incomplete PR identity even when malformed fields compare equal", () => {
