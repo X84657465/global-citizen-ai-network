@@ -249,4 +249,15 @@ test("Linux preflight validates PR #797 policy and exact PR #789 candidate", () 
     "tests/pr-acceptance-policy.test.mjs",
     "tests/pr-acceptance-run-association.test.mjs",
   ]) assert.ok(preflightWorkflow.includes(path), "PR #797 regression suite must include " + path);
+  assert.match(preflightWorkflow, /working-directory: factory-candidate/);
+  assert.match(preflightWorkflow, /name: Run exact PR #789 Factory regression tests/);
+  for (const path of [
+    "tests/agent-factory-local-adapter.test.mjs",
+    "tests/agent-factory-local-cli.test.mjs",
+    "tests/agent-factory-local-queue.test.mjs",
+    "tests/agent-factory-local-worker.test.mjs",
+    "tests/agent-patch-validation.test.mjs",
+    "tests/ollama-generate-stream.test.mjs",
+    "tests/ollama-patch-batches.test.mjs",
+  ]) assert.ok(preflightWorkflow.includes(path), "PR #789 exact-head suite must include " + path);
 });
