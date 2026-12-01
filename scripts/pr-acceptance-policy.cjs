@@ -126,9 +126,9 @@ function evaluateAcceptance(input) {
         detail: "The immutable target-run name must bind the exact current candidate PR HEAD SHA." });
     }
     if (factory.event === "pull_request_target" &&
-        (!validSha(factory.runHeadSha) || !validSha(factory.runBaseSha) || factory.runHeadSha !== factory.runBaseSha)) {
+        (!validSha(factory.runHeadSha) || factory.runHeadSha !== factory.headSha || !validSha(factory.runBaseSha))) {
       failures.push({ code: "FACTORY_RUN_HEAD_SHA_INVALID",
-        detail: "The pull_request_target workflow-run HEAD must equal the trusted base SHA recorded in its immutable run name; the candidate PR HEAD is bound separately by that run name." });
+        detail: "The pull_request_target run HEAD must equal the exact candidate PR HEAD; the trusted base SHA is bound separately in the immutable run name." });
     }
     if (factory.event === "pull_request_target" && !validSha(factory.runBaseSha)) {
       failures.push({ code: "FACTORY_RUN_BASE_SHA_INVALID",
@@ -289,9 +289,9 @@ function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_reques
       typeof pull.base?.ref !== "string" || !pull.base.ref.trim()) return false;
   if (!["pull_request", "pull_request_target"].includes(event) || run?.event !== event) return false;
 
-  // pull_request_target runs on the base repository's default/base branch.
-  // Its workflow-run SHA/ref/repository therefore identify the trusted base;
-  // the immutable run-name separately binds the candidate PR HEAD.
+  // pull_request_target executes trusted base workflow code, while REST run
+  // metadata retains the candidate PR HEAD/ref/repository. The immutable run-name
+  // separately binds the trusted workflow base SHA.
   if (event === "pull_request_target") {
     const associations = run.pull_requests;
     const hasNoAssociation = associations == null ||
@@ -307,11 +307,11 @@ function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_reques
       identity.prNumber === pull.number &&
       identity.candidateHeadSha === pull.head.sha &&
       /^[0-9a-f]{40}$/i.test(identity.trustedBaseSha) &&
-      run.head_sha === identity.trustedBaseSha &&
-      run.head_branch === pull.base.ref &&
+      run.head_sha === pull.head.sha &&
+      run.head_branch === pull.head.ref &&
       Number.isSafeInteger(headRepoId) && headRepoId > 0 &&
       Number.isSafeInteger(baseRepoId) && baseRepoId > 0 &&
-      run.head_repository?.id === baseRepoId &&
+      run.head_repository?.id === headRepoId &&
       run.repository?.id === baseRepoId &&
       (!candidate || (
         candidate.number === pull.number &&

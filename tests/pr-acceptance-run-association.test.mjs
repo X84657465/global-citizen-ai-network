@@ -237,9 +237,9 @@ test("trusted target run can bind the exact PR by immutable run-name when GitHub
   const targetRun = {
     ...fallbackRun,
     event: "pull_request_target",
-    head_sha: trustedBaseSha,
-    head_branch: targetPull.base.ref,
-    head_repository: { id: targetPull.base.repo.id },
+    head_sha: currentSha,
+    head_branch: targetPull.head.ref,
+    head_repository: { id: targetPull.head.repo.id },
     repository: { id: targetPull.base.repo.id },
     display_title: "Factory candidate validation PR-" + targetPull.number + " @ " +
       currentSha + " base " + trustedBaseSha,
@@ -268,9 +268,9 @@ test("trusted target run uses immutable run-name identity despite refreshed nest
   const targetRun = {
     ...fallbackRun,
     event: "pull_request_target",
-    head_sha: trustedBaseSha,
-    head_branch: targetPull.base.ref,
-    head_repository: { id: 22 },
+    head_sha: currentSha,
+    head_branch: targetPull.head.ref,
+    head_repository: { id: 11 },
     repository: { id: 22 },
     display_title: "Factory candidate validation PR-" + targetPull.number + " @ " + currentSha + " base " + trustedBaseSha,
     pull_requests: [{
@@ -280,13 +280,13 @@ test("trusted target run uses immutable run-name identity despite refreshed nest
     }],
   };
   assert.equal(matchesPullRequestRun(targetRun, targetPull, undefined, "pull_request_target"), true);
-  assert.equal(matchesPullRequestRun({ ...targetRun, head_sha: currentSha }, targetPull, undefined, "pull_request_target"), false);
-  assert.equal(matchesPullRequestRun({ ...targetRun, head_branch: targetPull.head.ref }, targetPull, undefined, "pull_request_target"), false);
-  assert.equal(matchesPullRequestRun({ ...targetRun, head_repository: { id: 11 } }, targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, head_sha: trustedBaseSha }, targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, head_branch: targetPull.base.ref }, targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, head_repository: { id: 22 } }, targetPull, undefined, "pull_request_target"), false);
   assert.equal(matchesPullRequestRun({ ...targetRun, pull_requests: [{ ...targetRun.pull_requests[0], number: 999 }] },
     targetPull, undefined, "pull_request_target"), false);
   const earlierTrustedBase = "e".repeat(40);
-  const earlierBaseRun = { ...targetRun, head_sha: earlierTrustedBase,
+  const earlierBaseRun = { ...targetRun,
     display_title: "Factory candidate validation PR-" + targetPull.number + " @ " + currentSha + " base " + earlierTrustedBase };
   assert.equal(matchesPullRequestRun(earlierBaseRun, targetPull, undefined, "pull_request_target"), true,
     "the caller separately proves that an earlier trusted base SHA is an ancestor of current main or the merge commit");

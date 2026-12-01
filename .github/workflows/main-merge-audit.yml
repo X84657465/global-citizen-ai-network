@@ -162,7 +162,7 @@ jobs:
 
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, requiredJobNames }) => {
               const runQuery = { owner, repo, workflow_id: workflow.id, event, per_page: 100 };
-              if (event === 'pull_request_target') runQuery.branch = auditedPr.base.ref;
+              if (event === 'pull_request_target') runQuery.branch = auditedPr.head.ref;
               else runQuery.head_sha = headSha;
               const runHistory = await listCompleteWorkflowRuns(runQuery, pullCreatedAt, evidenceCutoff);
               const runs = runHistory.filter(run =>
@@ -215,8 +215,8 @@ jobs:
               }
 
               // The immutable run-name binds candidate HEAD and trusted base SHA.
-              // pull_request_target attempt.head_sha is the trusted base-branch SHA;
-              // the candidate PR HEAD is bound separately by the immutable run-name.
+              // pull_request_target attempt.head_sha is the candidate PR HEAD;
+              // the trusted base SHA is validated separately through commit ancestry.
               // The REST attempt response exposes updated_at, not completed_at.
               // For a terminal successful attempt, use its last update as a
               // conservative upper bound; never infer completion from job times.
