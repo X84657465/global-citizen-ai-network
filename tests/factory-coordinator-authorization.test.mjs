@@ -7,9 +7,10 @@ const workerScope = "repo/" + repo + "/factory-worker";
 const smokeScope = "repo/" + repo + "/factory-smoke/123/2";
 function claims(workflow, ref, event_name, extra = {}) {
   const workflowRef = repo + "/.github/workflows/" + workflow + "@" + ref;
-  return { repository: repo, repository_owner: "X84657465", actor: "X84657465", workflow_sha: "a".repeat(40),
+  return { repository: repo, repository_owner: "X84657465", repository_id: "1460944830", repository_owner_id: "95466521",
+    actor: "X84657465", workflow_sha: "a".repeat(40),
     workflow_ref: workflowRef, job_workflow_ref: workflowRef,
-    sub: "repo:" + repo.toLowerCase() + ":ref:refs/heads/main",
+    sub: "repo:x84657465@95466521/global-citizen-ai-network@1460944830:ref:refs/heads/main",
     ref, event_name, run_id: "123", run_attempt: "2", ...extra };
 }
 const smoke = claims("factory-local-loop-windows-validation.yml", "refs/heads/main", "workflow_dispatch");
@@ -90,6 +91,8 @@ test("server-side OIDC roles bind the exact subject and reject unexpected reusab
 test("repository owner and trusted workflow SHA claims are mandatory", () => {
   for (const candidate of [
     { ...smoke, repository_owner: "other-owner" },
+    { ...smoke, repository_id: "999" },
+    { ...smoke, repository_owner_id: "999" },
     { ...smoke, workflow_sha: "invalid" },
     { ...worker, repository_owner: "other-owner" },
     { ...worker, workflow_sha: "invalid" },
