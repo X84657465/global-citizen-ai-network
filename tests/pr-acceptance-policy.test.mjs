@@ -363,6 +363,7 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
 
 const factoryPositivePaths = [
   ".github/workflows/factory-local-loop-windows-validation.yml",
+  ".github/workflows/ci.yml",
   ".github/workflows/agent-task-preflight.yml",
   ".github/workflows/main-merge-audit.yml",
   ".github/workflows/pr-acceptance.yml",
