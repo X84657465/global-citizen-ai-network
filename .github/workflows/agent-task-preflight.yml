@@ -7,6 +7,7 @@ on:
       - main
       - codex/ai-runner-foundation
       - feat/agent-factory-v2
+      - fix/factory-windows-validation-admit-pr-789
     paths:
       - "lib/agent-task-validation.mjs"
       - "lib/agent-patch-validation.mjs"
@@ -156,19 +157,23 @@ jobs:
   linux-fixture-validation:
     name: Linux offline scratch fixture validation
     if: >-
-      github.event_name == 'pull_request' &&
-      (github.event.action != 'edited' || github.event.changes.base != null) &&
-      github.event.pull_request.base.ref == 'main' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      (github.event_name == 'pull_request' &&
+       (github.event.action != 'edited' || github.event.changes.base != null) &&
+       github.event.pull_request.base.ref == 'main' &&
+       github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'push' &&
+       github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' &&
+       github.actor == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - name: Checkout exact pull request head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 1
       - name: Set up Node.js
@@ -187,7 +192,7 @@ jobs:
             cat "$RUNNER_TEMP/linux-fixture-test.log"
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$test_status"
-      - name: Run Factory local and acceptance policy regression tests
+      - name: Run PR #797 workflow and acceptance policy tests
         if: always()
         shell: bash
         run: |
@@ -199,6 +204,49 @@ jobs:
             tests/factory-local-loop-workflow-policy.test.mjs \
             tests/pr-acceptance-policy.test.mjs \
             tests/pr-acceptance-run-association.test.mjs \
+            2>&1 | tee "$RUNNER_TEMP/factory-policy-test.log"
+          test_status=${PIPESTATUS[0]}
+          {
+            echo "PR #797 policy test exit code: ${test_status}"
+            echo
+            cat "$RUNNER_TEMP/factory-policy-test.log"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$test_status"
+      - name: Resolve exact owner-controlled PR #789 HEAD
+        id: resolve-factory-candidate
+        if: github.event_name == 'push'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const { data: pr } = await github.rest.pulls.get({
+              owner, repo, pull_number: 789
+            });
+            if (pr.state !== 'open' || pr.base.ref !== 'main' ||
+                pr.head.repo?.full_name !== `${owner}/${repo}` ||
+                pr.user?.login !== owner) {
+              core.setFailed('PR #789 is not an open owner-controlled main candidate.');
+              return;
+            }
+            core.setOutput('head_sha', pr.head.sha);
+            core.setOutput('head_ref', pr.head.ref);
+      - name: Checkout exact PR #789 candidate
+        if: github.event_name == 'push'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ steps.resolve-factory-candidate.outputs.head_sha }}
+          path: factory-candidate
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Run exact PR #789 Factory regression tests
+        if: github.event_name == 'push'
+        working-directory: factory-candidate
+        shell: bash
+        run: |
+          set +e
+          node --test \
             tests/agent-factory-local-adapter.test.mjs \
             tests/agent-factory-local-cli.test.mjs \
             tests/agent-factory-local-queue.test.mjs \
@@ -206,12 +254,12 @@ jobs:
             tests/agent-patch-validation.test.mjs \
             tests/ollama-generate-stream.test.mjs \
             tests/ollama-patch-batches.test.mjs \
-            2>&1 | tee "$RUNNER_TEMP/factory-regression-test.log"
+            2>&1 | tee "$RUNNER_TEMP/factory-candidate-test.log"
           test_status=${PIPESTATUS[0]}
           {
-            echo "Factory regression test exit code: ${test_status}"
+            echo "PR #789 exact-head Factory test exit code: ${test_status}"
             echo
-            cat "$RUNNER_TEMP/factory-regression-test.log"
+            cat "$RUNNER_TEMP/factory-candidate-test.log"
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$test_status"
       - name: Upload Factory regression test evidence
@@ -219,7 +267,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: factory-regression-validation-${{ github.run_id }}
-          path: ${{ runner.temp }}/factory-regression-test.log
+          path: |
+            ${{ runner.temp }}/factory-policy-test.log
+            ${{ runner.temp }}/factory-candidate-test.log
           if-no-files-found: warn
           retention-days: 3
 
