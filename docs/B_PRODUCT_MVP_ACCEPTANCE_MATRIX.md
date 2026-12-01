@@ -1,3 +1,31 @@
+## Live baseline refresh — exact Main a471b0f (2026-12-01 Asia/Taipei)
+
+**Repository base:** `main@a471b0fac64515c4e89ae50798508cc27b97badc` (freshly fetched from `refs/heads/main`).
+**B version:** `0.1.20`; overall `0.3.138`; Factory A `2.0.84`.
+**Tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479), OPEN / unassigned.
+**Disposition:** ACCEPTANCE PLAN / NOT ACCEPTED. This refresh corrects stale Main/CI/PR references; it does not execute or pass B application tests.
+
+### Exact Main workflow evidence
+- Core CI run [46587293190](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587293190): QUEUED on exact Main SHA.
+- PR Acceptance Gate [46587304966](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587304966): SUCCESS on exact Main SHA; not B runtime acceptance.
+- Factory Recovery [46587304882](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587304882) and Recovery Observer [46587365970](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587365970): SUCCESS; not Core CI or B acceptance.
+- Rust Clippy [46587293056](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587293056): SUCCESS.
+- Debricked [46587293252](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46587293252): FAILURE due to scanner authorization/token configuration; no successful dependency scan is established.
+- Vercel: FAILURE `build-rate-limit`; external quota, not source-test evidence.
+
+### Open Factory/shared PRs
+The exact current heads, base SHAs, Draft/mergeability and returned exact-head workflow statuses are recorded in the companion [B Product baseline report](B_PRODUCT_BASELINE_REPORT.md), section 0.10. All eight open PRs are Factory/shared acceptance-control work, not B Product PRs. No merge or Draft removal is authorized by this B report.
+
+### B acceptance boundary
+- All 17 acceptance rows remain NOT RUN / NOT ACCEPTED until actual execution evidence is attached to one immutable candidate SHA.
+- Browser/app, live authentication, two-user isolation, isolated PostgreSQL/RLS, AI provider, billing and full end-to-end execution remain NOT RUN / UNKNOWN.
+- B Runtime, public signup enablement, paid provider traffic, production migrations/data access and deployment remain BLOCKED / PREPARATION ONLY.
+- A→B remains preparation-only until Factory publishes an approved, sanitized, versioned read-only contract and the required independent review is complete.
+
+**Unknowns remain UNKNOWN:** PENDING, QUEUED, SKIPPED, CANCELLED, missing jobs and zero-step jobs are not PASS. Source presence is not runtime acceptance.
+
+---
+
 ## Live baseline refresh — exact Main 53dbebe (2026-12-01 12:29 Asia/Taipei)
 
 **Repository base:** `main@53dbebe821b3718c6695e93c5d7a3f867ef93e9b` (freshly fetched from `refs/heads/main`).
