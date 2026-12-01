@@ -1475,3 +1475,26 @@ All PRs below were re-fetched from GitHub. None has a formal APPROVED review; av
 - The `mergeable` API field is only GitHub's conflict estimate. The repository integration cannot read legacy branch-protection configuration (403); required-check enforcement is therefore UNKNOWN here. Any merge attempt remains subject to GitHub's server-side enforcement.
 
 **Round 194 outcome:** refreshed this B-owned report with the exact current main SHA, mixed main CI/Recovery/Vercel evidence, all nine exact PR heads/base SHAs and check inventories, current Issue #479/#682 states, and the confirmed #683 merge result. This is a read-only evidence/documentation change; no B runtime or Factory acceptance is claimed, and no application or security boundary was modified.
+
+
+---
+
+## GPT-4 Round 195 — post-merge main refresh (2026-12-01, Asia/Taipei)
+
+**Revalidation:** main advanced during Round 194. Re-fetched the branch and main; current exact main is `38bc4ed6b4e2ff3b4ce66495bb37f21370b608c2`, commit `docs(fp): record current F–P live evidence and acceptance gaps (#901)`. This section supersedes Round 194's main SHA and main CI state. The nine open PR identities and exact heads were rechecked; none changed head during this refresh.
+
+### Latest main CI and external status — `38bc4ed6b4e2ff3b4ce66495bb37f21370b608c2`
+- Latest PR Acceptance Gate run [46636356248](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46636356248/job/142603818652): QUEUED. A prior same-SHA attempt [46636228939](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46636228939/job/142603327611) completed SUCCESS; do not substitute it for the newer queued attempt.
+- Exact-head CI resolver run [46636356398](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46636356398/job/142603759734): IN_PROGRESS.
+- Windows Runner quality gates run [46636214389](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46636214389/job/142603434965): QUEUED.
+- Vulnerabilities scan run [46636214513](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46636214513/job/142603279015): FAILURE; exact root cause not retrieved in this round.
+- Independent Recovery evidence capture run [46636299037](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46636299037/job/142603563019): SUCCESS. Hosted-allocation recovery and exact-head breaker verification subjobs: SKIPPED. Rust Clippy: SKIPPED. JavaScript/TypeScript analysis: IN_PROGRESS; Actions analysis: SUCCESS; Rust manifest detection: SUCCESS.
+- Combined Vercel status: FAILURE — `Deployment rate limited — retry in 24 hours` (external quota, not a source-test result).
+- Main remains NOT GREEN / NOT ACCEPTED: the newest acceptance attempt is queued, quality is queued, resolver/analysis is in progress, scanner failed and Vercel is rate limited. Recovery evidence capture success is recorded separately and does not make the full CI green.
+
+### Current PR inventory and merge outcome
+- The open-PR listing still contains nine entries: #899, #865, #797, #789, #766, #756, #745, #731 and #711. Their exact HEADs remain as recorded in Round 194; none changed head during this refresh. All nine remain OPEN / UNMERGED at the time of this snapshot.
+- #683 remains CLOSED / MERGED at `ea777132f503d0e25bdfbe5879a41600406ab578`; do not infer full autonomous publication/QA/merge capability from that implementation merge.
+- This report is documentation-only. It does not claim the in-progress or failed checks are PASS and does not claim B Product or Factory acceptance.
+
+**Round 195 outcome:** corrected the report's live main baseline after #901 advanced main. No application, Factory, workflow, migration/RLS, secret, Runner, provider, production-data or deployment changes were made.
