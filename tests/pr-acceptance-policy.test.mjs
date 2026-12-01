@@ -1065,7 +1065,8 @@ test("Factory path classification fails closed on incomplete or ambiguous change
   for (const [files, count] of [
     [docs, 2], [docs, undefined], [docs, null], [docs, -1], [docs, "1"],
     [[], 1], [[{ filename: "docs/new.md", status: "renamed" }], 1],
-    [[{ filename: "README.md" }, { filename: "README.md" }], 2]
+    [[{ filename: "README.md" }, { filename: "README.md" }], 2],
+    [[{ filename: "docs/a.md", status: "renamed", previous_filename: "scripts/factory-local.mjs" }, { filename: "docs/b.md", status: "renamed", previous_filename: "scripts/factory-local.mjs" }], 2]
   ]) {
     assert.throws(() => isFactoryE2EApplicable(files, count), /complete changed-file metadata/);
   }
