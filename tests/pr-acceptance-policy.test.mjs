@@ -274,7 +274,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.ok(source.includes("matchesPullRequestRun(run, pr, undefined, 'pull_request_target')"));
   assert.match(source, /workflowRun\.head_sha !== factoryTarget\.candidateHeadSha/);
   assert.match(source, /targetPr\.head\?\.ref !== workflowRun\.head_branch/);
-  assert.match(source, /workflowRun\.head_repository\?\.id !== targetPr\.head\?\.repo\?\.id/);
+  assert.match(source, /targetPr\.head\?\.repo\?\.id !== workflowRun\.head_repository\?\.id/);
   assert.match(source, /branch: pr\.head\.ref, event: 'pull_request_target'/);
   assert.doesNotMatch(source, /branch: pr\.base\.ref, event: 'pull_request_target'/);
   assert.match(source, /runHeadSha: selectedFactoryRun \? selectedFactoryRun\.head_sha : null/);
@@ -287,7 +287,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.match(source, /workflowRun\.event === 'pull_request_target' && factoryTarget/);
   assert.match(source, /workflowRun\.head_sha !== factoryTarget\.candidateHeadSha/);
   assert.match(source, /targetPr\.head\?\.ref !== workflowRun\.head_branch/);
-  assert.match(source, /workflowRun\.head_repository\?\.id !== targetPr\.head\?\.repo\?\.id/);
+  assert.match(source, /targetPr\.head\?\.repo\?\.id !== workflowRun\.head_repository\?\.id/);
   assert.match(source, /Factory candidate validation PR-/);
   assert.match(source, /eventSha = factoryTarget\.candidateHeadSha/);
   assert.match(source, /const targetPrResponse = await github\.rest\.pulls\.get\(\{ owner, repo, pull_number: prNumber \}\)/);
