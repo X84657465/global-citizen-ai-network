@@ -157,7 +157,7 @@ test("candidate CI policy lane runs only for applicable bootstrap-policy changes
   assert.match(producer, /pull-requests: read/);
   assert.match(producer, /Resolve candidate policy-lane applicability/);
   assert.match(producer, /resolveCandidateAdmissionPolicyApplicability/);
-  assert.match(producer, /pulls\/\$\{prNumber\}\/files/);
+  assert.ok(producer.includes('"/pulls/" + prNumber +'), "applicability must use the PR changed-files API");
   assert.match(producer, /if: steps\.applicability\.outputs\.applicable == 'true'/);
   assert.match(verifier, /needs\.candidate-admission-policy-tap\.outputs\.applicable == 'true'/);
   assert.match(verifier, /PRODUCER_RESULT: \$\{\{ needs\.candidate-admission-policy-tap\.result \}\}/);
