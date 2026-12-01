@@ -7,6 +7,7 @@ const projectsCollection = source("../app/api/projects/route.ts");
 const projectItem = source("../app/api/projects/[id]/route.ts");
 const conversationsCollection = source("../app/api/conversations/route.ts");
 const conversationItem = source("../app/api/conversations/[id]/route.ts");
+const conversationMessages = source("../app/api/conversations/[id]/messages/route.ts");
 const aiChat = source("../app/api/ai/chat/route.ts");
 
 function exportedFunction(input, name, nextName) {
@@ -44,4 +45,15 @@ test("AI chat loads only a conversation owned by the authenticated member", () =
     aiChat,
     /from\("conversations"\)[\s\S]*?\.eq\("id", conversationId\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)/,
   );
+});
+
+
+test("conversation message history reads are scoped to both conversation and authenticated owner", () => {
+  const get = exportedFunction(conversationMessages, "GET", "POST");
+  assert.match(get, /\.eq\("conversation_id", id\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)/);
+});
+
+test("conversation message creation always stamps the authenticated owner", () => {
+  const post = exportedFunction(conversationMessages, "POST");
+  assert.match(post, /insert\(\{ conversation_id: id, owner_id: auth\.user\.id, role: "user", content \}\)/);
 });
