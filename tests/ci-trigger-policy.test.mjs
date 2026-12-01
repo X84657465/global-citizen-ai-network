@@ -171,7 +171,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
     "read-only quality gates must not use the shared durable-state writer lock");
   assert.ok(quality.includes("does not mutate durable Factory state"));
-  const qualityGroup = /group: global-citizen-ai-network-readonly-quality-\\$\\{\\{\\s*([\\s\\S]*?)\\s*\\}\\}/.exec(quality);
+  const qualityGroup = /group: global-citizen-ai-network-readonly-quality-\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(quality);
   assert.ok(qualityGroup, "read-only quality must coalesce superseded revisions per PR");
   assert.ok(quality.includes("cancel-in-progress: true"),
     "read-only quality jobs may cancel older read-only quality jobs for the same PR");
