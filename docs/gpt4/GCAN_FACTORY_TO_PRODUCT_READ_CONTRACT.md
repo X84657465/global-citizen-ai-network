@@ -189,3 +189,40 @@ A document merge, successful mock, source-text assertion, or producer-side unit 
 - Required next action: GPT1 reviews the proposed minimal publication surface and either accepts it, returns a field-level change request, or documents why a producer capability is unavailable. GPT3 then independently reviews the agreed contract before any implementation is enabled.
 
 This document defines a safe consumer boundary; it does not claim Factory readiness, B readiness, or a live integration.
+
+
+## 13. B consumer product acceptance matrix
+
+These cases define the minimum user-visible behavior for a future B adapter. They are acceptance requirements, not evidence that the adapter or UI currently exists.
+
+| Scenario | Required server/consumer behavior | Required user-visible result | Forbidden behavior |
+|---|---|---|---|
+| Published receipt, authorized member | Validate service identity, member session, audience, workspace binding, schema, expiry, and publication state on every read | Show sanitized summary, publication time, and permitted artifact links | Show private Factory metadata or imply control over the Factory task |
+| No receipt has been published | Return the stable no-publication/unavailable representation without querying private Factory state | Explain that no published result is available yet | Treat absence as a completed task or expose whether a private task exists |
+| Unauthorized or cross-workspace receipt | Deny with the non-enumerating response | Show a generic unavailable/permission-safe state | Reveal another member, tenant, workspace, or receipt existence |
+| Service credential invalid or revoked | Fail closed; do not fall back to a user credential or privileged database connection | Show service temporarily unavailable / access unavailable as appropriate | Retry with broader credentials or bypass authorization |
+| Receipt expired or withdrawn | Reject and purge cached copy | Mark result unavailable or withdrawn without private reason | Continue rendering a cached summary as current |
+| Producer timeout or rate limit | Bounded retry only within request deadline; preserve unavailable state | Show temporary unavailability and a safe retry affordance | Infinite retry, silent empty success, stale private fallback |
+| Unknown schema major version or invalid payload | Reject response and record minimal diagnostic reference | Show unavailable state; alert owner through approved operational channel | Best-effort parse, silently drop unknown security fields, or render partial data |
+| Sanitized artifact reference cannot be authorized | Do not follow or proxy the reference | Hide the artifact and retain only the safe receipt summary if still authorized | Expose raw storage URL or bypass artifact authorization |
+
+### 13.1 Product-level acceptance assertions
+
+A future B consumer is not accepted until automated tests demonstrate all of the following:
+
+1. The same receipt rendered for an authorized user contains only the documented allowlist and has an explicit publication timestamp.
+2. A second user and a non-member of the workspace cannot infer receipt existence from response body, status distinctions, pagination, cache behavior, or timing within the documented test tolerance.
+3. Revoking workspace membership or the producer grant blocks the next read; a previously loaded client view is invalidated on refresh and cannot be used to retrieve protected artifacts.
+4. Empty publication, permission denial, expiry, withdrawal, producer outage, rate limiting, and invalid schema produce distinct internal dispositions while preserving non-enumerating external behavior where required.
+5. A retry never changes the authenticated identity, audience, workspace binding, or authorization scope.
+6. The B UI never presents a published receipt as proof that a task was independently QA-approved, merged, deployed, or paid; those claims require separate evidence and separate product contracts.
+7. Every rendered artifact reference is independently authorized and cannot redirect to Factory-private storage or control-plane endpoints.
+8. Keyboard and mobile interaction expose the same permission and unavailable states without leaking hidden receipt metadata.
+
+### 13.2 Documentation-only PR acceptance classification
+
+PRs containing only this contract or other documentation must be evaluated against documentation-relevant checks (diff integrity, Markdown/link validation where configured, ownership/review, and repository policy). Runtime-specific Windows Worker, Ollama, Supabase migration, PostgreSQL/RLS, and production-build jobs are **NOT APPLICABLE** to a docs-only diff unless the repository explicitly documents a dependency requiring them.
+
+This classification does not override branch protection or the repository's required-check configuration. If a required workflow incorrectly demands runtime jobs for a docs-only change, record the exact gate mismatch and route it to the workflow owner; do not mark missing jobs as PASS, skip a required protection rule, or merge around the gate.
+
+For this PR, the verified diff remains documentation-only. Application tests are **NOT RUN**; Factory runtime jobs are **NOT APPLICABLE to the changed paths**, while any repository-enforced required checks and independent review remain separate acceptance gates.
