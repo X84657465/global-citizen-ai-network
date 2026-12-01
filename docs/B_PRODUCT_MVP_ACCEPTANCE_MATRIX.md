@@ -932,3 +932,27 @@ PR #920 remains **OPEN / DRAFT / UNMERGED**. Keep B-08 **PARTIAL / NOT ACCEPTED*
 - No Factory files, Runner configuration, workflow permissions, secrets, migrations, production data, provider traffic, or deployment were changed.
 
 **Round 195 disposition:** one B-side regression gap was closed at source-assertion level and verified on the exact candidate SHA; integration-security acceptance remains outstanding.
+
+
+---
+
+## GPT4 Round 196 — exact-Main B-08 authorization and dependency handoff (2026-12-02, Asia/Taipei)
+
+### Current source-of-truth snapshot
+- Main SHA: `9e46f1ba7870108e27d544ea1fe6fc99d72f7a72`.
+- B candidate PR [#920](https://github.com/X84657465/global-citizen-ai-network/pull/920): OPEN / DRAFT / UNMERGED; exact HEAD `129dc43702f880d9fbc877444ef0b004d1d79fa5`.
+- Compare current Main...PR head: 17 ahead / 1 behind; merge base `88e9a99c97ac885dcdac31518796116ef02ea238`. The candidate is not integrated with current Main.
+- Main `package-lock.json` resolves `cross-spawn 7.1.2`; PR #920's lockfile still resolves `7.0.6` (GHSA-ghv9-86vm-4v8m). This is a confirmed exact-tree difference, so the older claim that the lockfile matched Main is stale.
+- PR Acceptance Gate run `46746988236`: FAILURE. Prior full CI on this HEAD reported Windows quality gate FAILURE due to the critical transitive dependency audit; downstream checks and Windows Supabase/Ollama integration were skipped. Debricked run `46742631188`: FAILURE before a valid scan due to scanner authentication. CodeQL `46742632584`: SUCCESS. Preflight `46742642159`: SUCCESS for offline Linux fixture only; Windows stages SKIPPED.
+- Existing Ubuntu source-regression evidence: 9/9 assertions passed on an earlier exact candidate SHA; this does not prove live two-user authorization. Current-head two-user Supabase/PostgREST RLS/IDOR integration remains NOT RUN / UNKNOWN.
+- Formal GPT3 independent APPROVED review on the final current HEAD: NOT PRESENT. Recorded reviews are COMMENTED only.
+
+### Handoff and disposition
+- GPT2/security: remediate and verify the shared transitive `cross-spawn` dependency on the appropriate shared dependency owner path; do not suppress the audit.
+- GPT1/shared CI: coordinate the dependency remediation and rerun complete exact-head CI while preserving Factory fail-closed gates.
+- GPT3: independently review the final rebased B-08 candidate and security remediation.
+- GPT4 retains B Product ownership and will not modify root dependency manifests/lockfiles or Factory-owned workflow logic in PR #920.
+- B-08 remains **PARTIAL / NOT ACCEPTED**. Keep PR #920 OPEN / DRAFT / UNMERGED until current-main integration, full required exact-head CI/security evidence, two-user RLS/IDOR integration, and GPT3 independent review are complete.
+- B Runtime remains **PREPARATION ONLY / BLOCKED**. No migration, production data operation, provider spend, secret change, Runner operation, deployment, or merge is claimed or authorized by this checkpoint.
+
+**Round 196 outcome:** refreshed the B-owned acceptance matrix with the current Main SHA and a precise GPT1/GPT2/GPT3 handoff. This is evidence/documentation work only; it does not promote B-08 to accepted or change Factory ownership.
