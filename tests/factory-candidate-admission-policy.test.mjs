@@ -138,3 +138,11 @@ test("every executed validation input is covered by the trusted admission path f
       "executed validation input is not covered by trusted admission: " + path);
   }
 });
+
+
+test("candidate CI policy lane is labeled as candidate-controlled, not trusted-base evidence", () => {
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+  assert.match(ci, /^  candidate-admission-policy-regression:\\n/m);
+  assert.match(ci, /name: Candidate admission policy regression — GitHub-hosted/);
+  assert.doesNotMatch(ci, /name: Trusted admission policy regression — GitHub-hosted/);
+});
