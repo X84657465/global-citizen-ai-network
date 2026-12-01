@@ -284,3 +284,68 @@ test("Coordinator rejects an invalid bearer without consuming even an oversized 
     else globalThis.Deno = previous;
   }
 });
+
+test("Coordinator rejects a token expiring during main freshness before privileged RPC", async () => {
+  // All credentials are synthetic and all network requests are intercepted.
+  const { publicKey, privateKey } = await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true, ["sign", "verify"]);
+  const publicJwk = await crypto.subtle.exportKey("jwk", publicKey);
+  const exp = 2_000_000_001;
+  const currentSha = "a".repeat(40);
+  const encode = value => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const unsigned = encode({ alg: "RS256", kid: "test-key" }) + "." + encode({
+    ...worker, sha: currentSha, workflow_sha: currentSha, iss: "https://token.actions.githubusercontent.com",
+    aud: "gcan-factory-control-plane", exp,
+  });
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, new TextEncoder().encode(unsigned));
+  const token = unsigned + "." + Buffer.from(signature).toString("base64url");
+  const previous = { deno: globalThis.Deno, fetch: globalThis.fetch, now: Date.now };
+  let handler;
+  let now = exp - 1;
+  let advanceDuringFreshness = false;
+  let rpcCalls = 0;
+  let freshnessCalls = 0;
+  try {
+    globalThis.Deno = {
+      serve: callback => { handler = callback; },
+      env: { get: key => ({ SUPABASE_URL: "https://coordinator.invalid", SUPABASE_SERVICE_ROLE_KEY: "synthetic-test-key" })[key] },
+    };
+    Date.now = () => now * 1000;
+    globalThis.fetch = async input => {
+      const url = String(input);
+      if (url === "https://token.actions.githubusercontent.com/.well-known/jwks") {
+        return Response.json({ keys: [{ ...publicJwk, kid: "test-key" }] });
+      }
+      if (url === "https://api.github.com/repos/" + repo + "/branches/main") {
+        freshnessCalls++;
+        if (advanceDuringFreshness) now = exp;
+        return Response.json({ commit: { sha: currentSha } });
+      }
+      if (url === "https://coordinator.invalid/rest/v1/rpc/factory_acquire_lease") {
+        rpcCalls++;
+        return Response.json({ acquired: true });
+      }
+      throw new Error("Unexpected test fetch: " + url);
+    };
+    await import("../supabase/functions/factory-coordinator/index.ts?expiry-boundary");
+    assert.equal(typeof handler, "function");
+    const request = () => makeRequest(JSON.stringify({
+      action: "acquire", args: { p_owner_id: "github-actions:123:2", p_scope_key: workerScope },
+    }), { authorization: "Bearer " + token });
+    const valid = await handler(request());
+    assert.equal(valid.status, 200, "positive control must dispatch an unexpired authenticated request");
+    assert.equal(rpcCalls, 1);
+    assert.equal(freshnessCalls, 1);
+    advanceDuringFreshness = true;
+    const expired = await handler(request());
+    assert.equal(freshnessCalls, 2, "critical operation must recheck main");
+    assert.equal(expired.status, 401);
+    assert.equal(rpcCalls, 1, "expired token must not dispatch a second privileged RPC");
+  } finally {
+    Date.now = previous.now;
+    globalThis.fetch = previous.fetch;
+    if (previous.deno === undefined) delete globalThis.Deno;
+    else globalThis.Deno = previous.deno;
+  }
+});
