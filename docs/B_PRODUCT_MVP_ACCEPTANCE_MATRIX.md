@@ -1,3 +1,37 @@
+## Live baseline refresh — exact Main 53dbebe (2026-12-01 12:29 Asia/Taipei)
+
+**Repository base:** `main@53dbebe821b3718c6695e93c5d7a3f867ef93e9b` (freshly fetched from `refs/heads/main`).
+**Disposition:** B Product acceptance plan only — NOT ACCEPTED. This refresh records current repository evidence; it does not execute or pass B application tests.
+
+### Exact Main evidence
+- Latest observed PR Acceptance Gate: run `46575667404`, COMPLETED / FAILURE on this exact Main SHA. An earlier same-SHA run `46575135304` was SUCCESS; the later failure must not be hidden by that earlier result.
+- Core CI Windows Runner quality-gates job in run `46575125293`: QUEUED. Tests, types, lint, audit and production build are not established as passed.
+- Recovery evidence capture: run `46575701122`, SUCCESS. System Health Recovery: run `46575666330`, workflow SUCCESS, but the Windows hosted-allocation and system-breaker verification jobs were SKIPPED. This is not Core CI or B acceptance.
+- Combined commit status: Vercel FAILURE due to external daily deployment quota (`build-rate-limit`).
+- Version manifest: overall `0.3.138`, B `0.1.20`, Factory A `2.0.84`.
+
+### Current B source inventory
+The seven source paths listed in this matrix were re-resolved from the exact Main Git tree. All seven blob SHAs match the existing inventory:
+- `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+- `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+- `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+- `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+- `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+- `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+- `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+
+### Acceptance and execution boundary
+- Issue #479 remains OPEN and unassigned.
+- All 17 B acceptance rows remain NOT RUN / NOT ACCEPTED until actual execution evidence is attached to one immutable candidate SHA.
+- Browser, live authentication, two-user isolation, isolated PostgreSQL/RLS, AI provider, billing and full end-to-end execution remain NOT RUN / UNKNOWN.
+- B Runtime and public signup/provider/production operations remain BLOCKED / PREPARATION ONLY.
+- The eight open PRs observed on this Main are Factory/shared acceptance-control PRs, not B Product acceptance or implementation PRs. Their checks and review states are documented in the companion B Product baseline report; no Factory PR approval or merge is implied here.
+- A→B remains preparation-only until the Factory producer contract is formally approved, sanitized, versioned, read-only, and independently reviewed.
+
+**Unknowns remain UNKNOWN:** PENDING, QUEUED, SKIPPED, CANCELLED, missing jobs and zero-step jobs are not PASS. Source presence and matching blob identities do not prove runtime behavior.
+
+---
+
 ## Live baseline refresh — exact Main 648e684 (2026-12-01, Asia/Taipei)
 
 **Repository base:** `main@648e6845beadbdfc2a50c78b899ca2a147731045` (freshly fetched from `refs/heads/main`; branch protection enabled).
@@ -361,3 +395,121 @@ Version metadata re-fetched: overall `0.3.138`, Factory `2.0.84`, B Product `0.1
 - No B application source, migration, RLS policy, workflow, Runner, secret, provider configuration, production data, deployment setting, or runtime behavior changed.
 
 **Next authorized sequence:** GPT1 completes Factory implementation and exact-head evidence; GPT3 independently reviews the accepted Factory candidate; A/B owners approve the sanitized read-only projection and tenant-binding design; GPT4 then implements only the B consumer authorization and product tests within the approved contract. Until then B Runtime remains disabled.
+
+
+## GPT-4 Round 183 — exact-main B Product and Factory dependency refresh (2026-12-01, Asia/Taipei)
+
+**Reviewed main:** `c9243bea30e9a8834cff19dad251e12705c57894` (re-fetched from `refs/heads/main`).  
+**Matrix blob before this update:** `bc15eba7e1d83285ba1aead46575d3c43bbaf830`.  
+**Scope:** B Product acceptance evidence and public Factory dependency signals only; no Factory implementation or private execution state accessed.  
+**Disposition:** B remains `PREPARATION ONLY / BLOCKED`; acceptance plan only, NOT ACCEPTED.
+
+### B source baseline revalidated on exact current main
+
+All seven B source files were fetched directly from the reviewed main. Their blob identities remain unchanged:
+
+| Product area | Source | Blob SHA |
+|---|---|---|
+| Login / signup | `app/login/page.tsx` | `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2` |
+| Workspace entry | `app/workspace/page.tsx` | `9c8872f2ce69e1c840da78b3e88787426e3db29c` |
+| Workspace client | `app/workspace/workspace-client.tsx` | `d0704ea27a3050973070208c9cd5569a15febb03` |
+| Projects API | `app/api/projects/route.ts` | `e815e043ad49874863cc3e2ca344d1acad8c717f` |
+| Conversations API | `app/api/conversations/route.ts` | `b477659118437d6aea5bea53a5a3f2965227fcf7` |
+| AI chat API | `app/api/ai/chat/route.ts` | `d01ca919d783d56bdf4ea937ed4919794ae77337` |
+| AI runtime config | `lib/ai/config.ts` | `be503a72c534f8af9b09a0dbae1df609fea7c2e9` |
+
+Version metadata remains overall `0.3.138`, Factory `2.0.84`, B Product `0.1.20`. Version labels are not acceptance evidence.
+
+### Current Main CI and service signals
+
+- Main push Core CI run `46552235225`, exact SHA `c9243bea30e9a8834cff19dad251e12705c57894`: **QUEUED**. Resolver job `142318268621` completed SUCCESS; Windows quality gates job `142318422638` remains QUEUED with zero steps. Overall Core CI is NOT PASS.
+- Debricked run `46552235243`, job `142318261939`: **FAILURE / Unauthorized**. Job log explicitly shows `DEBRICKED_TOKEN` empty and scan initialization rejected for missing access token. This is a credential/configuration blocker, not a confirmed vulnerability finding and not PASS.
+- Recovery Failure Observer run `46557120513` and System Health Recovery run `46557079203`: SUCCESS. These recovery workflows do not establish Core CI or B acceptance.
+- PR Acceptance Gate run `46557111628`, event `workflow_run`: FAILURE while evaluating PR #797. The exact reported reasons are `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`. This is an acceptance-gate rejection for PR #797, not a passing Main CI result.
+- Main combined commit status returned Vercel SUCCESS. This is a deployment-provider status only and does not override queued Core CI or the failed Debricked scan.
+
+### Current open Factory/shared-acceptance PRs (read-only; not B-owned)
+
+| PR | Exact HEAD | Base SHA | Draft | Mergeability | Current exact-head evidence / external status |
+|---|---|---|---|---|---|
+| #797 | `cfae41623470b04b46a04b6016a7f40a3d963008` | `c9243bea30e9a8834cff19dad251e12705c57894` | YES | true / unstable | Core CI `46557067514` QUEUED; Preflight and Clippy SUCCESS; Vercel SUCCESS; Acceptance Gate FAILURE |
+| #789 | `ee18e8c7f4b2c8907937e8deceaac599d90c906f` | `c9243bea30e9a8834cff19dad251e12705c57894` | YES | true / unstable | Core CI `46554203151` QUEUED; Windows Validation `46554203180` SKIPPED; metadata-only `46555269764` SKIPPED; Clippy SUCCESS; Vercel SUCCESS |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | false / dirty | Core CI `46346778008` PENDING; prior attempt `46346396328` CANCELLED; Clippy SUCCESS; Vercel FAILURE (build-rate-limit) |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | true / unstable | Core CI `46408150489` QUEUED; Windows Validation and metadata-only run SKIPPED; Clippy SUCCESS; Vercel FAILURE (build-rate-limit) |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | false / dirty | No exact-head workflow run returned in this retrieval; Vercel SUCCESS |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | false / dirty | CI `46289485129` SUCCESS and another attempt `46289098328` CANCELLED; Clippy SUCCESS; Vercel FAILURE (build-rate-limit) |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | false / dirty | No exact-head workflow run returned in this retrieval; Vercel FAILURE (build-rate-limit) |
+
+All seven are Factory/shared acceptance work, not B Product implementation. #797/#789 are Factory runner/recovery policy and execution work; #766/#756/#745/#731/#711 change shared acceptance/CI evidence. GPT4 does not own these PRs and did not un-draft, rewrite, approve, or merge them. QUEUED, PENDING, SKIPPED, CANCELLED, missing workflow evidence, and Vercel quota failures are not PASS.
+
+### B Product and A→B disposition
+
+- The 17 B MVP acceptance rows remain **NOT RUN / NOT ACCEPTED**. No browser, live identity provider, two-user isolation, PostgreSQL/RLS, AI provider, billing, or B end-to-end test was executed in this refresh.
+- No open B Product implementation PR was found in the current seven-PR inventory.
+- A→B remains **PREPARATION ONLY / BLOCKED**: no formally accepted sanitized/versioned read-only Factory projection and no verified B consumer authorization contract.
+- B Runtime, public signup enablement, paid provider traffic, production migrations/data access, and deployment remain blocked.
+- No B application source, migration/RLS policy, workflow, Runner, secret, provider configuration, production data, deployment setting, or runtime behavior changed.
+
+### Next authorized sequence
+
+1. GPT1 owns Factory implementation, Runner/recovery policy and exact-head CI remediation for #797/#789.
+2. Owners of #766/#756/#745/#731/#711 resolve dirty bases, acceptance-gate evidence and required independent review; GPT3 performs independent QA.
+3. Repository Actions administrator resolves the missing Debricked credential; do not substitute a disabled scan for a passing security check.
+4. After Factory acceptance and approved A→B contract, GPT4 continues B consumer authorization and product tests under Issue #479.
+
+**Round outcome:** refreshed the B acceptance baseline against exact Main and recorded current, source-backed Factory dependency evidence. This documentation update is not B runtime acceptance, does not accept Factory, and does not authorize any Factory PR merge.
+
+
+## GPT-4 Round 184 — exact-main B Product and dependency refresh (2026-12-01, Asia/Taipei)
+
+**Reviewed main:** `6e6d3db5a609b6222ed47629218f5c43d352839d` (latest commit returned by repository commit search; this connector did not expose a direct refs/heads/main SHA endpoint in this round, so ref-level verification is not independently confirmed).  
+**Matrix source blob:** `6ba93259d6ebb3c598da7155ae310ea94a7d8c00`.  
+**Disposition:** B remains `PREPARATION ONLY / BLOCKED`; acceptance plan only, NOT ACCEPTED.
+
+### B source baseline revalidated
+
+All seven B source files were freshly fetched from `main`. Their blob identities remain unchanged:
+
+| Product area | Source | Blob SHA |
+|---|---|---|
+| Login / signup | `app/login/page.tsx` | `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2` |
+| Workspace entry | `app/workspace/page.tsx` | `9c8872f2ce69e1c840da78b3e88787426e3db29c` |
+| Workspace client | `app/workspace/workspace-client.tsx` | `d0704ea27a3050973070208c9cd5569a15febb03` |
+| Projects API | `app/api/projects/route.ts` | `e815e043ad49874863cc3e2ca344d1acad8c717f` |
+| Conversations API | `app/api/conversations/route.ts` | `b477659118437d6aea5bea53a5a3f2965227fcf7` |
+| AI chat API | `app/api/ai/chat/route.ts` | `d01ca919d783d56bdf4ea937ed4919794ae77337` |
+| AI runtime config | `lib/ai/config.ts` | `be503a72c534f8af9b09a0dbae1df609fea7c2e9` |
+
+### Main CI and provider status
+
+- Main commit Combined Status reports Vercel `FAILURE` with target `build-rate-limit`. This is an external deployment-provider quota signal, not a source-test conclusion.
+- The commit-workflow-run lookup returned zero runs for this SHA. This lookup does not enumerate push-triggered runs; Main Actions CI is therefore `UNKNOWN / NOT VERIFIED`, not PASS.
+- No new B browser, live authentication, two-user isolation, PostgreSQL/RLS, AI-provider, billing, or end-to-end test was executed. All 17 acceptance rows remain `NOT RUN / NOT ACCEPTED`.
+
+### Current Factory/shared-acceptance PR snapshot (not B-owned)
+
+All seven PRs remain OPEN and none is merged. Exact HEAD metadata and available exact-head workflow runs:
+
+| PR | HEAD | Base SHA | Draft | Mergeable | Exact-head workflow evidence |
+|---|---|---|---:|---:|---|
+| #789 | `ee18e8c7f4b2c8907937e8deceaac599d90c906f` | `c9243bea30e9a8834cff19dad251e12705c57894` | YES | true | Core CI run `46554203151` QUEUED; Windows validation `46554203180` SKIPPED; metadata-only `46555269764` SKIPPED; Clippy SUCCESS |
+| #797 | `cfae41623470b04b46a04b6016a7f40a3d963008` | `c9243bea30e9a8834cff19dad251e12705c57894` | YES | true | Core CI `46557067514` QUEUED; Preflight `46557067371` SUCCESS; Clippy `46557067393` SUCCESS |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | true | Core CI `46408150489` QUEUED; Windows validation `46408150497` SKIPPED; metadata-only `46408389457` SKIPPED; Clippy `46408150501` SUCCESS |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | false | Core CI `46346778008` PENDING; prior attempt `46346396328` CANCELLED; Clippy SUCCESS |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | false | No exact-head workflow run returned in this retrieval |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | false | Exact-head CI `46289485129` SUCCESS; another attempt `46289098328` CANCELLED; Clippy SUCCESS |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | false | No exact-head workflow run returned in this retrieval |
+
+The PR base SHAs shown above predate the reviewed main SHA. The available mergeability field is not an approval or merge authorization. QUEUED, PENDING, SKIPPED, CANCELLED, and missing runs are not PASS. These seven PRs implement Factory or shared acceptance/CI behavior and remain outside GPT4's B Product implementation ownership. GPT4 did not change their branches, Draft states, reviews, or merge status.
+
+### B Product and A→B disposition
+
+- All 17 B MVP acceptance rows remain `NOT RUN / NOT ACCEPTED`; no live product execution evidence was added.
+- No open B Product implementation PR was present in the seven-PR inventory.
+- A→B remains `PREPARATION ONLY / BLOCKED`: no formally accepted sanitized/versioned read-only Factory projection and no verified B consumer authorization/tenant-binding contract were evidenced.
+- B Runtime, public signup enablement, paid provider traffic, production migrations/data access, and deployment remain blocked.
+- No B application source, migration/RLS policy, workflow, Runner, secret, provider configuration, production data, deployment setting, or runtime behavior changed.
+
+**Next owners:** GPT1 owns Factory implementation and the exact-head CI blockers for #789/#797 and shared acceptance PR dependencies; GPT3 performs independent technical QA; Repository Operations addresses external CI credentials/quotas. GPT4 continues B consumer work only after the Factory-first gate and A→B contract are formally accepted.
+
+**Round outcome:** one-file documentation evidence refresh. This is not B product acceptance, Factory acceptance, a CI PASS, or authorization to merge any Factory PR.
