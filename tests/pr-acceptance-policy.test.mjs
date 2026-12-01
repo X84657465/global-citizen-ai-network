@@ -448,3 +448,13 @@ test("Factory E2E classifier evaluates both sides of renames", () => {
   assert.equal(isFactoryE2EApplicable([]), false);
   assert.equal(isFactoryE2EApplicable(null), false);
 });
+
+
+test("trusted-main Acceptance workflow has a self-contained Factory classifier fallback", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /policy\.isFactoryE2EApplicable \|\| \(\(files\) =>/);
+  assert.match(source, /previous_filename/);
+  assert.match(source, /lib\/agent-factory-/);
+  assert.match(source, /supabase\/functions\/factory-coordinator\//);
+});
