@@ -52,6 +52,21 @@ test("local worker executes only the allowlisted queue regression suite and retu
   assert.match(result.stdout, /tests/);
 });
 
+test("local worker classifies an unavailable Node executable as a system failure", async () => {
+  const originalExecPath = process.execPath;
+  // This test file runs sequentially. Restore the process property even on failure.
+  try {
+    process.execPath = join(originalExecPath, "unavailable-node");
+    await assert.rejects(
+      runLocalFactoryTask({ payload: { schema_version: 1, kind: "local-queue-tests" }, repositoryRoot: process.cwd() }),
+      (error) => error instanceof LocalFactoryWorkerError &&
+        error.scope === "system" && /Unable to start allowlisted Node tests/.test(error.message),
+    );
+  } finally {
+    process.execPath = originalExecPath;
+  }
+});
+
 test("local worker rejects arbitrary task kinds before starting a process", async () => {
   await assert.rejects(
     runLocalFactoryTask({ payload: { schema_version: 1, kind: "arbitrary-shell" } }),
