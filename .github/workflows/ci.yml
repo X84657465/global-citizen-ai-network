@@ -906,48 +906,66 @@ jobs:
         with:
           node-version: "22.13.0"
           package-manager-cache: false
-      - name: Resolve candidate policy-lane applicability
+      - name: Resolve candidate policy-lane applicability from immutable event SHAs
         id: applicability
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_API_URL: ${{ github.api_url }}
           GH_REPOSITORY: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           node --input-type=module <<'NODE'
           import { appendFileSync, existsSync } from "node:fs";
-          import { resolveCandidateAdmissionPolicyApplicability } from "./scripts/factory-candidate-policy-applicability.mjs";
           const token = process.env.GH_TOKEN;
           const repository = process.env.GH_REPOSITORY;
-          const prNumber = Number(process.env.PR_NUMBER);
+          const baseSha = process.env.EXPECTED_BASE_SHA;
+          const headSha = process.env.EXPECTED_HEAD_SHA;
           const apiUrlRaw = process.env.GH_API_URL || "https://api.github.com";
           const apiUrl = apiUrlRaw.endsWith("/") ? apiUrlRaw.slice(0, -1) : apiUrlRaw;
           const repoParts = typeof repository === "string" ? repository.split("/") : [];
           if (!token || repoParts.length !== 2 ||
               repoParts.some((part) => !/^[A-Za-z0-9_.-]+$/.test(part)) ||
-              !Number.isSafeInteger(prNumber) || prNumber < 1) {
-            throw new Error("Candidate policy applicability inputs are invalid.");
+              !/^[0-9a-f]{40}$/.test(baseSha || "") ||
+              !/^[0-9a-f]{40}$/.test(headSha || "")) {
+            throw new Error("Immutable candidate policy applicability inputs are invalid.");
           }
           const [owner, name] = repoParts;
-          const changedFiles = [];
-          for (let page = 1; page <= 30; page += 1) {
-            const response = await fetch(
-              apiUrl + "/repos/" + owner + "/" + name + "/pulls/" + prNumber +
-                "/files?per_page=100&page=" + page,
-              { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json",
-                "X-GitHub-Api-Version": "2022-11-28" } }
-            );
-            if (!response.ok) throw new Error("Unable to resolve PR changed files: HTTP " + response.status);
-            const files = await response.json();
-            if (!Array.isArray(files)) throw new Error("PR changed-files response is invalid.");
-            changedFiles.push(...files.map((file) => file.filename));
-            if (files.length < 100) break;
-            if (page === 30) throw new Error("PR changed-file pagination exceeded the safety limit.");
+          const response = await fetch(
+            apiUrl + "/repos/" + owner + "/" + name + "/compare/" + baseSha + "..." + headSha + "?per_page=100",
+            { headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28" } }
+          );
+          if (!response.ok) throw new Error("Unable to resolve immutable candidate changed files: HTTP " + response.status);
+          const comparison = await response.json();
+          if (!comparison || comparison.base_commit?.sha !== baseSha || !Array.isArray(comparison.files)) {
+            throw new Error("Immutable comparison does not match the event base SHA or has no file evidence.");
           }
-          const result = resolveCandidateAdmissionPolicyApplicability({
-            changedFiles,
-            candidateTestExists: existsSync("tests/factory-candidate-admission-policy.test.mjs"),
-          });
+          const changedFiles = comparison.files;
+          if (changedFiles.length >= 300) {
+            throw new Error("Immutable comparison may be truncated at 300 files; refusing an incomplete applicability decision.");
+          }
+          const policyPaths = new Set([
+            ".github/workflows/ci.yml",
+            ".github/workflows/factory-candidate-admission.yml",
+            "tests/factory-candidate-admission-policy.test.mjs",
+            "scripts/factory-candidate-policy-applicability.mjs",
+          ]);
+          const touchesPolicy = changedFiles.some((file) =>
+            policyPaths.has(file.filename) || policyPaths.has(file.previous_filename)
+          );
+          const candidateTestExists = existsSync("tests/factory-candidate-admission-policy.test.mjs");
+          if (touchesPolicy && !candidateTestExists) {
+            throw new Error("Applicable candidate changes Factory admission policy but omits its required regression test.");
+          }
+          const result = {
+            applicable: touchesPolicy || candidateTestExists,
+            touches_policy: touchesPolicy,
+            candidate_test_present: candidateTestExists,
+            base_sha: baseSha,
+            head_sha: headSha,
+            changed_file_count: changedFiles.length,
+          };
           appendFileSync(process.env.GITHUB_OUTPUT, "applicable=" + String(result.applicable) + String.fromCharCode(10));
           console.log("CANDIDATE_ADMISSION_POLICY_APPLICABILITY=" + JSON.stringify(result));
           NODE
