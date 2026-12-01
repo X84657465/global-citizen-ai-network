@@ -173,3 +173,11 @@ test("transitive Worker and Adapter validation inputs trigger trusted admission"
     assert.ok(entries.includes("- " + path), "missing transitive admission input: " + path);
   }
 });
+
+
+test("trusted admission fails closed when a required Factory source file is absent", () => {
+  const syntaxStep = workflow.split("name: Verify Factory source syntax")[1]?.split("name: Run Windows Factory regression")[0] ?? "";
+  assert.match(syntaxStep, /if\s*\(\s*-not\s+\(Test-Path -LiteralPath \$path -PathType Leaf\)\s*\)/);
+  assert.match(syntaxStep, /throw "Required Factory source file is missing: \$path"/);
+  assert.doesNotMatch(syntaxStep, /if\s*\(Test-Path \$path\)\s*\{/);
+});
