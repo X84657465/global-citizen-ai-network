@@ -58,8 +58,8 @@ async function startSQLiteWriteLock(databasePath, durationMs) {
       if (output.includes("READY\n")) resolve();
     });
     child.once("error", reject);
-    child.once("exit", (code) => {
-      if (!output.includes("READY\n")) reject(new Error("SQLite lock holder exited before acquiring its write lock (code " + code + ")."));
+    child.once("close", (code) => {
+      if (!output.includes("READY\n")) reject(new Error("SQLite lock holder closed before acquiring its write lock (code " + code + ")."));
     });
   });
   return child;
