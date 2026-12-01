@@ -624,7 +624,7 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
 });
 
 
-test("Ollama patch generation enforces a shared system deadline across batches", async (t) => {
+test("Ollama patch generation enforces a shared task budget across batches", async (t) => {
   const optionalPath = "lib/local-adapter-optional-fixture.mjs";
   const changedPath = "lib/local-adapter-required-fixture.mjs";
   const multiTask = task({ allowed_paths: [optionalPath, changedPath] });
@@ -690,8 +690,8 @@ test("Ollama patch generation enforces a shared system deadline across batches",
     }), /Patch manifest failed independent validation: Patch must contain between 1 and 20 files/);
 
     // A valid first batch can consume the shared task budget. Do not grant
-    // a fresh timeout to the second batch; the exhausted shared deadline is a
-    // system-scoped failure so the queue-wide breaker can pause all workers.
+    // a fresh timeout to the second batch; this is task-scoped exhaustion and
+    // must not pause unrelated workers through the queue-wide system breaker.
     let clock = 0;
     t.mock.method(performance, "now", () => clock);
     let tagCalls = 0;
@@ -708,7 +708,7 @@ test("Ollama patch generation enforces a shared system deadline across batches",
     await assert.rejects(generateLocalFactoryPatch({
       task: multiTask, plan: accepted, repositoryRoot: root, timeoutMs: 5,
       fetchImpl: budgetedFetch,
-    }), (error) => error.scope === "system" && /shared Ollama patch-generation time budget expired before batch 2/.test(error.message));
+    }), (error) => error.scope === "task" && /shared Ollama patch-generation time budget expired before batch 2/.test(error.message));
     assert.equal(tagCalls, 1, "no second model listing after shared budget exhaustion");
     assert.equal(generationCalls, 1, "no second inference or partial accepted patch");
   } finally {
