@@ -413,7 +413,9 @@ test("PR acceptance github-script compiles and shares one changed-file snapshot"
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const lines = source.replace(/\r\n/g, "\n").split("\n");
-  const start = lines.findIndex(line => line.trim() === "script: |");
+  const evaluateStart = lines.findIndex(line => line.includes("Evaluate exact-head acceptance policy"));
+  assert.ok(evaluateStart >= 0);
+  const start = lines.findIndex((line, index) => index > evaluateStart && line.trim() === "script: |");
   assert.ok(start >= 0, "expected github-script block");
   const script = lines.slice(start + 1).map(line => line.slice(12)).join("\n");
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
@@ -529,9 +531,40 @@ test("candidate admission policy changes require exact CI jobs and executed TAP 
 test("trusted PR acceptance workflow tolerates an older default-branch policy module", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(source, /typeof policy\.isFactoryAcceptanceApplicable === "function"/);
-  assert.match(source, /typeof policy\.isCandidateAdmissionPolicyApplicable === "function"/);
+  assert.match(source, /typeof policy\.isFactoryAcceptanceApplicable === ['"]function['"]/);
+  assert.match(source, /typeof policy\.isCandidateAdmissionPolicyApplicable === ['"]function['"]/);
   assert.match(source, /Factory applicability fallback requires complete changed-file paths/);
   assert.match(source, /Candidate admission applicability fallback requires complete changed-file paths/);
   assert.doesNotMatch(source, /const \{ evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable \} = policy;/);
+});
+
+test("acceptance uses one resolved PR lock across direct and associated events", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /^concurrency:/m);
+  assert.ok(source.includes("group: global-citizen-ai-network-pr-acceptance-" + "$" + "{{ needs.resolve-pr.outputs.pr_number }}"));
+  assert.ok(source.includes("if: needs.resolve-pr.result == 'success' && needs.resolve-pr.outputs.pr_number != ''"));
+  assert.match(source, /permissions:\n      pull-requests: read\n    outputs:/);
+  assert.match(source, /const prNumber = Number\(process.env.RESOLVED_PR_NUMBER\)/);
+  const lines = source.split("\n");
+  const step = lines.findIndex(line => line.includes("Resolve unique PR before acquiring acceptance lock"));
+  const start = lines.findIndex((line, index) => index > step && line.trim() === "script: |");
+  assert.ok(step >= 0 && start > step);
+  let end = start + 1;
+  while (end < lines.length && (lines[end] === "" || lines[end].startsWith("            "))) end++;
+  const script = lines.slice(start + 1, end).map(line => line.slice(12)).join("\n");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const resolve = new AsyncFunction("github", "context", "core", script);
+  const cases = [["direct","pull_request_target",{"pull_request":{"number":929,"head":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}},[],929,0],["review","pull_request_review",{"pull_request":{"number":929,"head":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}},[],929,0],["manual","workflow_dispatch",{"inputs":{"pr_number":"929"}},[],929,0],["associated","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[{"number":929}]}},[],929,0],["missing association","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"open","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],929,1],["ambiguous","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"open","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}},{"number":930,"state":"open","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],null,1],["unrelated","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"open","head":{"ref":"other"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],null,1],["closed","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"closed","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],null,1],["invalid manual","workflow_dispatch",{"inputs":{"pr_number":"0"}},[],null,0],["invalid SHA","workflow_run",{"workflow_run":{"head_sha":"x","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"open","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],null,0],["invalid direct","pull_request_review",{"pull_request":{"number":-1}},[],null,0]];
+  for (const [name, eventName, payload, associated, expected, calls] of cases) {
+    const outputs = {};
+    let count = 0;
+    const summary = { addHeading() { return this; }, addRaw() { return this; }, async write() {} };
+    await resolve({ paginate: async () => { count++; return associated; } },
+      { repo: { owner: "owner", repo: "repo" }, eventName, payload },
+      { setOutput: (key, value) => { outputs[key] = value; }, warning() {}, summary });
+    assert.equal(count, calls, name);
+    assert.equal(outputs.pr_number, expected === null ? undefined : String(expected), name);
+    if (expected === null) assert.equal(outputs.acceptance_result, "NOT_APPLICABLE", name);
+  }
 });
