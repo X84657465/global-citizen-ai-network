@@ -803,7 +803,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for P
     head_repository: { id: 11 }, repository: { id: 22 },
     display_title: event === "pull_request_target"
       ? "Factory candidate validation PR-789 @ " + sha + " base " + factoryRunSha : "CI run",
-    event, path, run_attempt: 1, status: "completed", conclusion: "success", created_at: start, updated_at: end,
+    event, path, run_attempt: 1, status: "completed", conclusion: "success", created_at: start, run_started_at: start, updated_at: end,
     pull_requests: [eventPr] });
   const ci = makeRun(101, "pull_request", ".github/workflows/ci.yml");
   const factory = makeRun(102, "pull_request_target", ".github/workflows/factory-local-loop-windows-validation.yml");
