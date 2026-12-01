@@ -108,6 +108,26 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+
+  b-api-owner-scope-regression:
+    name: Ubuntu B-08 owner-scope regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact pull request head
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+      - name: Run B-08 owner-scope source regressions
+        run: node --test tests/b-api-owner-scope.test.mjs
+
   quality:
     # Read-only validation does not mutate durable Factory state. Let the
     # single self-hosted Runner's native queue serialize it instead of placing
