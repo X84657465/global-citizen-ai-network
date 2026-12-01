@@ -1,3 +1,37 @@
+## Live baseline refresh — exact Main 53dbebe (2026-12-01 12:29 Asia/Taipei)
+
+**Repository base:** `main@53dbebe821b3718c6695e93c5d7a3f867ef93e9b` (freshly fetched from `refs/heads/main`).
+**Disposition:** B Product acceptance plan only — NOT ACCEPTED. This refresh records current repository evidence; it does not execute or pass B application tests.
+
+### Exact Main evidence
+- Latest observed PR Acceptance Gate: run `46575667404`, COMPLETED / FAILURE on this exact Main SHA. An earlier same-SHA run `46575135304` was SUCCESS; the later failure must not be hidden by that earlier result.
+- Core CI Windows Runner quality-gates job in run `46575125293`: QUEUED. Tests, types, lint, audit and production build are not established as passed.
+- Recovery evidence capture: run `46575701122`, SUCCESS. System Health Recovery: run `46575666330`, workflow SUCCESS, but the Windows hosted-allocation and system-breaker verification jobs were SKIPPED. This is not Core CI or B acceptance.
+- Combined commit status: Vercel FAILURE due to external daily deployment quota (`build-rate-limit`).
+- Version manifest: overall `0.3.138`, B `0.1.20`, Factory A `2.0.84`.
+
+### Current B source inventory
+The seven source paths listed in this matrix were re-resolved from the exact Main Git tree. All seven blob SHAs match the existing inventory:
+- `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+- `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+- `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+- `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+- `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+- `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+- `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+
+### Acceptance and execution boundary
+- Issue #479 remains OPEN and unassigned.
+- All 17 B acceptance rows remain NOT RUN / NOT ACCEPTED until actual execution evidence is attached to one immutable candidate SHA.
+- Browser, live authentication, two-user isolation, isolated PostgreSQL/RLS, AI provider, billing and full end-to-end execution remain NOT RUN / UNKNOWN.
+- B Runtime and public signup/provider/production operations remain BLOCKED / PREPARATION ONLY.
+- The eight open PRs observed on this Main are Factory/shared acceptance-control PRs, not B Product acceptance or implementation PRs. Their checks and review states are documented in the companion B Product baseline report; no Factory PR approval or merge is implied here.
+- A→B remains preparation-only until the Factory producer contract is formally approved, sanitized, versioned, read-only, and independently reviewed.
+
+**Unknowns remain UNKNOWN:** PENDING, QUEUED, SKIPPED, CANCELLED, missing jobs and zero-step jobs are not PASS. Source presence and matching blob identities do not prove runtime behavior.
+
+---
+
 ## Live baseline refresh — exact Main 648e684 (2026-12-01, Asia/Taipei)
 
 **Repository base:** `main@648e6845beadbdfc2a50c78b899ca2a147731045` (freshly fetched from `refs/heads/main`; branch protection enabled).
