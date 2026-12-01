@@ -875,8 +875,8 @@ jobs:
           retention-days: 90
 
 
-  candidate-admission-policy-regression:
-    name: Candidate admission policy regression — GitHub-hosted
+  candidate-admission-policy-tap:
+    name: Generate candidate admission policy TAP — GitHub-hosted
     needs: [resolve-candidate]
     if: >-
       github.event_name == 'pull_request' &&
@@ -898,20 +898,70 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
           fetch-depth: 1
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+          package-manager-cache: false
+      - name: Run candidate admission policy regression tests with TAP evidence
+        run: node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap"
+      - name: Upload candidate admission policy TAP
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-candidate-policy-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-candidate-policy.tap
+          if-no-files-found: error
+          retention-days: 1
+
+  candidate-admission-policy-regression:
+    name: Candidate admission policy regression — GitHub-hosted
+    needs: [resolve-candidate, candidate-admission-policy-tap]
+    if: >-
+      always() &&
+      github.event_name == 'pull_request' &&
+      needs.resolve-candidate.result == 'success' &&
+      needs.resolve-candidate.outputs.is_current_head == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Require successful candidate TAP producer
+        env:
+          PRODUCER_RESULT: ${{ needs.candidate-admission-policy-tap.result }}
+        run: test "$PRODUCER_RESULT" = success
       - name: Checkout trusted base TAP verifier
         uses: actions/checkout@v5
         with:
           ref: ${{ github.event.pull_request.base.sha }}
-          path: trusted-base
           persist-credentials: false
           fetch-depth: 1
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
-      - name: Verify trusted TAP parser fixtures
-        run: node --test trusted-base/tests/agent-factory-local-sandbox.test.mjs
-      - name: Run candidate admission policy regression tests with TAP evidence
+          package-manager-cache: false
+      - name: Verify immutable trusted parser
+        env:
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap"
-          node --input-type=module -e 'import { readFileSync } from "node:fs"; import { parseStrictTapSummary } from "./trusted-base/lib/agent-factory-local-sandbox.mjs"; const result = parseStrictTapSummary(readFileSync(process.argv[1], "utf8")); console.log(JSON.stringify(result)); if (!result.valid) process.exit(1);' "$RUNNER_TEMP/factory-candidate-policy.tap"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE_SHA"
+          test "$(git hash-object lib/agent-factory-local-sandbox.mjs)" = "$(git rev-parse "$EXPECTED_BASE_SHA:lib/agent-factory-local-sandbox.mjs")"
+      - name: Verify trusted TAP parser fixtures
+        run: node --test tests/agent-factory-local-sandbox.test.mjs
+      - name: Download candidate admission policy TAP
+        uses: actions/download-artifact@v4
+        with:
+          name: factory-candidate-policy-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-candidate-policy
+      - name: Verify candidate-controlled TAP in isolated job
+        run: |
+          report="$RUNNER_TEMP/factory-candidate-policy/factory-candidate-policy.tap"
+          test -f "$report"
+          test ! -L "$report"
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import { parseStrictTapSummary } from "./lib/agent-factory-local-sandbox.mjs"; const result = parseStrictTapSummary(readFileSync(process.argv[1], "utf8")); console.log(JSON.stringify(result)); if (!result.valid) process.exit(1);' "$report"

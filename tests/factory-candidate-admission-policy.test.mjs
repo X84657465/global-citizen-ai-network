@@ -224,13 +224,27 @@ test("OIDC admission is candidate-scoped and fails closed when a changed contrac
 });
 
 
-test("candidate policy CI rejects skipped TAP results using the trusted base parser", () => {
+test("candidate policy TAP verification is isolated and fails closed", () => {
   const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
-  assert.ok(ci.includes("Checkout trusted base TAP verifier"));
-  assert.ok(ci.includes("ref: \${{ github.event.pull_request.base.sha }}"));
-  assert.ok(ci.includes("parseStrictTapSummary"));
-  assert.ok(ci.includes("node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs"));
-  assert.ok(ci.includes("trusted-base/lib/agent-factory-local-sandbox.mjs"));
+  const producer = ci.split("\n  candidate-admission-policy-tap:\n")[1]?.split("\n  candidate-admission-policy-regression:\n")[0] ?? "";
+  const verifier = ci.split("\n  candidate-admission-policy-regression:\n")[1] ?? "";
+  assert.ok(producer && verifier, "candidate TAP producer and verifier must be separate jobs");
+  assert.ok(producer.includes("ref: ${{ github.event.pull_request.head.sha }}"));
+  assert.ok(producer.includes("node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs"));
+  assert.ok(!producer.includes("parseStrictTapSummary") && !producer.includes("Checkout trusted base TAP verifier"));
+  assert.ok(verifier.includes("needs: [resolve-candidate, candidate-admission-policy-tap]"));
+  assert.ok(verifier.includes("always() &&") && verifier.includes("run: test \"$PRODUCER_RESULT\" = success"));
+  assert.ok(verifier.includes("ref: ${{ github.event.pull_request.base.sha }}"));
+  assert.ok(!verifier.includes("github.event.pull_request.head.sha") && !verifier.includes("factory-candidate-admission-policy.test.mjs"));
+  assert.ok(verifier.includes("git hash-object lib/agent-factory-local-sandbox.mjs") && verifier.includes("git rev-parse HEAD"));
+  const artifact = "name: factory-candidate-policy-tap-${{ github.run_id }}-${{ github.run_attempt }}";
+  assert.ok(producer.includes(artifact) && verifier.includes(artifact));
+  assert.ok(producer.includes("actions/upload-artifact@v4") && verifier.includes("actions/download-artifact@v4"));
+  assert.ok(verifier.includes("parseStrictTapSummary") && verifier.includes("if (!result.valid) process.exit(1)"));
+  for (const job of [producer, verifier]) {
+    assert.ok(job.includes("runs-on: ubuntu-latest") && job.includes("persist-credentials: false") && job.includes("package-manager-cache: false"));
+    assert.doesNotMatch(job, /continue-on-error: true|id-token: write|contents: write/);
+  }
 });
 
 test("Windows TAP evidence is persisted as UTF-8 without losing the native test exit code", () => {
