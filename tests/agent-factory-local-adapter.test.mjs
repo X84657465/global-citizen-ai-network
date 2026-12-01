@@ -446,10 +446,67 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     assert.equal(patched.status, "VALIDATED_PATCH");
     assert.equal(patchRequests.length, 1);
     assert.equal(patchRequests[0].keep_alive, "10m");
-    assert.deepEqual(patchRequests[0].options, { temperature: 0, num_ctx: 4096, num_predict: 2048 },
-      "new-file patch generation must use a bounded output budget that can finish on local CPU inference");
-  } finally {
+    assert.equal(patchRequests[0].options.temperature, 0);
+    assert.equal(patchRequests[0].options.num_predict, 2048,
+      "new-file patch generation must retain its bounded output budget");
+    const newFilePromptBytes = new TextEncoder().encode(patchRequests[0].prompt).byteLength;
+    assert.ok(patchRequests[0].options.num_ctx >= newFilePromptBytes + patchRequests[0].options.num_predict + 512,
+      "Ollama context must reserve space for the full prompt, output, and safety margin");
+    assert.ok(patchRequests[0].options.num_ctx <= 32768);  } finally {
     rmSync(patchRoot, { recursive: true, force: true });
+  }
+
+
+  const modifyRoot = mkdtempSync(join(tmpdir(), "gcan-local-model-context-"));
+  try {
+    mkdirSync(join(modifyRoot, "lib"));
+    writeFileSync(join(modifyRoot, "lib/local-adapter-fixture.mjs"), "x".repeat(8192));
+    const modifyRequests = [];
+    const modifyResponse = {
+      schema_version: 1,
+      files: [{ path: "lib/local-adapter-fixture.mjs", operation: "modify", content: "export const value = 43;\\n" }],
+    };
+    const modifyFetch = async (url, options = {}) => {
+      if (url.endsWith("/api/tags")) {
+        return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+      }
+      const request = JSON.parse(options.body);
+      modifyRequests.push(request);
+      return { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify(modifyResponse)) };
+    };
+    const modified = await generateLocalFactoryPatch({
+      task: task(), plan: accepted, repositoryRoot: modifyRoot, fetchImpl: modifyFetch,
+    });
+    assert.equal(modified.status, "VALIDATED_PATCH");
+    assert.equal(modifyRequests.length, 1);
+    assert.equal(modifyRequests[0].options.num_predict, 16384);
+    const modifyPromptBytes = new TextEncoder().encode(modifyRequests[0].prompt).byteLength;
+    assert.ok(modifyRequests[0].options.num_ctx >= modifyPromptBytes + modifyRequests[0].options.num_predict + 512,
+      "existing-file context must fit both the complete source prompt and the output allowance");
+    assert.ok(modifyRequests[0].options.num_ctx > 4096);
+    assert.ok(modifyRequests[0].options.num_ctx <= 32768);
+  } finally {
+    rmSync(modifyRoot, { recursive: true, force: true });
+  }
+
+  const oversizedRoot = mkdtempSync(join(tmpdir(), "gcan-local-model-oversized-context-"));
+  try {
+    mkdirSync(join(oversizedRoot, "lib"));
+    writeFileSync(join(oversizedRoot, "lib/local-adapter-fixture.mjs"), "x".repeat(64 * 1024));
+    let oversizedFetchCalls = 0;
+    const oversizedFetch = async () => {
+      oversizedFetchCalls += 1;
+      throw new Error("provider must not be called for an oversized context");
+    };
+    await assert.rejects(
+      generateLocalFactoryPatch({
+        task: task(), plan: accepted, repositoryRoot: oversizedRoot, fetchImpl: oversizedFetch,
+      }),
+      /exceeds the configured Ollama context budget: Ollama prompt cannot fit within the 32768-token context window/,
+    );
+    assert.equal(oversizedFetchCalls, 0, "oversized prompts must fail before any Ollama provider request");
+  } finally {
+    rmSync(oversizedRoot, { recursive: true, force: true });
   }
 
   await assert.rejects(() => generateLocalFactoryPlan({

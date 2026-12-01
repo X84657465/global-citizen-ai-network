@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateNewFilePatchOutputTokenBudget, calculatePatchOutputTokenBudget, getMinimumPlannedOutputBytesForPath, splitPatchPathsIntoBatches, selectPatchBatchSourceFiles } from "../lib/ollama-patch-batches.mjs";
+import { calculateNewFilePatchOutputTokenBudget, calculateOllamaContextBudget, calculatePatchOutputTokenBudget, getMinimumPlannedOutputBytesForPath, splitPatchPathsIntoBatches, selectPatchBatchSourceFiles } from "../lib/ollama-patch-batches.mjs";
 
 test("splits large patch plans into one-file batches without reordering paths", () => {
   const paths = ["app/a.tsx", "app/b.tsx", "tests/a.test.ts", "docs/a.md"];
@@ -71,3 +71,33 @@ test("rejects invalid Ollama patch output budget inputs", () => {
     assert.throws(() => calculatePatchOutputTokenBudget(0, value), /maxOutputTokens/);
   }
 });
+
+test("reserves Ollama context for the serialized prompt, generated output, and safety margin", () => {
+  const budget = calculateOllamaContextBudget("x".repeat(2048), 16384, { minimumOutputTokens: 16384 });
+  assert.equal(budget.num_predict, 16384);
+  assert.ok(budget.num_ctx >= 2048 + 16384 + 512);
+  assert.ok(budget.num_ctx <= 32768);
+});
+
+test("reduces requested output only when the minimum output still fits the context window", () => {
+  const budget = calculateOllamaContextBudget("x".repeat(10000), 24576, { minimumOutputTokens: 16384 });
+  assert.equal(budget.num_predict, 22256);
+  assert.equal(budget.num_ctx, 32768);
+});
+
+test("counts UTF-8 bytes and rejects prompts that cannot fit the minimum output budget", () => {
+  const budget = calculateOllamaContextBudget("中".repeat(1000), 1024, { minimumOutputTokens: 1024 });
+  assert.equal(budget.input_token_upper_bound, 3000);
+  assert.ok(budget.num_ctx >= 3000 + 1024 + 512);
+  assert.throws(
+    () => calculateOllamaContextBudget("x".repeat(16385), 16384, { minimumOutputTokens: 16384 }),
+    /cannot fit within the 32768-token context window/,
+  );
+});
+
+test("rejects invalid Ollama context budget inputs", () => {
+  assert.throws(() => calculateOllamaContextBudget("", 1024), /prompt must be a non-empty string/);
+  assert.throws(() => calculateOllamaContextBudget("x", 24577), /requestedOutputTokens/);
+  assert.throws(() => calculateOllamaContextBudget("x", 2048, { minimumOutputTokens: 4096 }), /minimumOutputTokens/);
+});
+
