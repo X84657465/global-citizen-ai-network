@@ -91,14 +91,13 @@ test("Windows E2E artifacts are isolated by run and attempt", () => {
 test("push-triggered candidate validation uses only the Coordinator-authorized feature branch", () => {
   const push = /^  push:\n([\s\S]*?)(?=^  workflow_dispatch:)/m.exec(workflow);
   assert.ok(push);
-  assert.match(push[1], /branches:\s*\n\s*- feat\/factory-local-loop-v1\s*\n\s*- fix\/factory-windows-validation-admit-pr-789/);
+  assert.match(push[1], /branches:\s*\n\s*- feat\/factory-local-loop-v1\s*\n\s*- fix\/factory-windows-validation-admit-pr-789\s*\n\s*- codex\/factory-global-system-breaker-v1/);
   assert.doesNotMatch(push[1], /- main/);
 });
 
 test("trusted OIDC control-plane smoke is isolated from both candidate execution jobs", () => {
   const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
-  const windows = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  linux-ollama-agent-validation:)/m.exec(workflow);
-  const linux = /^  linux-ollama-agent-validation:\n([\s\S]*)$/m.exec(workflow);
+  const windows = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  linux-ollama-agent-validation:)/m.exec(workflow);  const linux = /^  linux-ollama-agent-validation:\n([\s\S]*)$/m.exec(workflow);
   assert.ok(trusted && windows && linux);
   assert.match(trusted[1], /runs-on: ubuntu-latest/);
   assert.match(trusted[1], /id-token: write/);
@@ -197,8 +196,7 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
   "$null -eq $restored.result.exit_code -or $restored.result.exit_code -ne 0",
   '$events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json',
   '$matchingEvents = @($events | Where-Object {',
-  '[string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded"',
-  'if ($matchingEvents.Count -ne 1) {',
+  '[string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded"',  'if ($matchingEvents.Count -ne 1) {',
   'throw "Persisted task_succeeded event is missing or ambiguous."'
 ] ) {
     assert.ok(sqlite[1].includes(guard), "missing SQLite evidence guard: " + guard);
@@ -299,7 +297,6 @@ test("candidate Windows harness auth policy is checked before the harness execut
   assert.ok(workflow.includes('Add-Check "GitHub CLI authentication" "BLOCKED"'));
 });
 
-
 test("Linux candidate validation runs Issue intake and shared coordinator contract tests before live model execution", () => {
   const issueIntake = workflow.indexOf("name: Run Issue intake and cross-executor coordinator contract tests");
   const docker = workflow.indexOf("name: Verify Docker Engine and preload the pinned network-disabled sandbox image");
@@ -397,8 +394,7 @@ test("Ollama diagnostic binds the resolved candidate branch and SHA through SQLi
     "$baseBranch = $env:FACTORY_EXPECTED_BRANCH",
     "$added.publication_target.base_branch -cne $baseBranch",
     "$added.publication_target.base_sha -cne $env:FACTORY_EXPECTED_HEAD",
-    "$restored.payload.publication_target.base_branch -cne $baseBranch",
-    "$restored.payload.publication_target.base_sha -cne $env:FACTORY_EXPECTED_HEAD"
+    "$restored.payload.publication_target.base_branch -cne $baseBranch",    "$restored.payload.publication_target.base_sha -cne $env:FACTORY_EXPECTED_HEAD"
   ]) {
     assert.ok(step.includes(expected), expected);
   }
