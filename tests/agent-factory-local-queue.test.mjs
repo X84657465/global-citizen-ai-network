@@ -1157,7 +1157,7 @@ test("queue-wide system breaker blocks unrelated tasks across restart and proces
       child.once("error", reject);
       child.once("close", (code) => code === 0
         ? resolve(output)
-        : reject(new Error("Breaker child process exited with code " + code + ".")));
+        : reject(new Error("Breaker child process closed with code " + code + ".")));
     });
     assert.equal(childOutput, "null");
 
@@ -1242,57 +1242,82 @@ test("existing queue databases acquire the global breaker table without losing q
     rmSync(directory, { recursive: true, force: true });
   }
 });
-test("idle and active breaker states work before the Unix epoch", () => {
-  let current = -2_000;
-  withQueue((queue) => {
-    for (const id of ["A", "B"]) queue.add({ id, title: id, payload: {} });
-    const task = queue.claim("initial");
-    assert.equal(task.id, "A");
-    queue.fail("A", "initial", task.lease_token, "system unavailable", { scope: "system" });
-    current = -1_001;
-    assert.equal(queue.claim("probe", { excludeTaskIds: ["A"] }), null);
-    current = -1_000;
-    const probe = queue.claim("probe", { excludeTaskIds: ["A"] });
-    assert.equal(probe.id, "B");
-    queue.complete("B", "probe", probe.lease_token, { ok: true });
-    assert.equal(queue.claim("recovered").id, "A");
-  }, { now: () => current, systemRetryDelayMs: 1_000 });
+test("legacy breaker schema migrates zero to NULL and preserves active deadlines", () => {
+  for (const [failureCount, legacyCooldown] of [[0, 0], [2, 0], [2, 12_345]]) {
+    const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-legacy-schema-"));
+    const databasePath = join(directory, "factory.sqlite");
+    let queue = null;
+    try {
+      queue = createLocalFactoryQueue({ databasePath });
+      queue.close();
+      queue = null;
+      const legacy = new DatabaseSync(databasePath);
+      try {
+        legacy.exec("DROP TABLE factory_local_system_breaker");
+        legacy.exec(`
+          CREATE TABLE factory_local_system_breaker (
+            id INTEGER PRIMARY KEY CHECK (id = 1),
+            failure_count INTEGER NOT NULL DEFAULT 0 CHECK (failure_count >= 0),
+            cooldown_until INTEGER NOT NULL DEFAULT 0 CHECK (cooldown_until >= 0),
+            last_error TEXT,
+            updated_at TEXT NOT NULL
+          );
+        `);
+        legacy.prepare(
+          "INSERT INTO factory_local_system_breaker(id,failure_count,cooldown_until,last_error,updated_at) VALUES(1,?,?,?,?)"
+        ).run(failureCount, legacyCooldown, failureCount ? "legacy failure" : null, "2026-12-01T00:00:00.000Z");
+      } finally {
+        legacy.close();
+      }
+      let current = -1;
+      queue = createLocalFactoryQueue({ databasePath, now: () => current });
+      const migrated = new DatabaseSync(databasePath);
+      try {
+        const breaker = migrated.prepare(
+          "SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1"
+        ).get();
+        assert.equal(breaker.failure_count, failureCount);
+        assert.equal(breaker.cooldown_until, failureCount === 0 ? null : legacyCooldown);
+        assert.equal(breaker.last_error, failureCount ? "legacy failure" : null);
+      } finally {
+        migrated.close();
+      }
+      queue.add({ id: "A", title: "Legacy breaker probe", payload: {} });
+      if (failureCount) {
+        assert.equal(queue.claim("worker"), null);
+        current = legacyCooldown;
+      }
+      assert.equal(queue.claim("worker").id, "A");
+    } finally {
+      queue?.close();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  }
 });
 
-test("breaker migration preserves a real deadline at the Unix epoch", () => {
-  const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-zero-migration-"));
-  const databasePath = join(directory, "factory.sqlite");
-  let current = -1;
-  try {
-    const legacy = new DatabaseSync(databasePath);
+test("global breaker supports negative Unix timestamps and opens at the exact cooldown boundary", () => {
+  let current = -100_000;
+  withQueue((queue, directory) => {
+    queue.add({ id: "A", title: "negative clock first task", payload: {} });
+    queue.add({ id: "B", title: "negative clock second task", payload: {} });
+    const first = queue.claim("worker-before-cooldown");
+    assert.equal(first.id, "A");
+    queue.fail(first.id, "worker-before-cooldown", first.lease_token, "shared dependency unavailable", { scope: "system" });
+    const sql = new DatabaseSync(join(directory, "factory.sqlite"));
     try {
-      legacy.exec(`
-        CREATE TABLE factory_local_system_breaker (
-          id INTEGER PRIMARY KEY CHECK (id = 1),
-          failure_count INTEGER NOT NULL DEFAULT 0 CHECK (failure_count >= 0),
-          cooldown_until INTEGER NOT NULL DEFAULT 0 CHECK (cooldown_until >= 0),
-          last_error TEXT,
-          updated_at TEXT NOT NULL
-        );
-        INSERT INTO factory_local_system_breaker VALUES (1, 1, 0, 'legacy failure', CURRENT_TIMESTAMP);
-      `);
+      const breaker = sql.prepare("SELECT cooldown_until FROM factory_local_system_breaker WHERE id=1").get();
+      assert.equal(breaker.cooldown_until, -70_000);
     } finally {
-      legacy.close();
+      sql.close();
     }
-    const queue = createLocalFactoryQueue({ databasePath, now: () => current, systemRetryDelayMs: 1_000 });
-    try {
-      queue.add({ id: "A", title: "Wait until the epoch", payload: {} });
-      assert.equal(queue.claim("worker"), null);
-      current = 0;
-      const task = queue.claim("worker");
-      assert.equal(task.id, "A");
-      assert.equal(queue.fail("A", "worker", task.lease_token, "second failure", { scope: "system" }).available_at, 2_000);
-    } finally {
-      queue.close();
-    }
-  } finally {
-    rmSync(directory, { recursive: true, force: true });
-  }
+    current = -70_001;
+    assert.equal(queue.claim("worker-before-expiry", { excludeTaskIds: ["A"] }), null);
+    current = -70_000;
+    const second = queue.claim("worker-at-expiry", { excludeTaskIds: ["A"] });
+    assert.equal(second.id, "B");
+    queue.complete("B", "worker-at-expiry", second.lease_token, { ok: true });
+    assert.equal(queue.claim("worker-after-reset").id, "A");
+  }, { now: () => current, systemRetryDelayMs: 30_000, maxSystemRetryDelayMs: 30_000 });
 });
 
 test("global breaker expiry admits exactly one of eight competing processes", async () => {
@@ -1308,54 +1333,60 @@ test("global breaker expiry admits exactly one of eight competing processes", as
   const script = [
     `import { createLocalFactoryQueue } from ${JSON.stringify(moduleUrl)};`,
     'const q = createLocalFactoryQueue({ databasePath: process.argv[1], now: () => Number(process.argv[2]) });',
-    'try {',
-    '  await new Promise((resolve) => { process.once("message", resolve); process.send("ready"); });',
-    '  process.disconnect();',
-    '  process.stdout.write(JSON.stringify(q.claim(process.argv[3], { excludeTaskIds: ["A"] })?.id ?? null));',
-    '} finally { q.close(); }',
+    String.raw`process.stdout.write("READY\n");`,
+    'process.stdin.once("data", () => {',
+    '  try { process.stdout.write(JSON.stringify(q.claim(process.argv[3], { excludeTaskIds: ["A"] })?.id ?? null)); }',
+    '  finally { q.close(); }',
+    '});',
   ].join("\n");
   const race = async (clock) => {
-    const children = [];
-    const closed = [];
-    const ready = new Set();
-    const racers = Array.from({ length: 8 }, (_, i) => new Promise((resolve, reject) => {
+    const racers = Array.from({ length: 8 }, (_, i) => {
       const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(clock), "racer-" + i], {
-        stdio: ["ignore", "pipe", "pipe", "ipc"],
+        stdio: ["pipe", "pipe", "pipe"],
       });
-      children.push(child);
-      closed.push(new Promise((resolveClose) => child.once("close", resolveClose)));
-      let stdout = "", stderr = "";
-      child.stdout.on("data", chunk => { stdout += chunk; });
-      child.stderr.on("data", chunk => { stderr += chunk; });
-      child.once("error", reject);
-      child.once("message", (message) => {
-        if (message !== "ready") return reject(new Error("Unexpected breaker racer message."));
-        ready.add(child);
-        if (ready.size === 8) {
-          for (const racer of children) racer.send("claim", (error) => { if (error) reject(error); });
+      let stdout = "", stderr = "", readySeen = false;
+      let resolveReady, rejectReady, resolveClosed, rejectClosed;
+      const ready = new Promise((resolve, reject) => { resolveReady = resolve; rejectReady = reject; });
+      const closed = new Promise((resolve, reject) => { resolveClosed = resolve; rejectClosed = reject; });
+      child.stdout.setEncoding("utf8");
+      child.stderr.setEncoding("utf8");
+      child.stdout.on("data", chunk => {
+        stdout += chunk;
+        if (!readySeen && stdout.startsWith("READY\n")) {
+          readySeen = true;
+          resolveReady();
         }
       });
+      child.stderr.on("data", chunk => { stderr += chunk; });
+      const drained = new Promise((resolve) => child.once("close", resolve));
+      child.once("error", error => { rejectReady(error); rejectClosed(error); });
+      child.stdin.on("error", rejectClosed);
       child.once("close", code => {
-        if (code !== 0 || !ready.has(child)) return reject(new Error("Breaker racer failed: " + stderr));
-        try { resolve(JSON.parse(stdout)); } catch (error) { reject(error); }
+        if (!readySeen) rejectReady(new Error("Breaker racer exited before READY."));
+        if (code !== 0) {
+          rejectClosed(new Error("Breaker racer closed with code " + code + ": " + stderr));
+          return;
+        }
+        const resultLine = stdout.trim().split(/\r?\n/).at(-1);
+        try { resolveClosed(JSON.parse(resultLine)); } catch (error) { rejectClosed(error); }
       });
-    }));
-    let timer;
+      return { child, ready, closed, drained };
+    });
+    const wait = (promise, message) => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(message)), 15_000);
+      promise.then(value => { clearTimeout(timer); resolve(value); }, error => { clearTimeout(timer); reject(error); });
+    });
+    const results = Promise.all(racers.map(racer => racer.closed));
+    results.catch(() => {}); // A child can fail while the parent still waits for readiness.
     try {
-      return await Promise.race([
-        Promise.all(racers),
-        new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error(
-            ready.size < 8 ? "Breaker racers did not all become ready." : "Breaker racer claims timed out.",
-          )), 30_000);
-        }),
-      ]);
+      await wait(Promise.all(racers.map(racer => racer.ready)), "Eight breaker racers did not become ready in time.");
+      for (const racer of racers) racer.child.stdin.end("GO\n");
+      return await wait(results, "Eight breaker racers did not close in time.");
     } finally {
-      clearTimeout(timer);
-      for (const child of children) {
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      for (const racer of racers) {
+        if (racer.child.exitCode === null && racer.child.signalCode === null) racer.child.kill("SIGKILL");
       }
-      await Promise.all(closed);
+      await Promise.all(racers.map(racer => racer.drained));
     }
   };
   try {

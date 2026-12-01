@@ -488,36 +488,6 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
   }
 
 
-  const batchRoot = mkdtempSync(join(tmpdir(), "gcan-local-optional-patch-"));
-  try {
-    const [changedPath] = task().allowed_paths;
-    const optionalPath = "lib/optional-fixture.mjs";
-    const batchTask = task({ allowed_paths: [optionalPath, changedPath] });
-    const batchPlan = structuredClone(validPlan);
-    batchPlan.tasks[1].allowed_paths = batchTask.allowed_paths;
-    const batchArtifact = await generateLocalFactoryPlan({
-      task: batchTask, fetchImpl: makeFetch(JSON.stringify(batchPlan)),
-    });
-    const propose = (pathsToChange) => generateLocalFactoryPatch({
-      task: batchTask, plan: batchArtifact, repositoryRoot: batchRoot,
-      fetchImpl: async (url, options) => {
-        if (url.endsWith("/api/tags")) return Response.json({ models: [{ name: "test-model" }] });
-        const { format, prompt } = JSON.parse(options.body);
-        assert.equal(format.properties.files.minItems ?? 0, 0);
-        const [path] = JSON.parse(prompt).approved_patch_paths;
-        const files = pathsToChange.includes(path)
-          ? [{ path, operation: "add", content: "export const value = 42;\n" }]
-          : [];
-        return { ok: true, body: ollamaStreamBody(JSON.stringify({ schema_version: 1, files })) };
-      },
-    });
-    const patched = await propose([changedPath]);
-    assert.deepEqual(patched.patch.files.map((file) => file.path), [changedPath]);
-    await assert.rejects(propose([]), /Patch manifest failed independent validation: Patch must contain between 1 and 20 files/);
-  } finally {
-    rmSync(batchRoot, { recursive: true, force: true });
-  }
-
   const modifyRoot = mkdtempSync(join(tmpdir(), "gcan-local-model-context-"));
   try {
     mkdirSync(join(modifyRoot, "lib"));
@@ -593,6 +563,21 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     fetchImpl: makeFetch(JSON.stringify(invalidDependency)),
   }), /Generated plan failed independent validation/);
 
+  let generateCallsAfterExpiredTags = 0;
+  const slowTagsFetch = async (url) => {
+    if (url.endsWith("/api/tags")) {
+      clock += 5;
+      return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+    }
+    generateCallsAfterExpiredTags += 1;
+    throw new Error("generation must not start after the shared request deadline");
+  };
+  await assert.rejects(() => generateLocalFactoryPlan({
+    task: task(), timeoutMs: 5, fetchImpl: slowTagsFetch,
+  }), (error) => error.scope === "system" && /time budget expired before generation/.test(error.message));
+  assert.equal(generateCallsAfterExpiredTags, 0,
+    "model discovery time must be deducted from the shared inference deadline");
+
   let generateCalls = 0;
   const timeoutFetch = async (url) => {
     if (url.endsWith("/api/tags")) {
@@ -605,18 +590,77 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     task: task(), timeoutMs: 1, fetchImpl: timeoutFetch,
   }), (error) => error.scope === "system" && /Local Ollama planner generation failed or timed out/.test(error.message));
   assert.equal(generateCalls, 1);
-
-  await assert.rejects(() => generateLocalFactoryPlan({
-    task: task(), timeoutMs: 25,
-    fetchImpl: async (url) => {
-      if (!url.endsWith("/api/tags")) return timeoutFetch(url);
-      clock += 25;
-      return timeoutFetch(url);
-    },
-  }), (error) => error.scope === "system" && /Local Ollama planner generation failed or timed out/.test(error.message));
-  assert.equal(generateCalls, 1, "an exhausted listing budget must prevent generation");
 });
 
+
+test("Ollama patch generation accepts no-op batches while keeping the aggregate non-empty", async () => {
+  const optionalPath = "lib/local-adapter-optional-fixture.mjs";
+  const changedPath = "lib/local-adapter-required-fixture.mjs";
+  const multiTask = task({ allowed_paths: [optionalPath, changedPath] });
+  const multiPlan = {
+    schema_version: 1,
+    tasks: [
+      {
+        id: "inspect", title: "Inspect the allowed modules", role: "planner", action: "inspect",
+        depends_on: [], allowed_paths: [], acceptance_criteria: ["Inspect only approved modules."],
+        max_output_bytes: 1024,
+      },
+      {
+        id: "implement", title: "Propose approved module patches", role: "implementer", action: "propose_patch",
+        depends_on: ["inspect"], allowed_paths: [optionalPath, changedPath],
+        acceptance_criteria: ["Change only modules that need a change."], max_output_bytes: 16384,
+      },
+      {
+        id: "validate", title: "Validate the proposed patches", role: "tester", action: "validate_patch",
+        depends_on: ["implement"], allowed_paths: [], acceptance_criteria: ["Validate the aggregate patch."],
+        max_output_bytes: 512,
+      },
+    ],
+  };
+  const tagsResponse = { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+  const planFetch = async (url, options = {}) => url.endsWith("/api/tags")
+    ? tagsResponse
+    : { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify(multiPlan)) };
+  const accepted = await generateLocalFactoryPlan({ task: multiTask, fetchImpl: planFetch });
+  const root = mkdtempSync(join(tmpdir(), "gcan-local-noop-batch-"));
+  try {
+    mkdirSync(join(root, "lib"));
+    const patchRequests = [];
+    const patchFetch = (pathsToChange) => async (url, options = {}) => {
+      if (url.endsWith("/api/tags")) return tagsResponse;
+      const request = JSON.parse(options.body);
+      patchRequests.push(request);
+      assert.equal(request.format.properties.files.minItems, 0,
+        "the per-batch schema must permit an explicit no-op");
+      const prompt = JSON.parse(request.prompt);
+      const targetPath = prompt.approved_patch_paths[0];
+      const response = !pathsToChange.includes(targetPath)
+        ? { schema_version: 1, files: [] }
+        : { schema_version: 1, files: [{
+            path: targetPath, operation: "add", content: "export const changed = true;\\n",
+          }] };
+      return { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify(response)) };
+    };
+    const generated = await generateLocalFactoryPatch({
+      task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([changedPath]),
+    });
+    assert.equal(generated.status, "VALIDATED_PATCH");
+    assert.equal(patchRequests.length, 2);
+    assert.deepEqual(patchRequests.map(request => JSON.parse(request.prompt).approved_patch_paths), [
+      [optionalPath], [changedPath],
+    ]);
+    assert.deepEqual(generated.patch.files.map(file => file.path), [changedPath]);
+    const both = await generateLocalFactoryPatch({
+      task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([optionalPath, changedPath]),
+    });
+    assert.deepEqual(both.patch.files.map(file => file.path), [optionalPath, changedPath]);
+    await assert.rejects(generateLocalFactoryPatch({
+      task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([]),
+    }), /Patch manifest failed independent validation: Patch must contain between 1 and 20 files/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("Ollama adapter cancels an invalid provider stream instead of leaving generation running", async () => {
   let cancelled = false;
