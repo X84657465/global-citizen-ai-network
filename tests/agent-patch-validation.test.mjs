@@ -30,6 +30,17 @@ test("accepts an explicitly authorized new file and existing-file modification",
   assert.equal(result.safety.no_deletions_supported, true);
 });
 
+test("only optional generation batches may be empty", () => {
+  const empty = manifest([]);
+  const batch = scopePatchTaskToBatch(task, existing);
+  const options = { allowEmptyBatch: true };
+  assert.deepEqual(validatePatchManifest(empty, batch, existing, options).files, []);
+  assert.throws(() => validatePatchManifest(empty, task, existing), /between 1 and 20 files/);
+  assert.throws(() => validatePatchManifest(empty, {
+    ...batch, required_patch_paths: existing,
+  }, existing, options), /missing a required output path/);
+});
+
 test("rejects files outside the task's exact allowlist", () => {
   assert.throws(
     () => validatePatchManifest(manifest([file("app/account/page.tsx", "add")]), task, existing),

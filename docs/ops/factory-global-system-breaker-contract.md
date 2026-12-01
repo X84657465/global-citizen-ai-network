@@ -9,11 +9,11 @@ Prevent a shared infrastructure or dependency failure from causing the local Fac
 The SQLite singleton `factory_local_system_breaker` stores:
 
 - `failure_count`: consecutive queue-wide system failures since the last successful task completion observed at or after the active cooldown deadline.
-- `cooldown_until`: absolute Unix timestamp in milliseconds. A claim is blocked while this value is greater than the queue's current clock.
+- `cooldown_until`: a signed Unix timestamp in milliseconds, or `NULL` when no cooldown has been set. A claim is blocked while a stored deadline is greater than the queue's current clock.
 - `last_error`: bounded diagnostic summary from the most recent system failure.
 - `updated_at`: state update timestamp.
 
-The row is created idempotently when the queue opens. Existing task databases are upgraded additively by `CREATE TABLE IF NOT EXISTS`; existing task, event, lease, coordinator, and publication records are not rewritten.
+The row is created idempotently when the queue opens. Databases using the previous zero sentinel are upgraded in a transaction. The upgrade converts an idle zero to `NULL` and preserves recorded failure deadlines, including a deadline at the Unix epoch. Existing task, event, lease, coordinator, and publication records are not rewritten.
 
 ## State transitions
 
@@ -22,7 +22,7 @@ The row is created idempotently when the queue opens. Existing task databases ar
 3. `claim()` checks the persisted deadline inside the existing SQLite `BEGIN IMMEDIATE` transaction, after lease recovery and before task selection. The same transaction also enforces the existing global single-running-task invariant. All processes sharing the database therefore serialize both the cooldown gate and task admission.
 4. When the cooldown has expired, the existing single-running-task invariant admits at most one running task across all processes. That task occupies the existing worker lease; no second breaker table or separate probe lease is needed. Competing claims return `null` until the running task completes or its lease is recovered.
 5. `fail(scope: "task")` does not modify the global breaker.
-6. A successful completion resets `failure_count`, `cooldown_until`, and `last_error` atomically only when `cooldown_until <= completion time`. A task that was already running when a system failure opened an active cooldown may finish, but its success before the deadline does not prove the shared dependency has recovered and must not clear the breaker.
+6. A successful completion resets `failure_count`, `cooldown_until`, and `last_error` atomically only when there is no deadline or `cooldown_until <= completion time`. A task that was already running when a system failure opened an active cooldown may finish, but its success before the deadline does not prove the shared dependency has recovered and must not clear the breaker.
 7. A successful completion at or after the deadline is the recovery signal and resets the breaker. A new system-scoped failure instead increments the global count and establishes the next bounded cooldown. Cooldown expiry alone does not erase failure history.
 8. If the running worker crashes, the existing lease-expiry and recovery path remains authoritative; after recovery, the normal serialized claim path may admit the next task.
 

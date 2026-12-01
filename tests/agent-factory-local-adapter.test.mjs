@@ -321,7 +321,7 @@ test("local planner generation contract rejects loose budgets and incomplete dep
 
 
 
-test("Ollama planner provider boundary validates generated JSON, budgets, dependencies and timeout failures", async () => {
+test("Ollama planner provider boundary validates generated JSON, budgets, dependencies and timeout failures", async (t) => {
   const validPlan = {
     schema_version: 1,
     tasks: [
@@ -361,6 +361,8 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     return { ok: true, status: 200, body: ollamaStreamBody(responseText) };
   };
 
+  let clock = 0;
+  t.mock.method(performance, "now", () => clock);
   const validRequests = [];
   const observedTimeouts = [];
   const originalAbortTimeout = AbortSignal.timeout;
@@ -372,7 +374,13 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     };
     accepted = await generateLocalFactoryPlan({
       task: task(),
-      fetchImpl: makeFetch(JSON.stringify(validPlan), (request) => validRequests.push(request)),
+      fetchImpl: async (url, options) => {
+        const response = await makeFetch(JSON.stringify(validPlan), (request) => validRequests.push(request))(url, options);
+        if (url.endsWith("/api/tags")) {
+          return { ...response, json: async () => { clock += 25; return response.json(); } };
+        }
+        return response;
+      },
     });
   } finally {
     AbortSignal.timeout = originalAbortTimeout;
@@ -424,7 +432,7 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
   assert.ok(validRequests[0].options.num_ctx >= defaultPlannerPromptBytes + 1024 + 512,
     "planner context must reserve space for the complete task prompt and output");
   assert.ok(validRequests[0].options.num_ctx <= 32768);
-  assert.ok(observedTimeouts.includes(420_000), "cold local model inference gets a bounded five-minute timeout");
+  assert.deepEqual(observedTimeouts, [10_000, 419_975], "listing and generation share the configured budget");
 
 
   const largeTask = task({
@@ -479,6 +487,36 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     rmSync(patchRoot, { recursive: true, force: true });
   }
 
+
+  const batchRoot = mkdtempSync(join(tmpdir(), "gcan-local-optional-patch-"));
+  try {
+    const [changedPath] = task().allowed_paths;
+    const optionalPath = "lib/optional-fixture.mjs";
+    const batchTask = task({ allowed_paths: [optionalPath, changedPath] });
+    const batchPlan = structuredClone(validPlan);
+    batchPlan.tasks[1].allowed_paths = batchTask.allowed_paths;
+    const batchArtifact = await generateLocalFactoryPlan({
+      task: batchTask, fetchImpl: makeFetch(JSON.stringify(batchPlan)),
+    });
+    const propose = (pathsToChange) => generateLocalFactoryPatch({
+      task: batchTask, plan: batchArtifact, repositoryRoot: batchRoot,
+      fetchImpl: async (url, options) => {
+        if (url.endsWith("/api/tags")) return Response.json({ models: [{ name: "test-model" }] });
+        const { format, prompt } = JSON.parse(options.body);
+        assert.equal(format.properties.files.minItems ?? 0, 0);
+        const [path] = JSON.parse(prompt).approved_patch_paths;
+        const files = pathsToChange.includes(path)
+          ? [{ path, operation: "add", content: "export const value = 42;\n" }]
+          : [];
+        return { ok: true, body: ollamaStreamBody(JSON.stringify({ schema_version: 1, files })) };
+      },
+    });
+    const patched = await propose([changedPath]);
+    assert.deepEqual(patched.patch.files.map((file) => file.path), [changedPath]);
+    await assert.rejects(propose([]), /Patch manifest failed independent validation: Patch must contain between 1 and 20 files/);
+  } finally {
+    rmSync(batchRoot, { recursive: true, force: true });
+  }
 
   const modifyRoot = mkdtempSync(join(tmpdir(), "gcan-local-model-context-"));
   try {
@@ -567,6 +605,16 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     task: task(), timeoutMs: 1, fetchImpl: timeoutFetch,
   }), (error) => error.scope === "system" && /Local Ollama planner generation failed or timed out/.test(error.message));
   assert.equal(generateCalls, 1);
+
+  await assert.rejects(() => generateLocalFactoryPlan({
+    task: task(), timeoutMs: 25,
+    fetchImpl: async (url) => {
+      if (!url.endsWith("/api/tags")) return timeoutFetch(url);
+      clock += 25;
+      return timeoutFetch(url);
+    },
+  }), (error) => error.scope === "system" && /Local Ollama planner generation failed or timed out/.test(error.message));
+  assert.equal(generateCalls, 1, "an exhausted listing budget must prevent generation");
 });
 
 

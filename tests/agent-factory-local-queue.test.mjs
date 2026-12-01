@@ -1155,7 +1155,7 @@ test("queue-wide system breaker blocks unrelated tasks across restart and proces
       child.stdout.setEncoding("utf8");
       child.stdout.on("data", (chunk) => { output += chunk; });
       child.once("error", reject);
-      child.once("exit", (code) => code === 0
+      child.once("close", (code) => code === 0
         ? resolve(output)
         : reject(new Error("Breaker child process exited with code " + code + ".")));
     });
@@ -1169,7 +1169,7 @@ test("queue-wide system breaker blocks unrelated tasks across restart and proces
     const sql = new DatabaseSync(databasePath);
     try {
       const breaker = sql.prepare("SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1").get();
-      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: 0, last_error: null });
+      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: null, last_error: null });
     } finally {
       sql.close();
     }
@@ -1189,7 +1189,7 @@ test("task-scoped failures do not trip the queue-wide system breaker", () => {
     const sql = new DatabaseSync(join(directory, "factory.sqlite"));
     try {
       const breaker = sql.prepare("SELECT failure_count,cooldown_until FROM factory_local_system_breaker WHERE id=1").get();
-      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: 0 });
+      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: null });
     } finally {
       sql.close();
     }
@@ -1231,7 +1231,7 @@ test("existing queue databases acquire the global breaker table without losing q
       assert.deepEqual({ ...breaker }, {
         id: 1,
         failure_count: 0,
-        cooldown_until: 0,
+        cooldown_until: null,
         last_error: null,
       });
     } finally {
@@ -1242,6 +1242,59 @@ test("existing queue databases acquire the global breaker table without losing q
     rmSync(directory, { recursive: true, force: true });
   }
 });
+test("idle and active breaker states work before the Unix epoch", () => {
+  let current = -2_000;
+  withQueue((queue) => {
+    for (const id of ["A", "B"]) queue.add({ id, title: id, payload: {} });
+    const task = queue.claim("initial");
+    assert.equal(task.id, "A");
+    queue.fail("A", "initial", task.lease_token, "system unavailable", { scope: "system" });
+    current = -1_001;
+    assert.equal(queue.claim("probe", { excludeTaskIds: ["A"] }), null);
+    current = -1_000;
+    const probe = queue.claim("probe", { excludeTaskIds: ["A"] });
+    assert.equal(probe.id, "B");
+    queue.complete("B", "probe", probe.lease_token, { ok: true });
+    assert.equal(queue.claim("recovered").id, "A");
+  }, { now: () => current, systemRetryDelayMs: 1_000 });
+});
+
+test("breaker migration preserves a real deadline at the Unix epoch", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-zero-migration-"));
+  const databasePath = join(directory, "factory.sqlite");
+  let current = -1;
+  try {
+    const legacy = new DatabaseSync(databasePath);
+    try {
+      legacy.exec(`
+        CREATE TABLE factory_local_system_breaker (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          failure_count INTEGER NOT NULL DEFAULT 0 CHECK (failure_count >= 0),
+          cooldown_until INTEGER NOT NULL DEFAULT 0 CHECK (cooldown_until >= 0),
+          last_error TEXT,
+          updated_at TEXT NOT NULL
+        );
+        INSERT INTO factory_local_system_breaker VALUES (1, 1, 0, 'legacy failure', CURRENT_TIMESTAMP);
+      `);
+    } finally {
+      legacy.close();
+    }
+    const queue = createLocalFactoryQueue({ databasePath, now: () => current, systemRetryDelayMs: 1_000 });
+    try {
+      queue.add({ id: "A", title: "Wait until the epoch", payload: {} });
+      assert.equal(queue.claim("worker"), null);
+      current = 0;
+      const task = queue.claim("worker");
+      assert.equal(task.id, "A");
+      assert.equal(queue.fail("A", "worker", task.lease_token, "second failure", { scope: "system" }).available_at, 2_000);
+    } finally {
+      queue.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("global breaker expiry admits exactly one of eight competing processes", async () => {
   const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-expiry-"));
   const databasePath = join(directory, "factory.sqlite");
@@ -1255,21 +1308,56 @@ test("global breaker expiry admits exactly one of eight competing processes", as
   const script = [
     `import { createLocalFactoryQueue } from ${JSON.stringify(moduleUrl)};`,
     'const q = createLocalFactoryQueue({ databasePath: process.argv[1], now: () => Number(process.argv[2]) });',
-    'try { process.stdout.write(JSON.stringify(q.claim(process.argv[3], { excludeTaskIds: ["A"] })?.id ?? null)); } finally { q.close(); }',
+    'try {',
+    '  await new Promise((resolve) => { process.once("message", resolve); process.send("ready"); });',
+    '  process.disconnect();',
+    '  process.stdout.write(JSON.stringify(q.claim(process.argv[3], { excludeTaskIds: ["A"] })?.id ?? null));',
+    '} finally { q.close(); }',
   ].join("\n");
-  const race = (clock) => Promise.all(Array.from({ length: 8 }, (_, i) => new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(clock), "racer-" + i], {
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let stdout = "", stderr = "";
-    child.stdout.on("data", chunk => { stdout += chunk; });
-    child.stderr.on("data", chunk => { stderr += chunk; });
-    child.once("error", reject);
-    child.once("close", code => {
-      if (code !== 0) return reject(new Error("Breaker racer failed: " + stderr));
-      try { resolve(JSON.parse(stdout)); } catch (error) { reject(error); }
-    });
-  })));
+  const race = async (clock) => {
+    const children = [];
+    const closed = [];
+    const ready = new Set();
+    const racers = Array.from({ length: 8 }, (_, i) => new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(clock), "racer-" + i], {
+        stdio: ["ignore", "pipe", "pipe", "ipc"],
+      });
+      children.push(child);
+      closed.push(new Promise((resolveClose) => child.once("close", resolveClose)));
+      let stdout = "", stderr = "";
+      child.stdout.on("data", chunk => { stdout += chunk; });
+      child.stderr.on("data", chunk => { stderr += chunk; });
+      child.once("error", reject);
+      child.once("message", (message) => {
+        if (message !== "ready") return reject(new Error("Unexpected breaker racer message."));
+        ready.add(child);
+        if (ready.size === 8) {
+          for (const racer of children) racer.send("claim", (error) => { if (error) reject(error); });
+        }
+      });
+      child.once("close", code => {
+        if (code !== 0 || !ready.has(child)) return reject(new Error("Breaker racer failed: " + stderr));
+        try { resolve(JSON.parse(stdout)); } catch (error) { reject(error); }
+      });
+    }));
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.all(racers),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error(
+            ready.size < 8 ? "Breaker racers did not all become ready." : "Breaker racer claims timed out.",
+          )), 30_000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      for (const child of children) {
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      }
+      await Promise.all(closed);
+    }
+  };
   try {
     for (const id of ["A", "B", "C"]) queue.add({ id, title: "breaker " + id, payload: {} });
     const task = queue.claim("initial");
@@ -1333,7 +1421,7 @@ test("committed system cooldown survives abrupt worker termination and replaceme
     const sql = new DatabaseSync(databasePath);
     try {
       assert.deepEqual({ ...sql.prepare("SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1").get() }, {
-        failure_count: 0, cooldown_until: 0, last_error: null,
+        failure_count: 0, cooldown_until: null, last_error: null,
       });
     } finally { sql.close(); }
   } finally {
@@ -1389,7 +1477,7 @@ test("breaker transitions roll back atomically when coordinator outbox insertion
       unblockOutbox();
       assert.equal(queue.complete("B", "worker-b", b.lease_token, { ok: true }).status, "succeeded");
       assert.equal(breaker().failure_count, 0);
-      assert.equal(breaker().cooldown_until, 0);
+      assert.equal(breaker().cooldown_until, null);
       const [nextRunning, succeeded] = queue.listPendingCoordinatorStates();
       assert.equal(succeeded.state.predecessor_event_id, nextRunning.event_id);
       assert.equal(succeeded.state.status, "succeeded");
