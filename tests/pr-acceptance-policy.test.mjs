@@ -509,12 +509,12 @@ test("merge audit uses merged_at as a strict cutoff for historical CI and Prefli
   assert.match(source, /submittedAt > evidenceCutoff/);
 });
 
-test("merge audit does not select a post-merge retry over an earlier eligible attempt", async () => {
+test("merge audit evaluates only the latest pre-merge attempt and never falls back to an earlier success", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
-  assert.match(source, /for \(let attemptNumber = 1; attemptNumber <= run\.run_attempt; attemptNumber \+= 1\)/);
-  assert.match(source, /eligible\.sort\(\(a, b\) => b\.completedAt - a\.completedAt\)/);
-  assert.match(source, /if \(eligible\.length\) return eligible\[0\]\.summary/);
+  assert.match(source, /const selection = selectLatestPreMergeAttempt\(attempts, evidenceCutoff\)/);
+  assert.match(source, /if \(attemptFailedBeforeMerge \|\| \(attemptBeforeMerge && jobsBeforeMerge\)\) return summary/);
+  assert.doesNotMatch(source, /eligible\.sort/);
   assert.match(source, /status: 'not_completed_by_merge'/);
 });
 
