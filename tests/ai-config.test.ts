@@ -68,3 +68,30 @@ test("rejects oversized endpoint, key, and model configuration", () => {
   withConfig({ AI_API_KEY: "x".repeat(4097) }, () => assert.equal(getAiRuntimeConfig(), null));
   withConfig({ AI_MODEL: "x".repeat(161) }, () => assert.equal(getAiRuntimeConfig(), null));
 });
+
+
+test("rejects non-loopback HTTP endpoints even when their host resembles loopback", () => {
+  for (const url of [
+    "http://localhost.example.test/v1",
+    "http://127.0.0.2:11434/v1",
+    "http://0.0.0.0:11434/v1",
+    "http://[::2]:11434/v1",
+    "http://169.254.169.254/latest/meta-data",
+  ]) {
+    withConfig({ AI_BASE_URL: url }, () => assert.equal(getAiRuntimeConfig(), null, url));
+  }
+});
+
+test("fails closed for unsupported providers and non-positive or non-finite pricing", () => {
+  withConfig({ AI_PROVIDER: "another-provider" }, () => assert.equal(getAiRuntimeConfig(), null));
+  for (const value of ["0", "-1", "NaN", "Infinity"]) {
+    withConfig({ AI_MAX_REQUEST_COST_TWD: value }, () => assert.equal(getAiRuntimeConfig(), null));
+    withConfig({ AI_INPUT_COST_PER_MILLION_TWD: value }, () => assert.equal(getAiRuntimeConfig(), null));
+    withConfig({ AI_OUTPUT_COST_PER_MILLION_TWD: value }, () => assert.equal(getAiRuntimeConfig(), null));
+  }
+});
+
+test("caps configured provider timeouts and falls back for invalid timeout values", () => {
+  withConfig({ AI_TIMEOUT_MS: "120000" }, () => assert.equal(getAiRuntimeConfig()?.timeoutMs, 60000));
+  withConfig({ AI_TIMEOUT_MS: "not-a-number" }, () => assert.equal(getAiRuntimeConfig()?.timeoutMs, 30000));
+});
