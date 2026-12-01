@@ -26,6 +26,10 @@ export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | 
       typeof claims.ref !== "string" || typeof claims.event_name !== "string" ||
       typeof claims.workflow_sha !== "string" || !/^[0-9a-f]{40}$/i.test(claims.workflow_sha)) return null;
   const workflowRef = normalize(claims.workflow_ref);
+  const expectedSubject = "repo:" + EXPECTED_REPOSITORY.toLowerCase() + ":ref:refs/heads/main";
+  const jobWorkflowRef = claims.job_workflow_ref;
+  if (normalize(claims.sub) !== expectedSubject ||
+      (jobWorkflowRef != null && normalize(jobWorkflowRef) !== workflowRef)) return null;
   if (workflowRef === (workflowPrefix + "factory-local-loop-windows-validation.yml@" + claims.ref).toLowerCase()) {
     const ownerTriggeredSmoke = normalize(claims.actor) === expectedOwner.toLowerCase();
     if (ownerTriggeredSmoke && claims.event_name === "workflow_dispatch" && claims.ref === "refs/heads/main") return "smoke";
