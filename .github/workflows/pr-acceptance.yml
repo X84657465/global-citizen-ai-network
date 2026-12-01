@@ -55,8 +55,73 @@ jobs:
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
             const policy = require(policyPath);
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable } = policy;
-            // The workflow checks out trusted main policy; keep metadata-run filtering local
+            const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
+            // The workflow intentionally checks out the trusted default-branch policy.
+            // During bootstrap, that policy may predate newly added classifier exports.
+            // Keep these compatibility classifiers in the trusted workflow itself;
+            // never load the candidate branch's policy code in this privileged event.
+            const isFactoryAcceptanceApplicable = typeof policy.isFactoryAcceptanceApplicable === 'function'
+              ? policy.isFactoryAcceptanceApplicable
+              : (changedFiles) => {
+                  if (!Array.isArray(changedFiles) ||
+                      changedFiles.some(value => typeof value !== 'string' || value.length === 0)) {
+                    throw new TypeError('Factory applicability fallback requires complete changed-file paths.');
+                  }
+                  const exactPaths = new Set([
+                    '.github/workflows/agent-task-preflight.yml',
+                    '.github/workflows/factory-exact-head-linux-regression.yml',
+                    '.github/workflows/factory-local-loop-windows-validation.yml',
+                    'lib/agent-factory-coordinator-oidc-identity.mjs',
+                    'lib/agent-factory-cross-executor-coordinator.mjs',
+                    'lib/agent-factory-issue-intake-reservation.mjs',
+                    'lib/agent-factory-policy.mjs',
+                    'lib/agent-factory-publication-fencing.mjs',
+                    'lib/agent-factory-trusted-oracle.mjs',
+                    'lib/agent-generated-test-contract.mjs',
+                    'lib/agent-neural-decision.mjs',
+                    'lib/agent-patch-validation.mjs',
+                    'lib/agent-path-safety.mjs',
+                    'lib/agent-plan-validation.mjs',
+                    'lib/agent-write-policy.mjs',
+                    'lib/ollama-generate-stream.mjs',
+                    'lib/ollama-patch-batches.mjs',
+                    'scripts/factory-coordinator-smoke-test.mjs',
+                    'scripts/factory-local.mjs',
+                    'scripts/windows/Start-FactoryWorker.ps1',
+                    'scripts/windows/Test-FactoryWorker.ps1',
+                    'tests/agent-factory-coordinator-oidc-identity.test.mjs',
+                    'tests/agent-factory-cross-executor-coordinator.test.mjs',
+                    'tests/agent-factory-issue-intake-reservation.test.mjs',
+                    'tests/agent-factory-publication-fencing.test.mjs',
+                    'tests/agent-factory-trusted-oracle.test.mjs',
+                    'tests/ci-trigger-policy.test.mjs',
+                    'tests/factory-coordinator-authorization.test.mjs',
+                    'tests/factory-local-loop-workflow-policy.test.mjs'
+                  ]);
+                  return changedFiles.some(value => exactPaths.has(value) ||
+                    value.startsWith('supabase/functions/factory-coordinator/') ||
+                    (value.startsWith('lib/agent-factory-local-') && value.endsWith('.mjs')) ||
+                    (value.startsWith('tests/agent-factory-local-') && value.endsWith('.test.mjs')));
+                };
+            const isCandidateAdmissionPolicyApplicable = typeof policy.isCandidateAdmissionPolicyApplicable === 'function'
+              ? policy.isCandidateAdmissionPolicyApplicable
+              : (changedFiles) => {
+                  if (!Array.isArray(changedFiles) ||
+                      changedFiles.some(value => typeof value !== 'string' || !value.trim())) {
+                    throw new TypeError('Candidate admission applicability fallback requires complete changed-file paths.');
+                  }
+                  const policyPaths = new Set([
+                    '.github/workflows/ci.yml',
+                    '.github/workflows/factory-candidate-admission.yml',
+                    'tests/factory-candidate-admission-policy.test.mjs',
+                    'scripts/factory-candidate-policy-applicability.mjs',
+                    'scripts/pr-acceptance-policy.cjs',
+                    '.github/workflows/pr-acceptance.yml',
+                    'tests/pr-acceptance-policy.test.mjs'
+                  ]);
+                  return changedFiles.some(value => policyPaths.has(value));
+                };
+            // Keep metadata-run filtering local so an older default-branch policy export cannot crash the gate.
             // so an older default-branch policy export cannot crash the acceptance gate.
             const normalizeWorkflowPath = policy.normalizeWorkflowPath ??
               ((value) => typeof value === 'string' ? value.replace(/@.*$/, '') : null);
