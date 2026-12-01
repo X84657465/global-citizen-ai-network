@@ -40,6 +40,60 @@ on:
   pull_request_target:
     branches: [main]
     types: [opened, synchronize, reopened, labeled]
+    paths:
+      - .github/workflows/factory-local-loop-windows-validation.yml
+      - .github/workflows/ci.yml
+      - .github/workflows/agent-task-preflight.yml
+      - .github/workflows/main-merge-audit.yml
+      - .github/workflows/pr-acceptance.yml
+      - lib/agent-factory-*.mjs
+      - lib/agent-factory/**
+      - lib/agent-publisher-*.mjs
+      - lib/agent-task-pr-metadata*.mjs
+      - lib/agent-task-validation.mjs
+      - lib/agent-plan-validation.mjs
+      - lib/agent-patch-validation.mjs
+      - lib/agent-task-queue.mjs
+      - lib/agent-path-safety.mjs
+      - lib/agent-scratch-evidence.mjs
+      - lib/agent-failure-scope.mjs
+      - lib/agent-factory-policy.mjs
+      - lib/ollama-patch-batches.mjs
+      - lib/ollama-generate-stream.mjs
+      - lib/github-api-client.mjs
+      - scripts/agent-factory-*.mjs
+      - scripts/agent-factory/**
+      - scripts/factory-coordinator-*.mjs
+      - scripts/publish-agent-patch*.mjs
+      - scripts/resolve-agent-task-pr*.mjs
+      - scripts/generate-agent-patch*.mjs
+      - scripts/apply-agent-patch-to-scratch*.mjs
+      - scripts/prepare-agent-task.mjs
+      - scripts/select-agent-task.mjs
+      - scripts/generate-agent-plan.mjs
+      - scripts/windows/Start-FactoryWorker.ps1
+      - scripts/windows/Test-FactoryWorker.ps1
+      - supabase/functions/factory-coordinator/**
+      - supabase/migrations/*.sql
+      - supabase/tests/*.sql
+      - tests/agent-factory*.test.mjs
+      - tests/agent-publisher*.test.mjs
+      - tests/agent-task-pr-metadata*.test.mjs
+      - tests/agent-task-validation.test.mjs
+      - tests/agent-plan-validation.test.mjs
+      - tests/agent-patch-validation.test.mjs
+      - tests/agent-task-queue.test.mjs
+      - tests/agent-path-safety.test.mjs
+      - tests/agent-scratch-evidence.test.mjs
+      - tests/agent-failure-scope.test.mjs
+      - tests/agent-factory-policy.test.mjs
+      - tests/ollama-patch-batches.test.mjs
+      - tests/ollama-generate-stream.test.mjs
+      - tests/github-api-client.test.mjs
+      - tests/github-pagination.test.mjs
+      - tests/factory-coordinator-*.test.mjs
+      - tests/factory-local-loop-workflow-policy.test.mjs
+      - tests/ci-trigger-policy.test.mjs
 
 permissions:
   contents: read
@@ -49,11 +103,11 @@ permissions:
 # revision; manual dispatches do not cancel a running diagnostic attempt.
 concurrency:
   group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' && 'factory-local-loop-windows-validation-pr-789') || 'factory-local-loop-windows-validation' }}
-  cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.pull_request.number == 789 && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}
+  cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}
 
 jobs:
   trusted-live-fencing:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.candidate_pr_number == 789
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.candidate_pr_number > 0
     name: Trusted main Coordinator smoke — no candidate checkout
     runs-on: ubuntu-latest
     permissions:
@@ -86,13 +140,13 @@ jobs:
           test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
           [[ "${GITHUB_ACTOR,,}" == "${GITHUB_REPOSITORY_OWNER,,}" ]]
           [[ "${FACTORY_TRIGGERING_ACTOR,,}" == "${GITHUB_REPOSITORY_OWNER,,}" ]]
-          test "$FACTORY_CANDIDATE_PR_NUMBER" = "789"
+          [[ "$FACTORY_CANDIDATE_PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
           [[ "$FACTORY_CANDIDATE_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_WORKFLOW_SHA"
           test "$FACTORY_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/factory-local-loop-windows-validation.yml@refs/heads/main"
 
-      - name: Re-fetch exact owner PR #789 and bind candidate HEAD
+      - name: Re-fetch exact owner PR and bind candidate HEAD
         uses: actions/github-script@v7
         env:
           FACTORY_CANDIDATE_PR_NUMBER: ${{ inputs.candidate_pr_number }}
@@ -102,18 +156,18 @@ jobs:
             const expectedRepository = `${context.repo.owner}/${context.repo.repo}`;
             const candidatePrNumber = Number(process.env.FACTORY_CANDIDATE_PR_NUMBER);
             const candidateHeadSha = process.env.FACTORY_CANDIDATE_HEAD_SHA;
-            if (candidatePrNumber !== 789 || !/^[0-9a-f]{40}$/i.test(candidateHeadSha || '')) {
-              throw new Error('Trusted live fencing requires PR #789 and a full candidate HEAD SHA.');
+            if (!Number.isSafeInteger(candidatePrNumber) || candidatePrNumber < 1 || !/^[0-9a-f]{40}$/i.test(candidateHeadSha || '')) {
+              throw new Error('Trusted live fencing requires a positive PR number and a full candidate HEAD SHA.');
             }
             const response = await github.rest.pulls.get({
               owner: context.repo.owner, repo: context.repo.repo, pull_number: candidatePrNumber
             });
             const candidate = response.data;
-            if (candidate.number !== 789 || candidate.state !== 'open' || candidate.merged !== false ||
+            if (candidate.number !== candidatePrNumber || candidate.state !== 'open' || candidate.merged !== false ||
                 candidate.base?.ref !== 'main' || candidate.base?.repo?.full_name !== expectedRepository ||
                 candidate.head?.repo?.full_name !== expectedRepository || candidate.head?.sha !== candidateHeadSha ||
                 candidate.user?.login?.toLowerCase() !== context.repo.owner.toLowerCase()) {
-              throw new Error('PR #789 is not the open, owner-authored, same-repository candidate at the supplied exact HEAD.');
+              throw new Error('Candidate PR is not open, owner-authored, same-repository, and at the supplied exact HEAD.');
             }
             core.info(`Verified PR #${candidate.number} exact candidate HEAD ${candidate.head.sha}.`);
 
@@ -124,7 +178,7 @@ jobs:
         run: node scripts/factory-coordinator-smoke-test.mjs
 
   windows-local-loop-validation:
-    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') && github.actor == github.repository_owner))
+    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') && github.actor == github.repository_owner))
     name: Windows local queue, worker and SQLite read-back
     runs-on: windows-latest
     permissions:
@@ -299,7 +353,7 @@ jobs:
           Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
 
   linux-ollama-agent-validation:
-    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.number == 789) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') && github.actor == github.repository_owner)
+    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') && github.actor == github.repository_owner)
     name: Linux Ollama agent and sandbox read-back
     runs-on: ubuntu-latest
     permissions:
