@@ -139,6 +139,20 @@ test("two ordinary members are isolated across profile, workspace, AI, and contr
   assert.match(output, /1,1,1,1,1,1,1,1$/, "member A should only see their own rows in every owner-scoped table");
 });
 
+test("member B sees only their own contribution and reward ledger rows", () => {
+  const f = fixture();
+  const output = sql(`
+    ${f.setup}
+    ${asMember(f.b, `
+      select
+        (select count(*) from public.contribution_ledger) || ',' ||
+        (select count(*) from public.reward_ledger);
+    `)}
+    rollback;
+  `);
+  assert.match(output, /1,1$/, "member B should see exactly their own contribution and reward ledger rows");
+});
+
 test("cross-member reads and mutations cannot expose or alter another member's records", () => {
   const f = fixture();
   const output = sql(`
