@@ -265,3 +265,14 @@ test("Linux preflight validates PR #797 policy and exact PR #789 candidate", () 
     "tests/ollama-patch-batches.test.mjs",
   ]) assert.ok(preflightWorkflow.includes(path), "PR #789 exact-head suite must include " + path);
 });
+
+
+test("Windows harness classifies unauthenticated GitHub CLI as BLOCKED instead of throwing on native stderr", () => {
+  const source = readFileSync(new URL("../scripts/windows/Test-FactoryWorker.ps1", import.meta.url), "utf8");
+  assert.ok(source.includes("$previousErrorActionPreference = $ErrorActionPreference"));
+  assert.ok(source.includes('$ErrorActionPreference = "Continue"'));
+  assert.ok(source.includes("& $gh.Source auth status *> $null"));
+  assert.ok(source.includes("$ghAuthExitCode = $LASTEXITCODE"));
+  assert.ok(source.includes('Add-Check "GitHub CLI authentication" "BLOCKED"'));
+  assert.ok(source.includes("$ErrorActionPreference = $previousErrorActionPreference"));
+});
