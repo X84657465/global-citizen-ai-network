@@ -168,7 +168,7 @@ jobs:
             "lib/agent-factory-local-publication-contract.mjs",
             "lib/agent-factory-local-issue-intake.mjs",
             "lib/agent-factory-local-sandbox.mjs",
-            "lib/agent-factory-trusted-oracle.mjs",
+            "lib/agent-factory-trusted-oracle.mjs"
           )
           foreach ($path in $paths) {
             if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
