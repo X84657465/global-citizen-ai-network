@@ -33,7 +33,7 @@ test("Factory Windows E2E admits trusted owner PRs only for Factory-related path
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
   assert.ok(workflow.includes("runs-on: [self-hosted, Windows, X64]"));
   assert.ok(workflow.includes("tests/factory-local-loop-workflow-policy.test.mjs"));
-  assert.ok(workflow.includes(".github/workflows/ci.yml"));
+  assert.ok(pullRequest[1].includes(".github/workflows/ci.yml"), "Core CI workflow changes must trigger Factory E2E");
 });
 
 test("local-only Windows validation has no repository write permissions", () => {
