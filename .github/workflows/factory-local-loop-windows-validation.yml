@@ -55,6 +55,30 @@ on:
       - .github/workflows/main-merge-audit.yml
       - .github/workflows/pr-acceptance.yml
       - .github/workflows/ci.yml
+      - lib/agent-task-validation.mjs
+      - lib/agent-plan-validation.mjs
+      - lib/agent-patch-validation.mjs
+      - lib/agent-task-queue.mjs
+      - lib/agent-path-safety.mjs
+      - lib/agent-scratch-evidence.mjs
+      - lib/agent-factory-policy.mjs
+      - lib/github-api-client.mjs
+      - scripts/prepare-agent-task.mjs
+      - scripts/select-agent-task.mjs
+      - scripts/generate-agent-plan.mjs
+      - scripts/generate-agent-patch.mjs
+      - scripts/apply-agent-patch-to-scratch.mjs
+      - scripts/windows/Start-FactoryWorker.ps1
+      - scripts/windows/Test-FactoryWorker.ps1
+      - tests/agent-task-validation.test.mjs
+      - tests/agent-plan-validation.test.mjs
+      - tests/agent-patch-validation.test.mjs
+      - tests/agent-task-queue.test.mjs
+      - tests/agent-path-safety.test.mjs
+      - tests/agent-scratch-evidence.test.mjs
+      - tests/agent-factory-policy.test.mjs
+      - tests/github-api-client.test.mjs
+      - tests/github-pagination.test.mjs
       - lib/agent-factory-*.mjs
       - lib/agent-factory/**
       - lib/agent-publisher-*.mjs
