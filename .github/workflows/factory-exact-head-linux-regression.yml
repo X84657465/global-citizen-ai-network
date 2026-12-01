@@ -1,8 +1,27 @@
 name: Factory Exact-Head Linux Regression
 
-run-name: "Factory regression PR #${{ github.event.pull_request.number }} @ ${{ github.event.pull_request.head.sha }}"
+run-name: "Factory regression ${{ github.event.pull_request.number || github.ref_name }} @ ${{ github.event.pull_request.head.sha || github.sha }}"
 
 on:
+  push:
+    branches: [codex/factory-global-system-breaker-v1]
+    paths:
+      - ".github/workflows/factory-exact-head-linux-regression.yml"
+      - "lib/agent-factory-local-*.mjs"
+      - "lib/agent-factory-cross-executor-coordinator.mjs"
+      - "lib/agent-factory-trusted-oracle.mjs"
+      - "lib/agent-patch-validation.mjs"
+      - "lib/ollama-generate-stream.mjs"
+      - "lib/ollama-patch-batches.mjs"
+      - "scripts/factory-local.mjs"
+      - "scripts/windows/Test-FactoryWorker.ps1"
+      - "tests/agent-factory-local-*.test.mjs"
+      - "tests/agent-factory-issue-intake-reservation.test.mjs"
+      - "tests/agent-factory-cross-executor-coordinator.test.mjs"
+      - "tests/agent-factory-publication-fencing.test.mjs"
+      - "tests/agent-patch-validation.test.mjs"
+      - "tests/ollama-generate-stream.test.mjs"
+      - "tests/ollama-patch-batches.test.mjs"
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, ready_for_review]
@@ -28,11 +47,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: factory-exact-head-linux-regression-pr-${{ github.event.pull_request.number }}
+  group: factory-exact-head-linux-regression-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   factory-regression:
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.actor == github.repository_owner)
     name: Exact-head Factory regression tests (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -42,7 +62,7 @@ jobs:
       - name: Checkout exact candidate HEAD
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           fetch-depth: 1
 
@@ -58,7 +78,7 @@ jobs:
         id: identity
         shell: bash
         env:
-          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           actual_sha="$(git rev-parse HEAD)"
