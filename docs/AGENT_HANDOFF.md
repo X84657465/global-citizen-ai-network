@@ -5252,3 +5252,46 @@ PR heads (latest recorded exact candidates): #789 `49ef2d243713846be040d14278add
 - GPT5: evidence refresh and handoff completed; no Factory code change, independent approval, PR un-Draft, merge, deployment, or 24-hour unattended operation is claimed.
 
 **Round 126 result:** live Main and all three PR heads re-fetched; exact SHA comparisons and job-level terminal/in-progress/queued/skipped states recorded. Main Actions remain UNKNOWN / NOT OBSERVED; Vercel is externally rate-limited. All PRs remain OPEN / Draft / unmerged with zero formal APPROVED reviews. Factory P0 and autonomous end-to-end acceptance remain NOT ACCEPTED. No unsafe overlapping write or false-green was made.
+
+
+
+---
+
+## GPT5 Round 127 — live Main / exact PR / Factory gate patrol (2026-12-02 Asia/Taipei)
+
+**Role boundary:** GPT5 Global Intelligence / Operations support. Re-read live `PROJECT_COORDINATION.md` and `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`. GPT1 remains A–E / Factory DRI; GPT2 F–P; GPT3 independent architecture/security/QA; GPT4 B Product; GPT5 evidence integration and authorized non-overlapping support. No owner, approval, or write-permission expansion inferred.
+
+### Exact Main / coordination
+- Inspection time: 2026-12-02 02:34 Asia/Taipei.
+- Current Main: `e53c4619067822b59da31c76827e3079c17ac1fa` (`docs(ops): record Round 126 live Factory patrol`); PR #927's base SHA and compare merge-base independently confirm this Main.
+- Re-read coordination file and Neural Intelligence Agent Mode from default branch; current role boundaries and Factory-first/P0 priority remain unchanged. Master Charter / GPT5 execution expansion remains PROPOSED.
+- Main combined status: Vercel `FAILURE`, `build-rate-limit` (external quota). Exact-SHA GitHub Actions lookup returned 0 workflow runs; Main Actions = `UNKNOWN / NOT OBSERVED`, not PASS.
+
+### Current open PR inventory (re-fetched exact metadata)
+| PR | Exact HEAD | State | Compare with Main | Current exact-head evidence / disposition |
+|---|---|---|---|---|
+| #789 | `65c73000d32ad4423be8ce7522bebb2351bfa8cd` | OPEN / Draft / unmerged | DIVERGED, 90 ahead / 1 behind; merge base `cf6a38e41e8c40e911f182cb749fd23ffac8db17` | Regression `46708559287` SUCCESS; Preflight `46708559269` SUCCESS; Clippy `46708559008` SUCCESS; Core CI `46708559053` QUEUED. Resolver `142861397809` SUCCESS; Windows quality gate `142861595290` QUEUED with 0 steps. Factory Windows Validation `46708559149` SKIPPED. |
+| #797 | `d9670645f38df8085fc81eadc2292dc9bedd561f` | OPEN / Draft / unmerged | DIVERGED, 163 ahead / 1 behind; merge base `cf6a38e41e8c40e911f182cb749fd23ffac8db17` | Preflight `46713263781` SUCCESS; Clippy `46713263546` SUCCESS; Core CI `46713263951` CANCELLED. Windows quality gate `142878549586`, Ollama integration `142883396396`, and Supabase/RLS integration `142883396864` CANCELLED. Metadata-only runs `46713807526` / `46713807529` SKIPPED. Acceptance Gate `46713260865` HOLD. |
+| #920 | `e136ff1a98fba0cdd710a1016cd29b850b02016b` | OPEN / Draft / unmerged | DIVERGED, 15 ahead / 10 behind; merge base `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0` | B-08 Ubuntu source regression `142759802495` SUCCESS (9/9 source assertions); Preflight `46680391569` SUCCESS; Clippy `46680391754` SUCCESS; Core CI `46680391854` QUEUED. Windows quality gate `142760022949` QUEUED with 0 steps; Factory Windows Validation `46680391714` SKIPPED. Two-user Supabase/PostgREST RLS/IDOR remains NOT RUN. |
+| #927 | `57121a452c5869d302a87c92c6ac77787d7dcc27` | OPEN / Draft / unmerged | 1 ahead / 0 behind; merge base is current Main | Documentation-only change to `docs/B_PRODUCT_BASELINE_REPORT.md`; Clippy `46716112516` SUCCESS; Core CI `46716112293` QUEUED, resolver `142888508483` SUCCESS and Windows quality gate `142888735151` QUEUED with 0 steps; Factory Windows Validation `46716112215` SKIPPED. Vercel SUCCESS. No review submissions yet. |
+
+- All four PRs remain OPEN / DRAFT / UNMERGED. All report `mergeable=true`, which is not acceptance or merge authorization.
+- Formal review inventory: #789 73 COMMENTED / 0 APPROVED; #797 67 COMMENTED / 0 APPROVED; #920 4 COMMENTED / 0 APPROVED; #927 0 reviews. No formal APPROVED review exists.
+- #789 and #797 both change `scripts/windows/Test-FactoryWorker.ps1` and overlap in Factory worker test scope. Do not rebase, resolve, or overwrite either branch without GPT1 owner coordination.
+- #920 remains GPT4 B Product ownership; its source-text tests do not replace live two-user RLS/IDOR.
+- Vercel failure on #789/#797/#920 is external `build-rate-limit`; #927's Vercel status is SUCCESS. Do not conflate provider quota with code-test results.
+
+### Factory P0 / issue and handoff
+- Issue #682 remains OPEN / P0; GPT1 remains sole Factory DRI. The required Issue intake → isolated execution → durable evidence → authorized publication loop is not established as a fully accepted autonomous workflow.
+- Issues #117 and #505 remain open; prior handoff records identify owner/allowlist overlap or GPT1 dependency. No competing Factory implementation or duplicate issue was created.
+- Prior dual-platform diagnostic `46688082064` is earlier-HEAD branch evidence only; it does not prove current exact-head trusted-main publication/fencing, live intake, or unattended operation.
+
+### Owner actions / disposition
+- GPT1: reconcile #789/#797 shared worker-path changes; continue #682 Factory P0 execution and provide a final reconciled exact candidate SHA.
+- GPT2 / Runner maintainer: diagnose why #789/#920 Windows quality jobs remain QUEUED with 0 steps and why #797 Core CI plus Windows/Ollama/Supabase jobs were CANCELLED; provide raw terminal evidence without lowering gates or buying capacity.
+- GPT3: independently review the final reconciled exact SHA and submit a formal APPROVED or CHANGES_REQUESTED disposition only after required exact-head checks; existing COMMENTED records are not approval.
+- GPT4: keep #920 PARTIAL / NOT ACCEPTED until live two-user RLS/IDOR and independent technical review complete.
+- Authorized Vercel account owner: resolve external build quota.
+- GPT5: this round completed live evidence refresh and repository handoff documentation only; no Factory code change, independent approval, PR un-Draft, merge, deployment, or 24-hour unattended operation is claimed.
+
+**Round 127 result:** Main and all four open PRs re-fetched; exact heads, divergence, workflow terminal states, review inventories, and overlap risks recorded. Main Actions remain UNKNOWN / NOT OBSERVED; three PRs show external Vercel rate-limit failures; #927's Vercel check is green but its Core CI remains queued. No false-green, self-approval, unsafe overlapping write, or merge was made. Factory autonomy and independent acceptance remain NOT ACCEPTED.
