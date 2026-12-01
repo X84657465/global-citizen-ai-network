@@ -367,15 +367,16 @@ jobs:
             ]);
             let files = null;
             let changedFilesEvidenceError = null;
+            let factoryApplicable = true;
             try {
               files = await github.paginate(github.rest.pulls.listFiles, {
                 owner, repo, pull_number: prNumber, per_page: 100
               });
-              if (!Array.isArray(files) || files.length !== pr.changed_files ||
-                  files.some(file => !file || typeof file.filename !== 'string' ||
-                    (file.previous_filename != null && typeof file.previous_filename !== 'string'))) {
-                throw new Error('GitHub returned incomplete or malformed changed-file metadata.');
+              // Use the same complete-metadata classifier for both applicability decisions.
+              if (typeof isFactoryE2EApplicable !== 'function') {
+                throw new Error('Trusted merge audit policy is missing the Factory changed-path classifier.');
               }
+              factoryApplicable = isFactoryE2EApplicable(files, pr.changed_files);
             } catch (error) {
               changedFilesEvidenceError = error && error.message ? error.message : String(error);
               files = null;
@@ -412,23 +413,7 @@ jobs:
               completedAt: preflightAttempt.completedAt, jobs: preflightAttempt.jobs
             };
             }
-            // Apply the same trusted changed-path policy as pre-merge acceptance.
-            // If the evidence is incomplete, preserve the incident instead of
-            // aborting before the post-merge audit can record the violation.
-            let factoryApplicable = true;
-            let factoryClassificationUnavailable = changedFilesEvidenceError !== null;
-            try {
-              if (changedFilesEvidenceError !== null) {
-                throw new Error('Changed-file evidence acquisition failed: ' + changedFilesEvidenceError);
-              }
-              if (typeof isFactoryE2EApplicable !== 'function') {
-                throw new Error('Trusted merge audit policy is missing the Factory changed-path classifier.');
-              }
-              factoryApplicable = isFactoryE2EApplicable(files, pr.changed_files);
-            } catch {
-              factoryClassificationUnavailable = true;
-              core.warning('Factory changed-file evidence unavailable; treating Factory validation as required.');
-            }
+            const factoryClassificationUnavailable = changedFilesEvidenceError !== null;
             let factory = factoryClassificationUnavailable
               ? { applicable: true, status: 'unavailable', jobs: [] }
               : { applicable: false, status: 'not_applicable' };
