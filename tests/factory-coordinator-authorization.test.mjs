@@ -83,6 +83,18 @@ test("server-side OIDC roles bind the exact subject and reject unexpected reusab
       "pull-request subject must not authorize a main-branch worker");
     assert.equal(factoryWorkflowRole({ ...candidate, job_workflow_ref: "other/repo/.github/workflows/reusable.yml@refs/heads/main" }), null,
       "unexpected reusable workflow identity must be rejected");
+    const differentCasePath = candidate.workflow_ref.replace("/.github/workflows/", "/.github/Workflows/");
+    assert.equal(factoryWorkflowRole({ ...candidate, workflow_ref: differentCasePath, job_workflow_ref: differentCasePath }), null,
+      "case-distinct workflow files must not inherit trusted identity");
+    assert.equal(factoryWorkflowRole({ ...candidate, job_workflow_ref: differentCasePath }), null,
+      "reusable workflow identity must also preserve path case");
+    const differentCaseRef = candidate.workflow_ref.replace("@refs/heads/main", "@refs/heads/Main");
+    assert.equal(factoryWorkflowRole({ ...candidate, workflow_ref: differentCaseRef, job_workflow_ref: differentCaseRef }), null,
+      "case-distinct Git refs must not inherit trusted identity");
+    assert.equal(factoryWorkflowRole({ ...candidate, job_workflow_ref: differentCaseRef }), null);
+    const lowerRepoRef = candidate.workflow_ref.replace(repo, repo.toLowerCase());
+    assert.equal(factoryWorkflowRole({ ...candidate, workflow_ref: lowerRepoRef, job_workflow_ref: lowerRepoRef }), candidate === smoke ? "smoke" : "worker",
+      "repository login casing alone remains compatible");
   }
   assert.equal(factoryWorkflowRole({ ...smoke, job_workflow_ref: undefined }), "smoke",
     "standard workflows may omit job_workflow_ref");

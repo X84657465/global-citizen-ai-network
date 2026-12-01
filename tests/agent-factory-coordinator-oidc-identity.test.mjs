@@ -83,6 +83,10 @@ test("rejects a wrong or missing repository, owner, actor, branch, or event", ()
 test("rejects wrong workflow provenance, subject, SHA, run ID, or attempt", () => {
   for (const [patch, envPatch, reason] of [
     [{ workflow_ref: repository + "/.github/workflows/other.yml@refs/heads/main" }, {}, /trusted workflow ref/],
+    [{ workflow_ref: workflowRef.replace("factory-local-loop", "Factory-local-loop") }, {}, /trusted workflow ref/],
+    [{ job_workflow_ref: workflowRef.replace("factory-local-loop", "Factory-local-loop") }, {}, /job workflow ref/],
+    [{ workflow_ref: workflowRef.replace("@refs/heads/main", "@refs/heads/Main") }, {}, /trusted workflow ref/],
+    [{ job_workflow_ref: workflowRef.replace("@refs/heads/main", "@refs/heads/Main") }, {}, /job workflow ref/],
     [{ job_workflow_ref: "attacker/workflow" }, {}, /job workflow ref/],
     [{ workflow_sha: "d".repeat(40) }, {}, /trusted workflow SHA/],
     [{ sha: "e".repeat(40) }, {}, /run SHA/],

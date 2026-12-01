@@ -1,7 +1,7 @@
 export const EXPECTED_REPOSITORY = "X84657465/global-citizen-ai-network";
 const EXPECTED_REPOSITORY_ID = "1460944830";
 const EXPECTED_REPOSITORY_OWNER_ID = "95466521";
-const workflowPrefix = EXPECTED_REPOSITORY + "/.github/workflows/";
+const workflowPrefix = EXPECTED_REPOSITORY.toLowerCase() + "/.github/workflows/";
 const workerScope = "repo/" + EXPECTED_REPOSITORY + "/factory-worker";
 const smokeActions = new Set(["acquire", "renew", "release", "assert", "persist_state", "reserve_publication", "record_publication"]);
 const workerActions = new Set([...smokeActions, "issue_intake_intent"]);
@@ -29,16 +29,20 @@ export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | 
       String(claims.repository_owner_id ?? "") !== EXPECTED_REPOSITORY_OWNER_ID ||
       typeof claims.ref !== "string" || typeof claims.event_name !== "string" ||
       typeof claims.workflow_sha !== "string" || !/^[0-9a-f]{40}$/i.test(claims.workflow_sha)) return null;
-  const workflowRef = normalize(claims.workflow_ref);
+  // GitHub repository names are case-insensitive; Git paths and refs are not.
+  const normalizeWorkflowRef = (value: unknown): string => typeof value === "string"
+    ? value.slice(0, EXPECTED_REPOSITORY.length).toLowerCase() + value.slice(EXPECTED_REPOSITORY.length)
+    : "";
+  const workflowRef = normalizeWorkflowRef(claims.workflow_ref);
   const expectedSubject = "repo:x84657465@95466521/global-citizen-ai-network@1460944830:ref:refs/heads/main";
   const jobWorkflowRef = claims.job_workflow_ref;
   if (normalize(claims.sub) !== expectedSubject ||
-      (jobWorkflowRef != null && normalize(jobWorkflowRef) !== workflowRef)) return null;
-  if (workflowRef === (workflowPrefix + "factory-local-loop-windows-validation.yml@" + claims.ref).toLowerCase()) {
+      (jobWorkflowRef != null && normalizeWorkflowRef(jobWorkflowRef) !== workflowRef)) return null;
+  if (workflowRef === (workflowPrefix + "factory-local-loop-windows-validation.yml@" + claims.ref)) {
     const ownerTriggeredSmoke = normalize(claims.actor) === expectedOwner.toLowerCase();
     if (ownerTriggeredSmoke && claims.event_name === "workflow_dispatch" && claims.ref === "refs/heads/main") return "smoke";
   }
-  if (workflowRef === (workflowPrefix + "agent-task-preflight.yml@refs/heads/main").toLowerCase() &&
+  if (workflowRef === (workflowPrefix + "agent-task-preflight.yml@refs/heads/main") &&
       claims.ref === "refs/heads/main" &&
       ["push", "issues", "schedule", "repository_dispatch", "workflow_dispatch"].includes(claims.event_name)) return "worker";
   return null;
