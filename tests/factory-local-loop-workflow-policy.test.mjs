@@ -111,14 +111,14 @@ test("push-triggered candidate validation uses the exact Coordinator-authorized 
 
 test("push branch allowlist rejects appended or removed branches", () => {
   const appended = workflow.replace(
-    "      - codex/factory-global-system-breaker-v1\\n",
-    "      - codex/factory-global-system-breaker-v1\\n      - unexpected-branch\\n",
+    /^([ \\t]*- codex\\/factory-global-system-breaker-v1)$/m,
+    (_, line) => line + "\\n" + line.match(/^[ \\t]*/)[0] + "- unexpected-branch",
   );
   assert.notEqual(appended, workflow, "mutation fixture must append an unexpected branch");
   assert.throws(() => assertExactPushBranchAllowlist(appended), assert.AssertionError);
 
   const removed = workflow.replace(
-    "      - fix/factory-windows-validation-admit-pr-789\\n",
+    /^[ \\t]*- fix\\/factory-windows-validation-admit-pr-789\\n/m,
     "",
   );
   assert.notEqual(removed, workflow, "mutation fixture must remove an authorized branch");
