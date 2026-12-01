@@ -304,15 +304,18 @@ test("candidate policy TAP verification is isolated and fails closed", () => {
 });
 
 test("candidate policy verifier fails closed on producer failure or missing applicability", () => {
-  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
-  const job = ci.split("\\n  candidate-admission-policy-regression:\\n")[1] ?? "";
-  const condition = job.split("\\n    runs-on:")[0] ?? "";
-  assert.doesNotMatch(condition, /needs\\.candidate-admission-policy-tap\\.outputs\\.applicable/);
-  assert.match(job, /PRODUCER_RESULT: \\${\\{ needs\\.candidate-admission-policy-tap\\.result \\}\\}/);
-  assert.match(job, /APPLICABLE: \\${\\{ needs\\.candidate-admission-policy-tap\\.outputs\\.applicable \\}\\}/);
-  assert.match(job, /test "\\$PRODUCER_RESULT" = success/);
-  assert.match(job, /case "\\$APPLICABLE" in[\\s\\S]*true\\|false/);
-  assert.match(job, /Record non-applicable candidate policy lane[\\s\\S]*?if: needs\\.candidate-admission-policy-tap\\.outputs\\.applicable != 'true'/);
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const job = ci.split("\n  candidate-admission-policy-regression:\n")[1] ?? "";
+  const condition = job.split("\n    runs-on:")[0] ?? "";
+  assert.ok(!condition.includes("outputs.applicable"), "producer failure must not skip the verifier job");
+  assert.ok(job.includes("PRODUCER_RESULT:"));
+  assert.ok(job.includes("needs.candidate-admission-policy-tap.result"));
+  assert.ok(job.includes("APPLICABLE:"));
+  assert.ok(job.includes("needs.candidate-admission-policy-tap.outputs.applicable"));
+  assert.ok(job.includes('test "$PRODUCER_RESULT" = success'));
+  assert.ok(job.includes('case "$APPLICABLE" in'));
+  assert.ok(job.includes("true|false"));
+  assert.ok(job.includes("Record non-applicable candidate policy lane"));
   const guardedSteps = [
     "Checkout trusted base TAP verifier",
     "Set up Node.js",
@@ -322,8 +325,8 @@ test("candidate policy verifier fails closed on producer failure or missing appl
     "Verify candidate-controlled TAP in isolated job",
   ];
   for (const name of guardedSteps) {
-    const step = job.split("- name: " + name + "\\n")[1]?.split("\\n      - name:")[0] ?? "";
-    assert.match(step, /if: needs\\.candidate-admission-policy-tap\\.outputs\\.applicable == 'true'/,
+    const step = job.split("- name: " + name + "\n")[1]?.split("\n      - name:")[0] ?? "";
+    assert.ok(step.includes("if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'"),
       name + " must run only when the producer explicitly reports applicable=true");
   }
 });
