@@ -45,7 +45,7 @@ A receipt may contain only the following allowlisted fields:
 | `artifact_refs` | array | Optional opaque references to separately authorized, sanitized product artifacts; no direct Factory storage URLs. |
 | `published_at` | RFC 3339 timestamp | Time the receipt was published, not task execution telemetry. |
 | `updated_at` | RFC 3339 timestamp | Time the public receipt representation last changed. |
-| `expires_at` | RFC 3339 timestamp or null | Explicit expiry; expired receipts are not served. |
+| `expires_at` | RFC 3339 timestamp or null | Explicit expiry; expired receipts are not served. `null` is permitted only when a separately documented, policy-approved retention class defines a finite maximum lifetime; it never means indefinite retention. |
 | `provenance` | object | Producer release identifier and exact source commit SHA, if approved for disclosure. |
 | `audience` | enum | `member`, `workspace`, or `public`; audience is enforced server-side, never trusted from caller input. |
 
@@ -93,7 +93,7 @@ Requirements:
 ## 6. Freshness, expiry, withdrawal, and caching
 
 - A receipt is visible only after an explicit publication event; execution completion alone does not publish it.
-- Every receipt has a bounded expiry or an explicit policy-approved retention class.
+- Every receipt has a bounded expiry or an explicit policy-approved retention class with a documented finite maximum lifetime. A null `expires_at` is valid only for the latter; the producer must enforce the maximum server-side and must not interpret null as indefinite retention.
 - Withdrawal and revocation must invalidate subsequent reads immediately or within a documented, tested maximum propagation interval.
 - B must treat timeout, producer unavailability, invalid schema, stale version, unknown status, expired receipt, and authorization uncertainty as unavailable; it must not reuse stale private data as if current.
 - If caching is later approved, private cache entries must be audience-bound, short-lived, purgeable, and tested against cross-tenant leakage.
@@ -150,7 +150,7 @@ Before any integration can be enabled, tests must use disposable non-production 
 2. User A cannot read User B's private receipt by direct ID, list query, pagination, cache hit, or timing side channel.
 3. Workspace member removal and grant revocation prevent subsequent reads.
 4. A caller cannot override owner, tenant, workspace, audience, or role using request parameters or headers.
-5. Expired and withdrawn receipts are not served, including through caches.
+5. Expired and withdrawn receipts are not served, including through caches; a null `expires_at` receipt is rejected if its policy-approved retention class is missing, expired, or has no finite maximum lifetime.
 6. Missing, malformed, expired, revoked, wrong-audience, and insufficient-scope credentials fail closed.
 7. Unknown fields, unknown major versions, malformed timestamps, oversized payloads, and invalid provenance are rejected.
 8. Producer outage, timeout, rate limiting, and malformed responses do not cause fallback to private Factory data or stale authorization.
