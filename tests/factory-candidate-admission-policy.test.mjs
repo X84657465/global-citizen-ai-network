@@ -87,3 +87,51 @@ test("trusted admission policy is checked from base before candidate checkout", 
   assert.match(workflow, /node --test tests\/factory-candidate-admission-policy\.test\.mjs\n/);
   assert.doesNotMatch(workflow, /node --test tests\/factory-candidate-admission-policy\.test\.mjs tests\//);
 });
+
+
+test("every executed validation input is covered by the trusted admission path filter", () => {
+  const pathFilter = workflow.split("    paths:\\n")[1]?.split("\\n\\npermissions:")[0] ?? "";
+  const patterns = pathFilter.split("\\n")
+    .map((entry) => entry.trim().replace(/^-\\s*/, ""))
+    .filter(Boolean);
+  const matchesPattern = (path, pattern) => {
+    const escaped = pattern.split("*")
+      .map((part) => part.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&"))
+      .join(".*");
+    return new RegExp("^" + escaped + "$").test(path);
+  };
+  const executedInputs = [
+    "scripts/factory-local.mjs",
+    "scripts/windows/Test-FactoryWorker.ps1",
+    "scripts/windows/Start-FactoryWorker.ps1",
+    "lib/agent-factory-local-queue.mjs",
+    "lib/agent-factory-local-worker.mjs",
+    "lib/agent-factory-local-adapter.mjs",
+    "lib/agent-factory-local-publisher.mjs",
+    "lib/agent-factory-local-publication-contract.mjs",
+    "lib/agent-factory-local-issue-intake.mjs",
+    "lib/agent-factory-local-sandbox.mjs",
+    "lib/agent-factory-trusted-oracle.mjs",
+    "lib/agent-factory-coordinator-oidc-identity.mjs",
+    "tests/agent-factory-local-queue.test.mjs",
+    "tests/agent-factory-local-queue-regression.test.mjs",
+    "tests/agent-factory-local-queue-multiprocess.test.mjs",
+    "tests/agent-factory-local-adapter.test.mjs",
+    "tests/agent-factory-local-cli.test.mjs",
+    "tests/agent-factory-local-worker.test.mjs",
+    "tests/agent-factory-local-publisher.test.mjs",
+    "tests/agent-factory-publication-fencing.test.mjs",
+    "tests/agent-factory-local-issue-intake.test.mjs",
+    "tests/agent-factory-issue-intake-reservation.test.mjs",
+    "tests/agent-factory-cross-executor-coordinator.test.mjs",
+    "tests/agent-factory-trusted-oracle.test.mjs",
+    "tests/factory-coordinator-authorization.test.mjs",
+    "tests/agent-factory-coordinator-oidc-identity.test.mjs",
+    "tests/factory-local-loop-workflow-policy.test.mjs",
+    "tests/ci-trigger-policy.test.mjs",
+  ];
+  for (const path of executedInputs) {
+    assert.ok(patterns.some((pattern) => matchesPattern(path, pattern)),
+      "executed validation input is not covered by trusted admission: " + path);
+  }
+});
