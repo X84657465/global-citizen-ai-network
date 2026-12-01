@@ -44,6 +44,9 @@ test("Factory Windows E2E admits trusted owner PRs only for Factory-related path
     "tests/agent-path-safety.test.mjs",
     "tests/agent-scratch-evidence.test.mjs",
     "tests/agent-factory-policy.test.mjs",
+    "tests/agent-failure-scope.test.mjs",
+    "tests/ollama-patch-batches.test.mjs",
+    "tests/ollama-generate-stream.test.mjs",
     "tests/github-api-client.test.mjs",
     "tests/github-pagination.test.mjs"
   ]) assert.ok(pullRequest[1].includes(path), "Factory E2E path filter must include " + path);
