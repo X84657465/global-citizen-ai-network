@@ -1,11 +1,39 @@
 name: CI
 run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'CI metadata-only' || 'CI' }} — ${{ github.event.pull_request.head.sha || github.sha }}
-# Superseded main/non-task PR runs are safe to cancel: only the newest exact SHA matters.
-# Never cancel task PR or task-dispatch runs because their CI jobs can write durable Factory state.
+# Superseded ordinary PR runs are safe to cancel: only the newest exact SHA matters.
+# Protect durable AI-task PRs only when their explicit marker is present; a broad
+# codex/factory-* prefix also matches ordinary Factory governance PRs and can
+# otherwise create one non-cancellable workflow run for every revision.
 
 concurrency:
-  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) && format('task-run-{0}', github.run_id) || github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
-  cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) }}
+  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (
+    (
+      github.event_name == 'pull_request' &&
+      (
+        ((startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/factory-')) && contains(github.event.pull_request.body, '<!-- ai-task:')) ||
+        startsWith(github.event.pull_request.head.ref, 'factory/local-task/')
+      )
+    ) ||
+    (
+      github.event_name == 'repository_dispatch' &&
+      github.event.action == 'ai-task-ci' &&
+      (startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-'))
+    )
+  ) && format('task-run-{0}', github.run_id) || github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
+  cancel-in-progress: ${{ !(
+    (
+      github.event_name == 'pull_request' &&
+      (
+        ((startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/factory-')) && contains(github.event.pull_request.body, '<!-- ai-task:')) ||
+        startsWith(github.event.pull_request.head.ref, 'factory/local-task/')
+      )
+    ) ||
+    (
+      github.event_name == 'repository_dispatch' &&
+      github.event.action == 'ai-task-ci' &&
+      (startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-'))
+    )
+  ) }}
 
 on:
   push:
