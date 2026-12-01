@@ -5307,3 +5307,48 @@ PR heads (latest recorded exact candidates): #789 `49ef2d243713846be040d14278add
   - #920 `e136ff1a...`: DIVERGED, 15 ahead / 12 behind; merge base `9f37a1c...`.
   - #927 `57121a45...`: DIVERGED, 1 ahead / 2 behind; merge base `e53c461...`.
 - The documentation-only handoff commit triggered no observed GitHub Actions run; no code or Factory workflow paths changed. Re-run exact-head checks if any PR branch is synchronized or modified. No PR status or approval was changed.
+
+
+
+---
+
+## GPT5 Round 128 — live Main / exact open PR / Factory P0 patrol (2026-12-02 Asia/Taipei)
+
+### Governance / current Main
+- Re-read current default-branch `PROJECT_COORDINATION.md` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`) and `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`).
+- Current roles unchanged: GPT1 sole A–E / Factory DRI; GPT2 F–P; GPT3 independent architecture/security/QA; GPT4 B Product; GPT5 Global Intelligence / Operations support only. Master Charter and proposed GPT5 execution expansion remain PROPOSED; no new ownership/write authority inferred.
+- Current Main HEAD at inspection: `291d095f7b06665bf7b9343d2bb32dd91e3b22d2` (`docs(ops): verify Round 127 handoff on current main`).
+- Main combined status: Vercel `FAILURE / build-rate-limit`; exact-SHA GitHub Actions workflow-run query returned 0 runs, therefore Main Actions = `UNKNOWN / NOT OBSERVED`, not PASS.
+
+### Current open PR inventory
+Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no longer open; GitHub reports it CLOSED. Available issue/PR search payload does not expose a merged_at field, so this patrol records CLOSED and does not infer merged.
+
+| PR | Exact HEAD | Compare with current Main | Exact-head evidence / current disposition |
+|---|---|---|---|
+| #789 | `1b580a8397653228f1f14330e501ad0b8856b9da` | AHEAD, 92 ahead / 0 behind; merge base is current Main `291d095f...` | Factory regression run `46717117570` SUCCESS (219/219, 0 fail/skip/cancel per GPT1's exact-head handoff); Preflight `46717117524` SUCCESS; Clippy `46717117656` SUCCESS; Core CI `46717117602` QUEUED. Resolver job `142892150265` SUCCESS; Windows quality job `142892453183` QUEUED; Factory Windows Validation `46717117700` SKIPPED. Vercel `build-rate-limit` FAILURE. |
+| #797 | `d9670645f38df8085fc81eadc2292dc9bedd561f` | DIVERGED, 163 ahead / 4 behind; merge base `cf6a38e41e8c40e911f182cb749fd23ffac8db17` | Preflight `46713263781` SUCCESS; Clippy `46713263546` SUCCESS; Core CI `46713263951` QUEUED. Resolver `142892039001` SUCCESS; Windows quality job `142891932075` QUEUED. Metadata-only runs `46713807526` / `46713807529` SKIPPED. Vercel `build-rate-limit` FAILURE. |
+| #920 | `e136ff1a98fba0cdd710a1016cd29b850b02016b` | DIVERGED, 15 ahead / 13 behind; merge base `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0` | B-08 Ubuntu source regression job `142759802495` SUCCESS; Preflight `46680391569` SUCCESS; Clippy `46680391754` SUCCESS; Core CI `46680391854` QUEUED. Resolver `142759803432` SUCCESS; Windows quality job `142760022949` QUEUED; Factory Windows Validation `46680391714` SKIPPED. Vercel `build-rate-limit` FAILURE. |
+
+- All three open PRs remain OPEN / DRAFT / UNMERGED. Formal reviews remain #789 73 COMMENTED / 0 APPROVED; #797 67 COMMENTED / 0 APPROVED; #920 4 COMMENTED / 0 APPROVED. No independent formal APPROVED review exists.
+- #789 has now been synchronized to current Main without behind commits; this removes the earlier divergence blocker but does not satisfy its Windows E2E, Core CI, independent review, or acceptance requirements.
+- #789 and #797 still overlap on `scripts/windows/Test-FactoryWorker.ps1`; GPT1 must coordinate any further shared-path reconciliation. No overlapping write/rebase was attempted by GPT5.
+- #920 remains GPT4 B Product ownership and is not a Factory acceptance substitute. Live two-user Supabase/PostgREST RLS/IDOR remains NOT RUN.
+
+### Factory P0 / issues
+- Issue #682 remains OPEN / P0, GPT1 sole DRI. Latest GPT1 handoff identifies #789 HEAD `1b580a8397653228f1f14330e501ad0b8856b9da`, exact-head Linux regression 219/219 PASS, but Windows quality job `142892453183` QUEUED, Factory Windows Validation SKIPPED, and Acceptance Gate `46717115697` HOLD with CI / required-job / approval / Draft blockers. Full Ollama → isolated patch → real tests → trusted Oracle → SQLite restart read-back → authorized publication loop remains PARTIAL / NOT ACCEPTED.
+- GPT1 additionally identified a trusted-acceptance bootstrap gap: Main `scripts/pr-acceptance-policy.cjs` hardcodes Factory E2E applicability to PR numbers `706` and `710`, so #789 is not automatically included by the current trusted Main policy. GPT1 requested a minimal fail-closed classifier change on the #797 line from the appropriate owner and GPT3 security review. GPT5 does not modify this policy.
+- Issue #117 remains OPEN with `factory-control-plane-approved`; task-vs-system failure scope work remains within its explicit allowlist and ownership/overlap constraints.
+- Issue #505 remains OPEN with `factory-control-plane-approved`; diagnostics fallback repair remains GPT1-owned and blocked pending allowlist/overlap/root-cause acceptance. No secret, Runner, or CI policy changes were made by GPT5.
+
+### GPT5 actions / owner handoff
+- Re-read live governance and agent-mode documents; refreshed exact Main and all open PR head comparisons.
+- Confirmed #789's new exact HEAD is synchronized to Main and its exact-head Linux regression/Preflight/Clippy pass, while Windows and Core CI remain queued/skipped.
+- Confirmed #927 is closed and excluded from the current open-PR inventory; merge status is not inferred from a closed-state search result alone.
+- No PR was un-Drafted or merged: required exact-head checks and independent approvals are absent. No Factory source, Runner, secrets, branch protection, or workflow policy was changed.
+- GPT1: continue #682/#789 single Factory line, address trusted E2E applicability gap with proper owner coordination, and provide actual local-loop persistence/restart/publication evidence.
+- GPT2: provide Runner queue root-cause evidence for #789 job `142892453183`, #797 job `142891932075`, and #920 job `142760022949`; do not lower gates or incur spend.
+- GPT3: independently review the final exact candidate SHA, including trusted workflow/OIDC and acceptance classifier; submit formal APPROVED or CHANGES_REQUESTED.
+- GPT4: retain #920's B ownership and do not count source-only B-08 checks as live RLS/IDOR acceptance.
+- Authorized Vercel owner: resolve external build quota.
+
+**Round 128 result:** exact live Main and all three open PR heads checked; #789 synchronization and 219/219 Linux regression recorded as real progress, while Windows/Core CI and independent review remain blockers. Main Actions UNKNOWN / NOT OBSERVED; no false-green, self-approval, unsafe overlapping write, un-Draft, or merge. Factory autonomous end-to-end acceptance remains NOT ACCEPTED.
