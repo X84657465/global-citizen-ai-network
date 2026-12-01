@@ -268,7 +268,8 @@ test("merge audit paginates historical runs, uses the trusted base branch, and e
   const workflow = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.ok(workflow.includes("const listCompleteWorkflowRuns = async (query, startAt, endAt) => collectCompleteWorkflowRuns"));
   assert.ok(workflow.includes("fetchRuns: (params) => github.paginate(github.rest.actions.listWorkflowRuns, params)"));
-  assert.ok(workflow.includes("listCompleteWorkflowRuns(runQuery, auditedPr.created_at, evidenceCutoff)"));
+  assert.ok(workflow.includes("listCompleteWorkflowRuns(runQuery, pullCreatedAt, evidenceCutoff)"));
+  assert.ok(workflow.includes("Date.parse(run.created_at) >= pullCreatedAt"));
   assert.ok(workflow.includes("listCompleteWorkflowRuns({"));
   assert.ok(workflow.includes("runQuery.branch = auditedPr.base.ref"));
   assert.ok(workflow.includes("Date.parse(run.created_at) <= evidenceCutoff"));
