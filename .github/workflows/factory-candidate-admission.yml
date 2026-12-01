@@ -291,7 +291,7 @@ jobs:
           }
           Write-Host "FACTORY_SQLITE_REOPEN_READBACK_PASSED"
           Write-Host "FACTORY_TRUSTED_WINDOWS_CANDIDATE_ADMISSION_PASSED"
-windows-trusted-tap-verification:
+  windows-trusted-tap-verification:
     name: Isolated trusted TAP verification
     needs: windows-candidate-admission
     runs-on: windows-latest
