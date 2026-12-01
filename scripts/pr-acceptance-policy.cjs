@@ -387,6 +387,65 @@ function selectLatestPreMergeAttempt(attempts, evidenceCutoff) {
   return { status: "selected", attempt: candidates[candidates.length - 1].attempt };
 }
 
+function splitCreatedAtRange(startAt, endAt) {
+  const startMs = typeof startAt === "number" ? startAt : Date.parse(startAt || "");
+  const endMs = typeof endAt === "number" ? endAt : Date.parse(endAt || "");
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs > endMs) return null;
+
+  const firstSecond = Math.floor(startMs / 1000);
+  const lastSecond = Math.floor(endMs / 1000);
+  if (lastSecond <= firstSecond) return null;
+
+  const middleSecond = Math.floor((firstSecond + lastSecond) / 2);
+  const isoSecond = (second) => new Date(second * 1000).toISOString().replace(".000Z", "Z");
+  return [
+    { start: isoSecond(firstSecond), end: isoSecond(middleSecond) },
+    { start: isoSecond(middleSecond + 1), end: isoSecond(lastSecond) },
+  ];
+}
+
+async function collectCompleteWorkflowRuns({ query, startAt, endAt, fetchRuns, maxResults = 1000 }) {
+  const startMs = typeof startAt === "number" ? startAt : Date.parse(startAt || "");
+  const endMs = typeof endAt === "number" ? endAt : Date.parse(endAt || "");
+  if (!query || typeof fetchRuns !== "function" || !Number.isFinite(startMs) ||
+      !Number.isFinite(endMs) || startMs > endMs ||
+      !Number.isSafeInteger(maxResults) || maxResults < 1) {
+    throw new TypeError("A valid query, fetch function, time range, and result cap are required.");
+  }
+
+  const collect = async (fromMs, toMs) => {
+    const firstSecond = Math.floor(fromMs / 1000);
+    const lastSecond = Math.floor(toMs / 1000);
+    const isoSecond = (second) => new Date(second * 1000).toISOString().replace(".000Z", "Z");
+    const runs = await fetchRuns({
+      ...query,
+      created: isoSecond(firstSecond) + ".." + isoSecond(lastSecond),
+      per_page: 100,
+    });
+    if (!Array.isArray(runs)) throw new Error("Workflow run history response is incomplete.");
+    if (runs.length < maxResults) return runs;
+
+    const windows = splitCreatedAtRange(firstSecond * 1000, lastSecond * 1000);
+    if (!windows) {
+      throw new Error("Workflow run history reached the " + maxResults +
+        "-result API cap within one second; refusing incomplete evidence.");
+    }
+    const older = await collect(Date.parse(windows[0].start), Date.parse(windows[0].end));
+    const newer = await collect(Date.parse(windows[1].start), Date.parse(windows[1].end));
+    return older.concat(newer);
+  };
+
+  const runs = await collect(startMs, endMs);
+  const unique = new Map();
+  for (const run of runs) {
+    if (!Number.isSafeInteger(run?.id)) {
+      throw new Error("Workflow run history contains an entry without a valid numeric run ID.");
+    }
+    unique.set(run.id, run);
+  }
+  return [...unique.values()];
+}
+
 function getPullRequestHeadFilter(pull) {
   const owner = pull?.head?.repo?.owner?.login;
   const ref = pull?.head?.ref;
@@ -420,4 +479,4 @@ function isUnambiguousPullRequestFallback(run, pull, candidates) {
     possiblePulls[0]?.head?.ref === headRef;
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, selectLatestPreMergeAttempt };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, selectLatestPreMergeAttempt, splitCreatedAtRange, collectCompleteWorkflowRuns };
