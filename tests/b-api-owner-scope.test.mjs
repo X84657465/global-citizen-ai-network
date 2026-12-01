@@ -63,8 +63,8 @@ test("conversation creation and reassignment reject foreign or archived projects
   const patch = exportedFunction(conversationItem, "PATCH");
 
   for (const [name, handler, mutation] of [
-    ["create", post, '.from("conversations")\\n    .insert('],
-    ["reassign", patch, '.from("conversations")\\n    .update('],
+    ["create", post, '.insert({ owner_id: auth.user.id'],
+    ["reassign", patch, '.update({ project_id: projectId })'],
   ]) {
     const projectLookup = handler.indexOf('.from("projects")');
     const ownerScope = handler.indexOf('.eq("owner_id", auth.user.id)', projectLookup);
