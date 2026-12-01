@@ -383,3 +383,24 @@ test("Factory diagnostic push admits the active #789 branch and relevant runtime
     assert.doesNotMatch(job.split("    steps:")[0], /id-token: write|contents: write|pull-requests: write/);
   }
 });
+
+test("Ollama diagnostic binds the resolved candidate branch and SHA through SQLite reopen", () => {
+  const linux = workflowJob("linux-ollama-agent-validation");
+  assert.ok(linux);
+  const start = linux.indexOf("name: Execute one real Ollama-to-sandbox agent task and reopen evidence");
+  assert.ok(start >= 0);
+  assert.ok(linux.slice(0, start).includes("core.setOutput('head_ref', candidate.head.ref);"));
+  const step = linux.slice(start);
+  for (const expected of [
+    "FACTORY_EXPECTED_BRANCH: ${{ steps.resolve-factory-candidate.outputs.head_ref || github.event.pull_request.head.ref || github.ref_name }}",
+    "FACTORY_EXPECTED_HEAD: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}",
+    "$baseBranch = $env:FACTORY_EXPECTED_BRANCH",
+    "$added.publication_target.base_branch -cne $baseBranch",
+    "$added.publication_target.base_sha -cne $env:FACTORY_EXPECTED_HEAD",
+    "$restored.payload.publication_target.base_branch -cne $baseBranch",
+    "$restored.payload.publication_target.base_sha -cne $env:FACTORY_EXPECTED_HEAD"
+  ]) {
+    assert.ok(step.includes(expected), expected);
+  }
+  assert.doesNotMatch(step, /\$baseBranch = if \(\$env:GITHUB_HEAD_REF\)/);
+});

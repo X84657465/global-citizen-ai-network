@@ -245,6 +245,7 @@ jobs:
               throw new Error('PR #789 is not the open owner-authored same-repository main candidate.');
             }
             core.setOutput('head_sha', candidate.head.sha);
+            core.setOutput('head_ref', candidate.head.ref);
             core.info(`Resolved PR #789 exact candidate HEAD ${candidate.head.sha}.`);
 
       - name: Checkout exact branch revision
@@ -420,6 +421,7 @@ jobs:
               throw new Error('PR #789 is not the open owner-authored same-repository main candidate.');
             }
             core.setOutput('head_sha', candidate.head.sha);
+            core.setOutput('head_ref', candidate.head.ref);
             core.info(`Resolved PR #789 exact candidate HEAD ${candidate.head.sha}.`);
 
       - name: Checkout exact branch revision
@@ -471,6 +473,8 @@ jobs:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
           GCAN_FACTORY_SANDBOX_TESTS: "1"
+          FACTORY_EXPECTED_BRANCH: ${{ steps.resolve-factory-candidate.outputs.head_ref || github.event.pull_request.head.ref || github.ref_name }}
+          FACTORY_EXPECTED_HEAD: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
         run: |
           $ErrorActionPreference = "Stop"
           $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-agent-e2e-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
@@ -497,7 +501,8 @@ jobs:
           $json = $task | ConvertTo-Json -Depth 8
           [System.IO.File]::WriteAllText($taskPath, $json, [System.Text.UTF8Encoding]::new($false))
 
-          $baseBranch = if ($env:GITHUB_HEAD_REF) { $env:GITHUB_HEAD_REF } else { $env:GITHUB_REF_NAME }
+          $baseBranch = $env:FACTORY_EXPECTED_BRANCH
+          if ([string]::IsNullOrWhiteSpace($baseBranch)) { throw "Candidate branch identity is missing." }
           $addOutput = & node scripts/factory-local.mjs task add-agent --file $taskPath --oracle-file tests/factory-local-loop-e2e-oracle.test.mjs --repository $env:GITHUB_REPOSITORY --base-branch $baseBranch
           if ($LASTEXITCODE -ne 0) { throw "Local agent task intake failed." }
           $added = ($addOutput -join [Environment]::NewLine) | ConvertFrom-Json
@@ -506,6 +511,13 @@ jobs:
               $added.task.payload.trusted_oracle_contract.task_id -ne $added.task.id) {
             throw "Local agent task intake or Trusted Oracle contract evidence is invalid."
           }
+          if ($added.publication_target.repository -cne $env:GITHUB_REPOSITORY -or
+              $added.publication_target.base_branch -cne $baseBranch -or
+              $added.publication_target.base_sha -cne $env:FACTORY_EXPECTED_HEAD) {
+            throw "Publication target does not match the resolved candidate branch and exact HEAD."
+          }
+          Write-Host "FACTORY_AGENT_CANDIDATE_BRANCH=$baseBranch"
+          Write-Host "FACTORY_AGENT_CANDIDATE_HEAD=$env:FACTORY_EXPECTED_HEAD"
           $contractSha = [string]$added.trusted_oracle_contract.contract_sha256
           if ($contractSha -notmatch '^[a-f0-9]{64}$') {
             throw "Trusted Oracle contract digest is invalid."
@@ -586,6 +598,9 @@ jobs:
           if ($matchingRows.Count -ne 1) { throw "Expected exactly one matching persisted agent task." }
           $restored = $matchingRows[0]
           if (-not $restored -or $restored.status -ne "succeeded" -or
+              $restored.payload.publication_target.repository -cne $env:GITHUB_REPOSITORY -or
+              $restored.payload.publication_target.base_branch -cne $baseBranch -or
+              $restored.payload.publication_target.base_sha -cne $env:FACTORY_EXPECTED_HEAD -or
               $restored.result.outcome -ne "accepted" -or
               $restored.result.acceptance_status -ne "ACCEPTED" -or
               $restored.result.acceptance_evidence.contract_sha256 -ne $contractSha -or
