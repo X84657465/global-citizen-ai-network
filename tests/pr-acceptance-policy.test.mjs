@@ -284,6 +284,9 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.match(source, /workflowRun\.head_repository\?\.id !== targetPr\.head\?\.repo\?\.id/);
   assert.match(source, /Factory candidate validation PR-/);
   assert.match(source, /eventSha = factoryTarget\.candidateHeadSha/);
+  assert.match(source, /const targetPrResponse = await github\.rest\.pulls\.get\(\{ owner, repo, pull_number: prNumber \}\)/);
+  assert.match(source, /normalizeWorkflowPath\(workflowRun\.path\) !== factoryWorkflowPath/);
+  assert.match(source, /eventSha !== headSha/);
   assert.match(source, /factory\.jobs = factoryJobsResponse\.data\.jobs\.map/);
   assert.match(source, /trustedLiveFencing =/);
   assert.match(source, /display_title === trustedDisplayTitle/);

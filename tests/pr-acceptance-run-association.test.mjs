@@ -172,6 +172,17 @@ test("marks workflow events without a unique PR as NOT_APPLICABLE, not accepted"
   assert.match(noPrBranch, /no acceptance decision was made/);
 });
 
+test("Factory target workflow_run re-fetches the PR when GitHub omits pull_requests", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const targetBranch = workflow.split("} else if (workflowRun.event === 'pull_request_target' && factoryTarget) {")[1]
+    ?.split("} else {")[0] ?? "";
+  assert.match(targetBranch, /github\.rest\.pulls\.get\(\{ owner, repo, pull_number: prNumber \}\)/);
+  assert.match(targetBranch, /normalizeWorkflowPath\(workflowRun\.path\)/);
+  assert.match(targetBranch, /payloadPrs == null/);
+  assert.match(targetBranch, /targetPr\.head\?\.sha !== factoryTarget\.candidateHeadSha/);
+  assert.match(workflow, /eventSha !== headSha/);
+});
+
 test("merge audit reads PR issue events for historical base evidence", () => {
   const workflow = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(workflow, /github\.paginate\(github\.rest\.issues\.listEvents, \{\s*owner, repo, issue_number: prNumber,/);
@@ -220,10 +231,35 @@ test("empty association rejects wrong or missing immutable repository IDs", () =
 });
 
 
-test("trusted target event never inherits historical empty-association fallback", () => {
-  const target = { ...fallbackRun, event: "pull_request_target" };
-  assert.equal(matchesPullRequestRun(target, pull, fallbackEvidence, "pull_request_target"), false);
-  assert.equal(matchesPullRequestRun(fallbackRun, pull, fallbackEvidence, "pull_request_target"), false);
+test("trusted target run can bind the exact PR by immutable run-name when GitHub omits nested association", () => {
+  const trustedBaseSha = "d".repeat(40);
+  const targetPull = { ...pull, base: { ...pull.base, sha: trustedBaseSha } };
+  const targetRun = {
+    ...fallbackRun,
+    event: "pull_request_target",
+    head_sha: currentSha,
+    head_branch: targetPull.head.ref,
+    head_repository: { id: targetPull.head.repo.id },
+    repository: { id: targetPull.base.repo.id },
+    display_title: "Factory candidate validation PR-" + targetPull.number + " @ " +
+      currentSha + " base " + trustedBaseSha,
+    pull_requests: [],
+  };
+  assert.equal(matchesPullRequestRun(targetRun, targetPull, undefined, "pull_request_target"), true);
+  assert.equal(matchesPullRequestRun({ ...targetRun, pull_requests: undefined },
+    targetPull, undefined, "pull_request_target"), true);
+  assert.equal(matchesPullRequestRun({ ...targetRun, display_title: "invalid" },
+    targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, head_sha: staleAssociatedSha },
+    targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, pull_requests: [null] },
+    targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, pull_requests: [{ number: 999 }] },
+    targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun({ ...targetRun, pull_requests: [targetRun.pull_requests[0], targetRun.pull_requests[0]] },
+    targetPull, undefined, "pull_request_target"), false);
+  assert.equal(matchesPullRequestRun(fallbackRun, targetPull, fallbackEvidence, "pull_request_target"), false,
+    "historical pull_request fallback evidence must never authorize a target event without its trusted title");
 });
 
 test("trusted target run uses immutable run-name identity despite refreshed nested PR SHA fields", () => {

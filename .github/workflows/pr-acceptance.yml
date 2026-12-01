@@ -114,27 +114,49 @@ jobs:
             }
             if (context.eventName === 'workflow_run') {
               const workflowRun = context.payload.workflow_run || {};
+              const factoryWorkflowPath = '.github/workflows/factory-local-loop-windows-validation.yml';
               const trustedDispatch = /^Factory Trusted Live Fencing PR-(\d+) @ ([0-9a-f]{40})$/i.exec(workflowRun.display_title || '');
               const factoryTarget = parseFactoryTargetRunTitle(workflowRun);
               if (workflowRun.event === 'workflow_dispatch' && trustedDispatch) {
-                prNumber = Number(trustedDispatch[1]);
-                eventSha = trustedDispatch[2];
+                if (normalizeWorkflowPath(workflowRun.path) !== factoryWorkflowPath || workflowRun.head_branch !== 'main') {
+                  core.warning('Trusted live-fencing completion did not originate from the exact main workflow path/ref; no PR will be evaluated.');
+                  prNumber = null;
+                  eventSha = null;
+                } else {
+                  prNumber = Number(trustedDispatch[1]);
+                  eventSha = trustedDispatch[2];
+                }
               } else if (workflowRun.event === 'pull_request_target' && factoryTarget) {
-                // The immutable run-name binds candidate HEAD and trusted workflow base SHA.
-                // Actions API head fields retain the candidate PR HEAD/ref/repository.
+                // The trusted run-name binds candidate HEAD and trusted workflow base SHA.
+                // GitHub may omit pull_requests for pull_request_target runs; re-fetch the
+                // PR by the immutable run-name number and verify every available identity.
                 prNumber = factoryTarget.prNumber;
                 eventSha = factoryTarget.candidateHeadSha;
-                const payloadPrs = workflowRun.pull_requests;
-                const targetPr = Array.isArray(payloadPrs) && payloadPrs.length === 1 ? payloadPrs[0] : null;
                 const repositoryFullName = owner + '/' + repo;
-                if (workflowRun.head_sha !== factoryTarget.candidateHeadSha || !targetPr ||
-                    targetPr.number !== prNumber || workflowRun.head_branch !== targetPr.head?.ref ||
-                    workflowRun.head_repository?.id !== targetPr.head?.repo?.id ||
-                    workflowRun.repository?.id !== targetPr.base?.repo?.id ||
+                const payloadPrs = workflowRun.pull_requests;
+                const payloadPr = Array.isArray(payloadPrs) && payloadPrs.length === 1 ? payloadPrs[0] : null;
+                const payloadAssociationValid = payloadPrs == null ||
+                  (Array.isArray(payloadPrs) && payloadPrs.length === 0) ||
+                  (payloadPr && payloadPr.number === prNumber &&
+                    payloadPr.head?.ref === workflowRun.head_branch &&
+                    payloadPr.head?.repo?.id === workflowRun.head_repository?.id &&
+                    payloadPr.base?.ref === 'main' &&
+                    payloadPr.base?.repo?.id === workflowRun.repository?.id);
+                const targetPrResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+                const targetPr = targetPrResponse.data;
+                if (normalizeWorkflowPath(workflowRun.path) !== factoryWorkflowPath ||
+                    workflowRun.head_sha !== factoryTarget.candidateHeadSha ||
+                    targetPr.number !== prNumber || targetPr.state !== 'open' ||
+                    targetPr.head?.sha !== factoryTarget.candidateHeadSha ||
+                    targetPr.head?.ref !== workflowRun.head_branch ||
+                    targetPr.head?.repo?.id !== workflowRun.head_repository?.id ||
+                    targetPr.base?.repo?.id !== workflowRun.repository?.id ||
                     targetPr.head?.repo?.full_name !== repositoryFullName ||
                     targetPr.base?.ref !== 'main' || targetPr.base?.repo?.full_name !== repositoryFullName ||
+                    targetPr.user?.login?.toLowerCase() !== owner.toLowerCase() ||
+                    !payloadAssociationValid ||
                     !/^[0-9a-f]{40}$/i.test(factoryTarget.trustedBaseSha)) {
-                  core.warning('Factory target run-name does not match immutable candidate HEAD and trusted base/PR association; no PR will be evaluated.');
+                  core.warning('Factory target run-name, exact workflow path, and re-fetched PR identity do not match; no PR will be evaluated.');
                   prNumber = null;
                   eventSha = null;
                 }
@@ -182,6 +204,11 @@ jobs:
               return;
             }
             const headSha = pr.head.sha;
+            if (eventSha && eventSha !== headSha) {
+              core.warning('Skipped stale workflow event because its exact candidate HEAD no longer matches PR #' +
+                prNumber + ' current HEAD ' + headSha + '.');
+              return;
+            }
             const persistEarlyHold = async (reason, expectedHeadSha) => {
               const snapshot = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
               if (snapshot.data.state !== 'open' || snapshot.data.base?.ref !== 'main' ||

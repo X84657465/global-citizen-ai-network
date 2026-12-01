@@ -290,8 +290,13 @@ function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_reques
   // metadata retains the candidate PR HEAD/ref/repository. The immutable run-name
   // separately binds the trusted workflow base SHA.
   if (event === "pull_request_target") {
-    if (!Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
-    const candidate = run.pull_requests[0];
+    const associations = run.pull_requests;
+    const hasNoAssociation = associations == null ||
+      (Array.isArray(associations) && associations.length === 0);
+    const hasOneAssociation = Array.isArray(associations) && associations.length === 1 &&
+      associations[0] && typeof associations[0] === "object" && !Array.isArray(associations[0]);
+    if (!hasNoAssociation && !hasOneAssociation) return false;
+    const candidate = hasOneAssociation ? associations[0] : null;
     const identity = parseFactoryTargetRunTitle(run);
     const headRepoId = pull.head?.repo?.id;
     const baseRepoId = pull.base?.repo?.id;
@@ -305,11 +310,13 @@ function matchesPullRequestRun(run, pull, fallbackEvidence, event = "pull_reques
       Number.isSafeInteger(baseRepoId) && baseRepoId > 0 &&
       run.head_repository?.id === headRepoId &&
       run.repository?.id === baseRepoId &&
-      candidate?.number === pull.number &&
-      candidate.head?.ref === pull.head.ref &&
-      candidate.head?.repo?.id === headRepoId &&
-      candidate.base?.ref === pull.base.ref &&
-      candidate.base?.repo?.id === baseRepoId;
+      (!candidate || (
+        candidate.number === pull.number &&
+        candidate.head?.ref === pull.head.ref &&
+        candidate.head?.repo?.id === headRepoId &&
+        candidate.base?.ref === pull.base.ref &&
+        candidate.base?.repo?.id === baseRepoId
+      ));
   }
 
   if (run.head_sha !== pull.head.sha || run.head_branch !== pull.head.ref) return false;
