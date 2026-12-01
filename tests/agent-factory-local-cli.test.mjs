@@ -176,6 +176,8 @@ test("long worker diagnostics persist a bounded failure and release the task lea
   for (const filename of [
     "agent-factory-local-queue.mjs",
     "agent-factory-local-adapter.mjs",
+    "ollama-generate-stream.mjs",
+    "ollama-patch-batches.mjs",
     "agent-plan-validation.mjs",
     "agent-neural-decision.mjs",
     "agent-patch-validation.mjs",

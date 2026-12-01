@@ -122,8 +122,23 @@ test("local agent worker accepts only after separate generated and trusted Oracl
     }
     assert.ok(url.endsWith("/api/generate"));
     const request = JSON.parse(options.body);
-    const response = request.format.properties.tasks ? plan : patch;
-    return Response.json({ response: JSON.stringify(response) });
+    assert.equal(request.stream, true);
+    let response = plan;
+    if (!request.format.properties.tasks) {
+      const prompt = JSON.parse(request.prompt);
+      const approvedPaths = prompt.patch_batch.approved_paths;
+      response = {
+        schema_version: 1,
+        files: patch.files.filter((file) => approvedPaths.includes(file.path)),
+      };
+    }
+    return new Response(JSON.stringify({
+      response: JSON.stringify(response),
+      done: true,
+      done_reason: "stop",
+    }) + "\n", {
+      headers: { "Content-Type": "application/x-ndjson" },
+    });
   });
 
   const calls = [];

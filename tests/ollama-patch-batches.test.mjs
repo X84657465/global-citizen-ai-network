@@ -38,12 +38,13 @@ test("caps new-file generation budgets below the model truncation ceiling", () =
   assert.equal(calculatePatchOutputTokenBudget(17758, 4096), 4096);
 });
 
-test("uses the full validated byte allowance as the bounded new-file token ceiling", () => {
-  assert.equal(calculateNewFilePatchOutputTokenBudget(8192), 8192);
-  assert.equal(calculateNewFilePatchOutputTokenBudget(4096), 4096);
-  assert.equal(calculateNewFilePatchOutputTokenBudget(2048), 2048);
-  assert.equal(calculateNewFilePatchOutputTokenBudget(1024), 2048);
-  assert.equal(calculateNewFilePatchOutputTokenBudget(16384), 8192);
+test("keeps new-file local inference within a bounded token budget derived from the byte ceiling", () => {
+  assert.equal(calculateNewFilePatchOutputTokenBudget(8192), 1024);
+  assert.equal(calculateNewFilePatchOutputTokenBudget(4096), 1024);
+  assert.equal(calculateNewFilePatchOutputTokenBudget(2048), 1024);
+  assert.equal(calculateNewFilePatchOutputTokenBudget(1024), 1024);
+  assert.equal(calculateNewFilePatchOutputTokenBudget(16384), 2048);
+  assert.equal(calculateNewFilePatchOutputTokenBudget(65536), 2048);
   for (const value of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
     assert.throws(() => calculateNewFilePatchOutputTokenBudget(value), /positive safe integer/);
   }
