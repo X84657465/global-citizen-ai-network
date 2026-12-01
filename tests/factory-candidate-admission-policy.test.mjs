@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { resolveCandidateAdmissionPolicyApplicability } from "../scripts/factory-candidate-policy-applicability.mjs";
 
 const workflow = readFileSync(
   new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url),
@@ -148,11 +149,66 @@ test("every executed validation input is covered by the trusted admission path f
 });
 
 
-test("candidate CI policy lane is labeled as candidate-controlled, not trusted-base evidence", () => {
+test("candidate CI policy lane runs only for applicable bootstrap-policy changes", () => {
   const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-  assert.match(ci, /^  candidate-admission-policy-regression:/m);
-  assert.match(ci, /name: Candidate admission policy regression — GitHub-hosted/);
+  const producer = ci.split("\n  candidate-admission-policy-tap:\n")[1]?.split("\n  candidate-admission-policy-regression:\n")[0] ?? "";
+  const verifier = ci.split("\n  candidate-admission-policy-regression:\n")[1] ?? "";
+  assert.ok(producer && verifier, "candidate policy TAP producer and isolated verifier must remain separate jobs");
+  assert.match(producer, /pull-requests: read/);
+  assert.match(producer, /Resolve candidate policy-lane applicability/);
+  assert.match(producer, /resolveCandidateAdmissionPolicyApplicability/);
+  assert.match(producer, /pulls\/\$\{prNumber\}\/files/);
+  assert.match(producer, /if: steps\.applicability\.outputs\.applicable == 'true'/);
+  assert.match(verifier, /needs\.candidate-admission-policy-tap\.outputs\.applicable == 'true'/);
+  assert.match(verifier, /PRODUCER_RESULT: \$\{\{ needs\.candidate-admission-policy-tap\.result \}\}/);
+  assert.match(verifier, /test "\$PRODUCER_RESULT" = success/);
   assert.doesNotMatch(ci, /name: Trusted admission policy regression — GitHub-hosted/);
+});
+
+test("pre-bootstrap Factory candidates skip the new policy lane without hiding applicable missing tests", () => {
+  const oldFactoryCandidate = resolveCandidateAdmissionPolicyApplicability({
+    changedFiles: [
+      "lib/agent-factory-local-adapter.mjs",
+      "lib/agent-factory-local-queue.mjs",
+      "tests/agent-factory-local-queue.test.mjs",
+    ],
+    candidateTestExists: false,
+  });
+  assert.deepEqual(oldFactoryCandidate, {
+    applicable: false,
+    touches_policy: false,
+    candidate_test_present: false,
+  });
+
+  const oldCoordinatorCandidate = resolveCandidateAdmissionPolicyApplicability({
+    changedFiles: [
+      "scripts/pr-acceptance-policy.cjs",
+      "tests/pr-acceptance-policy.test.mjs",
+    ],
+    candidateTestExists: false,
+  });
+  assert.equal(oldCoordinatorCandidate.applicable, false,
+    "an older PR changing a separate acceptance policy must not be forced to contain the bootstrap test");
+
+  assert.throws(() => resolveCandidateAdmissionPolicyApplicability({
+    changedFiles: [".github/workflows/ci.yml"],
+    candidateTestExists: false,
+  }), /omits its required regression test/,
+  "a candidate changing the admission CI policy must fail closed when its required test is absent");
+
+  assert.deepEqual(resolveCandidateAdmissionPolicyApplicability({
+    changedFiles: [
+      ".github/workflows/ci.yml",
+      ".github/workflows/factory-candidate-admission.yml",
+      "tests/factory-candidate-admission-policy.test.mjs",
+      "scripts/factory-candidate-policy-applicability.mjs",
+    ],
+    candidateTestExists: true,
+  }), {
+    applicable: true,
+    touches_policy: true,
+    candidate_test_present: true,
+  });
 });
 
 test("trusted admission explicitly disables automatic package-manager caching", () => {
