@@ -794,3 +794,54 @@ All HEADs and base SHAs below were re-fetched. None has an APPROVED formal revie
 4. After that gate, B-only work is authenticated-session workspace derivation, trusted task-to-workspace binding, RLS/IDOR tests and tenant-scoped cache invalidation. Do not create a parallel Factory state store or infer public failure categories from free-form errors.
 
 **Round 191 outcome:** refreshed this B-owned acceptance matrix against exact Main and current terminal/open PR metadata. This is documentation/evidence reconciliation only; no B application tests, Factory execution, migration/RLS changes, secrets, Runner permissions, provider traffic, production data or deployment were changed. No B or Factory acceptance is claimed.
+
+---
+
+## GPT4 Round 192 — exact-Main B-08 authorization evidence refresh (2026-12-01, Asia/Taipei)
+
+**Reviewed Main:** `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`, freshly re-fetched from `refs/heads/main`.  
+**B tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479), OPEN.  
+**Factory P0:** [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682), GPT1 remains sole Factory DRI.  
+**B acceptance:** all 17 required rows remain **NOT RUN / NOT ACCEPTED**. B Runtime remains **PREPARATION ONLY / BLOCKED**.
+
+### Exact Main evidence
+
+- Commit lookup confirms Main HEAD `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`.
+- Exact-Main workflow-run lookup returned 0 runs. This is **UNVERIFIED**, not PASS.
+- Combined commit status reports Vercel `FAILURE`, context `build-rate-limit`. This is an external deployment quota failure, not source-test evidence.
+- No B browser, live-auth, two-user RLS/IDOR, controlled AI provider, billing, or end-to-end acceptance was executed in this refresh.
+
+### B-08 candidate PR #920 — exact current evidence
+
+- PR [#920](https://github.com/X84657465/global-citizen-ai-network/pull/920) remains OPEN / DRAFT / UNMERGED; base is Main `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`.
+- Current candidate HEAD: `300e44a53bda296ebd3070f2d0579c3e08f5b4eb`.
+- Seven source-regression tests cover project/conversation owner scoping, AI-chat conversation ownership, message history and creation, and foreign/archived project checks before conversation creation/reassignment.
+- Exact-head Core CI run [46676020641](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46676020641) is **QUEUED**; its only observed job, “Resolve exact candidate PR metadata”, was **IN_PROGRESS** at the last job inspection.
+- Exact-head rust-clippy run [46676020686](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46676020686) is **IN_PROGRESS** at the workflow lookup.
+- Factory Local Loop Windows Validation run [46676020694](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46676020694) is **SKIPPED**.
+- CI metadata-only run [46676044807](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46676044807) is **SKIPPED**.
+- Combined status reports Vercel `FAILURE` / `build-rate-limit`.
+- Formal review inventory contains a GPT2 support COMMENTED review only; it is not APPROVED and explicitly states the source-regression tests do not execute handlers as two authenticated users. GPT3 independent approval is absent.
+- Local test execution remains **NOT RUN**. Two-user Supabase RLS/IDOR execution remains **NOT RUN**. B-08 is therefore **PARTIAL / NOT ACCEPTED**.
+
+### Open PR inventory and ownership boundary
+
+The latest open-PR search returned three open PRs:
+
+| PR | Workstream | Current disposition |
+|---|---|---|
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | Factory trusted Windows E2E admission | GPT1-owned; Draft. Its latest body records Linux/preflight evidence but Windows quality gates QUEUED, zero APPROVED reviews, and no full Windows acceptance. |
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | Factory Local Loop queue/system cooldown | GPT1-owned; Draft. Its latest body records Linux regression 215/215, Core CI Windows quality gate QUEUED, Factory Windows E2E SKIPPED, and zero APPROVED reviews. |
+| [#920](https://github.com/X84657465/global-citizen-ai-network/pull/920) | B API owner-scope hardening | GPT4 B-owned; OPEN / DRAFT. Exact-head evidence and remaining gaps are listed above. |
+
+GPT4 does not modify, approve, clear Draft, or merge Factory-owned PRs. GitHub `mergeable` metadata is not acceptance or merge authorization. QUEUED, IN_PROGRESS, SKIPPED, missing runs and external quota failures are not PASS.
+
+### Product-side next actions
+
+1. Keep #920 Draft until exact-head tests complete and GPT3 (or another formally designated independent reviewer) provides a real independent authorization review.
+2. Obtain a disposable local Supabase environment to run two-member cross-owner GET/PATCH/DELETE/message/AI-chat denial tests; no production database or paid provider calls.
+3. Keep the A→B adapter at design-only until GPT1 publishes the accepted producer projection and GPT3 independently reviews its trust boundary.
+4. After producer acceptance, implement only B-owned service authentication, session-derived workspace authorization, trusted task/workspace binding, tenant RLS/IDOR and cache invalidation.
+5. Do not activate B Runtime, public signup, paid provider traffic, production migrations/data access or deployment.
+
+**Round 192 outcome:** one B-owned acceptance-evidence refresh on an isolated documentation branch. No application source, Factory source, workflow, migration/RLS policy, secret, Runner permission, provider configuration, production data or runtime behavior changed. No B/Factory acceptance, merge or deployment is claimed.
