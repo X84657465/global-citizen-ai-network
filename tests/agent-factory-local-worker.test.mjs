@@ -46,7 +46,25 @@ test("local worker executes only the allowlisted queue regression suite and retu
     "tests/agent-factory-local-queue.test.mjs",
     "tests/agent-factory-local-queue-regression.test.mjs",
   ]);
+  assert.match(result.test_name_pattern, /local queue persists a task/);
+  assert.match(result.test_name_pattern, /stale lease token is rejected/);
+  assert.doesNotMatch(result.test_name_pattern, /publication retry lane|pending publication retries rotate|pending publication selection/);
   assert.match(result.stdout, /tests/);
+});
+
+test("local worker classifies an unavailable Node executable as a system failure", async () => {
+  const originalExecPath = process.execPath;
+  // This test file runs sequentially. Restore the process property even on failure.
+  try {
+    process.execPath = join(originalExecPath, "unavailable-node");
+    await assert.rejects(
+      runLocalFactoryTask({ payload: { schema_version: 1, kind: "local-queue-tests" }, repositoryRoot: process.cwd() }),
+      (error) => error instanceof LocalFactoryWorkerError &&
+        error.scope === "system" && /Unable to start allowlisted Node tests/.test(error.message),
+    );
+  } finally {
+    process.execPath = originalExecPath;
+  }
 });
 
 test("local worker rejects arbitrary task kinds before starting a process", async () => {
@@ -90,15 +108,15 @@ test("local agent worker accepts only after separate generated and trusted Oracl
     oracleTestFiles: ["tests/agent-factory-local-queue.test.mjs"],
     workerAllowedPaths: task.allowed_paths,
   });
+  const baseBranch = process.env.GITHUB_BASE_REF || "main";
   const publicationTarget = createLocalFactoryPublicationTarget({
     taskId,
     repository: process.env.GITHUB_REPOSITORY || "X84657465/global-citizen-ai-network",
-    baseBranch: process.env.GITHUB_REF_NAME || execFileSync("git", ["symbolic-ref", "--short", "HEAD"], {
-      cwd: process.cwd(), encoding: "utf8",
-    }).trim(),
+    baseBranch,
     baseSha,
     contractSha256: trustedOracleContract.contract_sha256,
   });
+  assert.equal(publicationTarget.base_branch, baseBranch);
   const criteria = { acceptance_criteria: task.acceptance_criteria };
   const plan = { schema_version: 1, tasks: [
     { ...criteria, id: "inspect", title: "Inspect task", role: "planner", action: "inspect",
@@ -122,8 +140,23 @@ test("local agent worker accepts only after separate generated and trusted Oracl
     }
     assert.ok(url.endsWith("/api/generate"));
     const request = JSON.parse(options.body);
-    const response = request.format.properties.tasks ? plan : patch;
-    return Response.json({ response: JSON.stringify(response) });
+    assert.equal(request.stream, true);
+    let response = plan;
+    if (!request.format.properties.tasks) {
+      const prompt = JSON.parse(request.prompt);
+      const approvedPaths = prompt.patch_batch.approved_paths;
+      response = {
+        schema_version: 1,
+        files: patch.files.filter((file) => approvedPaths.includes(file.path)),
+      };
+    }
+    return new Response(JSON.stringify({
+      response: JSON.stringify(response),
+      done: true,
+      done_reason: "stop",
+    }) + "\n", {
+      headers: { "Content-Type": "application/x-ndjson" },
+    });
   });
 
   const calls = [];

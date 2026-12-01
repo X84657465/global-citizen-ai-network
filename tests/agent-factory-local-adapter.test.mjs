@@ -1,4 +1,5 @@
 import test from "node:test";
+import { ReadableStream } from "node:stream/web";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -11,8 +12,22 @@ import {
   restoreLocalFactoryTask,
   restoreFactoryExecutionTask,
   generateLocalFactoryPlan,
+  generateLocalFactoryPatch,
   applyLocalFactoryPatchToScratch,
 } from "../lib/agent-factory-local-adapter.mjs";
+
+function ollamaStreamBody(responseText) {
+  return new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(JSON.stringify({
+        response: responseText,
+        done: true,
+        done_reason: "stop",
+      }) + "\n"));
+      controller.close();
+    },
+  });
+}
 
 function task(overrides = {}) {
   return {
@@ -306,7 +321,7 @@ test("local planner generation contract rejects loose budgets and incomplete dep
 
 
 
-test("Ollama planner provider boundary validates generated JSON, budgets, dependencies and timeout failures", async () => {
+test("Ollama planner provider boundary validates generated JSON, budgets, dependencies and timeout failures", async (t) => {
   const validPlan = {
     schema_version: 1,
     tasks: [
@@ -327,34 +342,212 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
       },
     ],
   };
-  const makeFetch = (responseText, onGenerate = () => {}) => async (url, options = {}) => {
+  const makeFetch = (
+    responseText,
+    onGenerate = () => {},
+    models = [{ name: "test-model", size: 1 }],
+    expectedModel = "test-model",
+  ) => async (url, options = {}) => {
     if (url.endsWith("/api/tags")) {
-      return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+      return { ok: true, status: 200, json: async () => ({ models }) };
     }
     assert.ok(url.endsWith("/api/generate"));
     const request = JSON.parse(options.body);
-    assert.equal(request.model, "test-model");
-    assert.equal(request.stream, false);
+    assert.equal(request.model, expectedModel);
+    assert.equal(request.stream, true);
     assert.equal(request.format.properties.tasks.items.properties.max_output_bytes.minimum, 1);
     assert.equal(request.format.properties.tasks.items.properties.max_output_bytes.maximum, 65536);
     onGenerate(request);
-    return { ok: true, status: 200, json: async () => ({ response: responseText }) };
+    return { ok: true, status: 200, body: ollamaStreamBody(responseText) };
   };
 
+  let clock = 0;
+  t.mock.method(performance, "now", () => clock);
   const validRequests = [];
-  const accepted = await generateLocalFactoryPlan({
-    task: task(),
-    fetchImpl: makeFetch(JSON.stringify(validPlan), (request) => validRequests.push(request)),
-  });
+  const observedTimeouts = [];
+  const originalAbortTimeout = AbortSignal.timeout;
+  let accepted;
+  try {
+    AbortSignal.timeout = (milliseconds) => {
+      observedTimeouts.push(milliseconds);
+      return originalAbortTimeout(milliseconds);
+    };
+    accepted = await generateLocalFactoryPlan({
+      task: task(),
+      fetchImpl: async (url, options) => {
+        const response = await makeFetch(JSON.stringify(validPlan), (request) => validRequests.push(request))(url, options);
+        if (url.endsWith("/api/tags")) {
+          return { ...response, json: async () => { clock += 25; return response.json(); } };
+        }
+        return response;
+      },
+    });
+  } finally {
+    AbortSignal.timeout = originalAbortTimeout;
+  }
   assert.equal(accepted.status, "VALIDATED_PLAN");
   assert.equal(accepted.decision.decision, "approve_for_sandbox_validation");
   assert.equal(validRequests.length, 1);
+
+  const originalRequestedModel = process.env.GCAN_OLLAMA_MODEL;
+  const availableModels = [
+    { name: "qwen2.5-coder:1.5b", size: 1_173_136_342 },
+    { name: "qwen2.5-coder:3b", size: 2_000_000_000 },
+  ];
+  const selectedModelRequests = [];
+  try {
+    delete process.env.GCAN_OLLAMA_MODEL;
+    await generateLocalFactoryPlan({
+      task: task(),
+      fetchImpl: makeFetch(
+        JSON.stringify(validPlan),
+        (request) => selectedModelRequests.push(request),
+        availableModels,
+        "qwen2.5-coder:1.5b",
+      ),
+    });
+    process.env.GCAN_OLLAMA_MODEL = "qwen2.5-coder:3b";
+    await generateLocalFactoryPlan({
+      task: task(),
+      fetchImpl: makeFetch(
+        JSON.stringify(validPlan),
+        (request) => selectedModelRequests.push(request),
+        availableModels,
+        "qwen2.5-coder:3b",
+      ),
+    });
+  } finally {
+    if (originalRequestedModel === undefined) delete process.env.GCAN_OLLAMA_MODEL;
+    else process.env.GCAN_OLLAMA_MODEL = originalRequestedModel;
+  }
+  assert.deepEqual(selectedModelRequests.map((request) => request.model), [
+    "qwen2.5-coder:1.5b",
+    "qwen2.5-coder:3b",
+  ], "default model selection chooses the faster installed model while honoring an explicit local override");
   assert.match(validRequests[0].prompt, /propose_patch tasks, output budget must be 16384/);
+  assert.equal(validRequests[0].keep_alive, "10m", "the model must stay loaded across the plan and patch stages");
+  assert.equal(validRequests[0].options.temperature, 0);
+  assert.equal(validRequests[0].options.num_predict, 1024);
+  const defaultPlannerPromptBytes = new TextEncoder().encode(validRequests[0].prompt).byteLength;
+  assert.ok(validRequests[0].options.num_ctx >= defaultPlannerPromptBytes + 1024 + 512,
+    "planner context must reserve space for the complete task prompt and output");
+  assert.ok(validRequests[0].options.num_ctx <= 32768);
+  assert.deepEqual(observedTimeouts, [10_000, 419_975], "listing and generation share the configured budget");
+
+
+  const largeTask = task({
+    goal: "g".repeat(3000),
+    acceptance_criteria: Array.from({ length: 8 }, (_, index) => "criterion-" + index + " " + "c".repeat(280)),
+    explicit_exclusions: Array.from({ length: 12 }, (_, index) => "exclusion-" + index + " " + "e".repeat(280)),
+  });
+  const largePlannerRequests = [];
+  await generateLocalFactoryPlan({
+    task: largeTask,
+    fetchImpl: makeFetch(JSON.stringify(validPlan), (request) => largePlannerRequests.push(request)),
+  });
+  const largePlannerPromptBytes = new TextEncoder().encode(largePlannerRequests[0].prompt).byteLength;
+  assert.ok(largePlannerPromptBytes > 4096, "the regression fixture must exceed the old fixed context size");
+  assert.ok(largePlannerRequests[0].options.num_ctx > 4096,
+    "planner context must grow for a valid large task instead of truncating its prompt");
+  assert.ok(largePlannerRequests[0].options.num_ctx >= largePlannerPromptBytes + 1024 + 512);
+  assert.ok(largePlannerRequests[0].options.num_ctx <= 32768);
+
+  const patchRoot = mkdtempSync(join(tmpdir(), "gcan-local-model-options-"));
+  try {
+    mkdirSync(join(patchRoot, "lib"));
+    const patchRequests = [];
+    const patchResponse = {
+      schema_version: 1,
+      files: [{ path: "lib/local-adapter-fixture.mjs", operation: "add", content: "export const value = 42;\n" }],
+    };
+    const patchFetch = async (url, options = {}) => {
+      if (url.endsWith("/api/tags")) {
+        return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+      }
+      const request = JSON.parse(options.body);
+      patchRequests.push(request);
+      const responseText = request.options.num_predict >= 2048
+        ? JSON.stringify(patchResponse)
+        : '{"schema_version":1,"files":[{"path":';
+      return { ok: true, status: 200, body: ollamaStreamBody(responseText) };
+    };
+    const patched = await generateLocalFactoryPatch({
+      task: task(), plan: accepted, repositoryRoot: patchRoot, fetchImpl: patchFetch,
+    });
+    assert.equal(patched.status, "VALIDATED_PATCH");
+    assert.equal(patchRequests.length, 1);
+    assert.equal(patchRequests[0].keep_alive, "10m");
+    assert.equal(patchRequests[0].options.temperature, 0);
+    assert.equal(patchRequests[0].options.num_predict, 2048,
+      "new-file patch generation must retain its bounded output budget");
+    const newFilePromptBytes = new TextEncoder().encode(patchRequests[0].prompt).byteLength;
+    assert.ok(patchRequests[0].options.num_ctx >= newFilePromptBytes + patchRequests[0].options.num_predict + 512,
+      "Ollama context must reserve space for the full prompt, output, and safety margin");
+    assert.ok(patchRequests[0].options.num_ctx <= 32768);  } finally {
+    rmSync(patchRoot, { recursive: true, force: true });
+  }
+
+
+  const modifyRoot = mkdtempSync(join(tmpdir(), "gcan-local-model-context-"));
+  try {
+    mkdirSync(join(modifyRoot, "lib"));
+    writeFileSync(join(modifyRoot, "lib/local-adapter-fixture.mjs"), "x".repeat(8192));
+    const modifyRequests = [];
+    const modifyResponse = {
+      schema_version: 1,
+      files: [{ path: "lib/local-adapter-fixture.mjs", operation: "modify", content: "export const value = 43;\\n" }],
+    };
+    const modifyFetch = async (url, options = {}) => {
+      if (url.endsWith("/api/tags")) {
+        return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+      }
+      const request = JSON.parse(options.body);
+      modifyRequests.push(request);
+      return { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify(modifyResponse)) };
+    };
+    const modified = await generateLocalFactoryPatch({
+      task: task(), plan: accepted, repositoryRoot: modifyRoot, fetchImpl: modifyFetch,
+    });
+    assert.equal(modified.status, "VALIDATED_PATCH");
+    assert.equal(modifyRequests.length, 1);
+    assert.equal(modifyRequests[0].options.num_predict, 16384);
+    const modifyPromptBytes = new TextEncoder().encode(modifyRequests[0].prompt).byteLength;
+    assert.ok(modifyRequests[0].options.num_ctx >= modifyPromptBytes + modifyRequests[0].options.num_predict + 512,
+      "existing-file context must fit both the complete source prompt and the output allowance");
+    assert.ok(modifyRequests[0].options.num_ctx > 4096);
+    assert.ok(modifyRequests[0].options.num_ctx <= 32768);
+  } finally {
+    rmSync(modifyRoot, { recursive: true, force: true });
+  }
+
+  const oversizedRoot = mkdtempSync(join(tmpdir(), "gcan-local-model-oversized-context-"));
+  try {
+    mkdirSync(join(oversizedRoot, "lib"));
+    writeFileSync(join(oversizedRoot, "lib/local-adapter-fixture.mjs"), "x".repeat(64 * 1024));
+    let oversizedFetchCalls = 0;
+    const oversizedFetch = async () => {
+      oversizedFetchCalls += 1;
+      throw new Error("provider must not be called for an oversized context");
+    };
+    await assert.rejects(
+      generateLocalFactoryPatch({
+        task: task(), plan: accepted, repositoryRoot: oversizedRoot, fetchImpl: oversizedFetch,
+      }),
+      /exceeds the configured Ollama context budget: Ollama prompt cannot fit within the 32768-token context window/,
+    );
+    assert.equal(oversizedFetchCalls, 0, "oversized prompts must fail before any Ollama provider request");
+  } finally {
+    rmSync(oversizedRoot, { recursive: true, force: true });
+  }
+
+  await assert.rejects(() => generateLocalFactoryPlan({
+    task: task(), timeoutMs: 420_001, fetchImpl: makeFetch(JSON.stringify(validPlan)),
+  }), /timeout must be between 1 and 420000/);
 
   await assert.rejects(() => generateLocalFactoryPlan({
     task: task(),
     fetchImpl: makeFetch("{malformed-json"),
-  }), /Ollama did not return valid JSON/);
+  }), /Ollama planner did not return valid JSON/);
 
   const invalidBudget = structuredClone(validPlan);
   invalidBudget.tasks[1].max_output_bytes = 4096;
@@ -370,6 +563,21 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     fetchImpl: makeFetch(JSON.stringify(invalidDependency)),
   }), /Generated plan failed independent validation/);
 
+  let generateCallsAfterExpiredTags = 0;
+  const slowTagsFetch = async (url) => {
+    if (url.endsWith("/api/tags")) {
+      clock += 5;
+      return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+    }
+    generateCallsAfterExpiredTags += 1;
+    throw new Error("generation must not start after the shared request deadline");
+  };
+  await assert.rejects(() => generateLocalFactoryPlan({
+    task: task(), timeoutMs: 5, fetchImpl: slowTagsFetch,
+  }), (error) => error.scope === "system" && /time budget expired before generation/.test(error.message));
+  assert.equal(generateCallsAfterExpiredTags, 0,
+    "model discovery time must be deducted from the shared inference deadline");
+
   let generateCalls = 0;
   const timeoutFetch = async (url) => {
     if (url.endsWith("/api/tags")) {
@@ -380,6 +588,164 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
   };
   await assert.rejects(() => generateLocalFactoryPlan({
     task: task(), timeoutMs: 1, fetchImpl: timeoutFetch,
-  }), (error) => error.scope === "system" && /failed or timed out/.test(error.message));
+  }), (error) => error.scope === "system" && /Local Ollama planner generation failed or timed out/.test(error.message));
   assert.equal(generateCalls, 1);
+});
+
+
+test("Ollama patch generation accepts no-op batches while keeping the aggregate non-empty", async () => {
+  const optionalPath = "lib/local-adapter-optional-fixture.mjs";
+  const changedPath = "lib/local-adapter-required-fixture.mjs";
+  const multiTask = task({ allowed_paths: [optionalPath, changedPath] });
+  const multiPlan = {
+    schema_version: 1,
+    tasks: [
+      {
+        id: "inspect", title: "Inspect the allowed modules", role: "planner", action: "inspect",
+        depends_on: [], allowed_paths: [], acceptance_criteria: ["Inspect only approved modules."],
+        max_output_bytes: 1024,
+      },
+      {
+        id: "implement", title: "Propose approved module patches", role: "implementer", action: "propose_patch",
+        depends_on: ["inspect"], allowed_paths: [optionalPath, changedPath],
+        acceptance_criteria: ["Change only modules that need a change."], max_output_bytes: 16384,
+      },
+      {
+        id: "validate", title: "Validate the proposed patches", role: "tester", action: "validate_patch",
+        depends_on: ["implement"], allowed_paths: [], acceptance_criteria: ["Validate the aggregate patch."],
+        max_output_bytes: 512,
+      },
+    ],
+  };
+  const tagsResponse = { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+  const planFetch = async (url, options = {}) => url.endsWith("/api/tags")
+    ? tagsResponse
+    : { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify(multiPlan)) };
+  const accepted = await generateLocalFactoryPlan({ task: multiTask, fetchImpl: planFetch });
+  const root = mkdtempSync(join(tmpdir(), "gcan-local-noop-batch-"));
+  try {
+    mkdirSync(join(root, "lib"));
+    const patchRequests = [];
+    const patchFetch = (pathsToChange) => async (url, options = {}) => {
+      if (url.endsWith("/api/tags")) return tagsResponse;
+      const request = JSON.parse(options.body);
+      patchRequests.push(request);
+      assert.equal(request.format.properties.files.minItems, 0,
+        "the per-batch schema must permit an explicit no-op");
+      const prompt = JSON.parse(request.prompt);
+      const targetPath = prompt.approved_patch_paths[0];
+      const response = !pathsToChange.includes(targetPath)
+        ? { schema_version: 1, files: [] }
+        : { schema_version: 1, files: [{
+            path: targetPath, operation: "add", content: "export const changed = true;\n",
+          }] };
+      return { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify(response)) };
+    };
+    const generated = await generateLocalFactoryPatch({
+      task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([changedPath]),
+    });
+    assert.equal(generated.status, "VALIDATED_PATCH");
+    assert.equal(patchRequests.length, 2);
+    assert.deepEqual(patchRequests.map(request => JSON.parse(request.prompt).approved_patch_paths), [
+      [optionalPath], [changedPath],
+    ]);
+    assert.deepEqual(generated.patch.files.map(file => file.path), [changedPath]);
+    const both = await generateLocalFactoryPatch({
+      task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([optionalPath, changedPath]),
+    });
+    assert.deepEqual(both.patch.files.map(file => file.path), [optionalPath, changedPath]);
+    await assert.rejects(generateLocalFactoryPatch({
+      task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([]),
+    }), /Patch manifest failed independent validation: Patch must contain between 1 and 20 files/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("Ollama adapter cancels an invalid provider stream instead of leaving generation running", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("not-json\n"));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const fetchImpl = async (url, options = {}) => {
+    if (url.endsWith("/api/tags")) {
+      return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+    }
+    assert.equal(JSON.parse(options.body).stream, true);
+    return { ok: true, status: 200, body };
+  };
+  await assert.rejects(
+    generateLocalFactoryPlan({ task: task(), fetchImpl }),
+    /invalid NDJSON stream chunk/,
+  );
+  assert.equal(cancelled, true, "a rejected provider stream must be cancelled so Ollama can stop generation");
+});
+
+
+test("oversized Ollama output is task-scoped and cannot trip the shared system breaker", async () => {
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) {
+      return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+    }
+    return { ok: true, status: 200, body: ollamaStreamBody("x".repeat(256 * 1024 + 1)) };
+  };
+  await assert.rejects(
+    generateLocalFactoryPlan({ task: task(), fetchImpl }),
+    (error) => error.scope === "task" && /maximum response size/i.test(error.message),
+  );
+});
+
+test("provider error text cannot spoof task-scoped response-limit classification", async () => {
+  const providerErrorBody = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode(JSON.stringify({
+        error: "provider reports maximum response size unavailable",
+      }) + "\n"));
+      controller.close();
+    },
+  });
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) {
+      return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+    }
+    return { ok: true, status: 200, body: providerErrorBody };
+  };
+  await assert.rejects(
+    generateLocalFactoryPlan({ task: task(), fetchImpl }),
+    (error) => error.scope === "system" && /maximum response size/i.test(error.message),
+  );
+});
+
+
+test("an explicitly configured but unavailable Ollama model is a system-scoped failure", async () => {
+  const originalRequestedModel = process.env.GCAN_OLLAMA_MODEL;
+  process.env.GCAN_OLLAMA_MODEL = "gcan-model-that-is-not-installed";
+  let generateCalls = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ models: [{ name: "installed-model", size: 1 }] }),
+      };
+    }
+    generateCalls += 1;
+    throw new Error("Generation must not start for an unavailable configured model.");
+  };
+  try {
+    await assert.rejects(
+      generateLocalFactoryPlan({ task: task(), fetchImpl }),
+      (error) => error.scope === "system" &&
+        /GCAN_OLLAMA_MODEL is not installed locally/.test(error.message),
+    );
+    assert.equal(generateCalls, 0, "an unavailable configured model must fail before generation");
+  } finally {
+    if (originalRequestedModel === undefined) delete process.env.GCAN_OLLAMA_MODEL;
+    else process.env.GCAN_OLLAMA_MODEL = originalRequestedModel;
+  }
 });
