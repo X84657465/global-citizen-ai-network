@@ -119,18 +119,19 @@ jobs:
                 eventSha = trustedDispatch[2];
               } else if (workflowRun.event === 'pull_request_target' && factoryTarget) {
                 // The immutable run-name binds candidate HEAD and trusted workflow base SHA.
-                // Actions API head fields identify the trusted base branch/commit/repository.
+                // Actions API head fields retain the candidate PR HEAD/ref/repository.
                 prNumber = factoryTarget.prNumber;
                 eventSha = factoryTarget.candidateHeadSha;
                 const payloadPrs = workflowRun.pull_requests;
                 const targetPr = Array.isArray(payloadPrs) && payloadPrs.length === 1 ? payloadPrs[0] : null;
                 const repositoryFullName = owner + '/' + repo;
-                if (workflowRun.head_sha !== factoryTarget.trustedBaseSha || !targetPr ||
-                    targetPr.number !== prNumber || workflowRun.head_branch !== targetPr.base?.ref ||
-                    workflowRun.head_repository?.id !== targetPr.base?.repo?.id ||
+                if (workflowRun.head_sha !== factoryTarget.candidateHeadSha || !targetPr ||
+                    targetPr.number !== prNumber || workflowRun.head_branch !== targetPr.head?.ref ||
+                    workflowRun.head_repository?.id !== targetPr.head?.repo?.id ||
                     workflowRun.repository?.id !== targetPr.base?.repo?.id ||
                     targetPr.head?.repo?.full_name !== repositoryFullName ||
-                    targetPr.base?.ref !== 'main' || targetPr.base?.repo?.full_name !== repositoryFullName) {
+                    targetPr.base?.ref !== 'main' || targetPr.base?.repo?.full_name !== repositoryFullName ||
+                    !/^[0-9a-f]{40}$/i.test(factoryTarget.trustedBaseSha)) {
                   core.warning('Factory target run-name does not match immutable candidate HEAD and trusted base/PR association; no PR will be evaluated.');
                   prNumber = null;
                   eventSha = null;
@@ -369,7 +370,7 @@ jobs:
               }
               const factoryRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: factoryWorkflow.id,
-                branch: pr.base.ref, event: 'pull_request_target', per_page: 100
+                branch: pr.head.ref, event: 'pull_request_target', per_page: 100
               });
               const matchingFactoryRuns = factoryRuns
                 .filter(run => matchesPullRequestRun(run, pr, undefined, 'pull_request_target') &&
