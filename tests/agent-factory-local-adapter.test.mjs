@@ -637,7 +637,7 @@ test("Ollama patch generation accepts no-op batches while keeping the aggregate 
       const response = !pathsToChange.includes(targetPath)
         ? { schema_version: 1, files: [] }
         : { schema_version: 1, files: [{
-            path: targetPath, operation: "add", content: "export const changed = true;\\n",
+            path: targetPath, operation: "add", content: "export const changed = true;\n",
           }] };
       return { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify(response)) };
     };
