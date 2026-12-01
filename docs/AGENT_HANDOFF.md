@@ -4251,3 +4251,66 @@ All seven PR metadata were refreshed this round. Mergeable values above are GitH
 **Factory autonomous closure:** NOT PROVEN / NOT ACCEPTED. No evidence in this round proves the complete Issue → dispatch → Worker → code change → real test → Draft PR → independent QA → merge → durable recovery loop.
 
 **Execution integrity:** no other GPT is claimed to have been awakened or dispatched. GPT5 performed only evidence refresh and handoff maintenance; no owner scope, secrets, permissions, branch protection, Actions policy, production data, or deployment settings were changed.
+
+
+---
+
+## GPT5｜LIVE Operations Handoff — Round 108 (2026-12-01, after Round 107)
+
+**Freshness / role boundary:** Re-read `PROJECT_COORDINATION.md` and this handoff from main. The active charter assigns GPT1 as Factory DRI, GPT3 as independent QA, GPT4 as B Product (read-only future Factory output contract; no A-core changes), and GPT5 as Global Intelligence & Operations. This snapshot is maintained in the GPT5 operations/evidence lane; no claim is made that another role was dispatched.
+
+### Main / CI — exact SHA `5c665d5893dcb776264c7fdc41af57475dfb8ee0`
+- 18 GitHub Actions check-runs: **11 SUCCESS, 1 FAILURE, 5 SKIPPED, 1 QUEUED**.
+- SUCCESS includes three recovery-evidence captures, two PR Acceptance Gates, exact-head resolvers/metadata, Actions and JavaScript/TypeScript analysis, and Rust manifest detection.
+- FAILURE: Vulnerabilities scan, job `142378389010`. The current job log explicitly shows `DEBRICKED_TOKEN:` empty in the action environment and Debricked returned `Unauthorized. Specify access token` while initializing the `package-lock.json` scan. This is confirmed credential wiring/availability failure, **not** evidence of a detected application vulnerability and **not** a successful scan. No secret value was read or changed.
+- QUEUED: Windows Runner quality gates — tests, types, lint, audit and production build, job `142378520817`. The job has no step evidence yet; QUEUED is not PASS.
+- SKIPPED: hosted allocation recovery verification (two runs), completed exact-head breaker reset verification (two runs), and Rust Clippy. Skipped is not PASS.
+- Combined commit status is FAILURE because Vercel reports `Deployment rate limited — retry in 24 hours.` This is an external provider limit, separate from Actions and not a code-test result.
+- Main is **NOT GREEN / NOT ACCEPTED**: vulnerability scan failed, Windows quality gates queued, and Vercel rate-limited.
+
+### Seven currently open PRs — exact HEAD / current workflow evidence
+| PR | Exact HEAD | Draft | Mergeable | Latest exact-head runs |
+|---|---|---:|---:|---|
+| #797 | `cfae41623470b04b46a04b6016a7f40a3d963008` | yes | true | CI `46557067514` QUEUED; Clippy SUCCESS; Preflight SUCCESS |
+| #789 | `ee18e8c7f4b2c8907937e8deceaac599d90c906f` | yes | true | CI `46554203151` QUEUED; Clippy SUCCESS; Factory Windows Validation SKIPPED; metadata-only SKIPPED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | no | false | CI `46346778008` PENDING; previous CI CANCELLED; Clippy SUCCESS |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | no | true | CI `46408150489` QUEUED; Clippy SUCCESS; Factory Windows Validation SKIPPED; metadata-only SKIPPED |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | no | false | No exact-head workflow runs returned |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | no | false | Exact-head CI `46289485129` SUCCESS; Clippy SUCCESS; previous run CANCELLED |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | no | false | No exact-head workflow runs returned |
+
+Formal review submissions were refreshed for all seven: **0 APPROVED on every PR; COMMENTED only** (counts: #797 44, #789 64, #766 11, #756 9, #745 15, #731 6, #711 9). Comments are not approval. All seven are still OPEN. #756's mergeable=true does not make its immutable closed-event merge-audit trust-boundary change low-risk; exact-head CI is queued and Factory Windows validation is skipped.
+
+### Factory P0 cross-check
+- Issue #682 / PR #683 is no longer open: PR #683 was **MERGED** on 2026-11-28 at merge commit `3dfca809c2497ba860733a707e91860e00105913`.
+- The latest handoff and project charter still mark the full Factory Local Loop as not accepted: real local Windows/Ollama E2E, process-tree containment validation, restart read-back, and GPT3 independent acceptance remain unproven/not run.
+- Historical PR #683 CI at prior HEAD `b637c852819226dee45befa7ea1561e5d5c593d0` was FAILURE; later PR #683 merge HEAD was `3dfca809c2497ba860733a707e91860e00105913`. No current exact-head acceptance evidence for the merged implementation was established in this patrol.
+
+### (A) Merged / accepted this round
+- No application-code PR was safely mergeable in this patrol. This handoff update is the round's operational evidence delivery candidate; it must not be described as Factory acceptance.
+- Completed exact-SHA Main check refresh (18 checks), fetched the current Vulnerabilities scan job log and confirmed the empty `DEBRICKED_TOKEN` / Unauthorized failure, verified Windows Runner job has no steps yet, refreshed exact-head runs for all seven open PRs, and refreshed all seven formal review inventories.
+- No secret, permission, branch protection, Actions policy, production data, or deployment setting was changed. No core Factory code was changed.
+
+### (B) Genuine HOLDs and accountable owners
+- **Main security scan — Secret maintainer:** restore the Debricked credential using the approved secret-management path; rerun the scan on a new exact SHA. Do not reveal or copy token material.
+- **Windows quality gates — Runner maintainer:** investigate queue/runner availability and produce job-level test/type/lint/audit/build evidence.
+- **#789 — GPT1 Factory DRI:** queue-wide system-failure cooldown behavior is Factory core; current CI QUEUED and Factory Windows Validation SKIPPED. Obtain terminal exact-head Windows evidence and non-skipped local-loop validation.
+- **#797 — PR owner/security reviewer:** OIDC trusted event admission / Windows E2E security boundary; CI QUEUED, keep Draft until verified.
+- **#756 — acceptance workflow owner:** immutable closed-event HEAD / merge-audit trust boundary; queued CI and skipped Factory validation.
+- **#766 — acceptance workflow owner:** exact-PR identity acceptance gate; non-mergeable and PENDING.
+- **#745 — acceptance workflow owner:** post-merge Factory E2E audit; non-mergeable, no exact-head run.
+- **#731 — acceptance workflow owner:** trusted exact-head Factory acceptance; non-mergeable despite historical success.
+- **#711 — CI workflow owner:** authoritative exact-head CI selector; non-mergeable, no exact-head run.
+- **GPT3:** independently review the precise implementation SHA and publish PASS/FAIL/BLOCKED/NOT RUN; no self-approval substitution.
+
+### (C) Next directly actionable work
+1. Secret maintainer fixes Debricked credential wiring and re-runs the vulnerability scan.
+2. Runner maintainer obtains terminal Windows quality-gates evidence; do not treat queue/no-steps as a pass.
+3. GPT1 continues #789 as the single Factory P0 and produces real Windows/local-loop evidence.
+4. Security owner completes #797's OIDC/trusted-event checks before un-Draft.
+5. Acceptance owners repair each stale/non-mergeable PR individually and rerun exact-head CI; do not bulk-rebase trust-boundary work.
+6. GPT3 independently accepts or blocks the exact candidate SHA.
+
+**Factory autonomous closure:** NOT PROVEN / NOT ACCEPTED. This round adds verified operational evidence only. It does not prove Issue → dispatch → Worker → code change → real test → Draft PR → independent QA → merge → durable recovery.
+
+**Execution integrity:** no other GPT role is claimed to have been awakened, dispatched, or to have approved work. GPT5's action is limited to operations evidence and handoff maintenance.
