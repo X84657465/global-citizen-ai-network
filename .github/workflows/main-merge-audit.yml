@@ -54,7 +54,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns, matchesManualMergeBackfill } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns, matchesManualMergeBackfill, isFactoryE2EApplicable } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -396,9 +396,11 @@ jobs:
               completedAt: preflightAttempt.completedAt, jobs: preflightAttempt.jobs
             };
             }
-            // Match the existing pre-merge Factory applicability and fail closed
-            // when the historical exact-candidate target-event evidence is unavailable.
-            const factoryApplicable = [789].includes(prNumber);
+            // Apply the same trusted changed-path policy as pre-merge acceptance.
+            if (typeof isFactoryE2EApplicable !== 'function') {
+              throw new Error('Trusted merge audit policy is missing the Factory changed-path classifier.');
+            }
+            const factoryApplicable = isFactoryE2EApplicable(files);
             let factory = { applicable: false, status: 'not_applicable' };
             let trustedLiveFencing = { applicable: false, status: 'not_applicable' };
             let expectedTrustedWorkflowId = null;

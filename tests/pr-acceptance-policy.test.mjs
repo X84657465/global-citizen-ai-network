@@ -853,15 +853,17 @@ test("merge audit accepts documented workflow attempt updated_at without complet
   }
 });
 
-test("post-merge audit requires exact Factory E2E and trusted live fencing for PR 789", async () => {
+test("post-merge audit requires exact Factory E2E and trusted live fencing for changed paths on any PR", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /requiredJobNames: \[REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB\]/);
   assert.match(source, /Factory Trusted Live Fencing PR-/);
+  assert.match(source, /isFactoryE2EApplicable\(files\)/);
+  assert.doesNotMatch(source, /const factoryApplicable = \[789\]/);
   const audit = new Function("require", "process", "context", "github", "core",
     "return (async () => { " + source.split("          script: |\n")[1] + " })();");
   const factoryRunSha = "c".repeat(40), trustedMainSha = "d".repeat(40), mergeSha = "e".repeat(40);
-  const eventPr = { number: 789, created_at: "2026-11-30T06:00:00Z", head: { sha, ref: "factory/work", repo: { id: 11 } },
+  const eventPr = { number: 865, created_at: "2026-11-30T06:00:00Z", head: { sha, ref: "factory/work", repo: { id: 11 } },
     base: { ref: "main", sha: trustedMainSha, repo: { id: 22 } } };
   const start = "2026-11-30T07:00:00Z", end = "2026-11-30T08:00:00Z", merge = "2026-11-30T09:00:00Z";
   const makeRun = (id, event, path) => ({ id,
@@ -869,7 +871,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for P
     head_branch: eventPr.head.ref,
     head_repository: { id: 11 }, repository: { id: 22 },
     display_title: event === "pull_request_target"
-      ? "Factory candidate validation PR-789 @ " + sha + " base " + factoryRunSha : "CI run",
+      ? "Factory candidate validation PR-" + eventPr.number + " @ " + sha + " base " + factoryRunSha : "CI run",
     event, path, run_attempt: 1, status: "completed", conclusion: "success", created_at: start, run_started_at: start, updated_at: end,
     pull_requests: [eventPr] });
   const ci = makeRun(101, "pull_request", ".github/workflows/ci.yml");
@@ -877,7 +879,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for P
   const trustedRun = { id: 103, head_sha: trustedMainSha, head_branch: "main", event: "workflow_dispatch",
     path: ".github/workflows/factory-local-loop-windows-validation.yml", run_attempt: 1,
     status: "completed", conclusion: "success", created_at: start, run_started_at: start, updated_at: end,
-    display_title: `Factory Trusted Live Fencing PR-789 @ ${sha}`,
+    display_title: `Factory Trusted Live Fencing PR-${eventPr.number} @ ${sha}`,
     actor: { login: "owner" }, triggering_actor: { login: "owner" } };
   const windowsJob = { id: 1021, name: REQUIRED_FACTORY_JOB, run_id: 102, run_attempt: 1,
     head_sha: sha, status: "completed", conclusion: "success", completed_at: end,
@@ -956,8 +958,9 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for P
           return runs.filter(run => run.event === params.event &&
             (!params.branch || run.head_branch === params.branch) && (!params.head_sha || run.head_sha === params.head_sha));
         }
+        if (endpoint === files) return [{ filename: "docs/renamed-cli.md", previous_filename: "scripts/factory-local.mjs" }];
         return endpoint === reviews ? [{user:{login:"reviewer"},state:"APPROVED",commit_id:sha,submitted_at:end}] :
-        endpoint === files || endpoint === checkRuns || endpoint === issues ? [] : assert.fail("unexpected API");
+        endpoint === checkRuns || endpoint === issues ? [] : assert.fail("unexpected API");
       }
     };
     await audit(require, {env:{GITHUB_WORKSPACE:fileURLToPath(new URL("../", import.meta.url))}}, {repo:{owner:"owner",repo:"repo"},payload:{pull_request:eventPr}}, github,
