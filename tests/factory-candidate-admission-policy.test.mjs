@@ -222,3 +222,13 @@ test("OIDC admission is candidate-scoped and fails closed when a changed contrac
   assert.match(testStep, /OIDC_VALIDATION=NOT_PRESENT_UNCHANGED/);
   assert.doesNotMatch(testStep, /node --test[^\n]*tests\/agent-factory-coordinator-oidc-identity\.test\.mjs/);
 });
+
+
+test("candidate policy CI rejects skipped TAP results using the trusted base parser", () => {
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+  assert.ok(ci.includes("Checkout trusted base TAP verifier"));
+  assert.ok(ci.includes("ref: \${{ github.event.pull_request.base.sha }}"));
+  assert.ok(ci.includes("parseStrictTapSummary"));
+  assert.ok(ci.includes("node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs"));
+  assert.ok(ci.includes("trusted-base/lib/agent-factory-local-sandbox.mjs"));
+});
