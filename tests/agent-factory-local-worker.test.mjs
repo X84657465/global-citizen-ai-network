@@ -48,7 +48,7 @@ test("local worker executes only the allowlisted queue regression suite and retu
   ]);
   assert.match(result.test_name_pattern, /local queue persists a task/);
   assert.match(result.test_name_pattern, /stale lease token is rejected/);
-  assert.doesNotMatch(result.test_name_pattern, /publication retry lane|pending publication retries rotate/);
+  assert.doesNotMatch(result.test_name_pattern, /publication retry lane|pending publication retries rotate|pending publication selection/);
   assert.match(result.stdout, /tests/);
 });
 
