@@ -61,7 +61,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
       if (rateLimit) throw Object.assign(new Error("API rate limit"), { rateLimited: true, retryAfter: "120" });
       return [{ number: 7 }];
     }
-    if (path === "/pulls/7") return { number: 7, state: "open", draft: true, mergeable: null,
+    if (path === "/pulls/7") return { number: 7, state: "open", draft: true, mergeable: null, changed_files: 1,
       head: { sha: head, ref: "factory/work", repo: { id: 11, full_name: repository } },
       base: { ref: "main", repo: { id: 22 } }, user: { login: "owner" }, updated_at: created };
     if (path === "/pulls/7/files") return [{ filename: "scripts/factory-local.mjs" }];
@@ -303,4 +303,22 @@ test("daily report classifies ordinary PR paths without changing E2E authorizati
   assert.equal(complete, true, report);
   assert.match(report, /Factory 路徑分類 OTHER_CHANGE/);
   assert.match(report, /Factory E2E `QUEUED`/);
+});
+
+test("daily report fails closed when changed-file metadata is incomplete", async () => {
+  for (const count of [undefined, null, 2]) {
+    const { api } = fixture();
+    const request = api.request.bind(api);
+    api.request = async (suffix) => {
+      const response = await request(suffix);
+      if (new URL("https://api.github.com" + suffix).pathname === "/repos/" + repository + "/pulls/7") {
+        return { ...response, changed_files: count };
+      }
+      return response;
+    };
+    const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.equal(complete, false, report);
+    assert.match(report, /requires complete changed-file metadata/);
+    assert.doesNotMatch(report, /Factory 路徑分類 OTHER_CHANGE/);
+  }
 });
