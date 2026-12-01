@@ -287,3 +287,31 @@ This matrix is a test plan and traceability artifact. It does not claim that any
 - A→B remains `PREPARATION ONLY / BLOCKED`: no accepted Factory public projection and no B Runtime authorization are evidenced by this snapshot.
 
 **Evidence status:** seven B source blob identities revalidated; B acceptance NOT RUN / NOT ACCEPTED; main Actions CI UNKNOWN / NOT VERIFIED; Factory dependency remains unaccepted. This is a one-file documentation baseline refresh only.
+
+## GPT-4 Round 181 — exact-main B baseline refresh (2026-12-01, Asia/Taipei)
+
+- Exact current main HEAD: `ed48d4679f8eccccd3b8277be08fed8dafd39a5f`, read directly from `refs/heads/main`.
+- Version metadata: overall `0.3.138`; Agent Factory A `2.0.84`; B Product `0.1.20`. Manifest `active` is version metadata only, not acceptance evidence.
+- Re-fetched all seven B source files from this exact main; their blob identities are unchanged:
+  - `app/login/page.tsx`: `0ca2fcf1c398a4a9dad03e95008ea6099e2e09f2`
+  - `app/workspace/page.tsx`: `9c8872f2ce69e1c840da78b3e88787426e3db29c`
+  - `app/workspace/workspace-client.tsx`: `d0704ea27a3050973070208c9cd5569a15febb03`
+  - `app/api/projects/route.ts`: `e815e043ad49874863cc3e2ca344d1acad8c717f`
+  - `app/api/conversations/route.ts`: `b477659118437d6aea5bea53a5a3f2965227fcf7`
+  - `app/api/ai/chat/route.ts`: `d01ca919d783d56bdf4ea937ed4919794ae77337`
+  - `lib/ai/config.ts`: `be503a72c534f8af9b09a0dbae1df609fea7c2e9`
+- Main combined status: Vercel `PENDING`; commit workflow lookup returned zero PR-triggered workflow runs. Main Actions CI is `UNKNOWN / NOT VERIFIED`; neither result is PASS.
+- PR #683 (Factory Local Loop starter) is CLOSED / MERGED at `ea777132c2497ba860733a707e91860e00105913` (2026-11-28 07:25:37 UTC). This merged starter does not establish Factory Local Loop Definition of Done: Issue #682 remains OPEN, and the current handoff still records real Ollama → isolated execution → actual test → SQLite restart read-back and independent GPT3 acceptance as incomplete.
+- Seven open Factory/shared-acceptance PRs were re-fetched by exact head:
+  - #797 `3507475a615e1e6b95664390147063d5df366fc7`: OPEN / Draft; base `f50fea26ac0a4d470ad7bf51b9f3715925c897a9`; Core CI `46531675095` QUEUED; Preflight and Clippy SUCCESS; metadata-only runs SKIPPED; Vercel FAILURE; 43 COMMENTED / 0 APPROVED.
+  - #789 `40b9f5127e3815396136f1dbfa2d726cb5e03c43`: OPEN / Draft; base `2bdddb46e783adde575aa9ced20d046136b9fbb7`; Core CI `46531538369` QUEUED; Windows Validation SKIPPED; Clippy SUCCESS; Vercel FAILURE; 62 COMMENTED / 0 APPROVED.
+  - #766 `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465`: OPEN / Ready; base `6c295147262e7d20ce5a467671d6f5c8556dd7af`; latest Core CI `46346778008` PENDING, prior run CANCELLED; Clippy SUCCESS; Vercel FAILURE; mergeable=false; 11 COMMENTED / 0 APPROVED.
+  - #756 `4677629960250a3b322804f80ac720ca659282ee`: OPEN / Ready; base `ef9f685f9d92c8fc32abc933916284a161fc28c7`; Core CI `46408150489` QUEUED; Windows Validation and metadata-only run SKIPPED; Clippy SUCCESS; Vercel FAILURE; 9 COMMENTED / 0 APPROVED.
+  - #745 `a0f67b7665150cb6b8a9f860c221446aa28b4150`: OPEN / Ready; base `e64cd4114906b292e623f9abd6b01292061de695`; no workflow runs returned for exact head; Vercel SUCCESS; mergeable=false; 15 COMMENTED / 0 APPROVED.
+  - #731 `f8a9e985b4b57eecea495ed21b31979e51881afd`: OPEN / Ready; base `d31678b7fda978e29dd455bc4b73891d46e5a1e4`; exact-head CI SUCCESS and another run CANCELLED; Clippy SUCCESS; Vercel FAILURE; mergeable=false; 6 COMMENTED / 0 APPROVED.
+  - #711 `7042a460af62518beb7b3414df00cd1841b48bce`: OPEN / Ready; base `ea777132c2497ba860733a707e91860e00105913`; no workflow runs returned for exact head; Vercel FAILURE; mergeable=false; 9 COMMENTED / 0 APPROVED.
+- No open B Product implementation PR is present. The 17 B acceptance rows remain `NOT RUN / NOT ACCEPTED`; no browser, live auth-provider, PostgreSQL/RLS, AI-provider, billing, or B end-to-end test was executed in this round.
+- A→B remains `PREPARATION ONLY / BLOCKED`: the canonical read-adapter contract is still not implemented/accepted; no A-owned public projection or B Runtime authorization is evidenced.
+- No B application source, migration/RLS, workflow, Runner, secret, provider configuration, production data, deployment setting, or runtime behavior changed.
+
+**Disposition:** This is a one-file documentation baseline refresh. It does not accept Factory, authorize B Runtime, certify full main CI, or approve any Factory PR. B remains `PREPARATION ONLY / BLOCKED`; independent review and normal repository protections still apply.
