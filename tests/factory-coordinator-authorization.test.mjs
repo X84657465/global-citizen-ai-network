@@ -12,6 +12,24 @@ function claims(workflow, ref, event_name, extra = {}) {
 const smoke = claims("factory-local-loop-windows-validation.yml", "refs/heads/main", "workflow_dispatch");
 const worker = claims("agent-task-preflight.yml", "refs/heads/main", "schedule");
 
+test("only lease release and publication recording may finish after main advances", () => {
+  const { factoryActionRequiresCurrentMain } = require("../supabase/functions/factory-coordinator/authorization.ts");
+  for (const action of ["acquire", "renew", "assert", "persist_state", "issue_intake_intent", "reserve_publication"]) {
+    assert.equal(factoryActionRequiresCurrentMain(action), true, action + " must require current main");
+  }
+  for (const action of ["release", "record_publication"]) {
+    assert.equal(factoryActionRequiresCurrentMain(action), false, action + " must close out a fenced operation");
+  }
+  assert.equal(factoryActionRequiresCurrentMain("unknown"), true, "unknown actions fail closed");
+});
+
+test("Coordinator passes the action-specific freshness decision into OIDC verification", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../supabase/functions/factory-coordinator/index.ts", import.meta.url), "utf8");
+  assert.match(source, /verifyGitHubActionsToken\(tokenMatch\[1\], factoryActionRequiresCurrentMain\(action\)\)/);
+  assert.match(source, /const rpcName = action \? RPC_ALLOWLIST\[action\] : undefined/);
+});
+
 test("validation can exercise all existing smoke RPCs only in its own run/attempt", () => {
   assert.equal(factoryWorkflowRole(smoke), "smoke");
   for (const action of ["acquire", "renew", "release", "assert", "persist_state", "reserve_publication", "record_publication"]) {

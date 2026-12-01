@@ -1,4 +1,4 @@
-import { factoryWorkflowRole, factoryActionAuthorized, isCurrentFactoryWorkflowRevision } from "./authorization.ts";
+import { factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, isCurrentFactoryWorkflowRevision } from "./authorization.ts";
 
 const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
 const encoder = new TextEncoder();
@@ -28,7 +28,7 @@ async function getSigningKeys(): Promise<GitHubSigningKey[]> {
   return body.keys;
 }
 
-async function verifyGitHubActionsToken(token: string): Promise<Record<string, unknown>> {
+async function verifyGitHubActionsToken(token: string, requireCurrentMain = true): Promise<Record<string, unknown>> {
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("github_oidc_token_malformed");
   const header = decodeJsonSegment(parts[0]);
@@ -66,7 +66,7 @@ async function verifyGitHubActionsToken(token: string): Promise<Record<string, u
       typeof claims.run_attempt !== "string" || !/^[0-9]+$/.test(claims.run_attempt)) {
     throw new Error("github_oidc_claims_rejected");
   }
-  if (!(await isCurrentFactoryWorkflowRevision(claims))) {
+  if (requireCurrentMain && !(await isCurrentFactoryWorkflowRevision(claims))) {
     throw new Error("github_oidc_workflow_revision_stale");
   }
   return claims;
@@ -91,13 +91,6 @@ Deno.serve(async (request: Request) => {
   const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
   if (!tokenMatch) return Response.json({ error: "github_oidc_token_required" }, { status: 401 });
 
-  let claims: Record<string, unknown>;
-  try {
-    claims = await verifyGitHubActionsToken(tokenMatch[1]);
-  } catch {
-    return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
-  }
-
   let body: Record<string, unknown>;
   try {
     const raw = await request.text();
@@ -108,7 +101,15 @@ Deno.serve(async (request: Request) => {
     return Response.json({ error: "invalid_json_body" }, { status: 400 });
   }
 
-  const rpcName = typeof body.action === "string" ? RPC_ALLOWLIST[body.action] : undefined;
+  const action = typeof body.action === "string" ? body.action : "";
+  let claims: Record<string, unknown>;
+  try {
+    claims = await verifyGitHubActionsToken(tokenMatch[1], factoryActionRequiresCurrentMain(action));
+  } catch {
+    return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
+  }
+
+  const rpcName = action ? RPC_ALLOWLIST[action] : undefined;
   if (!rpcName || !body.args || typeof body.args !== "object" || Array.isArray(body.args)) {
     return Response.json({ error: "unsupported_factory_action" }, { status: 400 });
   }

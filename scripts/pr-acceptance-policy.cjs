@@ -189,10 +189,9 @@ function evaluateAcceptance(input) {
         trusted.displayTitle !== expectedDisplayTitle ||
         trusted.trustedRef !== "refs/heads/main" ||
         typeof trusted.actor !== "string" || trusted.actor.toLowerCase() !== String(input.repositoryOwner || "").toLowerCase() ||
-        typeof trusted.triggeringActor !== "string" || trusted.triggeringActor.toLowerCase() !== String(input.repositoryOwner || "").toLowerCase() ||
         !validSha(trusted.trustedHeadSha)) {
       failures.push({ code: "TRUSTED_FENCING_RUN_IDENTITY_INVALID",
-        detail: "Trusted live fencing requires an owner-triggered main workflow_dispatch run whose workflow, run identity, PR number, candidate SHA, main ref, actor, and run title all match." });
+        detail: "Trusted live fencing requires an owner-created main workflow_dispatch run whose workflow, run identity, PR number, candidate SHA, main ref, actor, and run title all match; a later collaborator re-run does not change the original actor." });
     }
     if (typeof input.currentBaseSha === "string") {
       if (!validSha(input.currentBaseSha) ||

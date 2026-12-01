@@ -96,6 +96,10 @@ export async function isCurrentFactoryWorkflowRevision(
   }
 }
 
+export function factoryActionRequiresCurrentMain(action: string): boolean {
+  return action !== "release" && action !== "record_publication";
+}
+
 export function factoryActionAuthorized(claims: Record<string, unknown>, action: string, scope: unknown): boolean {
   const role = factoryWorkflowRole(claims);
   if (role === "worker") return workerActions.has(action) && scope === workerScope;

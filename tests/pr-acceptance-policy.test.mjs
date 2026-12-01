@@ -167,7 +167,6 @@ test("trusted live fencing is mandatory and binds owner-dispatched main evidence
     [evidence => { evidence.event = "pull_request_target"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
     [evidence => { evidence.trustedRef = "refs/heads/feature"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
     [evidence => { evidence.actor = "attacker"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
-    [evidence => { evidence.triggeringActor = "attacker"; }, "TRUSTED_FENCING_RUN_IDENTITY_INVALID"],
     [evidence => { evidence.trustedHeadSha = "b".repeat(40); }, "TRUSTED_FENCING_BASE_SHA_MISMATCH"],
     [evidence => { evidence.status = "queued"; evidence.conclusion = null; }, "TRUSTED_FENCING_NOT_SUCCESS"],
     [evidence => { evidence.conclusion = "failure"; }, "TRUSTED_FENCING_NOT_SUCCESS"],
@@ -188,6 +187,13 @@ test("trusted live fencing is mandatory and binds owner-dispatched main evidence
     assert.equal(result.accepted, false, code);
     assert.ok(result.failures.some(item => item.code === code), code);
   }
+  const collaboratorRerun = evaluateAcceptance(valid({
+    factory: validFactory(),
+    trustedLiveFencing: validTrustedLiveFencing({ triggeringActor: "trusted-collaborator" }),
+  }));
+  assert.equal(collaboratorRerun.accepted, true,
+    "the initial owner actor remains trusted when a collaborator re-runs the same workflow attempt");
+
   const staleBase = evaluateAcceptance(valid({ factory: validFactory(), currentBaseSha: "e".repeat(40) }));
   assert.ok(staleBase.failures.some(item => item.code === "TRUSTED_FENCING_BASE_SHA_MISMATCH"));
   const advancedBase = evaluateAcceptance(valid({ factory: validFactory({ runBaseIsAncestorOfCurrentMain: true }), currentBaseSha: "e".repeat(40),
@@ -378,13 +384,14 @@ test("manual PR acceptance dispatch always checks out policy from the repository
   assert.doesNotMatch(source, /github\.event_name == 'workflow_dispatch' && github\.ref/);
 });
 
-test("trusted PR acceptance checks the selected attempt actor instead of the run-list triggering actor", async () => {
+test("trusted PR acceptance binds the initial owner actor and does not reject a collaborator rerun", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /run\\.actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
   assert.doesNotMatch(source, /run\\.triggering_actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
-  assert.match(source, /trustedAttempt\\.actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
-  assert.match(source, /trustedAttempt\\.triggering_actor\\?\\.login\\?\\.toLowerCase\\(\\) === owner\\.toLowerCase\\(\\)/);
+  assert.match(audit, /actor: selectedTrustedRun\?\.actor\?\.login \|\| null/);
+  assert.doesNotMatch(audit, /trustedAttempt\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
 });
 
 test("PR acceptance retains a dedicated serial queue without occupying the Windows Runner queue", async () => {
@@ -877,22 +884,23 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for P
   for (const mode of ["missing", "skipped", "late", "wrong-sha", "missing-step", "trusted-missing", "trusted-failure",
     "trusted-wrong-sha", "trusted-wrong-attempt", "trusted-missing-step", "trusted-late", "trusted-wrong-actor",
     "trusted-not-ancestor", "factory-not-ancestor", "post-merge-rerun", "failed-pre-merge-rerun",
-    "attempt-unavailable", "jobs-unavailable", "success"]) {
+    "premerge-rerun-by-collaborator", "attempt-unavailable", "jobs-unavailable", "success"]) {
     const incidents = [], notices = [], failures = [];
     const observed = { ...factory, updated_at: mode === "late" ? "2026-11-30T10:00:00Z" : end };
     const actualWindowsJob = { ...windowsJob, conclusion: mode === "skipped" ? "skipped" : "success",
       head_sha: mode === "wrong-sha" ? "b".repeat(40) : sha,
       steps: mode === "missing-step" ? windowsJob.steps.slice(1) : windowsJob.steps };
     const actualLinuxJob = { ...linuxJob };
-    const rerun = ["post-merge-rerun", "failed-pre-merge-rerun"].includes(mode);
+    const rerun = ["post-merge-rerun", "failed-pre-merge-rerun", "premerge-rerun-by-collaborator"].includes(mode);
+    const collaboratorRerun = mode === "premerge-rerun-by-collaborator";
     const actualTrustedRun = { ...trustedRun, run_attempt: rerun ? 2 : 1,
-      triggering_actor: { login: mode === "post-merge-rerun" ? "other" : "owner" },
+      triggering_actor: { login: mode === "post-merge-rerun" || collaboratorRerun ? "other" : "owner" },
       updated_at: mode === "trusted-late" ? "2026-11-30T10:00:00Z" : end,
       conclusion: mode === "trusted-failure" ? "failure" : "success",
       actor: { login: mode === "trusted-wrong-actor" ? "attacker" : "owner" } };
     const actualTrustedJob = { ...trustedJob,
       head_sha: mode === "trusted-wrong-sha" ? "b".repeat(40) : trustedMainSha,
-      run_attempt: mode === "trusted-wrong-attempt" ? 2 : 1,
+      run_attempt: mode === "trusted-wrong-attempt" || collaboratorRerun ? 2 : 1,
       completed_at: mode === "trusted-late" ? "2026-11-30T10:00:00Z" : end,
       steps: mode === "trusted-missing-step" ? trustedJob.steps.slice(1) : trustedJob.steps };
     const github = {
@@ -918,7 +926,8 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for P
             const second = args.attempt_number === 2;
             return { data: { ...trustedRun, run_attempt: args.attempt_number,
               run_started_at: second ? (mode === "post-merge-rerun" ? "2026-11-30T10:00:00Z" : end) : start,
-              conclusion: second ? "failure" : "success" } };
+              conclusion: second ? (mode === "failed-pre-merge-rerun" ? "failure" : "success") : "success",
+              triggering_actor: second && collaboratorRerun ? { login: "other" } : { login: "owner" } } };
           }
           const base = args.run_id === 102 ? observed : args.run_id === 103 ? actualTrustedRun : ci;
           return {data:{...base, id:args.run_id, run_attempt:args.attempt_number,
@@ -945,7 +954,9 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for P
     };
     await audit(require, {env:{GITHUB_WORKSPACE:fileURLToPath(new URL("../", import.meta.url))}}, {repo:{owner:"owner",repo:"repo"},payload:{pull_request:eventPr}}, github,
       {info:message=>notices.push(message),warning:()=>{},setFailed:message=>failures.push(message)});
-    if (mode === "success" || mode === "post-merge-rerun") { assert.equal(notices.length,1,mode); assert.equal(incidents.length,0,mode); }
+    if (mode === "success" || mode === "post-merge-rerun" || mode === "premerge-rerun-by-collaborator") {
+      assert.equal(notices.length,1,mode); assert.equal(incidents.length,0,mode);
+    }
     else { assert.equal(incidents.length,1,mode); assert.match(incidents[0],/ACCEPTANCE BREACH/); assert.equal(failures.length,1,mode); }
   }
 });
