@@ -916,6 +916,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { appendFileSync, existsSync } from "node:fs";
+          import { resolveCandidateAdmissionPolicyApplicability } from "./scripts/factory-candidate-policy-applicability.mjs";
           const token = process.env.GH_TOKEN;
           const repository = process.env.GH_REPOSITORY;
           const prNumber = Number(process.env.PR_NUMBER);
@@ -925,11 +926,6 @@ jobs:
             throw new Error("Candidate policy applicability inputs are invalid.");
           }
           const [owner, name] = repository.split("/");
-          const relevantPaths = new Set([
-            ".github/workflows/ci.yml",
-            ".github/workflows/factory-candidate-admission.yml",
-            "tests/factory-candidate-admission-policy.test.mjs"
-          ]);
           const changedFiles = [];
           for (let page = 1; page <= 30; page += 1) {
             const response = await fetch(
@@ -945,15 +941,13 @@ jobs:
             if (files.length < 100) break;
             if (page === 30) throw new Error("PR changed-file pagination exceeded the safety limit.");
           }
-          const touchesPolicy = changedFiles.some((path) => relevantPaths.has(path));
-          const hasCandidateTest = existsSync("tests/factory-candidate-admission-policy.test.mjs");
-          if (touchesPolicy && !hasCandidateTest) {
-            throw new Error("Applicable candidate changes Factory admission policy but omits its required regression test.");
-          }
-          const applicable = touchesPolicy || hasCandidateTest;
-          appendFileSync(process.env.GITHUB_OUTPUT, "applicable=" + String(applicable) + "\\n");
-          console.log("CANDIDATE_ADMISSION_POLICY_APPLICABLE=" + String(applicable));
-          NODE
+          const result = resolveCandidateAdmissionPolicyApplicability({
+            changedFiles,
+            candidateTestExists: existsSync("tests/factory-candidate-admission-policy.test.mjs"),
+          });
+          appendFileSync(process.env.GITHUB_OUTPUT, "applicable=" + String(result.applicable) + "\\n");
+          console.log("CANDIDATE_ADMISSION_POLICY_APPLICABILITY=" + JSON.stringify(result));
+
       - name: Run candidate admission policy regression tests with TAP evidence
         if: steps.applicability.outputs.applicable == 'true'
         run: node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap"
