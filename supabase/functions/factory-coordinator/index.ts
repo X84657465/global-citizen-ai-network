@@ -1,4 +1,5 @@
 import { factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, factoryActionRequiresUncachedMain, isCurrentFactoryWorkflowRevision } from "./authorization.ts";
+import { readFactoryRequestBody } from "./request-body.ts";
 
 const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
 const encoder = new TextEncoder();
@@ -28,7 +29,7 @@ async function getSigningKeys(): Promise<GitHubSigningKey[]> {
   return body.keys;
 }
 
-async function verifyGitHubActionsToken(token: string, requireCurrentMain = true, bypassCache = false): Promise<Record<string, unknown>> {
+async function verifyGitHubActionsToken(token: string): Promise<Record<string, unknown>> {
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("github_oidc_token_malformed");
   const header = decodeJsonSegment(parts[0]);
@@ -66,9 +67,6 @@ async function verifyGitHubActionsToken(token: string, requireCurrentMain = true
       typeof claims.run_attempt !== "string" || !/^[0-9]+$/.test(claims.run_attempt)) {
     throw new Error("github_oidc_claims_rejected");
   }
-  if (requireCurrentMain && !(await isCurrentFactoryWorkflowRevision(claims, fetch, bypassCache))) {
-    throw new Error("github_oidc_workflow_revision_stale");
-  }
   return claims;
 }
 
@@ -91,20 +89,26 @@ Deno.serve(async (request: Request) => {
   const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
   if (!tokenMatch) return Response.json({ error: "github_oidc_token_required" }, { status: 401 });
 
-  let body: Record<string, unknown>;
-  try {
-    const raw = await request.text();
-    if (raw.length > 1_048_576) return Response.json({ error: "request_too_large" }, { status: 413 });
-    body = JSON.parse(raw);
-    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid_body");
-  } catch {
-    return Response.json({ error: "invalid_json_body" }, { status: 400 });
-  }
-
-  const action = typeof body.action === "string" ? body.action : "";
+  // Authenticate before consuming any request body. Freshness depends on the
+  // authenticated action, so it is checked after bounded parsing.
   let claims: Record<string, unknown>;
   try {
-    claims = await verifyGitHubActionsToken(tokenMatch[1], factoryActionRequiresCurrentMain(action), factoryActionRequiresUncachedMain(action));
+    claims = await verifyGitHubActionsToken(tokenMatch[1]);
+  } catch {
+    return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
+  }
+
+  const parsed = await readFactoryRequestBody(request);
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: parsed.status });
+  const body = parsed.body;
+  const action = typeof body.action === "string" ? body.action : "";
+  try {
+    // A slow body read must not extend the signed token's lifetime.
+    if (typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000) ||
+        (factoryActionRequiresCurrentMain(action) &&
+         !(await isCurrentFactoryWorkflowRevision(claims, fetch, factoryActionRequiresUncachedMain(action))))) {
+      throw new Error("github_oidc_workflow_revision_stale_or_expired");
+    }
   } catch {
     return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
   }

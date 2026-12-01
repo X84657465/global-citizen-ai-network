@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, factoryActionRequiresUncachedMain, isCurrentFactoryWorkflowRevision } from "../supabase/functions/factory-coordinator/authorization.ts";
+import { readFactoryRequestBody } from "../supabase/functions/factory-coordinator/request-body.ts";
 
 const repo = EXPECTED_REPOSITORY;
 const workerScope = "repo/" + repo + "/factory-worker";
@@ -29,8 +30,11 @@ test("only lease release and publication recording may finish after main advance
 test("Coordinator passes the action-specific freshness decision into OIDC verification", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../supabase/functions/factory-coordinator/index.ts", import.meta.url), "utf8");
-  assert.match(source, /verifyGitHubActionsToken\(tokenMatch\[1\], factoryActionRequiresCurrentMain\(action\), factoryActionRequiresUncachedMain\(action\)\)/);
-  assert.match(source, /isCurrentFactoryWorkflowRevision\(claims, fetch, bypassCache\)/);
+  const auth = source.indexOf("claims = await verifyGitHubActionsToken(tokenMatch[1]);");
+  const parse = source.indexOf("const parsed = await readFactoryRequestBody(request);");
+  assert.ok(auth >= 0 && parse > auth, "authentication must precede body parsing");
+  assert.match(source, /factoryActionRequiresCurrentMain\(action\)\s*&&\s*!\(await isCurrentFactoryWorkflowRevision\(claims, fetch, factoryActionRequiresUncachedMain\(action\)\)\)/);
+  assert.match(source, /claims\.exp <= Math\.floor\(Date\.now\(\) \/ 1000\)/);
   assert.match(source, /const rpcName = action \? RPC_ALLOWLIST\[action\] : undefined/);
 });
 
@@ -235,4 +239,48 @@ test("critical API failure clears the positive cache while ordinary renewal rema
   assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable, factoryActionRequiresUncachedMain("renew")), true);
   assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable, factoryActionRequiresUncachedMain("reserve_publication")), false);
   assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable), false);
+});
+
+const makeRequest = (body, headers) => new Request("https://example.invalid", { method: "POST", body, headers, duplex: "half" });
+const tooLarge = { ok: false, status: 413, error: "request_too_large" };
+const invalid = { ok: false, status: 400, error: "invalid_json_body" };
+test("Coordinator rejects declared oversize without consuming the request", async () => {
+  const request = makeRequest('{}', { "content-length": "100" });
+  assert.deepEqual(await readFactoryRequestBody(request, 16), tooLarge);
+  assert.equal(request.bodyUsed, false);
+});
+test("Coordinator cancels an oversized chunked stream without waiting for EOF", { timeout: 2000 }, async () => {
+  let cancelled = false;
+  const stream = new ReadableStream({ start(c) { c.enqueue(new Uint8Array(9)); c.enqueue(new Uint8Array(9)); }, cancel() { cancelled = true; } });
+  assert.deepEqual(await readFactoryRequestBody(makeRequest(stream), 16), tooLarge);
+  assert.equal(cancelled, true);
+});
+test("Coordinator counts UTF-8 bytes and decodes split multibyte characters at the limit", async () => {
+  const payload = JSON.stringify({ x: "漢" });
+  const bytes = new TextEncoder().encode(payload);
+  assert.deepEqual(await readFactoryRequestBody(makeRequest(payload), bytes.length - 1), tooLarge);
+  const split = new ReadableStream({ start(c) { c.enqueue(bytes.slice(0, 7)); c.enqueue(bytes.slice(7)); c.close(); } });
+  assert.deepEqual(await readFactoryRequestBody(makeRequest(split), bytes.length), { ok: true, body: { x: "漢" } });
+});
+test("Coordinator rejects malformed JSON, non-object bodies and invalid UTF-8", async () => {
+  for (const body of ["{", "[]", "null", new Uint8Array([123, 34, 120, 34, 58, 34, 255, 34, 125])]) {
+    assert.deepEqual(await readFactoryRequestBody(makeRequest(body)), invalid);
+  }
+});
+test("Coordinator rejects an invalid bearer without consuming even an oversized body", { timeout: 2000 }, async () => {
+  let handler;
+  const previous = globalThis.Deno;
+  try {
+    globalThis.Deno = { serve: callback => { handler = callback; } };
+    await import("../supabase/functions/factory-coordinator/index.ts");
+    assert.equal(typeof handler, "function");
+    const request = makeRequest(new ReadableStream({ start(c) { c.enqueue(new Uint8Array(1_048_577)); } }), { authorization: "Bearer invalid" });
+    const response = await handler(request);
+    assert.equal(response.status, 401);
+    assert.equal(request.bodyUsed, false);
+    await request.body.cancel();
+  } finally {
+    if (previous === undefined) delete globalThis.Deno;
+    else globalThis.Deno = previous;
+  }
 });
