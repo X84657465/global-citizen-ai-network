@@ -19,7 +19,7 @@ concurrency:
       github.event.action == 'ai-task-ci' &&
       (startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-'))
     )
-  ) && format('task-run-{0}', github.run_id) || github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
+    ) && format('task-run-{0}', github.run_id) || github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
   cancel-in-progress: ${{ !(
     (
       github.event_name == 'pull_request' &&
@@ -33,7 +33,7 @@ concurrency:
       github.event.action == 'ai-task-ci' &&
       (startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-'))
     )
-  ) }}
+    ) }}
 
 on:
   push:
