@@ -7,6 +7,11 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
+const preflightWorkflow = readFileSync(
+  new URL("../.github/workflows/agent-task-preflight.yml", import.meta.url),
+  "utf8",
+).replace(/\r\n/g, "\n");
+
 function workflowJob(name) {
   const marker = "  " + name + ":\n";
   const start = workflow.indexOf(marker);
@@ -225,4 +230,21 @@ test("manual merge-audit backfill is owner-only and bound to exact PR and merge 
   assert.match(mergeAuditWorkflow, /github\.actor == github\.repository_owner &&\s*github\.triggering_actor == github\.repository_owner &&\s*github\.ref == 'refs\/heads\/main'/);
   assert.match(mergeAuditWorkflow, /matchesManualMergeBackfill/);
   assert.match(mergeAuditWorkflow, /Manual merge audit backfill identity does not match the exact merged PR metadata/);
+});
+
+
+test("Linux preflight runs Factory local and acceptance policy regressions", () => {
+  assert.match(preflightWorkflow, /name: Run Factory local and acceptance policy regression tests/);
+  assert.match(preflightWorkflow, /node --experimental-strip-types --test/);
+  for (const path of [
+    "tests/agent-factory-coordinator-oidc-identity.test.mjs",
+    "tests/factory-coordinator-authorization.test.mjs",
+    "tests/factory-operations-report.test.mjs",
+    "tests/factory-local-loop-workflow-policy.test.mjs",
+    "tests/pr-acceptance-policy.test.mjs",
+    "tests/pr-acceptance-run-association.test.mjs",
+    "tests/agent-factory-local-adapter.test.mjs",
+    "tests/agent-factory-local-queue.test.mjs",
+    "tests/agent-factory-local-worker.test.mjs",
+  ]) assert.ok(preflightWorkflow.includes(path), "preflight regression suite must include " + path);
 });
