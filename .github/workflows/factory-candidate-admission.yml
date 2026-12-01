@@ -13,6 +13,16 @@ on:
       - scripts/windows/Test-FactoryWorker.ps1
       - scripts/windows/Start-FactoryWorker.ps1
       - lib/agent-factory-local-*.mjs
+      - lib/agent-plan-validation.mjs
+      - lib/agent-neural-decision.mjs
+      - lib/agent-patch-validation.mjs
+      - lib/agent-path-safety.mjs
+      - lib/agent-factory-policy.mjs
+      - lib/agent-write-policy.mjs
+      - lib/agent-generated-test-contract.mjs
+      - lib/agent-factory-issue-intake-reservation.mjs
+      - lib/ollama-patch-batches.mjs
+      - lib/ollama-generate-stream.mjs
       - lib/agent-factory-cross-executor-coordinator.mjs
       - lib/agent-factory-trusted-oracle.mjs
       - lib/agent-factory-coordinator-oidc-identity.mjs

@@ -153,3 +153,23 @@ test("trusted admission explicitly disables automatic package-manager caching", 
   assert.match(setup, /^          package-manager-cache: false$/m);
   assert.doesNotMatch(setup, /^          cache:/m);
 });
+
+// Worker scratch inputs and Adapter imports also affect admission.
+test("transitive Worker and Adapter validation inputs trigger trusted admission", () => {
+  const pathFilter = workflow.split("    paths:\n")[1]?.split("\n\npermissions:")[0] ?? "";
+  const entries = pathFilter.split("\n").map((entry) => entry.trim());
+  for (const path of [
+    "lib/agent-plan-validation.mjs",
+    "lib/agent-neural-decision.mjs",
+    "lib/agent-patch-validation.mjs",
+    "lib/agent-path-safety.mjs",
+    "lib/agent-factory-policy.mjs",
+    "lib/agent-write-policy.mjs",
+    "lib/agent-generated-test-contract.mjs",
+    "lib/agent-factory-issue-intake-reservation.mjs",
+    "lib/ollama-patch-batches.mjs",
+    "lib/ollama-generate-stream.mjs"
+  ]) {
+    assert.ok(entries.includes("- " + path), "missing transitive admission input: " + path);
+  }
+});
