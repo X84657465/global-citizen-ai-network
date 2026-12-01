@@ -44,7 +44,7 @@ test("candidate checkout is exact-head and cannot persist the read token", () =>
 
 test("Windows validation proves regression, supervisor, and durable SQLite read-back", () => {
   for (const marker of [
-    "Run Windows Factory regression and OIDC authorization tests",
+    "Run Windows Factory regression and scoped OIDC authorization tests",
     "Exercise desktop supervisor harness",
     "Execute and reopen one SQLite-backed Factory task",
     "FACTORY_SQLITE_REOPEN_READBACK_PASSED",
@@ -186,7 +186,7 @@ test("trusted admission fails closed when a required Factory source file is abse
 test("OIDC admission is candidate-scoped and fails closed when a changed contract is incomplete", () => {
   const scopeStep = workflow.split("name: Resolve OIDC validation scope")[1]?.split("name: Verify Factory source syntax")[0] ?? "";
   const syntaxStep = workflow.split("name: Verify Factory source syntax")[1]?.split("name: Run Windows Factory regression")[0] ?? "";
-  const testStep = workflow.split("name: Run Windows Factory regression and OIDC authorization tests")[1]?.split("name: Exercise desktop supervisor harness")[0] ?? "";
+  const testStep = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Exercise desktop supervisor harness")[0] ?? "";
 
   assert.ok(scopeStep, "OIDC scope must be resolved before validation");
   assert.match(scopeStep, /pulls\/\$env:PR_NUMBER\/files/);
