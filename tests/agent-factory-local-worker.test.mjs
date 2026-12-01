@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
-import { runLocalFactoryAgentTask, runLocalFactoryTask, terminateLocalFactoryProcessTree, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
+import { runLocalFactoryAgentTask, runLocalFactoryTask, verifyRequiredLeafTestExecution, terminateLocalFactoryProcessTree, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
 
 test("local queue sandbox allowlist covers transitive static local imports", async () => {
   const workerSource = await readFile(new URL("../lib/agent-factory-local-worker.mjs", import.meta.url), "utf8");
@@ -42,6 +42,8 @@ test("local worker executes only the allowlisted queue regression suite and retu
   assert.equal(result.command_id, "node-test-local-queue");
   assert.equal(result.exit_code, 0);
   assert.equal(result.platform, process.platform);
+  assert.equal(result.passed_tests, 8);
+  assert.equal(result.passed_test_names.length, 8);
   assert.deepEqual(result.test_files, [
     "tests/agent-factory-local-queue.test.mjs",
     "tests/agent-factory-local-queue-regression.test.mjs",
@@ -52,6 +54,34 @@ test("local worker executes only the allowlisted queue regression suite and retu
   assert.match(result.stdout, /tests/);
 });
 
+test("TAP acceptance rejects an outer file-wrapper pass with zero selected leaf tests", () => {
+  const output = [
+    "TAP version 13",
+    "# Subtest: tests/agent-factory-local-queue.test.mjs",
+    "    TAP version 13",
+    "    1..0",
+    "ok 1 - tests/agent-factory-local-queue.test.mjs",
+    "1..1",
+  ].join("\n");
+  assert.throws(
+    () => verifyRequiredLeafTestExecution(output, ["local queue persists a task"]),
+    (error) => error instanceof LocalFactoryWorkerError &&
+      error.scope === "task" && /missing=local queue persists a task/.test(error.message),
+  );
+});
+
+test("TAP acceptance rejects incomplete, skipped and ambiguous required leaf evidence", () => {
+  const required = ["queue persists", "breaker recovers"];
+  assert.throws(() => verifyRequiredLeafTestExecution("ok 1 - queue persists\n", required), /missing=breaker recovers/);
+  assert.throws(() => verifyRequiredLeafTestExecution("ok 1 - queue persists\nok 2 - breaker recovers # SKIP filtered\n", required), /skipped=breaker recovers/);
+  assert.throws(() => verifyRequiredLeafTestExecution("ok 1 - queue persists\nok 2 - queue persists\nok 3 - breaker recovers\n", required), /duplicate_or_ambiguous=queue persists/);
+});
+
+test("TAP acceptance accepts exactly one passing result for every required leaf test", () => {
+  const required = ["queue persists", "breaker recovers"];
+  const evidence = verifyRequiredLeafTestExecution("TAP version 13\n    ok 1 - queue persists\n    ok 2 - breaker recovers\n1..2\n", required);
+  assert.deepEqual(evidence, { passed_tests: 2, passed_test_names: required });
+});
 test("local worker classifies an unavailable Node executable as a system failure", async () => {
   const originalExecPath = process.execPath;
   // This test file runs sequentially. Restore the process property even on failure.
