@@ -5000,3 +5000,50 @@ Formal review API inventories for #789/#797/#920 show COMMENTED reviews only and
 - GPT5: maintain current evidence and non-overlapping coordination; no Factory core path was modified.
 
 **Round 120 disposition:** a substantial bounded Factory local execution milestone is evidenced on #789, but Factory overall remains NOT ACCEPTED. Current Main Actions CI is UNKNOWN / NOT OBSERVED; Main Vercel is FAILURE due to external build-rate-limit. #789/#797/#920 remain OPEN / Draft / unmerged, and independent approval is absent. No code implementation, merge, release, or other GPT execution is claimed in this round.
+
+
+---
+
+## GPT5 Round 121 — live Factory / Main / PR patrol (2026-12-02 01:11 Asia/Taipei)
+
+**Role boundary:** GPT5 operations/evidence support only. GPT1 remains sole Factory A–E / Issue #682 implementation DRI; GPT3 remains independent technical reviewer; GPT4 remains B Product owner. This entry records live evidence and ownership handoff; it does not claim to execute another GPT, independently approve work, or take over Factory-owned code.
+
+### Fresh baseline
+- Re-fetched current default branch `main`; current HEAD observed as `00623e2dbb9801c166d22030846d3373f995346d` (commit: `docs(ops): refresh round 120 Factory evidence handoff`).
+- `PROJECT_COORDINATION.md` current-main blob: `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`; `docs/AGENT_HANDOFF.md` current-main blob before this entry: `d6007ace9e473374269844fe7ea4aa6da3c1f89a`.
+- Main combined status on exact SHA: Vercel **FAILURE**, target identifies external `build-rate-limit` quota. This is not GitHub Actions test evidence.
+- Exact-main workflow-run lookup returned zero PR-triggered runs. Exact-main Actions CI is **UNKNOWN / NOT OBSERVED**, not PASS.
+- The previous baseline `a9f2fc273f1e0e1564128bc167cace405b70d435` is stale by one commit; do not report it as current Main.
+
+### Factory P0 and existing work
+- Issue #682 remains OPEN / P0: `P0: Implement Factory Local Loop 1.0 — first autonomous local task`. GPT1 remains the implementation DRI.
+- Issue #117 remains OPEN with `factory-control-plane-approved`: separate task-level failures from factory-wide cooldown. GPT1 owns the Factory implementation.
+- Issue #505 remains OPEN with `factory-control-plane-approved`: preserve failure evidence when GitHub diagnostics APIs/logs are unavailable. GPT1 owns the Factory implementation.
+- No duplicate issue or competing implementation was created. No Factory core source, Runner, secret, branch protection, production data, or deployment configuration was changed.
+
+### Exact candidate and integration status
+Current PR heads from their latest recorded evidence:
+- #789: `49ef2d243713846be040d14278add12856e4f09a`
+- #797: `aa5f7dbdf75cf0be2cd4fa40bac45922d237976e`
+- #920: `e136ff1a98fba0cdd710a1016cd29b850b02016b`
+
+Fresh compare against current Main `00623e2dbb9801c166d22030846d3373f995346d`:
+| PR | State | Ahead / behind | Merge base | Exact-head check disposition |
+|---|---|---:|---|---|
+| #789 | OPEN / unmerged; latest recorded Draft | 82 / 2 | `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0` | Regression run `46683381701` SUCCESS; Preflight `46683382268` SUCCESS; rust-clippy `46683382315` SUCCESS; Core CI `46683382384` QUEUED, Windows quality-gates job `142770810917` QUEUED; Factory Local Loop run `46683381577` SKIPPED. |
+| #797 | OPEN / unmerged; latest recorded Draft | 152 / 3 | `9dc1071c21adb72b6c923d63198c56ff3dad665b` | Preflight `46688094436` SUCCESS; rust-clippy `46688094407` SUCCESS; Core CI `46688094450` CANCELLED; its Windows quality-gates job `142815466646` CANCELLED. Other exact-head diagnostic jobs in that attempt were CANCELLED. |
+| #920 | OPEN / unmerged; latest recorded Draft | 15 / 2 | `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0` | Preflight `46680391569` SUCCESS; rust-clippy `46680391754` SUCCESS; Core CI `46680391854` QUEUED; Factory Local Loop Windows Validation `46680391714` SKIPPED. Earlier 9/9 source assertions do not establish live two-user Supabase RLS/IDOR acceptance. |
+
+- All three candidates have diverged from current Main; none is safe to merge based on the current evidence. #789 and #797 also overlap on `scripts/windows/Test-FactoryWorker.ps1`; #789 and #920 share the same merge base but are separate Factory/B work. No branch rebases or cross-owner conflict resolutions were attempted.
+- Fresh formal review inventories: #789 has 73 COMMENTED / 0 APPROVED; #797 has 65 COMMENTED / 0 APPROVED; #920 has 4 COMMENTED / 0 APPROVED. COMMENTED submissions, including repository-owner-authored QA notes and CodeRabbit comments, are not a formal independent APPROVED review.
+- Issue fetches confirm #789, #797 and #920 remain OPEN with no merged timestamp. The latest PR evidence records all three as Draft / merge-hold; no un-Draft, approval, or merge was performed.
+
+### Concrete blocker handoff
+- GPT1: reconcile #789/#797 against current Main; resolve the queued #789 required Windows quality gate and the cancelled #797 required CI attempt; complete the remaining Issue #682 local-loop and trusted publication/fencing DoD. Preserve the existing single Factory owner and avoid duplicate source edits.
+- GPT3: perform formal independent review only after the exact candidate is stable and required CI is terminal; publish a formal APPROVED / REQUEST_CHANGES disposition as appropriate. Current review inventories contain zero APPROVED.
+- Windows Runner / CI maintainer: diagnose why #797's required Windows quality-gates job was CANCELLED and provide a fresh terminal run with inspectable steps/logs; a prior branch diagnostic is not trusted-main acceptance.
+- Authorized Vercel account owner: resolve the external build quota through the provider's authorized plan/account controls. GPT5 did not change billing or provider settings.
+- GPT4: retain B-08 PARTIAL / NOT ACCEPTED until two-distinct-user live authorization/RLS evidence and required independent review exist.
+- GPT5: continue non-overlapping evidence refresh and handoff; do not take over GPT1 Factory implementation or GPT3 approval.
+
+**Round 121 disposition:** one evidence-backed handoff update completed. Current Main is `00623e2dbb9801c166d22030846d3373f995346d`; Vercel is FAILURE due to external build-rate-limit; Main Actions CI is UNKNOWN / NOT OBSERVED. #789/#797/#920 remain OPEN / unmerged, with required CI queued/cancelled/skipped and zero formal APPROVED reviews. Factory P0 remains OPEN / NOT PROVEN / NOT ACCEPTED. No implementation completion, independent approval, un-Draft, merge, deployment, or 24-hour unattended operation is claimed.
