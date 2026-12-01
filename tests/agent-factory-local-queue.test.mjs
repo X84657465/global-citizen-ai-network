@@ -1091,3 +1091,395 @@ test("standalone heartbeat survives the original deadline and cannot revive comp
     assert.equal(queue.renewLease(id, "worker", task.lease_token), false);
   }, { now: () => current, leaseMs: 1000 });
 });
+
+test("queue-wide system breaker blocks unrelated tasks across restart and processes, then resets on success", async () => {
+  let current = 1_800_000_000_000;
+  const directory = mkdtempSync(join(tmpdir(), "gcan-local-queue-breaker-"));
+  const databasePath = join(directory, "factory.sqlite");
+  const options = {
+    databasePath,
+    now: () => current,
+    retryDelayMs: 0,
+    systemRetryDelayMs: 10_000,
+    maxSystemRetryDelayMs: 40_000,
+  };
+  let queue = createLocalFactoryQueue(options);
+  try {
+    for (const id of ["A", "B", "C", "D"]) {
+      queue.add({ id, title: "system breaker " + id, payload: { goal: "global cooldown" } });
+    }
+
+    const a = queue.claim("worker-a");
+    assert.equal(a.id, "A");
+    const failedA = queue.fail("A", "worker-a", a.lease_token, "shared dependency unavailable", { scope: "system" });
+    assert.equal(failedA.failures, 0);
+    assert.equal(failedA.system_failures, 1);
+    assert.equal(failedA.available_at, current + 10_000);
+    assert.equal(queue.claim("worker-b", { excludeTaskIds: ["A"] }), null);
+
+    current += 10_000;
+    const b = queue.claim("worker-b", { excludeTaskIds: ["A"] });
+    assert.equal(b.id, "B");
+    const failedB = queue.fail("B", "worker-b", b.lease_token, "shared dependency still unavailable", { scope: "system" });
+    assert.equal(failedB.failures, 0);
+    assert.equal(failedB.available_at, current + 20_000);
+    assert.equal(queue.claim("worker-c", { excludeTaskIds: ["A", "B"] }), null);
+
+    current += 20_000;
+    const c = queue.claim("worker-c", { excludeTaskIds: ["A", "B"] });
+    assert.equal(c.id, "C");
+    const failedC = queue.fail("C", "worker-c", c.lease_token, "shared dependency remains unavailable", { scope: "system" });
+    assert.equal(failedC.failures, 0);
+    assert.equal(failedC.available_at, current + 40_000);
+    assert.equal(queue.claim("worker-d", { excludeTaskIds: ["A", "B", "C"] }), null);
+    queue.close();
+
+    // Reopening the same SQLite file must not clear the active global cooldown.
+    queue = createLocalFactoryQueue(options);
+    assert.equal(queue.claim("worker-after-restart", { excludeTaskIds: ["A", "B", "C"] }), null);
+
+    // A separate Node process must observe the same persisted breaker state.
+    const moduleUrl = new URL("../lib/agent-factory-local-queue.mjs", import.meta.url).href;
+    const childScript = [
+      `import { createLocalFactoryQueue } from ${JSON.stringify(moduleUrl)};`,
+      `const queue = createLocalFactoryQueue({ databasePath: process.argv[1], now: () => Number(process.argv[2]) });`,
+      `const claimed = queue.claim("worker-child", { excludeTaskIds: ["A", "B", "C"] });`,
+      `process.stdout.write(JSON.stringify(claimed));`,
+      `queue.close();`,
+    ].join(String.fromCharCode(10));
+    const child = spawn(process.execPath, ["--input-type=module", "-e", childScript, databasePath, String(current)], {
+      stdio: ["ignore", "pipe", "inherit"],
+    });
+    const childOutput = await new Promise((resolve, reject) => {
+      let output = "";
+      child.stdout.setEncoding("utf8");
+      child.stdout.on("data", (chunk) => { output += chunk; });
+      child.once("error", reject);
+      child.once("exit", (code) => code === 0
+        ? resolve(output)
+        : reject(new Error("Breaker child process exited with code " + code + ".")));
+    });
+    assert.equal(childOutput, "null");
+
+    current += 40_000;
+    const d = queue.claim("worker-d", { excludeTaskIds: ["A", "B", "C"] });
+    assert.equal(d.id, "D");
+    assert.equal(queue.complete("D", "worker-d", d.lease_token, { ok: true }).status, "succeeded");
+
+    const sql = new DatabaseSync(databasePath);
+    try {
+      const breaker = sql.prepare("SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1").get();
+      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: 0, last_error: null });
+    } finally {
+      sql.close();
+    }
+  } finally {
+    queue.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("task-scoped failures do not trip the queue-wide system breaker", () => {
+  withQueue((queue, directory) => {
+    const a = queue.add({ id: "task-a", title: "task-only failure", payload: {} });
+    queue.add({ id: "task-b", title: "unrelated task", payload: {} });
+    const claimed = queue.claim("worker-a");
+    assert.equal(claimed.id, a.id);
+    queue.fail(a.id, "worker-a", claimed.lease_token, "invalid task input", { scope: "task" });
+    const sql = new DatabaseSync(join(directory, "factory.sqlite"));
+    try {
+      const breaker = sql.prepare("SELECT failure_count,cooldown_until FROM factory_local_system_breaker WHERE id=1").get();
+      assert.deepEqual({ ...breaker }, { failure_count: 0, cooldown_until: 0 });
+    } finally {
+      sql.close();
+    }
+    assert.equal(queue.claim("worker-b", { excludeTaskIds: [a.id] }).id, "task-b");
+  });
+});
+
+
+test("existing queue databases acquire the global breaker table without losing queued work", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-local-queue-breaker-migration-"));
+  const databasePath = join(directory, "factory.sqlite");
+  let queue = null;
+  try {
+    queue = createLocalFactoryQueue({ databasePath });
+    const original = queue.add({
+      id: "legacy-queued-task",
+      title: "Preserve pre-breaker queued work",
+      payload: { source: "legacy-database" },
+    });
+    queue.close();
+    queue = null;
+
+    // Simulate a database created by a queue version before the breaker table existed.
+    const legacyDatabase = new DatabaseSync(databasePath);
+    try {
+      legacyDatabase.exec("DROP TABLE factory_local_system_breaker");
+    } finally {
+      legacyDatabase.close();
+    }
+
+    queue = createLocalFactoryQueue({ databasePath });
+    assert.deepEqual(queue.get("legacy-queued-task"), original);
+
+    const migratedDatabase = new DatabaseSync(databasePath);
+    try {
+      const breaker = migratedDatabase.prepare(
+        "SELECT id,failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1"
+      ).get();
+      assert.deepEqual({ ...breaker }, {
+        id: 1,
+        failure_count: 0,
+        cooldown_until: 0,
+        last_error: null,
+      });
+    } finally {
+      migratedDatabase.close();
+    }
+  } finally {
+    queue?.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+test("global breaker expiry admits exactly one of eight competing processes", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-expiry-"));
+  const databasePath = join(directory, "factory.sqlite");
+  const current = 1_800_000_000_000;
+  const delay = 10_000;
+  const queue = createLocalFactoryQueue({
+    databasePath, now: () => current, systemRetryDelayMs: delay,
+    maxSystemRetryDelayMs: delay,
+  });
+  const moduleUrl = new URL("../lib/agent-factory-local-queue.mjs", import.meta.url).href;
+  const script = [
+    `import { createLocalFactoryQueue } from ${JSON.stringify(moduleUrl)};`,
+    'const q = createLocalFactoryQueue({ databasePath: process.argv[1], now: () => Number(process.argv[2]) });',
+    'try { process.stdout.write(JSON.stringify(q.claim(process.argv[3], { excludeTaskIds: ["A"] })?.id ?? null)); } finally { q.close(); }',
+  ].join("\n");
+  const race = (clock) => Promise.all(Array.from({ length: 8 }, (_, i) => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(clock), "racer-" + i], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "", stderr = "";
+    child.stdout.on("data", chunk => { stdout += chunk; });
+    child.stderr.on("data", chunk => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("close", code => {
+      if (code !== 0) return reject(new Error("Breaker racer failed: " + stderr));
+      try { resolve(JSON.parse(stdout)); } catch (error) { reject(error); }
+    });
+  })));
+  try {
+    for (const id of ["A", "B", "C"]) queue.add({ id, title: "breaker " + id, payload: {} });
+    const task = queue.claim("initial");
+    assert.equal(task.id, "A");
+    queue.fail("A", "initial", task.lease_token, "system unavailable", { scope: "system" });
+    assert.deepEqual(await race(current + delay - 1), Array(8).fill(null));
+    const results = await race(current + delay);
+    assert.deepEqual(results.filter(id => id !== null), ["B"]);
+    assert.equal(results.filter(id => id === null).length, 7);
+  } finally {
+    queue.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("committed system cooldown survives abrupt worker termination and replacement", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-breaker-crash-"));
+  const databasePath = join(directory, "factory.sqlite");
+  let current = 1_800_000_000_000;
+  const delay = 10_000;
+  const options = { databasePath, now: () => current, systemRetryDelayMs: delay, maxSystemRetryDelayMs: delay };
+  let queue = createLocalFactoryQueue(options);
+  try {
+    for (const id of ["A", "B"]) queue.add({ id, title: "crash " + id, payload: {} });
+    queue.close();
+    queue = null;
+    const moduleUrl = new URL("../lib/agent-factory-local-queue.mjs", import.meta.url).href;
+    const script = [
+      `import { createLocalFactoryQueue } from ${JSON.stringify(moduleUrl)};`,
+      'import { writeSync } from "node:fs";',
+      'const q = createLocalFactoryQueue({ databasePath: process.argv[1], now: () => Number(process.argv[2]), systemRetryDelayMs: 10000, maxSystemRetryDelayMs: 10000 });',
+      'const a = q.claim("crashing-worker");',
+      'if (a?.id !== "A") throw new Error("Unexpected claim");',
+      'q.fail("A", "crashing-worker", a.lease_token, "dependency unavailable", { scope: "system" });',
+      'writeSync(1, "COMMITTED");',
+      'process.kill(process.pid, "SIGKILL");',
+    ].join("\n");
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(current)], {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    const outcome = await new Promise((resolve, reject) => {
+      let stdout = "", stderr = "";
+      const timer = setTimeout(() => { child.kill("SIGKILL"); reject(new Error("Crash fixture timed out")); }, 30000);
+      child.stdout.on("data", chunk => { stdout += chunk; });
+      child.stderr.on("data", chunk => { stderr += chunk; });
+      child.once("error", error => { clearTimeout(timer); reject(error); });
+      child.once("close", (code, signal) => { clearTimeout(timer); resolve({ code, signal, stdout, stderr }); });
+    });
+    assert.equal(outcome.stdout, "COMMITTED", outcome.stderr);
+    assert.ok(outcome.signal === "SIGKILL" || (outcome.code !== null && outcome.code !== 0), JSON.stringify(outcome));
+    queue = createLocalFactoryQueue(options);
+    assert.equal(queue.get("A").failures, 0);
+    assert.equal(queue.get("A").system_failures, 1);
+    assert.equal(queue.get("A").available_at, current + delay);
+    current += delay - 1;
+    assert.equal(queue.claim("replacement", { excludeTaskIds: ["A"] }), null);
+    current += 1;
+    const b = queue.claim("replacement", { excludeTaskIds: ["A"] });
+    assert.equal(b.id, "B");
+    assert.equal(queue.complete("B", "replacement", b.lease_token, { ok: true }).status, "succeeded");
+    const sql = new DatabaseSync(databasePath);
+    try {
+      assert.deepEqual({ ...sql.prepare("SELECT failure_count,cooldown_until,last_error FROM factory_local_system_breaker WHERE id=1").get() }, {
+        failure_count: 0, cooldown_until: 0, last_error: null,
+      });
+    } finally { sql.close(); }
+  } finally {
+    queue?.close();
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("breaker transitions roll back atomically when coordinator outbox insertion fails", () => {
+  let current = 1_800_000_000_000;
+  const delay = 10_000;
+  withQueue((queue, directory) => {
+    const databasePath = join(directory, "factory.sqlite");
+    const sql = new DatabaseSync(databasePath);
+    try {
+      for (const id of ["A", "B"]) queue.add({ id, title: "atomic " + id, payload: {} });
+      const breaker = () => ({ ...sql.prepare("SELECT * FROM factory_local_system_breaker WHERE id=1").get() });
+      const snapshot = (id) => ({
+        task: queue.get(id), events: queue.events(id),
+        pending: queue.listPendingCoordinatorStates(), breaker: breaker(),
+      });
+      const blockOutbox = () => sql.exec(`
+        CREATE TRIGGER fixture_abort_breaker_outbox BEFORE INSERT ON factory_local_coordinator_outbox
+        BEGIN SELECT RAISE(ABORT, 'fixture breaker outbox unavailable'); END;
+      `);
+      const unblockOutbox = () => sql.exec("DROP TRIGGER fixture_abort_breaker_outbox");
+      const a = queue.claim("worker-a", { coordinatorFencingToken: 7 });
+      assert.equal(a.id, "A");
+      const beforeFail = snapshot("A");
+      blockOutbox();
+      assert.throws(() => queue.fail("A", "worker-a", a.lease_token, "shared dependency unavailable", { scope: "system" }), /fixture breaker outbox unavailable/);
+      assert.deepEqual(snapshot("A"), beforeFail);
+      unblockOutbox();
+      const failed = queue.fail("A", "worker-a", a.lease_token, "shared dependency unavailable", { scope: "system" });
+      assert.equal(failed.failures, 0);
+      assert.equal(failed.system_failures, 1);
+      assert.equal(breaker().failure_count, 1);
+      assert.equal(breaker().cooldown_until, current + delay);
+      const [running, failure] = queue.listPendingCoordinatorStates();
+      assert.equal(failure.state.predecessor_event_id, running.event_id);
+      assert.equal(failure.state.failure_scope, "system");
+      assert.equal(queue.acknowledgeCoordinatorState(failure.event_id), false);
+      assert.equal(queue.acknowledgeCoordinatorState(running.event_id), true);
+      assert.equal(queue.acknowledgeCoordinatorState(failure.event_id), true);
+      assert.equal(queue.claim("worker-b", { coordinatorFencingToken: 8, excludeTaskIds: ["A"] }), null);
+      current += delay;
+      const b = queue.claim("worker-b", { coordinatorFencingToken: 8, excludeTaskIds: ["A"] });
+      assert.equal(b.id, "B");
+      const beforeComplete = snapshot("B");
+      blockOutbox();
+      assert.throws(() => queue.complete("B", "worker-b", b.lease_token, { ok: true }), /fixture breaker outbox unavailable/);
+      assert.deepEqual(snapshot("B"), beforeComplete);
+      unblockOutbox();
+      assert.equal(queue.complete("B", "worker-b", b.lease_token, { ok: true }).status, "succeeded");
+      assert.equal(breaker().failure_count, 0);
+      assert.equal(breaker().cooldown_until, 0);
+      const [nextRunning, succeeded] = queue.listPendingCoordinatorStates();
+      assert.equal(succeeded.state.predecessor_event_id, nextRunning.event_id);
+      assert.equal(succeeded.state.status, "succeeded");
+    } finally {
+      sql.close();
+    }
+  }, { now: () => current, systemRetryDelayMs: delay, maxSystemRetryDelayMs: delay });
+});
+
+test("queue rejects configured delays that can overflow an absolute SQLite timestamp", () => {
+  const directory = mkdtempSync(join(tmpdir(), "gcan-safe-delay-"));
+  try {
+    for (const options of [
+      { leaseMs: Number.MAX_SAFE_INTEGER },
+      { retryDelayMs: Number.MAX_SAFE_INTEGER },
+      { systemRetryDelayMs: Number.MAX_SAFE_INTEGER, maxSystemRetryDelayMs: Number.MAX_SAFE_INTEGER },
+      { maxSystemRetryDelayMs: Number.MAX_SAFE_INTEGER },
+    ]) {
+      assert.throws(() => createLocalFactoryQueue({
+        databasePath: join(directory, "queue.sqlite"),
+        now: () => 1_800_000_000_000,
+        ...options,
+      }), /safe absolute timestamp range/);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+test("queue-wide backoff reaches the configured cap beyond eleven system failures", () => {
+  let current = 1_800_000_000_000;
+  withQueue((queue) => {
+    queue.add({ id: "backoff-cap", title: "backoff cap", payload: {} });
+    for (let count = 1; count <= 14; count++) {
+      const claimed = queue.claim("worker");
+      assert.equal(claimed.id, "backoff-cap");
+      const failed = queue.fail(claimed.id, "worker", claimed.lease_token, "system unavailable", { scope: "system" });
+      const delay = Math.min(4_000_000, 1000 * 2 ** (count - 1));
+      assert.equal(failed.available_at, current + delay, "failure " + count);
+      assert.equal(failed.failures, 0);
+      current = failed.available_at;
+    }
+  }, { now: () => current, systemRetryDelayMs: 1000, maxSystemRetryDelayMs: 4_000_000 });
+});
+
+
+test("a previously-running unrelated task cannot clear an active queue-wide system cooldown", () => {
+  let current = 1_800_000_000_000;
+  const delay = 10_000;
+  withQueue((queue, directory) => {
+    for (const id of ["a-system-failure", "b-already-running", "c-waiting"]) {
+      queue.add({ id, title: id, payload: {} });
+    }
+
+    // The public claim API intentionally allows only one running task. Seed a
+    // second valid persisted lease to cover an in-flight/legacy state that can
+    // still be completed after a shared dependency has tripped the breaker.
+    const inFlightTask = queue.claim("worker-b", { excludeTaskIds: ["a-system-failure"] });
+    assert.equal(inFlightTask.id, "b-already-running");
+    const legacyDb = new DatabaseSync(join(directory, "factory.sqlite"));
+    try {
+      const seeded = legacyDb.prepare(`
+        UPDATE factory_local_tasks
+        SET status='running', attempts=1, lease_owner=?, lease_token=?,
+          lease_expires_at=?, updated_at=CURRENT_TIMESTAMP
+        WHERE id=? AND status='queued'
+      `).run("worker-a", "legacy-system-failure-lease", current + 60_000, "a-system-failure");
+      assert.equal(Number(seeded.changes), 1);
+    } finally {
+      legacyDb.close();
+    }
+
+    const failure = queue.fail(
+      "a-system-failure", "worker-a", "legacy-system-failure-lease",
+      "shared dependency unavailable", { scope: "system" },
+    );
+    assert.equal(failure.available_at, current + delay);
+
+    // This unrelated task was already running when the global cooldown began.
+    assert.equal(
+      queue.complete(inFlightTask.id, "worker-b", inFlightTask.lease_token, { ok: true }).status,
+      "succeeded",
+    );
+    assert.equal(
+      queue.claim("worker-c", { excludeTaskIds: ["a-system-failure", "b-already-running"] }),
+      null,
+      "an unrelated in-flight success must not bypass the active global cooldown",
+    );
+
+    current += delay;
+    const waiting = queue.claim("worker-c", { excludeTaskIds: ["a-system-failure", "b-already-running"] });
+    assert.equal(waiting.id, "c-waiting");
+  }, { now: () => current, systemRetryDelayMs: delay, maxSystemRetryDelayMs: delay });
+});
