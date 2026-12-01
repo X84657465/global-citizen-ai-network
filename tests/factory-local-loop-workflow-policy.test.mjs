@@ -314,3 +314,23 @@ test("Linux regression artifacts bind each actual checkout and run attempt", () 
     assert.ok(step.indexOf("actual_sha=$(git rev-parse HEAD)") < step.indexOf("node --"));
   }
 });
+
+test("Linux candidate regression covers queue races, Issue intake, publication and coordinator replay", () => {
+  const start = preflightWorkflow.indexOf("- name: Run exact PR #789 Factory regression tests");
+  const end = preflightWorkflow.indexOf("- name: Upload Factory regression test evidence", start);
+  assert.ok(start >= 0 && end > start);
+  const step = preflightWorkflow.slice(start, end);
+  for (const path of [
+  "tests/agent-factory-local-queue-regression.test.mjs",
+  "tests/agent-factory-local-queue-multiprocess.test.mjs",
+  "tests/agent-factory-local-publisher.test.mjs",
+  "tests/agent-factory-publication-fencing.test.mjs",
+  "tests/agent-factory-local-issue-intake.test.mjs",
+  "tests/agent-factory-issue-intake-reservation.test.mjs",
+  "tests/agent-factory-cross-executor-coordinator.test.mjs"
+]) {
+    assert.ok(step.includes(path), "missing offline Factory regression: " + path);
+  }
+  assert.match(step, /working-directory: factory-candidate/);
+  assert.match(step, /git rev-parse HEAD/);
+});

@@ -278,6 +278,13 @@ jobs:
             tests/agent-factory-local-cli.test.mjs \
             tests/agent-factory-local-queue.test.mjs \
             tests/agent-factory-local-worker.test.mjs \
+            tests/agent-factory-local-queue-regression.test.mjs \
+            tests/agent-factory-local-queue-multiprocess.test.mjs \
+            tests/agent-factory-local-publisher.test.mjs \
+            tests/agent-factory-publication-fencing.test.mjs \
+            tests/agent-factory-local-issue-intake.test.mjs \
+            tests/agent-factory-issue-intake-reservation.test.mjs \
+            tests/agent-factory-cross-executor-coordinator.test.mjs \
             tests/agent-patch-validation.test.mjs \
             tests/ollama-generate-stream.test.mjs \
             tests/ollama-patch-batches.test.mjs \
