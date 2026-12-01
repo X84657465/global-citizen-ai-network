@@ -146,3 +146,10 @@ test("candidate CI policy lane is labeled as candidate-controlled, not trusted-b
   assert.match(ci, /name: Candidate admission policy regression — GitHub-hosted/);
   assert.doesNotMatch(ci, /name: Trusted admission policy regression — GitHub-hosted/);
 });
+
+test("trusted admission explicitly disables automatic package-manager caching", () => {
+  const setup = workflow.split("      - name: Set up Node.js\n")[1]?.split("\n      - name:")[0] ?? "";
+  assert.match(setup, /^        uses: actions\/setup-node@v5$/m);
+  assert.match(setup, /^          package-manager-cache: false$/m);
+  assert.doesNotMatch(setup, /^          cache:/m);
+});
