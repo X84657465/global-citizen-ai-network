@@ -5,7 +5,7 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import acceptancePolicy from "./pr-acceptance-policy.cjs";
 
-const { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = acceptancePolicy;
+const { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, isFactoryE2EApplicable } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
@@ -179,6 +179,10 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       lines.push("- [#" + pull.number + "](" + repoUrl + "/pull/" + pull.number + ") · `" + head + "` → `" +
         markdown(pull.base?.ref) + "` · " + (pull.draft ? "DRAFT" : "READY") + " · " + mergeability +
         " · " + markdown(pull.mergeable_state) + flag);
+      const changedFiles = await pages("/pulls/" + pull.number + "/files");
+      const factoryPathMatch = isFactoryE2EApplicable(changedFiles);
+      lines.push("  - Factory 路徑分類 " + (factoryPathMatch ? "FACTORY_CHANGE" : "OTHER_CHANGE") +
+        "（提示；不取代可信驗收授權）");
       const reviews = await pages("/pulls/" + pull.number + "/reviews");
       lines.push("  - 目前 SHA 的獨立 GitHub 核准 " + (independentApproval(pull, reviews) ? "APPROVED" : "MISSING"));
       const ci = await exactRun("ci.yml", head, pull.head.ref, "pull_request", pull);

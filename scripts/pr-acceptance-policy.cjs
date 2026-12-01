@@ -507,4 +507,84 @@ function isUnambiguousPullRequestFallback(run, pull, candidates) {
     possiblePulls[0]?.head?.ref === headRef;
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesManualMergeBackfill, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, selectLatestPreMergeAttempt, splitCreatedAtRange, collectCompleteWorkflowRuns };
+// Advisory path classification; not authority to widen trusted E2E admission.
+const FACTORY_E2E_EXACT_PATHS = new Set([
+  "scripts/factory-local.mjs",
+  "scripts/run-unit-tests.mjs",
+  "scripts/pr-acceptance-policy.cjs",
+  "lib/github-pagination.mjs",
+  "tests/pr-acceptance-policy.test.mjs",
+  "tests/pr-acceptance-run-association.test.mjs",
+  "tests/factory-local-loop-e2e-oracle.test.mjs",
+  ".github/workflows/factory-local-loop-windows-validation.yml",
+  ".github/workflows/ci.yml",
+  ".github/workflows/agent-task-preflight.yml",
+  ".github/workflows/main-merge-audit.yml",
+  ".github/workflows/pr-acceptance.yml",
+  "lib/agent-task-validation.mjs",
+  "lib/agent-plan-validation.mjs",
+  "lib/agent-patch-validation.mjs",
+  "lib/agent-task-queue.mjs",
+  "lib/agent-path-safety.mjs",
+  "lib/agent-scratch-evidence.mjs",
+  "lib/agent-failure-scope.mjs",
+  "lib/agent-factory-policy.mjs",
+  "lib/ollama-patch-batches.mjs",
+  "lib/ollama-generate-stream.mjs",
+  "lib/github-api-client.mjs",
+  "scripts/prepare-agent-task.mjs",
+  "scripts/select-agent-task.mjs",
+  "scripts/generate-agent-plan.mjs",
+  "scripts/generate-agent-patch.mjs",
+  "scripts/apply-agent-patch-to-scratch.mjs",
+  "scripts/windows/Start-FactoryWorker.ps1",
+  "scripts/windows/Test-FactoryWorker.ps1",
+  "tests/agent-task-validation.test.mjs",
+  "tests/agent-plan-validation.test.mjs",
+  "tests/agent-patch-validation.test.mjs",
+  "tests/agent-task-queue.test.mjs",
+  "tests/agent-path-safety.test.mjs",
+  "tests/agent-scratch-evidence.test.mjs",
+  "tests/agent-failure-scope.test.mjs",
+  "tests/agent-factory-policy.test.mjs",
+  "tests/ollama-patch-batches.test.mjs",
+  "tests/ollama-generate-stream.test.mjs",
+  "tests/github-api-client.test.mjs",
+  "tests/github-pagination.test.mjs",
+  "tests/factory-local-loop-workflow-policy.test.mjs",
+  "tests/ci-trigger-policy.test.mjs"
+]);
+const FACTORY_E2E_PREFIXES = Object.freeze([
+  "lib/agent-factory-",
+  "lib/agent-factory/",
+  "lib/agent-publisher-",
+  "lib/agent-task-pr-metadata",
+  "scripts/agent-factory-",
+  "scripts/agent-factory/",
+  "scripts/factory-coordinator-",
+  "scripts/publish-agent-patch",
+  "scripts/resolve-agent-task-pr",
+  "scripts/generate-agent-patch",
+  "scripts/apply-agent-patch-to-scratch",
+  "supabase/functions/factory-coordinator/",
+  "tests/agent-factory",
+  "tests/agent-publisher",
+  "tests/agent-task-pr-metadata",
+  "tests/factory-coordinator-"
+]);
+
+function isFactoryE2EPath(value) {
+  return typeof value === "string" &&
+    (FACTORY_E2E_EXACT_PATHS.has(value) || /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(value) || FACTORY_E2E_PREFIXES.some(prefix => value.startsWith(prefix)));
+}
+
+function isFactoryE2EApplicable(changedFiles) {
+  if (!Array.isArray(changedFiles) || changedFiles.some(file =>
+    !file || typeof file.filename !== "string" || file.filename.length === 0 ||
+    (file.previous_filename != null && (typeof file.previous_filename !== "string" || file.previous_filename.length === 0)))) {
+    throw new Error("Factory path classification requires complete changed-file metadata.");
+  }
+  return changedFiles.some(file => [file.filename, file.previous_filename].some(isFactoryE2EPath));
+}
+
+module.exports = { isFactoryE2EPath, isFactoryE2EApplicable, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesManualMergeBackfill, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, selectLatestPreMergeAttempt, splitCreatedAtRange, collectCompleteWorkflowRuns };

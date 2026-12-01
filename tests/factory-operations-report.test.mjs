@@ -64,6 +64,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     if (path === "/pulls/7") return { number: 7, state: "open", draft: true, mergeable: null,
       head: { sha: head, ref: "factory/work", repo: { id: 11, full_name: repository } },
       base: { ref: "main", repo: { id: 22 } }, user: { login: "owner" }, updated_at: created };
+    if (path === "/pulls/7/files") return [{ filename: "scripts/factory-local.mjs" }];
     if (path === "/pulls/7/reviews") return [
       { state: "APPROVED", user: { login: "OWNER", type: "User" }, commit_id: head, submitted_at: created },
       { state: "APPROVED", user: { login: "reviewer", type: "User" }, commit_id: main, submitted_at: created },
@@ -126,6 +127,7 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   assert.match(report, /0_JOB \(SUCCESS\).*0 Job/);
   assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*WRONG_IDENTITY/);
   assert.match(report, /DRAFT · UNKNOWN/);
+  assert.match(report, /Factory 路徑分類 FACTORY_CHANGE/);
   assert.match(report, /獨立 GitHub 核准 MISSING/);
   assert.match(report, /Preflight `NO_RUN`/);
   assert.match(report, /Factory E2E `QUEUED`.*2 Jobs.*Windows local queue, worker and SQLite read-back = QUEUED.*Linux Ollama agent and sandbox read-back = QUEUED/);
@@ -288,4 +290,17 @@ test("daily report deduplicates the exact Factory job but preserves another Acti
   const prefix = "  - " + policy.REQUIRED_FACTORY_JOB;
   assert.ok(!report.split("\n").includes(prefix + " `QUEUED`"), report);
   assert.equal(report.split("\n").filter(line => line === prefix + " `FAILURE`").length, 1, report);
+});
+
+test("daily report classifies ordinary PR paths without changing E2E authorization", async () => {
+  const { api } = fixture();
+  const request = api.request.bind(api);
+  api.request = async (suffix) => {
+    if (suffix.includes("/pulls/7/files?")) return [{ filename: "docs/new.md" }];
+    return request(suffix);
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true, report);
+  assert.match(report, /Factory 路徑分類 OTHER_CHANGE/);
+  assert.match(report, /Factory E2E `QUEUED`/);
 });

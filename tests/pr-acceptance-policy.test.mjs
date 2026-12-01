@@ -992,3 +992,14 @@ test("manual merge audit backfill requires the exact still-current merged PR HEA
   assert.equal(matchesManualMergeBackfill(pull, { ...inputs, source_head_sha: "not-a-sha" }, repository), false);
   assert.equal(matchesManualMergeBackfill(pull, { ...inputs, pr_number: "790" }, repository), false);
 });
+
+test("Factory advisory classification covers core CLI, policy, SQL and rename paths", () => {
+  const { isFactoryE2EPath, isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  for (const path of ["scripts/factory-local.mjs","scripts/run-unit-tests.mjs","scripts/pr-acceptance-policy.cjs","lib/github-pagination.mjs","tests/pr-acceptance-policy.test.mjs","tests/pr-acceptance-run-association.test.mjs","tests/factory-local-loop-e2e-oracle.test.mjs","supabase/migrations/202612010001_factory.sql","supabase/tests/factory_fencing.sql","scripts/generate-agent-patch-batches.mjs","scripts/apply-agent-patch-to-scratch-validation.mjs","lib/agent-factory-local-queue.mjs"]) assert.equal(isFactoryE2EPath(path), true, path);
+  for (const path of ["README.md","docs/ops/FACTORY_HANDOFF.md","app/workspace/page.tsx","scripts/factory-local.mjs.bak","supabase/migrations/README.md","supabase/tests/notes.md"]) assert.equal(isFactoryE2EPath(path), false, path);
+  assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md", previous_filename: "scripts/factory-local.mjs" }]), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md" }]), false);
+  for (const input of [null, [{}], [{ filename: "x", previous_filename: 42 }]]) {
+    assert.throws(() => isFactoryE2EApplicable(input), /complete changed-file metadata/);
+  }
+});
