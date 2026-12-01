@@ -904,3 +904,7 @@ jobs:
           node-version: "22.13.0"
       - name: Run candidate admission policy regression tests
         run: node --test tests/factory-candidate-admission-policy.test.mjs
+      # Temporary read-only diagnostic for the shared Windows audit blocker.
+      - name: Resolve cross-spawn remediation metadata (diagnostic)
+        timeout-minutes: 2
+        run: npm view cross-spawn@7.1.2 version dist.integrity dist.tarball dependencies engines license --json --registry=https://registry.npmjs.org/ --fetch-retries=0 --fetch-timeout=30000
