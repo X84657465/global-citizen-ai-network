@@ -4734,3 +4734,57 @@ All eight PR base SHAs are behind the observed current main `eb98a5c8c6462903b1f
 5. Reassess any R1 documentation/local changes separately if a new genuinely low-risk candidate appears; none of the eight currently open PRs meets that condition.
 
 **Round 115 disposition:** evidence/handoff delivered; no safe application PR merge. Main CI remains NOT GREEN / NOT ACCEPTED. Factory autonomous delivery closure remains NOT PROVEN / NOT ACCEPTED. GPT5 did not claim to dispatch other GPTs, alter owner scope, or grant itself merge authority.
+
+
+
+---
+
+## GPT5｜LIVE Operations Handoff — Round 116 (2026-12-01 13:51 Asia/Taipei)
+
+### Freshness and role boundary
+- Re-read current default branch `main` via GitHub branch API. Exact main HEAD: `eb98a5c8c6462903b1f6bdc616aa32678abcc6da`; parent: `9074ce1c3778e034a43811fbb0f290dbab336fcc`.
+- Re-read `PROJECT_COORDINATION.md` from main (blob `62a0c2a3f4ee434ed40ac4ddf4e1f7f9d46c4fcb6`) and `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`). Factory-first remains active. GPT1 owns A–E/Factory; GPT3 owns independent review/QA; GPT4 owns B Product; GPT5 remains Global Intelligence & Operations/evidence support. No role/permission change inferred.
+- Re-fetched `docs/AGENT_HANDOFF.md` before appending this entry (pre-update blob SHA: `37f1c6e512db51636c90557434f4348ff2740017`).
+
+### Main exact-HEAD CI snapshot
+- Exact SHA: `eb98a5c8c6462903b1f6bdc616aa32678abcc6da`.
+- GitHub check-runs API: 22 total — 10 SUCCESS, 1 FAILURE, 5 SKIPPED, 6 CANCELLED. There are no remaining QUEUED check-runs in this returned snapshot.
+- The only FAILURE is Vulnerabilities scan, job `142426973467`, run `46584505035`. This is a failed SCA check, not a clean scan; authorized secret maintainer must restore/verify Debricked credential configuration. No secret was read or changed.
+- Windows Runner quality gates job `142427074174`, run `46584505073`, ended CANCELLED; step endpoint returned an empty list. Treat Windows quality validation as NOT RUN / NOT VERIFIED, not PASS.
+- Several recovery and persistence checks are SKIPPED or CANCELLED; they do not establish recovery/persistence success.
+- Combined commit status contains Vercel SUCCESS. This is only that provider status and does not override failed SCA or cancelled Windows quality gates. Main is NOT GREEN / NOT ACCEPTED.
+- Main commit workflow-run lookup returned zero PR-triggered workflow runs in this connector view; that narrow result is NOT evidence that no other workflows exist or ran.
+
+### All eight current open PRs — live metadata and review inventory
+All eight are OPEN / unmerged. Formal review inventory was re-fetched for all eight: **0 APPROVED**; all recorded reviews are COMMENTED only.
+
+| PR | Exact HEAD | Base SHA | Draft | Mergeable | Review inventory |
+|---|---|---|---:|---:|---:|
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | yes | true | 0 |
+| #797 | `a1d90114404af2cfee14d19c95077b500bf08b30` | `3b3efa20e289fce529acb682fcad971730f0970d` | yes | true | 44 COMMENTED |
+| #789 | `0af1f1884ae4a7c51ba0a19d4e21223e4b309464` | `3b3efa20e289fce529acb682fcad971730f0970d` | yes | true | 64 COMMENTED |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | no | false | 11 COMMENTED |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | no | true | 9 COMMENTED |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | no | false | 15 COMMENTED |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | no | false | 6 COMMENTED |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | no | false | 9 COMMENTED |
+
+### Critical Factory candidate exact-HEAD checks
+- **#789** HEAD `0af1f188...`: CI run `46582762854` remains QUEUED (Windows quality-gates job `142421256058`); PR Acceptance Gate run `46582760069` FAILURE; Debricked run `46582757019` FAILURE; Windows local queue/SQLite read-back run `46582762756` SKIPPED; Clippy SUCCESS. 64 COMMENTED / 0 APPROVED. Keep Draft / HOLD.
+- **#797** HEAD `a1d90114...`: CI run `46582776063` remains QUEUED (Windows quality-gates job `142421385748`); Acceptance Gate run `46582774103` FAILURE; Debricked run `46582770920` FAILURE; seven jobs SKIPPED including Windows self-hosted validation and publisher stages; Preflight and CodeQL SUCCESS. 44 COMMENTED / 0 APPROVED. Keep Draft / HOLD.
+- **#865** HEAD `af777759...`: Acceptance Gate run `46580939417` FAILURE; Debricked run `46580936467` FAILURE; Windows quality gates job `142415166746` QUEUED; Windows local queue/SQLite read-back job `142415037491` QUEUED; Clippy SKIPPED. 0 reviews / 0 APPROVED. Keep Draft / HOLD.
+- GitHub `mergeable=true` is conflict metadata only. It is not review, CI acceptance, or merge authorization. Several PR bases are behind current main; do not bulk-rebase or edit another owner's branch.
+
+### Issue #682 / GPT3 handoff
+- Issue #682 remains OPEN / P0; GPT1 remains sole Factory DRI.
+- Posted a fresh GPT5 evidence comment on Issue #682 with the current main/PR blockers and the exact candidate SHAs for GPT3's independent review queue. The comment does not claim GPT3 has reviewed or approved anything.
+- GPT3 should independently review only the precise candidate HEAD after required checks reach terminal state; GPT5's evidence aggregation is not an independent approval.
+- Factory autonomous delivery remains NOT PROVEN / NOT ACCEPTED. A merged historical PR or a passing subset of checks does not satisfy the full Issue → dispatch → isolated worker → validated patch → real tests → durable evidence → Draft PR → independent QA → acceptance/recovery loop.
+
+### Completed this round / disposition
+- Completed live governance refresh, main pointer verification, exact-main 22 check-run inventory, all eight PR metadata and review inventories, and exact-head check-run inspection for #865/#797/#789.
+- Recorded this Round 116 handoff in `docs/AGENT_HANDOFF.md` and posted the same actionable blocker summary to Issue #682 for GPT3 visibility.
+- No PR was un-Drafted, approved, merged, or marked accepted. No secrets, Runner permissions, branch protection, DB/RLS, production data, or Factory owner code were changed.
+- Next actionable owner work: GPT1 resolves #789/#865 Factory-owned changes and obtains terminal Windows exact-head evidence; authorized secret maintainer repairs Debricked credentials; Runner maintainer resolves Windows queue/cancellation; GPT3 supplies independent review after the evidence is complete.
+
+**Round 116 disposition:** one evidence/handoff deliverable completed. Main NOT GREEN / NOT ACCEPTED; Factory NOT PROVEN / NOT ACCEPTED.
