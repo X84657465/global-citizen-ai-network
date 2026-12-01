@@ -37,7 +37,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter, selectLatestPreMergeAttempt } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -92,12 +92,16 @@ jobs:
                   (error && error.message ? error.message : String(error)));
               }
             }
+            const listCompleteWorkflowRuns = async (query, startAt, endAt) => collectCompleteWorkflowRuns({
+              query, startAt, endAt,
+              fetchRuns: (params) => github.paginate(github.rest.actions.listWorkflowRuns, params),
+            });
+
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, requiredJobNames }) => {
-              const runQuery = { owner, repo, workflow_id: workflow.id, event,
-                created: '<=' + new Date(evidenceCutoff).toISOString(), per_page: 100 };
+              const runQuery = { owner, repo, workflow_id: workflow.id, event, per_page: 100 };
               if (event === 'pull_request_target') runQuery.branch = auditedPr.base.ref;
               else runQuery.head_sha = headSha;
-              const runHistory = await github.paginate(github.rest.actions.listWorkflowRuns, runQuery);
+              const runHistory = await listCompleteWorkflowRuns(runQuery, auditedPr.created_at, evidenceCutoff);
               const runs = runHistory.filter(run =>
                 Number.isFinite(Date.parse(run.created_at || '')) &&
                 Date.parse(run.created_at) <= evidenceCutoff &&
@@ -378,10 +382,10 @@ jobs:
               };
 
               const trustedDisplayTitle = 'Factory Trusted Live Fencing PR-' + prNumber + ' @ ' + headSha;
-              const trustedRuns = (await github.paginate(github.rest.actions.listWorkflowRuns, {
-                owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main',
-                created: '<=' + new Date(evidenceCutoff).toISOString(), per_page: 100
-              })).filter(run => Number.isFinite(Date.parse(run.created_at || '')) &&
+              const trustedRuns = (await listCompleteWorkflowRuns({
+                owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main'
+              }, auditedPr.created_at, evidenceCutoff)).filter(run => Number.isFinite(Date.parse(run.created_at || '')) &&
+                Date.parse(run.created_at) >= Date.parse(auditedPr.created_at || '') &&
                 Date.parse(run.created_at) <= evidenceCutoff &&
                 run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
                 normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
