@@ -147,6 +147,7 @@ function matchesPullRequestRun(run, pull) {
 
 const FACTORY_E2E_EXACT_PATHS = new Set([
   ".github/workflows/factory-local-loop-windows-validation.yml",
+  ".github/workflows/ci.yml",
   ".github/workflows/agent-task-preflight.yml",
   ".github/workflows/main-merge-audit.yml",
   ".github/workflows/pr-acceptance.yml",
