@@ -1,3 +1,23 @@
+## Live baseline refresh — exact Main ee9454cd3ff0d1638f98840bf78d14b977e10827 (2026-12-01 Asia/Taipei)
+
+**Repository base:** `main@ee9454cd3ff0d1638f98840bf78d14b977e10827` (re-fetched from `refs/heads/main`). **B version:** `0.1.20`.
+**B tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479), OPEN / unassigned.
+**Factory boundary:** [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682), OPEN / unassigned; GPT1 is DRI and GPT4 is restricted to future Product read-only contract needs. No B Runtime activation or Factory implementation is authorized by this refresh.
+**Disposition:** ACCEPTANCE PLAN / NOT ACCEPTED. All 17 required rows remain NOT RUN / NOT ACCEPTED. No browser, live auth, two-user isolation, PostgreSQL/RLS, controlled AI provider, billing, or B end-to-end tests were run.
+
+### Exact Main CI and external status
+- Latest observed PR Acceptance Gate [46602325632](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46602325632) is IN_PROGRESS; multiple exact-Main attempts returned FAILURE (see B Product baseline report §0.11).
+- Core CI Windows quality-gates job [142473994467](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46598600560) is QUEUED.
+- Recovery capture succeeded, but hosted-allocation and exact-head verification jobs were SKIPPED; this is not Core CI or B acceptance.
+- Vercel combined status is FAILURE `build-rate-limit` (external deployment quota). Vulnerability scan job failed with root cause UNKNOWN; it is neither a clean scan nor a confirmed vulnerability finding.
+
+### Acceptance boundary
+- B Runtime, public signup enablement, paid provider traffic, production migrations/data access and deployment remain BLOCKED / PREPARATION ONLY.
+- A→B remains preparation-only until Factory publishes an approved, sanitized, versioned read-only contract and required independent review is complete.
+- PENDING, QUEUED, SKIPPED, CANCELLED, missing jobs and zero-step jobs are not PASS. Source presence is not runtime acceptance.
+
+---
+
 ## Live baseline refresh — exact Main a471b0f (2026-12-01 Asia/Taipei)
 
 **Repository base:** `main@a471b0fac64515c4e89ae50798508cc27b97badc` (freshly fetched from `refs/heads/main`).
