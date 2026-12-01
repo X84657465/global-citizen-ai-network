@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized, isCurrentFactoryWorkflowRevision } from "../supabase/functions/factory-coordinator/authorization.ts";
+import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, isCurrentFactoryWorkflowRevision } from "../supabase/functions/factory-coordinator/authorization.ts";
 
 const repo = EXPECTED_REPOSITORY;
 const workerScope = "repo/" + repo + "/factory-worker";
@@ -13,7 +13,6 @@ const smoke = claims("factory-local-loop-windows-validation.yml", "refs/heads/ma
 const worker = claims("agent-task-preflight.yml", "refs/heads/main", "schedule");
 
 test("only lease release and publication recording may finish after main advances", () => {
-  const { factoryActionRequiresCurrentMain } = require("../supabase/functions/factory-coordinator/authorization.ts");
   for (const action of ["acquire", "renew", "assert", "persist_state", "issue_intake_intent", "reserve_publication"]) {
     assert.equal(factoryActionRequiresCurrentMain(action), true, action + " must require current main");
   }
