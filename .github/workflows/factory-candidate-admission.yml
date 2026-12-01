@@ -84,8 +84,10 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $actual -cne $env:GITHUB_SHA) {
             throw "Trusted base checkout does not match the workflow revision."
           }
-          node --test tests/factory-candidate-admission-policy.test.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Trusted admission policy tests failed." }
+          node --test tests/agent-factory-local-sandbox.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Trusted strict TAP parser regression tests failed." }
+          node --input-type=module -e 'import { parseStrictTapSummary } from "./lib/agent-factory-local-sandbox.mjs"; const summary = (tests, pass, skipped, plan, point) => ["TAP version 13", point, plan, "# tests " + tests, "# pass " + pass, "# fail 0", "# cancelled 0", "# skipped " + skipped, "# todo 0"].join("\n"); const allSkipped = parseStrictTapSummary(summary(1, 0, 1, "1..1", "ok 1 - skipped # SKIP fixture")); const zeroTests = parseStrictTapSummary(summary(0, 0, 0, "1..0", "")); if (allSkipped.valid || zeroTests.valid) { console.error(JSON.stringify({ allSkipped, zeroTests })); process.exit(1); } console.log("TRUSTED_TAP_NEGATIVE_FIXTURES_REJECTED");'
+          if ($LASTEXITCODE -ne 0) { throw "Trusted TAP parser accepted all-skipped or zero-test evidence." }
 
       - name: Checkout exact admitted candidate without persisted credentials
         uses: actions/checkout@v5
