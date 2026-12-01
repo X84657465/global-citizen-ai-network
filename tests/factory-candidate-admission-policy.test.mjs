@@ -90,15 +90,17 @@ test("trusted admission policy is checked from base before candidate checkout", 
 
 
 test("every executed validation input is covered by the trusted admission path filter", () => {
-  const pathFilter = workflow.split("    paths:\\n")[1]?.split("\\n\\npermissions:")[0] ?? "";
-  const patterns = pathFilter.split("\\n")
-    .map((entry) => entry.trim().replace(/^-\\s*/, ""))
+  const pathFilter = workflow.split("    paths:\n")[1]?.split("\n\npermissions:")[0] ?? "";
+  const patterns = pathFilter.split("\n")
+    .map((entry) => {
+      const trimmed = entry.trim();
+      return trimmed.startsWith("- ") ? trimmed.slice(2) : trimmed;
+    })
     .filter(Boolean);
   const matchesPattern = (path, pattern) => {
-    const escaped = pattern.split("*")
-      .map((part) => part.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&"))
-      .join(".*");
-    return new RegExp("^" + escaped + "$").test(path);
+    if (!pattern.includes("*")) return path === pattern;
+    const [prefix, suffix] = pattern.split("*");
+    return path.startsWith(prefix) && path.endsWith(suffix);
   };
   const executedInputs = [
     "scripts/factory-local.mjs",
