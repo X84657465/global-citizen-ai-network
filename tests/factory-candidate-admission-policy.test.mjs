@@ -90,7 +90,10 @@ test("trusted admission policy is checked from base before candidate checkout", 
   assert.match(workflow, /name: Verify admission policy from trusted base before candidate checkout\n        working-directory: \./);
   assert.ok(workflow.indexOf("Verify admission policy from trusted base before candidate checkout") < workflow.indexOf("Checkout exact admitted candidate"));
   assert.match(workflow, /ref: \$\{\{ github.event.pull_request.head.sha \}\}\n          path: candidate/);
-  assert.match(workflow, /node --test tests\/factory-candidate-admission-policy\.test\.mjs\n/);
+  assert.match(workflow, /node --test tests\/agent-factory-local-sandbox\.test\.mjs/);
+  assert.match(workflow, /TRUSTED_TAP_NEGATIVE_FIXTURES_REJECTED/);
+  assert.match(workflow, /allSkipped\.valid \\|\\| zeroTests\.valid/);
+  assert.doesNotMatch(workflow, /node --test tests\/factory-candidate-admission-policy\.test\.mjs\\n/);
   assert.doesNotMatch(workflow, /node --test tests\/factory-candidate-admission-policy\.test\.mjs tests\//);
 });
 
