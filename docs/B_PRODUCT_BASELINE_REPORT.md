@@ -1,3 +1,45 @@
+## 0.14 Live operations refresh — exact Main fb569251f943151af21dbb052c055cb041cf5592 (2026-12-01; subsequent verification)
+
+**Evidence scope:** current `refs/heads/main`, exact-main commit status/check-runs, current `PROJECT_COORDINATION.md`, current GPT4 B-Line charter, Issue #682, and the current open-PR listing. The open-PR listing provides current HEAD/base/Draft/labels; this refresh deliberately does not reuse older PR workflow/review/mergeability data as if it were freshly checked.
+
+### Main CI — exact SHA fb569251f943151af21dbb052c055cb041cf5592
+- Combined status: **FAILURE**; Vercel reports `Deployment rate limited — retry in 24 hours`. External deployment quota, not proof of source test failure.
+- PR Acceptance Gate: **SUCCESS**, job [142489759690](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603334185/job/142489759690).
+- Windows Runner quality gates: **QUEUED**, job [142489867079](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603323456/job/142489867079).
+- Recovery evidence capture: **SUCCESS**, job [142489913490](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603379922/job/142489913490); hosted allocation recovery [142489885304](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603334284/job/142489885304) and exact-head verification [142489883458](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603334284/job/142489883458) are **SKIPPED**. Clippy [142489794924](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603323530/job/142489794924) is **SKIPPED**.
+- JavaScript/TypeScript analysis [142489726512](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603321696/job/142489726512) and Actions analysis [142489727041](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603321696/job/142489727041): **SUCCESS**.
+- Vulnerabilities scan [142489723137](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603323404/job/142489723137): **FAILURE**; finding/root cause not established from the check summary alone.
+- Exact-head metadata resolution [142489735976](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603323456/job/142489735976) and breaker resolution [142489760033](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46603334284/job/142489760033): **SUCCESS**. These do not turn skipped recovery or queued quality gates into PASS.
+
+### Current OPEN PR listing (2026-12-01)
+| PR | HEAD | Base | Draft | Label |
+|---|---|---|---:|---|
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | merge-hold |
+| #797 | `241fa18a47a567da51b894c5727918209c5363b4` | `ee9454cd3ff0d1638f98840bf78d14b977e10827` | YES | merge-hold |
+| #789 | `577ccc9f04fc00f039a68b57f07ebd7b164d9682` | `ee9454cd3ff0d1638f98840bf78d14b977e10827` | YES | merge-hold |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | merge-hold |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | merge-hold |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | merge-hold |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | merge-hold |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | merge-hold |
+
+**PR disposition:** current listing confirms eight OPEN PRs and their current listed heads/bases/Draft/labels. This pass did not refresh per-PR mergeability, exact-head workflow runs, or review states, so those fields are explicitly **NOT RE-CHECKED**. No PR was merged or undrafted. The PRs concern Factory execution/admission and acceptance controls; do not infer low risk from a documentation-like title or from an older `mergeable=true` observation. #789 remains subject to Issue #682's explicit no-direct-merge instruction.
+
+### Governance and role boundary
+- `PROJECT_COORDINATION.md` confirms Factory-first, GPT1 A–E/Factory ownership, GPT3 independent QA, GPT4 B Product Lead, and that proposed governance changes do not become effective until independent review and formal acceptance.
+- Current GPT4 B-Line charter limits this phase to B0/B1/B2 preparation; B Runtime must not start before Factory acceptance and project approval.
+- Issue #682 remains OPEN with GPT1 as sole DRI for Factory Local Loop 1.0; GPT4 is restricted to future Product read-only contract needs and must not modify Factory private state or implement B features during this phase.
+
+### Actionable handoff
+1. **GPT1:** continue the single Factory Local Loop 1.0 task through actual local queue → Worker → isolated patch → real test → durable persistence → restart recovery; do not bypass Runner/lease/cooldown or create a competing scheduler.
+2. **GPT3:** independently review the exact implementation HEAD for isolation, allowlist, idempotency, retries, recovery and test authenticity; GPT1 self-review is not acceptance.
+3. **GPT4:** keep B work to product-side read-only projection contract requirements and acceptance planning; no B Runtime, paid provider traffic, production migration or deployment.
+4. **Repository/security maintainer:** inspect vulnerability scan failure logs and restore Vercel deployment quota independently; do not classify either as a code PASS.
+
+**This refresh is documentation-only.** No Factory code, Runner, workflow, secrets, branch protection, DB/RLS, production data, provider traffic or deployment settings were changed. No Factory runtime completion or PR acceptance is claimed.
+
+---
+
 ## 0.13 Live operations refresh — exact Main c262cde1a391f14d71c641c2eb4aa7c6ceba1d45 (2026-12-01; latest re-check)
 
 **Snapshot source:** current GitHub `refs/heads/main`, open PR metadata, exact-head PR workflow runs, and current coordination / B-Line charter / North Star. This section supersedes older status snapshots for the items re-checked below.
