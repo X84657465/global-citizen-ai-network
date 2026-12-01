@@ -582,10 +582,16 @@ function isFactoryE2EPath(value) {
     (FACTORY_E2E_EXACT_PATHS.has(value) || /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(value) || FACTORY_E2E_PREFIXES.some(prefix => value.startsWith(prefix)));
 }
 
-function isFactoryE2EApplicable(changedFiles) {
-  if (!Array.isArray(changedFiles) || changedFiles.some(file =>
-    !file || typeof file.filename !== "string" || file.filename.length === 0 ||
-    (file.previous_filename != null && (typeof file.previous_filename !== "string" || file.previous_filename.length === 0)))) {
+function isFactoryE2EApplicable(changedFiles, expectedChangedFiles) {
+  // The paginated API can return a partial list. Never use incomplete or
+  // ambiguous metadata to mark Factory E2E as not applicable.
+  if (!Number.isSafeInteger(expectedChangedFiles) || expectedChangedFiles < 0 ||
+      !Array.isArray(changedFiles) || changedFiles.length !== expectedChangedFiles ||
+      changedFiles.some(file =>
+        !file || typeof file.filename !== "string" || file.filename.length === 0 ||
+        (file.status === "renamed" && (typeof file.previous_filename !== "string" || file.previous_filename.length === 0)) ||
+        (file.previous_filename != null && (typeof file.previous_filename !== "string" || file.previous_filename.length === 0))) ||
+      new Set(changedFiles.map(file => file.filename)).size !== changedFiles.length) {
     throw new Error("Factory path classification requires complete changed-file metadata.");
   }
   return changedFiles.some(file => [file.filename, file.previous_filename].some(isFactoryE2EPath));

@@ -400,7 +400,7 @@ jobs:
             if (typeof isFactoryE2EApplicable !== 'function') {
               throw new Error('Trusted merge audit policy is missing the Factory changed-path classifier.');
             }
-            const factoryApplicable = isFactoryE2EApplicable(files);
+            const factoryApplicable = isFactoryE2EApplicable(files, pr.changed_files);
             let factory = { applicable: false, status: 'not_applicable' };
             let trustedLiveFencing = { applicable: false, status: 'not_applicable' };
             let expectedTrustedWorkflowId = null;

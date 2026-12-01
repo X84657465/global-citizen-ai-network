@@ -303,7 +303,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /Factory Local Loop Windows Validation/);
   assert.match(source, /factory-local-loop-windows-validation\.yml/);
-  assert.match(source, /policy\.isFactoryE2EApplicable\(changedFiles\)/);
+  assert.match(source, /policy\.isFactoryE2EApplicable\(changedFiles, pr\.changed_files\)/);
   assert.match(source, /missing the Factory changed-path classifier/);
   assert.doesNotMatch(source, /const factoryApplicable = \[789\]/);
   assert.ok(source.includes("runCandidateHeadSha: parseFactoryTargetRunTitle(selectedFactoryRun)?.candidateHeadSha || null"));
@@ -703,7 +703,7 @@ test("merge audit accepts pre-merge evidence for the event HEAD after the source
   assert.ok(script);
   const audit = new Function("require", "process", "context", "github", "core",
     `return (async () => { ${script} })();`);
-  const eventPr = { number: 756, created_at: "2026-11-30T06:00:00Z", head: { sha, ref: "fix/audit", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
+  const eventPr = { number: 756, changed_files: 0, created_at: "2026-11-30T06:00:00Z", head: { sha, ref: "fix/audit", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
   const advancedSha = "b".repeat(40);
   const completedAt = "2026-11-30T08:00:00Z";
   const run = { id: 101, head_sha: sha, head_branch: eventPr.head.ref, head_repository: { id: 11 }, repository: { id: 22 },
@@ -761,7 +761,7 @@ test("merge audit accepts empty association with immutable closed-event identity
   assert.ok(script);
   const audit = new Function("require", "process", "context", "github", "core",
     `return (async () => { ${script} })();`);
-  const eventPr = { number: 756, head: { sha, ref: "fix/audit", repo: { id: 11, full_name: "owner/repo", owner: { login: "owner" } } }, base: { ref: "main", repo: { id: 22 } }, created_at: "2026-11-30T06:00:00Z", merged_at: "2026-11-30T09:00:00Z" };
+  const eventPr = { number: 756, changed_files: 0, head: { sha, ref: "fix/audit", repo: { id: 11, full_name: "owner/repo", owner: { login: "owner" } } }, base: { ref: "main", repo: { id: 22 } }, created_at: "2026-11-30T06:00:00Z", merged_at: "2026-11-30T09:00:00Z" };
   const advancedSha = "b".repeat(40);
   const completedAt = "2026-11-30T08:00:00Z";
   const run = { id: 101, head_sha: sha, head_branch: eventPr.head.ref, head_repository: { id: 11, full_name: "owner/repo" }, repository: { id: 22 },
@@ -823,7 +823,7 @@ test("merge audit accepts documented workflow attempt updated_at without complet
   assert.ok(script);
   const audit = new Function("require", "process", "context", "github", "core",
     `return (async () => { ${script} })();`);
-  const eventPr = { number: 756, created_at: "2026-11-30T06:00:00Z", head: { sha, ref: "fix/audit", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
+  const eventPr = { number: 756, changed_files: 0, created_at: "2026-11-30T06:00:00Z", head: { sha, ref: "fix/audit", repo: { id: 11 } }, base: { ref: "main", repo: { id: 22 } } };
   const advancedSha = "b".repeat(40);
   const completedAt = "2026-11-30T08:00:00Z";
   const run = { id: 101, head_sha: sha, head_branch: eventPr.head.ref, head_repository: { id: 11 }, repository: { id: 22 },
@@ -893,12 +893,12 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /requiredJobNames: \[REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB\]/);
   assert.match(source, /Factory Trusted Live Fencing PR-/);
-  assert.match(source, /isFactoryE2EApplicable\(files\)/);
+  assert.match(source, /isFactoryE2EApplicable\(files, pr\.changed_files\)/);
   assert.doesNotMatch(source, /const factoryApplicable = \[789\]/);
   const audit = new Function("require", "process", "context", "github", "core",
     "return (async () => { " + source.split("          script: |\n")[1] + " })();");
   const factoryRunSha = "c".repeat(40), trustedMainSha = "d".repeat(40), mergeSha = "e".repeat(40);
-  const eventPr = { number: 865, created_at: "2026-11-30T06:00:00Z", head: { sha, ref: "factory/work", repo: { id: 11 } },
+  const eventPr = { number: 865, changed_files: 1, created_at: "2026-11-30T06:00:00Z", head: { sha, ref: "factory/work", repo: { id: 11 } },
     base: { ref: "main", sha: trustedMainSha, repo: { id: 22 } } };
   const start = "2026-11-30T07:00:00Z", end = "2026-11-30T08:00:00Z", merge = "2026-11-30T09:00:00Z";
   const makeRun = (id, event, path) => ({ id,
@@ -1037,9 +1037,24 @@ test("Factory advisory classification covers core CLI, policy, SQL and rename pa
   const { isFactoryE2EPath, isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
   for (const path of ["scripts/factory-local.mjs","scripts/run-unit-tests.mjs","scripts/pr-acceptance-policy.cjs","lib/github-pagination.mjs","tests/pr-acceptance-policy.test.mjs","tests/pr-acceptance-run-association.test.mjs","tests/factory-local-loop-e2e-oracle.test.mjs","supabase/migrations/202612010001_factory.sql","supabase/tests/factory_fencing.sql","scripts/generate-agent-patch-batches.mjs","scripts/apply-agent-patch-to-scratch-validation.mjs","lib/agent-factory-local-queue.mjs"]) assert.equal(isFactoryE2EPath(path), true, path);
   for (const path of ["README.md","docs/ops/FACTORY_HANDOFF.md","app/workspace/page.tsx","scripts/factory-local.mjs.bak","supabase/migrations/README.md","supabase/tests/notes.md"]) assert.equal(isFactoryE2EPath(path), false, path);
-  assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md", previous_filename: "scripts/factory-local.mjs" }]), true);
-  assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md" }]), false);
+  assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md", previous_filename: "scripts/factory-local.mjs" }], 1), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md" }], 1), false);
   for (const input of [null, [{}], [{ filename: "x", previous_filename: 42 }]]) {
-    assert.throws(() => isFactoryE2EApplicable(input), /complete changed-file metadata/);
+    assert.throws(() => isFactoryE2EApplicable(input, 1), /complete changed-file metadata/);
   }
+});
+
+test("Factory path classification fails closed on incomplete or ambiguous changed-file metadata", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const docs = [{ filename: "README.md" }];
+  for (const [files, count] of [
+    [docs, 2], [docs, undefined], [docs, null], [docs, -1], [docs, "1"],
+    [[], 1], [[{ filename: "docs/new.md", status: "renamed" }], 1],
+    [[{ filename: "README.md" }, { filename: "README.md" }], 2]
+  ]) {
+    assert.throws(() => isFactoryE2EApplicable(files, count), /complete changed-file metadata/);
+  }
+  assert.equal(isFactoryE2EApplicable(docs, 1), false);
+  assert.equal(isFactoryE2EApplicable([], 0), false);
+  assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md", status: "renamed", previous_filename: "scripts/factory-local.mjs" }], 1), true);
 });
