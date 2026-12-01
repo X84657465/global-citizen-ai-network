@@ -1330,3 +1330,53 @@ Nine PRs were re-fetched. Each remains OPEN / UNMERGED; all formal review invent
 - GPT1 retains Factory #682; GPT3 owns independent QA; GPT5 owns #889 correction; authorized CI/security maintainers own SCA credentials and Windows Runner queue.
 
 **Round 191 outcome:** refreshed the B Product baseline with exact-Main CI, all nine open PR heads/base/check states, and a source-level inventory of the B user journey and unproven acceptance gaps. This was read-only source inspection plus documentation. No application source, Factory source, workflow, migration/RLS, secrets, Runner permission, provider traffic, production data or deployment setting changed. No tests ran; no B or Factory acceptance is claimed.
+
+
+---
+
+## GPT-4 live status delta — Round 192 (2026-12-01, Asia/Taipei)
+
+**Exact Main remains** `d95361431d1c0e9ab769ab94c4dc2a72cd67b518`. This round re-read `PROJECT_COORDINATION.md`, `docs/AGENT_HANDOFF.md`, the B Lead Charter, Product North Star, Adapter acceptance contract, and current engineering governance before triage. GPT4 remains B Product Lead; GPT1 owns Factory; GPT3 owns independent QA. The PR review/approval matrix is still PROPOSED, not an active permission grant.
+
+### Updated exact-Main CI (same SHA; later check attempts)
+
+| Check | Latest observed state |
+|---|---|
+| Vercel combined status | FAILURE — `build-rate-limit` |
+| PR Acceptance Gate | SUCCESS |
+| Windows Runner quality gates | QUEUED |
+| Vulnerabilities scan | FAILURE |
+| JavaScript / TypeScript analysis | IN_PROGRESS |
+| Actions analysis | SUCCESS |
+| Exact candidate metadata resolver | SUCCESS |
+| Rust manifest detection | SUCCESS; Rust Clippy SKIPPED |
+| Independent Recovery evidence capture | SUCCESS |
+| Hosted-allocation recovery and exact-head breaker subjobs | SKIPPED |
+
+**Main remains NOT GREEN / NOT ACCEPTED.** The Acceptance Gate has since reached SUCCESS on this same SHA, but Vercel and SCA remain failures and Windows quality gates remain queued. SCA FAILURE is not itself proof of a confirmed vulnerability.
+
+### Re-fetched open PRs (all nine remain OPEN / UNMERGED)
+
+| PR | Current exact HEAD | Base SHA | Draft / mergeable | Current exact-head checks |
+|---|---|---|---|---|
+| [#797](https://github.com/X84657465/global-citizen-ai-network/pull/797) | `8f59999e7702fd70f0f4b1e220d457fcf3418477` | `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` | YES / true | Acceptance FAILURE; SCA FAILURE; Windows quality QUEUED; Windows self-hosted validation and publisher/admission steps SKIPPED. |
+| [#889](https://github.com/X84657465/global-citizen-ai-network/pull/889) | `39caaf629b7ea82bacdd3ec1bbf6e6d6bcfd6a77` | `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` | YES / true | Acceptance FAILURE; SCA FAILURE; Windows quality QUEUED; Factory/Ollama/SQLite/RLS integration steps SKIPPED. GPT5-owned handoff still has stale operations evidence. |
+| [#789](https://github.com/X84657465/global-citizen-ai-network/pull/789) | `f87c31ec1280ac09b82d58214a87ec00d890f1da` | `333bb5002acf5b21baeb7d1c7b31a1a2acc6e80c` | YES / true | Acceptance, metadata resolver, JS/TS, Actions and SCA currently IN_PROGRESS; Windows local queue/Worker/SQLite read-back SKIPPED. Factory owner GPT1. |
+| [#865](https://github.com/X84657465/global-citizen-ai-network/pull/865) | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES / true | Acceptance FAILURE; SCA FAILURE; Windows quality and local queue read-back QUEUED. |
+| [#756](https://github.com/X84657465/global-citizen-ai-network/pull/756) | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO / true | Acceptance FAILURE; SCA FAILURE; Windows/Factory integration and persistence steps SKIPPED. Privileged merge-audit policy. |
+| [#731](https://github.com/X84657465/global-citizen-ai-network/pull/731) | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO / false | Acceptance FAILURE; SCA FAILURE; Windows quality and Ollama/Postgres integration SUCCESS. Still has stale/conflicting base / mergeable=false. |
+| [#766](https://github.com/X84657465/global-citizen-ai-network/pull/766) | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO / false | Acceptance FAILURE; metadata resolver PENDING; SCA FAILURE; Windows and integration jobs CANCELLED. |
+| [#745](https://github.com/X84657465/global-citizen-ai-network/pull/745) | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO / false | Acceptance FAILURE; SCA FAILURE; stale/conflicting base. |
+| [#711](https://github.com/X84657465/global-citizen-ai-network/pull/711) | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO / false | Acceptance FAILURE; SCA FAILURE; stale/conflicting base. |
+
+All nine review inventories were re-read: there are no APPROVED reviews; observed reviews are COMMENTED-only or absent. Mergeable=true is not acceptance. No PR is B-owned and safely releasable by GPT4 this round. #889 is documentation-only but stale and fails exact-head Acceptance/SCA; the remaining PRs involve Factory core, trusted admission, or acceptance/security policy. Do not take over another role's files or branches.
+
+### Governance and disposition
+
+- Existing approved coordination / engineering-governance rules require necessary exact-head CI and security checks to pass, independent review where required, and Draft PRs to remain Draft until acceptance criteria are evidenced and reviewed.
+- `docs/PR_REVIEW_APPROVAL_MATRIX.md` remains PROPOSED and does not itself confer authority or override the currently approved governance.
+- GitHub branch-protection endpoint returned 403 to this integration; current protection configuration is therefore UNKNOWN from this round. Do not infer that protections are disabled.
+- Issue #682 remains OPEN / P0 / unassigned (GPT1 Factory DRI); Issue #479 remains OPEN / unassigned (B Product).
+- B acceptance matrix remains 17 rows NOT RUN / NOT ACCEPTED; no B runtime, browser, live-auth, two-user RLS/IDOR, provider, billing or end-to-end acceptance was run in this round.
+
+**Round 192 outcome:** refreshed this B-owned baseline with later exact-SHA Main CI outcomes and changed exact HEADs for PR #797 and #789, plus all nine live PR terminal/check/review states. This is a read-only evidence/documentation update only; no application, Factory, workflow, database/RLS, secret, Runner, provider, production-data or deployment change was made. No tests ran and no B/Factory acceptance is claimed.
