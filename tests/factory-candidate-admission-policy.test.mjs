@@ -190,11 +190,19 @@ test("OIDC admission is candidate-scoped and fails closed when a changed contrac
   const testStep = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Exercise desktop supervisor harness")[0] ?? "";
 
   assert.ok(scopeStep, "OIDC scope must be resolved before validation");
-  assert.match(scopeStep, /pulls\/\$env:PR_NUMBER\/files/);
+  assert.match(scopeStep, /compare\/\$\(\$env:EXPECTED_BASE\)\.\.\.\$\(\$env:EXPECTED_HEAD\)/);
+  assert.doesNotMatch(scopeStep, /pulls\/\$env:PR_NUMBER\/files/);
+  assert.match(scopeStep, /EXPECTED_BASE: \$\{\{ github.sha \}\}/);
+  assert.match(scopeStep, /EXPECTED_HEAD: \$\{\{ github.event.pull_request.head.sha \}\}/);
+  assert.match(scopeStep, /\$changedFiles.Count -ge 300/);
+  assert.match(scopeStep, /\$_\.previous_filename/);
+  assert.match(scopeStep, /\$comparison.base_commit.sha -cne \$env:EXPECTED_BASE/);
   assert.match(scopeStep, /GH_TOKEN/);
   assert.match(scopeStep, /lib\/agent-factory-coordinator-oidc-identity\.mjs/);
   assert.match(scopeStep, /tests\/agent-factory-coordinator-oidc-identity\.test\.mjs/);
-  assert.match(scopeStep, /if \(\$oidcChanged -and \(-not \$sourceExists -or -not \$testExists\)\)/);
+  assert.match(scopeStep, /if \(\(\$oidcChanged -or \$baseSourceExists -or \$baseTestExists\) -and \(-not \$sourceExists -or -not \$testExists\)\)/);
+  assert.match(scopeStep, /Join-Path \$env:GITHUB_WORKSPACE \$oidcSource/);
+  assert.match(scopeStep, /Join-Path \$env:GITHUB_WORKSPACE \$oidcTest/);
   assert.match(scopeStep, /if \(\$sourceExists -xor \$testExists\)/);
   assert.match(scopeStep, /FACTORY_OIDC_VALIDATION=\$scope/);
 
