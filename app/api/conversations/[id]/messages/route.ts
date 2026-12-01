@@ -41,6 +41,18 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const auth = await getAuthenticatedClient();
   if (!auth) return NextResponse.json({ error: "請先登入。" }, { status: 401 });
 
+  // Fail closed before accepting a message: the parent conversation must belong
+  // to the authenticated member. Database RLS remains the final authorization boundary.
+  const { data: conversation, error: conversationError } = await auth.supabase
+    .from("conversations")
+    .select("id")
+    .eq("id", id)
+    .eq("owner_id", auth.user.id)
+    .maybeSingle();
+  if (conversationError || !conversation) {
+    return NextResponse.json({ error: "找不到對話。" }, { status: 404 });
+  }
+
   const parsed = await readJsonBody(request, 98304);
   if (!parsed.ok) {
     const message = parsed.status === 413 ? "請求內容超過大小限制。" : "請提供有效的訊息內容。";
