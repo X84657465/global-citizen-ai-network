@@ -62,6 +62,7 @@ export async function POST(request: NextRequest) {
     .from("messages")
     .select("role,content")
     .eq("conversation_id", conversationId)
+    .eq("owner_id", auth.user.id)
     .order("created_at", { ascending: false })
     .limit(20);
   if (historyError) return NextResponse.json({ error: "目前無法讀取對話紀錄。" }, { status: 500 });
