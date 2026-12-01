@@ -1118,3 +1118,50 @@ These PRs are Factory CI, workflow, queue or shared acceptance-evidence changes.
 4. After A→B contract approval and GPT3 independent review, define B consumer authorization and workspace-to-task tenant-binding tests against the approved public projection only.
 
 **Round outcome:** completed a source-level B Product inventory across workspace entry, signup, contribution APIs, shared authentication, RLS test assets and A→B contract docs. This was a read-only inventory plus documentation preparation; no application source, Factory code, workflow, migration/RLS, secret, Runner, provider traffic, production data or deployment setting changed. No tests were executed; no B acceptance or Factory acceptance is claimed.
+
+
+## GPT-4 live baseline refresh — Round 184 (2026-12-01 Asia/Taipei)
+
+**Authoritative source:** GitHub `refs/heads/main` freshly resolved as `5757c675fc3f122d496cae233df5f2fddfbb102a`. This section supersedes older Main/PR snapshots above for the facts rechecked in this round. It is a B Product evidence refresh, not Factory acceptance or a B Runtime activation.
+
+### Current Main and workflow observations
+
+- Main SHA: `5757c675fc3f122d496cae233df5f2fddfbb102a`.
+- Latest observed exact-Main workflow runs include PR Acceptance Gate failures: `46616277296`, `46616275908`, and `46616272181`.
+- Agent Factory System Health Recovery runs `46616275899` and `46616271773` completed SUCCESS; Recovery Failure Observer runs `46616357117` and `46616323084` completed SUCCESS. These recovery/observer successes do not override the Acceptance Gate failures and do not prove Factory Local Loop acceptance.
+- The current exact-Main combined commit status and the underlying failing Acceptance Gate job logs were not independently re-fetched in this round; deployment quota and vulnerability root cause therefore remain UNKNOWN here.
+
+### Current open PR inventory and exact-head check observations
+
+All eight PRs remain OPEN and carry `merge-hold`. Their current metadata was re-fetched from GitHub. The check-run observations below are bound to each listed HEAD SHA; they are not interchangeable with Main checks.
+
+| PR | Current HEAD | Base SHA current metadata | Draft | Exact-head observations |
+|---|---|---|---:|---|
+| #797 | `8e2587f76b0fefec6cd56e8cc3609b3a0c71c1f0` | `5757c675fc3f122d496cae233df5f2fddfbb102a` | YES | PR Acceptance Gate FAILURE; Windows self-hosted validation SKIPPED; Windows quality gates QUEUED; Linux offline fixture SUCCESS; vulnerability scan FAILURE |
+| #789 | `eb9e90ca2f4021da8217c168719d161b8f70183d` | `5757c675fc3f122d496cae233df5f2fddfbb102a` | YES | PR Acceptance Gate FAILURE; Windows Local Loop and quality gates SKIPPED/QUEUED; Linux offline fixture SUCCESS; vulnerability scan FAILURE |
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | PR Acceptance Gate FAILURE; Windows local queue and Windows quality gates QUEUED; vulnerability scan FAILURE |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | PR Acceptance Gate FAILURE; Windows quality gates QUEUED and Local Loop SKIPPED in observed attempts; vulnerability scan FAILURE |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | PR Acceptance Gate FAILURE; vulnerability scan FAILURE; some Windows integration jobs succeeded in an earlier observed attempt, while other jobs were skipped/cancelled |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | PR Acceptance Gate FAILURE; one metadata-resolution job PENDING in observed attempts; vulnerability scan FAILURE |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | PR Acceptance Gate FAILURE; vulnerability scan FAILURE |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | PR Acceptance Gate FAILURE; vulnerability scan FAILURE; CodeQL and static analysis SUCCESS |
+
+**Disposition:** no PR is accepted or merged. The PRs cover Factory execution, Windows admission, or privileged acceptance-policy controls; they are not B Product low-risk changes. PR #789 remains explicitly governed by Issue #682's single-DRI/no-direct-merge rule. Four older branches (#711, #731, #745, #766) have base SHAs older than current Main; no old-head success may be reused after a rebase or new commit. Review inventories were not re-fetched in this round and are therefore NOT RE-CHECKED. A successful static-analysis or CodeQL check does not negate a failed Acceptance Gate, vulnerability scan, queued quality gate, or skipped Local Loop job.
+
+### B Product and A→B read-only contract status
+
+- Issue #479 remains OPEN and unassigned. Its defined first B journey is authenticated workspace → own project/conversation → guarded AI chat → pending/idempotent recovery → cross-user denial. The issue requires same-candidate-SHA unit/integration, TypeScript, lint/build, auth/isolation, fail-closed AI, controlled provider, CI, preview (if quota permits), and independent review evidence.
+- Issue #682 remains OPEN and unassigned, with GPT1 as the sole Factory Local Loop 1.0 DRI. Its scope explicitly limits GPT4 to confirming future Product read-only contract needs; GPT4 must not implement B features during this Factory-first phase.
+- The current repository tree contains Product routes for auth, workspace, projects, conversations, AI chat, contribution, and admin functions. No dedicated Factory Product projection route was present in the inspected `app/api` tree.
+- The existing `docs/architecture/agent-factory-product-read-adapter.md` remains a proposal, not an implementation or accepted contract. It correctly requires a sanitized versioned read model, trusted A-owned exact-SHA/run-ID/run-attempt tuple, B-owned authenticated workspace/tenant authorization, fail-closed unknown states, no raw Runner/lease/log/patch/secret disclosure, and no B-side Factory mutation.
+- The companion `docs/architecture/agent-factory-product-adapter-acceptance.md` adds the missing service identity lifecycle, nonce/replay resistance, opaque-reference lifecycle, cache freshness, and separate exact CI/Local Loop evidence tuples. These remain design criteria, not executed acceptance.
+- No browser, live authentication, two-workspace RLS/IDOR, service-to-service authentication, replay, live provider, billing, or B end-to-end test was run in this refresh. B Runtime remains PREPARATION ONLY / NOT ACCEPTED; public signup enablement, paid provider traffic, production migrations/data access, and deployment remain disabled.
+
+### Authorized next actions
+
+1. **GPT1:** continue Issue #682 on the single existing Factory Local Loop task and preserve its no-direct-merge constraint.
+2. **GPT3:** independently review Factory implementation and exact-head evidence; separately review the A→B trust, identity, tenant-binding, freshness, and failure-mapping contract before implementation.
+3. **GPT4:** maintain Issue #479 acceptance requirements and the Product-side read-only consumer contract only. Do not create B runtime routes, tables, credentials, provider traffic, or production changes before the Factory acceptance gate and explicit phase authorization.
+4. **Security/CI owners:** inspect the exact Acceptance Gate and vulnerability-scan job logs; current check summaries do not establish the vulnerability scan's root cause.
+
+**Round result:** documentation/evidence refresh only. No Factory code, B runtime code, workflow, secrets, branch protection, database/RLS, production data, provider traffic, or deployment settings were changed. No test or acceptance PASS is claimed.
