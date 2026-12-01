@@ -1,6 +1,6 @@
 name: Factory Exact-Head Linux Regression
 
-run-name: Factory regression PR #${{ github.event.pull_request.number }} @ ${{ github.event.pull_request.head.sha }}
+run-name: "Factory regression PR #${{ github.event.pull_request.number }} @ ${{ github.event.pull_request.head.sha }}"
 
 on:
   pull_request:
@@ -50,6 +50,9 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
 
       - name: Verify exact candidate SHA
         id: identity
