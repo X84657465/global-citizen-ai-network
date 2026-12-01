@@ -1,4 +1,4 @@
-import { factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, isCurrentFactoryWorkflowRevision } from "./authorization.ts";
+import { factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, factoryActionRequiresUncachedMain, isCurrentFactoryWorkflowRevision } from "./authorization.ts";
 
 const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
 const encoder = new TextEncoder();
@@ -28,7 +28,7 @@ async function getSigningKeys(): Promise<GitHubSigningKey[]> {
   return body.keys;
 }
 
-async function verifyGitHubActionsToken(token: string, requireCurrentMain = true): Promise<Record<string, unknown>> {
+async function verifyGitHubActionsToken(token: string, requireCurrentMain = true, bypassCache = false): Promise<Record<string, unknown>> {
   const parts = token.split(".");
   if (parts.length !== 3) throw new Error("github_oidc_token_malformed");
   const header = decodeJsonSegment(parts[0]);
@@ -66,7 +66,7 @@ async function verifyGitHubActionsToken(token: string, requireCurrentMain = true
       typeof claims.run_attempt !== "string" || !/^[0-9]+$/.test(claims.run_attempt)) {
     throw new Error("github_oidc_claims_rejected");
   }
-  if (requireCurrentMain && !(await isCurrentFactoryWorkflowRevision(claims))) {
+  if (requireCurrentMain && !(await isCurrentFactoryWorkflowRevision(claims, fetch, bypassCache))) {
     throw new Error("github_oidc_workflow_revision_stale");
   }
   return claims;
@@ -104,7 +104,7 @@ Deno.serve(async (request: Request) => {
   const action = typeof body.action === "string" ? body.action : "";
   let claims: Record<string, unknown>;
   try {
-    claims = await verifyGitHubActionsToken(tokenMatch[1], factoryActionRequiresCurrentMain(action));
+    claims = await verifyGitHubActionsToken(tokenMatch[1], factoryActionRequiresCurrentMain(action), factoryActionRequiresUncachedMain(action));
   } catch {
     return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
   }

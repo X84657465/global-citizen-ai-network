@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, isCurrentFactoryWorkflowRevision } from "../supabase/functions/factory-coordinator/authorization.ts";
+import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, factoryActionRequiresUncachedMain, isCurrentFactoryWorkflowRevision } from "../supabase/functions/factory-coordinator/authorization.ts";
 
 const repo = EXPECTED_REPOSITORY;
 const workerScope = "repo/" + repo + "/factory-worker";
@@ -25,7 +25,8 @@ test("only lease release and publication recording may finish after main advance
 test("Coordinator passes the action-specific freshness decision into OIDC verification", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../supabase/functions/factory-coordinator/index.ts", import.meta.url), "utf8");
-  assert.match(source, /verifyGitHubActionsToken\(tokenMatch\[1\], factoryActionRequiresCurrentMain\(action\)\)/);
+  assert.match(source, /verifyGitHubActionsToken\(tokenMatch\[1\], factoryActionRequiresCurrentMain\(action\), factoryActionRequiresUncachedMain\(action\)\)/);
+  assert.match(source, /isCurrentFactoryWorkflowRevision\(claims, fetch, bypassCache\)/);
   assert.match(source, /const rpcName = action \? RPC_ALLOWLIST\[action\] : undefined/);
 });
 
@@ -172,4 +173,33 @@ test("caches freshness only within the same OIDC run attempt and rechecks a GitH
     return new Response(JSON.stringify({ commit: { sha: "e".repeat(40) } }), { status: 200 });
   }), false, "a GitHub re-run has a new attempt and must revalidate against current main");
   assert.equal(fetchCalls, 2);
+});
+
+test("critical actions recheck main within a run attempt and invalidate a stale positive cache", async () => {
+  const currentSha = "a".repeat(40);
+  const movedSha = "b".repeat(40);
+  const response = (sha) => async () => new Response(JSON.stringify({ commit: { sha } }), { status: 200 });
+  for (const [index, action] of ["acquire", "assert", "reserve_publication", "issue_intake_intent"].entries()) {
+    const currentRun = { ...worker, sha: currentSha, workflow_sha: currentSha,
+      run_id: String(991900 + index), exp: Math.floor(Date.now() / 1000) + 300 };
+    assert.equal(factoryActionRequiresUncachedMain(action), true, action);
+    assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, response(currentSha)), true);
+    assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, response(movedSha), factoryActionRequiresUncachedMain(action)), false, action);
+    assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, response(movedSha)), false, "stale positive cache must be evicted");
+  }
+});
+
+test("critical API failure clears the positive cache while ordinary renewal remains bounded", async () => {
+  const currentSha = "a".repeat(40);
+  const currentRun = { ...worker, sha: currentSha, workflow_sha: currentSha,
+    run_id: "991999", exp: Math.floor(Date.now() / 1000) + 300 };
+  const current = async () => new Response(JSON.stringify({ commit: { sha: currentSha } }), { status: 200 });
+  const unavailable = async () => { throw new Error("GitHub unavailable"); };
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, current), true);
+  for (const action of ["renew", "persist_state", "release", "record_publication"]) {
+    assert.equal(factoryActionRequiresUncachedMain(action), false, action);
+  }
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable, factoryActionRequiresUncachedMain("renew")), true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable, factoryActionRequiresUncachedMain("reserve_publication")), false);
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable), false);
 });

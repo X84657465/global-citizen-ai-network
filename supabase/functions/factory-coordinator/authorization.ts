@@ -40,6 +40,7 @@ export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | 
 export async function isCurrentFactoryWorkflowRevision(
   claims: Record<string, unknown>,
   fetchImpl: typeof fetch = fetch,
+  bypassCache = false,
 ): Promise<boolean> {
   const role = factoryWorkflowRole(claims);
   const isSha = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
@@ -49,7 +50,7 @@ export async function isCurrentFactoryWorkflowRevision(
   const now = Date.now();
   if (cacheKey) {
     const cachedExpiry = trustedRunFreshnessCache.get(cacheKey);
-    if (cachedExpiry !== undefined && cachedExpiry > now) return true;
+    if (!bypassCache && cachedExpiry !== undefined && cachedExpiry > now) return true;
     if (cachedExpiry !== undefined) trustedRunFreshnessCache.delete(cacheKey);
   }
 
@@ -98,6 +99,11 @@ export async function isCurrentFactoryWorkflowRevision(
 
 export function factoryActionRequiresCurrentMain(action: string): boolean {
   return action !== "release" && action !== "record_publication";
+}
+
+// Critical operations recheck main even within a cached run attempt.
+export function factoryActionRequiresUncachedMain(action: string): boolean {
+  return ["acquire", "assert", "reserve_publication", "issue_intake_intent"].includes(action);
 }
 
 export function factoryActionAuthorized(claims: Record<string, unknown>, action: string, scope: unknown): boolean {
