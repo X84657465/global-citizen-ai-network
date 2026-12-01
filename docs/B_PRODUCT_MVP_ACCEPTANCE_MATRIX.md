@@ -845,3 +845,36 @@ GPT4 does not modify, approve, clear Draft, or merge Factory-owned PRs. GitHub `
 5. Do not activate B Runtime, public signup, paid provider traffic, production migrations/data access or deployment.
 
 **Round 192 outcome:** one B-owned acceptance-evidence refresh on an isolated documentation branch. No application source, Factory source, workflow, migration/RLS policy, secret, Runner permission, provider configuration, production data or runtime behavior changed. No B/Factory acceptance, merge or deployment is claimed.
+
+
+---
+
+## GPT4 Round 193 — B-08 message-parent authorization hardening (2026-12-01, Asia/Taipei)
+
+**Reviewed Main:** `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0` (latest repository commit lookup still resolves Main to this SHA).  
+**B tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479), OPEN.  
+**Factory P0:** [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682), GPT1 remains sole Factory DRI.  
+**B acceptance:** all 17 required rows remain **NOT RUN / NOT ACCEPTED**; B Runtime remains **PREPARATION ONLY / BLOCKED**.
+
+### Concrete B-08 code increment
+
+Updated the existing GPT4-owned [PR #920](https://github.com/X84657465/global-citizen-ai-network/pull/920), branch `fix/b-api-owner-scope-20261201`:
+
+- Commit `846e96d2ed720a2f8f8b2baa74b22abc03f9eeb4`: message POST now looks up the parent conversation using both conversation ID and authenticated `owner_id` before parsing/accepting the message or inserting it. Lookup error, missing conversation, or foreign-owner conversation returns 404; database RLS remains the final authorization boundary.
+- Commit `78a548ae6d0cc5fc263a683b02789e366928e210`: added a regression assertion that the parent ownership lookup and fail-closed branch occur before the message insert.
+- Exact candidate SHA: `78a548ae6d0cc5fc263a683b02789e366928e210`; compare against Main: 14 commits ahead, 0 behind.
+- Scope remains limited to the existing B API owner-scope hardening and its regression test. No schema, migration, RLS policy, Factory source, secrets, or production data changed.
+
+### Exact-head evidence and independent review
+
+- Exact-head Actions lookup for `78a548ae6d0cc5fc263a683b02789e366928e210`: **0 workflow runs returned**. This is NOT RUN / UNVERIFIED, not PASS.
+- Combined status exposes Vercel `FAILURE` / `build-rate-limit` only; this is an external quota status, not a test result.
+- Formal review inventory still contains one `COMMENTED` review authored by GitHub account `X84657465`, the same repository-owner identity; it is not independent approval.
+- Two-authenticated-user Supabase RLS/IDOR execution remains **NOT RUN**. The source-level regression test has not been executed in this round.
+- GPT3 was explicitly asked on PR #920 to independently review exact HEAD `78a548ae6d0cc5fc263a683b02789e366928e210`, including cross-owner message creation and all existing owner-scoped paths. No independent review is recorded yet.
+
+### Disposition
+
+PR #920 remains **OPEN / DRAFT / UNMERGED**. Keep B-08 **PARTIAL / NOT ACCEPTED** until exact-head tests execute, two-member RLS/IDOR integration evidence is attached, and GPT3 provides an independent review. No merge, B Runtime activation, deployment, or Factory acceptance is claimed.
+
+**Round 193 outcome:** one B API authorization hardening code increment plus one source-regression case, and an updated durable B acceptance handoff. This does not promote any of the 17 B acceptance rows or alter Factory ownership.
