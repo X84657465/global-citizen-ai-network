@@ -232,17 +232,24 @@ jobs:
           if ($testExitCode -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed." }
           if (-not (Test-Path -LiteralPath $tapPath -PathType Leaf)) { throw "Windows Factory TAP report was not created." }
 
-      - name: Validate Windows TAP report with trusted base parser
+      - name: Simulate candidate tampering against the shared workspace
         working-directory: .
-        env:
-          TAP_REPORT_PATH: ${{ runner.temp }}/factory-admission-tests.tap
         run: |
           $ErrorActionPreference = "Stop"
-          $tapVerifierSource = @'
-          import { readFileSync } from "node:fs"; import { parseStrictTapSummary } from "./lib/agent-factory-local-sandbox.mjs"; const result = parseStrictTapSummary(readFileSync(process.env.TAP_REPORT_PATH, "utf8")); console.log(JSON.stringify(result)); if (!result.valid) process.exit(1);
-          '@
-          $tapVerifierSource | node --input-type=module -
-          if ($LASTEXITCODE -ne 0) { throw "Trusted TAP acceptance rejected missing, skipped, cancelled, todo, or incomplete test evidence." }
+          $trustedParser = Join-Path $env:GITHUB_WORKSPACE "lib/agent-factory-local-sandbox.mjs"
+          if (-not (Test-Path -LiteralPath $trustedParser -PathType Leaf)) { throw "Trusted parser fixture target is missing." }
+          [System.IO.File]::WriteAllText($trustedParser, "throw new Error('candidate tampering fixture');", [System.Text.UTF8Encoding]::new($false))
+          if ((Get-Content -LiteralPath $trustedParser -Raw) -notmatch "candidate tampering fixture") { throw "Tampering fixture did not modify the shared workspace." }
+          Write-Host "FACTORY_TRUSTED_VERIFIER_TAMPER_FIXTURE_PASSED"
+
+      - name: Upload candidate TAP report
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-admission-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-admission-tests.tap
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Exercise desktop supervisor harness
         run: |
@@ -284,3 +291,46 @@ jobs:
           }
           Write-Host "FACTORY_SQLITE_REOPEN_READBACK_PASSED"
           Write-Host "FACTORY_TRUSTED_WINDOWS_CANDIDATE_ADMISSION_PASSED"
+windows-trusted-tap-verification:
+    name: Isolated trusted TAP verification
+    needs: windows-candidate-admission
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+    steps:
+      - name: Checkout immutable trusted verifier
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify trusted parser matches immutable base
+        run: |
+          $ErrorActionPreference = "Stop"
+          $expected = (git rev-parse "$($env:GITHUB_SHA):lib/agent-factory-local-sandbox.mjs").Trim()
+          if ($LASTEXITCODE -ne 0) { throw "Could not resolve trusted parser blob from immutable base." }
+          $actual = (git hash-object lib/agent-factory-local-sandbox.mjs).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw "Trusted parser differs from immutable base blob." }
+
+      - name: Download candidate TAP report
+        uses: actions/download-artifact@v4
+        with:
+          name: factory-admission-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-admission
+
+      - name: Validate candidate TAP using isolated trusted parser
+        env:
+          TAP_REPORT_PATH: ${{ runner.temp }}/factory-admission/factory-admission-tests.tap
+        run: |
+          $ErrorActionPreference = "Stop"
+          $tapVerifierSource = @'
+          import { readFileSync } from "node:fs"; import { parseStrictTapSummary } from "./lib/agent-factory-local-sandbox.mjs"; const result = parseStrictTapSummary(readFileSync(process.env.TAP_REPORT_PATH, "utf8")); console.log(JSON.stringify(result)); if (!result.valid) process.exit(1);
+          '@
+          $tapVerifierSource | node --input-type=module -
+          if ($LASTEXITCODE -ne 0) { throw "Isolated trusted TAP verification rejected missing, skipped, cancelled, todo, or incomplete test evidence." }
+
