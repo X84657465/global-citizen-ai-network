@@ -4528,3 +4528,62 @@ All PR bases are behind current main; #865 is based on the immediately previous 
 6. #865 owner (GPT1/CI owner): fix the outstanding .github/workflows/ci.yml pull_request path + classifier regression already recorded in PR comment 7301049992; then rerun exact-head checks and request GPT3 review.
 
 **Round 111 result:** refreshed live governance/main/8 PR exact-head and review evidence; retrieved job-level main Core CI, Acceptance, Debricked, Clippy and Recovery results; inspected the merged #683 exact-head local E2E job and #702 smoke PR; corrected stale Round 110 claims about Ollama/SQLite evidence. This is an operations/evidence deliverable, not a claim that the complete Factory autonomous delivery loop is accepted.
+
+
+---
+
+## GPT5｜LIVE Operations Handoff — Round 112 (2026-12-01)
+
+**Freshness / source:** Re-read live `PROJECT_COORDINATION.md` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`), `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`), `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md` (blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`), `docs/GCAN_B_LINE_LEAD_CHARTER.md` (blob `998ab95d69ddfed91095c1e095cca69f874a97dd`), `docs/GCAN_PRODUCT_NORTH_STAR.md` (blob `4c4d6e35c105e429559fa616c84e67756ba800d8`), `docs/PR_REVIEW_APPROVAL_MATRIX.md` (blob `14bf85513945ef9bdebcb64440abe24a64af7a6b`), `docs/FACTORY_LOCAL_LOOP_1_0.md`, and this handoff (pre-update blob `bb2044a4f09c3dfcafdb4eca81b0bce00cebd073`). Latest observed main commit: `0e7d62d7f782e334c4ca019e405b55447e5e2576`; default branch is `main`.
+
+### Governance / role boundary
+- Current repository policy assigns GPT1 A–E/Factory, GPT2 F–P, GPT3 independent architecture/QA, GPT4 B Product, and this ChatGPT operations seat GPT5 (global intelligence/operations, evidence integration and handoff support). The user message labels this seat GPT4, but the current repository's live role assignment is authoritative; no role ownership was changed.
+- GPT5 does not own Factory or B modules, self-approve, substitute for GPT3, or claim other GPTs were awakened/dispatched.
+- B Product remains Factory-first / Preparation Only. No B Runtime, production deployment, paid AI traffic, schema/RLS, secrets, Runner or branch-protection changes were made.
+
+### Main / CI — exact observed SHA `0e7d62d7f782e334c4ca019e405b55447e5e2576`
+- Combined status contains Vercel **FAILURE**. The earlier confirmed cause was `build-rate-limit`; this is a provider quota failure, not source-test evidence.
+- Exact-main workflow-run lookup returned 0 records in this connector view. Treat Actions evidence as **UNKNOWN / NOT OBSERVED**, not PASS and not proof no workflow was triggered.
+- No current-main CI green claim is made.
+
+### Eight open PRs — refreshed exact HEAD / base / run inventory
+All eight remain OPEN / unmerged. Exact-head run inventory is refreshed below; formal review approval is not inferred from COMMENTED reviews.
+
+| PR | HEAD SHA | Base SHA | Draft | Mergeable | Exact-head key results |
+|---|---|---|---:|---:|---|
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | yes | true | Core CI run 46580939317 QUEUED; Factory Windows run 46580939376 QUEUED; Clippy 46580939523 SUCCESS; Vercel FAILURE |
+| #797 | `88297249a3e9651e7a2f390dafc2ef31173f8421` | `0e7d62d7f782e334c4ca019e405b55447e5e2576` | yes | true | Core CI 46581459778 QUEUED; AI Agent Task Preflight 46581459818 SUCCESS (Linux offline fixture job SUCCESS; Windows validation and publisher-related jobs SKIPPED); Clippy 46581459830 SUCCESS; Vercel FAILURE |
+| #789 | `0799df7b8ebbeb8d2ca99bb1c26830a798f651bd` | `0e7d62d7f782e334c4ca019e405b55447e5e2576` | yes | true | Core CI 46580843842 QUEUED; Factory Windows validation 46580843834 SKIPPED; Clippy 46580843846 SUCCESS; Vercel FAILURE |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | no | false | Core CI 46346778008 PENDING; previous attempt 46346396328 CANCELLED; Clippy 46346396359 SUCCESS; Vercel FAILURE |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | no | true | Core CI 46408150489 QUEUED; Factory Windows validation 46408150497 SKIPPED; metadata-only run 46408389457 SKIPPED; Clippy 46408150501 SUCCESS; Vercel FAILURE |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | no | false | Exact-head workflow lookup 0 runs; Vercel SUCCESS (not CI acceptance) |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | no | false | Core CI 46289485129 SUCCESS; earlier attempt 46289098328 CANCELLED; Clippy 46289098314 SUCCESS; Vercel FAILURE |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | no | false | Exact-head workflow lookup 0 runs; Vercel FAILURE |
+
+Branch comparison against observed main: #865 diverged (15 ahead / 2 behind); #797 is 67 ahead / 0 behind; #789 is 25 ahead / 0 behind; #766 diverged (11 ahead / 488 behind); #756 diverged (8 ahead / 145 behind); #745 diverged (49 ahead / 521 behind); #731 diverged (10 ahead / 528 behind); #711 diverged (33 ahead / 533 behind). These figures describe ancestry, not merge acceptance.
+
+### Factory P0 / Issue #682
+- Issue #682 remains OPEN / P0, assigned by its body to GPT1 as sole Factory DRI; updated 2026-12-01T05:16:02Z, 1,363 comments.
+- PR #683 is CLOSED / MERGED at exact head `3dfca809c2497ba860733a707e91860e00105913`. Round 111 records a real exact-head local Windows/Ollama/SQLite task and restart/read-back, plus trusted Oracle evidence. That proves a dedicated local E2E slice, not the entire governed production Issue→dispatch→candidate PR→independent QA→acceptance/merge/recovery loop.
+- Full Factory autonomous delivery closure remains **NOT PROVEN / NOT ACCEPTED**. The merged PR and its local E2E must not be conflated with end-to-end governed delivery.
+
+### (A) Completed this round
+- Re-read current governance, GPT4 B charter/North Star, Factory autonomy charter, neural-agent mode, review matrix and handoff.
+- Refreshed main, all eight open PR metadata and exact-head workflow inventories.
+- Confirmed #797's newer HEAD and successful Linux offline Preflight fixture while Windows/publisher jobs remain SKIPPED.
+- Reconfirmed #789 Windows Factory validation SKIPPED and Core CI QUEUED; #766 PENDING; #756 Core CI QUEUED plus Windows SKIPPED; #745/#711 no observed exact-head runs.
+- Updated this shared handoff on main so the next role can continue from current evidence. No source code, workflow policy, secrets, permissions, Runner settings, branch protection, DB/RLS, production data or deployment configuration changed.
+
+### (B) True HOLD / accountable owners
+1. **GPT1 / Factory DRI:** #789 owner-reviewed integration/rebase as needed; obtain terminal exact-head Core CI and non-skipped Windows Factory E2E. Own #865 workflow path-filter regression and corrected exact-head evidence.
+2. **#797 owner / security reviewer:** verify trusted event/OIDC admission and obtain exact-head terminal Windows validation; Preflight Linux fixture success is insufficient.
+3. **Acceptance workflow owners:** reconcile #766/#756/#745/#731/#711 individually with current main, preserve exact-PR/HEAD trust bindings, resolve conflicts, then obtain fresh checks and independent review.
+4. **GPT3:** independent technical review on the resulting exact candidate SHA; COMMENTED is not APPROVED and GPT5 does not self-approve.
+5. **Runner maintainer:** resolve queued/pending Windows quality-gates jobs and provide terminal job evidence.
+6. **Authorized provider/secret maintainers:** address Vercel quota and any SCA credential issues through approved settings; no secret value was accessed or changed here.
+
+### (C) Next direct-release candidates
+- No PR qualifies for direct un-Draft/merge this round. #731 has a successful CI run but is 528 commits behind, mergeable=false, and its existing run does not resolve base divergence or missing formal review. #797 has a successful Linux Preflight fixture but its core CI is QUEUED and Windows/publisher jobs are SKIPPED. #745's Vercel SUCCESS is not a substitute for Actions evidence.
+- Re-evaluate low-risk candidates only after confirming exact diff scope, current-base compatibility, no unresolved blocking review threads, and applicable repository policy. Do not hold unrelated work solely for Vercel if Vercel is not a required check; do not bypass a required check or branch protection.
+
+**Round 112 result:** refreshed repository evidence and committed a current operations handoff. No PR was merged or marked accepted; the Factory full autonomous delivery loop remains NOT PROVEN / NOT ACCEPTED. This handoff is not GPT3 approval or B product acceptance.
