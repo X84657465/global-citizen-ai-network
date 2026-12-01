@@ -1,12 +1,16 @@
 name: Factory Local Loop Windows Validation
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Factory Trusted Live Fencing PR-{0} @ {1}', inputs.candidate_pr_number, inputs.candidate_head_sha) || github.event_name == 'pull_request_target' && format('Factory candidate validation PR-{0} @ {1} base {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha) || format('Factory candidate validation {0}', github.ref_name) }}
 
 on:
   push:
     branches:
       - feat/factory-local-loop-v1
+      - fix/factory-windows-validation-admit-pr-789
     paths:
       - .github/workflows/factory-local-loop-windows-validation.yml
       - .github/workflows/ci.yml
+      - scripts/pr-acceptance-policy.cjs
+      - tests/pr-acceptance-policy.test.mjs
       - lib/agent-factory-local-*.mjs
       - lib/agent-factory-trusted-oracle.mjs
       - scripts/factory-local.mjs
@@ -18,48 +22,246 @@ on:
       - supabase/tests/*.sql
       - supabase/functions/factory-coordinator/**
       - lib/agent-factory-cross-executor-coordinator.mjs
+      - lib/agent-factory-coordinator-oidc-identity.mjs
+      - tests/agent-factory-coordinator-oidc-identity.test.mjs
       - tests/agent-factory-trusted-oracle.test.mjs
       - tests/factory-local-loop-e2e-oracle.test.mjs
+      - tests/factory-coordinator-authorization.test.mjs
       - tests/factory-local-loop-workflow-policy.test.mjs
       - tests/ci-trigger-policy.test.mjs
   workflow_dispatch:
-  pull_request:
-    branches: [main, codex/factory-p0-local-loop-682]
+    inputs:
+      candidate_pr_number:
+        description: "Factory PR number whose exact HEAD is being fenced"
+        required: true
+        type: number
+      candidate_head_sha:
+        description: "Exact 40-character candidate PR HEAD SHA"
+        required: true
+        type: string
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - .github/workflows/factory-local-loop-windows-validation.yml
+      - .github/workflows/ci.yml
+      - .github/workflows/agent-task-preflight.yml
+      - .github/workflows/main-merge-audit.yml
+      - .github/workflows/pr-acceptance.yml
+      - scripts/factory-local.mjs
+      - scripts/run-unit-tests.mjs
+      - scripts/pr-acceptance-policy.cjs
+      - lib/github-pagination.mjs
+      - tests/pr-acceptance-policy.test.mjs
+      - tests/pr-acceptance-run-association.test.mjs
+      - tests/factory-local-loop-e2e-oracle.test.mjs
+      - lib/agent-factory-*.mjs
+      - lib/agent-factory/**
+      - lib/agent-publisher-*.mjs
+      - lib/agent-task-pr-metadata*.mjs
+      - lib/agent-task-validation.mjs
+      - lib/agent-plan-validation.mjs
+      - lib/agent-patch-validation.mjs
+      - lib/agent-task-queue.mjs
+      - lib/agent-path-safety.mjs
+      - lib/agent-scratch-evidence.mjs
+      - lib/agent-failure-scope.mjs
+      - lib/agent-factory-policy.mjs
+      - lib/ollama-patch-batches.mjs
+      - lib/ollama-generate-stream.mjs
+      - lib/github-api-client.mjs
+      - scripts/agent-factory-*.mjs
+      - scripts/agent-factory/**
+      - scripts/factory-coordinator-*.mjs
+      - scripts/publish-agent-patch*.mjs
+      - scripts/resolve-agent-task-pr*.mjs
+      - scripts/generate-agent-patch*.mjs
+      - scripts/apply-agent-patch-to-scratch*.mjs
+      - scripts/prepare-agent-task.mjs
+      - scripts/select-agent-task.mjs
+      - scripts/generate-agent-plan.mjs
+      - scripts/windows/Start-FactoryWorker.ps1
+      - scripts/windows/Test-FactoryWorker.ps1
+      - supabase/functions/factory-coordinator/**
+      - supabase/migrations/*.sql
+      - supabase/tests/*.sql
+      - tests/agent-factory*.test.mjs
+      - tests/agent-publisher*.test.mjs
+      - tests/agent-task-pr-metadata*.test.mjs
+      - tests/agent-task-validation.test.mjs
+      - tests/agent-plan-validation.test.mjs
+      - tests/agent-patch-validation.test.mjs
+      - tests/agent-task-queue.test.mjs
+      - tests/agent-path-safety.test.mjs
+      - tests/agent-scratch-evidence.test.mjs
+      - tests/agent-failure-scope.test.mjs
+      - tests/agent-factory-policy.test.mjs
+      - tests/ollama-patch-batches.test.mjs
+      - tests/ollama-generate-stream.test.mjs
+      - tests/github-api-client.test.mjs
+      - tests/github-pagination.test.mjs
+      - tests/factory-coordinator-*.test.mjs
+      - tests/factory-local-loop-workflow-policy.test.mjs
+      - tests/ci-trigger-policy.test.mjs
 
 permissions:
   contents: read
-  id-token: write
 
 # Factory E2E evidence is bound to one exact PR head. On a new PR synchronize,
-# cancel the obsolete SHA run so the single Windows Runner validates the latest
-# revision; manual dispatches do not cancel a running diagnostic attempt.
+# cancel the obsolete SHA run so ephemeral hosted runners validate the latest
+# revision. Branch diagnostics have their own concurrency group and cannot
+# cancel trusted PR evidence or a manual fencing run.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 706 && github.event.action == 'synchronize' }}
+  group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && format('factory-local-loop-windows-validation-diagnostic-{0}', github.ref_name)) || 'factory-local-loop-windows-validation' }}
+  cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}
 
 jobs:
-  windows-local-loop-validation:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))
-    name: Windows local queue, worker and SQLite read-back
-    runs-on: [self-hosted, Windows, X64]
+  trusted-live-fencing:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.candidate_pr_number > 0
+    name: Trusted main Coordinator smoke — no candidate checkout
+    runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
       id-token: write
-    timeout-minutes: 25
-    defaults:
-      run:
-        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+    timeout-minutes: 10
+    env:
+      FACTORY_CANDIDATE_PR_NUMBER: ${{ inputs.candidate_pr_number }}
+      FACTORY_CANDIDATE_HEAD_SHA: ${{ inputs.candidate_head_sha }}
+      FACTORY_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+      FACTORY_WORKFLOW_REF: ${{ github.workflow_ref }}
     steps:
-      - name: Checkout exact branch revision
+      - name: Checkout trusted workflow revision
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.workflow_sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
+
+      - name: Verify trusted main ref and candidate identity before requesting OIDC
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$GITHUB_EVENT_NAME" = "workflow_dispatch"
+          [[ "${GITHUB_ACTOR,,}" == "${GITHUB_REPOSITORY_OWNER,,}" ]]
+          [[ "${FACTORY_TRIGGERING_ACTOR,,}" == "${GITHUB_REPOSITORY_OWNER,,}" ]]
+          [[ "$FACTORY_CANDIDATE_PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          [[ "$FACTORY_CANDIDATE_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$GITHUB_WORKFLOW_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_WORKFLOW_SHA"
+          test "$FACTORY_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/factory-local-loop-windows-validation.yml@refs/heads/main"
+
+      - name: Re-fetch exact owner PR and bind candidate HEAD
+        uses: actions/github-script@v7
+        env:
+          FACTORY_CANDIDATE_PR_NUMBER: ${{ inputs.candidate_pr_number }}
+          FACTORY_CANDIDATE_HEAD_SHA: ${{ inputs.candidate_head_sha }}
+        with:
+          script: |
+            const expectedRepository = `${context.repo.owner}/${context.repo.repo}`;
+            const candidatePrNumber = Number(process.env.FACTORY_CANDIDATE_PR_NUMBER);
+            const candidateHeadSha = process.env.FACTORY_CANDIDATE_HEAD_SHA;
+            if (!Number.isSafeInteger(candidatePrNumber) || candidatePrNumber < 1 || !/^[0-9a-f]{40}$/i.test(candidateHeadSha || '')) {
+              throw new Error('Trusted live fencing requires a positive PR number and a full candidate HEAD SHA.');
+            }
+            const response = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: candidatePrNumber
+            });
+            const candidate = response.data;
+            if (candidate.number !== candidatePrNumber || candidate.state !== 'open' || candidate.merged !== false ||
+                candidate.base?.ref !== 'main' || candidate.base?.repo?.full_name !== expectedRepository ||
+                candidate.head?.repo?.full_name !== expectedRepository || candidate.head?.sha !== candidateHeadSha ||
+                candidate.user?.login?.toLowerCase() !== context.repo.owner.toLowerCase()) {
+              throw new Error('Candidate PR is not open, owner-authored, same-repository, and at the supplied exact HEAD.');
+            }
+            core.info(`Verified PR #${candidate.number} exact candidate HEAD ${candidate.head.sha}.`);
+
+      - name: Verify GitHub Actions OIDC identity claims and cross-executor lease fencing
+        env:
+          GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
+          GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
+        run: node scripts/factory-coordinator-smoke-test.mjs
+
+  windows-local-loop-validation:
+    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') && github.actor == github.repository_owner))
+    name: Windows local queue, worker and SQLite read-back
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+    steps:
+      - name: Checkout trusted workflow revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.workflow_sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Verify trusted workflow policy
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/factory-local-loop-workflow-policy.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Trusted workflow policy regression failed." }
+
+      - name: Resolve exact owner-controlled PR #789 HEAD
+        id: resolve-factory-candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const { data: candidate } = await github.rest.pulls.get({
+              owner, repo, pull_number: 789
+            });
+            const expectedRepository = `${owner}/${repo}`;
+            if (candidate.number !== 789 || candidate.state !== 'open' || candidate.merged !== false ||
+                candidate.base?.ref !== 'main' || candidate.base?.repo?.full_name !== expectedRepository ||
+                candidate.head?.repo?.full_name !== expectedRepository ||
+                candidate.user?.login?.toLowerCase() !== owner.toLowerCase() ||
+                !/^[0-9a-f]{40}$/i.test(candidate.head?.sha || '')) {
+              throw new Error('PR #789 is not the open owner-authored same-repository main candidate.');
+            }
+            core.setOutput('head_sha', candidate.head.sha);
+            core.info(`Resolved PR #789 exact candidate HEAD ${candidate.head.sha}.`);
+
+      - name: Checkout exact branch revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact checked-out candidate
+        env:
+          FACTORY_EXPECTED_HEAD: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actual = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or [string]$actual -cne $env:FACTORY_EXPECTED_HEAD) {
+            throw "Factory candidate checkout does not match the admitted revision."
+          }
+
+      - name: Verify candidate Windows harness has non-interactive GitHub auth handling
+        run: |
+          $ErrorActionPreference = "Stop"
+          $harness = Get-Content scripts/windows/Test-FactoryWorker.ps1 -Raw
+          if ($harness -notmatch '\$ErrorActionPreference = "Continue"' -or
+              $harness -notmatch 'Add-Check "GitHub CLI authentication" "BLOCKED"') {
+            throw "Candidate Windows harness must classify unauthenticated GitHub CLI as BLOCKED."
+          }
 
       - name: Verify local Factory source syntax
         id: factory_syntax
@@ -100,15 +302,8 @@ jobs:
           powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/windows/Test-FactoryWorker.ps1 -NoInstall -SkipUnitTests -SkipAI -CI
           if ($LASTEXITCODE -ne 0) { throw "Desktop one-click Windows supervisor harness failed." }
 
-      - name: Verify cross-executor lease fencing against the live Factory control plane
-        id: live_fencing
-        env:
-          GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
-          GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
-        run: node scripts/factory-coordinator-smoke-test.mjs
-
-      # Collect independent local evidence even if the live RPC fails. The live
-      # step remains a hard failure; never use continue-on-error or mark it passed.
+      # The trusted OIDC smoke runs in a separate main-only job. Candidate
+      # execution here is unprivileged and collects only local Windows evidence.
       - name: Run local Factory queue, adapter, worker and process-tree tests
         id: local_regression
         if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}
@@ -167,8 +362,102 @@ jobs:
           Write-Host "FACTORY_SQLITE_REOPEN_READBACK_PASSED"
           Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
 
+  linux-ollama-agent-validation:
+    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') && github.actor == github.repository_owner)
+    name: Linux Ollama agent and sandbox read-back
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout trusted workflow revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.workflow_sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Verify trusted workflow policy
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/factory-local-loop-workflow-policy.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Trusted workflow policy regression failed." }
+
+      - name: Resolve exact owner-controlled PR #789 HEAD
+        id: resolve-factory-candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const { data: candidate } = await github.rest.pulls.get({
+              owner, repo, pull_number: 789
+            });
+            const expectedRepository = `${owner}/${repo}`;
+            if (candidate.number !== 789 || candidate.state !== 'open' || candidate.merged !== false ||
+                candidate.base?.ref !== 'main' || candidate.base?.repo?.full_name !== expectedRepository ||
+                candidate.head?.repo?.full_name !== expectedRepository ||
+                candidate.user?.login?.toLowerCase() !== owner.toLowerCase() ||
+                !/^[0-9a-f]{40}$/i.test(candidate.head?.sha || '')) {
+              throw new Error('PR #789 is not the open owner-authored same-repository main candidate.');
+            }
+            core.setOutput('head_sha', candidate.head.sha);
+            core.info(`Resolved PR #789 exact candidate HEAD ${candidate.head.sha}.`);
+
+      - name: Checkout exact branch revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact checked-out candidate
+        env:
+          FACTORY_EXPECTED_HEAD: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actual = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or [string]$actual -cne $env:FACTORY_EXPECTED_HEAD) {
+            throw "Factory candidate checkout does not match the admitted revision."
+          }
+
+      - name: Run Issue intake and cross-executor coordinator contract tests
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Issue intake and shared coordinator contract tests failed." }
+
+      - name: Verify Docker Engine and preload the pinned network-disabled sandbox image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker info
+          docker pull node@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
+          docker image inspect node@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a >/dev/null
+
+      - name: Install and start Ollama and preload the pinned model
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL https://ollama.com/install.sh | sh
+          nohup ollama serve >/tmp/gcan-ollama.log 2>&1 &
+          ready=false
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:11434/api/tags >/dev/null; then ready=true; break; fi
+            sleep 2
+          done
+          if [ "$ready" != true ]; then cat /tmp/gcan-ollama.log; exit 1; fi
+          ollama pull qwen3:8b
+
       - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
-        if: ${{ !cancelled() && steps.sqlite_readback.outcome == 'success' }}
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b

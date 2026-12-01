@@ -5,7 +5,7 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import acceptancePolicy from "./pr-acceptance-policy.cjs";
 
-const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = acceptancePolicy;
+const { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, isFactoryE2EApplicable } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
@@ -57,8 +57,10 @@ function renderRun(label, run, names, repoUrl) {
   let state = runState;
   if (run.jobs.length === 0) state = "0_JOB (" + runState + ")";
   else if (runState === "success" && states.some(([, job]) => job !== "SUCCESS")) state = "REQUIRED_JOBS_INCOMPLETE";
+  const jobCount = run.jobs.length;
+  const jobLabel = jobCount > 1 ? "Jobs" : "Job";
   return "- " + label + " `" + markdown(state).toUpperCase() + "` · attempt " + run.run_attempt +
-    " · " + run.jobs.length + " Job · " + markdown(jobs) + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
+    " · " + jobCount + " " + jobLabel + " · " + markdown(jobs) + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
 }
 
 function presentedJobs(run, names, repository) {
@@ -107,17 +109,48 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const data = await request(suffix + separator + "per_page=100&page=" + page);
     return field ? data?.[field] : data;
   });
+  const latestMatchingRun = async (suffix, field, predicate) => {
+    // GitHub's workflow-runs endpoint does not document a stable cross-page
+    // ordering contract. Collect every page before selecting the newest match.
+    const runs = await collectGitHubPages(async (page) => {
+      const separator = suffix.includes('?') ? '&' : '?';
+      const data = await request(suffix + separator + 'page=' + page);
+      return field ? data?.[field] : data;
+    });
+    const matches = runs.filter(predicate);
+    for (const candidate of matches) {
+      if (!Number.isSafeInteger(candidate.id) || candidate.id < 1 ||
+          !Number.isFinite(Date.parse(candidate.created_at || ''))) {
+        throw new Error('Matching workflow run is missing a valid ID or creation timestamp; refusing to infer the latest run.');
+      }
+    }
+    matches.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    if (matches.length > 1 && Date.parse(matches[0].created_at) === Date.parse(matches[1].created_at)) {
+      throw new Error('Matching workflow runs share an indistinguishable creation timestamp; refusing to infer the latest run.');
+    }
+    return matches[0] || null;
+  };
   const lines = ["# 工廠每日巡檢", "", "- 採樣時間 " + timestamp(now), ""];
 
   async function exactRun(file, sha, branch, event, pull = null) {
-    const query = new URLSearchParams({ head_sha: sha, branch, event, per_page: "100" });
-    const runs = await pages("/actions/workflows/" + file + "/runs?" + query, "workflow_runs");
-    if (!Array.isArray(runs)) throw new Error("Workflow runs response is incomplete.");
-    const matchingRuns = runs.filter((run) => run.head_sha === sha && run.head_branch === branch &&
-      run.event === event && normalizeWorkflowPath(run.path) === ".github/workflows/" + file &&
-      !isMetadataOnlyCiRun(run, sha) && (!pull || matchesPullRequestRun(run, pull)))
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
-    const [run] = matchingRuns;
+    const query = new URLSearchParams({ event, per_page: "100" });
+    if (event === "pull_request_target" && pull) {
+      // REST head fields identify the candidate; the immutable run-name binds
+      // that candidate HEAD to the trusted workflow base SHA.
+      query.set("branch", pull.head.ref);
+    } else {
+      query.set("head_sha", sha);
+      query.set("branch", branch);
+    }
+    const run = await latestMatchingRun(
+      "/actions/workflows/" + file + "/runs?" + query,
+      "workflow_runs",
+      (candidate) => candidate.event === event &&
+        normalizeWorkflowPath(candidate.path) === ".github/workflows/" + file &&
+        !isMetadataOnlyCiRun(candidate, sha) &&
+        (pull ? matchesPullRequestRun(candidate, pull, undefined, event)
+          : candidate.head_sha === sha && candidate.head_branch === branch)
+    );
     if (!run) return null;
     if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) {
       throw new Error("Exact workflow run is missing an attempt identity.");
@@ -146,20 +179,25 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       lines.push("- [#" + pull.number + "](" + repoUrl + "/pull/" + pull.number + ") · `" + head + "` → `" +
         markdown(pull.base?.ref) + "` · " + (pull.draft ? "DRAFT" : "READY") + " · " + mergeability +
         " · " + markdown(pull.mergeable_state) + flag);
+      const changedFiles = await pages("/pulls/" + pull.number + "/files");
+      const factoryPathMatch = isFactoryE2EApplicable(changedFiles, pull.changed_files);
+      lines.push("  - Factory 路徑分類 " + (factoryPathMatch ? "FACTORY_CHANGE" : "OTHER_CHANGE") +
+        "（提示；不取代可信驗收授權）");
       const reviews = await pages("/pulls/" + pull.number + "/reviews");
       lines.push("  - 目前 SHA 的獨立 GitHub 核准 " + (independentApproval(pull, reviews) ? "APPROVED" : "MISSING"));
       const ci = await exactRun("ci.yml", head, pull.head.ref, "pull_request", pull);
       lines.push("  " + renderRun("CI", ci, REQUIRED_CI_JOBS, repoUrl));
       const preflight = await exactRun("agent-task-preflight.yml", head, pull.head.ref, "pull_request", pull);
       lines.push("  " + renderRun("Preflight", preflight, [PREFLIGHT_JOB], repoUrl));
-      const factory = await exactRun("factory-local-loop-windows-validation.yml", head, pull.head.ref, "pull_request", pull);
-      lines.push("  " + renderRun("Factory E2E", factory, [acceptancePolicy.REQUIRED_FACTORY_JOB], repoUrl));
+      const factory = await exactRun("factory-local-loop-windows-validation.yml", head, pull.head.ref, "pull_request_target", pull);
+      const factoryJobNames = [REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB];
+      lines.push("  " + renderRun("Factory E2E", factory, factoryJobNames, repoUrl));
       const checks = await pages("/commits/" + head + "/check-runs?filter=latest", "check_runs");
       const external = await pages("/commits/" + head + "/status", "statuses");
       const linkedJobs = new Map([
         ...presentedJobs(ci, REQUIRED_CI_JOBS, repository),
         ...presentedJobs(preflight, [PREFLIGHT_JOB], repository),
-        ...presentedJobs(factory, [acceptancePolicy.REQUIRED_FACTORY_JOB], repository),
+        ...presentedJobs(factory, factoryJobNames, repository),
       ]);
       const blockers = [...currentChecks(checks, head, linkedJobs), ...external].filter((entry) =>
         /^(action_required|cancelled|error|failure|timed_out|stale|startup_failure|queued|requested|pending|in_progress|waiting)$/

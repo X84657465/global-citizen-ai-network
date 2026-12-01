@@ -4,18 +4,100 @@ const workerScope = "repo/" + EXPECTED_REPOSITORY + "/factory-worker";
 const smokeActions = new Set(["acquire", "renew", "release", "assert", "persist_state", "reserve_publication", "record_publication"]);
 const workerActions = new Set([...smokeActions, "issue_intake_intent"]);
 
+// Reuse one successful GitHub main-ref check for the lifetime of the same
+// workflow run attempt. A GitHub re-run increments run_attempt and must fetch
+// main again, so a superseded run cannot inherit another attempt's approval.
+const TRUSTED_RUN_FRESHNESS_CACHE_TTL_MS = 5 * 60_000;
+const MAX_TRUSTED_RUN_FRESHNESS_CACHE_ENTRIES = 256;
+const trustedRunFreshnessCache = new Map<string, number>();
+
+function trustedRunFreshnessCacheKey(role: "smoke" | "worker", claims: Record<string, unknown>): string | null {
+  if (typeof claims.run_id !== "string" || !/^[0-9]+$/.test(claims.run_id) ||
+      typeof claims.run_attempt !== "string" || !/^[0-9]+$/.test(claims.run_attempt) ||
+      typeof claims.sha !== "string" || typeof claims.workflow_sha !== "string") return null;
+  return [role, claims.run_id, claims.run_attempt, claims.sha.toLowerCase(), claims.workflow_sha.toLowerCase()].join(":");
+}
+
 export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | "worker" | null {
-  if (claims.repository !== EXPECTED_REPOSITORY || typeof claims.ref !== "string" ||
-      typeof claims.event_name !== "string") return null;
-  if (claims.workflow_ref === workflowPrefix + "factory-local-loop-windows-validation.yml@" + claims.ref) {
-    if (claims.event_name === "pull_request" && claims.ref === "refs/pull/706/merge") return "smoke";
-    if (claims.event_name === "push" && claims.ref === "refs/heads/feat/factory-local-loop-v1") return "smoke";
-    if (claims.event_name === "workflow_dispatch" && ["refs/heads/main", "refs/heads/feat/factory-local-loop-v1", "refs/heads/codex/factory-p0-local-loop-682"].includes(claims.ref)) return "smoke";
+  const expectedOwner = EXPECTED_REPOSITORY.split("/")[0];
+  const normalize = (value: unknown): string => typeof value === "string" ? value.toLowerCase() : "";
+  if (normalize(claims.repository) !== EXPECTED_REPOSITORY.toLowerCase() ||
+      normalize(claims.repository_owner) !== expectedOwner.toLowerCase() ||
+      typeof claims.ref !== "string" || typeof claims.event_name !== "string" ||
+      typeof claims.workflow_sha !== "string" || !/^[0-9a-f]{40}$/i.test(claims.workflow_sha)) return null;
+  const workflowRef = normalize(claims.workflow_ref);
+  if (workflowRef === (workflowPrefix + "factory-local-loop-windows-validation.yml@" + claims.ref).toLowerCase()) {
+    const ownerTriggeredSmoke = normalize(claims.actor) === expectedOwner.toLowerCase();
+    if (ownerTriggeredSmoke && claims.event_name === "workflow_dispatch" && claims.ref === "refs/heads/main") return "smoke";
   }
-  if (claims.workflow_ref === workflowPrefix + "agent-task-preflight.yml@refs/heads/main" &&
+  if (workflowRef === (workflowPrefix + "agent-task-preflight.yml@refs/heads/main").toLowerCase() &&
       claims.ref === "refs/heads/main" &&
       ["push", "issues", "schedule", "repository_dispatch", "workflow_dispatch"].includes(claims.event_name)) return "worker";
   return null;
+}
+
+
+export async function isCurrentFactoryWorkflowRevision(
+  claims: Record<string, unknown>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
+  const role = factoryWorkflowRole(claims);
+  const isSha = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
+  if (!role || !isSha(claims.sha) || !isSha(claims.workflow_sha)) return false;
+
+  const cacheKey = trustedRunFreshnessCacheKey(role, claims);
+  const now = Date.now();
+  if (cacheKey) {
+    const cachedExpiry = trustedRunFreshnessCache.get(cacheKey);
+    if (cachedExpiry !== undefined && cachedExpiry > now) return true;
+    if (cachedExpiry !== undefined) trustedRunFreshnessCache.delete(cacheKey);
+  }
+
+  // GitHub re-runs increment run_attempt. Cache only a successful check for
+  // that exact attempt, bounded by the OIDC token expiry and five minutes.
+  const apiUrl = "https://api.github.com/repos/" + EXPECTED_REPOSITORY + "/branches/main";
+  const requestInit: RequestInit = {
+    headers: {
+      accept: "application/vnd.github+json",
+      "x-github-api-version": "2022-11-28",
+    },
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(5_000),
+  };
+
+  try {
+    const response = await fetchImpl(apiUrl, requestInit);
+    if (!response.ok) return false;
+    const branchBody: unknown = await response.json();
+    const branchCommit = branchBody && typeof branchBody === "object"
+      ? (branchBody as Record<string, unknown>).commit
+      : null;
+    const currentMainSha = branchCommit && typeof branchCommit === "object"
+      ? (branchCommit as Record<string, unknown>).sha
+      : null;
+    const fresh = isSha(currentMainSha) &&
+      currentMainSha.toLowerCase() === claims.sha.toLowerCase() &&
+      currentMainSha.toLowerCase() === claims.workflow_sha.toLowerCase();
+    if (fresh && cacheKey && typeof claims.exp === "number" && Number.isFinite(claims.exp)) {
+      const expiry = Math.min(now + TRUSTED_RUN_FRESHNESS_CACHE_TTL_MS, claims.exp * 1000);
+      if (expiry > now) {
+        trustedRunFreshnessCache.set(cacheKey, expiry);
+        while (trustedRunFreshnessCache.size > MAX_TRUSTED_RUN_FRESHNESS_CACHE_ENTRIES) {
+          const oldestKey = trustedRunFreshnessCache.keys().next().value;
+          if (oldestKey === undefined) break;
+          trustedRunFreshnessCache.delete(oldestKey);
+        }
+      }
+    }
+    return fresh;
+  } catch {
+    return false;
+  }
+}
+
+export function factoryActionRequiresCurrentMain(action: string): boolean {
+  return action !== "release" && action !== "record_publication";
 }
 
 export function factoryActionAuthorized(claims: Record<string, unknown>, action: string, scope: unknown): boolean {

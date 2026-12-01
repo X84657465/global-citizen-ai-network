@@ -2,7 +2,29 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import {
   createGitHubActionsFactoryCoordinator,
+  FACTORY_COORDINATOR_AUDIENCE,
 } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { validateFactoryCoordinatorOidcIdentity } from "../lib/agent-factory-coordinator-oidc-identity.mjs";
+
+const oidcUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL ?? "";
+const oidcRequestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN ?? "";
+if (!oidcUrl || !oidcRequestToken) {
+  throw new Error("Trusted Factory smoke requires GitHub Actions OIDC token request credentials.");
+}
+const tokenUrl = new URL(oidcUrl);
+tokenUrl.searchParams.set("audience", FACTORY_COORDINATOR_AUDIENCE);
+const tokenResponse = await fetch(tokenUrl, {
+  method: "GET",
+  headers: { authorization: "Bearer " + oidcRequestToken, accept: "application/json" },
+  signal: AbortSignal.timeout(15_000),
+});
+if (!tokenResponse.ok) throw new Error("GitHub Actions OIDC identity request failed: HTTP " + tokenResponse.status);
+const tokenBody = await tokenResponse.json();
+if (typeof tokenBody.value !== "string") throw new Error("GitHub Actions OIDC identity response did not include a token.");
+const tokenParts = tokenBody.value.split(".");
+if (tokenParts.length !== 3) throw new Error("GitHub Actions OIDC identity token is malformed.");
+const oidcClaims = JSON.parse(Buffer.from(tokenParts[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+const oidcIdentity = validateFactoryCoordinatorOidcIdentity(oidcClaims);
 
 const first = createGitHubActionsFactoryCoordinator();
 const second = createGitHubActionsFactoryCoordinator();
@@ -70,6 +92,12 @@ assert.equal(await second.releaseLease(takeoverLease), true);
 
 console.log(JSON.stringify({
   status: "FACTORY_CROSS_EXECUTOR_FENCING_PASSED",
+  candidate: {
+    pr_number: oidcIdentity.candidate_pr_number,
+    head_sha: oidcIdentity.candidate_head_sha,
+  },
+  oidc_identity_validated: true,
+  oidc_identity: oidcIdentity,
   scope_key: scopeKey,
   initial_fencing_token: firstLease.fencing_token,
   takeover_fencing_token: takeoverLease.fencing_token,

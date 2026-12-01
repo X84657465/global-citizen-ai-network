@@ -90,15 +90,15 @@ test("local agent worker accepts only after separate generated and trusted Oracl
     oracleTestFiles: ["tests/agent-factory-local-queue.test.mjs"],
     workerAllowedPaths: task.allowed_paths,
   });
+  const baseBranch = process.env.GITHUB_BASE_REF || "main";
   const publicationTarget = createLocalFactoryPublicationTarget({
     taskId,
     repository: process.env.GITHUB_REPOSITORY || "X84657465/global-citizen-ai-network",
-    baseBranch: process.env.GITHUB_REF_NAME || execFileSync("git", ["symbolic-ref", "--short", "HEAD"], {
-      cwd: process.cwd(), encoding: "utf8",
-    }).trim(),
+    baseBranch,
     baseSha,
     contractSha256: trustedOracleContract.contract_sha256,
   });
+  assert.equal(publicationTarget.base_branch, baseBranch);
   const criteria = { acceptance_criteria: task.acceptance_criteria };
   const plan = { schema_version: 1, tasks: [
     { ...criteria, id: "inspect", title: "Inspect task", role: "planner", action: "inspect",

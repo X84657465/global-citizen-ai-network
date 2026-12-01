@@ -55,16 +55,47 @@ jobs:
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
             const policy = require(policyPath);
             const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
-            // The workflow checks out trusted main policy; keep metadata-run filtering local
-            // so an older default-branch policy export cannot crash the acceptance gate.
+            // This workflow checks out trusted main policy, which may not yet contain
+            // the helper added by this PR. Keep the ancestry gate fail-closed locally.
+            const isPullRequestBasedOnCurrentMain = policy.isPullRequestBasedOnCurrentMain ?? ((input) => {
+              const validSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value);
+              const provesAncestor = status => status === 'ahead' || status === 'identical';
+              return validSha(input?.baseSha) && validSha(input?.currentBaseSha) && validSha(input?.headSha) &&
+                provesAncestor(input?.baseToCurrentStatus) && provesAncestor(input?.currentToHeadStatus);
+            });
+            // Keep metadata-run filtering local so an older default-branch policy export cannot crash the gate.
             const normalizeWorkflowPath = policy.normalizeWorkflowPath ??
               ((value) => typeof value === 'string' ? value.replace(/@.*$/, '') : null);
-            const matchesPullRequestRun = policy.matchesPullRequestRun ?? ((run, pull) =>
-              run.event === 'pull_request' && run.head_sha === pull.head.sha &&
-              run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
-              run.pull_requests.some(candidate => candidate.number === pull.number &&
-                candidate.head?.ref === pull.head.ref &&
-                candidate.base?.ref === pull.base.ref));
+            const parseFactoryTargetRunTitle = policy.parseFactoryTargetRunTitle ?? (run => {
+              const match = /^Factory candidate validation PR-(\d+) @ ([0-9a-f]{40}) base ([0-9a-f]{40})$/i.exec(run?.display_title || '');
+              return match ? { prNumber: Number(match[1]), candidateHeadSha: match[2].toLowerCase(),
+                trustedBaseSha: match[3].toLowerCase() } : null;
+            });
+            const matchesPullRequestRun = (run, pull, fallbackEvidence, event = 'pull_request') => {
+              if (typeof policy.matchesPullRequestRun === 'function') {
+                return policy.matchesPullRequestRun(run, pull, fallbackEvidence, event);
+              }
+              if (event === 'pull_request_target') {
+                if (run?.event !== event || !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+                const identity = parseFactoryTargetRunTitle(run);
+                const candidate = run.pull_requests[0];
+                const baseRepoId = pull.base?.repo?.id;
+                return !!identity && identity.prNumber === pull.number &&
+                  identity.candidateHeadSha === pull.head.sha &&
+                  /^[0-9a-f]{40}$/i.test(identity.trustedBaseSha) &&
+                  run.head_sha === pull.head.sha && run.head_branch === pull.head.ref &&
+                  Number.isSafeInteger(baseRepoId) && baseRepoId > 0 &&
+                  Number.isSafeInteger(pull.head?.repo?.id) && pull.head.repo.id > 0 &&
+                  run.head_repository?.id === pull.head.repo.id &&
+                  run.repository?.id === baseRepoId &&
+                  candidate?.number === pull.number && candidate.head?.ref === pull.head.ref &&
+                  candidate.head?.repo?.id === pull.head?.repo?.id &&
+                  candidate.base?.ref === pull.base.ref && candidate.base?.repo?.id === baseRepoId;
+              }
+              return run?.event === event && run.head_sha === pull.head.sha &&
+                run.head_branch === pull.head.ref && Array.isArray(run.pull_requests) &&
+                run.pull_requests.length === 1 && run.pull_requests[0].number === pull.number;
+            };
             const isMetadataOnlyCiRun = typeof policy.isMetadataOnlyCiRun === 'function'
               ? policy.isMetadataOnlyCiRun
               : (run, headSha) => run.event === 'pull_request' &&
@@ -82,23 +113,76 @@ jobs:
               prNumber = Number(context.payload.inputs && context.payload.inputs.pr_number);
             }
             if (context.eventName === 'workflow_run') {
-              eventSha = context.payload.workflow_run && context.payload.workflow_run.head_sha;
-              const eventBranch = context.payload.workflow_run && context.payload.workflow_run.head_branch;
-              const payloadPrs = context.payload.workflow_run && context.payload.workflow_run.pull_requests;
-              if (Array.isArray(payloadPrs) && payloadPrs.length === 1) {
-                prNumber = payloadPrs[0].number;
-              } else if (eventSha) {
-                const associated = await github.request(
-                  'GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls',
-                  { owner, repo, commit_sha: eventSha, headers: { accept: 'application/vnd.github+json' } }
-                );
-                const matches = associated.data.filter(item =>
-                  item.state === 'open' &&
-                  item.base && item.base.ref === 'main' &&
-                  item.head && item.head.ref === eventBranch &&
-                  item.base.repo && item.base.repo.full_name === owner + '/' + repo
-                );
-                if (matches.length === 1) prNumber = matches[0].number;
+              const workflowRun = context.payload.workflow_run || {};
+              const factoryWorkflowPath = '.github/workflows/factory-local-loop-windows-validation.yml';
+              const trustedDispatch = /^Factory Trusted Live Fencing PR-(\d+) @ ([0-9a-f]{40})$/i.exec(workflowRun.display_title || '');
+              const factoryTarget = parseFactoryTargetRunTitle(workflowRun);
+              if (workflowRun.event === 'workflow_dispatch' && trustedDispatch) {
+                if (normalizeWorkflowPath(workflowRun.path) !== factoryWorkflowPath || workflowRun.head_branch !== 'main') {
+                  core.warning('Trusted live-fencing completion did not originate from the exact main workflow path/ref; no PR will be evaluated.');
+                  prNumber = null;
+                  eventSha = null;
+                } else {
+                  prNumber = Number(trustedDispatch[1]);
+                  eventSha = trustedDispatch[2];
+                }
+              } else if (workflowRun.event === 'pull_request_target' && factoryTarget) {
+                // The trusted run-name binds candidate HEAD and trusted workflow base SHA.
+                // GitHub may omit pull_requests for pull_request_target runs; re-fetch the
+                // PR by the immutable run-name number and verify every available identity.
+                prNumber = factoryTarget.prNumber;
+                eventSha = factoryTarget.candidateHeadSha;
+                const repositoryFullName = owner + '/' + repo;
+                const payloadPrs = workflowRun.pull_requests;
+                const payloadPr = Array.isArray(payloadPrs) && payloadPrs.length === 1 ? payloadPrs[0] : null;
+                const payloadAssociationValid = payloadPrs == null ||
+                  (Array.isArray(payloadPrs) && payloadPrs.length === 0) ||
+                  (payloadPr && payloadPr.number === prNumber &&
+                    payloadPr.head?.ref === workflowRun.head_branch &&
+                    payloadPr.head?.repo?.id === workflowRun.head_repository?.id &&
+                    payloadPr.base?.ref === 'main' &&
+                    payloadPr.base?.repo?.id === workflowRun.repository?.id);
+                const targetPrResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+                const targetPr = targetPrResponse.data;
+                if (normalizeWorkflowPath(workflowRun.path) !== factoryWorkflowPath ||
+                    workflowRun.head_sha !== factoryTarget.candidateHeadSha ||
+                    targetPr.number !== prNumber || targetPr.state !== 'open' ||
+                    targetPr.head?.sha !== factoryTarget.candidateHeadSha ||
+                    targetPr.head?.ref !== workflowRun.head_branch ||
+                    targetPr.head?.repo?.id !== workflowRun.head_repository?.id ||
+                    targetPr.base?.repo?.id !== workflowRun.repository?.id ||
+                    targetPr.head?.repo?.full_name !== repositoryFullName ||
+                    targetPr.base?.ref !== 'main' || targetPr.base?.repo?.full_name !== repositoryFullName ||
+                    targetPr.user?.login?.toLowerCase() !== owner.toLowerCase() ||
+                    !payloadAssociationValid ||
+                    !/^[0-9a-f]{40}$/i.test(factoryTarget.trustedBaseSha)) {
+                  core.warning('Factory target run-name, exact workflow path, and re-fetched PR identity do not match; no PR will be evaluated.');
+                  prNumber = null;
+                  eventSha = null;
+                }
+              } else {
+                const eventBranch = workflowRun.head_branch;
+                const payloadPrs = workflowRun.pull_requests;
+                if (workflowRun.event === 'pull_request_target') {
+                  core.warning('Factory pull_request_target run is missing its trusted candidate identity title.');
+                } else {
+                  eventSha = workflowRun.head_sha;
+                  if (Array.isArray(payloadPrs) && payloadPrs.length === 1) {
+                    prNumber = payloadPrs[0].number;
+                  } else if (eventSha) {
+                    const associated = await github.request(
+                      'GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls',
+                      { owner, repo, commit_sha: eventSha, headers: { accept: 'application/vnd.github+json' } }
+                    );
+                    const matches = associated.data.filter(item =>
+                      item.state === 'open' &&
+                      item.base && item.base.ref === 'main' &&
+                      item.head && item.head.ref === eventBranch &&
+                      item.base.repo && item.base.repo.full_name === owner + '/' + repo
+                    );
+                    if (matches.length === 1) prNumber = matches[0].number;
+                  }
+                }
               }
             }
 
@@ -120,6 +204,97 @@ jobs:
               return;
             }
             const headSha = pr.head.sha;
+            if (eventSha && eventSha !== headSha) {
+              core.warning('Skipped stale workflow event because its exact candidate HEAD no longer matches PR #' +
+                prNumber + ' current HEAD ' + headSha + '.');
+              return;
+            }
+            const persistEarlyHold = async (reason, expectedHeadSha) => {
+              const snapshot = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+              if (snapshot.data.state !== 'open' || snapshot.data.base?.ref !== 'main' ||
+                  snapshot.data.head?.sha !== expectedHeadSha || snapshot.data.head?.ref !== pr.head.ref ||
+                  snapshot.data.draft !== pr.draft) {
+                core.warning('Skipped early HOLD update because PR #' + prNumber + ' changed during evaluation.');
+                return false;
+              }
+              const labels = await github.rest.issues.listLabelsOnIssue({
+                owner, repo, issue_number: prNumber, per_page: 100
+              });
+              if (!labels.data.some(label => label.name === holdLabel)) {
+                try {
+                  await github.rest.issues.createLabel({
+                    owner, repo, name: holdLabel, color: 'B60205',
+                    description: 'Advisory hold: PR acceptance gate has not passed.'
+                  });
+                } catch (error) {
+                  if (error.status !== 422) throw error;
+                }
+                await github.rest.issues.addLabels({ owner, repo, issue_number: prNumber, labels: [holdLabel] });
+              }
+              const verifiedPr = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
+              if (verifiedPr.data.state !== 'open' || verifiedPr.data.base?.ref !== 'main' ||
+                  verifiedPr.data.head?.sha !== expectedHeadSha || verifiedPr.data.head?.ref !== pr.head.ref ||
+                  verifiedPr.data.draft !== pr.draft) {
+                core.warning('PR #' + prNumber + ' changed while applying the early HOLD label; skipped the comment update.');
+                return false;
+              }
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: prNumber, per_page: 100
+              });
+              const holdBody = [
+                marker,
+                '## PR Acceptance Gate',
+                '- PR: #' + prNumber,
+                '- Evaluated HEAD SHA: ' + expectedHeadSha,
+                '- Result: **HOLD**',
+                '- Reason: ' + reason,
+                '',
+                '> Advisory only: this label and report do not create a server-side merge lock.'
+              ].join('\n');
+              const previous = comments.find(comment => comment.body && comment.body.includes(marker));
+              if (previous) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: previous.id, body: holdBody });
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number: prNumber, body: holdBody });
+              }
+              return true;
+            };
+            const mainBranchResponse = await github.rest.repos.getBranch({ owner, repo, branch: 'main' });
+            const currentBaseSha = mainBranchResponse.data.commit.sha;
+            const validSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value);
+            if (!validSha(pr.base.sha) || !validSha(currentBaseSha) || !validSha(headSha)) {
+              const message = 'PR #' + prNumber + ' has incomplete base, main, or HEAD SHA metadata; refusing unverified Factory evidence.';
+              await persistEarlyHold(message, headSha);
+              core.setFailed(message);
+              return;
+            }
+            const [baseToCurrentResponse, currentToHeadResponse] = await Promise.all([
+              github.request(
+                'GET /repos/{owner}/{repo}/compare/{base}...{head}',
+                { owner, repo, base: pr.base.sha, head: currentBaseSha,
+                  headers: { accept: 'application/vnd.github+json' } }
+              ),
+              github.request(
+                'GET /repos/{owner}/{repo}/compare/{base}...{head}',
+                { owner, repo, base: currentBaseSha, head: headSha,
+                  headers: { accept: 'application/vnd.github+json' } }
+              )
+            ]).catch(async error => {
+              await persistEarlyHold('Unable to verify PR base/main/HEAD ancestry.', headSha);
+              throw error;
+            });
+            if (!isPullRequestBasedOnCurrentMain({
+              baseSha: pr.base.sha,
+              currentBaseSha,
+              headSha,
+              baseToCurrentStatus: baseToCurrentResponse.data.status,
+              currentToHeadStatus: currentToHeadResponse.data.status
+            })) {
+              const message = 'PR #' + prNumber + ' base/main/HEAD ancestry is not linear: the pinned PR base must be an ancestor of current main, and current main must be an ancestor of the candidate HEAD.';
+              await persistEarlyHold(message, headSha);
+              core.setFailed(message);
+              return;
+            }
             if (eventSha && eventSha !== headSha) {
               core.warning('Stale event SHA ' + eventSha + ' differs from current PR SHA ' + headSha + '; only current SHA is evaluated.');
             }
@@ -204,6 +379,17 @@ jobs:
               'tests/agent-scratch-evidence.test.mjs',
               'tests/agent-publisher-branch.test.mjs',
               'tests/agent-task-pr-metadata.test.mjs',
+              '.github/workflows/factory-local-loop-windows-validation.yml',
+              '.github/workflows/main-merge-audit.yml',
+              '.github/workflows/pr-acceptance.yml',
+              'lib/agent-factory-coordinator-oidc-identity.mjs',
+              'scripts/factory-coordinator-smoke-test.mjs',
+              'scripts/pr-acceptance-policy.cjs',
+              'tests/agent-factory-coordinator-oidc-identity.test.mjs',
+              'tests/factory-local-loop-workflow-policy.test.mjs',
+              'tests/pr-acceptance-policy.test.mjs',
+              'supabase/functions/factory-coordinator/authorization.ts',
+              'tests/factory-coordinator-authorization.test.mjs',
               'eslint.config.mjs',
               'package.json',
               '.github/workflows/ci.yml'
@@ -229,7 +415,8 @@ jobs:
               event: 'pull_request', per_page: 100
             });
             const matchingPreflightRuns = preflightRuns
-              .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/agent-task-preflight.yml')
+              .filter(run => matchesPullRequestRun(run, pr) && normalizeWorkflowPath(run.path) === '.github/workflows/agent-task-preflight.yml' &&
+                run.display_title !== 'Preflight metadata-only — ' + headSha)
               .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
             const selectedPreflightRun = matchingPreflightRuns[0] || null;
             preflight = {
@@ -254,43 +441,152 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = [706, 710].includes(prNumber);
+            if (typeof policy.isFactoryE2EApplicable !== 'function') {
+              throw new Error('Trusted PR acceptance policy is missing the Factory changed-path classifier.');
+            }
+            const factoryApplicable = policy.isFactoryE2EApplicable(changedFiles, pr.changed_files);
             let factory = { applicable: false, status: 'not_applicable' };
+            let trustedLiveFencing = { applicable: false, status: 'not_applicable' };
+            let expectedTrustedWorkflowId = null;
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
                 'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
                 { owner, repo, workflow_id: 'factory-local-loop-windows-validation.yml', headers: { accept: 'application/vnd.github+json' } }
               );
               const factoryWorkflow = factoryWorkflowResponse.data;
+              expectedTrustedWorkflowId = factoryWorkflow.id;
               if (factoryWorkflow.path !== '.github/workflows/factory-local-loop-windows-validation.yml') {
                 throw new Error('Factory Windows E2E workflow path did not match the required trusted workflow.');
               }
               const factoryRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
-                owner, repo, workflow_id: factoryWorkflow.id, head_sha: headSha,
-                event: 'pull_request', per_page: 100
+                owner, repo, workflow_id: factoryWorkflow.id,
+                branch: pr.head.ref, event: 'pull_request_target', per_page: 100
               });
               const matchingFactoryRuns = factoryRuns
-                .filter(run => matchesPullRequestRun(run, pr) &&
+                .filter(run => matchesPullRequestRun(run, pr, undefined, 'pull_request_target') &&
                   normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml')
                 .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const selectedFactoryRun = matchingFactoryRuns[0] || null;
               factory = {
                 applicable: true, workflowId: factoryWorkflow.id,
-                workflowPath: factoryWorkflow.path, event: 'pull_request',
+                workflowPath: factoryWorkflow.path, event: 'pull_request_target',
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
-                headSha, status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
+                headSha,
+                runCandidateHeadSha: parseFactoryTargetRunTitle(selectedFactoryRun)?.candidateHeadSha || null,
+                runHeadSha: selectedFactoryRun ? selectedFactoryRun.head_sha : null,
+                runBaseSha: parseFactoryTargetRunTitle(selectedFactoryRun)?.trustedBaseSha || null,
+                runBaseIsAncestorOfCurrentMain: false,
+                status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
                 conclusion: selectedFactoryRun ? selectedFactoryRun.conclusion : null,
                 jobs: []
               };
               if (selectedFactoryRun) {
+                try {
+                  const factoryBaseSha = factory.runBaseSha;
+                  if (!validSha(factoryBaseSha)) {
+                    throw new Error('Factory target run-name is missing the immutable trusted workflow base SHA.');
+                  }
+                  const factoryBaseAncestry = await github.request(
+                    'GET /repos/{owner}/{repo}/compare/{base}...{head}',
+                    { owner, repo, base: factoryBaseSha, head: currentBaseSha,
+                      headers: { accept: 'application/vnd.github+json' } }
+                  );
+                  factory.runBaseIsAncestorOfCurrentMain =
+                    factoryBaseAncestry.data.status === 'ahead' || factoryBaseAncestry.data.status === 'identical';
+                } catch (error) {
+                  core.warning('Unable to prove Factory workflow base SHA is an ancestor of current main: ' +
+                    (error && error.message ? error.message : String(error)));
+                }
                 const factoryJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
                   owner, repo, run_id: selectedFactoryRun.id,
                   attempt_number: selectedFactoryRun.run_attempt, per_page: 100
                 });
                 factory.jobs = factoryJobsResponse.data.jobs.map(job => ({
-                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  id: job.id, name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
                   headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  completedAt: job.completed_at || null,
+                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                    name: step.name, status: step.status, conclusion: step.conclusion
+                  })) : []
+                }));
+              }
+
+              const trustedDisplayTitle = 'Factory Trusted Live Fencing PR-' + prNumber + ' @ ' + headSha;
+              const fetchTrustedRuns = params => github.paginate(github.rest.actions.listWorkflowRuns, params);
+              // Older main policies lack the range collector. Paginate without search
+              // filters in that case to avoid the filtered endpoint's 1,000-result cap.
+              const trustedRunHistory = policy.collectCompleteWorkflowRuns ? await policy.collectCompleteWorkflowRuns({
+                query: { owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main' },
+                startAt: pr.created_at, endAt: Date.now(),
+                fetchRuns: fetchTrustedRuns
+              }) : await fetchTrustedRuns({ owner, repo, workflow_id: factoryWorkflow.id, per_page: 100 });
+              const trustedRuns = trustedRunHistory
+                .filter(run => run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
+                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
+                  run.display_title === trustedDisplayTitle && run.actor?.login?.toLowerCase() === owner.toLowerCase() &&
+                  Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0)
+                .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+              const selectedTrustedRun = trustedRuns[0] || null;
+              trustedLiveFencing = {
+                applicable: true, workflowId: factoryWorkflow.id,
+                workflowPath: factoryWorkflow.path, event: 'workflow_dispatch',
+                runId: selectedTrustedRun ? selectedTrustedRun.id : null,
+                runAttempt: selectedTrustedRun ? selectedTrustedRun.run_attempt : null,
+                candidatePrNumber: prNumber, candidateHeadSha: headSha,
+                displayTitle: selectedTrustedRun ? selectedTrustedRun.display_title : null,
+                trustedHeadSha: selectedTrustedRun ? selectedTrustedRun.head_sha : null,
+                trustedHeadIsAncestorOfBase: false,
+                trustedRef: selectedTrustedRun?.head_branch === 'main' ? 'refs/heads/main' : null,
+                actor: selectedTrustedRun?.actor?.login || null,
+                triggeringActor: selectedTrustedRun?.triggering_actor?.login || null,
+                status: selectedTrustedRun ? selectedTrustedRun.status : 'missing',
+                conclusion: selectedTrustedRun ? selectedTrustedRun.conclusion : null,
+                createdAt: selectedTrustedRun?.created_at || null,
+                completedAt: selectedTrustedRun?.updated_at || null,
+                jobs: []
+              };
+              if (selectedTrustedRun) {
+                const trustedAttemptResponse = await github.request(
+                  'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}',
+                  { owner, repo, run_id: selectedTrustedRun.id, attempt_number: selectedTrustedRun.run_attempt,
+                    headers: { accept: 'application/vnd.github+json' } }
+                );
+                const trustedAttempt = trustedAttemptResponse.data;
+                trustedLiveFencing.actor = trustedAttempt.actor?.login || null;
+                trustedLiveFencing.triggeringActor = trustedAttempt.triggering_actor?.login || null;
+                const trustedAttemptMatches = trustedAttempt.id === selectedTrustedRun.id &&
+                  trustedAttempt.run_attempt === selectedTrustedRun.run_attempt &&
+                  trustedAttempt.head_sha === selectedTrustedRun.head_sha &&
+                  trustedAttempt.event === 'workflow_dispatch' && trustedAttempt.head_branch === 'main' &&
+                  normalizeWorkflowPath(trustedAttempt.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
+                  trustedAttempt.actor?.login?.toLowerCase() === owner.toLowerCase();
+                trustedLiveFencing.status = trustedAttemptMatches ? trustedAttempt.status : 'identity_mismatch';
+                trustedLiveFencing.conclusion = trustedAttemptMatches ? trustedAttempt.conclusion : null;
+                trustedLiveFencing.trustedHeadSha = trustedAttempt.head_sha || null;
+                trustedLiveFencing.completedAt = trustedAttempt.completed_at ?? trustedAttempt.updated_at ?? null;
+                if (trustedAttemptMatches) {
+                  try {
+                    const trustedBaseAncestry = await github.request(
+                      'GET /repos/{owner}/{repo}/compare/{base}...{head}',
+                      { owner, repo, base: trustedAttempt.head_sha, head: currentBaseSha,
+                        headers: { accept: 'application/vnd.github+json' } }
+                    );
+                    trustedLiveFencing.trustedHeadIsAncestorOfBase =
+                      trustedBaseAncestry.data.status === 'ahead' || trustedBaseAncestry.data.status === 'identical';
+                  } catch (error) {
+                    core.warning('Unable to prove trusted main SHA is an ancestor of the current PR base: ' +
+                      (error && error.message ? error.message : String(error)));
+                  }
+                }
+                const trustedJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: selectedTrustedRun.id,
+                  attempt_number: selectedTrustedRun.run_attempt, per_page: 100
+                });
+                trustedLiveFencing.jobs = trustedJobsResponse.data.jobs.map(job => ({
+                  id: job.id, name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  completedAt: job.completed_at || null,
                   steps: Array.isArray(job.steps) ? job.steps.map(step => ({
                     name: step.name, status: step.status, conclusion: step.conclusion
                   })) : []
@@ -327,9 +623,14 @@ jobs:
 
             const evaluation = evaluateAcceptance({
               currentHeadSha: headSha,
+              currentBaseSha,
+              prNumber,
+              repositoryOwner: owner,
               ci,
               preflight,
               factory,
+              trustedLiveFencing,
+              expectedTrustedWorkflowId,
               hasCurrentHeadApproval,
               mergeable: pr.mergeable,
               draft: pr.draft
@@ -349,6 +650,7 @@ jobs:
               '- Result: **' + (evaluation.accepted ? 'ACCEPTED' : 'HOLD') + '**',
               '- Preflight: ' + evaluation.preflight,
               '- Factory Windows E2E: ' + (factory.applicable ? factory.status + '/' + (factory.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
+              '- Trusted live fencing: ' + (trustedLiveFencing.applicable ? trustedLiveFencing.status + '/' + (trustedLiveFencing.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
               '',
               '### Acceptance findings',
               failureSummary,
@@ -370,6 +672,14 @@ jobs:
                 currentPrResponse.data.draft !== pr.draft) {
               core.setFailed('PR #' + prNumber + ' changed while evaluating ' + headSha + ' against ' + pr.base.ref +
                 '; skipping stale acceptance updates.');
+              return;
+            }
+            const latestMainResponse = await github.rest.repos.getBranch({ owner, repo, branch: 'main' });
+            if (latestMainResponse.data.commit.sha !== currentBaseSha) {
+              const message = 'main advanced from ' + currentBaseSha + ' to ' + latestMainResponse.data.commit.sha +
+                ' while evaluating PR #' + prNumber + '; stale acceptance state was not published.';
+              await persistEarlyHold(message, headSha);
+              core.setFailed(message);
               return;
             }
             if (!evaluation.accepted) {

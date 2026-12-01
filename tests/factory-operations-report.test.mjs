@@ -24,7 +24,11 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
         head_branch: isMain ? "main" : "factory/work", event: query.get("event"),
         path: isMain ? ".github/workflows/ci.yml" : ".github/workflows/ci.yml@factory/work", status: "completed", conclusion: "success", created_at: created };
       if (!isMain) {
-        run.pull_requests = [{ number: 7, head: { ref: "factory/work", sha: head }, base: { ref: "main" } }];
+        run.head_repository = { id: 11, full_name: repository };
+        run.repository = { id: 22 };
+        run.pull_requests = [{ number: 7,
+          head: { ref: "factory/work", sha: head, repo: { id: 11 } },
+          base: { ref: "main", repo: { id: 22 } } }];
       }
       return { workflow_runs: [
         { ...run, id: 999, head_sha: "c".repeat(40) },
@@ -57,8 +61,10 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
       if (rateLimit) throw Object.assign(new Error("API rate limit"), { rateLimited: true, retryAfter: "120" });
       return [{ number: 7 }];
     }
-    if (path === "/pulls/7") return { number: 7, state: "open", draft: true, mergeable: null,
-      head: { sha: head, ref: "factory/work" }, base: { ref: "main" }, user: { login: "owner" }, updated_at: created };
+    if (path === "/pulls/7") return { number: 7, state: "open", draft: true, mergeable: null, changed_files: 1,
+      head: { sha: head, ref: "factory/work", repo: { id: 11, full_name: repository } },
+      base: { ref: "main", repo: { id: 22 } }, user: { login: "owner" }, updated_at: created };
+    if (path === "/pulls/7/files") return [{ filename: "scripts/factory-local.mjs" }];
     if (path === "/pulls/7/reviews") return [
       { state: "APPROVED", user: { login: "OWNER", type: "User" }, commit_id: head, submitted_at: created },
       { state: "APPROVED", user: { login: "reviewer", type: "User" }, commit_id: main, submitted_at: created },
@@ -66,16 +72,23 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     ];
     if (path === "/actions/workflows/agent-task-preflight.yml/runs") return { workflow_runs: [] };
     if (path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs") return { workflow_runs: [{
-      id: 103, run_attempt: 2, head_sha: head, head_branch: "factory/work", event: "pull_request",
-      path: ".github/workflows/factory-local-loop-windows-validation.yml@factory/work",
+      id: 103, run_attempt: 2, head_sha: head, head_branch: "factory/work", head_repository: { id: 11, full_name: repository },
+      repository: { id: 22 }, event: "pull_request_target",
+      path: ".github/workflows/factory-local-loop-windows-validation.yml@main",
+      display_title: "Factory candidate validation PR-7 @ " + head + " base " + main,
       status: "queued", conclusion: null, created_at: created,
-      pull_requests: [{ number: 7, head: { ref: "factory/work", sha: head }, base: { ref: "main" } }],
+      pull_requests: [{ number: 7,
+        head: { ref: "factory/work", sha: head, repo: { id: 11 } },
+        base: { ref: "main", sha: main, repo: { id: 22 } } }],
     }] };
-    if (path === "/actions/runs/103/attempts/2/jobs") return { jobs: [{
-      id: 77, name: policy.REQUIRED_FACTORY_JOB, status: "queued", conclusion: null,
-      run_id: 103, run_attempt: 2, head_sha: head,
-      check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/77",
-    }] };
+    if (path === "/actions/runs/103/attempts/2/jobs") return { jobs: [
+      { id: 77, name: policy.REQUIRED_FACTORY_JOB, status: "queued", conclusion: null,
+        run_id: 103, run_attempt: 2, head_sha: head,
+        check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/77" },
+      { id: 79, name: policy.REQUIRED_FACTORY_AGENT_JOB, status: "queued", conclusion: null,
+        run_id: 103, run_attempt: 2, head_sha: head,
+        check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/79" },
+    ] };
     if (path === "/commits/" + head + "/check-runs") {
       return { check_runs: [
         { id: 1, head_sha: head, name: "Acceptance Gate", conclusion: "cancelled" },
@@ -87,13 +100,13 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
           app: { id: 99999, slug: "external-quality-app" } },
         { id: 6, head_sha: head, name: "Linux offline scratch fixture validation", conclusion: "failure",
           app: { id: 99999, slug: "external-quality-app" } },
+        { id: 79, head_sha: head, name: policy.REQUIRED_FACTORY_AGENT_JOB, status: "queued", conclusion: null,
+          app: { id: 15368, slug: "github-actions" }, check_suite: { id: 24 } },
         ...(collision ? [
           { id: 7, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "failure",
             app: { id: 15368, slug: "github-actions" }, check_suite: { id: 21 } },
           { id: 8, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "failure",
             app: { id: 15368, slug: "github-actions" }, check_suite: { id: 22 } },
-          { id: 9, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "success",
-            app: { id: 15368, slug: "github-actions" }, check_suite: { id: 23 } },
         ] : []),
       ] };
     }
@@ -110,13 +123,14 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
 test("daily report marks zero, skipped, stale and explicitly null attempts without counting self-review", async () => {
   const { api, called } = fixture();
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-  assert.equal(complete, true);
+  assert.equal(complete, true, report);
   assert.match(report, /0_JOB \(SUCCESS\).*0 Job/);
   assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*WRONG_IDENTITY/);
   assert.match(report, /DRAFT · UNKNOWN/);
+  assert.match(report, /Factory 路徑分類 FACTORY_CHANGE/);
   assert.match(report, /獨立 GitHub 核准 MISSING/);
   assert.match(report, /Preflight `NO_RUN`/);
-  assert.match(report, /Factory E2E `QUEUED`.*1 Job.*Windows local queue, worker and SQLite read-back = QUEUED/);
+  assert.match(report, /Factory E2E `QUEUED`.*2 Jobs.*Windows local queue, worker and SQLite read-back = QUEUED.*Linux Ollama agent and sandbox read-back = QUEUED/);
   assert.match(report, /Acceptance Gate `FAILURE`/);
   assert.doesNotMatch(report, /Acceptance Gate `(?:CANCELLED|IN_PROGRESS)`/);
   assert.match(report, /Persist candidate or system CI failures `FAILURE`/);
@@ -126,6 +140,9 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   assert.match(report, /過去 24 小時交付[\s\S]*\/pull\/6/);
   assert.doesNotMatch(report, /\/pull\/5/);
   assert.ok(called.every(({ path }) => !/99[5-9]/.test(path)));
+  const factoryRunsRequest = called.find(({ path }) => path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs");
+  assert.equal(factoryRunsRequest?.query.get("head_sha"), null);
+  assert.equal(factoryRunsRequest?.query.get("branch"), "factory/work");
   assert.equal(policy.normalizeWorkflowPath(".github/workflows/ci.yml@factory/work"), ".github/workflows/ci.yml");
   assert.equal(policy.isMetadataOnlyCiRun({
     event: "pull_request", path: ".github/workflows/ci.yml@factory/work",
@@ -146,7 +163,7 @@ test("daily report preserves gathered evidence and stops subsequent API reads on
 test("daily report marks an actually absent required job as MISSING", async () => {
   const { api } = fixture({ missingRequiredJob: true });
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-  assert.equal(complete, true);
+  assert.equal(complete, true, report);
   assert.match(report, /REQUIRED_JOBS_INCOMPLETE.*SKIPPED.*0_STEPS.*WRONG_IDENTITY.*MISSING/);
 });
 
@@ -159,7 +176,7 @@ test("daily report requires an exact job HEAD SHA and rejects mismatched, null o
   ]) {
     const { api } = fixture(options[0]);
     const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-    assert.equal(complete, true);
+    assert.equal(complete, true, report);
     assert.ok(report.includes(policy.REQUIRED_CI_JOBS[0] + " = " + options[1]), report);
   }
 });
@@ -173,7 +190,7 @@ test("daily report requires the exact workflow run ID and rejects mismatched, nu
   ]) {
     const { api } = fixture(options);
     const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-    assert.equal(complete, true);
+    assert.equal(complete, true, report);
     assert.ok(report.includes(policy.REQUIRED_CI_JOBS[0] + " = " + expected), report);
   }
 });
@@ -187,7 +204,7 @@ test("daily report rejects mismatched or explicitly null job attempts but accept
   ]) {
     const { api } = fixture(options);
     const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-    assert.equal(complete, true);
+    assert.equal(complete, true, report);
     assert.ok(report.includes(policy.REQUIRED_CI_JOBS[0] + " = " + expected), report);
   }
 });
@@ -195,11 +212,61 @@ test("daily report rejects mismatched or explicitly null job attempts but accept
 test("daily report suppresses only the linked check and retains another Actions suite's same-name failure", async () => {
   const { api } = fixture({ collision: true, jobHeadSha: head });
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-  assert.equal(complete, true);
+  assert.equal(complete, true, report);
   const line = "  - " + policy.REQUIRED_CI_JOBS[0] + " `FAILURE`";
   assert.equal(report.split("\n").filter((value) => value === line).length, 1, report);
 });
 
+test("daily report scans every target-run page before selecting the newest exact candidate", async () => {
+  const { api } = fixture();
+  const request = api.request.bind(api);
+  let targetPages = 0;
+  api.request = async (suffix) => {
+    const url = new URL("https://api.github.com" + suffix);
+    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+      targetPages += 1;
+      const response = await request(suffix);
+      const match = response.workflow_runs[0];
+      if (url.searchParams.get("page") === "1") {
+        const unrelated = Array.from({ length: 99 }, (_, index) => ({
+          ...match,
+          id: 2000 + index,
+          display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
+          pull_requests: [{ number: 999, head: match.pull_requests[0].head, base: match.pull_requests[0].base }],
+        }));
+        const older = { ...match, id: 104, created_at: "2026-11-27T23:30:00Z" };
+        return { workflow_runs: [...unrelated, older] };
+      }
+      if (url.searchParams.get("page") === "2") {
+        return { workflow_runs: [{ ...match, id: 103, created_at: "2026-11-28T00:30:00Z" }] };
+      }
+      throw new Error("unexpected third target-run page");
+    }
+    return request(suffix);
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true, report);
+  assert.equal(targetPages, 2, "all candidate pages must be inspected before selecting the latest run");
+  assert.match(report, /Factory E2E.*actions\/runs\/103/);
+  assert.doesNotMatch(report, /actions\/runs\/104/);
+});
+
+test("daily report fails closed when matching runs have indistinguishable creation timestamps", async () => {
+  const { api } = fixture();
+  const request = api.request.bind(api);
+  api.request = async (suffix) => {
+    const url = new URL("https://api.github.com" + suffix);
+    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+      const response = await request(suffix);
+      const match = response.workflow_runs[0];
+      return { workflow_runs: [match, { ...match, id: 104 }] };
+    }
+    return request(suffix);
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, false);
+  assert.match(report, /indistinguishable creation timestamp/);
+});
 test("daily report deduplicates the exact Factory job but preserves another Actions suite failure", async () => {
   const { api } = fixture();
   const request = api.request.bind(api);
@@ -218,9 +285,40 @@ test("daily report deduplicates the exact Factory job but preserves another Acti
     return response;
   };
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-  assert.equal(complete, true);
+  assert.equal(complete, true, report);
   assert.match(report, /Factory E2E `QUEUED`/);
   const prefix = "  - " + policy.REQUIRED_FACTORY_JOB;
   assert.ok(!report.split("\n").includes(prefix + " `QUEUED`"), report);
   assert.equal(report.split("\n").filter(line => line === prefix + " `FAILURE`").length, 1, report);
+});
+
+test("daily report classifies ordinary PR paths without changing E2E authorization", async () => {
+  const { api } = fixture();
+  const request = api.request.bind(api);
+  api.request = async (suffix) => {
+    if (suffix.includes("/pulls/7/files?")) return [{ filename: "docs/new.md" }];
+    return request(suffix);
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true, report);
+  assert.match(report, /Factory 路徑分類 OTHER_CHANGE/);
+  assert.match(report, /Factory E2E `QUEUED`/);
+});
+
+test("daily report fails closed when changed-file metadata is incomplete", async () => {
+  for (const count of [undefined, null, 2]) {
+    const { api } = fixture();
+    const request = api.request.bind(api);
+    api.request = async (suffix) => {
+      const response = await request(suffix);
+      if (new URL("https://api.github.com" + suffix).pathname === "/repos/" + repository + "/pulls/7") {
+        return { ...response, changed_files: count };
+      }
+      return response;
+    };
+    const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.equal(complete, false, report);
+    assert.match(report, /requires complete changed-file metadata/);
+    assert.doesNotMatch(report, /Factory 路徑分類 OTHER_CHANGE/);
+  }
 });
