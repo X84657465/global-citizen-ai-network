@@ -598,6 +598,22 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
   }), (error) => error.scope === "system" && /time budget expired before accepting generation/.test(error.message),
   "a complete, valid model response at the deadline must not be accepted");
 
+  for (const [responseText, expectedTaskError] of [
+    ["{malformed-json", /did not return valid JSON/],
+    ["", /empty or oversized response/],
+  ]) {
+    await assert.rejects(() => generateLocalFactoryPlan({
+      task: task(), timeoutMs: 5,
+      fetchImpl: makeFetch(responseText, () => { clock += 5; }),
+    }), (error) => error.scope === "system" && /time budget expired before accepting generation/.test(error.message),
+    "late invalid output must be classified as a system deadline failure");
+    await assert.rejects(() => generateLocalFactoryPlan({
+      task: task(), timeoutMs: 5,
+      fetchImpl: makeFetch(responseText, () => { clock += 4; }),
+    }), (error) => error.scope === "task" && expectedTaskError.test(error.message),
+    "on-time invalid output must still be classified as a task failure");
+  }
+
   const withinDeadline = await generateLocalFactoryPlan({
     task: task(),
     timeoutMs: 5,
