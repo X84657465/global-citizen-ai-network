@@ -54,3 +54,14 @@ test("Windows validation proves regression, supervisor, and durable SQLite read-
   assert.match(workflow, /tests\/factory-coordinator-authorization\.test\.mjs/);
   assert.match(workflow, /tests\/agent-factory-coordinator-oidc-identity\.test\.mjs/);
 });
+
+
+test("trusted admission policy is checked from base before candidate checkout", () => {
+  assert.match(workflow, /name: Checkout trusted base policy\n[\s\S]*?ref: \$\{\{ github.sha \}\}/);
+  assert.match(workflow, /working-directory: candidate/);
+  assert.match(workflow, /name: Verify admission policy from trusted base before candidate checkout\n        working-directory: \./);
+  assert.ok(workflow.indexOf("Verify admission policy from trusted base before candidate checkout") < workflow.indexOf("Checkout exact admitted candidate"));
+  assert.match(workflow, /ref: \$\{\{ github.event.pull_request.head.sha \}\}\n          path: candidate/);
+  assert.match(workflow, /node --test tests\/factory-candidate-admission-policy\.test\.mjs\n/);
+  assert.doesNotMatch(workflow, /node --test tests\/factory-candidate-admission-policy\.test\.mjs tests\//);
+});

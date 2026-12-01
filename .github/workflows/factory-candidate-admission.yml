@@ -20,7 +20,8 @@ on:
       - tests/agent-factory-local-*.test.mjs
       - tests/agent-factory-cross-executor-coordinator.test.mjs
       - tests/agent-factory-trusted-oracle.test.mjs
-      - tests/agent-factory-coordinator-authorization.test.mjs
+      - tests/factory-coordinator-authorization.test.mjs
+      - tests/factory-candidate-admission-policy.test.mjs
       - tests/agent-factory-coordinator-oidc-identity.test.mjs
       - tests/factory-local-loop-workflow-policy.test.mjs
 
@@ -44,12 +45,37 @@ jobs:
     defaults:
       run:
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+        working-directory: candidate
     steps:
+      - name: Checkout trusted base policy
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Verify admission policy from trusted base before candidate checkout
+        working-directory: .
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actual = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:GITHUB_SHA) {
+            throw "Trusted base checkout does not match the workflow revision."
+          }
+          node --test tests/factory-candidate-admission-policy.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Trusted admission policy tests failed." }
+
       - name: Checkout exact admitted candidate without persisted credentials
         uses: actions/checkout@v5
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name }}
           ref: ${{ github.event.pull_request.head.sha }}
+          path: candidate
           persist-credentials: false
           fetch-depth: 1
 
@@ -76,11 +102,6 @@ jobs:
           Write-Host "FACTORY_TRUSTED_BASE_ADMISSION=$env:GITHUB_SHA"
           Write-Host "FACTORY_EXACT_CANDIDATE_HEAD=$actual"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: "22.13.0"
-
       - name: Verify Factory source syntax
         run: |
           $ErrorActionPreference = "Stop"
@@ -105,7 +126,7 @@ jobs:
       - name: Run Windows Factory regression and OIDC authorization tests
         run: |
           $ErrorActionPreference = "Stop"
-          node --test tests/factory-candidate-admission-policy.test.mjs tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-coordinator-authorization.test.mjs tests/agent-factory-coordinator-oidc-identity.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
+          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-coordinator-authorization.test.mjs tests/agent-factory-coordinator-oidc-identity.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "Windows Factory regression or OIDC authorization tests failed." }
 
       - name: Exercise desktop supervisor harness
