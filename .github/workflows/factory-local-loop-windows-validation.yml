@@ -365,6 +365,12 @@ jobs:
             throw "Factory candidate checkout does not match the admitted revision."
           }
 
+      - name: Run Issue intake and cross-executor coordinator contract tests
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Issue intake and shared coordinator contract tests failed." }
+
       - name: Verify Docker Engine and preload the pinned network-disabled sandbox image
         shell: bash
         run: |

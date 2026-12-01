@@ -285,3 +285,13 @@ test("candidate Windows harness auth policy is checked before the harness execut
   assert.ok(workflow.includes("$harness = Get-Content scripts/windows/Test-FactoryWorker.ps1 -Raw"));
   assert.ok(workflow.includes('Add-Check "GitHub CLI authentication" "BLOCKED"'));
 });
+
+
+test("Linux candidate validation runs Issue intake and shared coordinator contract tests before live model execution", () => {
+  const issueIntake = workflow.indexOf("name: Run Issue intake and cross-executor coordinator contract tests");
+  const docker = workflow.indexOf("name: Verify Docker Engine and preload the pinned network-disabled sandbox image");
+  const ollama = workflow.indexOf("name: Install and start Ollama and preload the pinned model");
+  assert.ok(issueIntake >= 0 && issueIntake < docker && docker < ollama,
+    "Issue intake and coordinator contracts must pass before the live Ollama agent task");
+  assert.ok(workflow.includes("node --test tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs"));
+});
