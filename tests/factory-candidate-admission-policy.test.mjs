@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const workflow = readFileSync(
+  new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url),
+  "utf8",
+).replace(/\r\n/g, "\n");
+
+test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
+  assert.match(workflow, /^on:\n  pull_request_target:\n/m);
+  assert.match(workflow, /branches: \[main\]/);
+  assert.match(workflow, /types: \[opened, synchronize, reopened, ready_for_review\]/);
+  assert.match(workflow, /factory-local-loop-windows-validation\.yml/);
+  assert.match(workflow, /factory-candidate-admission\.yml/);
+});
+
+test("candidate admission is read-only and never receives OIDC or repository secrets", () => {
+  assert.match(workflow, /^permissions:\n  contents: read\n  pull-requests: read$/m);
+  assert.match(workflow, /^    permissions:\n      contents: read\n      pull-requests: read$/m);
+  assert.doesNotMatch(workflow, /^\s*(?:contents|pull-requests): write\s*$/m);
+  assert.doesNotMatch(workflow, /id-token:\s*write/);
+  assert.doesNotMatch(workflow, /secrets\./i);
+  assert.doesNotMatch(workflow, /runs-on:\s*\[?self-hosted/i);
+  assert.match(workflow, /runs-on: windows-latest/);
+});
+
+test("only owner-authored same-repository PRs targeting main are admitted", () => {
+  assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
+  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
+  assert.match(workflow, /EXPECTED_HEAD: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(workflow, /EXPECTED_REPOSITORY: \$\{\{ github\.repository \}\}/);
+  assert.match(workflow, /git rev-parse HEAD/);
+  assert.match(workflow, /actual -cne \$env:EXPECTED_HEAD/);
+});
+
+test("candidate checkout is exact-head and cannot persist the read token", () => {
+  assert.match(workflow, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(workflow, /persist-credentials: false/);
+  assert.match(workflow, /fetch-depth: 1/);
+  assert.match(workflow, /FACTORY_EXACT_CANDIDATE_HEAD=/);
+});
+
+test("Windows validation proves regression, supervisor, and durable SQLite read-back", () => {
+  for (const marker of [
+    "Run Windows Factory regression and OIDC authorization tests",
+    "Exercise desktop supervisor harness",
+    "Execute and reopen one SQLite-backed Factory task",
+    "FACTORY_SQLITE_REOPEN_READBACK_PASSED",
+    "FACTORY_TRUSTED_WINDOWS_CANDIDATE_ADMISSION_PASSED",
+  ]) assert.ok(workflow.includes(marker), "missing admission evidence: " + marker);
+  assert.match(workflow, /node --test tests\/agent-factory-local-queue\.test\.mjs/);
+  assert.match(workflow, /tests\/factory-coordinator-authorization\.test\.mjs/);
+  assert.match(workflow, /tests\/agent-factory-coordinator-oidc-identity\.test\.mjs/);
+});
