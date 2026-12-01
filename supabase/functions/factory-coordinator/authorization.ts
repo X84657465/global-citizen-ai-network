@@ -1,4 +1,6 @@
 export const EXPECTED_REPOSITORY = "X84657465/global-citizen-ai-network";
+const EXPECTED_REPOSITORY_ID = "1460944830";
+const EXPECTED_REPOSITORY_OWNER_ID = "95466521";
 const workflowPrefix = EXPECTED_REPOSITORY + "/.github/workflows/";
 const workerScope = "repo/" + EXPECTED_REPOSITORY + "/factory-worker";
 const smokeActions = new Set(["acquire", "renew", "release", "assert", "persist_state", "reserve_publication", "record_publication"]);
@@ -23,10 +25,12 @@ export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | 
   const normalize = (value: unknown): string => typeof value === "string" ? value.toLowerCase() : "";
   if (normalize(claims.repository) !== EXPECTED_REPOSITORY.toLowerCase() ||
       normalize(claims.repository_owner) !== expectedOwner.toLowerCase() ||
+      String(claims.repository_id ?? "") !== EXPECTED_REPOSITORY_ID ||
+      String(claims.repository_owner_id ?? "") !== EXPECTED_REPOSITORY_OWNER_ID ||
       typeof claims.ref !== "string" || typeof claims.event_name !== "string" ||
       typeof claims.workflow_sha !== "string" || !/^[0-9a-f]{40}$/i.test(claims.workflow_sha)) return null;
   const workflowRef = normalize(claims.workflow_ref);
-  const expectedSubject = "repo:" + EXPECTED_REPOSITORY.toLowerCase() + ":ref:refs/heads/main";
+  const expectedSubject = "repo:x84657465@95466521/global-citizen-ai-network@1460944830:ref:refs/heads/main";
   const jobWorkflowRef = claims.job_workflow_ref;
   if (normalize(claims.sub) !== expectedSubject ||
       (jobWorkflowRef != null && normalize(jobWorkflowRef) !== workflowRef)) return null;
