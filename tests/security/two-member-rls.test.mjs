@@ -61,6 +61,10 @@ function fixture() {
   const requestB = randomUUID();
   const submissionA = randomUUID();
   const submissionB = randomUUID();
+  const contributionA = randomUUID();
+  const contributionB = randomUUID();
+  const rewardA = randomUUID();
+  const rewardB = randomUUID();
   const task = randomUUID();
 
   const setup = `
@@ -92,6 +96,14 @@ function fixture() {
     -- Move B's fixture to rejected using the trusted test connection so the
     -- appeal and cross-member resubmission checks exercise their intended guards.
     update public.task_submissions set status = 'rejected' where id = '${submissionB}';
+    insert into public.contribution_ledger (id, contributor_id, submission_id, event_type, points)
+    values
+      ('${contributionA}', '${a}', '${submissionA}', 'submitted', 0),
+      ('${contributionB}', '${b}', '${submissionB}', 'rejected', 0);
+    insert into public.reward_ledger (id, owner_id, submission_id, event_type, amount, currency, status, idempotency_key, reason)
+    values
+      ('${rewardA}', '${a}', '${submissionA}', 'earned', 12.50, 'TWD', 'pending', 'rls-test-${rewardA}', 'member A disposable RLS fixture'),
+      ('${rewardB}', '${b}', '${submissionB}', 'earned', 25.00, 'TWD', 'pending', 'rls-test-${rewardB}', 'member B disposable RLS fixture');
     insert into public.task_reviews (submission_id, reviewer_id, decision, rationale)
     values ('${submissionB}', '${b}', 'reject', 'Private review rationale belonging to member B.');
     `;
@@ -118,11 +130,13 @@ test("two ordinary members are isolated across profile, workspace, AI, and contr
         (select count(*) from public.conversations) || ',' ||
         (select count(*) from public.messages) || ',' ||
         (select count(*) from public.ai_requests) || ',' ||
-        (select count(*) from public.task_submissions);
+        (select count(*) from public.task_submissions) || ',' ||
+        (select count(*) from public.contribution_ledger) || ',' ||
+        (select count(*) from public.reward_ledger);
     `)}
     rollback;
   `);
-  assert.match(output, /1,1,1,1,1,1$/, "member A should only see their own rows in every owner-scoped table");
+  assert.match(output, /1,1,1,1,1,1,1,1$/, "member A should only see their own rows in every owner-scoped table");
 });
 
 test("cross-member reads and mutations cannot expose or alter another member's records", () => {
@@ -137,11 +151,13 @@ test("cross-member reads and mutations cannot expose or alter another member's r
       select
         (select count(*) from changed) || ',' ||
         (select count(*) from public.projects where id = '${f.projectB}') || ',' ||
-        (select count(*) from public.messages where id = '${f.messageB}');
+        (select count(*) from public.messages where id = '${f.messageB}') || ',' ||
+        (select count(*) from public.contribution_ledger where id = '${f.contributionB}') || ',' ||
+        (select count(*) from public.reward_ledger where id = '${f.rewardB}');
     `)}
     rollback;
   `);
-  assert.match(output, /0,0,0$/, "cross-member update/read must affect and reveal zero rows");
+  assert.match(output, /0,0,0,0,0$/, "cross-member update/read must affect and reveal zero rows");
 });
 
 test("member cannot attach a conversation to another member's project", () => {
