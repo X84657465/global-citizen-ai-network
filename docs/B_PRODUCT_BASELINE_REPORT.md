@@ -1067,3 +1067,54 @@ All eight OPEN PRs were re-read. All carry `merge-hold`; none has a formal APPRO
 - GPT4: maintain B acceptance evidence; next B execution only after Factory/A→B prerequisites are accepted.
 
 **Status vocabulary:** QUEUED / PENDING / SKIPPED / CANCELLED / UNKNOWN are not PASS. This report update is not B acceptance, Factory acceptance, authorization to merge Factory PRs, or permission to start B Runtime.
+
+
+---
+
+## GPT-4 Round 189 — B Product code-surface inventory (2026-12-01, Asia/Taipei)
+
+**Exact Main:** `2fcf4fcf1319d4c7d39dd16d3f61d3f948a275ea` (direct `refs/heads/main` read).  
+**Disposition:** B0 inventory / preparation only. B Runtime remains blocked; no acceptance status is upgraded.
+
+### 1. Main / CI
+- Main combined status: Vercel FAILURE, `build-rate-limit` (external deployment quota).
+- Exact-Main workflow-run lookup: 0 runs. Main push Core CI / acceptance / SCA remain UNKNOWN / NOT VERIFIED, not PASS.
+- Root `package.json` version: `0.3.138`; scripts include `build`, `lint`, `test:unit`. This is the repository version, not an independently confirmed B module version.
+
+### 2. Verified B code surfaces (source inspection only)
+- **Authenticated workspace entry:** `app/workspace/page.tsx` requires Supabase URL + publishable key, calls `supabase.auth.getUser()`, and redirects unauthenticated users to `/login`. Workspace UI is `app/workspace/workspace-client.tsx`.
+- **AI workspace recovery:** workspace client stores pending AI request keys and pending content in browser `sessionStorage` under conversation-scoped keys; this is client recovery state, not proof of server-side durable recovery or cross-device recovery.
+- **Public signup gate:** `app/api/auth/signup/route.ts` returns 403 unless `ENABLE_PUBLIC_SIGNUP === "true"`; it validates email and a 12–128 character password before calling Supabase signup. Public signup remains operationally disabled unless both application and provider-side controls are deliberately enabled.
+- **Contribution task API:** `app/api/contribution/tasks/route.ts` uses `getAuthenticatedClient()`; GET reads published tasks and the authenticated user's visible submissions, POST validates task UUID/content and only accepts currently published, non-expired tasks before inserting under the authenticated contributor ID.
+- **Contribution/reward summary:** `app/api/contribution/summary/route.ts` uses the authenticated client to read contribution ledger, reward ledger, submissions and appeals, and explicitly documents that pending/confirmed rewards are not cash withdrawals. Row-level isolation therefore depends on the database policies as well as route authentication; no tenant isolation claim is made from source inspection alone.
+- **Shared auth helper:** `lib/supabase/authenticated.ts` verifies the session with `supabase.auth.getUser()` and returns the authenticated user plus session-scoped client; missing Supabase config or invalid user fails closed.
+
+### 3. Existing verification assets and what remains unproven
+- `tests/security/two-member-rls.test.mjs` exists. It requires `SUPABASE_DB_URL` (and optionally a disposable local DB container), creates two isolated member fixtures in a transaction, and checks owner-scoped access/mutation behavior across profile, workspace, AI and contribution tables. This round did **not** execute that test; existence is not a pass.
+- `docs/rls-test-plan.md` specifies two-member isolation and privilege-escalation checks. A live disposable Supabase run and captured output remain required for acceptance.
+- `docs/architecture/agent-factory-product-read-adapter.md` remains a proposed read-only A→B contract, not implemented or accepted. Its companion acceptance matrix still requires service identity, replay resistance, least privilege, tenant binding, opaque-reference lifecycle and exact evidence tuple checks before implementation/activation.
+- The 17-row B MVP matrix remains NOT RUN / NOT ACCEPTED. No browser, live auth, two-user database, provider, billing, or end-to-end test was run in this inventory refresh.
+
+### 4. Current Factory dependency inventory (not GPT4-owned)
+Eight PRs remain OPEN / UNMERGED; all carry `merge-hold`. Their API state and exact-head workflow lookup were refreshed:
+
+| PR | Current HEAD | Draft | Mergeable | Compare with exact Main | Current exact-head workflow evidence |
+|---|---|---:|---:|---|---|
+| #797 | `7a2a1f4f37314ba5325de4666eacae7e3eca8e9b` | YES | true | diverged, +87 / -1 | Core CI QUEUED; Preflight SUCCESS; Clippy SUCCESS |
+| #789 | `29ba078441ce88dd828b475b0d44fd8db666fef1` | YES | true | diverged, +34 / -1 | Core CI QUEUED; Local Loop SKIPPED; Preflight SUCCESS; Clippy SUCCESS |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | NO | true | diverged, +8 / -160 | Core CI QUEUED; Local Loop SKIPPED; Clippy SUCCESS |
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | YES | true | diverged, +15 / -17 | Core CI QUEUED; Local Loop QUEUED; Clippy SUCCESS |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | NO | false | diverged, +10 / -543 | Core CI SUCCESS on stale HEAD; another run CANCELLED; Clippy SUCCESS |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | NO | false | diverged, +11 / -503 | Core CI PENDING; previous run CANCELLED; Clippy SUCCESS |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | NO | false | diverged, +49 / -536 | Exact-head workflow lookup 0 runs |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | NO | false | diverged, +33 / -548 | Exact-head workflow lookup 0 runs |
+
+These PRs are Factory CI, workflow, queue or shared acceptance-evidence changes. GPT4 did not alter their Draft state or merge them. #797/#789 have advanced HEADs but still target the previous Main base and have critical Core CI QUEUED; #865 remains divergent with critical jobs QUEUED; the four older PRs remain materially behind and/or unmergeable. Implementation remains with GPT1 / each PR owner, independent review with GPT3, and Runner operations with the repository administrator.
+
+### 5. B0 findings and next work
+1. The authenticated workspace and contribution surfaces exist, but B's most important product acceptance gap remains live, two-member, database-backed isolation and full user journey evidence.
+2. The contribution summary endpoints intentionally rely on authenticated Supabase/RLS scope; prioritize live two-user negative tests for cross-member reads and writes before accepting these surfaces.
+3. Keep public signup, B Runtime, paid AI traffic, production migrations/data operations and deployment blocked until the relevant operational, A→B and acceptance gates are met.
+4. After A→B contract approval and GPT3 independent review, define B consumer authorization and workspace-to-task tenant-binding tests against the approved public projection only.
+
+**Round outcome:** completed a source-level B Product inventory across workspace entry, signup, contribution APIs, shared authentication, RLS test assets and A→B contract docs. This was a read-only inventory plus documentation preparation; no application source, Factory code, workflow, migration/RLS, secret, Runner, provider traffic, production data or deployment setting changed. No tests were executed; no B acceptance or Factory acceptance is claimed.
