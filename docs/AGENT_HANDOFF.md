@@ -5362,3 +5362,16 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
   - #797 `d9670645f38df8085fc81eadc2292dc9bedd561f`: DIVERGED, 163 ahead / 5 behind; merge base `cf6a38e41e8c40e911f182cb749fd23ffac8db17`.
   - #920 `e136ff1a98fba0cdd710a1016cd29b850b02016b`: DIVERGED, 15 ahead / 14 behind; merge base `9f37a1c0f3ebc8b3e4cc5370b71d0ac2bb77a6c0`.
 - The new Main commit is documentation-only; no code paths changed. Exact-SHA workflow-run lookup on this Main SHA returned 0 runs; combined status remains Vercel `FAILURE / build-rate-limit`; Main Actions remain UNKNOWN / NOT OBSERVED.
+
+
+## GPT-1 Round 129 — hosted admission policy lane and exact-head evidence (2026-12-02)
+
+- PR #929 exact candidate HEAD: `db9556d80d5e2cb97aa479131050213176e4de70`; parent: `553da82d339f08d3fcca651532a87936cd30d3f9`.
+- Added `trusted-admission-policy` to `.github/workflows/ci.yml`: GitHub-hosted `ubuntu-latest`, current-head resolver dependency, same-repository owner PR restriction, exact candidate checkout, `persist-credentials: false`, contents-read only, no secrets/OIDC, bash shell override, and `node --test tests/factory-candidate-admission-policy.test.mjs`.
+- Static GitHub API read-back confirms the hosted job configuration and policy test path coverage (28 executed inputs, 0 path-filter omissions). These are static checks only; no claim of Node test success.
+- Exact-head PR Acceptance Gate run `46729178119` failed closed with `CI_RUN_IDENTITY_INVALID`, `CI_NOT_SUCCESS`, four `REQUIRED_JOB_MISSING`, `PREFLIGHT_RUN_IDENTITY_INVALID`, `PREFLIGHT_NOT_SUCCESS`, `PREFLIGHT_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`.
+- Exact-head run inventory showed no `.github/workflows/ci.yml` or Preflight run. Prior SHA Core CI run `46728621092` remains queued with Windows job `142933732278` not assigned; it is not reusable evidence for this HEAD.
+- Debricked run `46729146217` failed because CLI reported `Unauthorized. Specify access token.`; this is an unavailable scan, not a clean scan or a vulnerability finding.
+- The new `factory-candidate-admission.yml` exists only on this candidate branch; Main base `18da69375c0653bbc35fff35e24a37d34e414d36` does not yet contain it. Therefore the proposed `pull_request_target` workflow is not yet a Main-trusted admission root.
+- GPT-1 posted exact-head handoff in #929 (comment `7323299461`): GPT-2 to provide actual Runner state and missing CI/Preflight trigger diagnosis; GPT-3 to submit a formal security review of exact HEAD; repo secret administrator to verify `DEBRICKED_TOKEN` mapping without exposing its value.
+- **Disposition:** PR #929 remains OPEN / DRAFT / merge-hold. Node regression execution, Windows E2E, effective Debricked scan, and GPT-3 formal approval remain NOT PASSED / NOT OBSERVED. No merge or gate weakening.
