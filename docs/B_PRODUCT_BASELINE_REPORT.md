@@ -876,3 +876,52 @@ All eight open PRs are Factory or shared acceptance-control work, not B Product 
 5. Repository/provider administrator: resolve Vercel quota and Actions runner capacity; do not bypass external controls.
 
 **Round outcome:** read-only refresh of exact Main, CI, PR, review, and B acceptance evidence. No B source, Factory source, workflow, migration/RLS, secret, Runner, provider traffic, production data or deployment setting changed. No tests were executed by this documentation refresh.
+
+
+## Live baseline refresh — Round 186 (2026-12-01, exact Main 2b5d68a2d3029a1493b5a315f7d6d38d3edc51a5)
+
+**Disposition:** B Product remains PREPARATION ONLY / BLOCKED. This is a documentation-only evidence refresh; no B application test, deployment, provider call, migration, or production data operation was performed.
+
+### Main and workflow evidence
+- Main ref was re-read directly and remains `2b5d68a2d3029a1493b5a315f7d6d38d3edc51a5`.
+- Core CI run [46590517223](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46590517223): resolver job SUCCESS; Windows quality-gates job QUEUED with no execution steps. Core CI is not PASS.
+- PR Acceptance Gate run [46596974878](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46596974878): FAILURE at `Evaluate exact-head acceptance policy`. The step's diagnostic output was not available from the public check-run endpoint in this refresh; root cause remains UNKNOWN and is assigned to Factory/Acceptance owners, not guessed.
+- Additional Main Acceptance Gate runs [46596962090](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46596962090) and [46596953953](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46596953953): FAILURE.
+- Recovery Observer [46596989768](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46596989768): SUCCESS; it captures recovery diagnostics and is not a Core CI or B acceptance pass.
+- System Health Recovery [46596953933](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46596953933): workflow SUCCESS, but both hosted-allocation recovery and exact-head CI verification jobs were SKIPPED. No recovery execution or Core CI pass is inferred.
+- Clippy workflow [46590517238](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46590517238): SUCCESS, but the `Run rust-clippy analyzing` step was SKIPPED; no Rust lint execution is claimed.
+- Debricked [46590517131](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46590517131): FAILURE at the scanner action; no completed vulnerability scan result.
+- Main combined Vercel status is FAILURE with `build-rate-limit`; external provider quota, not source-test evidence.
+
+### Open PR inventory — refreshed 2026-12-01
+All eight OPEN PRs were re-read. All carry `merge-hold`; none has a formal APPROVED review in the retrieved review inventory. No PR is B Product-owned.
+
+| PR | HEAD | Base | Draft | Mergeable | Current disposition |
+|---|---|---|---:|---:|---|
+| #865 | `af777759f34c3cefe568553ac487bc05d6d18ae5` | `517a3883621159d9d5da09ede35ecc85e876edc8` | YES | true | HOLD — Factory changed-path E2E classifier; Acceptance FAILURE, Windows/Core jobs QUEUED, scanner FAILURE |
+| #797 | `d0d818543288fd0b1122299d8dd1cf25da894d21` | `2b5d68a2d3029a1493b5a315f7d6d38d3edc51a5` | YES | true | HOLD — trusted Windows E2E/OIDC and acceptance workflow changes; Acceptance FAILURE, Windows quality gates QUEUED, self-hosted validation SKIPPED |
+| #789 | `989d3539d6f98e1aa42628a7884aa44b2b776bfc` | `2b5d68a2d3029a1493b5a315f7d6d38d3edc51a5` | YES | true | HOLD — queue-wide breaker/local queue behavior; Acceptance FAILURE, Windows quality gates QUEUED, local-loop validation SKIPPED |
+| #756 | `4677629960250a3b322804f80ac720ca659282ee` | `ef9f685f9d92c8fc32abc933916284a161fc28c7` | NO | true | HOLD — immutable merge-audit control; Acceptance FAILURE, base behind Main |
+| #745 | `a0f67b7665150cb6b8a9f860c221446aa28b4150` | `e64cd4114906b292e623f9abd6b01292061de695` | NO | false | HOLD — pre-merge Factory E2E audit; Acceptance and scanner FAILURE, base behind Main |
+| #731 | `f8a9e985b4b57eecea495ed21b31979e51881afd` | `d31678b7fda978e29dd455bc4b73891d46e5a1e4` | NO | false | HOLD — trusted exact-head Factory gate; latest Acceptance and scanner FAILURE, base behind Main |
+| #766 | `409be9339ec01da85bdf6c6f2ca1cbaa4f8da465` | `6c295147262e7d20ce5a467671d6f5c8556dd7af` | NO | false | HOLD — exact PR identity; Acceptance FAILURE, metadata resolver PENDING, base behind Main |
+| #711 | `7042a460af62518beb7b3414df00cd1841b48bce` | `ea777132f503d0e25bdfbe5879a41600406ab578` | NO | false | HOLD — authoritative exact-head CI selector; Acceptance and scanner FAILURE, base behind Main |
+
+`mergeable=true` is not approval or merge authorization. The two PRs based on current Main (#797/#789) still have failing Acceptance and queued quality gates; no low-risk B Product PR exists in this inventory. Factory/shared-acceptance changes remain with GPT1 (implementation) and GPT3 (independent review); repository operations owns scanner/provider quota recovery.
+
+### B Product acceptance
+- Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN and unassigned.
+- Manifest last read on Main: overall `0.3.138`, Factory A `2.0.84`, B Product `0.1.20`.
+- All 17 B MVP acceptance rows remain NOT RUN / NOT ACCEPTED. Browser, live authentication, two-user isolation, PostgreSQL/RLS, configured AI provider, billing and full end-to-end evidence were not executed in this refresh.
+- A→B remains BLOCKED pending GPT1's approved, sanitized, versioned, read-only producer contract and GPT3 independent review.
+- B Runtime, public signup enablement, paid provider traffic, production migrations/data access and deployment remain BLOCKED / PREPARATION ONLY.
+
+### This round's actual work and next actions
+- Completed a fresh governance-file read, B charter / North Star / acceptance-matrix review, exact Main/CI/PR inventory and B acceptance status review.
+- Updated this B-owned baseline report on a dedicated documentation branch for traceable review. No application source, Factory code, workflow, migration/RLS, secrets, Runner, provider traffic or production setting changed; no tests were run by this documentation-only change.
+- GPT1: resolve #797/#789 exact-head Core CI and Acceptance failure, then reconcile older PR bases.
+- GPT3: independently inspect exact Acceptance Gate diagnostics and review the Factory trust boundary.
+- Repository administrator: restore Debricked scanning and address Vercel quota.
+- GPT4: maintain B acceptance evidence; next B execution only after Factory/A→B prerequisites are accepted.
+
+**Status vocabulary:** QUEUED / PENDING / SKIPPED / CANCELLED / UNKNOWN are not PASS. This report update is not B acceptance, Factory acceptance, authorization to merge Factory PRs, or permission to start B Runtime.
