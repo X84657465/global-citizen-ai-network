@@ -24,6 +24,8 @@ const claims = {
   aud: "gcan-factory-control-plane",
   repository,
   repository_owner: "X84657465",
+  repository_id: "1460944830",
+  repository_owner_id: "95466521",
   actor: "X84657465",
   ref: "refs/heads/main",
   event_name: "workflow_dispatch",
@@ -33,7 +35,7 @@ const claims = {
   sha,
   run_id: "123456",
   run_attempt: "2",
-  sub: "repo:" + repository + ":ref:refs/heads/main",
+  sub: "repo:x84657465@95466521/global-citizen-ai-network@1460944830:ref:refs/heads/main",
 };
 
 test("accepts an owner-triggered exact main workflow_dispatch OIDC identity and candidate binding", () => {
@@ -53,7 +55,7 @@ test("normalizes case-insensitive GitHub repository and account logins", () => {
   assert.doesNotThrow(() => validateFactoryCoordinatorOidcIdentity({
     ...claims, repository: lowerRepository, repository_owner: lowerOwner, actor: lowerOwner,
     workflow_ref: lowerWorkflowRef, job_workflow_ref: lowerWorkflowRef,
-    sub: "repo:" + lowerRepository + ":ref:refs/heads/main",
+    sub: "repo:x84657465@95466521/global-citizen-ai-network@1460944830:ref:refs/heads/main",
   }, { ...env, GITHUB_REPOSITORY: lowerRepository, GITHUB_REPOSITORY_OWNER: lowerOwner, GITHUB_ACTOR: lowerOwner }));
 });
 
@@ -66,6 +68,8 @@ test("rejects a wrong or missing repository, owner, actor, branch, or event", ()
   for (const [patch, envPatch, reason] of [
     [{ repository: "other/repo" }, {}, /OIDC repository claim/],
     [{ repository_owner: "attacker" }, {}, /OIDC repository owner claim/],
+    [{ repository_id: "999" }, {}, /OIDC repository ID/],
+    [{ repository_owner_id: "999" }, {}, /OIDC repository owner ID/],
     [{ actor: "attacker" }, {}, /owner actor/],
     [{ ref: "refs/heads/feature" }, {}, /main ref/],
     [{ event_name: "pull_request_target" }, {}, /workflow event/],
