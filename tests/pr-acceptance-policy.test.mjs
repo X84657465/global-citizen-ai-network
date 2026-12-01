@@ -476,3 +476,47 @@ test("acceptance rejects incomplete changed-file snapshots before classification
   assert.ok(source.includes("currentPrResponse.data.base.sha !== pr.base.sha"));
   assert.ok(source.includes("currentPrResponse.data.changed_files !== pr.changed_files"));
 });
+
+
+test("candidate admission policy changes require exact CI jobs and executed TAP steps", () => {
+  const { isCandidateAdmissionPolicyApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs"];
+  for (const path of paths) assert.equal(isCandidateAdmissionPolicyApplicable([path]), true);
+  assert.equal(isCandidateAdmissionPolicyApplicable(["docs/a.md"]), false);
+  assert.equal(isCandidateAdmissionPolicyApplicable(["lib/agent-factory-local-worker.mjs"]), false);
+  const required = [
+  {
+    "name": "Generate candidate admission policy TAP — GitHub-hosted",
+    "steps": [
+      "Resolve candidate policy-lane applicability against stable PR identity",
+      "Run candidate admission policy regression tests with TAP evidence",
+      "Upload candidate admission policy TAP"
+    ]
+  },
+  {
+    "name": "Candidate admission policy regression — GitHub-hosted",
+    "steps": [
+      "Require successful candidate TAP producer and explicit applicability",
+      "Checkout trusted base TAP verifier",
+      "Verify immutable trusted parser",
+      "Verify candidate-controlled TAP in isolated job"
+    ]
+  }
+];
+  for (const name of ["missing","valid","skipped-job","wrong-attempt","missing-step","skipped-step","duplicate-step","duplicate-job","unrelated"]) {
+    const input = valid({ candidateAdmissionPolicyApplicable: name !== "unrelated" });
+    const { ci } = input;
+    if (name !== "missing" && name !== "unrelated") ci.jobs.push(...required.map(job => ({
+      name: job.name, runId: ci.runId, runAttempt: ci.runAttempt, status: "completed", conclusion: "success",
+      steps: job.steps.map(name => ({ name, status: "completed", conclusion: "success" }))
+    })));
+    const job = ci.jobs[4];
+    if (name === "skipped-job") job.conclusion = "skipped";
+    if (name === "wrong-attempt") job.runAttempt++;
+    if (name === "missing-step") job.steps.pop();
+    if (name === "skipped-step") job.steps[0].conclusion = "skipped";
+    if (name === "duplicate-step") job.steps.push({ ...job.steps[0] });
+    if (name === "duplicate-job") ci.jobs.push({ ...job });
+    assert.equal(evaluateAcceptance(input).accepted, name === "valid" || name === "unrelated", name);
+  }
+});

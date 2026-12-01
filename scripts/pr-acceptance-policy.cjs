@@ -47,6 +47,38 @@ function isFactoryAcceptanceApplicable(changedFiles) {
   return changedFiles.some(isFactoryAcceptancePath);
 }
 
+const CANDIDATE_ADMISSION_POLICY_PATHS = new Set([
+  ".github/workflows/ci.yml",
+  ".github/workflows/factory-candidate-admission.yml",
+  "tests/factory-candidate-admission-policy.test.mjs",
+  "scripts/factory-candidate-policy-applicability.mjs"
+]);
+function isCandidateAdmissionPolicyApplicable(changedFiles) {
+  if (!Array.isArray(changedFiles) || changedFiles.some(path => typeof path !== "string" || !path.trim())) {
+    throw new TypeError("Pull request changed-file paths are required for candidate admission policy applicability.");
+  }
+  return changedFiles.some(path => CANDIDATE_ADMISSION_POLICY_PATHS.has(path));
+}
+const REQUIRED_CANDIDATE_ADMISSION_JOBS = [
+  {
+    "name": "Generate candidate admission policy TAP — GitHub-hosted",
+    "steps": [
+      "Resolve candidate policy-lane applicability against stable PR identity",
+      "Run candidate admission policy regression tests with TAP evidence",
+      "Upload candidate admission policy TAP"
+    ]
+  },
+  {
+    "name": "Candidate admission policy regression — GitHub-hosted",
+    "steps": [
+      "Require successful candidate TAP producer and explicit applicability",
+      "Checkout trusted base TAP verifier",
+      "Verify immutable trusted parser",
+      "Verify candidate-controlled TAP in isolated job"
+    ]
+  }
+];
+
 const REQUIRED_CI_JOBS = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
@@ -91,6 +123,28 @@ function evaluateAcceptance(input) {
         job.status !== "completed" || job.conclusion !== "success") {
       failures.push({ code: job.conclusion === "skipped" ? "REQUIRED_JOB_SKIPPED" : "REQUIRED_JOB_NOT_SUCCESS",
         detail: `${name}: job must belong to run ${ci.runId} attempt ${ci.runAttempt} and be completed/success; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
+    }
+  }
+
+  if (input.candidateAdmissionPolicyApplicable === true) {
+    for (const required of REQUIRED_CANDIDATE_ADMISSION_JOBS) {
+      const matching = jobs.filter(job => job?.name === required.name);
+      if (matching.length !== 1) {
+        failures.push({ code: "CANDIDATE_POLICY_JOB_MISSING_OR_DUPLICATE", detail: required.name + ": expected exactly one job." });
+        continue;
+      }
+      const job = matching[0];
+      if (job.runId !== ci.runId || job.runAttempt !== ci.runAttempt ||
+          job.status !== "completed" || job.conclusion !== "success") {
+        failures.push({ code: "CANDIDATE_POLICY_JOB_NOT_SUCCESS", detail: required.name + ": exact-run successful evidence required." });
+      }
+      const steps = Array.isArray(job.steps) ? job.steps : [];
+      for (const name of required.steps) {
+        const matches = steps.filter(step => step?.name === name);
+        if (matches.length !== 1 || matches[0].status !== "completed" || matches[0].conclusion !== "success") {
+          failures.push({ code: "CANDIDATE_POLICY_STEP_NOT_SUCCESS", detail: required.name + ": " + name + ": exactly one successful step required." });
+        }
+      }
     }
   }
 
@@ -193,4 +247,4 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { isCandidateAdmissionPolicyApplicable, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
