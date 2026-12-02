@@ -361,6 +361,25 @@ test("client cannot access service-only audit records", () => {
   `, { expectFailure: true });
 });
 
+test("member cannot read or update another member's project through PostgreSQL RLS", () => {
+  const f = fixture();
+  const output = sql(`
+    ${f.setup}
+    ${asMember(f.a, `
+      select 'visible:' || count(*) from public.projects where id = '${f.projectB}';
+      update public.projects
+      set title = 'member-a tampered foreign project'
+      where id = '${f.projectB}';
+    `)}
+    reset role;
+    select 'preserved:' || count(*) || ':' || max(title)
+    from public.projects where id = '${f.projectB}';
+    rollback;
+  `);
+  assert.match(output, /visible:0/, "member A must not read member B's project");
+  assert.match(output, /preserved:1:member-b project/, "member A must not update member B's project");
+});
+
 test("member cannot delete another member's project through PostgreSQL RLS", () => {
   const f = fixture();
   const output = sql(`
