@@ -203,3 +203,27 @@ test("Factory producer requires E2E for malformed individual API file entries", 
   };
   assert.equal(await classify(sparseEntryPull, baseSha, headSha, sparseEntryGithub, context), true);
 });
+
+test("pull_request_target admits only owner-authored same-repository candidates", () => {
+  const match = /const trustedRunner = ([\\s\\S]*?);\\n\\s*core\\.setOutput\\('applicable'/m.exec(workflow);
+  assert.ok(match, "trusted runner admission expression must exist");
+  const evaluate = new Function("context", "return (" + match[1] + ");");
+  const contextFor = (repository, author) => ({
+    eventName: "pull_request_target",
+    repo: { owner: "owner", repo: "repo" },
+    payload: { pull_request: {
+      head: { repo: repository === null ? null : { full_name: repository } },
+      user: author === null ? null : { login: author },
+    } },
+  });
+
+  assert.equal(evaluate(contextFor("owner/repo", "owner")), true);
+  assert.equal(evaluate(contextFor("fork/repo", "owner")), false);
+  assert.equal(evaluate(contextFor("owner/repo", "external-contributor")), false);
+  assert.equal(evaluate(contextFor(null, "owner")), false);
+  assert.equal(evaluate({
+    eventName: "workflow_dispatch",
+    repo: { owner: "owner", repo: "repo" },
+    payload: {},
+  }), true);
+});
