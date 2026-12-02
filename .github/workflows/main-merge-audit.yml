@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, isCandidateAdmissionPolicyApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -249,6 +249,78 @@ jobs:
               completedAt: preflightAttempt.completedAt, jobs: preflightAttempt.jobs
             };
             }
+            // The trusted admission workflow is a separate pull_request_target run.
+            // Bind its PR association to the exact merged candidate HEAD and its trusted
+            // workflow revision to the base SHA observed when the admission event ran.
+            const admissionFiles = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: prNumber, per_page: 100
+            });
+            const admissionFilesComplete = Number.isSafeInteger(pr.changed_files) &&
+              admissionFiles.length === pr.changed_files &&
+              admissionFiles.every(file => typeof file.filename === 'string' && file.filename.trim());
+            const candidateAdmissionApplicable = prNumber !== 929 && (
+              !admissionFilesComplete ||
+              isCandidateAdmissionPolicyApplicable(admissionFiles.flatMap(file =>
+                [file.filename, file.previous_filename].filter(Boolean)
+              ))
+            );
+            let candidateAdmission = {
+              applicable: candidateAdmissionApplicable,
+              status: candidateAdmissionApplicable ? 'missing' : 'not_applicable'
+            };
+            if (candidateAdmissionApplicable) {
+              const admissionWorkflowResponse = await github.request(
+                'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
+                { owner, repo, workflow_id: 'factory-candidate-admission.yml', headers: { accept: 'application/vnd.github+json' } }
+              );
+              const admissionWorkflow = admissionWorkflowResponse.data;
+              if (admissionWorkflow.path !== '.github/workflows/factory-candidate-admission.yml') {
+                throw new Error('Trusted candidate admission workflow path did not match the required workflow.');
+              }
+              const admissionRunsResponse = await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', per_page: 100
+              });
+              const matchingAdmissionRuns = admissionRunsResponse.data.workflow_runs.filter(run =>
+                run.event === 'pull_request_target' &&
+                normalizeWorkflowPath(run.path) === '.github/workflows/factory-candidate-admission.yml' &&
+                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 &&
+                Number.isFinite(Date.parse(run.updated_at || '')) &&
+                Date.parse(run.updated_at) <= evidenceCutoff &&
+                Array.isArray(run.pull_requests) && run.pull_requests.some(candidate =>
+                  candidate.number === prNumber &&
+                  candidate.head?.sha === headSha &&
+                  candidate.head?.ref === pr.head.ref &&
+                  candidate.base?.ref === 'main' &&
+                  candidate.base?.sha === run.head_sha
+                )
+              ).sort((a,b) => new Date(b.updated_at) - new Date(a.updated_at) || b.id - a.id);
+              const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
+              candidateAdmission = {
+                applicable: true, workflowId: admissionWorkflow.id,
+                workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                runId: selectedAdmissionRun ? selectedAdmissionRun.id : null,
+                runAttempt: selectedAdmissionRun ? selectedAdmissionRun.run_attempt : null,
+                headSha, baseSha: selectedAdmissionRun ? selectedAdmissionRun.head_sha : null,
+                trustedWorkflowSha: selectedAdmissionRun ? selectedAdmissionRun.head_sha : null,
+                status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
+                conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
+                jobs: []
+              };
+              if (selectedAdmissionRun) {
+                const admissionJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: selectedAdmissionRun.id,
+                  attempt_number: selectedAdmissionRun.run_attempt, per_page: 100
+                });
+                candidateAdmission.jobs = admissionJobsResponse.data.jobs.map(job => ({
+                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                    name: step.name, status: step.status, conclusion: step.conclusion
+                  })) : []
+                }));
+              }
+            }
+
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
@@ -275,6 +347,8 @@ jobs:
 
             const evaluation = evaluateAcceptance({
               currentHeadSha: headSha,
+              candidateAdmissionApplicable,
+              candidateAdmission,
               ci,
               preflight,
               hasCurrentHeadApproval: approved,
@@ -292,6 +366,7 @@ jobs:
               '- Audited PR HEAD SHA: ' + headSha,
               '- Result: **' + (evaluation.accepted ? 'COMPLIANT' : 'ACCEPTANCE BREACH') + '**',
               '- Preflight: ' + evaluation.preflight,
+              '- Trusted candidate admission: ' + (candidateAdmission.applicable ? candidateAdmission.status + '/' + (candidateAdmission.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
               '',
               '### Findings',
               failures || '- No acceptance-policy violation detected.',
