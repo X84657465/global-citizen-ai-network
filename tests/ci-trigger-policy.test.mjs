@@ -252,7 +252,7 @@ test("portable CI quality gates run on hosted Linux; Windows Runner is reserved 
   const quality = workflow.slice(qualityBounds.start, qualityBounds.end);
   assert.ok(quality.includes("runs-on: ubuntu-latest"),
     "portable quality checks must not wait for the scarce self-hosted Windows Runner");
-  assert.ok(quality.includes("defaults:\\n      run:\\n        shell: pwsh"),
+  assert.ok(quality.includes("defaults:\n      run:\n        shell: pwsh"),
     "hosted Linux quality checks must explicitly use PowerShell Core for the repository's Windows-default scripts");
   assert.ok(quality.includes("Linux hosted quality gates"));
   assert.ok(quality.includes("npm run test:unit"));
