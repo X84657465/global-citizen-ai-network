@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { createHash } from "node:crypto";
@@ -40,36 +40,51 @@ async function withQueueAsync(run, options = {}) {
 }
 
 async function startSQLiteWriteLock(databasePath, durationMs) {
-  const script = [
+  // Execute a regular module file so Windows runners do not need to quote a
+  // multiline JavaScript snippet through a native process argument.
+  const scriptPath = join(dirname(databasePath), "sqlite-lock-holder.mjs");
+  writeFileSync(scriptPath, [
     'import { DatabaseSync } from "node:sqlite";',
-    'const db = new DatabaseSync(process.argv[1]);',
+    'const db = new DatabaseSync(process.argv[2]);',
     'db.exec("PRAGMA busy_timeout=5000; BEGIN IMMEDIATE;");',
     'process.stdout.write("READY\\n");',
-    'setTimeout(() => { db.exec("COMMIT;"); db.close(); }, Number(process.argv[2]));',
-  ].join("\n");
-  const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath, String(durationMs)], {
+    'setTimeout(() => { db.exec("COMMIT;"); db.close(); }, Number(process.argv[3]));',
+  ].join("\n"));
+  const child = spawn(process.execPath, [scriptPath, databasePath, String(durationMs)], {
     stdio: ["ignore", "pipe", "inherit"],
+    windowsHide: true,
   });
   await new Promise((resolve, reject) => {
     let output = "";
-    child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => {
+    let settled = false;
+    const finish = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      child.stdout.off("data", onData);
+      if (error) reject(error);
+      else resolve();
+    };
+    const onData = (chunk) => {
       output += chunk;
-      if (output.includes("READY\n")) resolve();
-    });
-    child.once("error", reject);
-    child.once("exit", (code) => {
-      if (!output.includes("READY\n")) reject(new Error("SQLite lock holder exited before acquiring its write lock (code " + code + ")."));
-    });
+      if (/(?:^|\n)READY\r?\n/.test(output)) finish();
+    };
+    const deadline = setTimeout(() => {
+      child.kill();
+      finish(new Error("SQLite lock holder did not report READY within 8 seconds."));
+    }, 8_000);
+    child.stdout.setEncoding("utf8").on("data", onData);
+    child.once("error", finish);
+    child.once("close", (code) => finish(new Error("SQLite lock holder closed before READY (code " + code + ").")));
   });
   return child;
 }
 
 async function waitForExit(child) {
-  if (child.exitCode !== null) return;
+  if (child.exitCode !== null || child.signalCode !== null) return;
   await new Promise((resolve, reject) => {
     child.once("error", reject);
-    child.once("exit", resolve);
+    child.once("close", resolve);
   });
 }
 
