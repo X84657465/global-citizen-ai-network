@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, isCandidateAdmissionPolicyApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -258,12 +258,17 @@ jobs:
             const admissionFilesComplete = Number.isSafeInteger(pr.changed_files) &&
               admissionFiles.length === pr.changed_files &&
               admissionFiles.every(file => typeof file.filename === 'string' && file.filename.trim());
-            const candidateAdmissionApplicable = prNumber !== 929 && (
-              !admissionFilesComplete ||
-              isCandidateAdmissionPolicyApplicable(admissionFiles.flatMap(file =>
-                [file.filename, file.previous_filename].filter(Boolean)
-              ))
+            const admissionChangedPaths = admissionFiles.flatMap(file =>
+              [file.filename, file.previous_filename].filter(Boolean)
             );
+            const factoryAdmissionApplicable = !admissionFilesComplete ||
+              isFactoryAcceptanceApplicable(admissionChangedPaths);
+            const candidatePolicyAdmissionApplicable = !admissionFilesComplete ||
+              isCandidateAdmissionPolicyApplicable(admissionChangedPaths);
+            // Full Factory acceptance and admission-policy changes both require this lane.
+            // PR #929 is the sole bootstrap exception because the trusted workflow is not on Main yet.
+            const candidateAdmissionApplicable = prNumber !== 929 &&
+              (factoryAdmissionApplicable || candidatePolicyAdmissionApplicable);
             let candidateAdmission = {
               applicable: candidateAdmissionApplicable,
               status: candidateAdmissionApplicable ? 'missing' : 'not_applicable'
