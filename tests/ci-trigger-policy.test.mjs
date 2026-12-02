@@ -141,9 +141,10 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
   assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
-  function cancelFor({ pullRequestRef = "", dispatchRef = "" } = {}) {
+  function cancelFor({ eventName = "pull_request", pullRequestRef = "", dispatchRef = "" } = {}) {
     return runInNewContext(cancelExpression[1], {
       github: {
+        event_name: eventName,
         event: {
           pull_request: { head: { ref: pullRequestRef } },
           client_payload: { head_ref: dispatchRef },
@@ -159,10 +160,12 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     "Factory repository_dispatch work must not be cancelled");
   assert.equal(cancelFor({ dispatchRef: "codex/issue-123" }), false,
     "durable issue dispatch work must not be cancelled");
-  assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), true,
-    "ordinary feature PR runs remain cancellable");
-  assert.equal(cancelFor({ dispatchRef: "feature/unrelated-change" }), true,
-    "ordinary dispatch runs remain cancellable");
+  assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), false,
+    "an active exact-SHA PR validation must finish instead of being cancelled by a newer PR event");
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "feature/unrelated-change" }), true,
+    "ordinary non-task dispatch runs remain cancellable");
+  assert.equal(cancelFor({ eventName: "push" }), true,
+    "superseded main push runs remain cancellable");
   assert.equal(workflowLevelConcurrency.includes("queue: max"), false);
 
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
