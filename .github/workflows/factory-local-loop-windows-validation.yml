@@ -125,9 +125,9 @@ jobs:
                 typeof path === 'string' && patterns.some(pattern => pattern.test(path))
               )
             );
-            const trustedRunner = context.eventName !== 'pull_request' ||
-              (context.payload.pull_request.head.repo.full_name === context.repo.owner + '/' + context.repo.repo &&
-               context.payload.pull_request.user.login === context.repo.owner);
+            const trustedRunner = context.eventName !== 'pull_request_target' ||
+              (context.payload.pull_request?.head?.repo?.full_name === context.repo.owner + '/' + context.repo.repo &&
+               context.payload.pull_request?.user?.login === context.repo.owner);
             core.setOutput('applicable', String(applicable));
             core.setOutput('trusted_runner', String(trustedRunner));
             core.info('Factory E2E applicable: ' + applicable);
