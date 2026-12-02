@@ -157,6 +157,10 @@ jobs:
           EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
         run: |
           $current = "true"
+          $checkedOutSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $checkedOutSha -cne $env:EXPECTED_HEAD_SHA) {
+            throw "Checked-out revision does not match the immutable candidate HEAD; failing closed."
+          }
           if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
             throw "Pull request identity is missing after Runner allocation; failing closed."
           }
