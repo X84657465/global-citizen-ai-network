@@ -889,3 +889,39 @@ test("merge audit rejects conflicting effective exact-head reviews at the merge 
   }
   assert.match(source, /hasCurrentHeadApproval: approved,\s*hasCurrentHeadChangesRequested,/);
 });
+
+test("merge audit uses terminal attempt updated_at only as a conservative historical bound", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const attemptCompletionEvidence =");
+  const end = source.indexOf("const summary =", start);
+  const gateStart = source.indexOf("const attemptBeforeMerge =", end);
+  const gateEnd = source.indexOf("if (attemptBeforeMerge && jobsBeforeMerge)", gateStart);
+  assert.ok(start >= 0 && end > start && gateStart > end && gateEnd > gateStart);
+  const evaluate = new Function("attempt", "selectedJobs", "run", "attemptNumber", "evidenceCutoff",
+    source.slice(start, end) + source.slice(gateStart, gateEnd) + "return attemptBeforeMerge && jobsBeforeMerge;");
+  const cutoff = Date.parse("2026-12-02T03:00:00Z");
+  const attempt = { status: "completed", conclusion: "success",
+    run_started_at: "2026-12-02T02:57:07Z", updated_at: "2026-12-02T02:57:23Z" };
+  const job = { runId: 42, runAttempt: 1, status: "completed", conclusion: "success",
+    completedAt: "2026-12-02T02:57:22Z" };
+  const cases = [
+    ["REST attempt without completed_at", {}, {}, true],
+    ["explicit valid completion", { completed_at: "2026-12-02T02:57:23Z" }, {}, true],
+    ["update after merge", { updated_at: "2026-12-02T03:01:00Z" }, {}, false],
+    ["missing both timestamps", { updated_at: undefined }, {}, false],
+    ["invalid explicit completion", { completed_at: "invalid" }, {}, false],
+    ["completion precedes start", { updated_at: "2026-12-02T02:56:00Z" }, {}, false],
+    ["job precedes attempt", {}, { completedAt: "2026-12-02T02:56:00Z" }, false],
+    ["job later than observation bound", {}, { completedAt: "2026-12-02T02:58:00Z" }, false],
+    ["job after merge", {}, { completedAt: "2026-12-02T03:01:00Z" }, false],
+    ["nonterminal attempt", { status: "in_progress" }, {}, false],
+    ["failed attempt", { conclusion: "failure" }, {}, false],
+    ["skipped required job", {}, { conclusion: "skipped" }, false],
+    ["wrong attempt job", {}, { runAttempt: 2 }, false],
+  ];
+  for (const [name, attemptChanges, jobChanges, expected] of cases) {
+    assert.equal(evaluate({ ...attempt, ...attemptChanges }, [{ ...job, ...jobChanges }],
+      { id: 42 }, 1, cutoff), expected, name);
+  }
+});
