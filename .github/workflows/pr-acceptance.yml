@@ -275,7 +275,32 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = policy.isFactoryE2EApplicable(changedFiles, pr.changed_files);
+            // pull_request_target checks out trusted default-branch policy, not PR code.
+            // Until this helper has landed on main, keep the same fail-closed classifier
+            // available inline so the candidate can validate without executing its files.
+            const isFactoryE2EApplicable = policy.isFactoryE2EApplicable ?? ((files, expectedCount) => {
+              const patterns = [
+                /^\\.github\\/workflows\\/(?:factory-|agent-task-preflight)/,
+                /^lib\\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\\.)|agent-(?:neural-decision|write-policy|generated-test-contract)\\.|ollama-)/,
+                /^scripts\\/(?:factory-|agent-factory-|ollama-|report-factory-|(?:prepare|select|resolve)-agent-task|generate-agent-(?:plan|patch)|apply-agent-patch-to-scratch|publish-agent-patch)/,
+                /^scripts\\/windows\\/(?:Start|Test)-FactoryWorker\\.ps1$/,
+                /^supabase\\/functions\\/factory-coordinator\\//,
+                /^supabase\\/migrations\\/\\d+_factory_/,
+                /^supabase\\/tests\\/factory_/,
+                /^tests\\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\\.)|agent-(?:neural-decision|write-policy|generated-test-contract)\\.|factory-|ollama-)/
+              ];
+              if (!Number.isSafeInteger(expectedCount) || expectedCount < 0 ||
+                  !Array.isArray(files) || files.length >= 3000 || files.length !== expectedCount) return true;
+              const validPath = value => typeof value === 'string' && value.trim().length > 0;
+              const validEntry = file => !!file && typeof file === 'object' && !Array.isArray(file) &&
+                validPath(file.filename) &&
+                (file.previous_filename === undefined || validPath(file.previous_filename)) &&
+                (file.status !== 'renamed' || validPath(file.previous_filename));
+              if (!files.every(validEntry)) return true;
+              return files.some(file => [file.filename, file.previous_filename].some(path =>
+                typeof path === 'string' && patterns.some(pattern => pattern.test(path))));
+            });
+            const factoryApplicable = isFactoryE2EApplicable(changedFiles, pr.changed_files);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
