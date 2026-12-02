@@ -1,17 +1,17 @@
 name: CI
 run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'CI metadata-only' || 'CI' }} — ${{ github.event.pull_request.head.sha || github.sha }}
-# Superseded main/non-task PR runs are safe to cancel: only the newest exact SHA matters.
-# Never cancel task PR or task-dispatch runs because their CI jobs can write durable Factory state.
+# Each workflow run gets an independent queue slot. The exact-HEAD resolver skips
+# stale candidates before expensive jobs; durable Factory writers keep job-level locks.
 
 concurrency:
-  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) && format('task-run-{0}', github.run_id) || github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
-  cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) }}
+  group: global-citizen-ai-network-ci-run-${{ github.run_id }}
+  cancel-in-progress: false
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]
+    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682, bootstrap/factory-candidate-admission]
     types: [opened, edited, reopened, synchronize]
   repository_dispatch:
     types: [ai-task-ci]
@@ -873,3 +873,216 @@ jobs:
           path: ${{ runner.temp }}/ci-failure-diagnostics.json
           if-no-files-found: error
           retention-days: 90
+
+
+  candidate-admission-policy-tap:
+    name: Generate candidate admission policy TAP — GitHub-hosted
+    needs: [resolve-candidate]
+    outputs:
+      applicable: ${{ steps.applicability.outputs.applicable }}
+    if: >-
+      github.event_name == 'pull_request' &&
+      needs.resolve-candidate.result == 'success' &&
+      needs.resolve-candidate.outputs.is_current_head == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout exact candidate revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+          package-manager-cache: false
+      - name: Resolve candidate policy-lane applicability against stable PR identity
+        id: applicability
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, existsSync } from "node:fs";
+          const token = process.env.GH_TOKEN;
+          const repository = process.env.GH_REPOSITORY;
+          const prNumber = Number(process.env.PR_NUMBER);
+          const baseSha = process.env.EXPECTED_BASE_SHA;
+          const headSha = process.env.EXPECTED_HEAD_SHA;
+          const apiUrlRaw = process.env.GH_API_URL || "https://api.github.com";
+          const apiUrl = apiUrlRaw.endsWith("/") ? apiUrlRaw.slice(0, -1) : apiUrlRaw;
+          const repoParts = typeof repository === "string" ? repository.split("/") : [];
+          if (!token || repoParts.length !== 2 ||
+              repoParts.some((part) => !/^[A-Za-z0-9_.-]+$/.test(part)) ||
+              !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+              !/^[0-9a-f]{40}$/.test(baseSha || "") ||
+              !/^[0-9a-f]{40}$/.test(headSha || "")) {
+            throw new Error("Stable candidate policy applicability inputs are invalid.");
+          }
+          const [owner, name] = repoParts;
+          const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28" };
+          const api = apiUrl + "/repos/" + owner + "/" + name;
+          const readIdentity = async () => {
+            const response = await fetch(api + "/pulls/" + prNumber, { headers });
+            if (!response.ok) throw new Error("Unable to resolve PR identity: HTTP " + response.status);
+            const pr = await response.json();
+            if (pr.base?.sha !== baseSha || pr.head?.sha !== headSha) {
+              throw new Error("PR identity changed from the immutable workflow event SHAs.");
+            }
+            if (!Number.isSafeInteger(pr.changed_files) || pr.changed_files < 0) {
+              throw new Error("PR changed-file count is invalid.");
+            }
+            return pr.changed_files;
+          };
+          const expectedCount = await readIdentity();
+          const changedFiles = [];
+          let complete = false;
+          for (let page = 1; page <= 31; page += 1) {
+            const response = await fetch(
+              api + "/pulls/" + prNumber + "/files?per_page=100&page=" + page,
+              { headers }
+            );
+            if (!response.ok) throw new Error("Unable to resolve PR changed files: HTTP " + response.status);
+            const files = await response.json();
+            if (!Array.isArray(files)) throw new Error("PR changed-files response is invalid.");
+            changedFiles.push(...files);
+            if (files.length < 100) {
+              complete = true;
+              break;
+            }
+          }
+          if (!complete) throw new Error("PR changed-file pagination exceeded the safety limit.");
+          const finalCount = await readIdentity();
+          if (finalCount !== expectedCount || changedFiles.length !== expectedCount ||
+              new Set(changedFiles.map(file => file?.filename)).size !== changedFiles.length ||
+              changedFiles.some(file => typeof file?.filename !== "string" || !file.filename.trim() ||
+                (file.status === "renamed" && (typeof file.previous_filename !== "string" || !file.previous_filename.trim())) ||
+                (file.previous_filename != null && (typeof file.previous_filename !== "string" || !file.previous_filename.trim())))) {
+            throw new Error("Incomplete or invalid candidate policy changed-file evidence.");
+          }
+          const policyPaths = new Set([
+            ".github/workflows/ci.yml",
+            ".github/workflows/factory-candidate-admission.yml",
+            ".github/workflows/agent-task-preflight.yml",
+            ".github/workflows/factory-exact-head-linux-regression.yml",
+            ".github/workflows/main-merge-audit.yml",
+            "lib/agent-factory-publication-fencing.mjs",
+            "tests/factory-candidate-admission-policy.test.mjs",
+            "scripts/factory-candidate-policy-applicability.mjs",
+            "scripts/pr-acceptance-policy.cjs",
+            ".github/workflows/pr-acceptance.yml",
+            "tests/pr-acceptance-policy.test.mjs",
+          ]);
+          const touchesPolicy = changedFiles.some((file) =>
+            policyPaths.has(file.filename) || policyPaths.has(file.previous_filename)
+          );
+          const candidateTestExists = existsSync("tests/factory-candidate-admission-policy.test.mjs");
+          if (touchesPolicy && !candidateTestExists) {
+            throw new Error("Applicable candidate changes Factory admission policy but omits its required regression test.");
+          }
+          const result = {
+            applicable: touchesPolicy || candidateTestExists,
+            touches_policy: touchesPolicy,
+            candidate_test_present: candidateTestExists,
+            base_sha: baseSha,
+            head_sha: headSha,
+            changed_file_count: changedFiles.length,
+          };
+          appendFileSync(process.env.GITHUB_OUTPUT, "applicable=" + String(result.applicable) + String.fromCharCode(10));
+          console.log("CANDIDATE_ADMISSION_POLICY_APPLICABILITY=" + JSON.stringify(result));
+          NODE
+
+      - name: Run candidate admission policy regression tests with TAP evidence
+        if: steps.applicability.outputs.applicable == 'true'
+        run: node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap"
+      - name: Upload candidate admission policy TAP
+        if: success() && steps.applicability.outputs.applicable == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-candidate-policy-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-candidate-policy.tap
+          if-no-files-found: error
+          retention-days: 1
+
+  candidate-admission-policy-regression:
+    name: Candidate admission policy regression — GitHub-hosted
+    needs: [resolve-candidate, candidate-admission-policy-tap]
+    if: >-
+      always() &&
+      github.event_name == 'pull_request' &&
+      needs.resolve-candidate.result == 'success' &&
+      needs.resolve-candidate.outputs.is_current_head == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Require successful candidate TAP producer and explicit applicability
+        env:
+          PRODUCER_RESULT: ${{ needs.candidate-admission-policy-tap.result }}
+          APPLICABLE: ${{ needs.candidate-admission-policy-tap.outputs.applicable }}
+        run: |
+          test "$PRODUCER_RESULT" = success
+          case "$APPLICABLE" in
+            true|false) ;;
+            *) echo "Candidate policy applicability output is missing or invalid." >&2; exit 1 ;;
+          esac
+      - name: Record non-applicable candidate policy lane
+        if: needs.candidate-admission-policy-tap.outputs.applicable != 'true'
+        run: echo "CANDIDATE_ADMISSION_POLICY_NOT_APPLICABLE"
+      - name: Checkout trusted base TAP verifier
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up Node.js
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+          package-manager-cache: false
+      - name: Verify immutable trusted parser
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        env:
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE_SHA"
+          test "$(git hash-object lib/agent-factory-local-sandbox.mjs)" = "$(git rev-parse "$EXPECTED_BASE_SHA:lib/agent-factory-local-sandbox.mjs")"
+      - name: Verify trusted TAP parser fixtures
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        run: node --test tests/agent-factory-local-sandbox.test.mjs
+      - name: Download candidate admission policy TAP
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: factory-candidate-policy-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-candidate-policy
+      - name: Verify candidate-controlled TAP in isolated job
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        run: |
+          report="$RUNNER_TEMP/factory-candidate-policy/factory-candidate-policy.tap"
+          test -f "$report"
+          test ! -L "$report"
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import { parseStrictTapSummary } from "./lib/agent-factory-local-sandbox.mjs"; const result = parseStrictTapSummary(readFileSync(process.argv[1], "utf8")); console.log(JSON.stringify(result)); if (!result.valid) process.exit(1);' "$report"
