@@ -65,6 +65,7 @@ on:
       - tests/pr-acceptance-run-association.test.mjs
       - tests/factory-local-loop-e2e-oracle.test.mjs
       - lib/agent-factory-*.mjs
+      - lib/agent-factory-notes.md
       - lib/agent-factory/**
       - lib/agent-publisher-*.mjs
       - lib/agent-task-pr-metadata*.mjs

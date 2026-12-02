@@ -216,6 +216,7 @@ test("Windows E2E admits same-repository owner PRs for Factory changed paths", (
     "scripts/run-unit-tests.mjs",
     "scripts/pr-acceptance-policy.cjs",
     "lib/github-pagination.mjs",
+    "lib/agent-factory-notes.md",
     "tests/pr-acceptance-policy.test.mjs",
     "tests/pr-acceptance-run-association.test.mjs",
     "tests/factory-local-loop-e2e-oracle.test.mjs",
