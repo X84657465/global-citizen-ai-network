@@ -154,12 +154,13 @@ Before any integration can be enabled, tests must use disposable non-production 
 2. User A cannot read User B's private receipt by direct ID, list query, pagination, cache hit, or timing side channel.
 3. Workspace member removal and grant revocation prevent subsequent reads.
 4. A caller cannot override owner, tenant, workspace, audience, or role using request parameters or headers.
-5. Expired and withdrawn receipts are not served, including through caches; a null `expires_at` receipt is rejected if its policy-approved retention class is missing, expired, or has no finite maximum lifetime.
+5. Expired and withdrawn receipts are not served, including through caches; every v1 receipt must have a non-null, finite `expires_at`; any null or missing expiry is rejected.
 6. Missing, malformed, expired, revoked, wrong-audience, and insufficient-scope credentials fail closed.
 7. Unknown fields, unknown major versions, malformed timestamps, oversized payloads, and invalid provenance are rejected.
 8. Producer outage, timeout, rate limiting, and malformed responses do not cause fallback to private Factory data or stale authorization.
 9. No write method, generic query, internal URL, raw artifact, or private control-plane field is reachable.
-10. Audit records contain only the approved minimal fields and no credentials or raw internal evidence.\n11. The consumer validator asserts JSON Schema `format: date-time` (not annotation-only), rejects null `expires_at`, and enforces `published_at < expires_at`, `updated_at <= expires_at`, and current time before expiry at read time.
+10. Audit records contain only the approved minimal fields and no credentials or raw internal evidence.
+11. The consumer validator asserts JSON Schema `format: date-time` (not annotation-only), rejects null `expires_at`, and enforces `published_at < expires_at`, `updated_at <= expires_at`, and current time before expiry at read time.
 
 Tests must record exact producer and consumer commit SHAs, schema digest, test command, environment class, and terminal result. Mocks and source-text assertions are useful unit coverage but do not replace authorization integration tests.
 
