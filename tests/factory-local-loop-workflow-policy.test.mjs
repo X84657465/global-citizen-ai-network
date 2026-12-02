@@ -164,11 +164,18 @@ test("Factory acceptance summary requires every actual producer step outcome, ne
   assert.match(summary, /Verified upstream step outcome:/);
 });
 
-test("Factory producer requires E2E for malformed individual API file entries", () => {
+test("Factory producer requires E2E for malformed individual API file entries", async () => {
   const start = workflow.indexOf("const expectedFileCount =");
   const end = workflow.indexOf("const trustedRunner =", start);
   assert.ok(start >= 0 && end > start, "scope classifier must exist");
-  const classify = new Function("files", "pullResponse", workflow.slice(start, end) + "\nreturn applicable;");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const classify = new AsyncFunction(
+    "pull", "baseSha", "headSha", "github", "context",
+    workflow.slice(start, end) + "\nreturn applicable;",
+  );
+  const baseSha = "a".repeat(40);
+  const headSha = "b".repeat(40);
+  const context = { repo: { owner: "owner", repo: "repo" }, issue: { number: 945 } };
   for (const [entry, expected] of [
     [null, true], [{}, true], [{ filename: "" }, true],
     [{ filename: "   " }, true], [{ filename: "README.md", status: "renamed" }, true],
@@ -178,7 +185,21 @@ test("Factory producer requires E2E for malformed individual API file entries", 
     [{ filename: "lib/agent-factory-local-queue.mjs" }, true],
     ["README.md", true],
   ]) {
-    assert.equal(classify([entry], { data: { changed_files: 1 } }), expected, JSON.stringify(entry));
+    const pull = { changed_files: 1, base: { sha: baseSha }, head: { sha: headSha } };
+    const github = {
+      request: async () => ({ data: {
+        base_commit: { sha: baseSha }, head_commit: { sha: headSha }, files: [entry],
+      } }),
+      rest: { pulls: { get: async () => ({ data: pull }) } },
+    };
+    assert.equal(await classify(pull, baseSha, headSha, github, context), expected, JSON.stringify(entry));
   }
-  assert.equal(classify(Array(1), { data: { changed_files: 1 } }), true);
+  const sparseEntryPull = { changed_files: 1, base: { sha: baseSha }, head: { sha: headSha } };
+  const sparseEntryGithub = {
+    request: async () => ({ data: {
+      base_commit: { sha: baseSha }, head_commit: { sha: headSha }, files: [undefined],
+    } }),
+    rest: { pulls: { get: async () => ({ data: sparseEntryPull }) } },
+  };
+  assert.equal(await classify(sparseEntryPull, baseSha, headSha, sparseEntryGithub, context), true);
 });
