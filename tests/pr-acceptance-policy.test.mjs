@@ -742,7 +742,7 @@ test("conflicting current-head reviews hold acceptance, including on pre-bootstr
 });
 
 
-test("Factory-owned SQL changes require full Factory acceptance in both policy and trusted fallback", async () => {
+test("All top-level SQL migrations and tests require full Factory acceptance in both policy and trusted fallback", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const start = source.indexOf("            const isFactoryAcceptanceApplicable =");
@@ -796,15 +796,15 @@ test("Factory-owned SQL changes require full Factory acceptance in both policy a
     ],
     [
       "supabase/migrations/20261118003031_initial_schema.sql",
-      false
+      true
     ],
     [
       "supabase/tests/database_security.test.sql",
-      false
+      true
     ],
     [
       "supabase/migrations/20261203000000_not_factory_contract.sql",
-      false
+      true
     ],
     [
       "supabase/tests/factory_subdir/contract.test.sql",
@@ -813,7 +813,13 @@ test("Factory-owned SQL changes require full Factory acceptance in both policy a
     [
       "supabase/tests/factory_contract.txt",
       false
-    ]
+    ],
+    ["supabase/migrations/20261203000000_generic_schema_change.sql", true],
+    ["supabase/tests/generic_schema_contract.sql", true],
+    ["supabase/migrations/README.md", false],
+    ["supabase/tests/notes.md", false],
+    ["supabase/migrations/other/nested.sql", false],
+    ["docs/schema.sql", false]
   ];
   for (const [path, expected] of cases) {
     assert.equal(isFactoryAcceptanceApplicable([path]), expected, path);

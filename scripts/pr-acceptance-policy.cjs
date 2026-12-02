@@ -34,9 +34,8 @@ function isFactoryAcceptancePath(path) {
   return typeof path === "string" && (
     FACTORY_ACCEPTANCE_EXACT_PATHS.has(path) ||
     path.startsWith("supabase/functions/factory-coordinator/") ||
-    // Factory-owned SQL naming contract; generic SQL remains separately validated.
-    /^supabase\/migrations\/[0-9]{14}_factory_[^/]+\.sql$/.test(path) ||
-    /^supabase\/tests\/factory_[^/]+\.test\.sql$/.test(path) ||
+    // SQL filenames do not establish impact: conservatively require Factory E2E.
+    /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(path) ||
     (path.startsWith("lib/agent-factory-local-") && path.endsWith(".mjs")) ||
     (path.startsWith("tests/agent-factory-local-") && path.endsWith(".test.mjs"))
   );

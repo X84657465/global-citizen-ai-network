@@ -159,8 +159,7 @@ jobs:
                   ]);
                   return changedFiles.some(value => exactPaths.has(value) ||
                     value.startsWith('supabase/functions/factory-coordinator/') ||
-                    /^supabase\/migrations\/[0-9]{14}_factory_[^/]+\.sql$/.test(value) ||
-                    /^supabase\/tests\/factory_[^/]+\.test\.sql$/.test(value) ||
+                    /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(value) ||
                     (value.startsWith('lib/agent-factory-local-') && value.endsWith('.mjs')) ||
                     (value.startsWith('tests/agent-factory-local-') && value.endsWith('.test.mjs')));
                 };
