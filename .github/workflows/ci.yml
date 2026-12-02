@@ -108,10 +108,9 @@ jobs:
           retention-days: 90
 
   quality:
-    # Read-only validation does not mutate durable Factory state. Let the
-    # single self-hosted Runner's native queue serialize it instead of placing
-    # quality checks behind the shared state-writer concurrency queue.
-    name: Windows Runner quality gates — tests, types, lint, audit and production build
+    # Hosted Linux runs cross-platform read-only quality gates; this job does not mutate durable Factory state.
+    # Reserve the scarce Windows Runner for Windows/Ollama and required integration.
+    name: Linux hosted quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
     permissions:
       contents: read
@@ -136,7 +135,10 @@ jobs:
          github.event.client_payload.head_sha != '' &&
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 35
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
@@ -155,6 +157,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
           EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+        shell: pwsh
         run: |
           $current = "true"
           $checkedOutSha = (git rev-parse HEAD).Trim()
@@ -196,29 +199,6 @@ jobs:
       - name: Install locked dependencies
         if: steps.head-check.outputs.current == 'true'
         run: npm ci --no-audit --no-fund
-      - name: Verify Windows Runner, Docker and Ollama
-        if: steps.head-check.outputs.current == 'true'
-        env:
-          OLLAMA_BASE_URL: "http://127.0.0.1:11434"
-        run: |
-          docker info
-          if ($LASTEXITCODE -ne 0) { throw "Docker Engine is unavailable on the Windows Runner." }
-          $tagsUrl = "$($env:OLLAMA_BASE_URL.TrimEnd('/'))/api/tags"
-          try {
-            $ollama = Invoke-RestMethod -Uri $tagsUrl -Method Get -TimeoutSec 10
-          } catch {
-            throw "Ollama API is unavailable on the Windows Runner."
-          }
-          $models = @($ollama.models | Where-Object { $_.name })
-          if ($models.Count -eq 0) { throw "No local Ollama model is installed." }
-          Write-Host ("Ollama models available: " + $models.Count)
-      - name: Verify bounded local Ollama inference
-        if: steps.head-check.outputs.current == 'true'
-        env:
-          OLLAMA_BASE_URL: "http://127.0.0.1:11434"
-          GCAN_OLLAMA_MODEL: "qwen3:8b"
-          OLLAMA_SMOKE_TIMEOUT_MS: "180000"
-        run: node scripts/ollama-smoke-test.mjs
       - name: Migration filename safety guard
         if: steps.head-check.outputs.current == 'true'
         id: migration-guard
@@ -239,13 +219,14 @@ jobs:
         if: steps.head-check.outputs.current == 'true'
         id: script-syntax
         run: |
-          node --check scripts/generate-agent-patch.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --check scripts/agent-factory-v2-controller.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --check scripts/resolve-agent-task-pr.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --check lib/agent-factory-controller.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --check lib/agent-factory-state-machine.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --check lib/agent-factory-state-store.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --check lib/agent-factory-policy.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          set -euo pipefail
+          node --check scripts/generate-agent-patch.mjs
+          node --check scripts/agent-factory-v2-controller.mjs
+          node --check scripts/resolve-agent-task-pr.mjs
+          node --check lib/agent-factory-controller.mjs
+          node --check lib/agent-factory-state-machine.mjs
+          node --check lib/agent-factory-state-store.mjs
+          node --check lib/agent-factory-policy.mjs
       - name: Verify CI trigger and Runner policy
         if: steps.head-check.outputs.current == 'true'
         id: ci-trigger-policy
@@ -281,13 +262,20 @@ jobs:
           LINT: ${{ steps.lint.outcome }}
           PRODUCTION_BUILD: ${{ steps.production-build.outcome }}
         run: |
-          $taskOutcomes = @($env:MIGRATION_GUARD, $env:SCHEMA_GUARD, $env:PRODUCTION_AUDIT, $env:FULL_AUDIT, $env:SCRIPT_SYNTAX, $env:CI_TRIGGER_POLICY, $env:UNIT_TESTS, $env:TYPE_CHECK, $env:LINT, $env:PRODUCTION_BUILD)
-          if ($taskOutcomes -contains "failure") {
-            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=task" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-          } else {
-            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=system" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-          }
-
+          if [[ "$MIGRATION_GUARD" == "failure" ||
+                "$SCHEMA_GUARD" == "failure" ||
+                "$PRODUCTION_AUDIT" == "failure" ||
+                "$FULL_AUDIT" == "failure" ||
+                "$SCRIPT_SYNTAX" == "failure" ||
+                "$CI_TRIGGER_POLICY" == "failure" ||
+                "$UNIT_TESTS" == "failure" ||
+                "$TYPE_CHECK" == "failure" ||
+                "$LINT" == "failure" ||
+                "$PRODUCTION_BUILD" == "failure" ]]; then
+            printf 'scope=task\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'scope=system\n' >> "$GITHUB_OUTPUT"
+          fi
   build:
     needs: [resolve-candidate, quality]
     permissions:

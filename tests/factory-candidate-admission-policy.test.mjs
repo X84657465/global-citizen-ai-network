@@ -73,7 +73,10 @@ test("CI coalesces stale ordinary PR runs and rechecks exact HEAD after Runner a
   const headCheck = qualityJob.indexOf("name: Revalidate exact PR HEAD after Runner allocation");
   const dependencyInstall = qualityJob.indexOf("name: Install locked dependencies");
   assert.ok(headCheck >= 0 && dependencyInstall > headCheck,
-    "exact HEAD must be rechecked before dependency installation on the self-hosted Runner");
+    "exact HEAD must be rechecked before dependency installation on the hosted Linux Runner");
+  assert.match(qualityJob, /runs-on: ubuntu-latest/);
+  assert.match(qualityJob, /defaults:\n\s+run:\n\s+shell: bash/);
+  assert.match(qualityJob, /name: Revalidate exact PR HEAD after Runner allocation[\s\S]*?shell: pwsh/);
   assert.match(qualityJob, /git rev-parse HEAD/);
   assert.match(qualityJob, /current_head: \$\{\{ steps\.head-check\.outputs\.current \}\}/);
   assert.match(qualityJob, /name: Set up Node\.js\n\s+if: steps\.head-check\.outputs\.current == 'true'/);
