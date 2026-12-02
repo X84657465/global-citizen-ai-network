@@ -34,6 +34,7 @@ permissions:
 jobs:
   vulnerabilities-scan:
     name: Vulnerabilities scan
+    if: ${{ secrets.DEBRICKED_TOKEN != '' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -41,3 +42,13 @@ jobs:
       - uses: debricked/actions@v4
         env:
           DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}
+
+  configuration:
+    name: Debricked configuration status
+    if: ${{ secrets.DEBRICKED_TOKEN == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report missing optional scanner credential
+        run: |
+          echo "::warning::Debricked scan was not run because DEBRICKED_TOKEN is not configured."
+          echo "This is an external scanner configuration gap, not a source-code vulnerability result."
