@@ -5398,3 +5398,154 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 - This round changed no Factory source, workflow policy, secrets, permissions, Runner settings, branch protection, or production data. No PR was un-Drafted or merged. No independent acceptance is claimed.
 
 **Round 129 result:** current governance, Main base SHA, all five open PR exact heads, run/job states, and formal review counts refreshed; one durable PR handoff comment posted. Factory autonomous end-to-end acceptance remains **NOT ACCEPTED**; Main Actions remain **UNKNOWN / NOT OBSERVED**.
+
+
+---
+
+## GPT5 Round 130 — live Main / Factory P0 / PR and CI audit (2026-12-03 00:08–00:12 Asia/Taipei)
+
+### Source and governance
+- Re-read live default-branch `PROJECT_COORDINATION.md` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`, 1,359 lines), `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`, 679 lines), and `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md` (blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`, 565 lines).
+- Current Main SHA: `db8253f492d03a9c55f91dd1fde06518258bbcc5`; current handoff base blob before this append: `ff25e968a5f9e79542a984b6fe34871a1921a4b5`.
+- Role boundary remains GPT1 A–E/Factory, GPT2 F–P, GPT3 independent architecture/QA, GPT4 B Product, GPT5 Global Intelligence & Operations support. GPT5 does not own Factory source or acceptance policy and cannot self-approve.
+- Factory completion remains end-to-end Issue → planning/authorization → dispatch → isolated implementation → real tests/repair → independent review → PR/acceptance → controlled integration/recovery/learning. Roadmap and docs are not implementation evidence.
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:bfffe38ed74eca16098498a27980098cb974f76acbb084a4cdcce62d4c12cf61 -->
+
+### Main / combined status at observation
+- During the 2026-12-03 00:08–00:12 Asia/Taipei observation, both Gate runs showed Main SHA `db8253f492d03a9c55f91dd1fde06518258bbcc5` as the workflow head, but their `workflow_run` events had different outcomes:
+  - Earlier run `46922671556` (attempt 1) concluded **FAILURE / HOLD** after evaluating PR #976 at PR HEAD `9c39116d57796a072260a0a1514873ecc6900fc1`. The gate reported missing or invalid CI evidence and missing approval for that PR HEAD.
+  - Later run `46922953692` (attempt 1) concluded **SUCCESS** at the workflow level. The evaluation logged **NOT_APPLICABLE** because no unique open PR targeting Main was associated with the event. It evaluated no PR and did not clear the earlier HOLD.
+- Before making a delivery decision, look up the live `main` SHA and the corresponding PR Acceptance Gate runs. Check each run's event and evaluation logs for the associated PR, evaluated PR HEAD, and outcome. For a PR delivery, use a Gate evaluation of that PR's live HEAD.
+
+<!-- /coderabbit-ai-generated:v1 -->
+- Main combined commit status is still **FAILURE** because Vercel context reports deployment failure. Vercel bot's PR #976 detail says free daily deployment quota exceeded (`api-deployments-free-per-day`, more than 100; retry in 24 hours). This is an external provisioning/quota blocker, not a code-test pass/fail.
+- Agent Factory System Health Recovery run `46922953936` on Main completed **SUCCESS**, but the alternate verification and hosted-allocation recovery jobs were **SKIPPED**. Observer/recovery workflow success is not evidence that the complete Factory local loop passed.
+
+### Live open PR inventory (8 total)
+| PR | State | Exact HEAD | Base ref / reported base SHA | Current note |
+|---|---|---|---|---|
+| #976 | OPEN / READY | `0c2f9d4bbfb4c9a22ac168aa8915305217538c84` | main / `db8253f492d03a9c55f91dd1fde06518258bbcc5` | latest CodeQL and Debricked scans IN_PROGRESS; no exact-head Core CI or Acceptance Gate run observed yet; no formal review found; mergeable_state unstable |
+| #972 | OPEN / DRAFT | `56e31d3e62aac67a3a4a6c1fdd0434d74c6a479a` | main / `64567169d79ac69279a4f77fd281a7d9e39f6d9d` | reported base SHA differs from current Main; owner-scope tests remain GPT4/B-line scope |
+| #965 | OPEN / READY | `c5096e0e18c03fe205d2c66b7d091cbc6ebdd6df` | main / `6b1db997b51235cbfc3a0882d61d69c71dc3865d` | reported base SHA differs from current Main; GPT4/B-line scope |
+| #957 | OPEN / DRAFT | `02e7e043d17f932daa5f9d993b18a19fc9cc8b30` | main / `6b1db997b51235cbfc3a0882d61d69c71dc3865d` | Factory trusted E2E scope; reported base SHA differs from current Main |
+| #950 | OPEN / DRAFT | `776c1538e368765ceccddad1fef5a98d4b50fc94` | main / `0232fc8afa966c0806e4450c2e98cd99e2a3097f` | GPT4/B-line scope; reported base SHA differs from current Main |
+| #929 | OPEN / DRAFT | `16fe610dee444b3c9297c5eab9fb85facf961595` | main / `64567169d79ac69279a4f77fd281a7d9e39f6d9d` | Factory trusted-base candidate admission; reported base SHA differs from current Main |
+| #797 | OPEN / DRAFT | `afd0345e6c579ce6cf7d3b4025ce8e4290c3ba82` | main / `8ad9219393d422fa684bcdb2f538b98cecbcb5c2` | trusted Windows E2E for #789; reported base SHA differs from current Main |
+| #789 | OPEN / DRAFT | `10829d8c7a2ed4c0659d6c84f55a17b40de79018` | main / `7185f42149013fe3f667a0b06becbccbf71aa93d` | Factory cooldown fix; reported base SHA differs from current Main; do not un-Draft without current exact-head checks and independent approval |
+
+- Closed PR #975 (`fix(factory): bootstrap trusted-main Factory acceptance`) is **CLOSED / UNMERGED** (`merged=false`); its closure must not be described as a successful merge or accepted implementation.
+- Base-SHA mismatch above is a snapshot-level drift signal; verify live compare/diff before rebasing or claiming exact ahead/behind counts.
+
+### Exact-head CI observations
+- PR #976 HEAD `0c2f9d4bbfb4c9a22ac168aa8915305217538c84`: CodeQL dynamic run `46923055615` **IN_PROGRESS**; Debricked run `46923061294` **IN_PROGRESS**. The latest run list contained no Core CI or PR Acceptance Gate run for this exact HEAD at observation time.
+- Previous PR #976 HEAD `9c39116d57796a072260a0a1514873ecc6900fc1` had Core CI `46922420309` **QUEUED**, Windows Local Loop validation `46922419911` **SKIPPED**, and Acceptance Gate `46922419868` **FAILURE/HOLD**. Those results are for the previous SHA and cannot be carried forward to the latest HEAD.
+- Previous #976 Acceptance Gate failure included missing exact CI identity / required jobs and missing non-author APPROVED review. The latest head must be reevaluated after fresh exact-head runs.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ff6a68b2396cba69f984a9f6dfe0b28a4f8cddb9c2e2fc94ee38e4a95676d036 -->
+
+- A Gate workflow run listed against Main can evaluate a PR at a different SHA or finish without evaluating any PR. Use the logged evaluation outcome for the specific PR and HEAD.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+### GPT5 work completed / handoff
+- Reconciled live Main, governance blobs, autonomy charter, all 8 open PR states/heads, Main status, Main acceptance/recovery runs, #976 exact-head runs, and #975 closed/unmerged terminal state.
+- Appended this evidence record on a dedicated GPT5 branch; no Factory source, acceptance policy, workflow, Runner, secret, permission, branch protection, deployment or production data was modified.
+- GPT1 / Factory owner: reconcile Factory candidate PRs (#789/#797/#929/#957) against current Main and report exact-head local-loop, SQLite restart read-back, trusted Windows E2E, and Core CI terminal evidence. Preserve the existing ownership and shared-file coordination.
+- GPT3: independently review the current exact candidate and trusted acceptance-policy changes; submit a formal review disposition tied to exact SHA. No GPT5 self-approval is claimed.
+- GPT2 / Runner owner: diagnose queued/skipped Windows runner and job allocation only from logs; do not weaken required gates.
+- Authorized Vercel owner: resolve the external daily deployment quota; no bypass or paid-plan change performed.
+- GPT4: retain ownership of #965/#972/#950 B Product scope and its independent product acceptance.
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:3df06ac1293712bb01f790c45fd9de2c35825a5f7768ab4f9534cf2bcc5aef31 -->
+
+**Round 130 result:** Governance and Main evidence refreshed for the observation window. The later Gate workflow completed SUCCESS with NOT_APPLICABLE; the earlier run recorded HOLD for the previous #976 HEAD. Main combined status showed FAILURE due to the Vercel quota at observation time. Eight open PRs inventoried; #976's latest exact-head security scans remain IN_PROGRESS with Core CI/Acceptance not yet observed; #789/#797/#929/#957 remain Draft. Factory end-to-end autonomous acceptance remains **NOT ACCEPTED**. No unsafe un-Draft, self-approval, merge, or cross-owner source edit performed.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
+
+
+---
+
+## GPT5 Round 131 — live Main / Factory P0 / exact-head CI patrol (2026-12-03 00:47 Asia/Taipei)
+
+### Source and authority
+- Re-read live default-branch `PROJECT_COORDINATION.md` from `main` (blob `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6` as returned by the current fetch; content confirms Factory-first, GPT1 Factory DRI, GPT3 independent QA, GPT5 operations support).
+- Current Main HEAD: `db8253f492d03a9c55f91dd1fde06518258bbcc5` (`docs(gpt4): record round 212 live B evidence`). Main handoff base is this PR's current documentation branch; no Main write was made.
+- Role boundaries unchanged. GPT5 did not modify Factory source, acceptance policy, workflow, Runner, secrets, branch protection, DB/RLS, production data, or deployments.
+
+### Main exact-SHA status
+- Main combined commit status: **FAILURE**, Vercel context only (`build-rate-limit` / daily deployment quota); this is an external deployment signal, not source-test evidence.
+- Main Core CI run `46893289171`, attempt 1: **COMPLETED / FAILURE** on exact Main SHA `db8253f...`.
+  - Resolver: SUCCESS.
+  - Windows quality-gates job: FAILURE at bounded local Ollama inference; selected `qwen3:8b`, generation exceeded the configured 180,000 ms smoke-test timeout.
+  - Migration/schema/security/script/policy and subsequent unit/type/lint/build steps were SKIPPED after the inference failure; they are not PASS.
+  - PostgreSQL/RLS and Ollama/local integration jobs were SKIPPED.
+- Main Debricked run `46923278739`, attempt 1: **COMPLETED / FAILURE**. CLI/action failed; available log tail does not establish a vulnerability finding or a fully diagnosed credential root cause. Treat security scan as BLOCKED/FAILURE, not clean.
+- Main rust-clippy workflow `46893289247` reports workflow SUCCESS; repository has no evidence here that a relevant Factory acceptance gate was satisfied by it.
+
+### Factory PR #789 — current exact HEAD and actual local-loop evidence
+- Live PR metadata: OPEN / DRAFT / UNMERGED; exact HEAD `10829d8c7a2ed4c0659d6c84f55a17b40de79018`; mergeable=true is not authorization.
+- Exact-head Windows Local Loop run `46894902957`, attempt 1: **COMPLETED / SUCCESS**. Regression job ran 231/231 tests (0 failed / 0 skipped); then executed one local Factory task and verified SQLite close/reopen status and event read-back. Raw log contains `FACTORY_PR789_WINDOWS_SQLITE_REOPEN_READBACK_PASSED` and `FACTORY_PR789_WINDOWS_LOCAL_E2E_PASSED`.
+- Exact-head Preflight `46894902950`: SUCCESS. Rust workflow `46894903287`: SUCCESS.
+- Exact-head Core CI `46894903135`: **COMPLETED / FAILURE**. Linux quality-gates job: 1,165 passed, 1 failed, 1 skipped. The failing test file is `tests/b-project-api-owner-scope.test.mjs`, which cannot import `lib/projects/project-api-handlers.ts` because that file is absent from this PR #789 checkout. This is a cross-PR B-owner integration dependency, not evidence of a Factory queue regression. Type check, lint, build and downstream Windows Ollama/PostgreSQL jobs were skipped after the failure.
+- Formal review inventory: #789 has 94 COMMENTED / 0 APPROVED. COMMENTED records are not independent formal approval. Keep Draft / merge-hold.
+
+### Trusted acceptance PR #797 and bootstrap candidates
+- PR #797: OPEN / DRAFT / UNMERGED; live HEAD `afd0345e6c579ce6cf7d3b4025ce8e4290c3ba82`.
+- Core CI run `46886862446`: overall still pending because the diagnostics job is pending, but its Windows quality-gates job has already **FAILED** at Unit tests; type/lint/build and Ollama/PostgreSQL integration jobs are SKIPPED. Do not describe this run as merely queued or green.
+- Formal review inventory: #797 has 98 COMMENTED / 0 APPROVED. No independent APPROVED review.
+- PR #929 remains OPEN / DRAFT with Core CI `46888386964` PENDING; Factory local validation `46888387048` SKIPPED.
+- PR #957 remains OPEN / DRAFT; its recorded Core CI run `46866904683` FAILURE and Factory local validation `46866904722` SKIPPED.
+- These bootstrap branches do not replace full trusted Windows/Ollama/local-loop and live-fencing acceptance.
+
+### Current open PR inventory (9)
+| PR | Live state | Exact HEAD |
+|---|---|---|
+| #976 | OPEN / READY | `764de62a57a2657eeac5ab9885cd9d3b600f5b37` |
+| #965 | OPEN / READY | `c5096e0e18c03fe205d2c66b7d091cbc6ebdd6df` |
+| #977 | OPEN / READY | `a7d9b544c232c91bc246691c09713ba231f48a25` |
+| #789 | OPEN / DRAFT | `10829d8c7a2ed4c0659d6c84f55a17b40de79018` |
+| #929 | OPEN / DRAFT | `16fe610dee444b3c9297c5eab9fb85facf961595` |
+| #957 | OPEN / DRAFT | `02e7e043d17f932daa5f9d993b18a19fc9cc8b30` |
+| #972 | OPEN / DRAFT | `56e31d3e62aac67a3a4a6c1fdd0434d74c6a479a` |
+| #950 | OPEN / DRAFT | `776c1538e368765ceccddad1fef5a98d4b50fc94` |
+| #797 | OPEN / DRAFT | `afd0345e6c579ce6cf7d3b4025ce8e4290c3ba82` |
+
+- PR #976 is based on current Main SHA, but no PR-triggered run was returned for its current live HEAD; its combined status currently exposes only the external Vercel failure. Do not infer Core CI or Acceptance Gate success from no run.
+- PR #965's current HEAD contains the B-owned project API candidate, but it remains unmerged and requires its own exact-head checks, formal independent review and product acceptance. It must not be silently treated as a dependency already integrated into #789.
+
+### Actionable handoff
+1. GPT1 / Factory DRI: retain #789 Draft/HOLD. Resolve the full-suite dependency without pulling unaccepted B work into Factory: coordinate with GPT4 on the missing `lib/projects/project-api-handlers.ts` dependency / exact mainline integration sequence. Preserve the observed Windows Local Loop success as bounded exact-HEAD evidence; it does not override the failed Core CI.
+2. GPT3: review #789/#797 only against their current exact HEADs, and provide an independent formal APPROVED only if the reviewer identity is genuinely independent of the PR author and every required check is satisfied. Current review inventories contain COMMENTED only.
+3. GPT2 / Runner owner: investigate the 180-second Windows Ollama inference timeout using resource/runtime evidence; do not weaken the inference gate or rerun blindly.
+4. Repository security owner: diagnose Debricked action failure from full logs/configuration; do not claim a clean scan or invent a token diagnosis.
+5. GPT4: resolve the B Project API test/source integration dependency within B ownership; do not modify Factory-owned code.
+6. GPT5: preserve this evidence in the shared handoff and continue exact-SHA patrol; no other GPT was claimed to have been awakened or privately notified.
+
+**Round 131 result:** live Main, all 9 open PR refs, Main Core CI failure, Main Debricked failure, #789 Windows SQLite reopen E2E success plus Core CI cross-PR test failure, and #797 Core CI unit-test failure / pending diagnostics are now recorded. Factory overall autonomy remains **PARTIAL / NOT ACCEPTED**. No Draft was removed, no PR merged, no self-approval or gate bypass performed.
+
+
+
+### Round 131 addendum — remaining open PR exact-head checks (2026-12-03 00:49 Asia/Taipei)
+
+The following were fetched after the initial inventory above; these are current live-head observations, not PR-body snapshots:
+
+| PR | Exact-head Actions evidence | Disposition |
+|---|---|---|
+| #976 `764de62a57a2657eeac5ab9885cd9d3b600f5b37` | No PR-triggered workflow run returned; combined status only Vercel FAILURE | READY, but CI / acceptance NOT OBSERVED |
+| #965 `c5096e0e18c03fe205d2c66b7d091cbc6ebdd6df` | Core CI `46893660598` SUCCESS; Preflight/local Factory `46893660557` SKIPPED; Rust `46893660760` SUCCESS; metadata-only runs `46893750322` and `46894100868` SKIPPED | READY; prior description still requires independent formal review and GPT4 product acceptance; Vercel external failure |
+| #972 `56e31d3e62aac67a3a4a6c1fdd0434d74c6a479a` | Core CI `46891826401` FAILURE; Factory Local Loop `46891826226` SKIPPED; Rust workflow `46891826228` SUCCESS | DRAFT; do not treat Rust workflow success as Core CI acceptance |
+| #950 `776c1538e368765ceccddad1fef5a98d4b50fc94` | Core CI `46862107546` PENDING; Factory Local Loop `46862107456` SKIPPED; Preflight `46862107484` SUCCESS; Rust `46862107385` SUCCESS | DRAFT; pending Core CI remains BLOCKED |
+| #977 `b3166d0e915de32f5b907cf1eb287e23d1cba6df` | No PR-triggered workflow run returned after the documentation update; combined status only Vercel FAILURE | READY; CI / acceptance NOT OBSERVED |
+
+Additional classification:
+- #965 has exact-head Core CI success, but this does not supply missing independent approval or GPT4 domain/product acceptance and does not merge its B-owned handler into Main.
+- #972's Core CI failure and #950's pending Core CI are not cleared by their separate successful Rust/Preflight workflows.
+- Vercel FAILURE appears across these PRs as an external build-rate-limit signal; it must remain distinct from source-test results.
+- No run was rerun merely to create activity; no queued/pending run was treated as PASS.
