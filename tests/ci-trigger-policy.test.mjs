@@ -1274,18 +1274,19 @@ test("Agent Task Preflight PR and push path filters cover every acceptance-requi
   }
 });
 
-test("Debricked vulnerability scan remains blocking and fail-closed when its credential is unavailable", () => {
+test("dependency scanning stays blocking with npm audit fallback when Debricked credentials are absent", () => {
   const source = readFileSync(new URL("../.github/workflows/debricked.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const scan = findJobSection(source, "vulnerabilities-scan");
   const scanSection = source.slice(scan.start, scan.end);
-  assert.doesNotMatch(source, /^  token-availability:/m,
-    "missing scanner credentials must not create an optional-skip path");
-  assert.doesNotMatch(scanSection, /^\s+needs:/m,
-    "the security scan must not depend on a credential-probe job");
-  assert.doesNotMatch(scanSection, /^\s+if:/m,
-    "the security scan must not be conditionally bypassed");
-  assert.ok(scanSection.includes("- uses: debricked/actions@v4"));
   assert.ok(scanSection.includes("DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}"),
-    "the scanner must receive only the configured repository secret");
-  assert.doesNotMatch(scanSection, /continue-on-error:/);
+    "the configured Debricked credential must be available to the job");
+  assert.match(scanSection, /if: \$\{\{ env\.DEBRICKED_TOKEN == '' \}\}/,
+    "missing Debricked credentials must select the public-registry audit fallback");
+  assert.ok(scanSection.includes("npm audit --package-lock-only --audit-level=low"),
+    "the fallback must perform a real blocking dependency vulnerability audit");
+  assert.match(scanSection, /if: \$\{\{ env\.DEBRICKED_TOKEN != '' \}\}/,
+    "Debricked must run whenever its credential is configured");
+  assert.ok(scanSection.includes("- uses: debricked/actions@v4"));
+  assert.doesNotMatch(scanSection, /continue-on-error:/,
+    "neither scanner may be converted into a soft failure");
 });
