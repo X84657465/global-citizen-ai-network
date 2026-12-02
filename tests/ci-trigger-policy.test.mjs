@@ -845,6 +845,11 @@ test("CI diagnostics isolate hosted PRs and preserve fallback evidence before ch
   assert.ok(section.includes("contents: read"));
   assert.ok(section.includes("Invoke-RestMethod"));
   assert.ok(section.includes("CI_EXPECTED_HEAD_SHA"));
+  assert.ok(section.includes("$runUri/attempts/$env:GITHUB_RUN_ATTEMPT/jobs?per_page=100"), "use exact-attempt job inventory");
+  assert.ok(section.includes("/actions/jobs/$jobId/logs"), "capture completed failed job logs before the workflow ends");
+  assert.equal(section.includes("$runUri/logs"), false);
+  assert.ok(section.includes("$job.run_id -ne [long]$env:GITHUB_RUN_ID"));
+  assert.ok(section.includes("Failed job log is empty or too large"));
   assert.ok(section.includes("ci-failure-diagnostics.json"));
   assert.ok(section.includes("retention-days: 90"));
   assert.equal(section.includes("issues: write"), false);

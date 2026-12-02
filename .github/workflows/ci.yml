@@ -827,8 +827,10 @@ jobs:
             Write-Warning "Workflow run metadata unavailable; trusted event context fallback retained."
           }
           try {
-            $jobs = Invoke-RestMethod -Uri "$runUri/jobs?per_page=100" -Headers $headers -Method Get
-            if ($null -eq $jobs.jobs) { throw "Jobs payload missing jobs array." }
+            $jobs = Invoke-RestMethod -Uri "$runUri/attempts/$env:GITHUB_RUN_ATTEMPT/jobs?per_page=100" -Headers $headers -Method Get
+            if ($null -eq $jobs.jobs -or $null -eq $jobs.total_count -or $jobs.total_count -ne @($jobs.jobs).Count) {
+              throw "Attempt job inventory is incomplete."
+            }
             $capture.jobs = [ordered]@{ status = "SUCCESS"; error_class = $null; http_status = 200 }
           } catch {
             $jobs = @{ jobs = @() }
@@ -846,12 +848,23 @@ jobs:
             Write-Warning "Sibling workflow metadata unavailable."
           }
           try {
-            $zipPath = Join-Path $env:RUNNER_TEMP "ci-run-logs.zip"
-            $extractPath = Join-Path $env:RUNNER_TEMP "ci-run-logs"
-            Invoke-WebRequest -UseBasicParsing -Uri "$runUri/logs" -Headers $headers -OutFile $zipPath
-            if (Test-Path $extractPath) { Remove-Item $extractPath -Recurse -Force }
-            Expand-Archive -LiteralPath $zipPath -DestinationPath $extractPath -Force
-            $logText = (Get-ChildItem -LiteralPath $extractPath -Recurse -Filter "*.txt" | ForEach-Object { Get-Content -LiteralPath $_.FullName -Raw }) -join [Environment]::NewLine
+            # The run archive is not ready until this diagnostics job also finishes.
+            $failedJobs = @($jobs.jobs | Where-Object { $_.status -eq "completed" -and $_.conclusion -eq "failure" })
+            if ($failedJobs.Count -lt 1 -or $failedJobs.Count -gt 16) { throw "Failed job evidence is unavailable or exceeds the job limit." }
+            $logParts = foreach ($job in $failedJobs) {
+              $jobId = [long]$job.id
+              if ($jobId -le 0 -or $job.run_id -ne [long]$env:GITHUB_RUN_ID) { throw "Failed job is outside this workflow run." }
+              $logPath = Join-Path $env:RUNNER_TEMP ("ci-failed-job-{0}.log" -f $jobId)
+              try {
+                Invoke-WebRequest -UseBasicParsing -Uri "$apiBase/repos/$env:GITHUB_REPOSITORY/actions/jobs/$jobId/logs" -Headers $headers -TimeoutSec 30 -OutFile $logPath
+                $size = (Get-Item -LiteralPath $logPath).Length
+                if ($size -lt 1 -or $size -gt 4MB) { throw "Failed job log is empty or too large." }
+                [System.IO.File]::ReadAllText($logPath, $utf8)
+              } finally {
+                Remove-Item -LiteralPath $logPath -ErrorAction SilentlyContinue
+              }
+            }
+            $logText = $logParts -join [Environment]::NewLine
             $capture.logs = [ordered]@{ status = "SUCCESS"; error_class = $null; http_status = 200 }
           } catch {
             $logText = ""
