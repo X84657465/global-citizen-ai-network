@@ -290,7 +290,7 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
       };
     }
     if (claimSyncError) {
-      return { claimed: true, completed: false, task, coordinator_sync_error: claimSyncError,
+      return { claimed: true, completed: false, task: queue.get(task.id), coordinator_sync_error: claimSyncError,
         recovered_publications: recoveredPublications };
     }
 

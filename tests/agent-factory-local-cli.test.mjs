@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
 
@@ -86,6 +86,63 @@ test("coordinator lease contention is not reported as an empty task queue", () =
   }), {
     stop_reason: "system_cooldown_active", cooldown_until: 123, system_failure_count: 2,
   });
+});
+
+test("run-once redacts the local lease token when the coordinator cannot confirm a claim", (t) => {
+  const { databasePath, directory, invoke } = openFixture(t);
+  const added = invoke(["task", "add", "--title", "Coordinator delivery fixture"]);
+  const mockFetchPath = join(directory, "mock-coordinator.mjs");
+  writeFileSync(mockFetchPath, `
+    import assert from "node:assert/strict";
+
+    globalThis.fetch = async (url, options) => {
+      const endpoint = new URL(url);
+      if (endpoint.origin === "https://oidc.invalid") {
+        const claims = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 600 })).toString("base64url");
+        return Response.json({ value: "fixture." + claims + ".fixture" });
+      }
+      assert.equal(endpoint.origin, "https://coordinator.invalid");
+      const { action, args } = JSON.parse(options.body);
+      if (action === "acquire") {
+        return Response.json({ ok: true, data: [{ acquired: true, lease_token: "fixture-coordinator", fencing_token: 1 }] });
+      }
+      if (action === "assert" || action === "release") return Response.json({ ok: true, data: true });
+      assert.equal(action, "persist_state");
+      assert.equal(args.p_state.status, "running");
+      return Response.json({ ok: false, error: "fixture_coordinator_unavailable" }, { status: 503 });
+    };
+  `);
+
+  const result = invoke(["run-once"], {
+    exit: 1,
+    env: {
+      NODE_OPTIONS: "--import=" + pathToFileURL(mockFetchPath).href,
+      GCAN_FACTORY_COORDINATOR_URL: "https://coordinator.invalid/",
+      GCAN_FACTORY_COORDINATOR_ANON_KEY: "fixture",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "https://oidc.invalid/",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fixture",
+      GITHUB_RUN_ID: "1",
+      GITHUB_RUN_ATTEMPT: "1",
+      GITHUB_REPOSITORY: "X84657465/global-citizen-ai-network",
+    },
+  });
+  assert.equal(result.claimed, true);
+  assert.equal(result.completed, false);
+  assert.equal(result.task.id, added.task.id);
+  assert.equal(result.task.status, "running");
+  assert.match(result.coordinator_sync_error, /fixture_coordinator_unavailable/);
+  assert.ok(result.task.lease_token === null, "claim failure output must redact the local lease token");
+
+  const queue = createLocalFactoryQueue({ databasePath });
+  try {
+    assert.equal(queue.get(added.task.id).status, "running");
+    const pending = queue.listPendingCoordinatorStates();
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].state.status, "running");
+    assert.equal(pending[0].state.task_id, added.task.id);
+  } finally {
+    queue.close();
+  }
 });
 
 test("a stored local agent task reaches Ollama configuration validation after CLI restart", (t) => {
