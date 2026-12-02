@@ -33,7 +33,11 @@ function independentApproval(pull, reviews) {
     const reviewer = review.user?.login?.toLowerCase();
     if (reviewer && REVIEW_STATES.has(review.state)) latest.set(reviewer, review);
   }
-  return [...latest].some(([reviewer, review]) => reviewer !== pull.user?.login?.toLowerCase() &&
+  const author = pull.user?.login?.toLowerCase();
+  // Match the acceptance gate: an effective non-author objection vetoes approval.
+  if ([...latest].some(([reviewer, review]) => reviewer !== author &&
+      review.state === "CHANGES_REQUESTED")) return false;
+  return [...latest].some(([reviewer, review]) => reviewer !== author &&
     review.state === "APPROVED" && review.commit_id === pull.head.sha && review.user?.type === "User");
 }
 

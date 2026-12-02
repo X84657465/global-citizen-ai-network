@@ -150,6 +150,29 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   }, head), true);
 });
 
+test("daily report does not show independent approval while another reviewer objects", async () => {
+  const review = (login, state, submitted_at = created, commit_id = head) => ({
+    user: { login, type: "User" }, state, submitted_at, commit_id,
+  });
+  const approval = review("alice", "APPROVED");
+  const objection = review("bob", "CHANGES_REQUESTED", created, main);
+  for (const [reviews, expected] of [
+    [[approval, objection], "MISSING"],
+    [[approval, objection, review("bob", "COMMENTED", "2026-11-28T00:01:00Z")], "MISSING"],
+    [[approval, objection, review("BOB", "DISMISSED", "2026-11-28T00:02:00Z")], "APPROVED"],
+    [[approval, objection, review("bob", "APPROVED", "2026-11-28T00:02:00Z")], "APPROVED"],
+    [[approval, review("OWNER", "CHANGES_REQUESTED")], "APPROVED"],
+  ]) {
+    const { api } = fixture();
+    const request = api.request.bind(api);
+    api.request = async (suffix) => new URL("https://api.github.com" + suffix).pathname ===
+      "/repos/" + repository + "/pulls/7/reviews" ? reviews : request(suffix);
+    const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.equal(complete, true, report);
+    assert.ok(report.includes("獨立 GitHub 核准 " + expected), report);
+  }
+});
+
 test("daily report preserves gathered evidence and stops subsequent API reads on rate limit", async () => {
   const { api, called } = fixture({ rateLimit: true });
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
