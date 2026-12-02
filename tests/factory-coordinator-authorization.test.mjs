@@ -73,8 +73,10 @@ test("smoke credentials are bound to the repository owner while worker intake re
     assert.equal(factoryWorkflowRole(candidate), null);
     assert.equal(factoryActionAuthorized(candidate, "acquire", smokeScope), false);
   }
-  assert.equal(factoryWorkflowRole({ ...worker, actor: "issue-author" }), "worker",
-    "issue intake remains available to ordinary issue authors through the trusted preflight workflow");
+  const issueTriggeredWorker = { ...claims("agent-task-preflight.yml", "refs/heads/main", "issues"), actor: "issue-author" };
+  assert.equal(factoryWorkflowRole(issueTriggeredWorker), "worker");
+  assert.equal(factoryActionAuthorized(issueTriggeredWorker, "issue_intake_intent", workerScope), true,
+    "ordinary issue authors may request intake only through the trusted main preflight workflow");
 });
 
 test("server-side OIDC roles bind the exact subject and reject unexpected reusable workflows", () => {
@@ -176,10 +178,18 @@ test("checks the current main SHA for the trusted preflight worker role too", as
 });
 
 test("fails closed when GitHub cannot provide current main provenance", async () => {
-  const unavailable = async () => new Response("unavailable", { status: 503 });
-  assert.equal(await isCurrentFactoryWorkflowRevision(smoke, unavailable), false);
-  const malformed = async () => new Response(JSON.stringify({ commit: { sha: "not-a-sha" } }), { status: 200 });
-  assert.equal(await isCurrentFactoryWorkflowRevision(smoke, malformed), false);
+  const currentSmoke = { ...smoke, sha: "f".repeat(40), workflow_sha: "f".repeat(40) };
+  let unavailableCalls = 0;
+  const unavailable = async () => { unavailableCalls += 1; return new Response("unavailable", { status: 503 }); };
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentSmoke, unavailable), false);
+  assert.equal(unavailableCalls, 1, "valid claims must reach the unavailable GitHub response");
+  let malformedCalls = 0;
+  const malformed = async () => {
+    malformedCalls += 1;
+    return new Response(JSON.stringify({ commit: { sha: "not-a-sha" } }), { status: 200 });
+  };
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentSmoke, malformed), false);
+  assert.equal(malformedCalls, 1, "valid claims must reach the malformed GitHub response");
 });
 
 
