@@ -682,3 +682,17 @@ test("malformed Preflight and Factory job entries fail closed without throwing",
     assert.ok(factoryResult.failures.some(failure => failure.code === code), code);
   }
 });
+
+
+test("keeps an in-progress exact-head Preflight on HOLD until its required job is terminal", () => {
+  const input = valid({ preflight: {
+    applicable: true, workflowId: 654, workflowPath: ".github/workflows/agent-task-preflight.yml",
+    event: "pull_request", runId: 456, runAttempt: 3, headSha: sha,
+    status: "in_progress", conclusion: null,
+    jobs: [{ name: "Linux offline scratch fixture validation", runId: 456, runAttempt: 3,
+      status: "in_progress", conclusion: null }]
+  }});
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.ok(result.failures.some(failure => failure.code === "PREFLIGHT_NOT_SUCCESS"));
+});
