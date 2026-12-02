@@ -198,6 +198,12 @@ test("database query failures return generic errors without leaking backend deta
   assert.equal(getResponse.status, 500);
   assert.deepEqual(await getResponse.json(), { error: "目前無法讀取專案。" });
 
+  const postResponse = await failed.handlers.POST(jsonRequest("http://localhost/api/projects", {
+    title: "database failure",
+  }));
+  assert.equal(postResponse.status, 500);
+  assert.deepEqual(await postResponse.json(), { error: "目前無法建立專案。" });
+
   const patchResponse = await failed.handlers.PATCH(
     jsonRequest("http://localhost/api/projects/" + PROJECT_A, { title: "must not persist" }, "PATCH"),
     { params: Promise.resolve({ id: PROJECT_A }) },
@@ -212,7 +218,7 @@ test("database query failures return generic errors without leaking backend deta
   assert.equal(deleteResponse.status, 500);
   assert.deepEqual(await deleteResponse.json(), { error: "目前無法刪除專案。" });
 
-  for (const response of [getResponse, patchResponse, deleteResponse]) {
+  for (const response of [getResponse, postResponse, patchResponse, deleteResponse]) {
     assert.equal((await response.clone().text()).includes("private database host"), false);
   }
 });
