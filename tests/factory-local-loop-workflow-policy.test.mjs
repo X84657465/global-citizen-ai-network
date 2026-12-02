@@ -99,7 +99,7 @@ test("trusted Coordinator fencing remains a hard gate separate from candidate ex
 test("Factory applicability is derived from complete changed-path inventory and fails closed", () => {
   assert.match(workflow, /const applicable = !inventoryComplete \|\| files\.some/);
   assert.match(workflow, /comparison\.base_commit\?\.sha === baseSha/);
-  assert.match(workflow, /comparison\.head_commit\?\.sha === headSha/);
+  assert.doesNotMatch(workflow, /comparison\\.head_commit/);
   assert.match(workflow, /comparisonFiles\.length === expectedFileCount/);
   assert.match(workflow, /currentPullResponse\.data\.head\?\.sha === headSha/);
   assert.match(workflow, /file\.filename, file\.previous_filename/);
@@ -197,7 +197,7 @@ test("Factory producer requires E2E for malformed individual API file entries", 
   const sparseEntryPull = { changed_files: 1, base: { sha: baseSha }, head: { sha: headSha } };
   const sparseEntryGithub = {
     request: async () => ({ data: {
-      base_commit: { sha: baseSha }, head_commit: { sha: headSha }, files: [undefined],
+      base_commit: { sha: baseSha }, files: [undefined],
     } }),
     rest: { pulls: { get: async () => ({ data: sparseEntryPull }) } },
   };
