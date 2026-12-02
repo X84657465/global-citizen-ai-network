@@ -176,7 +176,8 @@ test("CI coalesces superseded ordinary PR runs while preserving durable Factory 
   assert.ok(build.includes("global-citizen-ai-network-self-hosted-runner"));
   assert.ok(build.includes("global-citizen-ai-network-readonly-build-"));
   assert.ok(build.includes("format('global-citizen-ai-network-readonly-build-{0}', github.run_id)"));
-  assert.ok(build.includes("if: needs.resolve-candidate.outputs.is_task_pr == 'true'"));
+  const register = findNamedStepBlock(workflow, "Register exact candidate CI run", buildStart, buildEnd);
+  assert.ok(register.includes("if: (needs.resolve-candidate.outputs.is_task_pr == 'true') && steps.head-check.outputs.current == 'true'"), "durable writes must require both task identity and current HEAD");
   assert.ok(build.includes("run: node scripts/agent-factory-v2-controller.mjs"),
     "candidate-state mutation must stay within the authorized task-PR path");
 
