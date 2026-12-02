@@ -170,7 +170,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.ok(quality.includes("github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest'"));
   for (const stepName of ["Verify Windows Runner, Docker and Ollama", "Verify bounded local Ollama inference"]) {
     const step = findNamedStepBlock(workflow, stepName, qualityStart, qualityEnd);
-    assert.match(step, /^\\s+if: github\\.event_name == 'push'\\s*$/m,
+    assert.match(step, /^\s+if: github\.event_name == 'push'\s*$/m,
       stepName + " must be restricted to trusted main pushes");
   }
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
