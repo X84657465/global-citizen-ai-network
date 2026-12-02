@@ -749,12 +749,22 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
         const earlierPrompt = JSON.parse(patchRequests.at(-2).prompt);
         assert.deepEqual(earlierPrompt.approved_patch_paths, [optionalPath]);
         assert.deepEqual(withSibling.patch.files.map(file => file.path), [optionalPath]);
-        if (content === original) {
-          assert.deepEqual(earlierPrompt.read_only_context, [{ path: changedPath, revision: "original", content }]);
-        } else {
-          assert.equal(earlierPrompt.read_only_context, undefined);
-        }
+        assert.deepEqual(earlierPrompt.read_only_context, [{
+          path: changedPath, revision: "original", content,
+        }], "every approved sibling source must be visible to each batch that may depend on its API");
       }
+      writeFileSync(storedPath, "x".repeat(64 * 1024));
+      let oversizedContextProviderCalls = 0;
+      const oversizedContextFetch = async (url, options = {}) => {
+        if (url.endsWith("/api/tags")) return tagsResponse;
+        oversizedContextProviderCalls += 1;
+        return patchFetch([optionalPath])(url, options);
+      };
+      await assert.rejects(generateLocalFactoryPatch({
+        task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: oversizedContextFetch,
+      }), /Approved sibling source context for .* cannot fit within the Ollama context budget/);
+      assert.equal(oversizedContextProviderCalls, 0,
+        "an incomplete cross-file context must fail closed before requesting a model proposal");
     } finally {
       rmSync(storedPath, { force: true });
     }
