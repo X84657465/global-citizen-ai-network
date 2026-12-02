@@ -5,7 +5,7 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import acceptancePolicy from "./pr-acceptance-policy.cjs";
 
-const { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, isFactoryE2EApplicable } = acceptancePolicy;
+const { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, isFactoryE2EApplicable, collectCompleteWorkflowRuns } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
@@ -109,51 +109,71 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const data = await request(suffix + separator + "per_page=100&page=" + page);
     return field ? data?.[field] : data;
   });
-  const latestMatchingRun = async (suffix, field, predicate) => {
-    // Request an explicit newest-first order and verify it as we page. The first
-    // exact match is the newest; continue only through its timestamp boundary
-    // so a same-second duplicate cannot be silently accepted.
-    let candidate = null;
-    let candidateCreatedAt = null;
-    let previousCreatedAt = Number.POSITIVE_INFINITY;
-    for (let page = 1; page <= 10; page += 1) {
-      const separator = suffix.includes('?') ? '&' : '?';
-      const data = await request(suffix + separator +
-        'sort=created&direction=desc&page=' + page);
-      const batch = field ? data?.[field] : data;
-      if (!Array.isArray(batch)) throw new Error('Workflow run history response is incomplete.');
-      for (const run of batch) {
-        const createdAt = Date.parse(run?.created_at || '');
-        if (!Number.isFinite(createdAt)) {
-          throw new Error('Workflow run is missing a valid creation timestamp; refusing to infer order.');
+  const latestMatchingRun = async (suffix, field, predicate, earliestCreatedAt) => {
+    // The workflow-runs endpoint does not document sort/direction parameters.
+    // Scope to exact HEAD and search disjoint created-time windows newest-first.
+    // Each window is fully paginated; the shared policy helper splits a window
+    // again if GitHub's 1,000-result search cap is reached.
+    const url = new URL("https://api.github.com" + suffix);
+    const endpoint = url.pathname;
+    const query = Object.fromEntries(url.searchParams.entries());
+    delete query.page;
+    delete query.sort;
+    delete query.direction;
+    query.per_page = "100";
+    const fetchRuns = async (params) => {
+      const collected = [];
+      for (let page = 1; page <= 10; page += 1) {
+        const search = new URLSearchParams();
+        for (const [key, value] of Object.entries(params)) {
+          if (value !== undefined && value !== null) search.set(key, String(value));
         }
-        if (createdAt > previousCreatedAt) {
-          throw new Error('Workflow run history is not ordered by creation time descending; refusing to infer the latest run.');
-        }
-        previousCreatedAt = createdAt;
-        if (candidate && createdAt < candidateCreatedAt) return candidate;
-        if (!predicate(run)) continue;
-        if (!Number.isSafeInteger(run.id) || run.id < 1) {
-          throw new Error('Matching workflow run is missing a valid ID; refusing to infer the latest run.');
-        }
-        if (candidate) {
-          throw new Error('Matching workflow runs share an indistinguishable creation timestamp; refusing to infer the latest run.');
-        }
-        candidate = run;
-        candidateCreatedAt = createdAt;
+        search.set("page", String(page));
+        const data = await request(endpoint + "?" + search.toString());
+        const batch = field ? data?.[field] : data;
+        if (!Array.isArray(batch)) throw new Error("Workflow run history response is incomplete.");
+        collected.push(...batch);
+        if (batch.length < 100) return collected;
       }
-      if (batch.length < 100) return candidate;
+      return collected;
+    };
+    const earliest = typeof earliestCreatedAt === "number"
+      ? earliestCreatedAt : Date.parse(earliestCreatedAt || "");
+    if (!Number.isFinite(earliest) || earliest < 0 || earliest > now) {
+      throw new Error("Workflow run search is missing a valid lower creation-time bound.");
     }
-    throw new Error('Workflow run history reached the 10-page safety limit before the latest matching run could be established.');
+    let endAt = now;
+    let windowMs = DAY;
+    while (endAt >= earliest) {
+      const startAt = Math.max(earliest, endAt - windowMs + 1000);
+      const runs = await collectCompleteWorkflowRuns({ query, startAt, endAt, fetchRuns });
+      const matches = runs.filter(predicate);
+      for (const candidate of matches) {
+        if (!Number.isSafeInteger(candidate.id) || candidate.id < 1 ||
+            !Number.isFinite(Date.parse(candidate.created_at || ""))) {
+          throw new Error("Matching workflow run is missing a valid ID or creation timestamp; refusing to infer the latest run.");
+        }
+      }
+      matches.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+      if (matches.length > 1 && Date.parse(matches[0].created_at) === Date.parse(matches[1].created_at)) {
+        throw new Error("Matching workflow runs share an indistinguishable creation timestamp; refusing to infer the latest run.");
+      }
+      if (matches.length) return matches[0];
+      if (startAt <= earliest) break;
+      endAt = startAt - 1000;
+      windowMs = Math.min(windowMs * 2, 90 * DAY);
+    }
+    return null;
   };
   const lines = ["# 工廠每日巡檢", "", "- 採樣時間 " + timestamp(now), ""];
 
-  async function exactRun(file, sha, branch, event, pull = null) {
+  async function exactRun(file, sha, branch, event, pull = null, createdAfter = null) {
     const query = new URLSearchParams({ event, per_page: "100" });
     if (event === "pull_request_target" && pull) {
-      // REST head fields identify the candidate; the immutable run-name binds
-      // that candidate HEAD to the trusted workflow base SHA.
+      // Both filters are documented: branch narrows the candidate ref and
+      // head_sha prevents scanning unrelated PR runs on that same branch.
       query.set("branch", pull.head.ref);
+      query.set("head_sha", sha);
     } else {
       query.set("head_sha", sha);
       query.set("branch", branch);
@@ -165,7 +185,8 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
         normalizeWorkflowPath(candidate.path) === ".github/workflows/" + file &&
         !isMetadataOnlyCiRun(candidate, sha) &&
         (pull ? matchesPullRequestRun(candidate, pull, undefined, event)
-          : candidate.head_sha === sha && candidate.head_branch === branch)
+          : candidate.head_sha === sha && candidate.head_branch === branch),
+      pull ? pull.created_at : createdAfter
     );
     if (!run) return null;
     if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) {
@@ -179,8 +200,10 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const main = await request("/branches/main");
     const sha = main?.commit?.sha;
     if (!/^[a-f0-9]{40}$/.test(sha ?? "")) throw new Error("main does not have a verified SHA.");
+    const mainCreatedAt = main?.commit?.commit?.committer?.date || main?.commit?.commit?.author?.date;
+    if (!Number.isFinite(Date.parse(mainCreatedAt || ""))) throw new Error("main commit is missing a valid creation timestamp.");
     lines.push("## main", "", "- SHA `" + sha + "` [提交](" + repoUrl + "/commit/" + sha + ")");
-    lines.push(renderRun("CI", await exactRun("ci.yml", sha, "main", "push"), REQUIRED_CI_JOBS, repoUrl));
+    lines.push(renderRun("CI", await exactRun("ci.yml", sha, "main", "push", null, mainCreatedAt), REQUIRED_CI_JOBS, repoUrl));
     const open = await pages("/pulls?state=open");
     lines.push("", "## 開放 PR 與阻塞", "");
     if (!open.length) lines.push("- 無開放中的 PR");

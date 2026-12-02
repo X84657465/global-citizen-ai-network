@@ -16,7 +16,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     const path = url.pathname.replace("/repos/" + repository, "");
     const query = url.searchParams;
     called.push({ path, query });
-    if (path === "/branches/main") return { commit: { sha: main } };
+    if (path === "/branches/main") return { commit: { sha: main, commit: { committer: { date: created } } } };
     if (path === "/actions/workflows/ci.yml/runs") {
       const isMain = query.get("head_sha") === main;
       assert.equal(query.get("event"), isMain ? "push" : "pull_request");
@@ -63,7 +63,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     }
     if (path === "/pulls/7") return { number: 7, state: "open", draft: true, mergeable: null, changed_files: 1,
       head: { sha: head, ref: "factory/work", repo: { id: 11, full_name: repository } },
-      base: { ref: "main", repo: { id: 22 } }, user: { login: "owner" }, updated_at: created };
+      base: { ref: "main", repo: { id: 22 } }, user: { login: "owner" }, created_at: created, updated_at: created };
     if (path === "/pulls/7/files") return [{ filename: "scripts/factory-local.mjs" }];
     if (path === "/pulls/7/reviews") return [
       { state: "APPROVED", user: { login: "OWNER", type: "User" }, commit_id: head, submitted_at: created },
@@ -217,7 +217,7 @@ test("daily report suppresses only the linked check and retains another Actions 
   assert.equal(report.split("\n").filter((value) => value === line).length, 1, report);
 });
 
-test("daily report stops target-run pagination after the newest exact candidate is proven", async () => {
+test("daily report scopes Factory E2E history to exact candidate SHA before paging", async () => {
   const { api } = fixture();
   const request = api.request.bind(api);
   let targetPages = 0;
@@ -225,32 +225,53 @@ test("daily report stops target-run pagination after the newest exact candidate 
     const url = new URL("https://api.github.com" + suffix);
     if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
       targetPages += 1;
-      assert.equal(url.searchParams.get("sort"), "created");
-      assert.equal(url.searchParams.get("direction"), "desc");
+      assert.equal(url.searchParams.get("head_sha"), head);
+      assert.equal(url.searchParams.get("branch"), "factory/work");
+      assert.ok(url.searchParams.get("created"), "workflow history must be bounded by a documented created range");
+      assert.equal(url.searchParams.get("sort"), null, "do not rely on undocumented sort parameters");
+      assert.equal(url.searchParams.get("direction"), null, "do not rely on undocumented direction parameters");
       const response = await request(suffix);
-      const match = response.workflow_runs[0];
-      const before = Array.from({ length: 30 }, (_, index) => ({
-        ...match, id: 2000 + index,
-        display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
-        created_at: new Date(Date.parse("2026-11-28T00:59:00Z") - index * 60_000).toISOString(),
-        pull_requests: [{ number: 999, head: match.pull_requests[0].head, base: match.pull_requests[0].base }],
-      }));
-      const candidate = { ...match, id: 103, created_at: "2026-11-28T00:29:00Z" };
-      const after = Array.from({ length: 69 }, (_, index) => ({
-        ...match, id: 2100 + index,
-        display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
-        created_at: new Date(Date.parse("2026-11-28T00:28:00Z") - index * 1000).toISOString(),
-        pull_requests: [{ number: 999, head: match.pull_requests[0].head, base: match.pull_requests[0].base }],
-      }));
-      return { workflow_runs: [...before, candidate, ...after] };
+      return { workflow_runs: [response.workflow_runs[0]] };
     }
     return request(suffix);
   };
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
   assert.equal(complete, true, report);
-  assert.equal(targetPages, 1, "newest exact candidate should stop base-branch history scanning");
+  assert.equal(targetPages, 1, "exact-HEAD filtering should avoid scanning unrelated base-branch runs");
   assert.match(report, /Factory E2E.*actions\/runs\/103/);
 });
+
+test("daily report searches newer created windows first and stops at the newest matching window", async () => {
+  const { api } = fixture();
+  const request = api.request.bind(api);
+  let targetWindows = [];
+  api.request = async (suffix) => {
+    const url = new URL("https://api.github.com" + suffix);
+    if (url.pathname === "/repos/" + repository + "/pulls/7") {
+      const pull = await request(suffix);
+      return { ...pull, created_at: "2026-11-20T00:00:00Z" };
+    }
+    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+      const createdRange = url.searchParams.get("created");
+      targetWindows.push(createdRange);
+      const response = await request(suffix);
+      if (targetWindows.length === 1) return { workflow_runs: [] };
+      if (targetWindows.length === 2) {
+        return { workflow_runs: [{ ...response.workflow_runs[0], id: 103, created_at: "2026-11-26T12:00:00Z" }] };
+      }
+      throw new Error("unexpected older Factory E2E search window");
+    }
+    return request(suffix);
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true, report);
+  assert.equal(targetWindows.length, 2);
+  const [newerStart] = targetWindows[0].split("..");
+  const [, olderEnd] = targetWindows[1].split("..");
+  assert.equal(Date.parse(olderEnd) + 1000, Date.parse(newerStart), "search windows must be disjoint and contiguous");
+  assert.match(report, /Factory E2E.*actions\/runs\/103/);
+});
+
 
 test("daily report fails closed when equal-time exact candidates straddle a page boundary", async () => {
   const { api } = fixture();
@@ -260,6 +281,8 @@ test("daily report fails closed when equal-time exact candidates straddle a page
     const url = new URL("https://api.github.com" + suffix);
     if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
       targetPages += 1;
+      assert.equal(url.searchParams.get("head_sha"), head);
+      assert.ok(url.searchParams.get("created"));
       const response = await request(suffix);
       const match = response.workflow_runs[0];
       if (url.searchParams.get("page") === "1") {
