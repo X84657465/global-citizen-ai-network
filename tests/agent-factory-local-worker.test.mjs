@@ -7,7 +7,51 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
-import { runLocalFactoryAgentTask, runLocalFactoryTask, terminateLocalFactoryProcessTree, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
+import { runLocalFactoryAgentTask, runLocalFactoryTask, terminateLocalFactoryProcessTree, removeLocalFactoryScratchDirectory, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
+
+
+test("scratch cleanup retries transient Windows file locks and remains bounded", async () => {
+  let attempts = 0;
+  const delays = [];
+  const result = await removeLocalFactoryScratchDirectory("C:\\\\temp\\\\gcan-scratch", {
+    retries: 3,
+    retryDelayMs: 25,
+    sleep: async (milliseconds) => { delays.push(milliseconds); },
+    remove: async (directory, options) => {
+      assert.equal(directory, "C:\\\\temp\\\\gcan-scratch");
+      assert.deepEqual(options, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
+      attempts += 1;
+      if (attempts < 3) throw Object.assign(new Error("file is busy"), { code: "EBUSY" });
+    },
+  });
+  assert.deepEqual(result, { attempts: 3, removed: true });
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [25, 25]);
+});
+
+test("scratch cleanup does not retry permanent errors or hide exhaustion", async () => {
+  let attempts = 0;
+  await assert.rejects(removeLocalFactoryScratchDirectory("scratch", {
+    retries: 5,
+    sleep: async () => assert.fail("permanent errors must not sleep"),
+    remove: async () => {
+      attempts += 1;
+      throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+    },
+  }), (error) => error.code === "EACCES");
+  assert.equal(attempts, 1);
+
+  attempts = 0;
+  await assert.rejects(removeLocalFactoryScratchDirectory("scratch", {
+    retries: 2,
+    sleep: async () => {},
+    remove: async () => {
+      attempts += 1;
+      throw Object.assign(new Error("still busy"), { code: "EBUSY" });
+    },
+  }), (error) => error.code === "EBUSY");
+  assert.equal(attempts, 3);
+});
 
 test("local queue sandbox allowlist covers transitive static local imports", async () => {
   const workerSource = await readFile(new URL("../lib/agent-factory-local-worker.mjs", import.meta.url), "utf8");
