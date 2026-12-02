@@ -360,41 +360,25 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
 });
 
 
-test("accepts only exact hosted-Linux aliases for the legacy quality and Supabase CI jobs", () => {
-  const input = valid();
-  input.ci.jobs[1].name = "Linux hosted quality gates — tests, types, lint, audit and production build";
-  input.ci.jobs[2].name = "Linux Supabase migrations, PostgreSQL and RLS integration";
-  assert.equal(evaluateAcceptance(input).accepted, true);
-
-  for (const index of [1, 3]) {
-    const duplicate = valid();
-    const observedName = index === 1
-      ? "Linux hosted quality gates — tests, types, lint, audit and production build"
-      : "Linux Supabase migrations, PostgreSQL and RLS integration";
-    duplicate.ci.jobs.push({ ...duplicate.ci.jobs[index], name: observedName });
-    assert.ok(evaluateAcceptance(duplicate).failures.some(failure => failure.code === "REQUIRED_JOB_DUPLICATE"));
+test("requires exact hosted-Windows quality and Supabase job contracts", () => {
+  assert.equal(evaluateAcceptance(valid()).accepted, true);
+  const aliases = [
+    [1, "Linux hosted quality gates — tests, types, lint, audit and production build"],
+    [3, "Linux Supabase migrations, PostgreSQL and RLS integration"]
+  ];
+  for (const [index, alias] of aliases) {
+    const altered = valid();
+    altered.ci.jobs[index].name = alias;
+    assert.ok(evaluateAcceptance(altered).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"),
+      "unconfigured runner/job aliases must not satisfy " + REQUIRED_CI_JOBS[index]);
   }
-
-  const unrelated = valid();
-  unrelated.ci.jobs[2].name = "Linux arbitrary job";
-  assert.ok(evaluateAcceptance(unrelated).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"));
 });
 
 
-test("does not require the PR-skipped Ollama wrapper as CI integration evidence", () => {
-  const input = valid();
-  const placeholder = {
-    name: "Windows Ollama and local execution integration",
-    runId: 12345, runAttempt: 2, status: "completed", conclusion: "success",
-    steps: [
-      { name: "Verify Windows Runner, Docker and Ollama", status: "completed", conclusion: "skipped" },
-      { name: "Verify bounded local Ollama inference", status: "completed", conclusion: "skipped" }
-    ]
-  };
-  input.ci.jobs.push(placeholder);
-  assert.equal(REQUIRED_CI_JOBS.includes(placeholder.name), false);
-  assert.equal(evaluateAcceptance(input).accepted, true);
-  const missingRealJob = valid();
-  missingRealJob.ci.jobs = missingRealJob.ci.jobs.filter(job => job.name !== "Windows Supabase migrations, PostgreSQL and RLS integration");
-  assert.ok(evaluateAcceptance(missingRealJob).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"));
+test("requires Windows Ollama and local execution integration evidence", () => {
+  assert.ok(REQUIRED_CI_JOBS.includes("Windows Ollama and local execution integration"));
+  const missingOllama = valid();
+  missingOllama.ci.jobs = missingOllama.ci.jobs.filter(job =>
+    job.name !== "Windows Ollama and local execution integration");
+  assert.ok(evaluateAcceptance(missingOllama).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"));
 });
