@@ -219,11 +219,16 @@ jobs:
                 headers: { accept: 'application/vnd.github+json' }
               }
             );
-            const comparison = comparisonResponse.data;
+            const comparison = comparisonResponse.data ?? {};
             const comparisonFiles = Array.isArray(comparison.files) ? comparison.files : [];
             const comparisonHead = Array.isArray(comparison.commits) && comparison.commits.length
               ? comparison.commits[comparison.commits.length - 1].sha : null;
-            const inventoryComplete = comparison.base_commit?.sha === pr.base.sha &&
+            const inventoryComplete = Array.isArray(comparison.files) &&
+              comparisonFiles.every(file => file && typeof file === 'object' && !Array.isArray(file) &&
+                typeof file.filename === 'string' && file.filename.trim().length > 0 &&
+                (file.previous_filename === undefined || (typeof file.previous_filename === 'string' && file.previous_filename.trim().length > 0)) &&
+                (file.status !== 'renamed' || typeof file.previous_filename === 'string')) &&
+              comparison.base_commit?.sha === pr.base.sha &&
               comparisonHead === headSha &&
               Number.isSafeInteger(pr.changed_files) && pr.changed_files >= 0 &&
               pr.changed_files <= 300 && comparisonFiles.length === pr.changed_files;
@@ -300,7 +305,7 @@ jobs:
               return files.some(file => [file.filename, file.previous_filename].some(path =>
                 typeof path === 'string' && patterns.some(pattern => pattern.test(path))));
             });
-            const factoryApplicable = isFactoryE2EApplicable(changedFiles, pr.changed_files);
+            const factoryApplicable = !inventoryComplete || isFactoryE2EApplicable(changedFiles, pr.changed_files);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
