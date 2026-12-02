@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun, isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -18,6 +18,46 @@ function valid(overrides = {}) {
 }
 test("accepts four successful required jobs from one exact CI run and attempt", () => {
   assert.equal(evaluateAcceptance(valid()).accepted, true);
+});
+
+test("accepts either exact portable quality job name but rejects missing, duplicate, or near-match aliases", () => {
+  const legacy = "Windows Runner quality gates — tests, types, lint, audit and production build";
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  for (const name of [legacy, linux]) {
+    const input = valid();
+    input.ci.jobs[1].name = name;
+    assert.equal(evaluateAcceptance(input).accepted, true);
+  }
+  for (const [names, code] of [
+    [[], "REQUIRED_JOB_MISSING"],
+    [[legacy, linux], "REQUIRED_JOB_DUPLICATE"],
+    [[linux, linux], "REQUIRED_JOB_DUPLICATE"],
+    [[linux + " (other)"], "REQUIRED_JOB_MISSING"],
+  ]) {
+    const input = valid();
+    const original = input.ci.jobs[1];
+    input.ci.jobs.splice(1, 1, ...names.map(name => ({ ...original, name })));
+    const result = evaluateAcceptance(input);
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(failure => failure.code === code));
+  }
+});
+
+test("Linux portable quality alias preserves exact run, attempt, and successful terminal-state checks", () => {
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  for (const [overrides, code] of [
+    [{ conclusion: "skipped" }, "REQUIRED_JOB_SKIPPED"],
+    [{ conclusion: "failure" }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ status: "queued", conclusion: null }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ runId: 99999 }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ runAttempt: 999 }, "REQUIRED_JOB_NOT_SUCCESS"],
+  ]) {
+    const input = valid();
+    Object.assign(input.ci.jobs[1], { name: linux, ...overrides });
+    const result = evaluateAcceptance(input);
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(failure => failure.code === code));
+  }
 });
 
 const factoryStepNames = [
@@ -265,6 +305,7 @@ test("superseded acceptance evaluations fail before writing advisory state", asy
   };
   for (const changed of [
     { head: { ...pr.head, sha: "b".repeat(40) } },
+    { base: { ...pr.base, sha: "c".repeat(40) } },
     { base: { ref: "other" } },
     { draft: true },
   ]) {
@@ -357,4 +398,200 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
+});
+
+
+test("Factory E2E applicability fails closed for incomplete or malformed changed-file inventories", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  for (const input of [
+    [null], [{}], [{ filename: "" }], [{ filename: "   " }],
+    [{ filename: "README.md", status: "renamed" }],
+    [{ filename: "README.md", previous_filename: null }],
+    [""], [null, { filename: "README.md" }]
+  ]) assert.equal(isFactoryE2EApplicable(input, input.length), true, JSON.stringify(input));
+  assert.equal(isFactoryE2EApplicable(["README.md"], 2), true);
+  assert.equal(isFactoryE2EApplicable(Array(3000).fill("README.md"), 3000), true);
+});
+
+test("Factory E2E applicability detects current and renamed Factory paths but not valid docs-only changes", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md" }], 1), false);
+  assert.equal(isFactoryE2EApplicable([{ filename: ".github/workflows/pr-acceptance.yml" }], 1), false);
+  assert.equal(isFactoryE2EApplicable([{ filename: "lib/agent-factory-local-queue.mjs" }], 1), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md", status: "renamed",
+    previous_filename: "lib/agent-factory-local-queue.mjs" }], 1), true);
+});
+
+test("trusted Factory E2E admission remains limited to the historical same-repository owner PRs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
+  const jobGuard = source.match(/^\s+if:\s*(.+)$/m)?.[1] ?? "";
+  assert.match(jobGuard, /github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository/);
+  assert.match(jobGuard, /github\.event\.pull_request\.user\.login\s*==\s*github\.repository_owner/);
+  assert.match(jobGuard, /pull_request\.number\s*==\s*706/);
+  assert.match(jobGuard, /pull_request\.number\s*==\s*710/);
+  assert.match(source, /runs-on:\s*\[self-hosted, Windows, X64\]/);
+});;
+
+
+test("Factory E2E applicability fails closed when the expected changed-file count is absent or invalid", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const docsOnly = [{ filename: "README.md" }];
+  for (const count of [undefined, null, NaN, -1, 1.5, "1"]) {
+    assert.equal(isFactoryE2EApplicable(docsOnly, count), true, String(count));
+  }
+  assert.equal(isFactoryE2EApplicable(docsOnly), true);
+});
+
+test("acceptance inventory is invalidated when the PR base commit changes during evaluation", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /currentPrResponse\.data\.base\.sha !== pr\.base\.sha/);
+});
+
+test("Factory E2E concurrency preserves the primary PR queue and cancellation boundary", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
+  const group = source.match(/^  group: (.+)$/m)?.[1] ?? "";
+  const cancel = source.match(/^  cancel-in-progress: (.+)$/m)?.[1] ?? "";
+  assert.match(group, /pull_request\.number\s*!=\s*706/);
+  assert.match(group, /factory-local-loop-windows-validation-excluded-pr/);
+  assert.match(cancel, /pull_request\.number\s*==\s*706/);
+  assert.match(cancel, /github\.event\.action\s*==\s*'synchronize'/);
+});;
+
+test("acceptance changed-file inventory is bound to immutable base/head SHAs and fails closed when capped", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
+  assert.match(source, /basehead: pr\.base\.sha \+ '\.\.\.' \+ headSha/);
+  assert.match(source, /comparison\.base_commit\?\.sha === pr\.base\.sha/);
+  assert.match(source, /comparisonHead === headSha/);
+  assert.match(source, /pr\.changed_files <= 300/);
+  assert.match(source, /comparisonFiles\.length === pr\.changed_files/);
+  assert.match(source, /!inventoryComplete/);
+  assert.doesNotMatch(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
+});
+
+
+test("Factory E2E applicability includes neural decision, write policy, and generated-test contract paths", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  for (const path of [
+    "lib/agent-neural-decision.mjs",
+    "lib/agent-write-policy.mjs",
+    "lib/agent-generated-test-contract.mjs",
+    "tests/agent-neural-decision.test.mjs",
+    "tests/agent-write-policy.test.mjs",
+    "tests/agent-generated-test-contract.test.mjs"
+  ]) {
+    assert.equal(isFactoryE2EApplicable([{ filename: path }], 1), true, path);
+  }
+});
+
+
+test("pull_request_target keeps Factory applicability available from trusted main before candidate policy lands", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /policy\.isFactoryE2EApplicable \?\?/);
+  assert.match(source, /const isFactoryE2EApplicable = policy\.isFactoryE2EApplicable/);
+  assert.match(source, /files\.length !== expectedCount/);
+  assert.match(source, /file\.previous_filename/);
+  assert.match(source, /const factoryApplicable = isFactoryE2EApplicable\(changedFiles, pr\.changed_files\)/);
+});
+
+
+test("Factory E2E applicability fails closed when the authoritative changed-file count is missing or inconsistent", () => {
+  assert.equal(isFactoryE2EApplicable([], null), true);
+  assert.equal(isFactoryE2EApplicable([], undefined), true);
+  assert.equal(isFactoryE2EApplicable([], 1), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md" }], 2), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md" }], 1), false);
+  assert.equal(isFactoryE2EApplicable([], 0), false);
+});
+
+test("Factory E2E applicability includes renamed source paths", () => {
+  assert.equal(isFactoryE2EApplicable([{
+    filename: "docs/factory-notes.md",
+    previous_filename: "lib/agent-factory-local-worker.mjs",
+    status: "renamed"
+  }], 1), true);
+});
+
+test("Factory E2E applicability rejects malformed or incomplete changed-file entries", () => {
+  assert.equal(isFactoryE2EApplicable([{ filename: "" }], 1), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md", status: "renamed" }], 1), true);
+  assert.equal(isFactoryE2EApplicable([null], 1), true);
+});
+
+test("Factory E2E applicability does not require privileged E2E for unrelated complete changes", () => {
+  assert.equal(isFactoryE2EApplicable([
+    { filename: "scripts/pr-acceptance-policy.cjs", status: "modified" },
+    { filename: "tests/pr-acceptance-policy.test.mjs", status: "modified" }
+  ], 2), false);
+});
+
+test("PR acceptance binds changed-file inventory to immutable base and head SHAs and fails closed on truncation", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
+  assert.match(source, /basehead: pr\.base\.sha \+ '\.\.\.' \+ headSha/);
+  assert.match(source, /comparison\.base_commit\?\.sha === pr\.base\.sha/);
+  assert.match(source, /comparisonHead === headSha/);
+  assert.match(source, /pr\.changed_files <= 300/);
+  assert.match(source, /changedFiles = inventoryComplete\s*\? comparisonFiles\s*:\s*\[\{ filename: '__incomplete_immutable_changed_file_inventory__' \}\]/);
+});
+
+
+test("defers downstream required-job absence while the exact CI workflow is still running", () => {
+  const input = valid();
+  input.ci.status = "in_progress";
+  input.ci.conclusion = null;
+  input.ci.jobs.splice(2, 2);
+  input.ci.jobs[1].status = "queued";
+  input.ci.jobs[1].conclusion = null;
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.ok(result.failures.some(failure => failure.code === "CI_NOT_SUCCESS"));
+  assert.equal(result.failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"), false);
+  assert.deepEqual(result.deferredJobs, [
+    "Windows Ollama and local execution integration",
+    "Windows Supabase migrations, PostgreSQL and RLS integration"
+  ]);
+});
+
+test("reports required jobs missing after the exact CI workflow has completed", () => {
+  const input = valid();
+  input.ci.jobs.splice(2, 2);
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.equal(result.failures.filter(failure => failure.code === "REQUIRED_JOB_MISSING").length, 2);
+  assert.deepEqual(result.deferredJobs, []);
+});
+
+
+test("does not defer required jobs when no exact CI workflow run exists", () => {
+  const input = valid();
+  input.ci.status = "missing";
+  input.ci.conclusion = null;
+  input.ci.jobs = [];
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.ok(result.failures.some(failure => failure.code === "CI_NOT_SUCCESS"));
+  assert.equal(result.failures.filter(failure => failure.code === "REQUIRED_JOB_MISSING").length, REQUIRED_CI_JOBS.length);
+  assert.deepEqual(result.deferredJobs, []);
+});
+
+
+test("defers missing downstream jobs for every recognized non-terminal CI run status without accepting pending evidence", () => {
+  for (const status of ["queued", "pending", "in_progress", "waiting", "requested"]) {
+    const input = valid();
+    input.ci.status = status;
+    input.ci.conclusion = null;
+    input.ci.jobs.splice(1);
+    const result = evaluateAcceptance(input);
+    assert.equal(result.accepted, false, status + " must remain HOLD");
+    assert.ok(result.failures.some(failure => failure.code === "CI_NOT_SUCCESS"), status);
+    assert.equal(result.failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"), false, status);
+    assert.deepEqual(result.deferredJobs, REQUIRED_CI_JOBS.slice(1), status);
+  }
 });

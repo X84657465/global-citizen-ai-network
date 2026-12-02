@@ -14,6 +14,45 @@ const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ]);
 
+const FACTORY_E2E_PATH_PATTERNS = Object.freeze([
+  /^\.github\/workflows\/(?:factory-|agent-task-preflight)/,
+  /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\.)|agent-(?:neural-decision|write-policy|generated-test-contract)\.|ollama-)/,
+  /^scripts\/(?:factory-|agent-factory-|ollama-|report-factory-|(?:prepare|select|resolve)-agent-task|generate-agent-(?:plan|patch)|apply-agent-patch-to-scratch|publish-agent-patch)/,
+  /^scripts\/windows\/(?:Start|Test)-FactoryWorker\.ps1$/,
+  /^supabase\/functions\/factory-coordinator\//,
+  /^supabase\/migrations\/\d+_factory_/,
+  /^supabase\/tests\/factory_/,
+  /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\.)|agent-(?:neural-decision|write-policy|generated-test-contract)\.|factory-|ollama-)/
+]);
+
+function isFactoryE2EApplicable(changedFiles, expectedFileCount) {
+  // Both the inventory and its authoritative count are required to prove
+  // non-applicability. Missing or malformed metadata must fail closed.
+  if (!Number.isSafeInteger(expectedFileCount) || expectedFileCount < 0) return true;
+  if (!Array.isArray(changedFiles) || changedFiles.length >= 3000 ||
+      changedFiles.length !== expectedFileCount) return true;
+  const validPath = value => typeof value === "string" && value.trim().length > 0;
+  const validEntry = file => typeof file === "string" ? validPath(file) :
+    !!file && typeof file === "object" && !Array.isArray(file) &&
+    validPath(file.filename) &&
+    (file.previous_filename === undefined || validPath(file.previous_filename)) &&
+    (file.status !== "renamed" || validPath(file.previous_filename));
+  if (!changedFiles.every(validEntry)) return true;
+  return changedFiles.some(file => {
+    const paths = typeof file === "string" ? [file] : [file.filename, file.previous_filename];
+    return paths.some(path => typeof path === "string" &&
+      FACTORY_E2E_PATH_PATTERNS.some(pattern => pattern.test(path)));
+  });
+}
+
+// Treat the portable quality gate as one required logical job across the runner migration.
+// Keep the legacy name as the stable policy key while accepting the exact Linux-hosted alias.
+function matchesRequiredJobName(requiredName, observedName) {
+  return observedName === requiredName ||
+    (requiredName === "Windows Runner quality gates — tests, types, lint, audit and production build" &&
+      observedName === "Linux hosted quality gates — tests, types, lint, audit and production build");
+}
+
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -30,11 +69,20 @@ function evaluateAcceptance(input) {
     failures.push({ code: "CI_NOT_SUCCESS", detail: `CI must be completed/success; observed ${ci.status || "UNKNOWN"}/${ci.conclusion || "UNKNOWN"}.` });
   }
   const jobs = Array.isArray(ci.jobs) ? ci.jobs : [];
+  const deferredJobs = [];
   for (const name of REQUIRED_CI_JOBS) {
-    const matches = jobs.filter(job => job.name === name);
+    const matches = jobs.filter(job => matchesRequiredJobName(name, job.name));
     if (matches.length !== 1) {
-      failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
-        detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
+      const ciRunInProgress = ["queued", "pending", "in_progress", "waiting", "requested"].includes(ci.status);
+      if (matches.length === 0 && ciRunInProgress) {
+        // GitHub may not instantiate jobs gated by needs: until their prerequisites
+        // finish. While the exact workflow run is non-terminal, absence is pending
+        // evidence rather than a missing-job defect. CI_NOT_SUCCESS keeps this HOLD.
+        deferredJobs.push(name);
+      } else {
+        failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
+          detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
+      }
       continue;
     }
     const job = matches[0];
@@ -121,7 +169,7 @@ function evaluateAcceptance(input) {
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE",
     factory: factory.applicable ? "REQUIRED" : "NOT_APPLICABLE",
-    failures, requiredCiJobs: REQUIRED_CI_JOBS,
+    failures, deferredJobs, requiredCiJobs: REQUIRED_CI_JOBS,
     requiredFactoryJob: factory.applicable ? REQUIRED_FACTORY_JOB : null };
 }
 function normalizeWorkflowPath(path) {
@@ -144,4 +192,4 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryE2EApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesRequiredJobName, normalizeWorkflowPath };
