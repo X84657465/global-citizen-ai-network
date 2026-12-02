@@ -622,8 +622,10 @@ test("preflight reserves and releases V2 leases and does not overproduce roadmap
 test("Supabase database and RLS integration uses run-isolated resources outside the durable state-writer queue", () => {
   const { start, end } = findJobSection(workflow, "database");
   const database = workflow.slice(start, end);
-  assert.ok(database.includes("github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest'"),
-    "pull-request Supabase/RLS integration must use hosted Windows instead of waiting for the local runner");
+  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"),
+    "Supabase/RLS integration requires the Docker-capable self-hosted Windows Runner");
+  assert.equal(database.includes("runs-on: windows-latest"), false,
+    "do not route Docker-backed Supabase integration to hosted Windows without Docker Engine");
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "isolated database validation must not consume durable Factory state-writer queue slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
