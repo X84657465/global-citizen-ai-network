@@ -105,7 +105,7 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.ok(workflow.includes("  push:\n    branches: [main]\n"));
   assert.equal(workflow.includes("  push:\n    branches: [main, feat/agent-factory-v2]\n"), false);
   assert.ok(workflow.includes("— ${{ github.event.pull_request.head.sha || github.sha }}"));
-  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, synchronize]\n"));
+  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, ready_for_review, synchronize]\n"));
   assert.ok(workflow.includes("  repository_dispatch:\n    types: [ai-task-ci]\n"));
   const { start: localQualityStart, end: localQualityEnd } = findJobSection(workflow, "quality");
   const localQuality = workflow.slice(localQualityStart, localQualityEnd);
@@ -208,6 +208,16 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     assert.ok(section.includes("cancel-in-progress: false"), job + " must not cancel active Runner work");
     assert.equal(section.includes("shell: bash"), false, job + " must use the native PowerShell Runner shell");
   }
+});
+
+test("marking a draft PR ready starts the complete pull-request CI path", () => {
+  assert.ok(workflow.includes("types: [opened, edited, reopened, ready_for_review, synchronize]"));
+  const { start, end } = findJobSection(workflow, "resolve-candidate");
+  const resolverJob = workflow.slice(start, end);
+  assert.ok(resolverJob.includes("github.event.action != 'edited'"),
+    "ready_for_review must not be treated as a metadata-only edit");
+  const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
+  assert.ok(workflow.slice(qualityStart, qualityEnd).includes("needs.resolve-candidate.outputs.is_current_head == 'true'"));
 });
 
 test("PR title and body edits neither interrupt validation nor take a Windows Runner", () => {
