@@ -204,7 +204,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.ok(build.includes("if: needs.resolve-candidate.outputs.is_task_pr == 'true'"));
   assert.ok(build.includes("run: node scripts/agent-factory-v2-controller.mjs"),
     "candidate-state mutation must stay within the authorized task-PR path");
-  const buildRunnerMatch = /runs-on:\\s*\\$\\{\\{\\s*([\\s\\S]*?)\\s*\\}\\}/.exec(build);
+  const buildRunnerMatch = /runs-on:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(build);
   assert.ok(buildRunnerMatch);
   const buildRunnerFor = eventName => runInNewContext(buildRunnerMatch[1], {
     github: { event_name: eventName }, fromJSON: JSON.parse,
@@ -214,7 +214,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.deepEqual(buildRunnerFor("repository_dispatch"), ["self-hosted", "Windows", "X64"]);
   const trustedBuildCheckout = findNamedStepBlock(workflow, "Checkout trusted main Factory controller revision", buildStart, buildEnd);
   assert.match(trustedBuildCheckout, /ref: main/);
-  assert.doesNotMatch(trustedBuildCheckout, /github\\.event\\.pull_request\\.head\\.sha|client_payload\\.head_sha/,
+  assert.doesNotMatch(trustedBuildCheckout, /github\.event\.pull_request\.head\.sha|client_payload\.head_sha/,
     "persistent state writer must never checkout a candidate SHA");
   for (const stepName of ["Verify Windows Runner, Docker and Ollama", "Verify bounded local Ollama inference"]) {
     const step = findNamedStepBlock(workflow, stepName, buildStart, buildEnd);
@@ -245,7 +245,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   const diagnostics = workflow.slice(diagnosticsStart, diagnosticsEnd);
   const trustedDiagnosticsCheckout = findNamedStepBlock(workflow, "Checkout trusted main diagnostics scripts", diagnosticsStart, diagnosticsEnd);
   assert.match(trustedDiagnosticsCheckout, /ref: main/);
-  assert.doesNotMatch(trustedDiagnosticsCheckout, /github\\.event\\.pull_request\\.head\\.sha|client_payload\\.head_sha/);
+  assert.doesNotMatch(trustedDiagnosticsCheckout, /github\.event\.pull_request\.head\.sha|client_payload\.head_sha/);
 
   const stateWriterJobs = ["circuit-breaker", "circuit-breaker-success"];
   for (const job of stateWriterJobs) {
@@ -259,7 +259,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     const checkoutName = job === "circuit-breaker" ? "Checkout trusted main Factory recovery scripts" : "Checkout trusted main Factory success scripts";
     const trustedCheckout = findNamedStepBlock(workflow, checkoutName, start, end);
     assert.match(trustedCheckout, /ref: main/);
-    assert.doesNotMatch(trustedCheckout, /github\\.event\\.pull_request\\.head\\.sha|client_payload\\.head_sha/,
+    assert.doesNotMatch(trustedCheckout, /github\.event\.pull_request\.head\.sha|client_payload\.head_sha/,
       job + " must never checkout candidate code on the persistent Runner");
   }
 });
@@ -852,9 +852,7 @@ test("CI diagnostics use the verified Windows Runner and preserve fallback evide
   assert.ok(section.includes("runs-on: windows-latest"));
   assert.equal(section.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "read-only diagnostics must not queue behind persistent state writers");
-  assert.ok(section.includes("group: global-citizen-ai-network-self-hosted-runner"));
-  assert.ok(section.includes("queue: max"));
-  assert.ok(section.includes("cancel-in-progress: false"));
+  assert.equal(section.includes("concurrency:"), false);
   assert.ok(section.includes("actions: read"));
   assert.ok(section.includes("contents: read"));
   assert.ok(section.includes("Invoke-RestMethod"));
