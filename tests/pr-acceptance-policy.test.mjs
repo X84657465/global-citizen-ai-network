@@ -20,6 +20,46 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
+test("accepts either exact portable quality job name but rejects missing, duplicate, or near-match aliases", () => {
+  const legacy = "Windows Runner quality gates — tests, types, lint, audit and production build";
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  for (const name of [legacy, linux]) {
+    const input = valid();
+    input.ci.jobs[1].name = name;
+    assert.equal(evaluateAcceptance(input).accepted, true);
+  }
+  for (const [names, code] of [
+    [[], "REQUIRED_JOB_MISSING"],
+    [[legacy, linux], "REQUIRED_JOB_DUPLICATE"],
+    [[linux, linux], "REQUIRED_JOB_DUPLICATE"],
+    [[linux + " (other)"], "REQUIRED_JOB_MISSING"],
+  ]) {
+    const input = valid();
+    const original = input.ci.jobs[1];
+    input.ci.jobs.splice(1, 1, ...names.map(name => ({ ...original, name })));
+    const result = evaluateAcceptance(input);
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(failure => failure.code === code));
+  }
+});
+
+test("Linux portable quality alias preserves exact run, attempt, and successful terminal-state checks", () => {
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  for (const [overrides, code] of [
+    [{ conclusion: "skipped" }, "REQUIRED_JOB_SKIPPED"],
+    [{ conclusion: "failure" }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ status: "queued", conclusion: null }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ runId: 99999 }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ runAttempt: 999 }, "REQUIRED_JOB_NOT_SUCCESS"],
+  ]) {
+    const input = valid();
+    Object.assign(input.ci.jobs[1], { name: linux, ...overrides });
+    const result = evaluateAcceptance(input);
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(failure => failure.code === code));
+  }
+});
+
 const factoryStepNames = [
   "Verify local Factory source syntax",
   "Exercise desktop one-click Windows supervisor harness",
