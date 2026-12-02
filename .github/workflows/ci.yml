@@ -336,12 +336,12 @@ jobs:
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=system`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "Windows/Docker/Ollama integration failure is system-scoped."
   database:
-    # Candidate migrations execute only on an ephemeral hosted Windows VM.
-    # Trusted main pushes may use the local Runner; this job is read-only.
+    # Candidate migrations and RLS tests require Linux containers. Use an
+    # ephemeral hosted Linux VM; never expose the persistent local Runner.
     needs: [resolve-candidate, quality]
     permissions:
       contents: read
-    name: Windows Supabase migrations, PostgreSQL and RLS integration
+    name: Linux Supabase migrations, PostgreSQL and RLS integration
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
     if: >-
@@ -361,8 +361,11 @@ jobs:
          github.event.client_payload.head_sha != '' &&
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
-    runs-on: ${{ github.event_name == 'push' && fromJSON('["self-hosted", "Windows", "X64"]') || 'windows-latest' }}
+    runs-on: ubuntu-latest
     timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout exact candidate revision
         uses: actions/checkout@v5
@@ -376,126 +379,85 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: |
+          set -euo pipefail
           npm ci --no-audit --no-fund
-          if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
-      - name: Install verified Supabase CLI without symlink privileges
-        id: supabase-cli
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.2.0
+      - name: Initialize isolated Supabase project
         run: |
-          $version = "3.2.0"
-          $expectedSha256 = "1ca731039b1537ee4cceb9ea757ebcccee109f5eddc39228001a853c1fbe8122"
-          $cacheRoot = Join-Path $env:RUNNER_TOOL_CACHE "supabase-cli/$version/x64"
-          $exe = Join-Path $cacheRoot "supabase.exe"
-          if (-not (Test-Path $exe)) {
-            $archive = Join-Path $env:RUNNER_TEMP "supabase-$version-windows-amd64.zip"
-            $extract = Join-Path $env:RUNNER_TEMP "supabase-$version-extract"
-            Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/supabase/cli/releases/download/v$version/supabase_$($version)_windows_amd64.zip" -OutFile $archive
-            $actualSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actualSha256 -ne $expectedSha256) { throw "Supabase CLI archive SHA-256 verification failed." }
-            if (Test-Path $extract) { Remove-Item $extract -Recurse -Force }
-            New-Item -ItemType Directory -Path $extract -Force | Out-Null
-            Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
-            $candidate = Get-ChildItem -LiteralPath $extract -Filter "supabase.exe" -Recurse | Select-Object -First 1
-            if (-not $candidate) { throw "Verified Supabase CLI executable was not found." }
-            New-Item -ItemType Directory -Path $cacheRoot -Force | Out-Null
-            Copy-Item -LiteralPath $candidate.FullName -Destination $exe -Force
-          }
-          [System.IO.File]::AppendAllText($env:GITHUB_PATH, $cacheRoot + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-          & $exe --version
-          if ($LASTEXITCODE -ne 0) { throw "Supabase CLI version verification failed." }
-      - name: Initialize isolated local Supabase project
-        run: |
-          if (-not (Test-Path "supabase/config.toml")) {
+          set -euo pipefail
+          if [[ ! -f supabase/config.toml ]]; then
             supabase init
-            if ($LASTEXITCODE -ne 0) { throw "Supabase CLI initialization failed." }
-          }
-          $configPath = "supabase/config.toml"
-          if (-not (Test-Path $configPath)) { throw "Supabase config is missing after initialization." }
-          $config = Get-Content -LiteralPath $configPath -Raw
-          $projectId = "gcan-ci-" + $env:GITHUB_RUN_ID
-          $config = [regex]::Replace($config, '(?m)^project_id\s*=\s*"[^"]*"', "project_id = `"$projectId`"", 1)
-          if ($config -notmatch '(?m)^project_id\s*=') { throw "Supabase project_id setting was not found." }
-          function Set-TomlSectionValue([string]$Text, [string]$Section, [string]$Key, [int]$Value) {
-            $pattern = "(?ms)(^\[" + [regex]::Escape($Section) + "\]\s*\r?\n)(.*?)(?=^\[|\z)"
-            $match = [regex]::Match($Text, $pattern)
-            if (-not $match.Success) { throw "Supabase config section [$Section] was not found." }
-            $body = $match.Groups[2].Value
-            $keyPattern = "(?m)^" + [regex]::Escape($Key) + "\s*=\s*\d+\s*$"
-            if (-not [regex]::IsMatch($body, $keyPattern)) { throw "Supabase config key [$Section].$Key was not found." }
-            $body = [regex]::Replace($body, $keyPattern, "$Key = $Value", 1)
-            return $Text.Substring(0, $match.Index) + $match.Groups[1].Value + $body + $Text.Substring($match.Index + $match.Length)
-          }
-          function Test-PortAvailable([int]$Port) {
-            $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Any, $Port)
-            $started = $false
-            try { $listener.Start(); $started = $true; return $true }
-            catch { return $false }
-            finally { if ($started) { $listener.Stop() } }
-          }
-          $basePort = 0
-          for ($attempt = 0; $attempt -lt 500; $attempt++) {
-            $candidate = 20000 + (([int64]$env:GITHUB_RUN_ID + ($attempt * 7)) % 19998)
-            $available = $true
-            foreach ($port in @([int]$candidate, [int]($candidate + 1), [int]($candidate + 2))) {
-              if (-not (Test-PortAvailable $port)) { $available = $false; break }
-            }
-            if ($available) { $basePort = [int]$candidate; break }
-          }
-          if ($basePort -eq 0) { throw "Unable to allocate three consecutive local Supabase ports." }
-          $config = Set-TomlSectionValue $config "api" "port" $basePort
-          $config = Set-TomlSectionValue $config "db" "port" ($basePort + 1)
-          $config = Set-TomlSectionValue $config "db" "shadow_port" ($basePort + 2)
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) $configPath), $config, [System.Text.UTF8Encoding]::new($false))
-          Write-Host "Isolated Supabase project: $projectId"
-          Write-Host "Allocated API/DB/shadow ports: $basePort / $($basePort + 1) / $($basePort + 2)"
+          fi
+          test -f supabase/config.toml || { echo "::error::Supabase config is missing."; exit 1; }
+          if ! grep -qE '^project_id[[:space:]]*=' supabase/config.toml; then
+            echo "::error::Supabase project_id setting is missing."
+            exit 1
+          fi
+          sed -i -E "s/^project_id[[:space:]]*=.*/project_id = \"gcan-ci-${GITHUB_RUN_ID}\"/" supabase/config.toml
+          echo "Initialized isolated Supabase project for run ${GITHUB_RUN_ID}."
       - name: Start isolated Supabase and apply migrations
         id: supabase-start
         run: |
-          $startOutput = & $env:ComSpec /d /s /c 'supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1' | Out-String
-          $startExitCode = $LASTEXITCODE
-          $redactedOutput = $startOutput | node scripts/redact-supabase-start-output.mjs
-          $redactionExitCode = $LASTEXITCODE
-          if ($redactionExitCode -ne 0) { throw "Supabase startup output redaction failed; refusing to emit unredacted output." }
-          if ($redactedOutput) { Write-Output ($redactedOutput -join [Environment]::NewLine) }
-          if ($startExitCode -ne 0) { throw "Supabase startup or migration application failed." }
+          set -euo pipefail
+          start_log="$(mktemp)"
+          set +e
+          supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit >"$start_log" 2>&1
+          start_exit_code=$?
+          set -e
+          if ! node scripts/redact-supabase-start-output.mjs <"$start_log"; then
+            rm -f "$start_log"
+            echo "::error::Supabase startup output redaction failed; refusing to emit unredacted output."
+            exit 1
+          fi
+          rm -f "$start_log"
+          if [[ "$start_exit_code" -ne 0 ]]; then
+            echo "::error::Supabase startup or migration application failed."
+            exit "$start_exit_code"
+          fi
       - name: Run PostgreSQL and RLS pgTAP tests
         id: database-tests
         run: |
+          set -euo pipefail
           supabase test db
-          if ($LASTEXITCODE -ne 0) { throw "PostgreSQL or RLS pgTAP tests failed." }
       - name: Run two-member application RLS integration tests
         id: application-rls-tests
         run: |
-          $projectId = "gcan-ci-" + $env:GITHUB_RUN_ID
-          $statusOutput = supabase status -o env
-          if ($LASTEXITCODE -ne 0) { throw "Unable to read Supabase service status." }
-          $dbLine = $statusOutput | Where-Object { $_ -match '^DB_URL=' } | Select-Object -First 1
-          $dbUrl = if ($dbLine) { ($dbLine -replace '^DB_URL=', '').Trim('"') } else { "" }
-          if ([string]::IsNullOrWhiteSpace($dbUrl)) { throw "Supabase status did not return DB_URL." }
-          $docker = Get-Command docker.exe -ErrorAction Stop
-          $dbPort = ([uri]$dbUrl).Port
-          if ($dbPort -le 0) { throw "Supabase DB_URL did not expose a valid local database port." }
-          # Resolve by the published host port; Supabase CLI container names vary by version.
-          $containerRows = @(& $docker.Source ps --format "{{.ID}}|{{.Names}}|{{.Ports}}")
-          if ($LASTEXITCODE -ne 0) { throw "Unable to enumerate running Docker containers." }
-          $portPattern = ":$dbPort->5432/tcp"
-          $matchingContainers = @($containerRows | Where-Object { $_ -match [regex]::Escape($portPattern) })
-          if ($matchingContainers.Count -ne 1) {
-            Write-Host "Docker containers with published ports:"
-            $containerRows | ForEach-Object { Write-Host $_ }
-            throw "Expected exactly one isolated PostgreSQL container publishing DB port $dbPort; found $($matchingContainers.Count)."
+          set -euo pipefail
+          status_output="$(supabase status -o env)"
+          db_url="$(printf '%s\n' "$status_output" | sed -n 's/^DB_URL=//p' | head -n 1 | tr -d '"')"
+          if [[ -z "$db_url" ]]; then
+            echo "::error::Supabase status did not return DB_URL."
+            exit 1
+          fi
+          db_port="$(node -e 'const u = new URL(process.argv[1]); if (!u.port) process.exit(2); process.stdout.write(u.port)' "$db_url")"
+          if [[ -z "$db_port" ]]; then
+            echo "::error::Supabase DB_URL did not expose a valid local database port."
+            exit 1
+          fi
+          mapfile -t matching_containers < <(
+            docker ps --format '{{.ID}}|{{.Names}}|{{.Ports}}' |
+              awk -F'|' -v marker=":${db_port}->5432/tcp" 'index($3, marker) > 0 { print $1 }'
+          )
+          if [[ "${#matching_containers[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one isolated PostgreSQL container publishing DB port ${db_port}; found ${#matching_containers[@]}."
+            docker ps --format '{{.ID}}|{{.Names}}|{{.Ports}}'
+            exit 1
+          fi
+          container_id="${matching_containers[0]}"
+          [[ -n "$container_id" ]] || { echo "::error::Resolved PostgreSQL container ID is empty."; exit 1; }
+          export SUPABASE_DB_URL="$db_url"
+          export SUPABASE_DB_CONTAINER="$container_id"
+          export DOCKER_BIN="$(command -v docker)"
+          [[ "$(docker inspect --format '{{.State.Running}}' "$container_id")" == "true" ]] || {
+            echo "::error::Resolved PostgreSQL container is not running."
+            exit 1
           }
-          $containerId = ($matchingContainers[0] -split '\|', 3)[0]
-          if ([string]::IsNullOrWhiteSpace($containerId)) { throw "Resolved PostgreSQL container ID is empty." }
-          $env:SUPABASE_DB_URL = $dbUrl
-          $env:SUPABASE_DB_CONTAINER = $containerId
-          $env:DOCKER_BIN = $docker.Source
-          & $env:DOCKER_BIN inspect --format "{{.State.Running}}" $containerId
-          if ($LASTEXITCODE -ne 0) { throw "Resolved PostgreSQL container verification failed." }
-          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "failure_scope=task" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          echo "failure_scope=task" >> "$GITHUB_OUTPUT"
           node scripts/factory-coordinator-replay-test.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Cross-executor SQLite and PostgreSQL replay validation failed." }
           node --test tests/security/two-member-rls.test.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Two-member application RLS integration tests failed." }
       - name: Stop Supabase services
         if: always() && steps.supabase-start.outcome != 'skipped'
         continue-on-error: true
@@ -504,19 +466,21 @@ jobs:
         id: classify-failure
         if: failure()
         env:
-          CLI_INSTALL: ${{ steps.supabase-cli.outcome }}
+          CLI_INSTALL: ${{ steps.install-supabase-cli.outcome }}
           SUPABASE_START: ${{ steps.supabase-start.outcome }}
           DATABASE_TESTS: ${{ steps.database-tests.outcome }}
           APPLICATION_RLS_TESTS: ${{ steps.application-rls-tests.outcome }}
           APPLICATION_RLS_SCOPE: ${{ steps.application-rls-tests.outputs.failure_scope }}
         run: |
-          if ($env:DATABASE_TESTS -eq "failure" -or ($env:APPLICATION_RLS_TESTS -eq "failure" -and $env:APPLICATION_RLS_SCOPE -eq "task")) {
-            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=task" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-            Write-Host "::error::Database/RLS assertion failed; preserve logs and isolate candidate."
-          } else {
-            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=system" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-            Write-Host "::error::Supabase CLI, Docker startup, migration bootstrap, or Runner infrastructure failed."
-          }
+          set -euo pipefail
+          if [[ "$DATABASE_TESTS" == "failure" ||
+                ( "$APPLICATION_RLS_TESTS" == "failure" && "$APPLICATION_RLS_SCOPE" == "task" ) ]]; then
+            echo "scope=task" >> "$GITHUB_OUTPUT"
+            echo "::error::Database/RLS assertion failed; preserve logs and isolate candidate."
+          else
+            echo "scope=system" >> "$GITHUB_OUTPUT"
+            echo "::error::Supabase CLI, Docker startup, migration bootstrap, or Runner infrastructure failed."
+          fi
 
   circuit-breaker:
     concurrency:
