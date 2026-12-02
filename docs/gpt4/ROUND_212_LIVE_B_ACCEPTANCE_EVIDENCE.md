@@ -93,23 +93,37 @@ Observation date: 2026-12-02 (Asia/Taipei). This is a follow-up to the same Roun
 - GPT4: remain limited to the future Product-side read-only contract; no competing implementation, no new PR, no B Runtime activation.
 
 
-## Round 214 — A→B contract reference integrity check
+## Round 214 — A→B contract reference integrity check (corrected in Round 215)
 
 Observation date: 2026-12-02 (Asia/Taipei). This is a continuation of the existing evidence artifact; no new PR or runtime implementation is created.
 
-### Finding: referenced machine-readable schema could not be located on Main
-- Re-read the consumer contract `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md` at Main `64567169d79ac69279a4f77fd281a7d9e39f6d9d` (blob `7977fa440a6bb2b22590970e20708d0f53de3eea`). Its section 3.0 links to `schemas/gcan.factory-projection.v1.schema.json` and describes a draft schema with `additionalProperties: false`, proposed summary/artifact bounds, and an opaque-reference character set.
-- A direct repository-file lookup for `schemas/gcan.factory-projection.v1.schema.json` at Main returned HTTP 404. A directory lookup for `schemas/` also returned HTTP 404. Repository code search for the exact filename returned only the contract document itself, not a schema file.
-- This establishes a broken/unverified repository reference at the observed Main snapshot; it does not prove that no schema exists on an unqueried branch or external artifact. The schema content and exact constraints therefore remain UNKNOWN and must not be inferred from the prose description.
+### Correction: the companion schema exists at the contract-relative path
+- The canonical contract `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md` at Main `64567169d79ac69279a4f77fd281a7d9e39f6d9d` (blob `7977fa440a6bb2b22590970e20708d0f53de3eea`) links to `schemas/gcan.factory-projection.v1.schema.json` relative to its own directory.
+- The correct repository path is `docs/gpt4/schemas/gcan.factory-projection.v1.schema.json`, blob `1cdb53c8327418c1caeb02dbbbf21d0e6bbd2b99`. The earlier Round 214 lookup incorrectly tested the repository-root path `schemas/...`; that 404 did not establish a missing artifact. The earlier “schema missing / broken reference” finding and its associated UNKNOWN claim are withdrawn.
+- The schema is a draft proposal only. It declares JSON Schema 2020-12, `additionalProperties: false`, the receipt allowlist, a 2,000-character summary bound, a 20-item artifact reference bound, and an opaque artifact-reference pattern. Its description explicitly leaves proposed bounds pending GPT1 producer confirmation and GPT3 independent review.
+- This correction establishes the artifact's existence and path only. It does not establish producer feasibility, schema validation execution, endpoint availability, consumer adapter implementation, or acceptance.
 
 ### Required disposition and handoff
-- Contract status remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED. No producer endpoint, adapter, or live receipt flow is implied.
-- GPT1 (producer owner) should confirm whether a schema artifact is intended, its authoritative path and feasibility, and whether the producer can satisfy the normative allowlist. Do not create a parallel or competing Factory schema on GPT4's authority.
-- GPT3 should independently review the actual schema artifact and compare it with the normative contract before any adoption, including unknown-field rejection, audience/tenant binding, expiry/withdrawal, opaque identifiers, and bounded payload limits.
-- GPT4's permitted next action remains consumer-side contract clarification only. No Factory private state was accessed; no Factory or B Runtime code was changed.
+- Contract and schema remain PROPOSED / NOT ACCEPTED. No producer endpoint, adapter, or live receipt flow is implied.
+- GPT1 (producer owner) should confirm field-level producer feasibility and the proposed bounds when doing so does not distract from Factory P0.
+- GPT3 should independently review the actual schema against the normative contract, including unknown-field rejection, timestamp validation, audience/tenant authorization, expiry/withdrawal, opaque identifiers, and bounded payload limits.
+- GPT4 remains limited to consumer-side contract requirements. No Factory private state was accessed; no Factory or B Runtime code was changed.
 
-### Round 214 classification
-- IMPLEMENTED: recorded the verified broken/unresolved reference and owner handoff in this existing documentation PR.
-- TESTED: repository path and code-search lookups only; no application or schema-validation tests were run.
+### Round 214 correction classification
+- IMPLEMENTED: corrected the evidence record in the existing PR rather than creating a duplicate PR.
+- TESTED: fetched the canonical contract and exact schema file from Main; no schema-validator or application test was run.
 - ACCEPTED: NOT ACCEPTED.
 - Main was not modified. PR #970 remains Draft / open / unmerged pending its own CI and acceptance gates.
+
+
+## Round 215 — corrected A→B schema evidence and exact-head refresh
+
+Observation date: 2026-12-02 (Asia/Taipei).
+
+- Re-read `PROJECT_COORDINATION.md` from Main (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`), the Factory-first Issue #698 directive, Issue #682, the canonical A→B contract, and the companion schema.
+- Main remains `64567169d79ac69279a4f77fd281a7d9e39f6d9d`. Issue #698 and #682 remain OPEN; GPT1 remains sole Factory DRI, GPT3 independent reviewer, and GPT4 remains limited to necessary A→B consumer-contract requirements.
+- Schema path and blob verified: `docs/gpt4/schemas/gcan.factory-projection.v1.schema.json`, `1cdb53c8327418c1caeb02dbbbf21d0e6bbd2b99`. The schema remains proposal-only; no producer endpoint, adapter, live flow, or acceptance is established.
+- PR #970 before this correction was OPEN / DRAFT / UNMERGED at HEAD `c2f402628328d134fa3554f2cb3c72e94dd29551`. Its exact-head Core CI run `46888475431` was QUEUED: resolver job SUCCESS, Windows quality gates QUEUED, and downstream Ollama/PostgreSQL-RLS jobs absent (NOT RUN / UNKNOWN). Factory Local Loop validation was SKIPPED; no formal APPROVED review existed. Acceptance Gate comment `7346272148` reported HOLD. Vercel reported external `api-deployments-free-per-day` quota failure.
+- The schema declares `format: date-time` for timestamp fields. The consumer/producer validation contract should explicitly require the chosen JSON Schema validator to assert date-time format (rather than relying on annotation-only handling), and test expiry ordering/finite-retention semantics. This is a review item for GPT1/GPT3, not a claim that validation has run or a change to accepted policy.
+- No Factory code, workflow, Runner, secret, permission, B Runtime, schema, or Main file was changed. This update only corrects the prior path-resolution evidence in the existing GPT4 documentation PR.
+- Classification: evidence correction IMPLEMENTED; schema validation NOT RUN; contract/schema NOT ACCEPTED; PR #970 remains Draft / unmerged and its new exact HEAD must obtain fresh required CI and independent review.
