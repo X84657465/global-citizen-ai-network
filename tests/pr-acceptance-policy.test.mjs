@@ -637,3 +637,17 @@ test("Factory E2E applicability includes neural decision, write policy and gener
     assert.equal(isFactoryE2EApplicable([{ filename }], 1), false, filename);
   }
 });
+
+
+test("incomplete immutable inventory cannot exempt a one-file Factory PR", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /const factoryApplicable = !inventoryComplete \|\| !inventoryStable \|\|\s*policy\.isFactoryE2EApplicable\(changedFiles, pr\.changed_files\)/);
+  const invalidInventorySentinel = [{ filename: "__incomplete_immutable_changed_file_inventory__" }];
+  assert.equal(isFactoryE2EApplicable(invalidInventorySentinel, 1), false,
+    "the sentinel alone is not sufficient evidence; the workflow-level completeness guard must force E2E");
+  const inventoryComplete = false;
+  const inventoryStable = false;
+  assert.equal(!inventoryComplete || !inventoryStable ||
+    isFactoryE2EApplicable(invalidInventorySentinel, 1), true);
+});
