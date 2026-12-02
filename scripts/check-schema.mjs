@@ -25,6 +25,7 @@ const env = readText(".env.example");
 const page = readText("app/page.tsx");
 const bodyReader = readText("lib/http/read-json-body.ts");
 const projectApi = readText("app/api/projects/route.ts");
+const projectApiHandlers = readText("lib/projects/project-api-handlers.ts");
 const conversationApi = readText("app/api/conversations/route.ts");
 const messageApi = readText("app/api/conversations/[id]/messages/route.ts");
 const contributionApi = readText("app/api/contribution/tasks/route.ts");
@@ -139,7 +140,8 @@ assert.ok(page.includes("Global Citizen AI Network") || page.includes("全球公
 
 assert.ok(bodyReader.includes("request.body.getReader()"), "JSON bodies must be read as a bounded stream");
 assert.ok(bodyReader.includes("totalBytes > maxBytes"), "JSON body reader must enforce byte limits");
-assert.ok(projectApi.includes("readJsonBody(request, 32768)"), "Project API must enforce 32 KiB request limit");
+assert.ok(projectApi.includes("createProjectApiHandlers") && projectApiHandlers.includes("const MAX_BODY_BYTES = 32768") && projectApiHandlers.includes("deps.readJsonBody(request, MAX_BODY_BYTES)"),
+  "Project API handler must enforce a 32 KiB request limit through the shared bounded-body reader");
 assert.ok(conversationApi.includes("readJsonBody(request, 32768)"), "Conversation API must enforce 32 KiB request limit");
 assert.ok(messageApi.includes("readJsonBody(request, 98304)"), "Message API must enforce 96 KiB request limit");
 
