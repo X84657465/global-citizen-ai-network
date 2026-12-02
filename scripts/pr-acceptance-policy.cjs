@@ -150,6 +150,14 @@ const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ]);
 
+// Treat the portable quality gate as one required logical job across the runner migration.
+// Keep the legacy name as the stable policy key while accepting the exact Linux-hosted alias.
+function matchesRequiredJobName(requiredName, observedName) {
+  return observedName === requiredName ||
+    (requiredName === "Windows Runner quality gates — tests, types, lint, audit and production build" &&
+      observedName === "Linux hosted quality gates — tests, types, lint, audit and production build");
+}
+
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -166,11 +174,19 @@ function evaluateAcceptance(input) {
     failures.push({ code: "CI_NOT_SUCCESS", detail: `CI must be completed/success; observed ${ci.status || "UNKNOWN"}/${ci.conclusion || "UNKNOWN"}.` });
   }
   const jobs = Array.isArray(ci.jobs) ? ci.jobs : [];
+  const deferredJobs = [];
   for (const name of REQUIRED_CI_JOBS) {
-    const matches = jobs.filter(job => job?.name === name);
+    const matches = jobs.filter(job => matchesRequiredJobName(name, job?.name));
     if (matches.length !== 1) {
-      failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
-        detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
+      const ciRunInProgress = ["queued", "pending", "in_progress", "waiting", "requested"].includes(ci.status);
+      if (matches.length === 0 && ciRunInProgress) {
+        // GitHub may not instantiate jobs gated by needs: until prerequisites finish.
+        // The workflow remains HOLD because CI_NOT_SUCCESS is independently emitted.
+        deferredJobs.push(name);
+      } else {
+        failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
+          detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
+      }
       continue;
     }
     const job = matches[0];
@@ -323,7 +339,7 @@ function evaluateAcceptance(input) {
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE",
     factory: factory.applicable ? "REQUIRED" : "NOT_APPLICABLE",
-    failures, requiredCiJobs: REQUIRED_CI_JOBS,
+    failures, deferredJobs, requiredCiJobs: REQUIRED_CI_JOBS,
     requiredFactoryJob: factory.applicable ? REQUIRED_FACTORY_JOB : null };
 }
 function normalizeWorkflowPath(path) {
@@ -368,4 +384,4 @@ function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, evidenc
   ).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id - a.id)[0] || null;
 }
 
-module.exports = { isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
