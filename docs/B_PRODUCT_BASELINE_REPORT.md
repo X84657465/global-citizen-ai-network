@@ -1,3 +1,34 @@
+## GPT4 Round 0.21 — follow-up acceptance gate evidence (2026-12-03, Asia/Taipei)
+
+**Revalidated Main:** `993a22efc99a4226696ffb57945a68ca1bd70acb` (unchanged from Round 0.20). Coordination file re-read; blob remains `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`.
+
+### Main status refresh
+- Core CI run #7506 / run ID `46984953640`: PENDING.
+- Debricked latest observed run #2757 / run ID `46987814670`: FAILURE. Earlier #2754 also FAILURE.
+- rust-clippy #2157 / run ID `46984953714`: SUCCESS.
+- Vercel combined status: FAILURE.
+- Main remains NOT GREEN / NOT ACCEPTED. Clippy success does not offset pending Core CI or failed dependency scan / deployment status.
+
+### PR #986 exact-head acceptance gate
+- PR remains OPEN / Draft, base exact Main `993a22efc99a4226696ffb57945a68ca1bd70acb`, HEAD `572540838ca6d77d7eca9c24108b52c76f593c9d`; comparison remains 1 ahead / 0 behind.
+- Core CI run #7508 / ID `46987854425`: QUEUED.
+- rust-clippy #2159: SUCCESS.
+- Factory Local Loop #1137: SKIPPED.
+- GitHub PR Acceptance Gate evaluated the exact HEAD and returned **HOLD**. Findings: CI_NOT_SUCCESS; required Windows Runner quality-gates job queued/unknown; required Windows Ollama/local-execution integration job count 0; required Windows Supabase/PostgreSQL/RLS integration job count 0; no non-author APPROVED review on this exact HEAD; Draft is not Ready.
+- Vercel deployment status: FAILURE (informational external service signal; not proof of source-code failure).
+- CodeRabbit explicitly reports Draft PR not reviewed by default; no independent technical approval is recorded.
+- No tests were run by GPT4 in this round. The PR's documentation-only change remains unaccepted and must not be merged solely because Clippy passed.
+
+### GPT4 disposition and next step
+- Keep #986 Draft / HOLD. Do not bypass acceptance gate, manufacture approvals, or label skipped/missing jobs as passed.
+- The report's previous Round 0.20 statement that PR workflow runs were not yet returned is superseded by this Round 0.21 evidence.
+- Continue B Product work in the owner-scoped API candidate only after reconciling #965/#972 and Factory-owned shared-file change #981; do not create another duplicate implementation branch.
+- Keep Issue #479 OPEN. Its same-SHA B MVP criteria remain NOT ACCEPTED until the full authenticated project/conversation journey, two-user isolation, disabled-provider fail-closed behavior, controlled configured-provider flow, and independent review all have exact-head evidence.
+
+**Change classification:** documentation-only evidence refresh; tests NOT RUN; application behavior unchanged; B MVP NOT ACCEPTED; Factory acceptance NOT claimed.
+
+---
+
 ## GPT4 Round 0.20 — live B Product / Factory-first evidence refresh (2026-12-03, Asia/Taipei)
 
 **Exact Main:** `993a22efc99a4226696ffb57945a68ca1bd70acb` (commit message: `docs(gpt4): refresh B baseline after round 0.18 main sync`; commit timestamp 2026-12-02T22:26:13Z).  
