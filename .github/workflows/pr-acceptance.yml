@@ -34,6 +34,14 @@ concurrency:
 
 jobs:
   evaluate:
+    # Ignore metadata-only PR edits and CI metadata-only runs. They do not
+    # change candidate code or required evidence; base retargets still re-evaluate.
+    if: >-
+      (github.event_name != 'pull_request_target' ||
+       github.event.action != 'edited' ||
+       github.event.changes.base.ref.from != null) &&
+      (github.event_name != 'workflow_run' ||
+       !startsWith(github.event.workflow_run.display_title, 'CI metadata-only — '))
     name: PR Acceptance Gate
     runs-on: ubuntu-latest
     timeout-minutes: 10
