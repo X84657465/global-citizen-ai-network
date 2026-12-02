@@ -35,18 +35,9 @@ jobs:
   vulnerabilities-scan:
     name: Vulnerabilities scan
     runs-on: ubuntu-latest
-    env:
-      DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}
 
     steps:
       - uses: actions/checkout@v4
-      - name: Run npm audit without external credentials
-        run: npm audit --audit-level=high
-
-      - name: Run Debricked scan when its token is configured
-        if: env.DEBRICKED_TOKEN != ''
-        uses: debricked/actions@v4
-
-      - name: Report Debricked scan unavailable when token is missing
-        if: env.DEBRICKED_TOKEN == ''
-        run: echo "::warning::Debricked scan was not run because the DEBRICKED_TOKEN repository secret is not configured. npm audit is the credential-free security gate for this run."
+      - uses: debricked/actions@v4
+        env:
+          DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}
