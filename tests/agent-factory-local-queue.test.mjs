@@ -514,7 +514,7 @@ test("pending publication selection filters eligible accepted tasks before apply
     );
     assert.deepEqual(oldSelection, []);
     assert.deepEqual(queue.listPendingPublications({ limit: 10 }).map((item) => item.id), [id]);
-  });
+  }, { databasePath: ":memory:" });
 });
 
 
@@ -568,7 +568,7 @@ test("pending publication retries rotate fairly beyond the 500-task batch limit"
     assert.equal(attempted.size, 501);
     assert.ok(attempted.has("fair-task-0501"));
     assert.deepEqual([...attempted].sort(), acceptedIds.sort());
-  });
+  }, { databasePath: ":memory:" });
 });
 
 test("SQLite refuses to complete a local agent task from proposal or model-only test evidence", () => {
@@ -917,10 +917,32 @@ test("publication retry lane reserves capacity under sustained arrivals and SQLi
     let sequence = 2;
     for (let round = 0; round < 2; round += 1) {
       queue = createLocalFactoryQueue({ databasePath });
-      for (let index = 0; index < 500; index += 1) {
-        makeAccepted(queue, "fresh-" + round + "-" + index, sequence++);
+      makeAccepted(queue, "fresh-" + round + "-0", sequence++);
+      // One real acceptance per round covers the transition; bulk fixtures only
+      // exercise the persisted scheduler. Batch them instead of syncing three
+      // SQLite commits per row on Windows.
+      const seed = new DatabaseSync(databasePath);
+      try {
+        const insert = seed.prepare(`
+          INSERT INTO factory_local_tasks
+            (id,title,payload_json,status,attempts,max_failures,created_at,updated_at,available_at,result_json)
+          VALUES (?,?,?,'succeeded',1,3,?,?,?,?)
+        `);
+        seed.exec("BEGIN IMMEDIATE;");
+        for (let index = 1; index < 500; index += 1) {
+          const id = "fresh-" + round + "-" + index;
+          const now = sequence++;
+          const time = new Date(now).toISOString();
+          insert.run(id, id, JSON.stringify({ kind: "local-agent-task", task_id: id }), time, time, now,
+            JSON.stringify({ acceptance_status: "ACCEPTED", task_id: id }));
+        }
+        seed.exec("COMMIT;");
+      } finally {
+        seed.close();
       }
       const selected = queue.listPendingPublications({ limit: 500 }).map((item) => item.id);
+      assert.equal(selected.length, 500);
+      assert.equal(new Set(selected).size, selected.length);
       assert.ok(selected.includes("old-deferred-task"),
         "reserved retry capacity must select a previously attempted publication in round " + round);
       queue.close();
