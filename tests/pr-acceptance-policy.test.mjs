@@ -457,7 +457,7 @@ test("isolated Factory Coordinator changes require full Windows E2E", () => {
 
 test("acceptance rejects incomplete changed-file snapshots before classification", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const begin = source.indexOf("            const changedFiles = await github.paginate(github.rest.pulls.listFiles, {\n              owner, repo, pull_number: prNumber, per_page: 100\n            });\n");
   const end = source.indexOf("            const preflightApplicable = changedFiles.some(file =>", begin);
   assert.ok(begin >= 0 && end > begin);
@@ -538,7 +538,7 @@ test("trusted PR acceptance workflow tolerates an older default-branch policy mo
 
 test("acceptance uses one resolved PR lock across direct and associated events", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.doesNotMatch(source, /^concurrency:/m);
   assert.ok(source.includes("group: global-citizen-ai-network-pr-acceptance-" + "$" + "{{ needs.resolve-pr.outputs.pr_number }}"));
   assert.ok(source.includes("if: needs.resolve-pr.result == 'success' && needs.resolve-pr.outputs.pr_number != ''"));

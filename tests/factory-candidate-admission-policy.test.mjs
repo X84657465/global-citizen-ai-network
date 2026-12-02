@@ -291,7 +291,7 @@ test("OIDC admission is candidate-scoped and fails closed when a changed contrac
 
 
 test("candidate policy TAP verification is isolated and fails closed", () => {
-  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\\r\\n/g, "\\n");
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const producer = ci.split("\n  candidate-admission-policy-tap:\n")[1]?.split("\n  candidate-admission-policy-regression:\n")[0] ?? "";
   const verifier = ci.split("\n  candidate-admission-policy-regression:\n")[1] ?? "";
   assert.ok(producer && verifier, "candidate TAP producer and verifier must be separate jobs");
@@ -397,7 +397,7 @@ test("CI resolves applicability against stable event PR identity without importi
 
 
 test("CI candidate applicability fails closed on incomplete changed-file metadata", async () => {
-  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const producer = ci.slice(ci.indexOf("  candidate-admission-policy-tap:"));
   const match = producer.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE\n/);
   assert.ok(match, "candidate applicability script missing");
@@ -620,7 +620,7 @@ test("candidate changed-file pagination accepts exactly the 3000-file API ceilin
 test("acceptance policy consumer changes and renames require the admission policy lane", async () => {
   const { isCandidateAdmissionPolicyApplicable } = (await import("../scripts/pr-acceptance-policy.cjs")).default;
   const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml",".github/workflows/agent-task-preflight.yml",".github/workflows/factory-exact-head-linux-regression.yml",".github/workflows/main-merge-audit.yml","lib/agent-factory-publication-fencing.mjs","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs","scripts/pr-acceptance-policy.cjs",".github/workflows/pr-acceptance.yml","tests/pr-acceptance-policy.test.mjs"];
-  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const producer = ci.slice(ci.indexOf("  candidate-admission-policy-tap:"));
   const match = producer.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE\n/);
   assert.ok(match, "candidate applicability script missing");
