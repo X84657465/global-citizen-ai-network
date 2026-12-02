@@ -713,6 +713,39 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
     assert.equal(tagCalls, 1, "no second model listing after shared budget exhaustion");
     assert.equal(generationCalls, 1, "no second inference or partial accepted patch");
 
+    for (const phase of ["generation-abort", "late-output", "tags-abort", "early-provider-failure", "early-http-failure"]) {
+      clock = 0;
+      let listings = 0;
+      let generations = 0;
+      const fetchForPhase = async (url, options = {}) => {
+        if (url.endsWith("/api/tags")) {
+          listings++;
+          if (listings === 2 && phase === "tags-abort") {
+            clock = 6;
+            throw new Error("model lookup exceeded the task budget");
+          }
+        } else if (++generations === 1) {
+          clock = 3;
+        } else if (phase === "early-provider-failure") {
+          throw new Error("connection refused");
+        } else if (phase === "early-http-failure") {
+          return { ok: false, status: 503 };
+        } else {
+          clock = 6;
+          if (phase === "generation-abort") throw new Error("timed out");
+        }
+        return baseFetch(url, options);
+      };
+      const expected = phase.startsWith("early-") ? "system" : "task";
+      await assert.rejects(generateLocalFactoryPatch({
+        task: multiTask, plan: accepted, repositoryRoot: root, timeoutMs: 5, fetchImpl: fetchForPhase,
+      }), error => {
+        assert.equal(error.scope, expected, phase);
+        return true;
+      });
+      assert.equal(listings, 2, phase);
+    }
+
     // Propagate the actual adapter error scope through the existing durable
     // queue. A healthy provider with an expensive task must not starve a
     // short unrelated task, including after a database reopen.
