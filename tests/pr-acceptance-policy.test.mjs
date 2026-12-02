@@ -226,8 +226,9 @@ test("trusted live fencing is mandatory and binds owner-dispatched main evidence
     factory: validFactory(),
     trustedLiveFencing: validTrustedLiveFencing({ triggeringActor: "trusted-collaborator" }),
   }));
-  assert.equal(collaboratorRerun.accepted, true,
-    "the initial owner actor remains trusted when a collaborator re-runs the same workflow attempt");
+  assert.equal(collaboratorRerun.accepted, false,
+    "the workflow requires the triggering actor, not only the original actor, to be the repository owner");
+  assert.ok(collaboratorRerun.failures.some(item => item.code === "TRUSTED_FENCING_RUN_IDENTITY_INVALID"));
 
   const staleBase = evaluateAcceptance(valid({ factory: validFactory(), currentBaseSha: "e".repeat(40) }));
   assert.ok(staleBase.failures.some(item => item.code === "TRUSTED_FENCING_BASE_SHA_MISMATCH"));
