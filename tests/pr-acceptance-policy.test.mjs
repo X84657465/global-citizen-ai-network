@@ -569,3 +569,18 @@ test("rejects successful echo summary when actual Factory producer evidence is m
     assert.ok(result.failures.some(f => f.code.startsWith("FACTORY_PRODUCER_")));
   }
 });
+
+test("Factory applicability requires E2E for malformed individual changed-file entries", () => {
+  for (const [entry, expected] of [
+    [null, true], [{}, true], [{ filename: "" }, true],
+    [{ filename: "   " }, true], [{ filename: "README.md", status: "renamed" }, true],
+    [{ filename: "README.md", previous_filename: null }, true],
+    [{ filename: "README.md" }, false],
+    [{ filename: "README.md", status: "renamed", previous_filename: "lib/agent-factory-local-queue.mjs" }, true],
+    [{ filename: "lib/agent-factory-local-queue.mjs" }, true],
+    ["", true], ["README.md", false],
+  ]) {
+    assert.equal(isFactoryE2EApplicable([entry], 1), expected, JSON.stringify(entry));
+  }
+  assert.equal(isFactoryE2EApplicable(Array(1), 1), true);
+});

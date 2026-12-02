@@ -118,8 +118,13 @@ jobs:
             // returned inventory with authoritative PR metadata and fail
             // closed when it is capped, incomplete, or the count is unknown.
             const expectedFileCount = pullResponse.data.changed_files;
-            const completeFileList = Number.isSafeInteger(expectedFileCount) &&
-              expectedFileCount >= 0 && files.length === expectedFileCount && files.length < 3000;
+            const validPath = (path) => typeof path === 'string' && path.trim().length > 0;
+            const validEntry = (file) => !!file && validPath(file.filename) &&
+              (file.previous_filename === undefined || validPath(file.previous_filename)) &&
+              (file.status !== 'renamed' || validPath(file.previous_filename));
+            const completeFileList = Array.isArray(files) && Number.isSafeInteger(expectedFileCount) &&
+              expectedFileCount >= 0 && files.length === expectedFileCount && files.length < 3000 &&
+              Array.from(files).every(validEntry);
             // Keep this producer conservative: incomplete metadata requires E2E.
             const patterns = [
               /^\.github\/workflows\/factory-[^/]+\.yml$/,

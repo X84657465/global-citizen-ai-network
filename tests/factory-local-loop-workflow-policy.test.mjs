@@ -149,3 +149,22 @@ test("Factory acceptance summary requires every actual producer step outcome, ne
   assert.doesNotMatch(summaryIf, /\|\|/, "no alternate admission path may bypass producer outcomes");
   assert.match(summary, /Verified upstream step outcome:/);
 });
+
+test("Factory producer requires E2E for malformed individual API file entries", () => {
+  const start = workflow.indexOf("const expectedFileCount =");
+  const end = workflow.indexOf("const trustedRunner =", start);
+  assert.ok(start >= 0 && end > start, "scope classifier must exist");
+  const classify = new Function("files", "pullResponse", workflow.slice(start, end) + "\nreturn applicable;");
+  for (const [entry, expected] of [
+    [null, true], [{}, true], [{ filename: "" }, true],
+    [{ filename: "   " }, true], [{ filename: "README.md", status: "renamed" }, true],
+    [{ filename: "README.md", previous_filename: null }, true],
+    [{ filename: "README.md" }, false],
+    [{ filename: "README.md", status: "renamed", previous_filename: "lib/agent-factory-local-queue.mjs" }, true],
+    [{ filename: "lib/agent-factory-local-queue.mjs" }, true],
+    ["README.md", true],
+  ]) {
+    assert.equal(classify([entry], { data: { changed_files: 1 } }), expected, JSON.stringify(entry));
+  }
+  assert.equal(classify(Array(1), { data: { changed_files: 1 } }), true);
+});

@@ -48,6 +48,13 @@ function isFactoryE2EApplicable(changedFiles, expectedFileCount = null) {
   if (expectedFileCount !== null &&
       (!Number.isSafeInteger(expectedFileCount) || expectedFileCount < 0 ||
        changedFiles.length !== expectedFileCount)) return true;
+  const validPath = (path) => typeof path === "string" && path.trim().length > 0;
+  const validEntry = (file) => typeof file === "string" ? validPath(file) :
+    !!file && validPath(file.filename) &&
+    (file.previous_filename === undefined || validPath(file.previous_filename)) &&
+    (file.status !== "renamed" || validPath(file.previous_filename));
+  // A malformed entry cannot establish non-applicability, even with a matching count.
+  if (!Array.from(changedFiles).every(validEntry)) return true;
   return changedFiles.some((file) => {
     const paths = typeof file === "string"
       ? [file]
