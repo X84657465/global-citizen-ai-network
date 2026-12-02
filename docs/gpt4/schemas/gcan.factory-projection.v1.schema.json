@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:gcan:factory-projection:v1",
+  "title": "GCAN Factory Published Work Receipt v1 (proposal)",
+  "description": "Proposed B-consumer allowlist schema only. Not an implementation, producer commitment, or authorization to enable live data flow. Bounds are proposed pending GPT1 producer confirmation and GPT3 independent review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "receipt_id",
+    "producer",
+    "publication_state",
+    "outcome",
+    "summary",
+    "published_at",
+    "updated_at",
+    "expires_at",
+    "provenance",
+    "audience"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "gcan.factory-projection.v1"
+    },
+    "receipt_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Opaque, random, non-enumerable receipt identifier; never a task, issue, or database ID."
+    },
+    "producer": {
+      "const": "agent-factory"
+    },
+    "publication_state": {
+      "enum": [
+        "published",
+        "withdrawn"
+      ]
+    },
+    "outcome": {
+      "enum": [
+        "completed",
+        "partially_completed",
+        "not_delivered"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "Sanitized human-readable summary; proposed 2000-character bound pending producer review."
+    },
+    "artifact_refs": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "pattern": "^[A-Za-z0-9_-]+$",
+        "description": "Opaque product-authorized reference only; never a URL or Factory storage locator."
+      }
+    },
+    "published_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "oneOf": [
+        {
+          "type": "string",
+          "format": "date-time"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "producer_release": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_commit_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      },
+      "description": "Only include provenance members explicitly approved for disclosure."
+    },
+    "audience": {
+      "enum": [
+        "member",
+        "workspace",
+        "public"
+      ]
+    }
+  }
+}
