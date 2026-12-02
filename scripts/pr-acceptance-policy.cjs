@@ -90,6 +90,31 @@ const REQUIRED_CANDIDATE_ADMISSION_JOBS = [
   }
 ];
 
+const REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS = [
+  {
+    name: "Trusted-base Windows candidate validation",
+    steps: [
+      "Verify admission policy from trusted base before candidate checkout",
+      "Verify event identity and exact candidate checkout",
+      "Resolve OIDC validation scope",
+      "Verify Factory source syntax",
+      "Run Windows Factory regression and scoped OIDC authorization tests",
+      "Simulate candidate tampering against the shared workspace",
+      "Upload candidate TAP report",
+      "Exercise desktop supervisor harness",
+      "Execute and reopen one SQLite-backed Factory task"
+    ]
+  },
+  {
+    name: "Isolated trusted TAP verification",
+    steps: [
+      "Verify trusted parser matches immutable base",
+      "Download candidate TAP report",
+      "Validate candidate TAP using isolated trusted parser"
+    ]
+  }
+];
+
 const REQUIRED_CI_JOBS = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
@@ -154,6 +179,49 @@ function evaluateAcceptance(input) {
         const matches = steps.filter(step => step?.name === name);
         if (matches.length !== 1 || matches[0].status !== "completed" || matches[0].conclusion !== "success") {
           failures.push({ code: "CANDIDATE_POLICY_STEP_NOT_SUCCESS", detail: required.name + ": " + name + ": exactly one successful step required." });
+        }
+      }
+    }
+  }
+
+  if (input.candidateAdmissionApplicable === true) {
+    const admission = input.candidateAdmission || {};
+    if (admission.headSha !== input.currentHeadSha ||
+        !/^[0-9a-f]{40}$/i.test(admission.baseSha || "") ||
+        admission.trustedWorkflowSha !== admission.baseSha ||
+        !Number.isSafeInteger(admission.workflowId) || admission.workflowId < 1 ||
+        admission.workflowPath !== ".github/workflows/factory-candidate-admission.yml" ||
+        admission.event !== "pull_request_target" ||
+        !Number.isSafeInteger(admission.runId) || admission.runId < 1 ||
+        !Number.isSafeInteger(admission.runAttempt) || admission.runAttempt < 1) {
+      failures.push({ code: "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID",
+        detail: "Trusted candidate admission must bind the exact PR HEAD to a pull_request_target run executed from the exact base SHA and workflow path." });
+    }
+    if (admission.status !== "completed" || admission.conclusion !== "success") {
+      failures.push({ code: "CANDIDATE_ADMISSION_NOT_SUCCESS",
+        detail: "Trusted candidate admission must be completed/success; observed " + (admission.status || "UNKNOWN") + "/" + (admission.conclusion || "UNKNOWN") + "." });
+    }
+    const admissionJobs = Array.isArray(admission.jobs) ? admission.jobs : [];
+    for (const required of REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS) {
+      const matches = admissionJobs.filter(job => job?.name === required.name);
+      if (matches.length !== 1) {
+        failures.push({ code: matches.length === 0 ? "TRUSTED_ADMISSION_JOB_MISSING" : "TRUSTED_ADMISSION_JOB_DUPLICATE",
+          detail: required.name + ": expected exactly one job in the trusted admission run." });
+        continue;
+      }
+      const job = matches[0];
+      if (job.runId !== admission.runId || job.runAttempt !== admission.runAttempt ||
+          job.headSha !== admission.trustedWorkflowSha ||
+          job.status !== "completed" || job.conclusion !== "success") {
+        failures.push({ code: "TRUSTED_ADMISSION_JOB_NOT_SUCCESS",
+          detail: required.name + ": exact run/attempt/base SHA completed-success evidence is required." });
+      }
+      const steps = Array.isArray(job.steps) ? job.steps : [];
+      for (const stepName of required.steps) {
+        const stepMatches = steps.filter(step => step?.name === stepName);
+        if (stepMatches.length !== 1 || stepMatches[0].status !== "completed" || stepMatches[0].conclusion !== "success") {
+          failures.push({ code: "TRUSTED_ADMISSION_STEP_NOT_SUCCESS",
+            detail: required.name + ": " + stepName + ": exactly one completed-success step is required." });
         }
       }
     }
@@ -259,4 +327,4 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { isCandidateAdmissionPolicyApplicable, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { isCandidateAdmissionPolicyApplicable, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
