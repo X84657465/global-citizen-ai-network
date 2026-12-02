@@ -13,12 +13,12 @@ import { runLocalFactoryAgentTask, runLocalFactoryTask, terminateLocalFactoryPro
 test("scratch cleanup retries transient Windows file locks and remains bounded", async () => {
   let attempts = 0;
   const delays = [];
-  const result = await removeLocalFactoryScratchDirectory("C:\\\\temp\\\\gcan-scratch", {
+  const result = await removeLocalFactoryScratchDirectory("scratch", {
     retries: 3,
     retryDelayMs: 25,
     sleep: async (milliseconds) => { delays.push(milliseconds); },
     remove: async (directory, options) => {
-      assert.equal(directory, "C:\\\\temp\\\\gcan-scratch");
+      assert.equal(directory, "scratch");
       assert.deepEqual(options, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
       attempts += 1;
       if (attempts < 3) throw Object.assign(new Error("file is busy"), { code: "EBUSY" });
