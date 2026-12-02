@@ -11,7 +11,6 @@ on:
       - lib/agent-factory-trusted-oracle.mjs
       - scripts/factory-local.mjs
       - scripts/factory-local-loop-sqlite-smoke.mjs
-      - scripts/factory-local-loop-sqlite-smoke.mjs
       - scripts/run-unit-tests.mjs
       - tests/agent-factory-local-*.test.mjs
       - tests/agent-factory-cross-executor-coordinator.test.mjs
@@ -37,9 +36,9 @@ permissions:
   contents: read
   pull-requests: read
 
-# Factory E2E evidence is bound to one exact PR head. On a new PR synchronize,
-# cancel the obsolete SHA run so the single Windows Runner validates the latest
-# revision; manual dispatches do not cancel a running diagnostic attempt.
+# Factory E2E evidence is bound to one exact PR head. PR synchronizes cancel obsolete SHA runs.
+# Linux hosted runners handle cross-platform regression and SQLite; Windows handles the desktop supervisor.
+# Only owner-dispatched trusted-main runs may use self-hosted Windows or request OIDC.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
@@ -144,7 +143,7 @@ jobs:
             core.setOutput('applicable', String(applicable));
             core.setOutput('trusted_runner', String(trustedRunner));
             core.info('Factory E2E applicable: ' + applicable);
-            core.info('Owner-authored ephemeral Windows validation admitted: ' + trustedRunner);
+            core.info('Owner-authored ephemeral candidate validation admitted: ' + trustedRunner);
   factory-untrusted-pr-block:
     needs: detect-factory-scope
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner != 'true' }}
@@ -159,7 +158,7 @@ jobs:
           echo "The Linux and Windows candidate jobs remain skipped and acceptance must HOLD. No self-hosted runner or OIDC permission was exposed."
   linux-local-loop-regression:
     needs: [detect-factory-scope, resolve-dispatch-target]
-    if: ${jobIf}
+    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.detect-factory-scope.result == 'success' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner == 'true') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && needs.resolve-dispatch-target.result == 'success') || (github.event_name == 'push' && github.actor == github.repository_owner && github.ref == 'refs/heads/feat/factory-local-loop-v1')) }}
     name: Linux local queue, worker and SQLite read-back
     runs-on: ubuntu-latest
     permissions:
