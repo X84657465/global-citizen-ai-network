@@ -1218,3 +1218,12 @@ test("live acceptance and historical audit veto unresolved objections from other
     }
   }
 });
+
+
+test("merge audit supports the pre-compatibility base policy when the head-filter helper is absent", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\\r\\n/g, "\\n");
+  assert.match(source, /const resolvePullRequestHeadFilter = typeof policyGetPullRequestHeadFilter === 'function'/);
+  assert.match(source, /resolvePullRequestHeadFilter\\(auditedPr\\)/);
+  assert.doesNotMatch(source, /const headFilter = getPullRequestHeadFilter\\(auditedPr\\)/);
+});
