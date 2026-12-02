@@ -982,3 +982,12 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
   assert.match(audit, /Trusted candidate admission:/);
 });
+
+
+test("post-merge audit paginates trusted candidate admission runs before exact identity filtering", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(audit, /github\.paginate\(github\.rest\.actions\.listWorkflowRuns/);
+  assert.doesNotMatch(audit, /const admissionRunsResponse = await github\.rest\.actions\.listWorkflowRuns\(/);
+  assert.match(audit, /matchingAdmissionRuns = admissionRunsResponse\.filter/);
+});
