@@ -137,10 +137,9 @@ test("local agent worker accepts only after separate generated and trusted Oracl
   });
   const publicationTarget = createLocalFactoryPublicationTarget({
     taskId,
-    repository: process.env.GITHUB_REPOSITORY || "X84657465/global-citizen-ai-network",
-    baseBranch: process.env.GITHUB_REF_NAME || execFileSync("git", ["symbolic-ref", "--short", "HEAD"], {
-      cwd: process.cwd(), encoding: "utf8",
-    }).trim(),
+    // Pure fixture identity: no remote publication occurs in this test.
+    repository: "X84657465/global-citizen-ai-network",
+    baseBranch: "factory-oracle-fixture-base",
     baseSha,
     contractSha256: trustedOracleContract.contract_sha256,
   });
