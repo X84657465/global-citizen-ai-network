@@ -64,7 +64,9 @@ export async function isCurrentFactoryWorkflowRevision(
   const now = Date.now();
   if (cacheKey) {
     const cachedExpiry = trustedRunFreshnessCache.get(cacheKey);
-    if (!bypassCache && cachedExpiry !== undefined && cachedExpiry > now) return true;
+    // A concurrent check may still invalidate a provisional positive result.
+    if (!bypassCache && !inFlightFreshnessChecks.has(cacheKey) &&
+        cachedExpiry !== undefined && cachedExpiry > now) return true;
     if (cachedExpiry !== undefined) trustedRunFreshnessCache.delete(cacheKey);
   }
 

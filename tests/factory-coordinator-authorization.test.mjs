@@ -422,4 +422,27 @@ test("a thrown concurrent check clears a positive cache without affecting anothe
   assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(movedSha)), false);
   assert.equal(await isCurrentFactoryWorkflowRevision(other, async () => { throw new Error("cache expected"); }), true);
 });
+test("cache cannot bypass an outstanding same-attempt freshness check", async () => {
+  const claims = workerClaims("990006");
+  const slow = deferred();
+  const older = isCurrentFactoryWorkflowRevision(claims, () => slow.promise, true);
+  try {
+    assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(currentSha), true), true);
+    let fetches = 0;
+    const third = await isCurrentFactoryWorkflowRevision(claims, async () => {
+      fetches++;
+      return response(movedSha);
+    });
+    assert.equal(third, false, "must not reuse provisional cache while another check is outstanding");
+    assert.equal(fetches, 1);
+  } finally {
+    slow.resolve(response(movedSha));
+    await older;
+  }
+});
+test("settled successful cache remains usable", async () => {
+  const claims = workerClaims("990007");
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(currentSha), true), true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => { throw new Error("cache expected"); }), true);
+});
 }
