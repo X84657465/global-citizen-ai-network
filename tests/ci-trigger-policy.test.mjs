@@ -219,6 +219,22 @@ test("PR title and body edits neither interrupt validation nor take a Windows Ru
   assert.ok(acceptance.includes("!isMetadataOnlyCiRun(run, headSha)"));
 });
 
+test("Ollama integration remains isolated to the trusted self-hosted Windows Runner", () => {
+  const { start, end } = findJobSection(workflow, "build");
+  const ollamaJob = workflow.slice(start, end);
+  assert.ok(ollamaJob.includes("name: Windows Ollama and local execution integration"));
+  assert.ok(ollamaJob.includes("runs-on: [self-hosted, Windows, X64]"),
+    "local Ollama and Docker integration must execute on the dedicated Windows Runner");
+  assert.ok(ollamaJob.includes("github.event_name == 'push' && (github.actor == github.repository_owner || github.actor == 'mergify[bot]')"));
+  assert.ok(ollamaJob.includes("github.event.pull_request.user.login == github.repository_owner"),
+    "owner-authored PRs may validate the local integration path");
+  assert.ok(ollamaJob.includes("startsWith(github.event.pull_request.head.ref, 'ai-task/issue-')") &&
+    ollamaJob.includes("needs.resolve-candidate.outputs.is_task_pr == 'true'"),
+    "Factory-generated task PRs require the validated task marker before using the local Runner");
+  assert.doesNotMatch(ollamaJob, /runs-on:.*windows-latest/,
+    "Ollama integration must not silently migrate to an unrelated hosted Runner");
+});
+
 test("read-only PR metadata resolution uses hosted Linux and does not consume Windows Factory capacity", () => {
   const { start, end } = findJobSection(workflow, "resolve-candidate");
   const resolverJob = workflow.slice(start, end);
