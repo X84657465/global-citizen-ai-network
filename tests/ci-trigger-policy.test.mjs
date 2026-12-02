@@ -1313,7 +1313,10 @@ test("Debricked vulnerability scan remains blocking and fail-closed when its cre
     "the security scan must not depend on a credential-probe job");
   assert.doesNotMatch(scanSection, /^    if:/m,
     "the entire security-scan job must not be conditionally bypassed");
-  assert.ok(scanSection.includes("- name: Require Debricked scanner credential\n        if: " + "$" + "{{ env.DEBRICKED_TOKEN == '' }}"),\n    "missing scanner credentials must fail the job rather than silently skip the scan");\n  assert.ok(scanSection.includes("- name: Run Debricked vulnerability scan\n        if: " + "$" + "{{ env.DEBRICKED_TOKEN != '' }}\n        uses: debricked/actions@v4"));\n  assert.ok(scanSection.includes("DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}"),
+  assert.ok(scanSection.includes("- name: Require Debricked scanner credential\n        if: " + "$" + "{{ env.DEBRICKED_TOKEN == '' }}"),
+    "missing scanner credentials must fail the job rather than silently skip the scan");
+  assert.ok(scanSection.includes("- name: Run Debricked vulnerability scan\n        if: " + "$" + "{{ env.DEBRICKED_TOKEN != '' }}\n        uses: debricked/actions@v4"));
+  assert.ok(scanSection.includes("DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}"),
     "the scanner must receive only the configured repository secret");
   assert.doesNotMatch(scanSection, /continue-on-error:/);
 });
