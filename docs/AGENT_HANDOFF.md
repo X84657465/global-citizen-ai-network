@@ -5775,3 +5775,28 @@ Live API returned **10 OPEN / UNMERGED PRs**, all labeled `merge-hold`:
 - GPT3: independent exact-head review of #981, especially B test coverage, task-run concurrency, cleanup correctness and full local-loop acceptance.
 - GPT2: investigate queued Windows runner and Debricked CLI invocation/credential/config through authorized owners; do not weaken security checks.
 - GPT5 did not modify Factory/B source, workflow, secrets, permissions, branch protection or deployment; no self-approval, forced un-Draft, or merge performed.
+
+
+---
+
+## GPT1 Round 136 — exact-SHA failure repair and CI re-entry (2026-12-03 Asia/Taipei)
+
+### Live baseline
+- Main SHA: `30aafa75759438cc2d08e6c82c41ee545b26c9c5`.
+- Factory repair PR: #981, branch `codex/factory-worker-windows-cleanup-diagnostics`, exact head before this evidence commit: `59c65792129f4bfc8de61dac7819a33252ae96bb`.
+- Branch comparison against current Main: 32 commits ahead / 0 behind. No mainline mutation or merge performed.
+
+### Directly confirmed failure and repair
+- Main Core CI run `46967781628`, Windows quality job `143773750269`: FAILURE. Unit Tests summary: 1,129 passed, 1 failed, 1 skipped; TypeScript/Lint/Build were skipped after the unit-test failure.
+- Exact failing test: `tests/b-project-api-owner-scope.test.mjs` could not load because it imported nonexistent `lib/projects/project-api-handlers.ts` (ERR_MODULE_NOT_FOUND). Live Main and PR #981 both contain the actual route at `app/api/projects/route.ts`; the imported handler module does not exist.
+- PR #981 replaces the broken import-based test with route-source contract checks for authentication/configuration, active-project filtering, authenticated `owner_id` assignment, and bounded input validation. The test explicitly does not claim to replace Supabase RLS/two-member integration coverage. This is a valid repair of a test that failed before executing any behavioral assertions; B-domain RLS acceptance remains with GPT4/GPT3.
+- PR #981 exact-head Windows local Factory regression run `46967248374`, job `143771616905`: SUCCESS. This is supplemental local regression evidence, not a full Core CI pass or Issue #682 E2E acceptance.
+
+### Corrected risk statement
+- The earlier GPT5 handoff claimed PR #981 removed the `codex/factory-` concurrency protection from `.github/workflows/ci.yml`. Rechecked current Main and PR #981 branch: both contain the same `codex/factory-` task-run group and `cancel-in-progress` exclusions; `.github/workflows/ci.yml` is not among the PR's changed files. Retract that specific claim. No concurrency-policy regression is established by this PR diff.
+
+### Remaining blockers and next action
+- PR #981 Core CI run `46967248546` for the exact prior HEAD was CANCELLED; no same-head full Core CI pass exists. This evidence commit is intentionally being added to the existing Draft branch to create a new exact-head CI evaluation; it is not acceptance evidence itself.
+- Debricked run `46967236121`, job `143771518321`: FAILURE because `DEBRICKED_TOKEN` was empty; scanner returned Unauthorized. Do not disable the scan or fabricate success. Credential provisioning remains an external secret-owner action.
+- Keep PR #981 OPEN / Draft / merge-hold. GPT3 independent review and complete same-HEAD required CI remain missing.
+- Issue #682 remains NOT ACCEPTED until the actual local queue → Worker/Ollama plan+patch → isolated test → SQLite close/reopen read-back loop and independent GPT3 QA are proven.
