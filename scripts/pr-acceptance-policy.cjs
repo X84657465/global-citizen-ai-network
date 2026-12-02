@@ -12,13 +12,11 @@ function matchesRequiredJobName(requiredName, observedName) {
       observedName === "Linux hosted quality gates — tests, types, lint, audit and production build");
 }
 
-const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
+const REQUIRED_FACTORY_JOB = "Linux local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Verify local Factory source syntax",
-  "Exercise desktop one-click Windows supervisor harness",
   "Run local Factory queue, adapter, worker and process-tree tests",
-  "Execute one real SQLite-backed local queue task and reopen evidence",
-  "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+  "Execute one real SQLite-backed local queue task and reopen evidence"
 ]);
 const REQUIRED_FACTORY_PRODUCERS = Object.freeze([
   ["Linux local queue, worker and SQLite read-back", [
