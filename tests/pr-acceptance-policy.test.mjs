@@ -42,15 +42,12 @@ function validFactory(overrides = {}) {
     event: "workflow_dispatch", dispatchTargetVerified: true, trustedWorkflowSha: "c".repeat(40),
     runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
     jobs: [
-      { name: "Windows local queue, worker and SQLite read-back",
-        runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
-        steps: factoryStepNames.map(name => ({ name, status: "completed", conclusion: "success" })) },
-      { name: "Trusted main Coordinator smoke — no candidate checkout",
-        runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
-        steps: [{ name: "Verify cross-executor lease fencing against the live Factory control plane", status: "completed", conclusion: "success" }] },
       { name: "Linux local queue, worker and SQLite read-back",
         runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
         steps: [factoryStepNames[0], factoryStepNames[2], factoryStepNames[3]].map(name => ({ name, status: "completed", conclusion: "success" })) },
+      { name: "Trusted main Coordinator smoke — no candidate checkout",
+        runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
+        steps: [{ name: "Verify cross-executor lease fencing against the live Factory control plane", status: "completed", conclusion: "success" }] },
       { name: "Windows desktop supervisor and Ollama validation",
         runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
         steps: [factoryStepNames[1], factoryStepNames[4]].map(name => ({ name, status: "completed", conclusion: "success" })) },
@@ -81,12 +78,12 @@ test("rejects missing, skipped, wrong-run or wrong-main-revision trusted Coordin
 test("rejects queued, failed and skipped Factory Windows E2E evidence", () => {
   const cases = [
     validFactory({ status: "queued", conclusion: null,
-      jobs: [{ name: "Windows local queue, worker and SQLite read-back", runId: 54321,
+      jobs: [{ name: "Linux local queue, worker and SQLite read-back", runId: 54321,
         runAttempt: 4, status: "queued", conclusion: null }] }),
     validFactory({ status: "completed", conclusion: "failure",
-      jobs: [{ name: "Windows local queue, worker and SQLite read-back", runId: 54321,
+      jobs: [{ name: "Linux local queue, worker and SQLite read-back", runId: 54321,
         runAttempt: 4, status: "completed", conclusion: "failure" }] }),
-    validFactory({ jobs: [{ name: "Windows local queue, worker and SQLite read-back", runId: 54321,
+    validFactory({ jobs: [{ name: "Linux local queue, worker and SQLite read-back", runId: 54321,
       runAttempt: 4, status: "completed", conclusion: "skipped" }] }),
   ];
   for (const factory of cases) {
