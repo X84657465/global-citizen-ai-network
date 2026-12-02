@@ -8,7 +8,7 @@ const MEMBER_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const PROJECT_A = "11111111-1111-4111-8111-111111111111";
 const PROJECT_B = "22222222-2222-4222-8222-222222222222";
 
-function makeHarness({ userId = MEMBER_A, authenticated = true, configured = true } = {}) {
+function makeHarness({ userId = MEMBER_A, authenticated = true, configured = true, queryError = null } = {}) {
   const rows = [
     { id: PROJECT_A, owner_id: MEMBER_A, title: "A active", description: null, archived_at: null, created_at: "2026-12-01T00:00:00.000Z", updated_at: "2026-12-01T00:00:00.000Z" },
     { id: PROJECT_B, owner_id: MEMBER_B, title: "B private", description: null, archived_at: null, created_at: "2026-12-01T00:00:00.000Z", updated_at: "2026-12-01T00:00:00.000Z" },
@@ -40,6 +40,7 @@ function makeHarness({ userId = MEMBER_A, authenticated = true, configured = tru
     delete() { this.mode = "delete"; return this; }
 
     async execute() {
+      if (queryError) return { data: null, error: queryError };
       if (this.mode === "insert") {
         const row = {
           id: "44444444-4444-4444-8444-444444444444",
@@ -163,10 +164,55 @@ test("DELETE removes an owned project but leaves a foreign-owned project untouch
   assert.equal(rows.find((row) => row.id === PROJECT_B).owner_id, MEMBER_B);
 });
 
+test("POST and PATCH reject bodies above the shared 32 KiB limit without mutating projects", async () => {
+  const { handlers, rows } = makeHarness();
+  const originalCount = rows.length;
+  const oversized = { title: "Oversized", description: "x".repeat(32768) };
+
+  const postResponse = await handlers.POST(jsonRequest("http://localhost/api/projects", oversized));
+  assert.equal(postResponse.status, 413);
+  assert.equal(rows.length, originalCount);
+
+  const patchResponse = await handlers.PATCH(
+    jsonRequest("http://localhost/api/projects/" + PROJECT_A, oversized, "PATCH"),
+    { params: Promise.resolve({ id: PROJECT_A }) },
+  );
+  assert.equal(patchResponse.status, 413);
+  assert.equal(rows.find((row) => row.id === PROJECT_A).title, "A active");
+});
+
 test("project handlers fail closed when database configuration or authentication is missing", async () => {
   const unconfigured = makeHarness({ configured: false });
   assert.equal((await unconfigured.handlers.GET(new Request("http://localhost/api/projects"))).status, 503);
 
   const anonymous = makeHarness({ authenticated: false });
   assert.equal((await anonymous.handlers.GET(new Request("http://localhost/api/projects"))).status, 401);
+});
+
+
+test("database query failures return generic errors without leaking backend details", async () => {
+  const backendFailure = { message: "private database host and query details" };
+  const failed = makeHarness({ queryError: backendFailure });
+
+  const getResponse = await failed.handlers.GET(new Request("http://localhost/api/projects"));
+  assert.equal(getResponse.status, 500);
+  assert.deepEqual(await getResponse.json(), { error: "目前無法讀取專案。" });
+
+  const patchResponse = await failed.handlers.PATCH(
+    jsonRequest("http://localhost/api/projects/" + PROJECT_A, { title: "must not persist" }, "PATCH"),
+    { params: Promise.resolve({ id: PROJECT_A }) },
+  );
+  assert.equal(patchResponse.status, 400);
+  assert.deepEqual(await patchResponse.json(), { error: "目前無法更新專案。" });
+
+  const deleteResponse = await failed.handlers.DELETE(
+    new Request("http://localhost/api/projects/" + PROJECT_A, { method: "DELETE" }),
+    { params: Promise.resolve({ id: PROJECT_A }) },
+  );
+  assert.equal(deleteResponse.status, 400);
+  assert.deepEqual(await deleteResponse.json(), { error: "目前無法刪除專案。" });
+
+  for (const response of [getResponse, patchResponse, deleteResponse]) {
+    assert.equal((await response.clone().text()).includes("private database host"), false);
+  }
 });
