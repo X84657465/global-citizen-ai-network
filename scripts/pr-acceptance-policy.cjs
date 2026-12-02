@@ -18,6 +18,7 @@ const FACTORY_ACCEPTANCE_EXACT_PATHS = new Set([
   "lib/ollama-patch-batches.mjs",
   "scripts/factory-coordinator-smoke-test.mjs",
   "scripts/factory-local.mjs",
+  "scripts/run-unit-tests.mjs",
   "scripts/windows/Start-FactoryWorker.ps1",
   "scripts/windows/Test-FactoryWorker.ps1",
   "tests/agent-factory-coordinator-oidc-identity.test.mjs",
@@ -27,6 +28,7 @@ const FACTORY_ACCEPTANCE_EXACT_PATHS = new Set([
   "tests/agent-factory-trusted-oracle.test.mjs",
   "tests/ci-trigger-policy.test.mjs",
   "tests/factory-coordinator-authorization.test.mjs",
+  "tests/factory-local-loop-e2e-oracle.test.mjs",
   "tests/factory-local-loop-workflow-policy.test.mjs"
 ]);
 

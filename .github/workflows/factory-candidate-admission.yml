@@ -46,6 +46,7 @@ on:
       - scripts/pr-acceptance-policy.cjs
       - tests/pr-acceptance-policy.test.mjs
       - tests/agent-factory-coordinator-oidc-identity.test.mjs
+      - tests/factory-local-loop-e2e-oracle.test.mjs
       - tests/factory-local-loop-workflow-policy.test.mjs
 
 permissions:

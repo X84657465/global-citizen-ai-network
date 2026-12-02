@@ -826,3 +826,17 @@ test("All top-level SQL migrations and tests require full Factory acceptance in 
     assert.equal(fallback([path]), expected, "fallback: " + path);
   }
 });
+
+
+test("Factory test runner and E2E oracle changes require full Factory acceptance", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            const isFactoryAcceptanceApplicable =");
+  const end = source.indexOf("            const isCandidateAdmissionPolicyApplicable =", start);
+  assert.ok(start >= 0 && end > start);
+  const fallback = new Function("policy", source.slice(start, end) + "\nreturn isFactoryAcceptanceApplicable;")({});
+  for (const [path, expected] of [["scripts/run-unit-tests.mjs",true],["tests/factory-local-loop-e2e-oracle.test.mjs",true],["scripts/run-unit-tests.mjs.bak",false],["tests/factory-local-loop-e2e-oracle.test.mjs.bak",false],[".github/workflows/ci.yml",false],["scripts/pr-acceptance-policy.cjs",false],["tests/factory-candidate-admission-policy.test.mjs",false]]) {
+    assert.equal(isFactoryAcceptanceApplicable([path]), expected, path);
+    assert.equal(fallback([path]), expected, "fallback: " + path);
+  }
+});
