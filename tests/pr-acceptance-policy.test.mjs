@@ -510,6 +510,16 @@ test("Factory applicability fails closed when changed-file inventory is missing 
     assert.equal(isFactoryE2EApplicable(invalidInventory), true,
       "missing or malformed changed-file inventory must require Factory E2E");
   }
+  for (const invalidEntry of [
+    null,
+    {},
+    { filename: "" },
+    { filename: "README.md", previous_filename: "" },
+    { filename: "README.md", status: "renamed" },
+  ]) {
+    assert.equal(isFactoryE2EApplicable([invalidEntry], 1), true,
+      "a malformed entry must require Factory E2E even when the inventory count matches");
+  }
 });
 
 
