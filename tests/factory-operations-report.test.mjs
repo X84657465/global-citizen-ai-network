@@ -16,6 +16,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     const path = url.pathname.replace("/repos/" + repository, "");
     const query = url.searchParams;
     called.push({ path, query });
+    if (path === "") return { created_at: "2026-11-01T00:00:00Z" };
     if (path === "/branches/main") return { commit: { sha: main, commit: { committer: { date: created } } } };
     if (path === "/actions/workflows/ci.yml/runs") {
       const isMain = query.get("head_sha") === main;
@@ -420,4 +421,29 @@ test("daily report fails closed when changed-file metadata is incomplete", async
     assert.match(report, /requires complete changed-file metadata/);
     assert.doesNotMatch(report, /Factory 路徑分類 OTHER_CHANGE/);
   }
+});
+
+
+test("daily report locates an exact main run before the Git commit timestamp", async () => {
+  const { api, called } = fixture();
+  const request = api.request.bind(api);
+  api.request = async (suffix) => {
+    const url = new URL("https://api.github.com" + suffix);
+    if (url.pathname.endsWith("/branches/main")) {
+      return { commit: { sha: main, commit: { committer: { date: "2026-11-28T02:00:00Z" } } } };
+    }
+    const response = await request(suffix);
+    if (url.pathname.endsWith("/ci.yml/runs") && url.searchParams.get("head_sha") === main) {
+      const [from, to] = url.searchParams.get("created").split("..").map(Date.parse);
+      return { workflow_runs: response.workflow_runs.filter(run => {
+        const at = Date.parse(run.created_at);
+        return from <= at && at <= to;
+      }) };
+    }
+    return response;
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true, report);
+  assert.match(report, /CI .*actions\/runs\/101/);
+  assert.ok(called.some(({ path }) => path === "/pulls/7"));
 });

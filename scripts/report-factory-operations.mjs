@@ -207,10 +207,11 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const main = await request("/branches/main");
     const sha = main?.commit?.sha;
     if (!/^[a-f0-9]{40}$/.test(sha ?? "")) throw new Error("main does not have a verified SHA.");
-    const mainCreatedAt = main?.commit?.commit?.committer?.date || main?.commit?.commit?.author?.date;
-    if (!Number.isFinite(Date.parse(mainCreatedAt || ""))) throw new Error("main commit is missing a valid creation timestamp.");
     lines.push("## main", "", "- SHA `" + sha + "` [提交](" + repoUrl + "/commit/" + sha + ")");
-    lines.push(renderRun("CI", await exactRun("ci.yml", sha, "main", "push", null, mainCreatedAt), REQUIRED_CI_JOBS, repoUrl));
+    // A Git commit date is author-controlled and can postdate an Actions run.
+    // GitHub repository creation is a server-side lower bound for its run history.
+    const repo = await request("");
+    lines.push(renderRun("CI", await exactRun("ci.yml", sha, "main", "push", null, repo?.created_at), REQUIRED_CI_JOBS, repoUrl));
     const open = await pages("/pulls?state=open");
     lines.push("", "## 開放 PR 與阻塞", "");
     if (!open.length) lines.push("- 無開放中的 PR");
