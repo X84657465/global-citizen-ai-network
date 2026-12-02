@@ -208,10 +208,31 @@ jobs:
               'package.json',
               '.github/workflows/ci.yml'
             ]);
-            const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
-              owner, repo, pull_number: prNumber, per_page: 100
-            });
-            const preflightApplicable = changedFiles.some(file =>
+            // Resolve the changed-file inventory against immutable commit SHAs.
+            // The PR-number listFiles endpoint can move while a PR is updated; the
+            // compare endpoint binds this inventory to the exact base/head snapshot.
+            const comparisonResponse = await github.request(
+              'GET /repos/{owner}/{repo}/compare/{basehead}',
+              {
+                owner, repo, basehead: pr.base.sha + '...' + headSha,
+                per_page: 100,
+                headers: { accept: 'application/vnd.github+json' }
+              }
+            );
+            const comparison = comparisonResponse.data;
+            const comparisonFiles = Array.isArray(comparison.files) ? comparison.files : [];
+            const comparisonHead = Array.isArray(comparison.commits) && comparison.commits.length
+              ? comparison.commits[comparison.commits.length - 1].sha : null;
+            const inventoryComplete = comparison.base_commit?.sha === pr.base.sha &&
+              comparisonHead === headSha &&
+              Number.isSafeInteger(pr.changed_files) && pr.changed_files >= 0 &&
+              pr.changed_files <= 300 && comparisonFiles.length === pr.changed_files;
+            // Compare exposes at most 300 changed files. Never infer non-applicability
+            // from a capped, missing, malformed, or mismatched inventory.
+            const changedFiles = inventoryComplete
+              ? comparisonFiles
+              : [{ filename: '__incomplete_immutable_changed_file_inventory__' }];
+            const preflightApplicable = !inventoryComplete || changedFiles.some(file =>
               preflightPaths.has(file.filename) || (file.previous_filename && preflightPaths.has(file.previous_filename))
             );
             let preflight = { applicable: false, status: 'not_applicable' };
@@ -254,7 +275,7 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = [706, 710].includes(prNumber);
+            const factoryApplicable = policy.isFactoryE2EApplicable(changedFiles, pr.changed_files);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
@@ -365,7 +386,8 @@ jobs:
             const hasHoldLabel = labelResponse.data.some(label => label.name === holdLabel);
 
             const currentPrResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
-            if (currentPrResponse.data.head.sha !== headSha || currentPrResponse.data.base.ref !== pr.base.ref ||
+            if (currentPrResponse.data.head.sha !== headSha || currentPrResponse.data.base.sha !== pr.base.sha ||
+                currentPrResponse.data.base.ref !== pr.base.ref ||
                 currentPrResponse.data.head.ref !== pr.head.ref || currentPrResponse.data.state !== 'open' ||
                 currentPrResponse.data.draft !== pr.draft) {
               core.setFailed('PR #' + prNumber + ' changed while evaluating ' + headSha + ' against ' + pr.base.ref +
