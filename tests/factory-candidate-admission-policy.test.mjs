@@ -17,8 +17,8 @@ test("candidate admission is defined by a base-trusted pull_request_target workf
 });
 
 test("every protected candidate-admission policy path triggers the trusted workflow", () => {
-  const pathFilter = workflow.split("    paths:\\n")[1]?.split("\\n\\npermissions:")[0] ?? "";
-  const triggerPaths = new Set(pathFilter.split("\\n")
+  const pathFilter = workflow.split("    paths:\n")[1]?.split("\n\npermissions:")[0] ?? "";
+  const triggerPaths = new Set(pathFilter.split("\n")
     .map((line) => line.trim())
     .filter((line) => line.startsWith("- "))
     .map((line) => line.slice(2)));
