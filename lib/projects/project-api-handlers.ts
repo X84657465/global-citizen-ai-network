@@ -104,7 +104,7 @@ export function createProjectApiHandlers(deps: ProjectApiDependencies) {
       .select("id,title,description,created_at,updated_at")
       .single();
 
-    if (error) return json({ error: "目前無法建立專案。" }, 400);
+    if (error) return json({ error: "目前無法建立專案。" }, 500);
     return json({ project: data }, 201, { "Cache-Control": "no-store" });
   }
 
@@ -154,7 +154,7 @@ export function createProjectApiHandlers(deps: ProjectApiDependencies) {
       .select(PROJECT_COLUMNS)
       .maybeSingle();
 
-    if (error) return json({ error: "目前無法更新專案。" }, 400);
+    if (error) return json({ error: "目前無法更新專案。" }, 500);
     if (!data) return json({ error: "找不到專案。" }, 404);
     return json({ project: data }, 200, { "Cache-Control": "no-store" });
   }
@@ -174,7 +174,7 @@ export function createProjectApiHandlers(deps: ProjectApiDependencies) {
       .select("id")
       .maybeSingle();
 
-    if (error) return json({ error: "目前無法刪除專案。" }, 400);
+    if (error) return json({ error: "目前無法刪除專案。" }, 500);
     if (!data) return json({ error: "找不到專案。" }, 404);
     return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
   }
