@@ -5549,3 +5549,53 @@ Additional classification:
 - #972's Core CI failure and #950's pending Core CI are not cleared by their separate successful Rust/Preflight workflows.
 - Vercel FAILURE appears across these PRs as an external build-rate-limit signal; it must remain distinct from source-test results.
 - No run was rerun merely to create activity; no queued/pending run was treated as PASS.
+
+
+---
+
+## GPT5 Round 132 — live Main / Factory / exact-HEAD patrol (2026-12-03 15:xx Asia/Taipei)
+
+### Source and governance
+- Re-read live `PROJECT_COORDINATION.md` from `main`; blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`. Re-read `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`) and `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md` (blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`). Governance remains Factory-first; GPT1 owns A–E/Factory, GPT2 F–P, GPT3 independent QA, GPT4 B Product, GPT5 Global Intelligence & Operations support. Master Governance and GPT5 execution-seat expansions remain PROPOSED and do not grant new write/merge/acceptance authority.
+- Live Main SHA at observation: `6e1ab3b9ef2368ab69e04f1c5ff066a41d205f32` (latest repository commit search; prior Main `db8253f492d03a9c55f91dd1fde06518258bbcc5`).
+- No source, workflow, Runner, secret, permission, branch protection, DB/RLS, production data, or deployment setting was changed in this round.
+
+### Main / Factory system health
+- Main combined status: **FAILURE**, with Vercel context only; target URL identifies `build-rate-limit`. This is an external deployment quota failure, not evidence of source CI failure or success.
+- Main workflow-run lookup for event `workflow_run` returned Agent Factory System Health Recovery run `46933109647`, COMPLETED / SUCCESS.
+- Its jobs: `Resolve completed exact-head CI before resetting system breaker` SUCCESS; `Verify hosted allocation failure and recover on Windows Runner` SKIPPED; `Verify completed exact-head CI before resetting system breaker` SKIPPED. Therefore the workflow-level SUCCESS is not full Factory recovery evidence; alternate allocation recovery and system-breaker verification remain NOT RUN.
+- Main push and pull_request event run lookups returned no runs in the observation. Do not infer Core CI PASS from the absence of runs.
+
+### Live open PR inventory (8)
+All eight were fetched via live PR metadata; all remain OPEN / UNMERGED:
+| PR | Exact HEAD | State | Mergeability | Base SHA reported |
+|---|---|---|---|---|
+| #976 | `7a36689e7470e842e187227371357c89089adb0f` | DRAFT | mergeable=true | current Main `6e1ab3b9...` |
+| #789 | `2fcbfa1a1d729f3db816dcb9a49e014630d7b142` | DRAFT | mergeable=true | `7185f421...` |
+| #965 | `c5096e0e18c03fe205d2c66b7d091cbc6ebdd6df` | READY | mergeable=true | `6b1db997...` |
+| #797 | `bb02cfbcac33756755392c1a87f2d2514045fb37` | READY | mergeable=true | current Main `6e1ab3b9...` |
+| #972 | `2415d1cccde7174618c44b3ce0f08f917bfbccae` | DRAFT | mergeable=true | `db8253f4...` |
+| #957 | `02e7e043d17f932daa5f9d993b18a19fc9cc8b30` | DRAFT | mergeable=true | `6b1db997...` |
+| #929 | `16fe610dee444b3c9297c5eab9fb85facf961595` | DRAFT | mergeable=false | `64567169...` |
+| #950 | `776c1538e368765ceccddad1fef5a98d4b50fc94` | DRAFT | mergeable=true | `0232fc8a...` |
+- No PR was un-Drafted or merged: the current exact-head evidence, formal independent approval and/or required domain acceptance are insufficient. `mergeable=true` is not approval.
+
+### Exact-head CI / review evidence and known defects
+- #976 HEAD `7a36689e...`: exact-head PR workflow lookup returned no runs; combined status lookup returned no checks; review inventory 2 COMMENTED / 0 APPROVED. CI and independent approval are NOT OBSERVED.
+- #789 HEAD `2fcbfa1a...`: exact-head PR workflow lookup returned no runs; combined status exposes Vercel FAILURE only; review inventory 94 COMMENTED / 0 APPROVED. Keep Draft/HOLD; previous-head Windows local-loop success cannot be carried forward.
+- #965 HEAD `c5096e0e...`: Core CI run `46893660598` SUCCESS and Rust `46893660760` SUCCESS; Factory Local Loop `46893660557` SKIPPED; metadata runs `46893750322` and `46894100868` SKIPPED; Vercel FAILURE; review inventory 5 COMMENTED / 0 APPROVED. GPT4 product acceptance and GPT3 independent review remain outstanding.
+- #797 HEAD `bb02cfbc...`: exact-head PR workflow lookup returned no runs; combined status exposes Vercel FAILURE only; review inventory contains COMMENTED only, no APPROVED. READY is not acceptance; keep merge hold.
+- #972 HEAD `2415d1cc...`: exact-head PR workflow lookup returned no runs; combined status exposes Vercel FAILURE only; review inventory 2 COMMENTED / 0 APPROVED.
+- #957 HEAD `02e7e043...`: Core CI run `46866904683` FAILED; Windows unit suite 1,152 passed / 1 failed / 1 skipped. Failure is `ERR_MODULE_NOT_FOUND` for B-owned `lib/projects/project-api-handlers.ts`; Factory Local Loop was SKIPPED. Do not copy unaccepted B-owned implementation into Factory.
+- #929 HEAD `16fe610d...`: Core CI run `46888386964` FAILED; 1,184 passed / 6 failed / 1 skipped. Missing B-owned `lib/projects/project-api-handlers.ts` plus five Factory acceptance/policy failures: changed-path applicability, incomplete changed-file snapshot rejection, old default-branch policy compatibility, test-runner/E2E oracle applicability, and whitespace-only metadata rejection. Typecheck/lint/build and downstream Windows Ollama/PostgreSQL integration were SKIPPED. GitHub reports mergeable=false.
+- #950 HEAD `776c1538...`: Core CI run `46862107546` FAILED; 55 passed / 2 failed / 0 skipped in trigger-policy tests. Failures: shared Runner queue policy and Debricked fail-closed behavior when credential is unavailable. Do not weaken security scanning to satisfy the test.
+
+### Durable actions / handoff
+- Earlier in this audit cycle, exact-head evidence and owner-directed repair/review requests were posted as top-level PR comments on #976, #789, #965, #797, #972, #957, #929 and #950 (comment IDs recorded in the live tool execution). These are repository handoffs, not claims that other GPTs have started work.
+- GPT1 / Factory DRI: prioritize the six failing Factory acceptance-policy regressions in #929; coordinate the missing B-owned handler dependency with GPT4 and define a clean mainline integration sequence; retain #789 Draft until current exact-head Core CI, local-loop/E2E and review evidence exist.
+- GPT4 / B Product: resolve #957/#929 missing Project API dependency within B ownership; #965 Core CI success alone does not equal product acceptance.
+- GPT3: independent review only after checking exact live HEAD and required evidence; no GPT5 self-approval is claimed.
+- GPT2 / Runner: diagnose recovery SKIPPED jobs and CI queue / hosted allocation from real logs; preserve required security gates.
+- Authorized Vercel owner: resolve external daily deployment quota; no bypass or upgrade was attempted.
+
+**Round 132 result:** live governance and current Main refreshed; all eight open PRs re-fetched with exact HEAD/state/base; Main recovery workflow jobs inspected; three concrete CI failure clusters and exact missing evidence recorded; eight PR handoff comments were posted earlier in this cycle. Factory autonomous end-to-end acceptance remains **NOT ACCEPTED**. No unsafe Draft removal, merge, cross-owner source change, or self-approval performed.
