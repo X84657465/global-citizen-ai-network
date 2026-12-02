@@ -978,7 +978,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /candidate\.base\?\.sha === pr\.base\.sha/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /prNumber !== 929/);
-  assert.match(acceptance, /factoryApplicable \|\| candidateAdmissionPolicyApplicable/);
+  assert.match(acceptance, /factoryCandidateApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /factoryAdmissionApplicable \|\| candidatePolicyAdmissionApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
@@ -1027,3 +1027,24 @@ test("post-merge audit selects a valid historical admission on page two after 10
     prNumber: 929, headSha: sha, headRef: "factory/candidate", evidenceCutoff
   })?.id, historical.id);
 });
+
+
+test("malformed null CI, Preflight, and Factory jobs fail closed without throwing", () => {
+  const ciInput = valid();
+  ciInput.ci.jobs = [null];
+  assert.doesNotThrow(() => evaluateAcceptance(ciInput));
+  assert.ok(evaluateAcceptance(ciInput).failures.some(item => item.code === "REQUIRED_JOB_MISSING"));
+
+  const preflightInput = valid({ preflight: {
+    applicable: true, workflowId: 654, workflowPath: ".github/workflows/agent-task-preflight.yml",
+    event: "pull_request", runId: 456, runAttempt: 3, headSha: sha,
+    status: "completed", conclusion: "success", jobs: [null]
+  } });
+  assert.doesNotThrow(() => evaluateAcceptance(preflightInput));
+  assert.ok(evaluateAcceptance(preflightInput).failures.some(item => item.code === "PREFLIGHT_JOB_MISSING"));
+
+  const factoryInput = valid({ factory: validFactory({ jobs: [null] }) });
+  assert.doesNotThrow(() => evaluateAcceptance(factoryInput));
+  assert.ok(evaluateAcceptance(factoryInput).failures.some(item => item.code === "FACTORY_JOB_MISSING"));
+});
+
