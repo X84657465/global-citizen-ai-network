@@ -8,6 +8,10 @@ const workflow = readFileSync(
   new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url),
   "utf8",
 ).replace(/\r\n/g, "\n");
+const ciWorkflow = readFileSync(
+  new URL("../.github/workflows/ci.yml", import.meta.url),
+  "utf8",
+).replace(/\r\n/g, "\n");
 
 const require = createRequire(import.meta.url);
 const { isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable } =
@@ -55,6 +59,26 @@ const FACTORY_V2_TEST_PATHS = [
   "tests/agent-task-pr-metadata.test.mjs",
 ];
 
+
+
+test("CI coalesces stale ordinary PR runs and rechecks exact HEAD after Runner allocation", () => {
+  assert.match(ciWorkflow, /group: global-citizen-ai-network-ci-\$\{\{[\s\S]*github\.event\.pull_request\.number[\s\S]*\}\}/);
+  assert.match(ciWorkflow, /cancel-in-progress: \$\{\{ !\(/);
+  assert.doesNotMatch(ciWorkflow, /global-citizen-ai-network-ci-run-\$\{\{ github\.run_id \}\}/);
+
+  const qualityJob = ciWorkflow.split("\n  quality:\n")[1]?.split("\n  build:\n")[0] ?? "";
+  const buildJob = ciWorkflow.split("\n  build:\n")[1]?.split("\n  database:\n")[0] ?? "";
+  const databaseJob = ciWorkflow.split("\n  database:\n")[1]?.split("\n  circuit-breaker:\n")[0] ?? "";
+  const headCheck = qualityJob.indexOf("name: Revalidate exact PR HEAD after Runner allocation");
+  const dependencyInstall = qualityJob.indexOf("name: Install locked dependencies");
+  assert.ok(headCheck >= 0 && dependencyInstall > headCheck,
+    "exact HEAD must be rechecked before dependency installation on the self-hosted Runner");
+  assert.match(qualityJob, /current_head: \$\{\{ steps\.head-check\.outputs\.current \}\}/);
+  assert.match(qualityJob, /name: Set up Node\.js\n\s+if: steps\.head-check\.outputs\.current == 'true'/);
+  assert.match(qualityJob, /name: Install locked dependencies\n\s+if: steps\.head-check\.outputs\.current == 'true'/);
+  assert.match(buildJob, /needs\.quality\.outputs\.current_head == 'true'/);
+  assert.match(databaseJob, /needs\.quality\.outputs\.current_head == 'true'/);
+});
 
 test("Agent Factory V2 controller and lifecycle paths require trusted candidate admission", () => {
   for (const path of [...FACTORY_V2_SOURCE_PATHS, ...FACTORY_V2_TEST_PATHS]) {
