@@ -128,7 +128,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-"));
   assert.ok(workflowLevelConcurrency.includes("format('task-run-{0}', github.run_id)"),
     "protected durable task runs must not queue the entire workflow behind an older run for the same PR");
-  for (const prefix of ["ai-task/issue-", "codex/issue-", "factory/local-task/", "codex/factory-"]) {
+  for (const prefix of ["ai-task/issue-", "codex/issue-", "factory/local-task/", "codex/factory-", "codex/fix-trusted-factory-acceptance-"]) {
     assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, '" + prefix + "')"));
     assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, '" + prefix + "')"));
   }
@@ -152,7 +152,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
       startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
     });
   }
-  for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/issue-123", "factory/local-task/123"]) {
+  for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/fix-trusted-factory-acceptance-scope", "codex/issue-123", "factory/local-task/123"]) {
     assert.equal(cancelFor({ pullRequestRef: ref }), false, ref + " must not be cancelled");
   }
   assert.equal(cancelFor({ dispatchRef: "codex/factory-p0-local-loop-682" }), false,
@@ -1311,9 +1311,11 @@ test("Debricked vulnerability scan remains blocking and fail-closed when its cre
     "missing scanner credentials must not create an optional-skip path");
   assert.doesNotMatch(scanSection, /^\s+needs:/m,
     "the security scan must not depend on a credential-probe job");
-  assert.doesNotMatch(scanSection, /^\s+if:/m,
-    "the security scan must not be conditionally bypassed");
-  assert.ok(scanSection.includes("- uses: debricked/actions@v4"));
+  assert.doesNotMatch(scanSection, /^    if:/m,
+    "the entire security-scan job must not be conditionally bypassed");
+  assert.ok(scanSection.includes("- name: Require Debricked scanner credential\n        if: " + "$" + "{{ env.DEBRICKED_TOKEN == '' }}"),
+    "missing scanner credentials must fail the job rather than silently skip the scan");
+  assert.ok(scanSection.includes("- name: Run Debricked vulnerability scan\n        if: " + "$" + "{{ env.DEBRICKED_TOKEN != '' }}\n        uses: debricked/actions@v4"));
   assert.ok(scanSection.includes("DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}"),
     "the scanner must receive only the configured repository secret");
   assert.doesNotMatch(scanSection, /continue-on-error:/);
