@@ -282,10 +282,13 @@ jobs:
               if (admissionWorkflow.path !== '.github/workflows/factory-candidate-admission.yml') {
                 throw new Error('Trusted candidate admission workflow path did not match the required workflow.');
               }
-              const admissionRunsResponse = await github.rest.actions.listWorkflowRuns({
+              // Scan every page before filtering: a valid pre-merge admission run may be
+              // displaced beyond page 1 by newer unrelated workflow executions.
+              // github.paginate propagates retrieval failures so the audit fails closed.
+              const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', per_page: 100
               });
-              const matchingAdmissionRuns = admissionRunsResponse.data.workflow_runs.filter(run =>
+              const matchingAdmissionRuns = admissionRuns.filter(run =>
                 run.event === 'pull_request_target' &&
                 normalizeWorkflowPath(run.path) === '.github/workflows/factory-candidate-admission.yml' &&
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 &&
