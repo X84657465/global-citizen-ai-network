@@ -119,12 +119,12 @@ jobs:
             // During bootstrap, that policy may predate newly added classifier exports.
             // Keep these compatibility classifiers in the trusted workflow itself;
             // never load the candidate branch's policy code in this privileged event.
-            const isFactoryAcceptanceApplicable = typeof policy.isFactoryAcceptanceApplicable === 'function'
-              ? policy.isFactoryAcceptanceApplicable
+            const isFactoryCandidateAdmissionApplicable = typeof policy.isFactoryCandidateAdmissionApplicable === 'function'
+              ? policy.isFactoryCandidateAdmissionApplicable
               : (changedFiles) => {
                   if (!Array.isArray(changedFiles) ||
                       changedFiles.some(value => typeof value !== 'string' || !value.trim())) {
-                    throw new TypeError('Factory applicability fallback requires complete changed-file paths.');
+                    throw new TypeError('Factory candidate admission applicability requires complete changed-file paths.');
                   }
                   const exactPaths = new Set([
                     '.github/workflows/agent-task-preflight.yml',
@@ -161,9 +161,29 @@ jobs:
                   ]);
                   return changedFiles.some(value => exactPaths.has(value) ||
                     value.startsWith('supabase/functions/factory-coordinator/') ||
-                    /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(value) ||
+                    /^supabase\\/(?:migrations|tests)\\/[^/]+\\.sql$/.test(value) ||
                     (value.startsWith('lib/agent-factory-local-') && value.endsWith('.mjs')) ||
                     (value.startsWith('tests/agent-factory-local-') && value.endsWith('.test.mjs')));
+                };
+            const isFactoryAcceptanceApplicable = typeof policy.isFactoryAcceptanceApplicable === 'function'
+              ? policy.isFactoryAcceptanceApplicable
+              : (changedFiles) => {
+                  if (!Array.isArray(changedFiles) ||
+                      changedFiles.some(value => typeof value !== 'string' || !value.trim())) {
+                    throw new TypeError('Privileged Factory E2E applicability requires complete changed-file paths.');
+                  }
+                  const privilegedPaths = new Set([
+                    '.github/workflows/factory-local-loop-windows-validation.yml',
+                    'lib/agent-factory-coordinator-oidc-identity.mjs',
+                    'lib/agent-factory-cross-executor-coordinator.mjs',
+                    'scripts/factory-coordinator-smoke-test.mjs',
+                    'tests/agent-factory-coordinator-oidc-identity.test.mjs',
+                    'tests/agent-factory-cross-executor-coordinator.test.mjs',
+                    'tests/factory-coordinator-authorization.test.mjs'
+                  ]);
+                  return changedFiles.some(value => privilegedPaths.has(value) ||
+                    value.startsWith('supabase/functions/factory-coordinator/') ||
+                    /^supabase\\/(?:migrations|tests)\\/[^/]+\\.sql$/.test(value));
                 };
             const isCandidateAdmissionPolicyApplicable = typeof policy.isCandidateAdmissionPolicyApplicable === 'function'
               ? policy.isCandidateAdmissionPolicyApplicable
@@ -358,11 +378,12 @@ jobs:
               }));
             }
             }
-            // Factory execution and publisher-integrity changes both require the
-            // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = isFactoryAcceptanceApplicable(
-              changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean))
-            );
+            // All Factory runtime changes require the isolated hosted candidate-admission lane.
+            // Only live Coordinator/OIDC and privileged workflow changes require the legacy
+            // self-hosted Windows + OIDC lane; never widen that runner's PR allowlist.
+            const changedPaths = changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean));
+            const factoryCandidateApplicable = isFactoryCandidateAdmissionApplicable(changedPaths);
+            const factoryApplicable = isFactoryAcceptanceApplicable(changedPaths);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
@@ -414,7 +435,7 @@ jobs:
             // Every full Factory acceptance PR also requires the trusted-base admission lane.
             // Keep the one-time bootstrap exception limited to PR #929 itself.
             const candidateAdmissionApplicable = prNumber !== 929 &&
-              (factoryApplicable || candidateAdmissionPolicyApplicable);
+              (factoryCandidateApplicable || candidateAdmissionPolicyApplicable);
             let candidateAdmission = { applicable: candidateAdmissionApplicable, status: candidateAdmissionApplicable ? 'missing' : 'not_applicable' };
             if (candidateAdmissionApplicable) {
               const admissionWorkflowResponse = await github.request(
