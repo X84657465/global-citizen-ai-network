@@ -11,6 +11,7 @@ on:
       - .github/workflows/factory-candidate-admission.yml
       - .github/workflows/ci.yml
       - .github/workflows/pr-acceptance.yml
+      - .github/workflows/main-merge-audit.yml
       - scripts/factory-local.mjs
       - scripts/factory-coordinator-smoke-test.mjs
       - scripts/run-unit-tests.mjs
