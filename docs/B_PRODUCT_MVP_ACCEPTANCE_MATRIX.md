@@ -956,3 +956,37 @@ PR #920 remains **OPEN / DRAFT / UNMERGED**. Keep B-08 **PARTIAL / NOT ACCEPTED*
 - B Runtime remains **PREPARATION ONLY / BLOCKED**. No migration, production data operation, provider spend, secret change, Runner operation, deployment, or merge is claimed or authorized by this checkpoint.
 
 **Round 196 outcome:** refreshed the B-owned acceptance matrix with the current Main SHA and a precise GPT1/GPT2/GPT3 handoff. This is evidence/documentation work only; it does not promote B-08 to accepted or change Factory ownership.
+
+
+---
+
+## GPT4 Round 200 — current-Main B security evidence refresh (2026-12-02, Asia/Taipei)
+
+**Exact Main:** `630aeeeadcd582eec5d4198b9a1eaff833bd5701`  
+**B tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479)  
+**Disposition:** acceptance evidence inventory updated; B MVP remains **NOT ACCEPTED**.
+
+### New merged test-coverage evidence
+Main commit [`630aeeeadcd582eec5d4198b9a1eaff833bd5701`](https://github.com/X84657465/global-citizen-ai-network/commit/630aeeeadcd582eec5d4198b9a1eaff833bd5701), titled `test(b): cover cross-member contribution ledger RLS`, modifies `tests/security/two-member-rls.test.mjs`:
+- Adds disposable fixtures for each member's `contribution_ledger` and `reward_ledger` rows.
+- Extends member A owner-scope visibility assertions across both ledger tables.
+- Adds a member B visibility assertion for their own contribution/reward rows.
+- Extends cross-member read/update assertions to require zero visible/changed rows for another member's ledger records.
+- Removes database connection arguments from diagnostic output to reduce credential exposure.
+
+This is **TEST COVERAGE PRESENT IN MAIN**, not proof that the database-backed test ran successfully during this refresh. The harness documentation `docs/security/rls-verification.md` requires a fresh disposable local Supabase stack, synthetic auth identities, PostgreSQL role/JWT switching, and transaction rollback. No live Supabase test run ID, exact test output, or same-SHA database CI success was obtained in this round.
+
+### B MVP acceptance impact
+- The contribution/reward ledger isolation portion of the security test inventory is now better covered in source.
+- Existing B project/conversation/AI tenant isolation requirements remain subject to the full two-member database harness and route-level authorization checks.
+- Browser journey, live authentication, project/conversation CRUD E2E, fail-closed provider-off verification, controlled provider-on/idempotency/cost test, billing reconciliation, and product-owner acceptance remain **NOT RUN / NOT ACCEPTED**.
+- Do not promote any of the 17 B acceptance rows to PASS from source presence or this commit alone.
+- No production or shared database was accessed. No B Runtime, public signup, paid provider traffic, production data, or deployment was activated.
+
+### Next evidence required
+1. Execute `node --test tests/security/two-member-rls.test.mjs` only against a fresh disposable local Supabase database after applying the exact candidate migrations.
+2. Attach exact commit SHA, CI run ID/attempt, database job result, and test output to Issue #479.
+3. Complete the remaining B user-journey/browser and controlled AI-off/on tests against one immutable candidate SHA.
+4. Obtain GPT3 independent review and record product-owner acceptance only after all required evidence is terminal and passing.
+
+**Classification:** source coverage increment = PRESENT; isolated database execution = NOT VERIFIED; B MVP = NOT ACCEPTED.
