@@ -23,7 +23,6 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
 const factoryStepNames = [
   "Verify local Factory source syntax",
   "Exercise desktop one-click Windows supervisor harness",
-  "Verify cross-executor lease fencing against the live Factory control plane",
   "Run local Factory queue, adapter, worker and process-tree tests",
   "Execute one real SQLite-backed local queue task and reopen evidence",
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
@@ -33,17 +32,39 @@ function validFactory(overrides = {}) {
   return {
     applicable: true, workflowId: 765,
     workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
-    event: "pull_request", runId, runAttempt, headSha: sha,
-    status: "completed", conclusion: "success",
-    jobs: [{ name: "Windows local queue, worker and SQLite read-back",
-      runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
-      steps: factoryStepNames.map(name => ({ name, status: "completed", conclusion: "success" })) }],
+    event: "workflow_dispatch", dispatchTargetVerified: true, trustedWorkflowSha: "c".repeat(40),
+    runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
+    jobs: [
+      { name: "Windows local queue, worker and SQLite read-back",
+        runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
+        steps: factoryStepNames.map(name => ({ name, status: "completed", conclusion: "success" })) },
+      { name: "Trusted main Coordinator smoke — no candidate checkout",
+        runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
+        steps: [{ name: "Verify cross-executor lease fencing against the live Factory control plane", status: "completed", conclusion: "success" }] }
+    ],
     ...overrides,
   };
 }
 test("accepts Factory Windows E2E only from the exact successful workflow run and attempt", () => {
   assert.equal(evaluateAcceptance(valid({ factory: validFactory() })).accepted, true);
 });
+test("rejects PR-triggered Factory evidence without an artifact-bound trusted-main Coordinator smoke", () => {
+  const factory = validFactory({ event: "pull_request", dispatchTargetVerified: false });
+  const result = evaluateAcceptance(valid({ factory }));
+  assert.ok(result.failures.some(x => x.code === "FACTORY_TRUSTED_DISPATCH_MISSING"));
+});
+
+test("rejects missing, skipped, wrong-run or wrong-main-revision trusted Coordinator evidence", () => {
+  const missing = validFactory({ jobs: validFactory().jobs.filter(job => job.name !== "Trusted main Coordinator smoke — no candidate checkout") });
+  assert.ok(evaluateAcceptance(valid({ factory: missing })).failures.some(x => x.code === "FACTORY_TRUSTED_JOB_MISSING"));
+  const skipped = validFactory(); skipped.jobs[1].steps[0].conclusion = "skipped";
+  assert.ok(evaluateAcceptance(valid({ factory: skipped })).failures.some(x => x.code === "FACTORY_TRUSTED_STEP_NOT_SUCCESS"));
+  const wrongRun = validFactory(); wrongRun.jobs[1].runId += 1;
+  assert.ok(evaluateAcceptance(valid({ factory: wrongRun })).failures.some(x => x.code === "FACTORY_TRUSTED_JOB_NOT_SUCCESS"));
+  const wrongMain = validFactory(); wrongMain.jobs[1].headSha = "d".repeat(40);
+  assert.ok(evaluateAcceptance(valid({ factory: wrongMain })).failures.some(x => x.code === "FACTORY_TRUSTED_JOB_NOT_SUCCESS"));
+});
+
 test("rejects queued, failed and skipped Factory Windows E2E evidence", () => {
   const cases = [
     validFactory({ status: "queued", conclusion: null,
