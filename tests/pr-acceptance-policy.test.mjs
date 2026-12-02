@@ -675,7 +675,9 @@ test("merge audit fails closed when timestamps are missing or reviews were submi
   assert.match(source, /Number\.isFinite\(attemptCompletedAt\)/);
   assert.match(source, /Number\.isFinite\(completedAt\)/);
   assert.match(source, /Number\.isFinite\(submittedAt\)/);
-  assert.match(source, /DISMISSED reviews are conservatively treated as non-approvals/);
+  assert.match(source, /event\.event === 'review_dismissed'/);
+  assert.match(source, /dismissedAt === evidenceCutoff/);
+  assert.match(source, /DISMISSAL_UNVERIFIED/);
 });
 
 test("acceptance HOLD does not automatically convert a Ready PR to Draft", async () => {
@@ -1161,7 +1163,7 @@ test("live acceptance and historical audit veto unresolved objections from other
   const oldSha = "b".repeat(40);
   const cutoff = Date.parse("2026-12-02T01:00:00Z");
   const review = (login, state, minute, commit_id = sha, type = "User") => ({
-    user: { login, type }, state, commit_id,
+    id: minute, user: { login, type }, state, commit_id,
     submitted_at: "2026-12-02T00:" + String(minute).padStart(2, "0") + ":00Z",
   });
   const approval = review("reviewer-a", "APPROVED", 1);
@@ -1175,7 +1177,7 @@ test("live acceptance and historical audit veto unresolved objections from other
     const endMarker = resultName === "approved" ? "const evaluation =" : "const statusResponse =";
     const end = source.indexOf(endMarker, start);
     assert.ok(start >= 0 && end > start, file + ": review aggregation block");
-    const evaluate = new Function("reviews", "pr", "headSha", "evidenceCutoff",
+    const evaluate = new Function("reviews", "pr", "headSha", "evidenceCutoff", "dismissalEvents",
       source.slice(start, end) + "\nreturn " + resultName + ";");
     const cases = [
       ["approval", [approval], true],
@@ -1195,8 +1197,23 @@ test("live acceptance and historical audit veto unresolved objections from other
     ];
     if (resultName === "approved") cases.push(["post-cutoff objection",
       [approval, { ...objection, submitted_at: "2026-12-02T02:00:00Z" }], true]);
-    for (const [label, records, expected] of cases) {
-      assert.equal(evaluate([...records], { user: { login: "author" } }, sha, cutoff),
+    const dismissal = (created_at) => ({event: "review_dismissed", created_at,
+      dismissed_review: {review_id: "3", state: "changes_requested"}});
+    const preMergeDismissal = [dismissal("2026-12-02T00:04:00Z")];
+    if (resultName === "approved") {
+      const dismissed = [approval, objection, review("reviewer-b", "DISMISSED", 3)];
+      cases.push(
+        ["dismissal after merge does not lift objection", dismissed, false, [dismissal("2026-12-02T02:00:00Z")]],
+        ["dismissal in merge second is ambiguous", dismissed, false, [dismissal("2026-12-02T01:00:00Z")]],
+        ["missing dismissal evidence blocks", dismissed, false, []],
+        ["ambiguous duplicate dismissals block", dismissed, false, [...preMergeDismissal, dismissal("2026-12-02T02:00:00Z")]],
+        ["another review's dismissal cannot clear objection", dismissed, false, [{
+          ...preMergeDismissal[0], dismissed_review: {review_id: "9", state: "changes_requested"},
+        }]],
+      );
+    }
+    for (const [label, records, expected, events = preMergeDismissal] of cases) {
+      assert.equal(evaluate([...records], { user: { login: "author" } }, sha, cutoff, events),
         expected, file + ": " + label);
     }
   }

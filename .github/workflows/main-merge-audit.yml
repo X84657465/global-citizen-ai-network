@@ -542,6 +542,18 @@ jobs:
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
+            let dismissalEvents = [];
+            if (reviews.some(review => review.state === 'DISMISSED' &&
+                Date.parse(review.submitted_at || '') <= evidenceCutoff)) {
+              try {
+                dismissalEvents = fallbackEvidence?.issueEvents || await github.paginate(github.rest.issues.listEvents, {
+                  owner, repo, issue_number: prNumber, per_page: 100
+                });
+              } catch (error) {
+                core.warning('Historical review dismissals could not be verified; unresolved evidence remains a veto: ' +
+                  (error && error.message ? error.message : String(error)));
+              }
+            }
             const latestReviewByUser = new Map();
             const authorLogin = pr.user?.login?.toLowerCase();
             const effectiveReviewStates = new Set(['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED']);
@@ -550,13 +562,30 @@ jobs:
               const submittedAt = Date.parse(review.submitted_at || '');
               if (!review.user || !review.user.login || !effectiveReviewStates.has(review.state) ||
                   !Number.isFinite(submittedAt) || submittedAt > evidenceCutoff) continue;
-              // DISMISSED reviews are conservatively treated as non-approvals. The Reviews API
-              // exposes submitted_at, not a reliable dismissal timestamp for historical reconstruction.
-              latestReviewByUser.set(review.user.login.toLowerCase(), review);
+              let state = review.state;
+              if (state === 'DISMISSED') {
+                const events = Array.isArray(dismissalEvents) && Number.isSafeInteger(review.id) && review.id > 0
+                  ? dismissalEvents.filter(event => event.event === 'review_dismissed' &&
+                    String(event.dismissed_review?.review_id) === String(review.id))
+                  : [];
+                const dismissal = events.length === 1 ? events[0] : null;
+                const dismissedAt = Date.parse(dismissal?.created_at || '');
+                const original = String(dismissal?.dismissed_review?.state || '').toUpperCase();
+                if (!Number.isFinite(dismissedAt) || dismissedAt < submittedAt ||
+                    dismissedAt === evidenceCutoff || !['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'].includes(original)) {
+                  state = 'DISMISSAL_UNVERIFIED';
+                } else if (dismissedAt > evidenceCutoff) {
+                  state = original;
+                }
+              }
+              if (state !== 'COMMENTED') {
+                latestReviewByUser.set(review.user.login.toLowerCase(), { ...review, state });
+              }
             }
             // An effective unresolved objection is a veto, even when another reviewer approved HEAD.
             const approved = Boolean(authorLogin) && !Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login.toLowerCase() !== authorLogin && review.state === 'CHANGES_REQUESTED'
+              review.user.login.toLowerCase() !== authorLogin &&
+              (review.state === 'CHANGES_REQUESTED' || review.state === 'DISMISSAL_UNVERIFIED')
             ) && Array.from(latestReviewByUser.values()).some(review =>
               review.user.login.toLowerCase() !== authorLogin &&
               review.state === 'APPROVED' &&
