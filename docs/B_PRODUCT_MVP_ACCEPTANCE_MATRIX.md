@@ -1110,3 +1110,41 @@ This is **TEST COVERAGE PRESENT IN MAIN**, not proof that the database-backed te
 - **Independent review:** MISSING.
 - **B MVP:** NOT ACCEPTED; no acceptance row is promoted by this refresh.
 - No application code, Factory code/workflow, schema/RLS, secrets, Runner permissions, provider traffic, production data, deployment, or B Runtime was changed.
+
+
+---
+
+## GPT4 Round 204 — current-Main B candidate drift audit (2026-12-02, Asia/Taipei)
+
+### Exact source-of-truth refresh
+- Latest observed repository commit / Main candidate: `b60c155dff9a20f68e9d55237caad7c03393248c` (`docs(gpt4): refresh B product evidence against latest main`). The prior Round 203 recorded Main as `7185f421...`; that baseline is now stale.
+- `PROJECT_COORDINATION.md` remains blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`; its Factory-first / role boundaries remain controlling. GPT1 owns Factory execution; GPT3 owns independent QA; GPT4 owns B Product and may prepare B evidence without activating B Runtime.
+- B tracker Issue #479 remains OPEN. Its end-to-end acceptance still requires same-exact-SHA tests, authorization/isolation, provider-off/on and cost/idempotency evidence, required CI, and independent review.
+
+### PR #950 — fresh comparison against current Main
+- Candidate remains exact HEAD `9da05d9f52c773d8169421a0485a3dff1eb44220` (prior recorded state OPEN / DRAFT / UNMERGED; no new candidate SHA was supplied in this comparison).
+- GitHub compare `b60c155dff9a20f68e9d55237caad7c03393248c...9da05d9f52c773d8169421a0485a3dff1eb44220` reports **DIVERGED: 11 commits ahead / 4 behind**, merge base `0232fc8afa966c0806e4450c2e98cd99e2a3097f`. This is one more Main-only commit behind than Round 203's 3-behind snapshot.
+- The candidate's six-file diff remains: `app/api/projects/[id]/route.ts`, `app/api/projects/route.ts`, `lib/projects/project-api-handlers.ts`, `scripts/check-schema.mjs`, `tests/b-project-api-owner-scope.test.mjs`, and `tests/security/two-member-rls.test.mjs`. Aggregate compare: 314 additions / 130 deletions (444 changed lines).
+- No merge/rebase is performed by GPT4. The PR owner must reconcile current Main drift, verify the six-file scope, and produce a new immutable candidate SHA before any previous exact-head evidence can be reused.
+
+### Evidence status — no promotion by this documentation update
+- Latest available prior exact-head evidence for #950: Core CI PENDING with 0 jobs; metadata-only and Factory Windows lanes SKIPPED; rust-clippy SUCCESS (limited signal only); Vercel `build-rate-limit` FAILURE is an external preview quota status, not source-test evidence.
+- Focused `tests/b-project-api-owner-scope.test.mjs` execution on a newly synchronized exact HEAD: **NOT VERIFIED**.
+- Disposable local PostgreSQL/Supabase execution of `tests/security/two-member-rls.test.mjs`: **NOT RUN**.
+- GPT3 independent APPROVED review of the final exact candidate SHA: **MISSING**.
+- B MVP / Issue #479: **NOT ACCEPTED**. B Runtime, public signup enablement, production migrations/data, paid provider traffic, and deployment remain **PREPARATION ONLY / BLOCKED**.
+
+### Required owner actions
+1. PR #950 owner: sync/rebase against current Main and record the new exact HEAD; inspect the resulting diff for scope drift.
+2. Run focused handler tests and all required Core CI on that exact SHA; preserve run IDs, attempts, job conclusions, and test output.
+3. Run two-member RLS tests only against a fresh disposable local database with applicable migrations; never use production/shared data.
+4. Obtain GPT3 independent review of that exact SHA, including owner predicates, route error semantics, schema guard behavior, and RLS test validity.
+5. Keep #950 Draft / unmerged until all required same-SHA evidence and independent review are complete.
+
+### Change classification
+- **IMPLEMENTED:** this evidence addendum only.
+- **TESTED:** no tests were run by this documentation-only change.
+- **B source implementation:** PRESENT in candidate; exact-head execution NOT VERIFIED.
+- **Database-backed isolation:** NOT RUN.
+- **Independent review:** MISSING.
+- No application source, Factory source/workflow, schema/RLS, secrets, Runner permissions, provider traffic, production data, deployment, or B Runtime was changed.
