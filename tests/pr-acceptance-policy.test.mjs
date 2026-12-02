@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun, isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -457,4 +457,46 @@ test("pull_request_target keeps Factory applicability available from trusted mai
   assert.match(source, /files\.length !== expectedCount/);
   assert.match(source, /file\.previous_filename/);
   assert.match(source, /const factoryApplicable = isFactoryE2EApplicable\(changedFiles, pr\.changed_files\)/);
+});
+
+
+test("Factory E2E applicability fails closed when the authoritative changed-file count is missing or inconsistent", () => {
+  assert.equal(isFactoryE2EApplicable([], null), true);
+  assert.equal(isFactoryE2EApplicable([], undefined), true);
+  assert.equal(isFactoryE2EApplicable([], 1), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md" }], 2), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md" }], 1), false);
+  assert.equal(isFactoryE2EApplicable([], 0), false);
+});
+
+test("Factory E2E applicability includes renamed source paths", () => {
+  assert.equal(isFactoryE2EApplicable([{
+    filename: "docs/factory-notes.md",
+    previous_filename: "lib/agent-factory-local-worker.mjs",
+    status: "renamed"
+  }], 1), true);
+});
+
+test("Factory E2E applicability rejects malformed or incomplete changed-file entries", () => {
+  assert.equal(isFactoryE2EApplicable([{ filename: "" }], 1), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md", status: "renamed" }], 1), true);
+  assert.equal(isFactoryE2EApplicable([null], 1), true);
+});
+
+test("Factory E2E applicability does not require privileged E2E for unrelated complete changes", () => {
+  assert.equal(isFactoryE2EApplicable([
+    { filename: "scripts/pr-acceptance-policy.cjs", status: "modified" },
+    { filename: "tests/pr-acceptance-policy.test.mjs", status: "modified" }
+  ], 2), false);
+});
+
+test("PR acceptance binds changed-file inventory to immutable base and head SHAs and fails closed on truncation", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
+  assert.match(source, /basehead: pr\.base\.sha \+ '\.\.\.' \+ headSha/);
+  assert.match(source, /comparison\.base_commit\?\.sha === pr\.base\.sha/);
+  assert.match(source, /comparisonHead === headSha/);
+  assert.match(source, /pr\.changed_files <= 300/);
+  assert.match(source, /changedFiles = inventoryComplete\s*\? comparisonFiles\s*:\s*\[\{ filename: '__incomplete_immutable_changed_file_inventory__' \}\]/);
 });
