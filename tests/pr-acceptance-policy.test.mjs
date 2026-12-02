@@ -16,7 +16,7 @@ function valid(overrides = {}) {
     hasCurrentHeadApproval: true, mergeable: true, draft: false, ...overrides,
   };
 }
-test("accepts four successful required jobs from one exact CI run and attempt", () => {
+test("accepts all required jobs from one exact CI run and attempt", () => {
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
@@ -378,4 +378,23 @@ test("accepts only exact hosted-Linux aliases for the legacy quality and Supabas
   const unrelated = valid();
   unrelated.ci.jobs[3].name = "Linux arbitrary job";
   assert.ok(evaluateAcceptance(unrelated).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"));
+});
+
+
+test("does not require the PR-skipped Ollama wrapper as CI integration evidence", () => {
+  const input = valid();
+  const placeholder = {
+    name: "Windows Ollama and local execution integration",
+    runId: 12345, runAttempt: 2, status: "completed", conclusion: "success",
+    steps: [
+      { name: "Verify Windows Runner, Docker and Ollama", status: "completed", conclusion: "skipped" },
+      { name: "Verify bounded local Ollama inference", status: "completed", conclusion: "skipped" }
+    ]
+  };
+  input.ci.jobs.push(placeholder);
+  assert.equal(REQUIRED_CI_JOBS.includes(placeholder.name), false);
+  assert.equal(evaluateAcceptance(input).accepted, true);
+  const missingRealJob = valid();
+  missingRealJob.ci.jobs = missingRealJob.ci.jobs.filter(job => job.name !== "Windows Supabase migrations, PostgreSQL and RLS integration");
+  assert.ok(evaluateAcceptance(missingRealJob).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"));
 });
