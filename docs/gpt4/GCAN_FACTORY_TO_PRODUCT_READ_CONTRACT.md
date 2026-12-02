@@ -49,7 +49,7 @@ A receipt may contain only the following allowlisted fields:
 | `artifact_refs` | array | Optional opaque references to separately authorized, sanitized product artifacts; no direct Factory storage URLs. |
 | `published_at` | RFC 3339 timestamp | Time the receipt was published, not task execution telemetry. |
 | `updated_at` | RFC 3339 timestamp | Time the public receipt representation last changed. |
-| `expires_at` | RFC 3339 timestamp or null | Explicit expiry; expired receipts are not served. `null` is permitted only when a separately documented, policy-approved retention class defines a finite maximum lifetime; it never means indefinite retention. |
+| `expires_at` | RFC 3339 timestamp (required, non-null) | Every receipt has an explicit finite expiry. It must be later than `published_at`; `updated_at` must not exceed it. Expired receipts are not served. v1 does not support indefinite or policy-inferred retention. |
 | `provenance` | object | Producer release identifier and exact source commit SHA, if approved for disclosure. |
 | `audience` | enum | `member`, `workspace`, or `public`; audience is enforced server-side, never trusted from caller input. |
 
@@ -97,7 +97,7 @@ Requirements:
 ## 6. Freshness, expiry, withdrawal, and caching
 
 - A receipt is visible only after an explicit publication event; execution completion alone does not publish it.
-- Every receipt has a bounded expiry or an explicit policy-approved retention class with a documented finite maximum lifetime. A null `expires_at` is valid only for the latter; the producer must enforce the maximum server-side and must not interpret null as indefinite retention.
+- Every receipt has an explicit, non-null `expires_at`; v1 does not support indefinite retention or retention inferred from an external class. The producer must set `expires_at` later than `published_at`, keep `updated_at` at or before `expires_at`, and enforce expiry server-side on every read.
 - Withdrawal and revocation must invalidate subsequent reads immediately or within a documented, tested maximum propagation interval.
 - B must treat timeout, producer unavailability, invalid schema, stale version, unknown status, expired receipt, and authorization uncertainty as unavailable; it must not reuse stale private data as if current.
 - If caching is later approved, private cache entries must be audience-bound, short-lived, purgeable, and tested against cross-tenant leakage.
@@ -159,7 +159,7 @@ Before any integration can be enabled, tests must use disposable non-production 
 7. Unknown fields, unknown major versions, malformed timestamps, oversized payloads, and invalid provenance are rejected.
 8. Producer outage, timeout, rate limiting, and malformed responses do not cause fallback to private Factory data or stale authorization.
 9. No write method, generic query, internal URL, raw artifact, or private control-plane field is reachable.
-10. Audit records contain only the approved minimal fields and no credentials or raw internal evidence.
+10. Audit records contain only the approved minimal fields and no credentials or raw internal evidence.\n11. The consumer validator asserts JSON Schema `format: date-time` (not annotation-only), rejects null `expires_at`, and enforces `published_at < expires_at`, `updated_at <= expires_at`, and current time before expiry at read time.
 
 Tests must record exact producer and consumer commit SHAs, schema digest, test command, environment class, and terminal result. Mocks and source-text assertions are useful unit coverage but do not replace authorization integration tests.
 
