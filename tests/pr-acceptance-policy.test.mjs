@@ -540,3 +540,30 @@ test("PR acceptance binds changed-file inventory to immutable base and head SHAs
   assert.match(source, /pr\.changed_files <= 300/);
   assert.match(source, /changedFiles = inventoryComplete\s*\? comparisonFiles\s*:\s*\[\{ filename: '__incomplete_immutable_changed_file_inventory__' \}\]/);
 });
+
+
+test("defers downstream required-job absence while the exact CI workflow is still running", () => {
+  const input = valid();
+  input.ci.status = "in_progress";
+  input.ci.conclusion = null;
+  input.ci.jobs.splice(2, 2);
+  input.ci.jobs[1].status = "queued";
+  input.ci.jobs[1].conclusion = null;
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.ok(result.failures.some(failure => failure.code === "CI_NOT_SUCCESS"));
+  assert.equal(result.failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"), false);
+  assert.deepEqual(result.deferredJobs, [
+    "Windows Ollama and local execution integration",
+    "Windows Supabase migrations, PostgreSQL and RLS integration"
+  ]);
+});
+
+test("reports required jobs missing after the exact CI workflow has completed", () => {
+  const input = valid();
+  input.ci.jobs.splice(2, 2);
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.equal(result.failures.filter(failure => failure.code === "REQUIRED_JOB_MISSING").length, 2);
+  assert.deepEqual(result.deferredJobs, []);
+});
