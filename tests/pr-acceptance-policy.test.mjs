@@ -363,7 +363,7 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
 test("accepts only exact hosted-Linux aliases for the legacy quality and Supabase CI jobs", () => {
   const input = valid();
   input.ci.jobs[1].name = "Linux hosted quality gates — tests, types, lint, audit and production build";
-  input.ci.jobs[3].name = "Linux Supabase migrations, PostgreSQL and RLS integration";
+  input.ci.jobs[2].name = "Linux Supabase migrations, PostgreSQL and RLS integration";
   assert.equal(evaluateAcceptance(input).accepted, true);
 
   for (const index of [1, 3]) {
@@ -376,7 +376,7 @@ test("accepts only exact hosted-Linux aliases for the legacy quality and Supabas
   }
 
   const unrelated = valid();
-  unrelated.ci.jobs[3].name = "Linux arbitrary job";
+  unrelated.ci.jobs[2].name = "Linux arbitrary job";
   assert.ok(evaluateAcceptance(unrelated).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"));
 });
 
