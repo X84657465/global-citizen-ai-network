@@ -332,12 +332,14 @@ test("timeout termination kills the worker and its descendant process tree", asy
 
 test("cleanup failure preserves the original Worker failure and blocks acceptance", async () => {
   const repositoryRoot = mkdtempSync(join(tmpdir(), "gcan-factory-empty-root-"));
+  let scratchRoot;
   try {
     await assert.rejects(
       runLocalFactoryTask({
         payload: { schema_version: 1, kind: "local-queue-tests" },
         repositoryRoot,
-        scratchCleanup: async () => {
+        scratchCleanup: async (directory) => {
+          scratchRoot = directory;
           throw Object.assign(new Error("simulated cleanup EBUSY"), { code: "EBUSY" });
         },
       }),
@@ -348,6 +350,7 @@ test("cleanup failure preserves the original Worker failure and blocks acceptanc
         /simulated cleanup EBUSY/.test(error.message),
     );
   } finally {
+    if (scratchRoot) rmSync(scratchRoot, { recursive: true, force: true });
     rmSync(repositoryRoot, { recursive: true, force: true });
   }
 });
