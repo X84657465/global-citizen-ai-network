@@ -562,7 +562,7 @@ test("publisher binds scratch evidence, recovers deterministic branches, and avo
 });
 
 
-test("candidate callbacks revalidate the current PR head and check out the exact tested SHA", () => {
+test("candidate callbacks revalidate PR metadata and use trusted main recovery scripts", () => {
   for (const stepName of [
     "Revalidate candidate PR head before recording failure",
     "Revalidate candidate PR head before recording success",
@@ -578,9 +578,12 @@ test("candidate callbacks revalidate the current PR head and check out the exact
     assert.ok(job.includes("steps.revalidate.outputs.is_task_pr == 'true'"));
     assert.ok(job.includes("Checkout trusted main Factory"));
     assert.ok(job.includes("ref: main"), "recovery jobs must run trusted main scripts");
-    const trustedRecoveryCheckout = job.includes("Checkout trusted main Factory recovery scripts")
-      ? stepBlock(job, "Checkout trusted main Factory recovery scripts")
-      : stepBlock(job, "Checkout trusted main Factory success scripts");
+    const checkoutName = job === failureJob
+      ? "Checkout trusted main Factory recovery scripts"
+      : "Checkout trusted main Factory success scripts";
+    const checkoutStart = job === failureJob ? failureStart : successStart;
+    const checkoutEnd = job === failureJob ? successStart : workflow.length;
+    const trustedRecoveryCheckout = findNamedStepBlock(workflow, checkoutName, checkoutStart, checkoutEnd);
     assert.doesNotMatch(trustedRecoveryCheckout, /github\.event\.pull_request\.head\.sha|client_payload\.head_sha/);
   }
 });
