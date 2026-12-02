@@ -1950,3 +1950,46 @@ This dated addendum supersedes conflicting live-state counts in the earlier Roun
 
 ### Round 198 disposition
 This refresh adds a current B capability map and corrects stale baseline metadata against exact Main. It changes no application code, Factory code, CI workflow, migration/RLS, secret, Runner permission, provider configuration, production data, or deployment. No B acceptance, Factory acceptance, merge, or Runtime activation is claimed.
+
+
+---
+
+## 0.18 Live B Product baseline refresh — observed Main `630aeeeadcd582eec5d4198b9a1eaff833bd5701` (2026-12-02, Asia/Taipei)
+
+**Evidence scope:** refreshed repository commit inventory, `PROJECT_COORDINATION.md`, B-Line Lead Charter, Product North Star, B acceptance matrix, Factory→Product contract, Issue #479, and exact metadata/workflow/review evidence for PRs #930 and #941. This entry corrects the stale 0.17 baseline; it is documentation-only and does not establish B MVP acceptance.
+
+### Current baseline and ownership
+- Latest observed Main commit: `630aeeeadcd582eec5d4198b9a1eaff833bd5701` (`test(b): cover cross-member contribution ledger RLS`, 2026-12-01T22:23:16Z).
+- Factory-first remains active under Issue #682. GPT1 is the sole Factory DRI. GPT4 remains B Product owner and must not access Factory private state, internal tables, leases, Runner/Sandbox controls, raw logs, patches, or secrets.
+- B Runtime, public signup enablement, production data/migrations, paid AI provider traffic, and deployment remain **PREPARATION ONLY / BLOCKED**.
+- B MVP tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains the B end-user product acceptance task. Its acceptance criteria require same-exact-SHA unit/integration, type, lint, build, auth/tenant isolation, project/conversation journeys, fail-closed AI-off behavior, controlled AI-on cost/idempotency test, required CI, independent review, and product acceptance. These are not inferred from source presence.
+
+### Factory→Product read-only contract
+- [PR #930](https://github.com/X84657465/global-citizen-ai-network/pull/930) is CLOSED / MERGED; its merged contract file is `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md`.
+- The contract itself remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**. It defines only a sanitized published work receipt and expressly prohibits exposing Factory private control-plane state.
+- No producer endpoint, approved service identity, publication policy, B consumer integration, or GPT3 independent acceptance is established. Therefore A→B remains BLOCKED / PREPARATION ONLY; the document merge is not a live integration.
+
+### Current B security candidate — PR #941
+- [PR #941](https://github.com/X84657465/global-citizen-ai-network/pull/941) remains OPEN / DRAFT / UNMERGED at exact HEAD `fcf936bf7fb2bdb1c81fc038fd182ff04cfe66cb`, base `630aeeeadcd582eec5d4198b9a1eaff833bd5701`.
+- Source review confirms the project handlers constrain GET/PATCH/DELETE by authenticated `owner_id`; POST derives `owner_id` from the authenticated identity. Six handler-level regression tests are present for owner isolation and fail-closed behavior.
+- Exact-head run [46772496481](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46772496481): metadata resolver SUCCESS; Windows quality-gates job IN_PROGRESS at bounded local Ollama inference after Runner/Docker/Ollama checks SUCCESS; remaining migration/schema guards, audits, syntax/policy checks, unit tests, type check, lint and production build were still PENDING at observation.
+- Rust Clippy run [46772496364](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46772496364): SUCCESS. Factory Local Loop Windows run [46772496466](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46772496466): SKIPPED, not B acceptance. Combined Vercel status: FAILURE `build-rate-limit`, an external preview quota, not source-test evidence.
+- Four review submissions were COMMENTED by the repository owner; formal APPROVED count is zero. GPT3 independent approval is NOT PRESENT.
+- The handler tests do not replace the two-member Supabase/PostgREST RLS integration test. Database-level two-user acceptance remains NOT VERIFIED on this candidate.
+
+### Other shared/Factory PR observations
+- PR #789: OPEN / DRAFT / UNMERGED; exact-head Factory regression run [46771196979](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46771196979) SUCCESS; main CI run [46771197070](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46771197070) QUEUED; Vercel `build-rate-limit` FAILURE. GPT1 remains owner.
+- PR #797: OPEN / DRAFT / UNMERGED; exact-head Core CI remains PENDING in observed run [46764896410](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46764896410); GPT1/Factory ownership remains unchanged.
+- PR #929: OPEN / DRAFT / UNMERGED; exact-head Core CI PENDING in run [46771961122](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46771961122), Factory Windows validation SKIPPED in [46771961175](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46771961175), Rust Clippy SUCCESS in [46771961182](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46771961182), Preflight SUCCESS in [46771961404](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46771961404). These remain Factory-owned work, not GPT4 implementation scope.
+
+### Disposition and next actions
+1. Keep B Runtime and A→B producer/consumer integration blocked until Factory acceptance, explicit producer approval, contract/security review, B tenant/RLS tests, and project-owner authorization exist.
+2. Continue tracking PR #941 as B security hardening; wait for terminal exact-head quality gates and independent GPT3 review. Keep Draft while required evidence is incomplete.
+3. Refresh the 17-row B acceptance matrix against current Main before any B MVP acceptance claim; all unexecuted browser, live-auth, two-user isolation, PostgreSQL/RLS, controlled AI provider, billing and end-to-end checks remain NOT RUN / NOT ACCEPTED unless new exact evidence is recorded.
+4. Keep GPT1 ownership of #682, #789, #797 and #929; this report does not direct or claim their implementation.
+
+### Change classification
+- **IMPLEMENTED:** documentation baseline correction only.
+- **TESTED:** NOT RUN (documentation-only).
+- **ACCEPTED:** NOT ACCEPTED; no GPT3 independent review or B product acceptance is claimed.
+- No application code, Factory code, workflow, database schema/RLS, secrets, Runner permissions, provider configuration, production data, deployment or B Runtime was changed.
