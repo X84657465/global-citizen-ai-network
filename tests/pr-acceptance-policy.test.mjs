@@ -130,6 +130,81 @@ test("rejects duplicate required jobs", () => {
   const input=valid(); input.ci.jobs.push({...input.ci.jobs[0]});
   assert.ok(evaluateAcceptance(input).failures.some(x=>x.code==="REQUIRED_JOB_DUPLICATE"));
 });
+test("accepts either exact portable quality job name but rejects missing, duplicate, or near-match aliases", () => {
+  const legacy = "Windows Runner quality gates — tests, types, lint, audit and production build";
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  for (const name of [legacy, linux]) {
+    const input = valid();
+    input.ci.jobs[1].name = name;
+    assert.equal(evaluateAcceptance(input).accepted, true);
+  }
+  for (const [names, code] of [
+    [[], "REQUIRED_JOB_MISSING"],
+    [[legacy, linux], "REQUIRED_JOB_DUPLICATE"],
+    [[linux, linux], "REQUIRED_JOB_DUPLICATE"],
+    [[linux + " (other)"], "REQUIRED_JOB_MISSING"],
+  ]) {
+    const input = valid();
+    const original = input.ci.jobs[1];
+    input.ci.jobs.splice(1, 1, ...names.map(name => ({ ...original, name })));
+    const result = evaluateAcceptance(input);
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(failure => failure.code === code));
+  }
+});
+
+test("Linux portable quality alias preserves exact run, attempt, and successful terminal-state checks", () => {
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  for (const [overrides, code] of [
+    [{ conclusion: "skipped" }, "REQUIRED_JOB_SKIPPED"],
+    [{ conclusion: "failure" }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ status: "queued", conclusion: null }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ runId: 99999 }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ runAttempt: 999 }, "REQUIRED_JOB_NOT_SUCCESS"],
+  ]) {
+    const input = valid();
+    Object.assign(input.ci.jobs[1], { name: linux, ...overrides });
+    const result = evaluateAcceptance(input);
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(failure => failure.code === code));
+  }
+});
+
+test("defers missing downstream jobs for every recognized non-terminal CI run status without accepting pending evidence", () => {
+  for (const status of ["queued", "pending", "in_progress", "waiting", "requested"]) {
+    const input = valid();
+    input.ci.status = status;
+    input.ci.conclusion = null;
+    input.ci.jobs.splice(1);
+    const result = evaluateAcceptance(input);
+    assert.equal(result.accepted, false, status + " must remain HOLD");
+    assert.ok(result.failures.some(failure => failure.code === "CI_NOT_SUCCESS"), status);
+    assert.equal(result.failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"), false, status);
+    assert.deepEqual(result.deferredJobs, REQUIRED_CI_JOBS.slice(1), status);
+  }
+});
+
+test("reports required jobs missing after the exact CI workflow has completed", () => {
+  const input = valid();
+  input.ci.jobs.splice(2, 2);
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.equal(result.failures.filter(failure => failure.code === "REQUIRED_JOB_MISSING").length, 2);
+  assert.deepEqual(result.deferredJobs, []);
+});
+
+test("does not defer required jobs when no exact CI workflow run exists", () => {
+  const input = valid();
+  input.ci.status = "missing";
+  input.ci.conclusion = null;
+  input.ci.jobs = [];
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.ok(result.failures.some(failure => failure.code === "CI_NOT_SUCCESS"));
+  assert.equal(result.failures.filter(failure => failure.code === "REQUIRED_JOB_MISSING").length, REQUIRED_CI_JOBS.length);
+  assert.deepEqual(result.deferredJobs, []);
+});
+
 test("rejects missing required job", () => {
   const input=valid(); input.ci.jobs.pop();
   assert.ok(evaluateAcceptance(input).failures.some(x=>x.code==="REQUIRED_JOB_MISSING"));
