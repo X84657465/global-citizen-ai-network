@@ -362,8 +362,8 @@ jobs:
          github.event.client_payload.head_sha != '' &&
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
-    # PR validation uses hosted Windows; trusted main pushes retain local Docker/Ollama capacity.
-    runs-on: ${{ github.event_name == 'push' && fromJSON('["self-hosted", "Windows", "X64"]') || 'windows-latest' }}
+    # Supabase local integration requires Docker Engine; use the dedicated Windows Runner.
+    runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 45
     steps:
       - name: Checkout exact candidate revision
