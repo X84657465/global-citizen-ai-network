@@ -73,6 +73,7 @@ test("CI coalesces stale ordinary PR runs and rechecks exact HEAD after Runner a
   const dependencyInstall = qualityJob.indexOf("name: Install locked dependencies");
   assert.ok(headCheck >= 0 && dependencyInstall > headCheck,
     "exact HEAD must be rechecked before dependency installation on the self-hosted Runner");
+  assert.match(qualityJob, /git rev-parse HEAD/);
   assert.match(qualityJob, /current_head: \$\{\{ steps\.head-check\.outputs\.current \}\}/);
   assert.match(qualityJob, /name: Set up Node\.js\n\s+if: steps\.head-check\.outputs\.current == 'true'/);
   assert.match(qualityJob, /name: Install locked dependencies\n\s+if: steps\.head-check\.outputs\.current == 'true'/);
