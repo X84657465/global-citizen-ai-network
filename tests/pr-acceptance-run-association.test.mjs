@@ -516,3 +516,38 @@ test("merge audit retains CI evidence when related workflow lookups fail", async
   assert.equal(failedHistory.expectedTrustedWorkflowId, 12);
   assert.ok(warnings.length >= 4);
 });
+
+test("live trusted fencing does not prefer a newer-created run over a later-started rerun", async () => {
+  const source = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("              // Select trusted fencing by immutable attempt start");
+  const end = source.indexOf("              trustedLiveFencing = {", start);
+  assert.ok(start >= 0 && end > start);
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const select = new AsyncFunction("trustedRuns", "fetchTrustedAttempt", "policy",
+    source.slice(start, end) + "\nreturn trustedSelection;");
+  const run = (id, attempts) => ({id, run_attempt: attempts, head_sha: "b".repeat(40)});
+  const runs = [run(2, 1), run(1, 2)];
+  const fixture = {
+    "1/1": ["2026-11-30T05:00:00Z", "success"],
+    "2/1": ["2026-11-30T05:05:00Z", "success"],
+    "1/2": ["2026-11-30T05:07:00Z", "failure"],
+  };
+  const fetch = async (candidate, count) => {
+    const [started, conclusion] = fixture[candidate.id + "/" + count];
+    return {id: candidate.id, run_attempt: count, head_sha: candidate.head_sha,
+      run_started_at: started, status: "completed", conclusion};
+  };
+  const policy = {selectLatestPreMergeAttempt};
+  const selected = await select(runs, fetch, policy);
+  assert.equal(selected.status, "selected");
+  assert.equal(selected.attempt.runId, 1);
+  assert.equal(selected.attempt.runAttempt, 2);
+  assert.equal(selected.attempt.attempt.conclusion, "failure");
+  const unavailable = await select(runs, async (candidate, count) => {
+    if (candidate.id === 1 && count === 2) throw new Error("attempt API failed");
+    return fetch(candidate, count);
+  }, policy);
+  assert.equal(unavailable.status, "unknown_attempt_start_time");
+  assert.equal(unavailable.attempt?.attempt ?? null, null);
+  assert.equal((await select([...runs, run(3, null)], fetch, policy)).status, "unknown_attempt_start_time");
+});
