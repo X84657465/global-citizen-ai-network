@@ -168,7 +168,11 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
   const quality = workflow.slice(qualityStart, qualityEnd);
   assert.ok(quality.includes("github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest'"));
-  assert.ok(quality.includes("if: github.event_name == 'push'"), "local Docker/Ollama checks must run only on trusted main pushes");
+  for (const stepName of ["Verify Windows Runner, Docker and Ollama", "Verify bounded local Ollama inference"]) {
+    const step = findNamedStepBlock(workflow, stepName, qualityStart, qualityEnd);
+    assert.match(step, /^\\s+if: github\\.event_name == 'push'\\s*$/m,
+      stepName + " must be restricted to trusted main pushes");
+  }
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
     "read-only quality gates must use the Runner's native queue, not the shared durable-state writer lock");
   assert.ok(quality.includes("does not mutate durable Factory state"));
@@ -191,8 +195,10 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: databaseStart, end: databaseEnd } = findJobSection(workflow, "database");
   const database = workflow.slice(databaseStart, databaseEnd);
-  assert.ok(database.includes("github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest'"),
-    "pull-request Supabase/RLS integration must use hosted Windows instead of waiting for the local runner");
+  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"),
+    "Supabase local integration requires the Docker-capable Windows Runner");
+  assert.equal(database.includes("runs-on: windows-latest"), false,
+    "do not route Docker-backed Supabase integration to hosted Windows without Docker Engine");
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "run-isolated Supabase integration must not consume durable Factory state-writer slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
