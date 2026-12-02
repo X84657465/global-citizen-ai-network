@@ -7,87 +7,132 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
-test("Factory Windows E2E supersedes stale PR synchronize runs only", () => {
+test("Factory E2E keeps PR concurrency per-PR and cancels only obsolete synchronize runs", () => {
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 706 && github.event.action == 'synchronize' }}"),
-    "only PR #706 synchronize may supersede an in-flight primary E2E run");
-  const admission = /^    if: (.+)$/m.exec(workflow);
-  assert.ok(admission, "Windows job admission must be explicit");
-  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))",
-    "only the two explicitly authorized same-repository owner PRs may acquire the self-hosted worker");
-  assert.equal(/^\s*queue:/m.test(concurrency), false,
-    "default single-pending policy must not retain stale queued revisions");
+  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
+  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"));
+  assert.equal(/^\s*queue:/m.test(concurrency), false);
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
-  assert.ok(workflow.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(workflow.includes("tests/factory-local-loop-workflow-policy.test.mjs"),
-    "the Windows E2E run must execute its own queue-policy regression");
-  assert.ok(workflow.includes(".github/workflows/ci.yml"),
-    "changes to the core CI dispatch and concurrency policy must trigger the Windows E2E regression");
 });
 
+test("cross-platform Factory regression and SQLite run on Linux; Windows retains desktop and Ollama", () => {
+  const linux = /^  linux-local-loop-regression:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
+  const windows = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
+  const summary = /^  factory-e2e-acceptance-summary:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
+  assert.ok(linux);
+  assert.match(linux, /runs-on: ubuntu-latest/);
+  assert.match(linux, /id: factory_syntax/);
+  assert.match(linux, /id: local_regression/);
+  assert.match(linux, /id: sqlite_readback/);
+  assert.match(linux, /node scripts\/factory-local-loop-sqlite-smoke\.mjs/);
+  assert.match(linux, /tests\/agent-factory-cross-executor-coordinator\.test\.mjs/);
+  assert.ok(windows);
+  assert.match(windows, /name: Windows desktop supervisor and Ollama validation/);
+  assert.match(windows, /id: desktop_one_click/);
+  assert.match(windows, /Execute one real Ollama-to-sandbox agent task and reopen evidence/);
+  assert.match(windows, /steps\.desktop_one_click\.outcome == 'success'/);
+  assert.doesNotMatch(windows, /local_regression|sqlite_readback|factory_syntax/);
+  assert.ok(summary);
+  assert.match(summary, /needs: \[linux-local-loop-regression, windows-local-loop-validation\]/);
+  assert.match(summary, /needs\.linux-local-loop-regression\.result == 'success'/);
+  assert.match(summary, /needs\.windows-local-loop-validation\.result == 'success'/);
+  for (const name of [
+    "Verify local Factory source syntax",
+    "Run local Factory queue, adapter, worker and process-tree tests",
+    "Execute one real SQLite-backed local queue task and reopen evidence",
+    "Exercise desktop one-click Windows supervisor harness",
+    "Execute one real Ollama-to-sandbox agent task and reopen evidence",
+  ]) assert.ok(summary.includes("- name: " + name), name);
+});
 
-test("local-only Windows validation has no repository write permissions", () => {
-  const job = /^  windows-local-loop-validation:\n([\s\S]*?)^    steps:/m.exec(workflow);
-  assert.ok(job);
-  assert.match(job[1], /^    permissions:\n      contents: read\n      id-token: write$/m);
+test("Windows candidate validation uses ephemeral hosted runners for PRs and has read-only permissions", () => {
+  const windows = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
+  assert.ok(windows);
+  const jobIf = /^    if: (.+)$/m.exec(windows)?.[1] || "";
+  assert.match(jobIf, /!cancelled\(\)/);
+  assert.match(jobIf, /github\.event_name == 'pull_request'/);
+  assert.match(jobIf, /needs\.detect-factory-scope\.outputs\.applicable == 'true'/);
+  assert.match(jobIf, /needs\.detect-factory-scope\.outputs\.trusted_runner == 'true'/);
+  assert.match(windows, /runs-on: \$\{\{ github\.event_name == 'pull_request' && 'windows-latest'/);
+  assert.match(windows, /^    permissions:\n      contents: read$/m);
+  assert.doesNotMatch(windows, /id-token: write/);
   assert.doesNotMatch(workflow, /^\s*(?:contents|pull-requests): write\s*$/m);
-  assert.match(workflow, /publication\.state -ne "deferred_local_only"/);
 });
 
-test("Windows E2E artifacts are isolated by run and attempt", () => {
-  const databases = workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path"));
-  assert.equal(databases.length, 2);
-  for (const line of databases) {
-    assert.match(line, /\$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.sqlite"/);
+test("Linux SQLite smoke uses isolated run/attempt storage and verifies task, result and success event after reopen", () => {
+  assert.match(workflow, /GCAN_FACTORY_DB: \$\{\{ runner\.temp \}\}\/factory-local-e2e-\$\{\{ github\.run_id \}\}-\$\{\{ github\.run_attempt \}\}\.sqlite/);
+  const smoke = readFileSync(new URL("../scripts/factory-local-loop-sqlite-smoke.mjs", import.meta.url), "utf8");
+  assert.match(smoke, /spawnSync/);
+  for (const command of ['["task", "add"', '["run-once"]', '["status"]', '["logs", taskId]']) {
+    assert.ok(smoke.includes(command), "missing isolated CLI reopen operation: " + command);
   }
-  assert.match(workflow, /\$taskPath = Join-Path \$env:RUNNER_TEMP \("factory-agent-task-" \+ \$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.json"\)/);
+  assert.match(smoke, /execution\.task\?\.result\?\.exit_code !== 0/);
+  assert.match(smoke, /event\.event_type === "task_succeeded"/);
+  assert.match(smoke, /FACTORY_SQLITE_REOPEN_READBACK_PASSED/);
+  assert.match(workflow, /\$env:GCAN_FACTORY_DB = Join-Path \$env:RUNNER_TEMP \("factory-agent-e2e-"/);
 });
 
-test("live fencing remains a hard gate while independent local evidence can still execute", () => {
-  const live = /- name: Verify cross-executor lease fencing against the live Factory control plane\n([\s\S]*?)(?=\n      (?:#|- name:))/.exec(workflow);
-  assert.ok(live);
-  assert.match(live[1], /id: live_fencing/);
-  assert.match(live[1], /run: node scripts\/factory-coordinator-smoke-test\.mjs/);
+test("trusted Coordinator fencing remains a hard gate separate from candidate execution", () => {
+  const trusted = workflow.slice(workflow.indexOf("  trusted-live-fencing:\n"));
+  assert.ok(trusted);
+  assert.match(trusted, /id: live_fencing/);
+  assert.match(trusted, /run: node scripts\/factory-coordinator-smoke-test\.mjs/);
   assert.doesNotMatch(workflow, /^\s*continue-on-error:/m);
-  assert.ok(workflow.includes("id: local_regression\n        if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}"));
-  assert.ok(workflow.includes("id: sqlite_readback\n        if: ${{ !cancelled() && steps.local_regression.outcome == 'success' }}"));
-  assert.ok(workflow.includes("if: ${{ !cancelled() && steps.sqlite_readback.outcome == 'success' }}"));
-  const local = /- name: Run local Factory queue, adapter, worker and process-tree tests\n([\s\S]*?)(?=\n      - name:)/.exec(workflow);
-  assert.ok(local);
-  assert.match(local[1], /tests\/agent-factory-issue-intake-reservation\.test\.mjs/);
-  assert.match(local[1], /tests\/agent-factory-cross-executor-coordinator\.test\.mjs/);
-  assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
+  assert.match(trusted, /github\.workflow_sha/);
+  assert.match(trusted, /id-token: write/);
+  assert.doesNotMatch(workflow.slice(0, workflow.indexOf("  trusted-live-fencing:\n")), /id-token: write/);
 });
 
-test("Windows E2E validates both the Factory loop PR and its stacked publisher recovery PR", () => {
-  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710/);
-  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
-  assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
+test("Factory applicability is derived from complete changed-path inventory and fails closed", () => {
+  assert.match(workflow, /const applicable = !completeFileList \|\| files\.some/);
+  assert.match(workflow, /files\.length === expectedFileCount && files\.length < 3000/);
+  assert.match(workflow, /file\.filename, file\.previous_filename/);
+  assert.match(workflow, /core\.setOutput\('applicable', String\(applicable\)\)/);
+  assert.match(workflow, /core\.setOutput\('trusted_runner', String\(trustedRunner\)\)/);
+  assert.match(workflow, /factory-untrusted-pr-block:/);
+  assert.doesNotMatch(workflow, /pull_request\.number\s*==\s*(706|710)/);
 });
 
-test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {
-  assert.match(workflow, /\$runExitCode = \$LASTEXITCODE[\s\S]*?if \(\$null -eq \$candidate -or \$null -eq \$candidate\.task -or \[string\]\$candidate\.task\.id -cne \$taskId\) \{\s*throw "[^"]+"\s*\}\s*if \(\$runExitCode -eq 0 -and \$candidate\.claimed -eq \$true -and \$candidate\.completed -eq \$true -and \$candidate\.task\.status -ceq "succeeded" -and \$candidate\.publication\.state -ceq "deferred_local_only"\) \{\s*\$runResult = \$candidate\s*break/, "reject a missing or wrong task ID before classifying retry, and require zero exit before accepting a receipt");
+test("Ollama receipt is bound to the queued task and a zero exit before acceptance", () => {
+  assert.match(workflow, /\$runExitCode = \$LASTEXITCODE[\s\S]*?if \(\$null -eq \$candidate -or \$null -eq \$candidate\.task -or \[string\]\$candidate\.task\.id -cne \$taskId\)/);
+  assert.match(workflow, /if \(\$runExitCode -eq 0 -and \$candidate\.claimed -eq \$true -and \$candidate\.completed -eq \$true -and \$candidate\.task\.status -ceq "succeeded"/);
 });
 
-test("SQLite E2E binds execution, unique readback and success event to the same task", () => {
-  const sqlite = /- name: Execute one real SQLite-backed local queue task and reopen evidence\n([\s\S]*?)(?=\n      - name:)/.exec(workflow);
-  assert.ok(sqlite);
-  for (const guard of [
-  "[string]$runResult.task.id -cne $taskId",
-  "$null -eq $runResult.task.result.exit_code -or $runResult.task.result.exit_code -ne 0",
-  "$matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })",
-  "if ($matchingRows.Count -ne 1)",
-  "$null -eq $restored.result.exit_code -or $restored.result.exit_code -ne 0",
-  '$events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json',
-  '$matchingEvents = @($events | Where-Object {',
-  '[string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded"',
-  'if ($matchingEvents.Count -ne 1) {',
-  'throw "Persisted task_succeeded event is missing or ambiguous."'
-] ) {
-    assert.ok(sqlite[1].includes(guard), "missing SQLite evidence guard: " + guard);
-  }
-  assert.doesNotMatch(sqlite[1], /\bnode\s+-e\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
+test("trusted workflow_dispatch resolves one exact owner-authored main PR head before Windows execution", () => {
+  assert.match(workflow, /workflow_dispatch:\n    inputs:\n      pr_number:[\s\S]*?required: true[\s\S]*?type: number/);
+  assert.match(workflow, /resolve-dispatch-target:/);
+  assert.match(workflow, /github\.rest\.pulls\.get/);
+  assert.match(workflow, /pull\.state !== 'open'/);
+  assert.match(workflow, /pull\.base\?\.ref !== 'main'/);
+  assert.match(workflow, /pull\.head\?\.repo\?\.full_name !== expectedRepository/);
+  assert.match(workflow, /pull\.user\?\.login !== context\.repo\.owner/);
+  assert.match(workflow, /core\.setOutput\('head_sha', pull\.head\.sha\)/);
+  assert.match(workflow, /Verify exact checked-out candidate/);
+  assert.match(workflow, /Persist trusted PR target identity/);
+  assert.match(workflow, /factory-dispatch-target-/);
+});
+
+test("Factory workflow has unique step IDs, no detached PowerShell fragments and a stable evidence summary", () => {
+  const ids = Array.from(workflow.matchAll(/^        id: (.+)$/gm), match => match[1]);
+  assert.equal(ids.length, new Set(ids).size);
+  assert.doesNotMatch(workflow, /^\) \{ throw/m);
+  const jobsSection = workflow.slice(workflow.indexOf("jobs:\n"));
+  const jobIds = Array.from(jobsSection.matchAll(/^  ([a-zA-Z0-9_-]+):$/gm), match => match[1]);
+  assert.equal(jobIds.length, new Set(jobIds).size, "workflow job IDs must be unique");
+  assert.equal(workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path")).length, 1);
+  assert.match(workflow, /name: Windows local queue, worker and SQLite read-back/);
+});
+
+test("only owner-dispatched trusted main smoke has OIDC permission and creates the target receipt", () => {
+  const offset = workflow.indexOf("  trusted-live-fencing:\n");
+  assert.ok(offset > 0);
+  const trusted = workflow.slice(offset);
+  assert.equal(Array.from(trusted.matchAll(/^\s*id-token: write$/gm)).length, 1);
+  assert.match(trusted, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(trusted, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(trusted, /github\.actor == github\.repository_owner/);
+  assert.match(trusted, /github\.triggering_actor == github\.repository_owner/);
+  assert.match(trusted, /factory-dispatch-target\.json/);
 });

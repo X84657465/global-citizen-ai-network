@@ -84,8 +84,27 @@ jobs:
             if (context.eventName === 'workflow_run') {
               eventSha = context.payload.workflow_run && context.payload.workflow_run.head_sha;
               const eventBranch = context.payload.workflow_run && context.payload.workflow_run.head_branch;
-              const payloadPrs = context.payload.workflow_run && context.payload.workflow_run.pull_requests;
-              if (Array.isArray(payloadPrs) && payloadPrs.length === 1) {
+              const workflowRun = context.payload.workflow_run;
+              const payloadPrs = workflowRun && workflowRun.pull_requests;
+              let dispatchTarget = null;
+              if (workflowRun && workflowRun.event === 'workflow_dispatch' &&
+                  normalizeWorkflowPath(workflowRun.path) === '.github/workflows/factory-local-loop-windows-validation.yml') {
+                const artifactResponse = await github.rest.actions.listWorkflowRunArtifacts({
+                  owner, repo, run_id: workflowRun.id, per_page: 100
+                });
+                const matches = artifactResponse.data.artifacts.filter(artifact => {
+                  const match = /^factory-dispatch-target-(\d+)-([a-f0-9]{40})-(\d+)-(\d+)$/.exec(artifact.name || '');
+                  return match && policy.matchesFactoryDispatchArtifact(artifact, workflowRun, Number(match[1]), match[2]);
+                });
+                if (matches.length === 1) {
+                  const match = /^factory-dispatch-target-(\d+)-([a-f0-9]{40})-(\d+)-(\d+)$/.exec(matches[0].name);
+                  dispatchTarget = { prNumber: Number(match[1]), headSha: match[2] };
+                }
+              }
+              if (dispatchTarget) {
+                prNumber = dispatchTarget.prNumber;
+                eventSha = dispatchTarget.headSha;
+              } else if (Array.isArray(payloadPrs) && payloadPrs.length === 1) {
                 prNumber = payloadPrs[0].number;
               } else if (eventSha) {
                 const associated = await github.request(
@@ -254,7 +273,7 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = [706, 710].includes(prNumber);
+            const factoryApplicable = policy.isFactoryE2EApplicable(changedFiles, pr.changed_files);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
@@ -273,10 +292,36 @@ jobs:
                 .filter(run => matchesPullRequestRun(run, pr) &&
                   normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml')
                 .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              const selectedFactoryRun = matchingFactoryRuns[0] || null;
+              const dispatchRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', per_page: 100
+              });
+              let selectedFactoryDispatch = null;
+              const orderedDispatchRuns = dispatchRuns
+                .filter(run => run.head_branch === 'main' &&
+                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml')
+                .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+              for (const run of orderedDispatchRuns) {
+                const artifacts = await github.rest.actions.listWorkflowRunArtifacts({
+                  owner, repo, run_id: run.id, per_page: 100
+                });
+                const targetArtifacts = artifacts.data.artifacts.filter(artifact =>
+                  policy.matchesFactoryDispatchArtifact(artifact, run, prNumber, headSha));
+                if (targetArtifacts.length === 1) {
+                  selectedFactoryDispatch = { run, artifact: targetArtifacts[0] };
+                  break;
+                }
+              }
+              const selectedFactoryRun = [matchingFactoryRuns[0], selectedFactoryDispatch && selectedFactoryDispatch.run]
+                .filter(Boolean)
+                .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)[0] || null;
+              const selectedFactoryDispatchRun = selectedFactoryDispatch && selectedFactoryRun &&
+                selectedFactoryDispatch.run.id === selectedFactoryRun.id ? selectedFactoryDispatch : null;
               factory = {
                 applicable: true, workflowId: factoryWorkflow.id,
-                workflowPath: factoryWorkflow.path, event: 'pull_request',
+                workflowPath: factoryWorkflow.path,
+                event: selectedFactoryDispatchRun ? 'workflow_dispatch' : 'pull_request',
+                dispatchTargetVerified: Boolean(selectedFactoryDispatchRun),
+                trustedWorkflowSha: selectedFactoryRun ? selectedFactoryRun.head_sha : null,
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
                 headSha, status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',

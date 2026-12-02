@@ -8,12 +8,43 @@ const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Verify local Factory source syntax",
   "Exercise desktop one-click Windows supervisor harness",
-  "Verify cross-executor lease fencing against the live Factory control plane",
   "Run local Factory queue, adapter, worker and process-tree tests",
   "Execute one real SQLite-backed local queue task and reopen evidence",
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ]);
+const REQUIRED_FACTORY_TRUSTED_JOB = "Trusted main Coordinator smoke — no candidate checkout";
+const REQUIRED_FACTORY_TRUSTED_STEP = "Verify cross-executor lease fencing against the live Factory control plane";
 
+const FACTORY_E2E_PATH_PATTERNS = Object.freeze([
+  /^\.github\/workflows\/factory-[^/]+\.yml$/,
+  /^GCAN_FACTORY_WORKER_TEST\.cmd$/,
+  /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)-|ollama-)/,
+  /^scripts\/(?:factory-|agent-factory-|ollama-|report-factory-|(?:prepare|select|resolve)-agent-task|generate-agent-(?:plan|patch)|apply-agent-patch-to-scratch|publish-agent-patch)/,
+  /^scripts\/windows\/(?:Start|Test)-FactoryWorker\.ps1$/,
+  /^supabase\/functions\/factory-coordinator\//,
+  /^supabase\/migrations\/\d+_factory_/,
+  /^supabase\/tests\/factory_/,
+  /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)-|factory-|ollama-)/
+]);
+
+function isFactoryE2EApplicable(changedFiles, expectedFileCount = null) {
+  // Missing or malformed API inventory cannot prove non-applicability; require Factory E2E.
+  if (!Array.isArray(changedFiles)) return true;
+  // GitHub's pull-request files endpoint is capped at 3,000 files. A truncated
+  // or otherwise incomplete list must fail closed: require Factory E2E rather
+  // than silently treating an omitted Factory path as non-applicable.
+  if (changedFiles.length >= 3000) return true;
+  if (expectedFileCount !== null &&
+      (!Number.isSafeInteger(expectedFileCount) || expectedFileCount < 0 ||
+       changedFiles.length !== expectedFileCount)) return true;
+  return changedFiles.some((file) => {
+    const paths = typeof file === "string"
+      ? [file]
+      : [file?.filename, file?.previous_filename];
+    return paths.some((path) => typeof path === "string" &&
+      FACTORY_E2E_PATH_PATTERNS.some((pattern) => pattern.test(path)));
+  });
+}
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -76,14 +107,20 @@ function evaluateAcceptance(input) {
   }
   const factory = input.factory || { applicable: false, status: "not_applicable" };
   if (factory.applicable) {
+    const trustedDispatch = factory.event === "workflow_dispatch" && factory.dispatchTargetVerified === true;
     if (factory.headSha !== input.currentHeadSha ||
         !Number.isSafeInteger(factory.workflowId) || factory.workflowId < 1 ||
         factory.workflowPath !== ".github/workflows/factory-local-loop-windows-validation.yml" ||
-        factory.event !== "pull_request" ||
+        (factory.event !== "pull_request" && !trustedDispatch) ||
         !Number.isSafeInteger(factory.runId) || factory.runId < 1 ||
-        !Number.isSafeInteger(factory.runAttempt) || factory.runAttempt < 1) {
+        !Number.isSafeInteger(factory.runAttempt) || factory.runAttempt < 1 ||
+        (trustedDispatch && (typeof factory.trustedWorkflowSha !== "string" || !/^[a-f0-9]{40}$/i.test(factory.trustedWorkflowSha)))) {
       failures.push({ code: "FACTORY_RUN_IDENTITY_INVALID",
-        detail: "Applicable Factory E2E requires the exact trusted workflow path, pull_request event, current HEAD SHA, run ID, and attempt." });
+        detail: "Applicable Factory E2E requires the exact trusted workflow path, current PR HEAD SHA, verified pull_request or artifact-bound workflow_dispatch event, run ID, and attempt." });
+    }
+    if (!trustedDispatch) {
+      failures.push({ code: "FACTORY_TRUSTED_DISPATCH_MISSING",
+        detail: "Factory acceptance requires an artifact-bound owner-dispatched run from trusted main; candidate-controlled pull_request execution cannot prove Coordinator OIDC fencing." });
     }
     if (factory.status !== "completed" || factory.conclusion !== "success") {
       failures.push({ code: "FACTORY_NOT_SUCCESS",
@@ -96,7 +133,8 @@ function evaluateAcceptance(input) {
         detail: `Expected exactly one ${REQUIRED_FACTORY_JOB} job in Factory run ${factory.runId || "UNKNOWN"} attempt ${factory.runAttempt || "UNKNOWN"}; observed ${requiredFactoryJobs.length}.` });
     } else {
       const job = requiredFactoryJobs[0];
-      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factory.headSha ||
+      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt ||
+          (!trustedDispatch && job.headSha !== factory.headSha) ||
           job.status !== "completed" || job.conclusion !== "success") {
         failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
           detail: `${REQUIRED_FACTORY_JOB}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and be completed/success; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
@@ -113,6 +151,29 @@ function evaluateAcceptance(input) {
         }
       }
     }
+    if (trustedDispatch) {
+      const trustedJobs = factoryJobs.filter(job => job.name === REQUIRED_FACTORY_TRUSTED_JOB);
+      if (trustedJobs.length !== 1) {
+        failures.push({ code: trustedJobs.length === 0 ? "FACTORY_TRUSTED_JOB_MISSING" : "FACTORY_TRUSTED_JOB_DUPLICATE",
+          detail: `Expected exactly one ${REQUIRED_FACTORY_TRUSTED_JOB} job in trusted main dispatch run ${factory.runId} attempt ${factory.runAttempt}; observed ${trustedJobs.length}.` });
+      } else {
+        const trustedJob = trustedJobs[0];
+        if (trustedJob.runId !== factory.runId || trustedJob.runAttempt !== factory.runAttempt ||
+            trustedJob.headSha !== factory.trustedWorkflowSha || trustedJob.status !== "completed" || trustedJob.conclusion !== "success") {
+          failures.push({ code: trustedJob.conclusion === "skipped" ? "FACTORY_TRUSTED_JOB_SKIPPED" : "FACTORY_TRUSTED_JOB_NOT_SUCCESS",
+            detail: `${REQUIRED_FACTORY_TRUSTED_JOB}: job must belong to the exact trusted-main workflow run and revision and be completed/success; observed run=${trustedJob.runId || "UNKNOWN"}, attempt=${trustedJob.runAttempt || "UNKNOWN"}, SHA=${trustedJob.headSha || "UNKNOWN"}, ${trustedJob.status || "UNKNOWN"}/${trustedJob.conclusion || "UNKNOWN"}.` });
+        }
+        const trustedSteps = Array.isArray(trustedJob.steps) ? trustedJob.steps : [];
+        const matches = trustedSteps.filter(step => step?.name === REQUIRED_FACTORY_TRUSTED_STEP);
+        if (matches.length !== 1) {
+          failures.push({ code: matches.length === 0 ? "FACTORY_TRUSTED_STEP_MISSING" : "FACTORY_TRUSTED_STEP_DUPLICATE",
+            detail: `${REQUIRED_FACTORY_TRUSTED_STEP}: expected exactly one trusted Coordinator smoke step; observed ${matches.length}.` });
+        } else if (matches[0].status !== "completed" || matches[0].conclusion !== "success") {
+          failures.push({ code: "FACTORY_TRUSTED_STEP_NOT_SUCCESS",
+            detail: `${REQUIRED_FACTORY_TRUSTED_STEP}: trusted Coordinator smoke must be completed/success; observed ${matches[0].status || "UNKNOWN"}/${matches[0].conclusion || "UNKNOWN"}.` });
+        }
+      }
+    }
   }
   if (input.hasCurrentHeadApproval !== true) failures.push({ code: "APPROVAL_MISSING", detail: "No APPROVED review by someone other than the PR author is recorded against the current HEAD SHA." });
   if (input.mergeable !== true) failures.push({ code: input.mergeable === false ? "NOT_MERGEABLE" : "MERGEABILITY_UNKNOWN", detail: "GitHub must explicitly report mergeable=true; false or unknown is rejected." });
@@ -124,6 +185,17 @@ function evaluateAcceptance(input) {
     failures, requiredCiJobs: REQUIRED_CI_JOBS,
     requiredFactoryJob: factory.applicable ? REQUIRED_FACTORY_JOB : null };
 }
+function matchesFactoryDispatchArtifact(artifact, run, prNumber, headSha) {
+  if (!artifact || artifact.expired === true || !run ||
+      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      typeof headSha !== "string" || !/^[a-f0-9]{40}$/i.test(headSha) ||
+      run.event !== "workflow_dispatch" ||
+      normalizeWorkflowPath(run.path) !== ".github/workflows/factory-local-loop-windows-validation.yml" ||
+      run.head_branch !== "main" || run.status !== "completed" ||
+      !Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt)) return false;
+  return artifact.name === "factory-dispatch-target-" + prNumber + "-" + headSha + "-" + run.id + "-" + run.run_attempt;
+}
+
 function normalizeWorkflowPath(path) {
   return typeof path === "string" ? path.replace(/@.*$/, "") : null;
 }
@@ -144,4 +216,4 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_TRUSTED_JOB, REQUIRED_FACTORY_TRUSTED_STEP, evaluateAcceptance, isFactoryE2EApplicable, isMetadataOnlyCiRun, matchesFactoryDispatchArtifact, matchesPullRequestRun, normalizeWorkflowPath };

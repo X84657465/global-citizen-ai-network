@@ -44,3 +44,12 @@ test("legacy push and explicit branch dispatch remain smoke-only", () => {
     assert.equal(factoryActionAuthorized(c, "acquire", workerScope), false);
   }
 });
+
+
+test("trusted main workflow_dispatch receives only the isolated smoke role", () => {
+  const dispatch = claims("factory-local-loop-windows-validation.yml", "refs/heads/main", "workflow_dispatch");
+  assert.equal(factoryWorkflowRole(dispatch), "smoke");
+  assert.equal(factoryActionAuthorized(dispatch, "acquire", smokeScope), true);
+  assert.equal(factoryActionAuthorized(dispatch, "acquire", workerScope), false);
+  assert.equal(factoryActionAuthorized(dispatch, "issue_intake_intent", smokeScope), false);
+});
