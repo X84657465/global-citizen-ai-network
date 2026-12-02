@@ -1031,3 +1031,46 @@ This is **TEST COVERAGE PRESENT IN MAIN**, not proof that the database-backed te
 5. Keep B Runtime, paid provider traffic, production migrations/data access, public signup enablement, and deployment BLOCKED until their separate authorization and acceptance gates pass.
 
 **Round 201 disposition:** B project API candidate source = PRESENT; exact-head handler execution = NOT VERIFIED; disposable two-member RLS execution = NOT RUN; independent review = MISSING; B MVP = NOT ACCEPTED; B Runtime = PREPARATION ONLY / BLOCKED.
+
+---
+
+## GPT4 Round 202 — post-PR #953 exact-Main B acceptance refresh (2026-12-02, Asia/Taipei)
+
+### Source-of-truth snapshot
+- Exact Main: `6d5107e4b889e221dd9e7fb0bb22967287702f66`, the merge commit for PR #953.
+- Main package version: `0.3.138`.
+- B tracker: [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479), OPEN. Its same-exact-SHA acceptance requirements remain authoritative.
+- PR #953 is CLOSED / MERGED. It updates only the canonical Factory → Product receipt contract baseline and preserves the contract as PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED. It does not authorize or implement A→B data flow.
+- Main commit workflow lookup returned zero PR-triggered runs; this lookup is not evidence of a successful Main CI run. Combined status reports Vercel FAILURE / `build-rate-limit`, an external preview quota status, not a source-test result.
+- B Runtime, public signup enablement, production data/migrations, paid provider traffic, and deployment remain PREPARATION ONLY / BLOCKED.
+
+### Active B project API candidate — PR #950
+- PR [#950](https://github.com/X84657465/global-citizen-ai-network/pull/950) remains OPEN / DRAFT / UNMERGED at exact HEAD `9da05d9f52c773d8169421a0485a3dff1eb44220`.
+- Compared with current Main `6d5107e4b889e221dd9e7fb0bb22967287702f66`, the candidate is DIVERGED: 11 commits ahead / 2 behind; merge base is `0232fc8afa966c0806e4450c2e98cd99e2a3097f`.
+- The six-file candidate scope is limited to project API route adapters, injectable project handlers, schema guard, focused handler regression tests, and two-member project RLS regression tests.
+- Source inspection shows authenticated-owner predicates on project collection reads and item updates/deletes; create derives owner identity from the authenticated session. This is source inspection only, not execution evidence.
+- Exact-head Core CI run [46803757471](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46803757471): PENDING; jobs endpoint returned 0 jobs at observation. Status = NOT RUN / UNVERIFIED, not PASS.
+- Exact-head metadata-only run [46808270796](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46808270796): SKIPPED.
+- Factory Local Loop Windows Validation [46803757465](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46803757465): SKIPPED; not B acceptance evidence.
+- rust-clippy [46803757457](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46803757457): SUCCESS; this does not replace Core CI, project handler tests, or database RLS execution.
+- Combined commit status: Vercel FAILURE / `build-rate-limit`; external quota status, not source-test evidence.
+- Formal PR reviews: 0; inline review threads: 0. GPT3 independent APPROVED review: NOT PRESENT.
+- Exact-head execution of `tests/b-project-api-owner-scope.test.mjs`: NOT VERIFIED.
+- Disposable PostgreSQL/Supabase two-member execution of `tests/security/two-member-rls.test.mjs`: NOT RUN.
+
+### Required next actions and disposition
+1. PR #950 owner must reconcile the two-commit Main drift and re-evaluate the six-file diff against the current Main before relying on any old exact-head evidence.
+2. Run the focused handler suite on the resulting immutable candidate SHA and attach terminal output / same-SHA CI evidence.
+3. Run the two-member RLS suite only against a fresh disposable local Supabase database with applicable migrations; never use production.
+4. Obtain GPT3 independent review of the final candidate SHA, including route adapters, owner predicates, error semantics, and regression-test validity.
+5. Keep PR #950 Draft / unmerged until exact-head required checks, database-backed isolation evidence, and independent review are complete.
+6. Keep B Runtime and live A→B integration blocked pending Factory producer implementation/publication controls, contract/security review, and explicit project-owner authorization.
+
+### Change classification
+- **IMPLEMENTED:** this acceptance-matrix evidence addendum only.
+- **TESTED:** NOT RUN by this documentation update.
+- **B project API source:** PRESENT; execution evidence NOT VERIFIED.
+- **Two-member database RLS:** NOT RUN.
+- **Independent review:** MISSING.
+- **B MVP:** NOT ACCEPTED; all 17 MVP acceptance rows remain NOT RUN / NOT ACCEPTED unless separately supported by new exact-SHA evidence.
+- No application code, Factory code, workflow, schema/RLS, secrets, Runner permissions, provider traffic, production data, deployment, or B Runtime was changed.
