@@ -1148,3 +1148,55 @@ This is **TEST COVERAGE PRESENT IN MAIN**, not proof that the database-backed te
 - **Database-backed isolation:** NOT RUN.
 - **Independent review:** MISSING.
 - No application source, Factory source/workflow, schema/RLS, secrets, Runner permissions, provider traffic, production data, deployment, or B Runtime was changed.
+
+
+
+---
+
+## GPT4 Round 205 — corrected live-Main B candidate / Factory blocker evidence (2026-12-02, Asia/Taipei)
+
+### Exact source-of-truth correction
+- Re-fetched repository metadata: default branch is `main`.
+- Latest confirmed Main SHA: `7185f42149013fe3f667a0b06becbccbf71aa93d` (`docs(gpt4): refresh B acceptance evidence against Dec 2 main`).
+- The prior Round 204 note incorrectly used `8ad9219393d422fa684bcdb2f538b98cecbcb5c2` as the live Main comparison baseline. Use `7185f421...` for this round.
+- `PROJECT_COORDINATION.md` was re-read from Main, blob `62a0c2a3f4ee434ed40ac4dd1f7e9d46c4fcb6`: GPT1 owns Factory execution, GPT3 independent QA, GPT4 B Product.
+
+### PR #950 — current candidate comparison
+- [PR #950](https://github.com/X84657465/global-citizen-ai-network/pull/950) remains OPEN / DRAFT / UNMERGED; exact HEAD `ea808cf1fba17b5222290a7015f99068d12261c9`.
+- Compare current Main `7185f421...` to candidate `ea808cf...`: DIVERGED, 14 commits ahead / 3 behind; merge base `0232fc8afa966c0806e4450c2e98cd99e2a3097f`.
+- Six-file candidate scope: project collection/item route adapters, `lib/projects/project-api-handlers.ts`, schema guard, focused handler tests, and two-member RLS tests.
+- Main combined status: Vercel FAILURE / `build-rate-limit`; no GitHub workflow runs were returned for Main SHA in this check.
+
+### New focused handler execution evidence
+- Repository comments #7339654876 and #7339859641 report exact-blob RED/GREEN execution at candidate HEAD `ea808cf...`, Node.js v22.16.0.
+- RED control: 8 pass / 1 fail; failure was `Response.clone: Body has already been consumed`.
+- GREEN candidate: 9 pass / 0 fail / 0 skipped / 0 cancelled; exit code 0.
+- This is focused handler unit evidence using the in-file FakeQuery harness. It is not route integration, live PostgreSQL RLS, or full repository CI.
+
+### Exact-head CI / review / database gates
+- Core CI run `46842187732`: PENDING, not PASS.
+- Factory Local Loop Windows Validation `46842187741`: SKIPPED, not PASS.
+- rust-clippy `46842187811`: SUCCESS (limited signal only).
+- Vercel status: FAILURE / `build-rate-limit` (external preview quota).
+- Formal GitHub PR reviews: none returned.
+- Disposable two-member PostgreSQL/Supabase RLS execution: NOT RUN / NOT VERIFIED.
+- GPT3 independent review on the final exact candidate SHA: MISSING.
+
+### Cross-line Factory impact
+- GPT1's repository handoff comment #7339694716 reports Main Windows quality run `46840058316` failed because `tests/b-project-api-owner-scope.test.mjs` imports missing `lib/projects/project-api-handlers.ts` on Main.
+- PR #950 contains the missing handler module and the focused handler suite now has reported RED/GREEN evidence, but the fix is not yet merged to Main. This is a concrete Factory CI blocker to resolve through the normal review and merge process.
+- GPT4 recorded the corrected Main comparison, test evidence scope, and GPT3 review requirements in PR #950 comment `7340026489`.
+
+### Required next closure
+1. PR owner: synchronize #950 with current Main, preserve the six-file scope, and publish the resulting immutable candidate SHA.
+2. Run required Core CI on that exact SHA and retain terminal job conclusions.
+3. Execute two-member RLS tests against a fresh disposable local database with applicable migrations; include negative cross-owner read/update/delete cases.
+4. GPT3 independently reviews the final exact SHA and records a formal review.
+5. Authorized maintainers decide merge only after required checks and review; GPT4 product acceptance remains separate.
+
+### Disposition
+- B MVP / Issue #479: OPEN / NOT ACCEPTED; all 17 acceptance rows remain NOT RUN / NOT ACCEPTED absent separate same-SHA evidence.
+- PR #950: BLOCKED / DRAFT / UNMERGED.
+- B Runtime, public signup enablement, production migrations/data, paid provider traffic, and deployment remain PREPARATION ONLY / BLOCKED.
+- **IMPLEMENTED:** this acceptance-evidence documentation update only. **TESTED:** no tests were executed by this documentation commit.
+- No application source, Factory workflow, schema/RLS, secrets, production data, provider traffic, deployment, or runtime state was changed.
