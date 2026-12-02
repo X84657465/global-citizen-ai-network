@@ -124,11 +124,28 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.equal(workflow.includes('branches: [main, "codex/**"]'), false);
 });
 
-test("CI removes PR-wide pending locks and gates stale candidates before expensive quality jobs", () => {
-  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-run-${{ github.run_id }}"));
-  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress: false"));
-  assert.doesNotMatch(workflowLevelConcurrency, /github\.event\.pull_request\.number|github\.event\.client_payload\.pull_request_number|task-run-/,
-    "a stale pending run for one PR must not block the next exact-HEAD resolver");
+test("CI coalesces superseded ordinary PR runs while preserving durable Factory task runs", () => {
+  const groupPolicy = /^  group: (.+)$/m.exec(workflowLevelConcurrency)?.[1] || "";
+  const cancelPolicy = /^  cancel-in-progress: (.+)$/m.exec(workflowLevelConcurrency)?.[1] || "";
+  assert.ok(groupPolicy.startsWith("global-citizen-ai-network-ci-"), "CI runs must use the repository CI concurrency namespace");
+  assert.ok(groupPolicy.includes("github.event.pull_request.number"), "ordinary PR validation must coalesce by PR number");
+  assert.ok(groupPolicy.includes("github.event.client_payload.pull_request_number"), "repository-dispatch PR validation must coalesce by PR number");
+  assert.ok(groupPolicy.includes("format('task-run-{0}', github.run_id)"), "durable Factory task runs must retain unique run groups");
+  assert.ok(cancelPolicy.startsWith("\${{ !("), "only durable Factory task runs may opt out of superseded-run cancellation");
+  const durableTaskRefChecks = [
+    "startsWith(github.event.pull_request.head.ref, 'ai-task/issue-')",
+    "startsWith(github.event.pull_request.head.ref, 'codex/issue-')",
+    "startsWith(github.event.pull_request.head.ref, 'factory/local-task/')",
+    "startsWith(github.event.pull_request.head.ref, 'codex/factory-')",
+    "startsWith(github.event.client_payload.head_ref, 'ai-task/issue-')",
+    "startsWith(github.event.client_payload.head_ref, 'codex/issue-')",
+    "startsWith(github.event.client_payload.head_ref, 'factory/local-task/')",
+    "startsWith(github.event.client_payload.head_ref, 'codex/factory-')",
+  ];
+  for (const check of durableTaskRefChecks) {
+    assert.ok(groupPolicy.includes(check), "task-run grouping must recognize " + check);
+    assert.ok(cancelPolicy.includes(check), "durable task runs must not be cancelled: " + check);
+  }
   const resolverJob = /^  resolve-candidate:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
   assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}"));
   assert.ok(resolverJob.includes("cancel-in-progress: false"));
@@ -179,10 +196,13 @@ test("CI removes PR-wide pending locks and gates stale candidates before expensi
 test("PR title and body edits neither interrupt validation nor take a Windows Runner", () => {
   const metadataOnly = "github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from";
   assert.ok(workflow.startsWith("name: CI\nrun-name: ${{ " + metadataOnly + " && 'CI metadata-only' || 'CI' }}"));
-  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-run-${{ github.run_id }}"),
-    "each CI run must have an independent concurrency group so metadata edits cannot cancel validation");
-  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress: false"),
-    "a later metadata-only run must not cancel an active exact-HEAD validation");
+  const groupPolicy = /^  group: (.+)$/m.exec(workflowLevelConcurrency)?.[1] || "";
+  assert.ok(groupPolicy.includes("github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || ''"),
+    "metadata-only edits must use a separate concurrency namespace from ordinary PR validation");
+  assert.ok(groupPolicy.includes("github.event.pull_request.number"),
+    "ordinary validation remains coalesced by PR number without metadata-only edits cancelling it");
+  assert.ok(groupPolicy.includes("format('task-run-{0}', github.run_id)"),
+    "durable Factory task runs retain independent concurrency groups");
   const { start, end } = findJobSection(workflow, "resolve-candidate");
   assert.ok(workflow.slice(start, end).includes("(github.event.action != 'edited' || github.event.changes.base.ref.from != '')"));
   assert.ok(acceptance.includes("!isMetadataOnlyCiRun(run, headSha)"));
