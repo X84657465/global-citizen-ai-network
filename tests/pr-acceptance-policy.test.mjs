@@ -989,5 +989,5 @@ test("post-merge audit paginates trusted candidate admission runs before exact i
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(audit, /github\.paginate\(github\.rest\.actions\.listWorkflowRuns/);
   assert.doesNotMatch(audit, /const admissionRunsResponse = await github\.rest\.actions\.listWorkflowRuns\(/);
-  assert.match(audit, /matchingAdmissionRuns = admissionRunsResponse\.filter/);
+  assert.match(audit, /matchingAdmissionRuns = admissionRuns\.filter/);
 });
