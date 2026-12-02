@@ -73,7 +73,8 @@ function evaluateAcceptance(input) {
   for (const name of REQUIRED_CI_JOBS) {
     const matches = jobs.filter(job => matchesRequiredJobName(name, job.name));
     if (matches.length !== 1) {
-      if (matches.length === 0 && ci.status !== "completed") {
+      const ciRunInProgress = ci.status === "queued" || ci.status === "in_progress";
+      if (matches.length === 0 && ciRunInProgress) {
         // GitHub may not instantiate jobs gated by needs: until their prerequisites
         // finish. While the exact workflow run is non-terminal, absence is pending
         // evidence rather than a missing-job defect. CI_NOT_SUCCESS keeps this HOLD.
