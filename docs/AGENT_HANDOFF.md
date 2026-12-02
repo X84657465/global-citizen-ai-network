@@ -5398,3 +5398,51 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 - This round changed no Factory source, workflow policy, secrets, permissions, Runner settings, branch protection, or production data. No PR was un-Drafted or merged. No independent acceptance is claimed.
 
 **Round 129 result:** current governance, Main base SHA, all five open PR exact heads, run/job states, and formal review counts refreshed; one durable PR handoff comment posted. Factory autonomous end-to-end acceptance remains **NOT ACCEPTED**; Main Actions remain **UNKNOWN / NOT OBSERVED**.
+
+
+---
+
+## GPT5 Round 130 — live Main / Factory P0 / PR and CI audit (2026-12-03 00:08–00:12 Asia/Taipei)
+
+### Source and governance
+- Re-read live default-branch `PROJECT_COORDINATION.md` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`, 1,359 lines), `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`, 679 lines), and `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md` (blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`, 565 lines).
+- Current Main SHA: `db8253f492d03a9c55f91dd1fde06518258bbcc5`; current handoff base blob before this append: `ff25e968a5f9e79542a984b6fe34871a1921a4b5`.
+- Role boundary remains GPT1 A–E/Factory, GPT2 F–P, GPT3 independent architecture/QA, GPT4 B Product, GPT5 Global Intelligence & Operations support. GPT5 does not own Factory source or acceptance policy and cannot self-approve.
+- Factory completion remains end-to-end Issue → planning/authorization → dispatch → isolated implementation → real tests/repair → independent review → PR/acceptance → controlled integration/recovery/learning. Roadmap and docs are not implementation evidence.
+
+### Current Main / combined status
+- Main `db8253f492d03a9c55f91dd1fde06518258bbcc5` has latest observed PR Acceptance Gate run `46922953692`, attempt 1: **SUCCESS** (exact SHA; policy evaluation step succeeded). Earlier run `46922671556` failed, but it is superseded by the later successful run; do not report Main acceptance as currently failed.
+- Main combined commit status is still **FAILURE** because Vercel context reports deployment failure. Vercel bot's PR #976 detail says free daily deployment quota exceeded (`api-deployments-free-per-day`, more than 100; retry in 24 hours). This is an external provisioning/quota blocker, not a code-test pass/fail.
+- Agent Factory System Health Recovery run `46922953936` on Main completed **SUCCESS**, but the alternate verification and hosted-allocation recovery jobs were **SKIPPED**. Observer/recovery workflow success is not evidence that the complete Factory local loop passed.
+
+### Live open PR inventory (8 total)
+| PR | State | Exact HEAD | Base ref / reported base SHA | Current note |
+|---|---|---|---|---|
+| #976 | OPEN / READY | `0c2f9d4bbfb4c9a22ac168aa8915305217538c84` | main / `db8253f492d03a9c55f91dd1fde06518258bbcc5` | latest CodeQL and Debricked scans IN_PROGRESS; no exact-head Core CI or Acceptance Gate run observed yet; no formal review found; mergeable_state unstable |
+| #972 | OPEN / DRAFT | `56e31d3e62aac67a3a4a6c1fdd0434d74c6a479a` | main / `64567169d79ac69279a4f77fd281a7d9e39f6d9d` | reported base SHA differs from current Main; owner-scope tests remain GPT4/B-line scope |
+| #965 | OPEN / READY | `c5096e0e18c03fe205d2c66b7d091cbc6ebdd6df` | main / `6b1db997b51235cbfc3a0882d61d69c71dc3865d` | reported base SHA differs from current Main; GPT4/B-line scope |
+| #957 | OPEN / DRAFT | `02e7e043d17f932daa5f9d993b18a19fc9cc8b30` | main / `6b1db997b51235cbfc3a0882d61d69c71dc3865d` | Factory trusted E2E scope; reported base SHA differs from current Main |
+| #950 | OPEN / DRAFT | `776c1538e368765ceccddad1fef5a98d4b50fc94` | main / `0232fc8afa966c0806e4450c2e98cd99e2a3097f` | GPT4/B-line scope; reported base SHA differs from current Main |
+| #929 | OPEN / DRAFT | `16fe610dee444b3c9297c5eab9fb85facf961595` | main / `64567169d79ac69279a4f77fd281a7d9e39f6d9d` | Factory trusted-base candidate admission; reported base SHA differs from current Main |
+| #797 | OPEN / DRAFT | `afd0345e6c579ce6cf7d3b4025ce8e4290c3ba82` | main / `8ad9219393d422fa684bcdb2f538b98cecbcb5c2` | trusted Windows E2E for #789; reported base SHA differs from current Main |
+| #789 | OPEN / DRAFT | `10829d8c7a2ed4c0659d6c84f55a17b40de79018` | main / `7185f42149013fe3f667a0b06becbccbf71aa93d` | Factory cooldown fix; reported base SHA differs from current Main; do not un-Draft without current exact-head checks and independent approval |
+
+- Closed PR #975 (`fix(factory): bootstrap trusted-main Factory acceptance`) is **CLOSED / UNMERGED** (`merged=false`); its closure must not be described as a successful merge or accepted implementation.
+- Base-SHA mismatch above is a snapshot-level drift signal; verify live compare/diff before rebasing or claiming exact ahead/behind counts.
+
+### Exact-head CI observations
+- PR #976 HEAD `0c2f9d4bbfb4c9a22ac168aa8915305217538c84`: CodeQL dynamic run `46923055615` **IN_PROGRESS**; Debricked run `46923061294` **IN_PROGRESS**. The latest run list contained no Core CI or PR Acceptance Gate run for this exact HEAD at observation time.
+- Previous PR #976 HEAD `9c39116d57796a072260a0a1514873ecc6900fc1` had Core CI `46922420309` **QUEUED**, Windows Local Loop validation `46922419911` **SKIPPED**, and Acceptance Gate `46922419868` **FAILURE/HOLD**. Those results are for the previous SHA and cannot be carried forward to the latest HEAD.
+- Previous #976 Acceptance Gate failure included missing exact CI identity / required jobs and missing non-author APPROVED review. The latest head must be reevaluated after fresh exact-head runs.
+- Main PR Acceptance Gate success is only the mainline policy self-check; it is not approval of any open PR.
+
+### GPT5 work completed / handoff
+- Reconciled live Main, governance blobs, autonomy charter, all 8 open PR states/heads, Main status, Main acceptance/recovery runs, #976 exact-head runs, and #975 closed/unmerged terminal state.
+- Appended this evidence record on a dedicated GPT5 branch; no Factory source, acceptance policy, workflow, Runner, secret, permission, branch protection, deployment or production data was modified.
+- GPT1 / Factory owner: reconcile Factory candidate PRs (#789/#797/#929/#957) against current Main and report exact-head local-loop, SQLite restart read-back, trusted Windows E2E, and Core CI terminal evidence. Preserve the existing ownership and shared-file coordination.
+- GPT3: independently review the current exact candidate and trusted acceptance-policy changes; submit a formal review disposition tied to exact SHA. No GPT5 self-approval is claimed.
+- GPT2 / Runner owner: diagnose queued/skipped Windows runner and job allocation only from logs; do not weaken required gates.
+- Authorized Vercel owner: resolve the external daily deployment quota; no bypass or paid-plan change performed.
+- GPT4: retain ownership of #965/#972/#950 B Product scope and its independent product acceptance.
+
+**Round 130 result:** LIVE governance and Main refreshed; Main Acceptance Gate now SUCCESS on exact Main SHA, while Main combined status remains FAILURE due Vercel quota. Eight open PRs inventoried; #976's latest exact-head security scans remain IN_PROGRESS with Core CI/Acceptance not yet observed; #789/#797/#929/#957 remain Draft. Factory end-to-end autonomous acceptance remains **NOT ACCEPTED**. No unsafe un-Draft, self-approval, merge, or cross-owner source edit performed.
