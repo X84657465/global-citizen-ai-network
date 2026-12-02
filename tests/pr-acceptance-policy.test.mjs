@@ -43,6 +43,14 @@ test("accepts either exact portable quality job name but rejects missing, duplic
   }
 });
 
+test("malformed CI job entries fail closed as missing evidence instead of throwing", () => {
+  const input = valid();
+  input.ci.jobs[1] = null;
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.ok(result.failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"));
+});
+
 test("Linux portable quality alias preserves exact run, attempt, and successful terminal-state checks", () => {
   const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
   for (const [overrides, code] of [
@@ -81,6 +89,24 @@ function validFactory(overrides = {}) {
     ...overrides,
   };
 }
+test("malformed Preflight and Factory job entries fail closed as missing evidence instead of throwing", () => {
+  const preflight = valid({
+    preflight: {
+      applicable: true, workflowId: 654, workflowPath: ".github/workflows/agent-task-preflight.yml",
+      event: "pull_request", runId: 456, runAttempt: 3, headSha: sha,
+      status: "completed", conclusion: "success", jobs: [null]
+    }
+  });
+  const preflightResult = evaluateAcceptance(preflight);
+  assert.equal(preflightResult.accepted, false);
+  assert.ok(preflightResult.failures.some(failure => failure.code === "PREFLIGHT_JOB_MISSING"));
+
+  const factory = validFactory({ jobs: [null] });
+  const factoryResult = evaluateAcceptance(valid({ factory }));
+  assert.equal(factoryResult.accepted, false);
+  assert.ok(factoryResult.failures.some(failure => failure.code === "FACTORY_JOB_MISSING"));
+});
+
 test("accepts Factory Windows E2E only from the exact successful workflow run and attempt", () => {
   assert.equal(evaluateAcceptance(valid({ factory: validFactory() })).accepted, true);
 });
