@@ -358,3 +358,41 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
 });
+
+
+test("accepts either exact portable quality gate name but not both or neither", () => {
+  const legacy = "Windows Runner quality gates — tests, types, lint, audit and production build";
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  for (const name of [legacy, linux]) {
+    const input = valid();
+    input.ci.jobs[1].name = name;
+    assert.equal(evaluateAcceptance(input).accepted, true);
+  }
+  for (const [names, code] of [
+    [[], "REQUIRED_JOB_MISSING"],
+    [[legacy, linux], "REQUIRED_JOB_DUPLICATE"],
+    [[linux, linux], "REQUIRED_JOB_DUPLICATE"],
+    [[linux + " (other)"], "REQUIRED_JOB_MISSING"],
+  ]) {
+    const input = valid();
+    const original = input.ci.jobs[1];
+    input.ci.jobs.splice(1, 1, ...names.map(name => ({ ...original, name })));
+    const result = evaluateAcceptance(input);
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(failure => failure.code === code));
+  }
+});
+
+test("Linux portable quality gate preserves status and exact-run identity checks", () => {
+  for (const [overrides, code] of [
+    [{ conclusion: "skipped" }, "REQUIRED_JOB_SKIPPED"],
+    [{ conclusion: "failure" }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ status: "queued", conclusion: null }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ runId: 99999 }, "REQUIRED_JOB_NOT_SUCCESS"],
+    [{ runAttempt: 999 }, "REQUIRED_JOB_NOT_SUCCESS"],
+  ]) {
+    const input = valid();
+    Object.assign(input.ci.jobs[1], { name: "Linux hosted quality gates — tests, types, lint, audit and production build", ...overrides });
+    assert.ok(evaluateAcceptance(input).failures.some(failure => failure.code === code));
+  }
+});

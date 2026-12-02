@@ -524,22 +524,51 @@ test("candidate callbacks revalidate the current PR head and check out the exact
   }
 });
 
-test("CI verifies Docker Engine and Ollama API/model availability on the Windows Runner", () => {
-  const start = workflow.indexOf("- name: Verify Windows Runner, Docker and Ollama");
-  const end = workflow.indexOf("- name: Migration filename safety guard", start);
-  assert.ok(start >= 0 && end > start, "runner capability verification step must exist");
-  const section = workflow.slice(start, end);
+test("portable CI quality gates run on hosted Linux; Windows Runner is reserved for Ollama and Supabase integration", () => {
+  const qualityBounds = findJobSection(workflow, "quality");
+  const quality = workflow.slice(qualityBounds.start, qualityBounds.end);
+  assert.ok(quality.includes("runs-on: ubuntu-latest"),
+    "portable quality checks must not wait for the scarce self-hosted Windows Runner");
+  assert.ok(quality.includes("defaults:\n      run:\n        shell: pwsh"),
+    "hosted Linux quality checks must explicitly use PowerShell Core for the repository's Windows-default scripts");
+  assert.ok(quality.includes("Linux hosted quality gates"));
+  assert.ok(quality.includes("npm run test:unit"));
+  assert.ok(quality.includes("npx --no-install tsc --noEmit"));
+  assert.ok(quality.includes("npm run lint"));
+  assert.ok(quality.includes("npm run build"));
+  assert.doesNotMatch(quality, /Verify Windows Runner, Docker and Ollama/);
+  assert.doesNotMatch(quality, /Verify bounded local Ollama inference/);
+
+  const buildBounds = findJobSection(workflow, "build");
+  const build = workflow.slice(buildBounds.start, buildBounds.end);
+  assert.ok(build.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(build.includes("Verify Windows Runner, Docker and Ollama"));
+  assert.ok(build.includes("Verify bounded local Ollama inference"));
+
+  const databaseBounds = findJobSection(workflow, "database");
+  const database = workflow.slice(databaseBounds.start, databaseBounds.end);
+  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("supabase test db"));
+});
+
+test("CI verifies Docker Engine and Ollama API/model availability on the Windows integration job", () => {
+  const buildBounds = findJobSection(workflow, "build");
+  const build = workflow.slice(buildBounds.start, buildBounds.end);
+  assert.ok(build.includes("runs-on: [self-hosted, Windows, X64]"));
+  const section = findNamedStepBlock(build, "Verify Windows Runner, Docker and Ollama");
   assert.ok(section.includes("docker info"), "Docker Engine health must be checked");
   assert.ok(section.includes("OLLAMA_BASE_URL"));
   assert.ok(section.includes("/api/tags"), "Ollama API must be queried");
   assert.ok(section.includes("$models.Count -eq 0"), "an installed model must be required");
 });
 
-test("CI executes a bounded real Ollama inference smoke test after API/model health checks", () => {
-  const smokeStep = workflow.indexOf("- name: Verify bounded local Ollama inference");
-  const migrationGuard = workflow.indexOf("- name: Migration filename safety guard", smokeStep);
-  assert.ok(smokeStep >= 0 && migrationGuard > smokeStep);
-  const section = workflow.slice(smokeStep, migrationGuard);
+test("CI executes a bounded real Ollama inference smoke test on the Windows integration job", () => {
+  const buildBounds = findJobSection(workflow, "build");
+  const build = workflow.slice(buildBounds.start, buildBounds.end);
+  const healthStep = build.indexOf("- name: Verify Windows Runner, Docker and Ollama");
+  const smokeStep = build.indexOf("- name: Verify bounded local Ollama inference");
+  assert.ok(healthStep >= 0 && smokeStep > healthStep, "Ollama smoke must follow Windows Docker/API/model health checks");
+  const section = findNamedStepBlock(build, "Verify bounded local Ollama inference");
   assert.ok(section.includes('OLLAMA_SMOKE_TIMEOUT_MS: "180000"'));
   assert.ok(section.includes("node scripts/ollama-smoke-test.mjs"));
 });
