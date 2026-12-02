@@ -45,6 +45,14 @@ function isFactoryE2EApplicable(changedFiles, expectedFileCount) {
   });
 }
 
+// Treat the portable quality gate as one required logical job across the runner migration.
+// Keep the legacy name as the stable policy key while accepting the exact Linux-hosted alias.
+function matchesRequiredJobName(requiredName, observedName) {
+  return observedName === requiredName ||
+    (requiredName === "Windows Runner quality gates — tests, types, lint, audit and production build" &&
+      observedName === "Linux hosted quality gates — tests, types, lint, audit and production build");
+}
+
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -62,7 +70,7 @@ function evaluateAcceptance(input) {
   }
   const jobs = Array.isArray(ci.jobs) ? ci.jobs : [];
   for (const name of REQUIRED_CI_JOBS) {
-    const matches = jobs.filter(job => job.name === name);
+    const matches = jobs.filter(job => matchesRequiredJobName(name, job.name));
     if (matches.length !== 1) {
       failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
         detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
@@ -175,4 +183,4 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryE2EApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryE2EApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesRequiredJobName, normalizeWorkflowPath };
