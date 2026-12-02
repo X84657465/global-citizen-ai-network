@@ -1,11 +1,10 @@
 name: CI
 run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'CI metadata-only' || 'CI' }} — ${{ github.event.pull_request.head.sha || github.sha }}
-# Each workflow run gets an independent queue slot. The exact-HEAD resolver skips
-# stale candidates before expensive jobs; durable Factory writers keep job-level locks.
+# Coalesce obsolete ordinary PR runs; never cancel durable Factory task runs.
 
 concurrency:
-  group: global-citizen-ai-network-ci-run-${{ github.run_id }}
-  cancel-in-progress: false
+  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) && format('task-run-{0}', github.run_id) || github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
+  cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) }}
 
 on:
   push:
@@ -114,6 +113,9 @@ jobs:
     # quality checks behind the shared state-writer concurrency queue.
     name: Windows Runner quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
+    permissions:
+      contents: read
+      pull-requests: read
     if: >-
       needs.resolve-candidate.result == 'success' &&
       needs.resolve-candidate.outputs.is_current_head == 'true' &&
@@ -138,20 +140,60 @@ jobs:
     timeout-minutes: 35
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
+      current_head: ${{ steps.head-check.outputs.current }}
     steps:
       - name: Checkout exact candidate revision
         uses: actions/checkout@v5
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Revalidate exact PR HEAD after Runner allocation
+        id: head-check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
+          EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+        run: |
+          $current = "true"
+          if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Pull request identity is missing after Runner allocation; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "repository_dispatch" -and $env:GITHUB_EVENT_ACTION -eq "ai-task-ci" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Task dispatch PR identity is missing after Runner allocation; failing closed."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            if ($env:EXPECTED_HEAD_SHA -notmatch '^[0-9a-f]{40}$' -or [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) {
+              throw "Expected candidate HEAD or read-only GitHub token is invalid."
+            }
+            $apiBase = if ([string]::IsNullOrWhiteSpace($env:GH_API_URL)) { "https://api.github.com" } else { $env:GH_API_URL.TrimEnd('/') }
+            $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+            $uri = "$apiBase/repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER"
+            try {
+              $pr = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get -TimeoutSec 15 -ErrorAction Stop
+            } catch {
+              throw "Unable to revalidate candidate PR HEAD after Runner allocation; failing closed."
+            }
+            if ($pr.state -ne "open" -or $pr.head.sha -cne $env:EXPECTED_HEAD_SHA -or
+                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_HEAD_REF) -and $pr.head.ref -cne $env:EXPECTED_HEAD_REF)) {
+              $current = "false"
+              Write-Host "::notice::STALE_CANDIDATE: queued run no longer matches the open PR HEAD; skipping all expensive validation and state writes."
+            }
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "current=$current" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          if ($current -eq "true") { Write-Host "EXACT_CANDIDATE_HEAD_CONFIRMED" }
       - name: Set up Node.js
+        if: steps.head-check.outputs.current == 'true'
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
           cache: npm
       - name: Install locked dependencies
+        if: steps.head-check.outputs.current == 'true'
         run: npm ci --no-audit --no-fund
       - name: Verify Windows Runner, Docker and Ollama
+        if: steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: "http://127.0.0.1:11434"
         run: |
@@ -167,24 +209,30 @@ jobs:
           if ($models.Count -eq 0) { throw "No local Ollama model is installed." }
           Write-Host ("Ollama models available: " + $models.Count)
       - name: Verify bounded local Ollama inference
+        if: steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: "http://127.0.0.1:11434"
           GCAN_OLLAMA_MODEL: "qwen3:8b"
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
       - name: Migration filename safety guard
+        if: steps.head-check.outputs.current == 'true'
         id: migration-guard
         run: node scripts/check-migration-versions.mjs
       - name: Schema safety guard
+        if: steps.head-check.outputs.current == 'true'
         id: schema-guard
         run: node scripts/check-schema.mjs
       - name: Production dependency security audit
+        if: steps.head-check.outputs.current == 'true'
         id: production-audit
         run: npm audit --omit=dev --audit-level=high
       - name: Full dependency security audit
+        if: steps.head-check.outputs.current == 'true'
         id: full-audit
         run: npm audit --audit-level=high
       - name: Validate Agent Factory script syntax
+        if: steps.head-check.outputs.current == 'true'
         id: script-syntax
         run: |
           node --check scripts/generate-agent-patch.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -195,23 +243,28 @@ jobs:
           node --check lib/agent-factory-state-store.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check lib/agent-factory-policy.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Verify CI trigger and Runner policy
+        if: steps.head-check.outputs.current == 'true'
         id: ci-trigger-policy
         run: node --test tests/ci-trigger-policy.test.mjs
       - name: Unit tests
+        if: steps.head-check.outputs.current == 'true'
         id: unit-tests
         run: npm run test:unit
       - name: Type check
+        if: steps.head-check.outputs.current == 'true'
         id: type-check
         run: npx --no-install tsc --noEmit
       - name: Lint
+        if: steps.head-check.outputs.current == 'true'
         id: lint
         run: npm run lint
       - name: Production build
+        if: steps.head-check.outputs.current == 'true'
         id: production-build
         run: npm run build
       - name: Classify quality-gate failure
         id: classify-failure
-        if: failure()
+        if: (failure()) && steps.head-check.outputs.current == 'true'
         env:
           MIGRATION_GUARD: ${{ steps.migration-guard.outcome }}
           SCHEMA_GUARD: ${{ steps.schema-guard.outcome }}
@@ -254,6 +307,7 @@ jobs:
     if: >-
       needs.resolve-candidate.result == 'success' &&
       needs.quality.result == 'success' &&
+        needs.quality.outputs.current_head == 'true' &&
       needs.resolve-candidate.outputs.is_current_head == 'true' &&
       (
         (github.event_name == 'push' && (github.actor == github.repository_owner || github.actor == 'mergify[bot]')) ||
@@ -345,6 +399,7 @@ jobs:
     if: >-
       needs.resolve-candidate.result == 'success' &&
       needs.quality.result == 'success' &&
+        needs.quality.outputs.current_head == 'true' &&
       needs.resolve-candidate.outputs.is_current_head == 'true' &&
       (
         (github.event_name == 'push' && (github.actor == github.repository_owner || github.actor == 'mergify[bot]')) ||
