@@ -1,22 +1,9 @@
 const REQUIRED_CI_JOBS = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
+  "Windows Ollama and local execution integration",
   "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
-// Keep the trusted legacy names while accepting the exact hosted-Linux equivalents
-// used by candidate CI after moving Docker/Supabase work off the persistent Windows Runner.
-const REQUIRED_CI_JOB_ALIASES = Object.freeze({
-  "Windows Runner quality gates — tests, types, lint, audit and production build": [
-    "Linux hosted quality gates — tests, types, lint, audit and production build"
-  ],
-  "Windows Supabase migrations, PostgreSQL and RLS integration": [
-    "Linux Supabase migrations, PostgreSQL and RLS integration"
-  ]
-});
-function matchesRequiredJobName(requiredName, observedName) {
-  return observedName === requiredName ||
-    (REQUIRED_CI_JOB_ALIASES[requiredName] || []).includes(observedName);
-}
 
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_STEPS = Object.freeze([
