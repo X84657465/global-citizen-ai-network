@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -142,6 +142,69 @@ test("run-once redacts the local lease token when the coordinator cannot confirm
     assert.equal(pending[0].state.task_id, added.task.id);
   } finally {
     queue.close();
+  }
+});
+
+test("run-once reclaims ready work after synchronizing superseded-fence recovery", (t) => {
+  const { databasePath, directory, invoke } = openFixture(t);
+  const queue = createLocalFactoryQueue({ databasePath, leaseMs: 600_000 });
+  let id;
+  try {
+    ({ id } = queue.add({ title: "Recover a crashed worker", payload: queueTest }));
+    const stale = queue.claim("crashed-worker", { coordinatorFencingToken: 1 });
+    assert.equal(stale.id, id);
+    assert.ok(stale.lease_expires_at > Date.now());
+  } finally {
+    queue.close();
+  }
+  const journalPath = join(directory, "journal.jsonl");
+  const mock = join(directory, "mock-reclaim.mjs");
+  writeFileSync(mock, `
+    import assert from "node:assert/strict";
+    import { appendFileSync } from "node:fs";
+    let version = 0;
+    globalThis.fetch = async (url, options) => {
+      const origin = new URL(url).origin;
+      if (origin === "https://oidc.invalid") {
+        const claims = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 600 })).toString("base64url");
+        return Response.json({ value: "fixture." + claims + ".fixture" });
+      }
+      assert.equal(origin, "https://coordinator.invalid");
+      const { action, args } = JSON.parse(options.body);
+      if (action === "acquire") {
+        return Response.json({ ok: true, data: [{ acquired: true, lease_token: "fixture-coordinator", fencing_token: 2 }] });
+      }
+      if (action === "assert" || action === "release") return Response.json({ ok: true, data: true });
+      assert.equal(action, "persist_state");
+      appendFileSync(process.env.GCAN_TEST_JOURNAL, JSON.stringify(args.p_state) + "\\n");
+      return Response.json({ ok: true, data: [{ persisted: true, version: ++version }] });
+    };
+  `);
+  const result = invoke(["run-once"], {
+    env: {
+      NODE_OPTIONS: "--import=" + pathToFileURL(mock).href,
+      GCAN_TEST_JOURNAL: journalPath,
+      GCAN_FACTORY_COORDINATOR_URL: "https://coordinator.invalid/",
+      GCAN_FACTORY_COORDINATOR_ANON_KEY: "fixture",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "https://oidc.invalid/",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fixture",
+      GITHUB_RUN_ID: "1",
+      GITHUB_RUN_ATTEMPT: "1",
+      GITHUB_REPOSITORY: "X84657465/global-citizen-ai-network",
+    },
+  });
+  assert.equal(result.claimed, true);
+  assert.equal(result.completed, true);
+  assert.equal(result.task.id, id);
+  const events = readFileSync(journalPath, "utf8").trim().split("\n").map(JSON.parse);
+  assert.deepEqual(events.map(event => [event.status, event.attempts]),
+    [["running", 1], ["failed", 1], ["running", 2], ["succeeded", 2]]);
+  const reopened = createLocalFactoryQueue({ databasePath });
+  try {
+    assert.equal(reopened.get(id).status, "succeeded");
+    assert.deepEqual(reopened.listPendingCoordinatorStates(), []);
+  } finally {
+    reopened.close();
   }
 });
 

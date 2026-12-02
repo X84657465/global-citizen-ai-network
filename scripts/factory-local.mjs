@@ -271,9 +271,19 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
       coordinatorClient, lease,
     });
     await assertLease();
-    const task = queue.claim(workerId, { excludeTaskIds, coordinatorFencingToken: lease?.fencing_token ?? null });
+    const claimOptions = { excludeTaskIds, coordinatorFencingToken: lease?.fencing_token ?? null };
+    let task = queue.claim(workerId, claimOptions);
     activeTask = task;
-    const claimSyncError = await syncState();
+    // A claim may recover a superseded lease and stage state instead of
+    // returning a task. Retry once only after that state is confirmed.
+    const recoveryPending = !task && lease && queue.listPendingCoordinatorStates({ limit: 1 }).length > 0;
+    let claimSyncError = await syncState();
+    if (recoveryPending && !claimSyncError) {
+      await assertLease();
+      task = queue.claim(workerId, claimOptions);
+      activeTask = task;
+      claimSyncError = await syncState();
+    }
     if (!task) {
       const systemBreaker = queue.getSystemBreaker();
       const cooldownActive = systemBreaker?.cooldown_active === true;
