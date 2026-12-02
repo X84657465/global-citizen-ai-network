@@ -1,5 +1,8 @@
 # Agent Factory → GCAN Product read adapter (proposal)
 
+> **Canonical contract notice — 2026-12-02:** The task-progress DTO and status projection described in this historical proposal are **SUPERSEDED and MUST NOT be implemented as the A→B Product resource**. The canonical consumer-visible resource is the **published work receipt** defined in [`docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md`](../gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md), contract identifier `gcan.factory-projection.v1`. In particular, do not expose `FactoryTaskReadModelV1`, task/queue lifecycle status, candidate SHA/PR metadata, CI attempt metadata, or failure categories as a B-facing task-progress API. GPT1 owns any future producer-side publication implementation; GPT4 owns the B receipt consumer requirements; GPT3 independently reviews the boundary. Until all producer, identity, audience, tenant-binding, revocation, schema, security-test, independent-review and project-owner gates pass, the data flow remains **BLOCKED / PREPARATION ONLY**. The remaining sections below are retained as historical design context only where they do not conflict with the canonical published-receipt contract.
+
+
 **Status:** Proposed contract only — not implemented, not accepted, and not an authorization to activate B.  
 **Owner boundary:** A owns task scheduling, durable state, leases, Runner/Sandbox execution and candidate publication. B owns product identity, workspace tenancy, product APIs and billing.  
 **Activation gate:** A Factory V2 must first pass exact-head CI, database/RLS, local execution, Preview and independent review, then be integrated into main.
