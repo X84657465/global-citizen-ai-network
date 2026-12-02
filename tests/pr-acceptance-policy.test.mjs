@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun, isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -99,10 +99,28 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /Factory Local Loop Windows Validation/);
+  assert.match(source, /policy\.isFactoryE2EApplicable\(changedFiles,\s*pr\.changed_files\)/);
+  assert.doesNotMatch(source, /factoryApplicable = \[706, 710\]\.includes\(prNumber\)/);
   assert.match(source, /factory-local-loop-windows-validation\.yml/);
   assert.match(source, /factory\.jobs = factoryJobsResponse\.data\.jobs\.map/);
   assert.match(source, /headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,\s*steps: Array\.isArray\(job\.steps\)/);
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
+  assert.match(localWorkflow, /detect-factory-scope:/);
+  assert.match(localWorkflow, /github\.rest\.pulls\.listFiles/);
+  assert.match(localWorkflow, /needs\.detect-factory-scope\.outputs\.applicable/);
+  const windowsJob = localWorkflow.match(/windows-local-loop-validation:[\s\S]*?(?=\n  [a-zA-Z0-9_-]+:|$)/)?.[0] || "";
+  const windowsJobIf = windowsJob.match(/^    if:\s*(.+)$/m)?.[1] || "";
+  assert.match(windowsJobIf, /^\$\{\{\s*!cancelled\(\)/);
+  assert.match(windowsJobIf, /needs\.detect-factory-scope\.outputs\.applicable == 'true'/);
+  assert.match(windowsJobIf, /needs\.detect-factory-scope\.outputs\.trusted_runner == 'true'/);
+  const detectJob = localWorkflow.match(/detect-factory-scope:[\s\S]*?(?=\n  factory-untrusted-pr-block:)/)?.[0] || "";
+  assert.match(detectJob, /if: github\.event_name == 'pull_request'/);
+  assert.doesNotMatch(detectJob, /pull_request\.user\.login == github\.repository_owner/);
+  assert.match(detectJob, /core\.setOutput\('trusted_runner', String\(trustedRunner\)\)/);
+  assert.match(localWorkflow, /factory-untrusted-pr-block:/);
+  assert.match(localWorkflow, /needs\.detect-factory-scope\.outputs\.trusted_runner != 'true'/);
+  assert.match(localWorkflow, /Factory E2E is required for this PR's changed paths/);
+  assert.doesNotMatch(localWorkflow, /pull_request\.number\s*==\s*(706|710)/);
   for (const name of factoryStepNames) assert.ok(localWorkflow.includes("- name: " + name), name);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
 });
@@ -357,4 +375,139 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
+});
+
+
+test("Factory E2E applicability is derived from changed Factory files, not hard-coded PR numbers", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const factoryChanges = [
+    { filename: "lib/agent-factory-local-queue.mjs" },
+    { filename: "tests/agent-factory-local-queue.test.mjs" },
+    { filename: "scripts/factory-local.mjs" },
+    { filename: ".github/workflows/factory-local-loop-windows-validation.yml" },
+    { filename: "supabase/functions/factory-coordinator/index.ts" },
+    { filename: "supabase/migrations/20261128071000_factory_task_state_fenced_replay.sql" },
+    { filename: "tests/agent-patch-validation.test.mjs" },
+    { filename: "lib/agent-task-queue.mjs" },
+    { filename: "lib/agent-path-safety.mjs" },
+    { filename: "scripts/generate-agent-plan.mjs" },
+    { filename: "scripts/publish-agent-patch.mjs" },
+    { filename: "tests/agent-task-validation.test.mjs" },
+    { filename: "lib/github-api-client.mjs" },
+    { filename: "docs/FACTORY_LOCAL_LOOP_1_0.md" },
+    { filename: "lib/ollama-generate-stream.mjs" },
+    { filename: "lib/agent-factory-local-publisher.mjs", previous_filename: "lib/agent-factory-local-publisher-old.mjs" },
+  ];
+  assert.equal(isFactoryE2EApplicable(factoryChanges), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md" }]), false);
+  assert.equal(isFactoryE2EApplicable([
+    { filename: ".github/workflows/pr-acceptance.yml" },
+    { filename: "scripts/pr-acceptance-policy.cjs" },
+    { filename: "tests/pr-acceptance-policy.test.mjs" },
+  ]), false);
+  assert.equal(isFactoryE2EApplicable([{ filename: "docs/ops/factory-runbook.md" }]), false);
+});
+
+
+test("Factory E2E applicability covers the exact runtime and workflow paths changed by PR #789", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const pr789FactoryFiles = [
+    ".github/workflows/factory-exact-head-linux-regression.yml",
+    ".github/workflows/factory-local-loop-windows-validation.yml",
+    "lib/agent-factory-local-adapter.mjs",
+    "lib/agent-factory-local-queue.mjs",
+    "lib/agent-factory-local-run-summary.mjs",
+    "lib/agent-factory-local-worker.mjs",
+    "lib/agent-patch-validation.mjs",
+    "lib/ollama-generate-stream.mjs",
+    "lib/ollama-patch-batches.mjs",
+    "scripts/factory-local.mjs",
+    "scripts/windows/Test-FactoryWorker.ps1",
+    "tests/agent-factory-local-adapter.test.mjs",
+    "tests/agent-factory-local-cli.test.mjs",
+    "tests/agent-factory-local-issue-intake.test.mjs",
+    "tests/agent-factory-local-queue.test.mjs",
+    "tests/agent-factory-local-worker.test.mjs",
+    "tests/agent-patch-control-plane-script-allowlist.test.mjs",
+    "tests/agent-patch-validation.test.mjs",
+    "tests/factory-local-loop-workflow-policy.test.mjs",
+    "tests/ollama-generate-stream.test.mjs",
+    "tests/ollama-patch-batches.test.mjs",
+  ];
+  for (const filename of pr789FactoryFiles) {
+    assert.equal(isFactoryE2EApplicable([{ filename }]), true, filename);
+  }
+  for (const filename of [
+    "docs/ops/factory-global-system-breaker-contract.md",
+    "README.md",
+    "docs/ops/factory-runbook.md",
+  ]) {
+    assert.equal(isFactoryE2EApplicable([{ filename }]), false, filename);
+  }
+});
+
+
+test("Factory applicability fails closed when the changed-file list is incomplete or capped", () => {
+  const factoryFile = { filename: "lib/agent-factory-local-queue.mjs" };
+  const ordinaryFile = { filename: "README.md" };
+  assert.equal(isFactoryE2EApplicable([ordinaryFile], 1), false);
+  assert.equal(isFactoryE2EApplicable([factoryFile], 1), true);
+  assert.equal(isFactoryE2EApplicable([ordinaryFile], 2), true,
+    "a count mismatch means the API file list is incomplete and cannot prove non-applicability");
+  assert.equal(isFactoryE2EApplicable([ordinaryFile], null), false);
+  assert.equal(isFactoryE2EApplicable(Array.from({ length: 3000 }, () => ordinaryFile), 3000), true,
+    "the API's maximum page inventory must be treated as potentially truncated");
+  assert.equal(isFactoryE2EApplicable([ordinaryFile], "unknown"), true,
+    "an invalid expected count must fail closed");
+});
+
+test("Factory applicability fails closed when changed-file inventory is missing or malformed", () => {
+  for (const invalidInventory of [undefined, null, {}, "README.md"]) {
+    assert.equal(isFactoryE2EApplicable(invalidInventory), true,
+      "missing or malformed changed-file inventory must require Factory E2E");
+  }
+});
+
+
+test("accepts Factory dispatch evidence only when a trusted artifact binds PR, SHA, run and attempt", () => {
+  const { matchesFactoryDispatchArtifact } = require("../scripts/pr-acceptance-policy.cjs");
+  const run = {
+    id: 54321, run_attempt: 4, event: "workflow_dispatch",
+    path: ".github/workflows/factory-local-loop-windows-validation.yml",
+    head_branch: "main", status: "completed", conclusion: "success",
+  };
+  const artifact = {
+    name: "factory-dispatch-target-945-" + sha + "-54321-4",
+    expired: false,
+  };
+  assert.equal(matchesFactoryDispatchArtifact(artifact, run, 945, sha), true);
+  assert.equal(matchesFactoryDispatchArtifact({ ...artifact, expired: true }, run, 945, sha), false);
+  assert.equal(matchesFactoryDispatchArtifact({ ...artifact, name: artifact.name.replace("-945-", "-946-") }, run, 945, sha), false);
+  assert.equal(matchesFactoryDispatchArtifact({ ...artifact, name: artifact.name.replace(sha, "b".repeat(40)) }, run, 945, sha), false);
+  assert.equal(matchesFactoryDispatchArtifact(artifact, { ...run, event: "pull_request" }, 945, sha), false);
+  assert.equal(matchesFactoryDispatchArtifact(artifact, { ...run, head_branch: "attacker" }, 945, sha), false);
+  assert.equal(matchesFactoryDispatchArtifact(artifact, { ...run, conclusion: "failure" }, 945, sha), true, "identity binding remains valid so the acceptance policy can report the failed conclusion as HOLD");
+  assert.equal(matchesFactoryDispatchArtifact(artifact, { ...run, path: ".github/workflows/untrusted.yml" }, 945, sha), false);
+});
+
+test("accepts dispatch Factory job evidence only when the exact target artifact was verified", () => {
+  const dispatchFactory = validFactory({
+    event: "workflow_dispatch",
+    dispatchTargetVerified: true,
+    jobs: [{ ...validFactory().jobs[0], headSha: "b".repeat(40) }],
+  });
+  assert.equal(evaluateAcceptance(valid({ factory: dispatchFactory })).accepted, true);
+  const unverified = validFactory({ event: "workflow_dispatch", dispatchTargetVerified: false });
+  assert.ok(evaluateAcceptance(valid({ factory: unverified })).failures.some(x => x.code === "FACTORY_RUN_IDENTITY_INVALID"));
+});
+
+
+test("trusted PR Acceptance Gate discovers and binds Factory workflow_dispatch artifacts to the current PR HEAD", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /listWorkflowRunArtifacts/);
+  assert.match(source, /matchesFactoryDispatchArtifact/);
+  assert.match(source, /event: 'workflow_dispatch'/);
+  assert.match(source, /dispatchTargetVerified/);
+  assert.match(source, /factory-dispatch-target-/);
 });
