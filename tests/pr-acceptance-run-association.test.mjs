@@ -448,3 +448,37 @@ test("rejects incomplete PR identity even when malformed fields compare equal", 
   }
   assert.equal(matchesPullRequestRun({ event: "pull_request" }, null), false);
 });
+
+test("live acceptance writes HOLD on unusable file inventory before checking other evidence", async () => {
+  const workflow = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = workflow.indexOf("            // Resolve complete changed-file evidence");
+  const end = workflow.indexOf("            const preflightApplicable", start);
+  assert.ok(start >= 0 && end > start);
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const classify = new AsyncFunction("github", "policy", "pr", "core", "persistEarlyHold", "headSha",
+    "const owner = 'owner', repo = 'repo', prNumber = 7;\n" + workflow.slice(start, end) +
+    "\nreturn { changedFiles, factoryApplicable };");
+  const sha = "a".repeat(40);
+  const holds = [];
+  const failures = [];
+  const hold = async (...args) => holds.push(args);
+  const core = { setFailed: reason => failures.push(reason) };
+  const invoke = (files, count) => classify({
+    rest: { pulls: { listFiles() {} } },
+    paginate: async () => {
+      if (files instanceof Error) throw files;
+      return files;
+    },
+  }, { isFactoryE2EApplicable }, { changed_files: count }, core, hold, sha);
+  assert.equal(await invoke([{ filename: "docs/notes.md" }], 2), undefined);
+  assert.match(holds[0][0], /complete changed-file metadata/);
+  assert.equal(holds[0][1], sha);
+  assert.equal(failures[0], holds[0][0]);
+  assert.equal(await invoke(new Error("temporary listFiles failure"), 1), undefined);
+  assert.equal(holds[1][1], sha);
+  assert.match(holds[1][0], /temporary listFiles failure/);
+  assert.equal((await invoke([{ filename: "docs/notes.md" }], 1)).factoryApplicable, false);
+  assert.equal((await invoke([{ filename: "scripts/factory-local.mjs" }], 1)).factoryApplicable, true);
+  assert.equal(holds.length, 2);
+});

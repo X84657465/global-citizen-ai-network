@@ -398,9 +398,24 @@ jobs:
               '.github/workflows/agent-task-preflight.yml',
               'tests/ci-trigger-policy.test.mjs'
             ]);
-            const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
-              owner, repo, pull_number: prNumber, per_page: 100
-            });
+            // Resolve complete changed-file evidence before evaluating applicability.
+            let changedFiles;
+            let factoryApplicable;
+            try {
+              if (typeof policy.isFactoryE2EApplicable !== 'function') {
+                throw new Error('Trusted PR acceptance policy is missing the Factory changed-path classifier.');
+              }
+              changedFiles = await github.paginate(github.rest.pulls.listFiles, {
+                owner, repo, pull_number: prNumber, per_page: 100
+              });
+              factoryApplicable = policy.isFactoryE2EApplicable(changedFiles, pr.changed_files);
+            } catch (error) {
+              const message = 'Unable to verify complete PR changed-file evidence: ' +
+                (error instanceof Error ? error.message : 'unknown inventory error');
+              await persistEarlyHold(message, headSha);
+              core.setFailed(message);
+              return;
+            }
             const preflightApplicable = changedFiles.some(file =>
               preflightPaths.has(file.filename) || (file.previous_filename && preflightPaths.has(file.previous_filename))
             );
@@ -445,10 +460,6 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            if (typeof policy.isFactoryE2EApplicable !== 'function') {
-              throw new Error('Trusted PR acceptance policy is missing the Factory changed-path classifier.');
-            }
-            const factoryApplicable = policy.isFactoryE2EApplicable(changedFiles, pr.changed_files);
             let factory = { applicable: false, status: 'not_applicable' };
             let trustedLiveFencing = { applicable: false, status: 'not_applicable' };
             let expectedTrustedWorkflowId = null;
