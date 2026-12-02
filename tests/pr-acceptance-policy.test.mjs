@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, matchesPullRequestRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -990,4 +990,34 @@ test("post-merge audit paginates trusted candidate admission runs before exact i
   assert.match(audit, /github\.paginate\(github\.rest\.actions\.listWorkflowRuns/);
   assert.doesNotMatch(audit, /const admissionRunsResponse = await github\.rest\.actions\.listWorkflowRuns\(/);
   assert.match(audit, /matchingAdmissionRuns = admissionRuns\.filter/);
+});
+
+
+test("post-merge audit selects a valid historical admission on page two after 100 newer unrelated runs", () => {
+  const evidenceCutoff = Date.parse("2026-12-02T03:00:00Z");
+  const baseSha = "c".repeat(40);
+  const unrelated = Array.from({ length: 100 }, (_, index) => ({
+    id: 9000 + index, event: "pull_request_target",
+    path: ".github/workflows/factory-candidate-admission.yml",
+    run_attempt: 1, head_sha: "d".repeat(40),
+    updated_at: "2026-12-02T03:01:00Z",
+    pull_requests: []
+  }));
+  const historical = {
+    id: 42, event: "pull_request_target",
+    path: ".github/workflows/factory-candidate-admission.yml",
+    run_attempt: 1, head_sha: baseSha,
+    updated_at: "2026-12-02T02:59:00Z",
+    pull_requests: [{
+      number: 929,
+      head: { sha, ref: "factory/candidate" },
+      base: { ref: "main", sha: baseSha }
+    }]
+  };
+  const allPaginatedRuns = [...unrelated, historical];
+  assert.equal(allPaginatedRuns.slice(0, 100).some(run => run.id === historical.id), false,
+    "the valid historical admission is outside page one");
+  assert.equal(selectCandidateAdmissionRun(allPaginatedRuns, {
+    prNumber: 929, headSha: sha, headRef: "factory/candidate", evidenceCutoff
+  })?.id, historical.id);
 });
