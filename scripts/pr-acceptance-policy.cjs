@@ -45,7 +45,7 @@ function isFactoryAcceptancePath(path) {
 
 function isFactoryAcceptanceApplicable(changedFiles) {
   if (!Array.isArray(changedFiles) ||
-      changedFiles.some((path) => typeof path !== "string" || path.length === 0)) {
+      changedFiles.some((path) => typeof path !== "string" || !path.trim())) {
     throw new TypeError("Pull request changed-file paths are required for Factory applicability.");
   }
   return changedFiles.some(isFactoryAcceptancePath);
