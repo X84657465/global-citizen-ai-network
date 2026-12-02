@@ -8,7 +8,7 @@ on:
   pull_request_review:
     types: [submitted, edited, dismissed]
   workflow_run:
-    workflows: ["CI", "AI Agent Task Preflight", "Factory Local Loop Windows Validation"]
+    workflows: ["CI", "AI Agent Task Preflight", "Factory Local Loop Windows Validation", "Factory Trusted Candidate Admission"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -17,26 +17,84 @@ on:
         required: true
         type: number
 
-permissions:
-  actions: read
-  checks: read
-  contents: read
-  issues: write
-  pull-requests: write
-  statuses: read
-
-concurrency:
-  # All event types update the same PR advisory state. Keep those writes serial
-  # without waiting for Windows Runner jobs or durable Factory state writers.
-  group: global-citizen-ai-network-pr-acceptance
-  cancel-in-progress: false
-  queue: max
+permissions: {}
 
 jobs:
+  resolve-pr:
+    name: Resolve acceptance PR identity
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      pr_number: ${{ steps.resolve.outputs.pr_number }}
+      event_sha: ${{ steps.resolve.outputs.event_sha }}
+    steps:
+      - name: Resolve unique PR before acquiring acceptance lock
+        id: resolve
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const validNumber = value => Number.isSafeInteger(value) && value > 0;
+            let prNumber = context.payload.pull_request?.number;
+            let eventSha = context.payload.pull_request?.head?.sha;
+            if (context.eventName === 'workflow_dispatch') {
+              prNumber = Number(context.payload.inputs?.pr_number);
+            } else if (context.eventName === 'workflow_run') {
+              const run = context.payload.workflow_run;
+              eventSha = run?.head_sha;
+              const payloadPrs = run?.pull_requests;
+              prNumber = undefined;
+              if (Array.isArray(payloadPrs) && payloadPrs.length === 1 && validNumber(payloadPrs[0]?.number)) {
+                prNumber = payloadPrs[0].number;
+              } else if (typeof eventSha === 'string' && /^[0-9a-f]{40}$/i.test(eventSha) &&
+                         typeof run?.head_branch === 'string' && run.head_branch.length > 0) {
+                const associated = await github.paginate(
+                  'GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls',
+                  { owner, repo, commit_sha: eventSha, per_page: 100, headers: { accept: 'application/vnd.github+json' } }
+                );
+                const matches = associated.filter(item =>
+                  validNumber(item.number) &&
+                  item.state === 'open' && item.base?.ref === 'main' &&
+                  item.head?.ref === run.head_branch &&
+                  item.base?.repo?.full_name === owner + '/' + repo
+                );
+                if (matches.length === 1) prNumber = matches[0].number;
+              }
+            }
+            if (!validNumber(prNumber)) prNumber = undefined;
+            if (!prNumber) {
+              const message = 'No unique open main-target PR is associated with this workflow event.';
+              core.warning(message + ' Acceptance result: NOT_APPLICABLE; no PR was evaluated or changed.');
+              core.setOutput('acceptance_result', 'NOT_APPLICABLE');
+              await core.summary
+                .addHeading('PR Acceptance Gate — NOT APPLICABLE')
+                .addRaw(message + '\n\nNo PR was evaluated, no acceptance decision was made, and no PR state was changed.')
+                .write();
+              return;
+            }
+            core.setOutput('pr_number', String(prNumber));
+            core.setOutput('event_sha', typeof eventSha === 'string' && /^[0-9a-f]{40}$/i.test(eventSha) ? eventSha : '');
+
   evaluate:
     name: PR Acceptance Gate
+    needs: [resolve-pr]
+    if: needs.resolve-pr.result == 'success' && needs.resolve-pr.outputs.pr_number != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      issues: write
+      pull-requests: write
+      statuses: read
+    concurrency:
+      group: global-citizen-ai-network-pr-acceptance-${{ needs.resolve-pr.outputs.pr_number }}
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout trusted policy from default branch
         uses: actions/checkout@v4
@@ -47,6 +105,8 @@ jobs:
       - name: Evaluate exact-head acceptance policy
         uses: actions/github-script@v7
         env:
+          RESOLVED_PR_NUMBER: ${{ needs.resolve-pr.outputs.pr_number }}
+          RESOLVED_EVENT_SHA: ${{ needs.resolve-pr.outputs.event_sha }}
           REQUIRED_CI_WORKFLOW: ci.yml
           REQUIRED_PREFLIGHT_WORKFLOW: agent-task-preflight.yml
         with:
@@ -55,7 +115,75 @@ jobs:
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
             const policy = require(policyPath);
             const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
-            // The workflow checks out trusted main policy; keep metadata-run filtering local
+            // The workflow intentionally checks out the trusted default-branch policy.
+            // During bootstrap, that policy may predate newly added classifier exports.
+            // Keep these compatibility classifiers in the trusted workflow itself;
+            // never load the candidate branch's policy code in this privileged event.
+            const isFactoryAcceptanceApplicable = typeof policy.isFactoryAcceptanceApplicable === 'function'
+              ? policy.isFactoryAcceptanceApplicable
+              : (changedFiles) => {
+                  if (!Array.isArray(changedFiles) ||
+                      changedFiles.some(value => typeof value !== 'string' || !value.trim())) {
+                    throw new TypeError('Factory applicability fallback requires complete changed-file paths.');
+                  }
+                  const exactPaths = new Set([
+                    '.github/workflows/agent-task-preflight.yml',
+                    '.github/workflows/factory-exact-head-linux-regression.yml',
+                    '.github/workflows/factory-local-loop-windows-validation.yml',
+                    'lib/agent-factory-coordinator-oidc-identity.mjs',
+                    'lib/agent-factory-cross-executor-coordinator.mjs',
+                    'lib/agent-factory-issue-intake-reservation.mjs',
+                    'lib/agent-factory-policy.mjs',
+                    'lib/agent-factory-publication-fencing.mjs',
+                    'lib/agent-factory-trusted-oracle.mjs',
+                    'lib/agent-generated-test-contract.mjs',
+                    'lib/agent-neural-decision.mjs',
+                    'lib/agent-patch-validation.mjs',
+                    'lib/agent-path-safety.mjs',
+                    'lib/agent-plan-validation.mjs',
+                    'lib/agent-write-policy.mjs',
+                    'lib/ollama-generate-stream.mjs',
+                    'lib/ollama-patch-batches.mjs',
+                    'scripts/factory-coordinator-smoke-test.mjs',
+                    'scripts/factory-local.mjs',
+                    'scripts/run-unit-tests.mjs',
+                    'scripts/windows/Start-FactoryWorker.ps1',
+                    'scripts/windows/Test-FactoryWorker.ps1',
+                    'tests/agent-factory-coordinator-oidc-identity.test.mjs',
+                    'tests/agent-factory-cross-executor-coordinator.test.mjs',
+                    'tests/agent-factory-issue-intake-reservation.test.mjs',
+                    'tests/agent-factory-publication-fencing.test.mjs',
+                    'tests/agent-factory-trusted-oracle.test.mjs',
+                    'tests/ci-trigger-policy.test.mjs',
+                    'tests/factory-coordinator-authorization.test.mjs',
+                    'tests/factory-local-loop-e2e-oracle.test.mjs',
+                    'tests/factory-local-loop-workflow-policy.test.mjs'
+                  ]);
+                  return changedFiles.some(value => exactPaths.has(value) ||
+                    value.startsWith('supabase/functions/factory-coordinator/') ||
+                    /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(value) ||
+                    (value.startsWith('lib/agent-factory-local-') && value.endsWith('.mjs')) ||
+                    (value.startsWith('tests/agent-factory-local-') && value.endsWith('.test.mjs')));
+                };
+            const isCandidateAdmissionPolicyApplicable = typeof policy.isCandidateAdmissionPolicyApplicable === 'function'
+              ? policy.isCandidateAdmissionPolicyApplicable
+              : (changedFiles) => {
+                  if (!Array.isArray(changedFiles) ||
+                      changedFiles.some(value => typeof value !== 'string' || !value.trim())) {
+                    throw new TypeError('Candidate admission applicability fallback requires complete changed-file paths.');
+                  }
+                  const policyPaths = new Set([
+                    '.github/workflows/ci.yml',
+                    '.github/workflows/factory-candidate-admission.yml',
+                    'tests/factory-candidate-admission-policy.test.mjs',
+                    'scripts/factory-candidate-policy-applicability.mjs',
+                    'scripts/pr-acceptance-policy.cjs',
+                    '.github/workflows/pr-acceptance.yml',
+                    'tests/pr-acceptance-policy.test.mjs'
+                  ]);
+                  return changedFiles.some(value => policyPaths.has(value));
+                };
+            // Keep metadata-run filtering local so an older default-branch policy export cannot crash the gate.
             // so an older default-branch policy export cannot crash the acceptance gate.
             const normalizeWorkflowPath = policy.normalizeWorkflowPath ??
               ((value) => typeof value === 'string' ? value.replace(/@.*$/, '') : null);
@@ -76,41 +204,10 @@ jobs:
             const marker = '<!-- pr-acceptance-gate -->';
             const holdLabel = 'merge-hold';
 
-            let prNumber = context.payload.pull_request && context.payload.pull_request.number;
-            let eventSha = context.payload.pull_request && context.payload.pull_request.head && context.payload.pull_request.head.sha;
-            if (context.eventName === 'workflow_dispatch') {
-              prNumber = Number(context.payload.inputs && context.payload.inputs.pr_number);
-            }
-            if (context.eventName === 'workflow_run') {
-              eventSha = context.payload.workflow_run && context.payload.workflow_run.head_sha;
-              const eventBranch = context.payload.workflow_run && context.payload.workflow_run.head_branch;
-              const payloadPrs = context.payload.workflow_run && context.payload.workflow_run.pull_requests;
-              if (Array.isArray(payloadPrs) && payloadPrs.length === 1) {
-                prNumber = payloadPrs[0].number;
-              } else if (eventSha) {
-                const associated = await github.request(
-                  'GET /repos/{owner}/{repo}/commits/{commit_sha}/pulls',
-                  { owner, repo, commit_sha: eventSha, headers: { accept: 'application/vnd.github+json' } }
-                );
-                const matches = associated.data.filter(item =>
-                  item.state === 'open' &&
-                  item.base && item.base.ref === 'main' &&
-                  item.head && item.head.ref === eventBranch &&
-                  item.base.repo && item.base.repo.full_name === owner + '/' + repo
-                );
-                if (matches.length === 1) prNumber = matches[0].number;
-              }
-            }
-
-            if (!prNumber) {
-              const message = 'No unique open main-target PR is associated with this workflow event.';
-              core.warning(message + ' Acceptance result: NOT_APPLICABLE; no PR was evaluated or changed.');
-              core.setOutput('acceptance_result', 'NOT_APPLICABLE');
-              await core.summary
-                .addHeading('PR Acceptance Gate — NOT APPLICABLE')
-                .addRaw(message + '\n\nNo PR was evaluated, no acceptance decision was made, and no PR state was changed.')
-                .write();
-              return;
+            const prNumber = Number(process.env.RESOLVED_PR_NUMBER);
+            const eventSha = process.env.RESOLVED_EVENT_SHA;
+            if (!Number.isSafeInteger(prNumber) || prNumber < 1) {
+              throw new Error('Acceptance mutation requires a valid resolved PR number and its concurrency lock.');
             }
 
             const prResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
@@ -153,7 +250,8 @@ jobs:
               });
               ci.jobs = jobsResponse.data.jobs.map(job => ({
                 name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                status: job.status, conclusion: job.conclusion
+                status: job.status, conclusion: job.conclusion,
+                steps: Array.isArray(job.steps) ? job.steps.map(step => ({ name: step.name, status: step.status, conclusion: step.conclusion })) : []
               }));
             }
             // Check runs remain informational only; Preflight and Factory E2E acceptance are bound to exact workflow runs/attempts.
@@ -211,6 +309,14 @@ jobs:
             const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
+            if (!Number.isSafeInteger(pr.changed_files) || pr.changed_files < 0 ||
+                !Array.isArray(changedFiles) || changedFiles.length !== pr.changed_files ||
+                new Set(changedFiles.map(file => file?.filename)).size !== changedFiles.length ||
+                changedFiles.some(file => typeof file?.filename !== 'string' || !file.filename.trim() ||
+                  (file.status === 'renamed' && (typeof file.previous_filename !== 'string' || !file.previous_filename.trim())) ||
+                  (file.previous_filename != null && (typeof file.previous_filename !== 'string' || !file.previous_filename.trim())))) {
+              throw new Error('Incomplete or invalid PR changed-file evidence; refusing acceptance classification.');
+            }
             const preflightApplicable = changedFiles.some(file =>
               preflightPaths.has(file.filename) || (file.previous_filename && preflightPaths.has(file.previous_filename))
             );
@@ -254,7 +360,9 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = [706, 710].includes(prNumber);
+            const factoryApplicable = isFactoryAcceptanceApplicable(
+              changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean))
+            );
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
@@ -298,6 +406,68 @@ jobs:
               }
             }
 
+            // PR #929 is the one-time bootstrap: this workflow is not present on main
+            // until #929 is merged. Every later applicable PR must have this trusted-base run.
+            const candidateAdmissionPolicyApplicable = isCandidateAdmissionPolicyApplicable(
+              changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean))
+            );
+            // Every full Factory acceptance PR also requires the trusted-base admission lane.
+            // Keep the one-time bootstrap exception limited to PR #929 itself.
+            const candidateAdmissionApplicable = prNumber !== 929 &&
+              (factoryApplicable || candidateAdmissionPolicyApplicable);
+            let candidateAdmission = { applicable: candidateAdmissionApplicable, status: candidateAdmissionApplicable ? 'missing' : 'not_applicable' };
+            if (candidateAdmissionApplicable) {
+              const admissionWorkflowResponse = await github.request(
+                'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
+                { owner, repo, workflow_id: 'factory-candidate-admission.yml', headers: { accept: 'application/vnd.github+json' } }
+              );
+              const admissionWorkflow = admissionWorkflowResponse.data;
+              if (admissionWorkflow.path !== '.github/workflows/factory-candidate-admission.yml') {
+                throw new Error('Trusted candidate admission workflow path did not match the required workflow.');
+              }
+              const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', per_page: 100
+              });
+              const matchingAdmissionRuns = admissionRuns.filter(run =>
+                run.event === 'pull_request_target' &&
+                normalizeWorkflowPath(run.path) === '.github/workflows/factory-candidate-admission.yml' &&
+                run.head_sha === pr.base.sha &&
+                Array.isArray(run.pull_requests) && run.pull_requests.some(candidate =>
+                  candidate.number === prNumber &&
+                  candidate.head?.sha === headSha &&
+                  candidate.head?.ref === pr.head.ref &&
+                  candidate.base?.ref === 'main' &&
+                  candidate.base?.sha === pr.base.sha
+                ) &&
+                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
+              ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+              const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
+              candidateAdmission = {
+                applicable: true, workflowId: admissionWorkflow.id,
+                workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                runId: selectedAdmissionRun ? selectedAdmissionRun.id : null,
+                runAttempt: selectedAdmissionRun ? selectedAdmissionRun.run_attempt : null,
+                headSha, baseSha: pr.base.sha,
+                trustedWorkflowSha: selectedAdmissionRun ? selectedAdmissionRun.head_sha : null,
+                status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
+                conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
+                jobs: []
+              };
+              if (selectedAdmissionRun) {
+                const admissionJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: selectedAdmissionRun.id,
+                  attempt_number: selectedAdmissionRun.run_attempt, per_page: 100
+                });
+                candidateAdmission.jobs = admissionJobsResponse.data.jobs.map(job => ({
+                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                    name: step.name, status: step.status, conclusion: step.conclusion
+                  })) : []
+                }));
+              }
+            }
+
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
@@ -309,11 +479,16 @@ jobs:
                 latestReviewByUser.set(review.user.login, review);
               }
             }
-            const hasCurrentHeadApproval = Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login !== pr.user.login &&
-              review.state === 'APPROVED' &&
-              review.commit_id === headSha
+            const currentIndependentReviews = Array.from(latestReviewByUser.values()).filter(review =>
+              review.user.login !== pr.user.login && review.commit_id === headSha
             );
+            const hasCurrentHeadChangesRequested = currentIndependentReviews.some(review =>
+              review.state === 'CHANGES_REQUESTED'
+            );
+            // Fail closed with the existing non-author review scope. A conflicting
+            // review must also block older trusted-base policy versions.
+            const hasCurrentHeadApproval = !hasCurrentHeadChangesRequested &&
+              currentIndependentReviews.some(review => review.state === 'APPROVED');
 
             const statusResponse = await github.rest.repos.getCombinedStatusForRef({ owner, repo, ref: headSha });
             const externalSignals = []
@@ -327,10 +502,14 @@ jobs:
 
             const evaluation = evaluateAcceptance({
               currentHeadSha: headSha,
+              candidateAdmissionPolicyApplicable: isCandidateAdmissionPolicyApplicable(changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean))),
+              candidateAdmissionApplicable: candidateAdmission.applicable,
+              candidateAdmission,
               ci,
               preflight,
               factory,
               hasCurrentHeadApproval,
+              hasCurrentHeadChangesRequested,
               mergeable: pr.mergeable,
               draft: pr.draft
             });
@@ -366,6 +545,7 @@ jobs:
 
             const currentPrResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             if (currentPrResponse.data.head.sha !== headSha || currentPrResponse.data.base.ref !== pr.base.ref ||
+                currentPrResponse.data.base.sha !== pr.base.sha || currentPrResponse.data.changed_files !== pr.changed_files ||
                 currentPrResponse.data.head.ref !== pr.head.ref || currentPrResponse.data.state !== 'open' ||
                 currentPrResponse.data.draft !== pr.draft) {
               core.setFailed('PR #' + prNumber + ' changed while evaluating ' + headSha + ' against ' + pr.base.ref +
