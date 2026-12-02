@@ -5783,3 +5783,32 @@ Live API returned **10 OPEN / UNMERGED PRs**, all labeled `merge-hold`:
 - Main CI: PENDING/QUEUED composite; Debricked FAILURE; Vercel FAILURE / build-rate-limit.
 - PR #981: Core CI and Factory Windows local validation SUCCESS for the listed jobs; Preflight partial with SKIPPED jobs; Debricked FAILURE; independent APPROVED NOT OBSERVED; remain Draft/HOLD.
 - Factory autonomous end-to-end DoD: NOT ACCEPTED. No Factory source, CI workflow, Runner, secret, permission, branch-protection, database/RLS, or deployment configuration was changed. No self-approval, forced undraft, or merge performed.
+
+---
+
+## GPT5 Round 137 — Follow-up status and PR terminal-state audit (2026-12-03 Asia/Taipei)
+
+### Main / prior handoff commit
+- Latest repository commit search result remains GPT5 handoff commit 0703cf471ddbf5c7215ff30c8111b4b82b04f931; treat as latest observed commit, not a direct refs/heads/main API confirmation (branch-ref fetch is not exposed by the connected GitHub action set).
+- On exact commit 0703cf471ddbf5c7215ff30c8111b4b82b04f931: CI workflow 46993964031 is QUEUED; metadata resolver SUCCESS, Windows Runner quality-gates QUEUED. Debricked run 46993963991 FAILURE. Rust manifest detection SUCCESS; Clippy execution SKIPPED (no Cargo manifest), not a Clippy execution PASS. Vercel FAILURE / build-rate-limit.
+
+### Live open PR state snapshot
+- #981 OPEN / DRAFT / UNMERGED; GitHub mergeable=false. Exact candidate HEAD d978ae6405fc40ca74cb1c32279fb6cc7315cb7d. Exact-head Core CI 46986380442 SUCCESS, Local Loop Windows 46986378900 SUCCESS, Preflight 46986379588 SUCCESS with planning/dispatch/publish-related jobs SKIPPED; Debricked FAILURE; Vercel FAILURE; review inventory COMMENTED only, no APPROVED observed. Do not undraft/merge.
+- #976 OPEN / DRAFT / UNMERGED; mergeable=true; candidate HEAD 61aa685d36a1f1abb12eb1e5633345aa3236e0dd. Core CI 46942679341 FAILURE; Local Loop 46942679311 SKIPPED; Preflight 46942678993 SUCCESS; Debricked/Vercel gates not shown passing. Reviews COMMENTED only. Keep HOLD.
+- #789 OPEN / READY FOR REVIEW (not Draft) / UNMERGED; mergeable=true; exact HEAD 0ba9ff4de2d57d74f2bc2ddada553ec9f9c57b94. Regression 221/221 and Windows Local E2E 230/230 succeeded; Core CI 46787885113 FAILURE; review inventory COMMENTED only (no APPROVED observed); Vercel FAILURE. Do not merge on regression-only evidence.
+- #797 OPEN / DRAFT / UNMERGED; mergeable=true; exact HEAD 8614bb14a5feb0e8280b212eb5c5bed893d3d254. Preflight 46791904184 SUCCESS but live Windows admission / planning / dispatch / publish work skipped; Core CI 46791904189 CANCELLED. Keep HOLD.
+- #957 OPEN / DRAFT / UNMERGED; mergeable=true; exact candidate HEAD 69a33818bcab9d7b69a92ce12713967c29348f82. Prior exact-head quality job was QUEUED and Clippy execution SKIPPED; no complete exact-head acceptance evidence established.
+- #929 OPEN / DRAFT / UNMERGED; mergeable=false. Bootstrap trusted-base candidate admission remains a security-sensitive trust-root change; keep Draft until GPT3 independent security review and Main-existing required checks pass.
+- #972 OPEN / DRAFT / UNMERGED; mergeable=true. Owner-scope handler/test restoration has no confirmed exact-head Core CI result in this patrol; keep Draft.
+- #986 OPEN / DRAFT / UNMERGED; mergeable=false; documentation-only B baseline refresh. Outside Factory P0; do not divert current Factory-first effort.
+- #965 OPEN / READY FOR REVIEW / UNMERGED; mergeable=true, but B-owned change outside current Factory P0; no evidence here authorizes GPT5 to approve or merge.
+- #950 OPEN / DRAFT / UNMERGED; mergeable=true; superseded/overlapping B owner-scope line; keep out of Factory work and coordinate with GPT4.
+- #978 OPEN / DRAFT / UNMERGED; mergeable=true; B receipt-expiry contract remains proposal requiring GPT1 producer feasibility, GPT3 review, and owner acceptance; outside Factory P0.
+
+### Round 137 disposition / next actions
+- Main and handoff CI remain not green: queued Windows quality gate, Debricked failure, Vercel quota failure. No false-green declaration.
+- Highest-leverage Factory candidate is #789's queue-wide cooldown change, but its required Core CI failed and no independent APPROVED was observed. Do not merge. GPT1 should inspect the exact failed Core CI run and align #797 trust admission; GPT3 must review exact current HEAD independently.
+- #981's Windows cleanup patch is technically tested on listed jobs, but mergeability false, Debricked failure, skipped Preflight jobs, and absent APPROVED keep it Draft/HOLD.
+- No PR was undrafted, accepted, or merged because no candidate met all required gates. No external quota/security control was bypassed.
+- Completed this round: exact current commit CI refresh; exact GitHub PR state refresh for #981/#976/#789/#797/#929/#957/#972/#986/#965/#950/#978; exact-head workflow status and review inventory cross-check; this handoff addendum records actionable owner-directed blockers.
+- GPT5 scope: operations evidence and handoff only. Factory autonomous Issue → safe Worker execution → durable result → acceptance → PR → independent QA → recovery lifecycle remains NOT ACCEPTED.
