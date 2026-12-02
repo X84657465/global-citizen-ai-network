@@ -217,9 +217,10 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
-    timeout-minutes: 25
+    timeout-minutes: 45
     outputs:
       desktop_outcome: ${{ steps.desktop_one_click.outcome }}
+      ollama_provision_outcome: ${{ steps.provision_ollama.outcome }}
       ollama_outcome: ${{ steps.real_ollama_e2e.outcome }}
     defaults:
       run:
@@ -243,6 +244,55 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
+
+      - name: Provision Ollama and qwen3:8b model
+        id: provision_ollama
+        if: \${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        env:
+          OLLAMA_MODELS: \${{ runner.temp }}/ollama-models
+          OLLAMA_HOST: 127.0.0.1:11434
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Use Ollama's official Windows installer; its install script verifies the installer signature.
+          $installScript = Invoke-RestMethod -Uri "https://ollama.com/install.ps1"
+          Invoke-Expression $installScript
+
+          $ollamaPath = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
+          if (-not (Test-Path $ollamaPath)) { throw "Ollama installer completed without the expected CLI." }
+          $env:Path = (Split-Path $ollamaPath) + ";" + $env:Path
+
+          $apiUri = "http://127.0.0.1:11434/api/tags"
+          $ready = $false
+          for ($attempt = 1; $attempt -le 20; $attempt++) {
+            try {
+              $null = Invoke-RestMethod -Uri $apiUri -TimeoutSec 3
+              $ready = $true
+              break
+            } catch {
+              Start-Sleep -Seconds 3
+            }
+          }
+          if (-not $ready) {
+            $null = Start-Process -FilePath $ollamaPath -ArgumentList "serve" -WindowStyle Hidden -PassThru
+            for ($attempt = 1; $attempt -le 30; $attempt++) {
+              try {
+                $null = Invoke-RestMethod -Uri $apiUri -TimeoutSec 3
+                $ready = $true
+                break
+              } catch {
+                Start-Sleep -Seconds 3
+              }
+            }
+          }
+          if (-not $ready) { throw "Ollama API did not become ready on 127.0.0.1:11434." }
+
+          & $ollamaPath pull "qwen3:8b"
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download the required qwen3:8b model." }
+          $models = Invoke-RestMethod -Uri $apiUri -TimeoutSec 10
+          if (-not ($models.models | Where-Object { $_.name -eq "qwen3:8b" })) {
+            throw "Ollama API does not report the required qwen3:8b model after pull."
+          }
+          Write-Host "OLLAMA_MODEL_READY=qwen3:8b"
 
       - name: Exercise desktop one-click Windows supervisor harness
         id: desktop_one_click
@@ -410,7 +460,7 @@ jobs:
   factory-e2e-acceptance-summary:
     name: Windows local queue, worker and SQLite read-back
     needs: [linux-local-loop-regression, windows-local-loop-validation]
-    if: ${{ !cancelled() && needs.linux-local-loop-regression.result == 'success' && needs.windows-local-loop-validation.result == 'success' && needs.linux-local-loop-regression.outputs.syntax_outcome == 'success' && needs.linux-local-loop-regression.outputs.regression_outcome == 'success' && needs.linux-local-loop-regression.outputs.sqlite_outcome == 'success' && needs.windows-local-loop-validation.outputs.desktop_outcome == 'success' && needs.windows-local-loop-validation.outputs.ollama_outcome == 'success' }}
+    if: ${{ !cancelled() && needs.linux-local-loop-regression.result == 'success' && needs.windows-local-loop-validation.result == 'success' && needs.linux-local-loop-regression.outputs.syntax_outcome == 'success' && needs.linux-local-loop-regression.outputs.regression_outcome == 'success' && needs.linux-local-loop-regression.outputs.sqlite_outcome == 'success' && needs.windows-local-loop-validation.outputs.desktop_outcome == 'success' && needs.windows-local-loop-validation.outputs.ollama_provision_outcome == 'success' && needs.windows-local-loop-validation.outputs.ollama_outcome == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -426,6 +476,8 @@ jobs:
         run: 'echo "Verified upstream step outcome: Windows desktop supervisor harness succeeded."'
       - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
         run: 'echo "Verified upstream step outcome: Trusted Windows Ollama-to-sandbox agent task succeeded."'
+      - name: Provision Ollama and qwen3:8b model
+        run: 'echo "Verified upstream step outcome: Ollama API and qwen3:8b model provisioning succeeded."'
 
   trusted-live-fencing:
     name: Trusted main Coordinator smoke — no candidate checkout

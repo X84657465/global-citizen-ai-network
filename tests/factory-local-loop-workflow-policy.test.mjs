@@ -17,6 +17,20 @@ test("Factory E2E keeps PR concurrency per-PR and cancels only obsolete synchron
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
 });
 
+test("trusted Windows Ollama E2E provisions the API and pinned model before executing candidate tasks", () => {
+  const provisionAt = workflow.indexOf("- name: Provision Ollama and qwen3:8b model");
+  const ollamaAt = workflow.indexOf("- name: Execute one real Ollama-to-sandbox agent task and reopen evidence");
+  assert.ok(provisionAt >= 0 && ollamaAt > provisionAt, "Ollama provisioning must precede model-backed task execution");
+  const provision = workflow.slice(provisionAt, ollamaAt);
+  assert.match(provision, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(provision, /https:\/\/ollama\.com\/install\.ps1/);
+  assert.match(provision, /pull "qwen3:8b"/);
+  assert.match(provision, /127\.0\.0\.1:11434/);
+  assert.match(workflow, /timeout-minutes: 45/);
+  assert.match(workflow, /ollama_provision_outcome: \$\{\{ steps\.provision_ollama\.outcome \}\}/);
+  assert.match(workflow, /outputs\.ollama_provision_outcome == 'success'/);
+});
+
 test("cross-platform Factory regression and SQLite run on Linux; Windows retains desktop and Ollama", () => {
   const linux = /^  linux-local-loop-regression:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
   const windows = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";

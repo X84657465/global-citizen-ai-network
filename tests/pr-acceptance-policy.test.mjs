@@ -32,7 +32,8 @@ const factoryStepNames = [
   "Exercise desktop one-click Windows supervisor harness",
   "Run local Factory queue, adapter, worker and process-tree tests",
   "Execute one real SQLite-backed local queue task and reopen evidence",
-  "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+  "Execute one real Ollama-to-sandbox agent task and reopen evidence",
+  "Provision Ollama and qwen3:8b model"
 ];
 function validFactory(overrides = {}) {
   const runId = 54321, runAttempt = 4;
@@ -50,7 +51,7 @@ function validFactory(overrides = {}) {
         steps: [{ name: "Verify cross-executor lease fencing against the live Factory control plane", status: "completed", conclusion: "success" }] },
       { name: "Windows desktop supervisor and Ollama validation",
         runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
-        steps: [factoryStepNames[1], factoryStepNames[4]].map(name => ({ name, status: "completed", conclusion: "success" })) },
+        steps: [factoryStepNames[1], factoryStepNames[4], factoryStepNames[5]].map(name => ({ name, status: "completed", conclusion: "success" })) },
     ],
     ...overrides,
   };

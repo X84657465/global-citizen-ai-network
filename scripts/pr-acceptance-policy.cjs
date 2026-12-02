@@ -25,6 +25,7 @@ const REQUIRED_FACTORY_PRODUCERS = Object.freeze([
     "Execute one real SQLite-backed local queue task and reopen evidence"
   ]],
   ["Windows desktop supervisor and Ollama validation", [
+    "Provision Ollama and qwen3:8b model",
     "Exercise desktop one-click Windows supervisor harness",
     "Execute one real Ollama-to-sandbox agent task and reopen evidence"
   ]]
