@@ -19,7 +19,7 @@ concurrency:
       github.event.action == 'ai-task-ci' &&
       (startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-'))
     )
-    ) && format('task-run-{0}', github.run_id) || github.event.pull_request.head.ref || github.event.client_payload.head_ref || github.ref_name }}
+    ) && format('task-run-{0}', github.run_id) || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref_name) || format('dispatch-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ !(
     (
       github.event_name == 'pull_request' &&
@@ -140,7 +140,7 @@ jobs:
     # Read-only validation does not mutate durable Factory state. Coalesce
     # superseded revisions of the same PR before they consume the single Windows Runner.
     concurrency:
-      group: global-citizen-ai-network-readonly-quality-${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || github.ref_name }}
+      group: global-citizen-ai-network-readonly-quality-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'repository_dispatch' && format('pr-{0}', github.event.client_payload.pull_request_number) || format('push-{0}', github.ref_name) }}
       cancel-in-progress: true
     name: Windows Runner quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]

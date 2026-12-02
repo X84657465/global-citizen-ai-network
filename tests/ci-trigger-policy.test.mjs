@@ -136,7 +136,7 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
     "Factory task PR protection must agree with the resolver's durable task marker");
   assert.ok(workflowLevelConcurrency.includes("github.event.action == 'ai-task-ci'"),
     "dispatch protection must be limited to the Factory task dispatch event");
-  assert.ok(workflowLevelConcurrency.includes("github.event.pull_request.head.ref || github.event.client_payload.head_ref || github.ref_name"));
+  assert.ok(workflowLevelConcurrency.includes("format('pr-{0}', github.event.pull_request.number)"));
   assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:"));
 
   const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
@@ -177,14 +177,29 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
     "Factory local-task PRs remain protected");
   assert.equal(cancelFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }), true,
     "ordinary Factory governance PRs without an AI-task marker must be coalesced");
-  assert.equal(groupFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }), "codex/factory-global-system-breaker-v1",
-    "ordinary Factory governance PRs without an AI-task marker must share their PR group");
-  assert.equal(groupFor({ eventName: "push", refName: "codex/factory-global-system-breaker-v1" }),
-    groupFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }),
-    "push and pull-request runs for the same branch must share one concurrency group");
+  assert.equal(groupFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }), "pr-789",
+    "ordinary Factory governance PR revisions must share their PR-number group");
+  assert.notEqual(groupFor({ pullRequestRef: "same-branch", pullRequestNumber: 789 }),
+    groupFor({ pullRequestRef: "same-branch", pullRequestNumber: 790 }),
+    "different PRs must not cancel each other even when the source branch names match");
+  assert.notEqual(groupFor({ eventName: "push", refName: "main" }),
+    groupFor({ pullRequestRef: "main" }),
+    "a fork or candidate named main must not cancel the trusted main push");
   assert.equal(groupFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-global-system-breaker-v1" }),
-    groupFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }),
-    "dispatch and pull-request runs for the same branch must share one concurrency group");
+    "task-run-100", "protected Factory dispatch must remain run-scoped");
+  assert.notEqual(groupFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-global-system-breaker-v1", runId: 101 }),
+    groupFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-global-system-breaker-v1", runId: 100 }),
+    "separate durable dispatches must never cancel one another");
+  const qualitySection = findJobSection(workflow, "quality");
+  const qualityExpression = /group: global-citizen-ai-network-readonly-quality-\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(
+    workflow.slice(qualitySection.start, qualitySection.end))[1];
+  const qualityFor = (args) => runInNewContext(qualityExpression, contextFor(args));
+  assert.notEqual(qualityFor({ pullRequestRef: "same-branch", pullRequestNumber: 789 }),
+    qualityFor({ pullRequestRef: "same-branch", pullRequestNumber: 790 }));
+  assert.notEqual(qualityFor({ eventName: "push", refName: "main" }),
+    qualityFor({ pullRequestRef: "main" }));
+  assert.equal(qualityFor({ eventName: "repository_dispatch", dispatchPullRequestNumber: 789 }),
+    qualityFor({ pullRequestNumber: 789 }), "read-only quality may coalesce only the same PR");
   assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-p0-local-loop-682" }), false,
     "Factory repository_dispatch work must not be cancelled");
   assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/issue-123" }), false,
