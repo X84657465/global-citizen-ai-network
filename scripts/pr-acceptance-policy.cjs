@@ -36,7 +36,7 @@ const REQUIRED_FACTORY_TRUSTED_STEP = "Verify cross-executor lease fencing again
 const FACTORY_E2E_PATH_PATTERNS = Object.freeze([
   /^\.github\/workflows\/factory-[^/]+\.yml$/,
   /^GCAN_FACTORY_WORKER_TEST\.cmd$/,
-  /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure|neural-decision|write-policy|generated-test-contract)-|ollama-)/,
+  /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure|neural-decision|write-policy|generated-test-contract)(?:-|\\.)|ollama-)/,
   /^scripts\/(?:factory-|agent-factory-|ollama-|report-factory-|(?:prepare|select|resolve)-agent-task|generate-agent-(?:plan|patch)|apply-agent-patch-to-scratch|publish-agent-patch)/,
   /^scripts\/windows\/(?:Start|Test)-FactoryWorker\.ps1$/,
   /^supabase\/functions\/factory-coordinator\//,
