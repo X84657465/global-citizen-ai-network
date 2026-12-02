@@ -962,3 +962,21 @@ test("trusted candidate admission is required as an exact base-bound run for app
   assert.equal(evaluateAcceptance(valid({ candidateAdmissionApplicable: false })).accepted, true,
     "non-applicable PRs and the explicit one-time bootstrap exception do not require this lane");
 });
+
+
+test("trusted candidate admission is wired into live acceptance and post-merge audit", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const acceptance = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(acceptance, /Factory Trusted Candidate Admission/);
+  assert.match(acceptance, /event: 'pull_request_target'/);
+  assert.match(acceptance, /candidate\.head\?\.sha === headSha/);
+  assert.match(acceptance, /candidate\.base\?\.sha === pr\.base\.sha/);
+  assert.match(acceptance, /candidateAdmissionApplicable,\s*candidateAdmission,/);
+  assert.match(acceptance, /prNumber !== 929/);
+  assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
+  assert.match(audit, /Date\.parse\(run\.updated_at\) <= evidenceCutoff/);
+  assert.match(audit, /candidate\.head\?\.sha === headSha/);
+  assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
+  assert.match(audit, /Trusted candidate admission:/);
+});
