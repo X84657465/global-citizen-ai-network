@@ -327,4 +327,26 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { isCandidateAdmissionPolicyApplicable, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, evidenceCutoff }) {
+  if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") || typeof headRef !== "string" ||
+      !Number.isFinite(evidenceCutoff)) {
+    throw new TypeError("Complete trusted candidate admission run evidence is required.");
+  }
+  return runs.filter(run =>
+    run.event === "pull_request_target" &&
+    normalizeWorkflowPath(run.path) === ".github/workflows/factory-candidate-admission.yml" &&
+    Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 &&
+    Number.isFinite(Date.parse(run.updated_at || "")) &&
+    Date.parse(run.updated_at) <= evidenceCutoff &&
+    Array.isArray(run.pull_requests) && run.pull_requests.some(candidate =>
+      candidate.number === prNumber &&
+      candidate.head?.sha === headSha &&
+      candidate.head?.ref === headRef &&
+      candidate.base?.ref === "main" &&
+      candidate.base?.sha === run.head_sha
+    )
+  ).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id - a.id)[0] || null;
+}
+
+module.exports = { isCandidateAdmissionPolicyApplicable, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
