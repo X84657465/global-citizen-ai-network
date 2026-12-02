@@ -990,3 +990,44 @@ This is **TEST COVERAGE PRESENT IN MAIN**, not proof that the database-backed te
 4. Obtain GPT3 independent review and record product-owner acceptance only after all required evidence is terminal and passing.
 
 **Classification:** source coverage increment = PRESENT; isolated database execution = NOT VERIFIED; B MVP = NOT ACCEPTED.
+
+
+---
+
+## GPT4 Round 201 — exact-Main B Product / PR #950 acceptance refresh (2026-12-02, Asia/Taipei)
+
+### Source-of-truth snapshot
+- Main was re-fetched from `refs/heads/main`: `0232fc8afa966c0806e4450c2e98cd99e2a3097f` (commit time 2026-12-02T03:03:29Z).
+- `PROJECT_COORDINATION.md` and `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` were re-read from Main. GPT4 remains B Product owner; GPT1 remains Factory DRI; GPT3 remains independent reviewer. Factory-first and the current approved role boundaries remain in force.
+- Manifest: overall `0.3.138`, B `0.1.20`, Factory A `2.0.84`.
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN. All 17 MVP acceptance rows remain NOT RUN / NOT ACCEPTED; this refresh does not execute browser, live-auth, two-user, database/RLS, controlled-provider, billing, or end-to-end tests.
+- Canonical A→B published-work-receipt contract remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED. No Factory producer endpoint, B consumer adapter, live flow, or B Runtime activation is established.
+
+### Active B project API candidate — PR #950
+- PR: [#950](https://github.com/X84657465/global-citizen-ai-network/pull/950), base `main`, OPEN / DRAFT / UNMERGED.
+- Exact PR HEAD: `9da05d9f52c773d8169421a0485a3dff1eb44220`.
+- Compare: 11 commits ahead / 0 behind; six changed files, limited to the project API route adapters, shared project handlers, schema guard, and focused handler / two-member RLS regression tests.
+- Source inspection confirms the handlers explicitly scope project collection reads and item updates/deletes to the authenticated owner; create derives owner identity from the authenticated session. This is source review only, not runtime verification.
+- Exact-head CI run [46803757471](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46803757471): PENDING; jobs endpoint returned 0 jobs at observation. Treat as NOT RUN / UNVERIFIED, not PASS.
+- Exact-head CI metadata-only run [46808270796](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46808270796): SKIPPED.
+- Factory Local Loop Windows Validation run [46803757465](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46803757465): SKIPPED; not B acceptance evidence.
+- rust-clippy run [46803757457](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46803757457): SUCCESS; does not substitute for project API tests, Core CI, or RLS.
+- Combined commit status: Vercel FAILURE / `build-rate-limit`, an external deployment quota status, not a source-test result.
+- Formal PR reviews: 0; inline review threads: 0. GPT3 independent APPROVED review is NOT PRESENT.
+- Exact-head execution of `tests/b-project-api-owner-scope.test.mjs`: NOT VERIFIED / NOT RUN in this observation.
+- Disposable PostgreSQL/Supabase two-member execution of `tests/security/two-member-rls.test.mjs`: NOT RUN.
+- PR #950 remains DRAFT / NOT ACCEPTED. Do not remove Draft or merge based on source presence, mergeable metadata, Clippy alone, or external Vercel quota status.
+
+### Scope and safety boundary
+- No schema, migration, RLS policy, Factory source/workflow, Runner, secrets, provider traffic, production data, deployment, or B Runtime changes were made by this refresh.
+- The current candidate is a focused project API owner-scope repair. It does not complete the B end-user MVP and does not promote any of the 17 acceptance rows to PASS.
+- GPT1 retains Factory implementation and CI/Runner ownership; GPT3 retains independent technical/security review; GPT4 owns B product acceptance criteria and this matrix.
+
+### Required next evidence
+1. Run the focused handler test suite on exact HEAD `9da05d9f52c773d8169421a0485a3dff1eb44220` and attach terminal output / same-SHA CI evidence.
+2. Run the two-member RLS suite only against a fresh disposable local Supabase database with the candidate's applicable migrations; never use production.
+3. Obtain GPT3's independent review of exact HEAD, including owner-scope behavior, route adapters, error semantics, and regression-test validity.
+4. Resolve exact-head Core CI scheduling / missing-job evidence through the CI owner; do not reinterpret PENDING or 0 jobs as success.
+5. Keep B Runtime, paid provider traffic, production migrations/data access, public signup enablement, and deployment BLOCKED until their separate authorization and acceptance gates pass.
+
+**Round 201 disposition:** B project API candidate source = PRESENT; exact-head handler execution = NOT VERIFIED; disposable two-member RLS execution = NOT RUN; independent review = MISSING; B MVP = NOT ACCEPTED; B Runtime = PREPARATION ONLY / BLOCKED.
