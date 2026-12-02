@@ -69,6 +69,7 @@ test("CI coalesces stale ordinary PR runs and rechecks exact HEAD after Runner a
   const qualityJob = ciWorkflow.split("\n  quality:\n")[1]?.split("\n  build:\n")[0] ?? "";
   const buildJob = ciWorkflow.split("\n  build:\n")[1]?.split("\n  database:\n")[0] ?? "";
   const databaseJob = ciWorkflow.split("\n  database:\n")[1]?.split("\n  circuit-breaker:\n")[0] ?? "";
+  const successWriterJob = ciWorkflow.split("\n  circuit-breaker-success:\n")[1]?.split("\n  candidate-admission-policy-tap:\n")[0] ?? "";
   const headCheck = qualityJob.indexOf("name: Revalidate exact PR HEAD after Runner allocation");
   const dependencyInstall = qualityJob.indexOf("name: Install locked dependencies");
   assert.ok(headCheck >= 0 && dependencyInstall > headCheck,
@@ -79,6 +80,15 @@ test("CI coalesces stale ordinary PR runs and rechecks exact HEAD after Runner a
   assert.match(qualityJob, /name: Install locked dependencies\n\s+if: steps\.head-check\.outputs\.current == 'true'/);
   assert.match(buildJob, /needs\.quality\.outputs\.current_head == 'true'/);
   assert.match(databaseJob, /needs\.quality\.outputs\.current_head == 'true'/);
+  for (const [name, job] of [["quality", qualityJob], ["build", buildJob], ["database", databaseJob]]) {
+    assert.ok(job.includes("name: Revalidate exact PR HEAD after Runner allocation"),
+      name + " must recheck exact PR HEAD after its own Runner allocation");
+    assert.match(job, /current_head: \$\{\{ steps\.head-check\.outputs\.current \}\}/);
+    assert.match(job, /name: Set up Node\.js\n\s+if: steps\.head-check\.outputs\.current == 'true'/);
+  }
+  assert.match(successWriterJob, /needs\.quality\.outputs\.current_head == 'true'/);
+  assert.match(successWriterJob, /needs\.build\.outputs\.current_head == 'true'/);
+  assert.match(successWriterJob, /needs\.database\.outputs\.current_head == 'true'/);
 });
 
 test("CI coalesces stale ordinary PR runs and rechecks exact HEAD after Runner allocation", () => {
