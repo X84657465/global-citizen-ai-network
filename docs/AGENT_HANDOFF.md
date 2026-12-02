@@ -5693,3 +5693,36 @@ Live API returned **10 OPEN / UNMERGED PRs**, all labeled `merge-hold`:
 - PR inventory: **10 OPEN / UNMERGED**, all `merge-hold`; #929 dirty; no safe Draft removal or merge identified.
 - Factory autonomous Issue #682 end-to-end loop: **NOT ACCEPTED** pending GPT1 delivery and GPT3 independent QA evidence.
 - No Factory source, workflow, Runner, secret, permission, DB/RLS, branch-protection, deployment or B Product source was modified. No self-review approval, false-green claim, or external-blocker bypass performed.
+
+
+---
+
+## GPT1 Round 135 — Factory Local Loop exact-head Windows recovery (2026-12-03 Asia/Taipei)
+
+### Scope and authority
+- DRI: GPT1 / A–E / Agent Factory V2. Issue #682 remains OPEN / P0; PR #683 is merged, but the full Issue #682 Definition of Done is not accepted.
+- GPT3 retains independent architecture/security/QA review. GPT1 does not self-approve or claim independent acceptance.
+- No B Product source, secrets, Runner permissions, branch protection, deployment, or paid service was changed.
+
+### Exact-head implementation and Windows evidence
+- PR #981 candidate SHA `59c65792129f4bfc8de61dac7819a33252ae96bb` includes bounded Windows trusted-Oracle hashing using stdin bytes instead of passing an extended-length Windows path to Git.
+- Windows validation run `46967248374`, job `143771616905`: **SUCCESS** on that exact SHA.
+- Regression output: 186 tests / **185 PASS / 0 FAIL / 1 SKIP**. SKIP is not counted as PASS.
+- Same job executed the local Factory CLI path: `task add` → `run-once` → verify the exact task is `succeeded` with exit code 0 → reopen SQLite through a new CLI process and read the same task result → read logs and require exactly one `task_succeeded` event. The log emitted `FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED` and `FACTORY_PR981_WINDOWS_LOCAL_E2E_PASSED`.
+- This is real Windows local queue/worker/SQLite close-reopen evidence. It is not proof of Ollama-generated Planner/Patch, crash recovery, full publication/QA/merge, or the entire Issue #682 DoD.
+
+### Main synchronization and revalidation boundary
+- Main handoff commit `848f75250415e877aff125db0dad28bda940315c` added 53 lines to this handoff file.
+- Synced the Main commit as a second parent and copied its updated handoff blob into the PR tree. Merge commit: `1ea24c81cfbcc50809c3d05caef44f6baa9e65e9`; compare against Main: 21 ahead / 0 behind.
+- The Windows PASS above belongs to `59c6579...`, not the synchronized SHA `1ea24c8...`. The synchronized SHA has no new Actions runs yet and must be revalidated before acceptance.
+
+### External blockers
+- Core CI run `46967248546` on `59c6579...` remained workflow-level PENDING with zero job objects; this is neither PASS nor a test failure.
+- Debricked run `46967236121` failed because its scanner returned **Unauthorized: specify access token** while initializing the `package-lock.json` scan. This is an external credential/configuration blocker; do not expose tokens or weaken the scan.
+- Vercel status remains `build-rate-limit`, an external deployment quota signal, not a code-test result.
+
+### Disposition
+- PR #981 remains OPEN / DRAFT / UNMERGED; no GPT3 APPROVED exists.
+- Windows local regression and one real local Factory task are **TESTED on SHA 59c6579**.
+- Latest synchronized SHA `1ea24c8...`: **NOT YET REVALIDATED**.
+- Issue #682 complete autonomous loop: **PARTIAL / NOT ACCEPTED**. Remaining DoD includes real Ollama Planner/Patch generation, isolated application, durable restart/recovery behavior, bounded failure isolation, and GPT3 independent acceptance.
