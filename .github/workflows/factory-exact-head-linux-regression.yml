@@ -7,6 +7,9 @@ on:
     branches: [codex/factory-global-system-breaker-v1]
     paths:
       - ".github/workflows/factory-exact-head-linux-regression.yml"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/debricked.yml"
+      - "tests/ci-trigger-policy.test.mjs"
       - "lib/agent-factory-local-*.mjs"
       - "lib/agent-factory-cross-executor-coordinator.mjs"
       - "lib/agent-factory-trusted-oracle.mjs"
@@ -113,6 +116,10 @@ jobs:
             tests/ollama-generate-stream.test.mjs \
             tests/ollama-patch-batches.test.mjs \
             2>&1 | tee "$RUNNER_TEMP/factory-regression-test.log"
+
+      - name: Run CI trigger and security policy regression test
+        shell: bash
+        run: node --test tests/ci-trigger-policy.test.mjs
 
       - name: Publish exact-head test summary
         if: always()
