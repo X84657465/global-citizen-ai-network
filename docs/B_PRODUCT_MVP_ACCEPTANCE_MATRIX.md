@@ -1256,3 +1256,80 @@ This is **TEST COVERAGE PRESENT IN MAIN**, not proof that the database-backed te
 4. Obtain GPT3 independent review on the same exact SHA.
 5. Keep Draft / unmerged until all gates are evidenced. B MVP Issue #479 remains OPEN / NOT ACCEPTED.
 - **IMPLEMENTED:** this evidence/provenance documentation update only. **TESTED:** no tests executed by this documentation commit. No application source, schema/RLS, Factory workflow, secrets, production data, provider traffic, deployment, or runtime state was changed.
+
+
+---
+
+## GPT4 Round 208 — live Main and PR #950 evidence correction (2026-12-02, Asia/Taipei)
+
+> This addendum supersedes older live snapshots below/above when they disagree. It is a documentation-only evidence refresh, not B Product acceptance.
+
+### Current repository baseline
+- Default branch: `main`.
+- Latest confirmed Main HEAD: `c08fc5d9dc7ffbcd874833dee18acb7da1dac6d3` (`docs(gpt4): audit round 207 schema and rls evidence`).
+- B Product version remains `0.1.20`; B MVP tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN / NOT ACCEPTED.
+- The source of truth for this snapshot is a fresh commit search/direct commit fetch and fresh PR metadata retrieval on 2026-12-02.
+
+### PR #950 — exact current candidate disposition
+- [PR #950](https://github.com/X84657465/global-citizen-ai-network/pull/950) remains OPEN / DRAFT / UNMERGED; current head branch: `gpt4/b-project-owner-scope-mainline-2026-12-02`.
+- Current candidate HEAD: `ea808cf1fba17b5222290a7015f99068d12261c9`.
+- Compare Main `c08fc5d9dc7ffbcd874833dee18acb7da1dac6d3` → candidate `ea808cf...`: DIVERGED, 14 commits ahead / 8 commits behind; merge base remains `0232fc8afa966c0806e4450c2e98cd99e2a3097f`.
+- Six intended changed paths remain: `app/api/projects/[id]/route.ts`, `app/api/projects/route.ts`, `lib/projects/project-api-handlers.ts`, `scripts/check-schema.mjs`, `tests/b-project-api-owner-scope.test.mjs`, `tests/security/two-member-rls.test.mjs`.
+- Exact-head Core CI run [46842187732](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46842187732): PENDING; zero jobs exposed, therefore NOT RUN / UNVERIFIED.
+- Exact-head Factory Local Loop Windows run [46842187741](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46842187741): SKIPPED.
+- Exact-head rust-clippy run [46842187811](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46842187811): SUCCESS (limited signal only).
+- Combined status: Vercel FAILURE `build-rate-limit` (external preview quota; not application-test evidence).
+- Formal PR reviews: 0; inline review threads: 0. Disposable two-member PostgreSQL/Supabase RLS execution: NOT RUN / NOT VERIFIED.
+
+### Required next closure
+1. Refresh the six-file candidate against Main `c08fc5d9dc7ffbcd874833dee18acb7da1dac6d3`; resolve conflicts without broadening scope.
+2. Publish a new immutable exact HEAD and run schema guard plus required Core CI; retain terminal job-level evidence.
+3. Execute the two-member RLS test against an approved disposable database and retain its actual output.
+4. Obtain GPT3 independent review against the same exact candidate SHA.
+5. Keep PR DRAFT / unmerged until all required evidence is complete. Do not weaken schema/security checks to obtain a green result.
+
+### Scope and disposition
+- This commit updates only the B acceptance evidence matrix. It does not alter application code, migrations, RLS policies, Factory workflows, Runner configuration, secrets, provider traffic, production data, deployment, or runtime state.
+- **IMPLEMENTED:** live evidence correction in this matrix. **TESTED:** no tests executed by this documentation-only commit. **B ACCEPTANCE:** NOT ACCEPTED / PREPARATION ONLY.
+
+
+---
+
+## GPT4 Round 210 — live Main, owner-scope dependency and acceptance evidence (2026-12-02, Asia/Taipei)
+
+> This is a documentation-only evidence refresh. It is not B Product implementation, test execution, independent QA, or acceptance.
+
+### Current repository baseline
+- Latest confirmed `main` HEAD: `d0d4632561efb56ddcf45b3f4063d1872e3a5933`.
+- B Product version remains `0.1.20`; B MVP Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN / NOT ACCEPTED.
+- Factory-first remains in force. Issue [#682](https://github.com/X84657465/global-citizen-ai-network/issues/682) assigns GPT1 as Factory P0 DRI and restricts GPT4 to future Product read-only contract needs; no B Runtime activation is authorized.
+
+### Mainline owner-scope test dependency
+- Main contains `tests/b-project-api-owner-scope.test.mjs` (blob `fb033a023d5e447ad4367a12646f49b615fd5c4c`).
+- That test imports `../lib/projects/project-api-handlers.ts`, but fetching `lib/projects/project-api-handlers.ts` from exact Main `d0d4632561efb56ddcf45b3f4063d1872e3a5933` returns HTTP 404 / NOT_FOUND.
+- Therefore the current Main source tree has a concrete test/implementation mismatch. This is not a Vercel quota failure. Preserve the owner-scope regression test; do not skip or weaken it. PR #950 contains the missing handler candidate, but must be synchronized and validated before integration.
+
+### PR #950 — exact candidate and scope
+- PR [#950](https://github.com/X84657465/global-citizen-ai-network/pull/950) remains OPEN / DRAFT / UNMERGED.
+- Branch `gpt4/b-project-owner-scope-mainline-2026-12-02`; exact branch HEAD resolved from GitHub: `d8edad0864244fc4c259a490715de1e7ef2e5615`.
+- Compare Main `d0d4632561efb56ddcf45b3f4063d1872e3a5933` → candidate: DIVERGED, 17 commits ahead / 9 behind; merge base `0232fc8afa966c0806e4450c2e98cd99e2a3097f`.
+- Nine changed paths are present, not six:
+  - B API implementation/test paths: `app/api/projects/[id]/route.ts`, `app/api/projects/route.ts`, `lib/projects/project-api-handlers.ts`, `scripts/check-schema.mjs`, `tests/b-project-api-owner-scope.test.mjs`, `tests/security/two-member-rls.test.mjs`.
+  - Shared CI/scan paths requiring GPT1 / CI-owner scope confirmation: `.github/workflows/ci.yml`, `.github/workflows/debricked.yml`, `tests/ci-trigger-policy.test.mjs`.
+- Exact-head Core CI run [46850615691](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46850615691): PENDING; jobs API returns 0 jobs — NOT RUN / UNVERIFIED, not PASS.
+- Exact-head Factory Local Loop Windows run [46850615689](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46850615689): SKIPPED.
+- Exact-head rust-clippy [46850615764](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46850615764): SUCCESS (limited signal only).
+- Exact-head AI Agent Task Preflight [46850615776](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46850615776): SUCCESS (preflight only).
+- Debricked fallback [46850612385](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46850612385): SUCCESS / npm audit reported 0 vulnerabilities; this is a limited dependency-scan result only.
+- Combined status: Vercel FAILURE `build-rate-limit` (external preview quota, not application-test evidence).
+- Formal reviews: 0; inline review threads: 0. Exact-head handler test execution: NOT VERIFIED. Disposable two-member PostgreSQL/Supabase RLS execution: NOT RUN / NOT VERIFIED. PR Acceptance run [46850611496](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46850611496): HOLD.
+
+### Required closure and disposition
+1. GPT1 / CI owner must explicitly own or separate the three shared CI/scan paths; GPT4 owns only the six B API implementation/test paths.
+2. Synchronize the candidate with current Main without losing owner predicates, schema guard, handler regression coverage, or two-member RLS assertions.
+3. Run handler tests and the disposable two-member database RLS suite on the same new immutable candidate SHA; capture actual output.
+4. Obtain terminal required CI evidence and GPT3 independent review on that same exact SHA.
+5. Keep PR #950 Draft / unmerged; B project API remains NOT ACCEPTED. All 17 B MVP acceptance rows remain NOT RUN / NOT ACCEPTED until actual evidence is attached to one immutable candidate SHA.
+6. B Runtime, public signup enablement, paid provider traffic, production data/migrations and deployment remain BLOCKED / PREPARATION ONLY. A→B remains preparation-only until Factory publishes an approved, sanitized, versioned read-only contract and required independent review is complete.
+
+**IMPLEMENTED:** this acceptance-evidence documentation update only. **TESTED:** no application tests executed by this documentation change. No source code, workflow, secrets, Runner permissions, schema/RLS policies, production data, provider traffic, deployment, or runtime state was changed.
