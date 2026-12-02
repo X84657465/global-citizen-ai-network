@@ -69,11 +69,19 @@ function evaluateAcceptance(input) {
     failures.push({ code: "CI_NOT_SUCCESS", detail: `CI must be completed/success; observed ${ci.status || "UNKNOWN"}/${ci.conclusion || "UNKNOWN"}.` });
   }
   const jobs = Array.isArray(ci.jobs) ? ci.jobs : [];
+  const deferredJobs = [];
   for (const name of REQUIRED_CI_JOBS) {
     const matches = jobs.filter(job => matchesRequiredJobName(name, job.name));
     if (matches.length !== 1) {
-      failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
-        detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
+      if (matches.length === 0 && ci.status !== "completed") {
+        // GitHub may not instantiate jobs gated by needs: until their prerequisites
+        // finish. While the exact workflow run is non-terminal, absence is pending
+        // evidence rather than a missing-job defect. CI_NOT_SUCCESS keeps this HOLD.
+        deferredJobs.push(name);
+      } else {
+        failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
+          detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
+      }
       continue;
     }
     const job = matches[0];
@@ -160,7 +168,7 @@ function evaluateAcceptance(input) {
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE",
     factory: factory.applicable ? "REQUIRED" : "NOT_APPLICABLE",
-    failures, requiredCiJobs: REQUIRED_CI_JOBS,
+    failures, deferredJobs, requiredCiJobs: REQUIRED_CI_JOBS,
     requiredFactoryJob: factory.applicable ? REQUIRED_FACTORY_JOB : null };
 }
 function normalizeWorkflowPath(path) {
