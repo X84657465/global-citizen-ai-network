@@ -204,14 +204,40 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.ok(build.includes("if: needs.resolve-candidate.outputs.is_task_pr == 'true'"));
   assert.ok(build.includes("run: node scripts/agent-factory-v2-controller.mjs"),
     "candidate-state mutation must stay within the authorized task-PR path");
+  const trustedBuildCheckout = findNamedStepBlock(workflow, "Checkout trusted main Factory controller revision", buildStart, buildEnd);
+  assert.match(trustedBuildCheckout, /ref: main/);
+  assert.doesNotMatch(trustedBuildCheckout, /github\\.event\\.pull_request\\.head\\.sha|client_payload\\.head_sha/,
+    "persistent state writer must never checkout a candidate SHA");
+  for (const stepName of ["Verify Windows Runner, Docker and Ollama", "Verify bounded local Ollama inference"]) {
+    const step = findNamedStepBlock(workflow, stepName, buildStart, buildEnd);
+    assert.match(step, /if: github\.event_name != 'pull_request'/,
+      stepName + " must be skipped for PRs running on hosted Windows");
+  }
 
   const { start: databaseStart, end: databaseEnd } = findJobSection(workflow, "database");
   const database = workflow.slice(databaseStart, databaseEnd);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
-    "run-isolated Supabase integration must not consume durable Factory state-writer slots");
+  const databaseRunnerMatch = /runs-on:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(database);
+  assert.ok(databaseRunnerMatch, "candidate database validation must use an event-aware runner selector");
+  const databaseRunnerFor = eventName => runInNewContext(databaseRunnerMatch[1], {
+    github: { event_name: eventName },
+    fromJSON: JSON.parse,
+  });
+  assert.deepEqual(databaseRunnerFor("push"), ["self-hosted", "Windows", "X64"],
+    "trusted main database validation retains the local Windows Runner");
+  assert.equal(databaseRunnerFor("pull_request"), "windows-latest",
+    "candidate PR migrations must run on an ephemeral hosted Windows VM");
+  assert.equal(databaseRunnerFor("repository_dispatch"), "windows-latest",
+    "dispatched candidate migrations must never run on the persistent local Runner");
+  assert.doesNotMatch(database, /issues:\s*write|pull-requests:\s*read/,
+    "read-only database validation must not receive GitHub write permissions");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
     "Supabase projects must remain isolated by exact workflow run");
+
+  const { start: diagnosticsStart, end: diagnosticsEnd } = findJobSection(workflow, "ci-diagnostics");
+  const diagnostics = workflow.slice(diagnosticsStart, diagnosticsEnd);
+  const trustedDiagnosticsCheckout = findNamedStepBlock(workflow, "Checkout trusted main diagnostics scripts", diagnosticsStart, diagnosticsEnd);
+  assert.match(trustedDiagnosticsCheckout, /ref: main/);
+  assert.doesNotMatch(trustedDiagnosticsCheckout, /github\\.event\\.pull_request\\.head\\.sha|client_payload\\.head_sha/);
 
   const stateWriterJobs = ["circuit-breaker", "circuit-breaker-success"];
   for (const job of stateWriterJobs) {
@@ -222,6 +248,11 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     assert.ok(section.includes("queue: max"), job + " must preserve pending work");
     assert.ok(section.includes("cancel-in-progress: false"), job + " must not cancel active Runner work");
     assert.equal(section.includes("shell: bash"), false, job + " must use the native PowerShell Runner shell");
+    const checkoutName = job === "circuit-breaker" ? "Checkout trusted main Factory recovery scripts" : "Checkout trusted main Factory success scripts";
+    const trustedCheckout = findNamedStepBlock(workflow, checkoutName, start, end);
+    assert.match(trustedCheckout, /ref: main/);
+    assert.doesNotMatch(trustedCheckout, /github\\.event\\.pull_request\\.head\\.sha|client_payload\\.head_sha/,
+      job + " must never checkout candidate code on the persistent Runner");
   }
 });
 

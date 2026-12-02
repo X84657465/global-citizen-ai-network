@@ -272,14 +272,15 @@ jobs:
          github.event.client_payload.head_sha != '' &&
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
-    runs-on: [self-hosted, Windows, X64]
+    # PRs use an ephemeral VM; trusted main pushes and repository_dispatch retain local services.
+    runs-on: ${{ (github.event_name == 'push' || github.event_name == 'repository_dispatch') && fromJSON('["self-hosted", "Windows", "X64"]') || 'windows-latest' }}
     timeout-minutes: 20
     steps:
-      - name: Checkout exact candidate revision
+      - name: Checkout trusted main Factory controller revision
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+          ref: main
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -299,6 +300,7 @@ jobs:
           CI_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: node scripts/agent-factory-v2-controller.mjs
       - name: Verify Windows Runner, Docker and Ollama
+        if: github.event_name != 'pull_request'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
         run: |
@@ -321,6 +323,7 @@ jobs:
             Write-Host "Ollama model available: $($model.name)"
           }
       - name: Verify bounded local Ollama inference
+        if: github.event_name != 'pull_request'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
@@ -333,16 +336,11 @@ jobs:
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=system`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "Windows/Docker/Ollama integration failure is system-scoped."
   database:
-    # Supabase uses a run-scoped project ID and isolated ports. It does not
-    # mutate durable Factory state; the one self-hosted Runner serializes it
-    # with other local Docker workloads without consuming the state-writer queue.
+    # Candidate migrations execute only on an ephemeral hosted Windows VM.
+    # Trusted main pushes may use the local Runner; this job is read-only.
     needs: [resolve-candidate, quality]
     permissions:
       contents: read
-      issues: write
-      pull-requests: read
-    env:
-      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
     name: Windows Supabase migrations, PostgreSQL and RLS integration
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
@@ -363,7 +361,7 @@ jobs:
          github.event.client_payload.head_sha != '' &&
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: ${{ github.event_name == 'push' && fromJSON('["self-hosted", "Windows", "X64"]') || 'windows-latest' }}
     timeout-minutes: 45
     steps:
       - name: Checkout exact candidate revision
@@ -556,11 +554,11 @@ jobs:
       AGENT_FACTORY_API_COOLDOWN_UNTIL: ${{ needs.build.outputs.api_cooldown_until }}
       CI_FAILURE_SCOPE: ${{ (needs.quality.result != 'failure' || needs.quality.outputs.failure_scope == 'task') && (needs.build.result != 'failure' || needs.build.outputs.failure_scope == 'task') && (needs.database.result != 'failure' || needs.database.outputs.failure_scope == 'task') && (needs.quality.outputs.failure_scope == 'task' || needs.build.outputs.failure_scope == 'task' || needs.database.outputs.failure_scope == 'task') && 'task' || 'system' }}
     steps:
-      - name: Checkout exact tested revision
+      - name: Checkout trusted main Factory recovery scripts
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+          ref: main
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -678,11 +676,11 @@ jobs:
     env:
       AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
     steps:
-      - name: Checkout exact tested revision
+      - name: Checkout trusted main Factory success scripts
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+          ref: main
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -782,11 +780,11 @@ jobs:
           }
           $json = $fallback | ConvertTo-Json -Depth 10
           [System.IO.File]::WriteAllText((Join-Path $env:RUNNER_TEMP "ci-failure-diagnostics.json"), $json + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-      - name: Checkout exact tested revision
+      - name: Checkout trusted main diagnostics scripts
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+          ref: main
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
