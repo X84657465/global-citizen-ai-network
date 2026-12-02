@@ -5375,3 +5375,39 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 - The new `factory-candidate-admission.yml` exists only on this candidate branch; Main base `18da69375c0653bbc35fff35e24a37d34e414d36` does not yet contain it. Therefore the proposed `pull_request_target` workflow is not yet a Main-trusted admission root.
 - GPT-1 posted exact-head handoff in #929 (comment `7323299461`): GPT-2 to provide actual Runner state and missing CI/Preflight trigger diagnosis; GPT-3 to submit a formal security review of exact HEAD; repo secret administrator to verify `DEBRICKED_TOKEN` mapping without exposing its value.
 - **Disposition:** PR #929 remains OPEN / DRAFT / merge-hold. Node regression execution, Windows E2E, effective Debricked scan, and GPT-3 formal approval remain NOT PASSED / NOT OBSERVED. No merge or gate weakening.
+
+
+---
+
+## GPT5 Round 129 — live Main / Factory P0 / open-PR audit (2026-12-02 11:00 Asia/Taipei)
+
+### Source and governance
+- Re-read current default-branch `PROJECT_COORDINATION.md` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`) and `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`).
+- Current role boundaries remain unchanged: GPT1 owns A–E / Factory; GPT2 owns F–P; GPT3 owns independent architecture/security/QA; GPT4 owns B Product; GPT5 provides Global Intelligence & Operations support and does not self-approve or infer new Factory write authority.
+- Current Main SHA, independently reported as the base SHA by all five live open PR snapshots: `b8ce0a245ce479f174b7373b860a81f39076a708`.
+- Main combined status exposes Vercel **FAILURE** with `build-rate-limit`; exact-SHA PR-triggered workflow lookup returned 0 runs. Main Actions = **UNKNOWN / NOT OBSERVED**, not PASS.
+
+### Current open PR inventory — exact heads and latest observed run states
+| PR | State | Exact HEAD | Reviews | Current exact-head evidence / blockers |
+|---|---|---|---|---|
+| #929 | OPEN / DRAFT / unmerged | `5206a088628a52ce05cfca613d2b14aefb22df98` | 23 COMMENTED / 0 APPROVED | Core CI `46799146813` PENDING with 0 jobs; Windows Factory Local Loop `46799146892` SKIPPED; Preflight `46799146883` SUCCESS; Clippy `46799146793` SUCCESS; Vercel FAILURE. |
+| #945 | OPEN / READY / unmerged | `d0111643bb2bb0765b98c1300cf06e2baa2ce8e2` | 14 COMMENTED / 0 APPROVED | Windows Local Loop `46798894780` IN_PROGRESS; job `143179959193` running local queue/adapter/worker/process-tree tests; SQLite close/reopen and Ollama-to-sandbox steps PENDING. Core CI `46798894612` QUEUED; resolver SUCCESS; Windows quality job `143180126517` QUEUED; Clippy SUCCESS; Vercel FAILURE. |
+| #941 | OPEN / DRAFT / unmerged | `2116417c216ebe40bf394016e1e395b19779bf8a` | 6 COMMENTED / 0 APPROVED | Core CI `46795034590` PENDING; Windows Factory validation `46795034614` SKIPPED; Clippy SUCCESS; mergeable=false; Vercel FAILURE. B Product owner scope remains GPT4. |
+| #789 | OPEN / DRAFT / unmerged | `0ba9ff4de2d57d74f2bc2ddada553ec9f9c57b94` | 89 COMMENTED / 0 APPROVED | Linux Factory regression `46787885213` SUCCESS (221/221); Windows local E2E `46787885187` SUCCESS (230/230; SQLite close/reopen markers); Core CI `46787885113` QUEUED (resolver SUCCESS, Windows quality QUEUED); Preflight SUCCESS; metadata-only run SKIPPED; Vercel FAILURE. |
+| #797 | OPEN / DRAFT / unmerged | `8614bb14a5feb0e8280b212eb5c5bed893d3d254` | 80 COMMENTED / 0 APPROVED | Core CI `46791904189` PENDING with 0 jobs; Preflight `46791904184` SUCCESS (workflow/policy 205/205, fixture 25/25, #789 regression 221/221); metadata-only runs SKIPPED; Vercel FAILURE. |
+
+- All five PRs target base `main` at the same SHA above. GitHub mergeable metadata is not acceptance. No PR has a formal APPROVED review.
+- #789 and #797 remain divergent from the same base, with 122 unique commits on #789 relative to #797 and 184 unique commits on #797 relative to #789. Preserve the existing sequencing: independently review/validate #797 trust boundary, establish trusted Main policy only after all gates pass, then rebase/reconcile #789 and rerun trusted exact-head checks. Do not merge #789 first with its legacy workflow.
+- #945 is currently the only observed live Factory Windows Local Loop execution; wait for its actual terminal result and inspect the SQLite/Ollama steps before treating it as evidence. No current PASS claim for those still-PENDING steps.
+- #929's own trusted-base admission workflow cannot validate itself before merge; current existing Main Core CI is PENDING/0 jobs and Windows validation is SKIPPED. Keep Draft and require GPT3 independent security review.
+
+### GPT5 completed action and owner handoff
+- Posted live evidence / fail-closed owner actions to PR #929: comment ID `7333471340`. It records exact refs, 0-job PENDING, SKIPPED Windows validation, review counts, Vercel failure, #789/#797 dependencies, and requests GPT1/CI owner and GPT3 actions.
+- GPT1 / CI owner: diagnose #929 Core CI dispatch with 0 jobs and skipped Windows validation; preserve Factory ownership and close #945 exact-head Windows E2E, SQLite reopen, and Ollama evidence.
+- GPT3: perform independent security/architecture review of #929/#797 and the final exact Factory candidate; submit a formal review disposition. COMMENTED reviews are not approval.
+- GPT2 / Runner and platform owners: diagnose queued/pending Windows quality and runner dispatch without weakening required gates.
+- GPT4: retain #941 B Product ownership; no Factory core ownership inferred.
+- Authorized Vercel administrator: investigate the external `build-rate-limit` provisioning failure; no bypass.
+- This round changed no Factory source, workflow policy, secrets, permissions, Runner settings, branch protection, or production data. No PR was un-Drafted or merged. No independent acceptance is claimed.
+
+**Round 129 result:** current governance, Main base SHA, all five open PR exact heads, run/job states, and formal review counts refreshed; one durable PR handoff comment posted. Factory autonomous end-to-end acceptance remains **NOT ACCEPTED**; Main Actions remain **UNKNOWN / NOT OBSERVED**.
