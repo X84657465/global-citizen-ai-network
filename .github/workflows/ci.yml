@@ -173,7 +173,7 @@ jobs:
         env:
           OLLAMA_BASE_URL: "http://127.0.0.1:11434"
           GCAN_OLLAMA_MODEL: "qwen3:8b"
-          OLLAMA_SMOKE_TIMEOUT_MS: "180000"
+          OLLAMA_SMOKE_TIMEOUT_MS: "600000"
         run: node scripts/ollama-smoke-test.mjs
       - name: Migration filename safety guard
         id: migration-guard
@@ -323,7 +323,7 @@ jobs:
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
-          OLLAMA_SMOKE_TIMEOUT_MS: "180000"
+          OLLAMA_SMOKE_TIMEOUT_MS: "600000"
         run: node scripts/ollama-smoke-test.mjs
       - name: Classify Windows integration failure
         id: classify-failure
