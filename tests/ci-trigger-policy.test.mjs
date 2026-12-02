@@ -230,7 +230,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     "database integration must never consume the persistent Windows Runner");
   assert.doesNotMatch(database, /issues:\s*write|pull-requests:\s*read/,
     "read-only database validation must not receive GitHub write permissions");
-  assert.match(database, /project_id = .gcan-ci-\$\{GITHUB_RUN_ID\}./,
+  assert.match(database, /sed -i -E .*gcan-ci-\$\{GITHUB_RUN_ID\}/,
     "Supabase project identity must be isolated by exact workflow run");
   assert.ok(database.includes("supabase/setup-cli@v3"));
   assert.ok(database.includes("version: 3.2.0"));
@@ -650,7 +650,7 @@ test("Supabase database and RLS integration uses run-isolated Linux containers o
   assert.doesNotMatch(database, /runs-on:\s*\[?self-hosted/);
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "isolated database validation must not consume durable Factory state-writer queue slots");
-  assert.match(database, /project_id = .gcan-ci-\$\{GITHUB_RUN_ID\}./,
+  assert.match(database, /sed -i -E .*gcan-ci-\$\{GITHUB_RUN_ID\}/,
     "each CI run must have an isolated Supabase project identity");
   assert.ok(database.includes("supabase/setup-cli@v3"));
   assert.ok(database.includes("version: 3.2.0"));
@@ -785,7 +785,7 @@ test("database job discovers isolated PostgreSQL by Supabase DB port and separat
   assert.ok(database.includes("docker inspect --format '{{.State.Running}}'"));
   assert.ok(database.includes("failure_scope=task"));
   assert.ok(database.includes("APPLICATION_RLS_SCOPE: ${{ steps.application-rls-tests.outputs.failure_scope }}"));
-  assert.ok(database.includes('APPLICATION_RLS_SCOPE == "task"'));
+  assert.ok(database.includes('"$APPLICATION_RLS_SCOPE" == "task"'));
   assert.ok(database.includes("CLI_INSTALL: ${{ steps.install-supabase-cli.outcome }}"));
 });
 
