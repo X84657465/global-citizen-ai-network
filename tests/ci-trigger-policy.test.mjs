@@ -156,9 +156,9 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/issue-123", "factory/local-task/123"]) {
     assert.equal(cancelFor({ pullRequestRef: ref }), false, ref + " must not be cancelled");
   }
-  assert.equal(cancelFor({ dispatchRef: "codex/factory-p0-local-loop-682" }), false,
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-p0-local-loop-682" }), false,
     "Factory repository_dispatch work must not be cancelled");
-  assert.equal(cancelFor({ dispatchRef: "codex/issue-123" }), false,
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/issue-123" }), false,
     "durable issue dispatch work must not be cancelled");
   assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), false,
     "an active exact-SHA PR validation must finish instead of being cancelled by a newer PR event");
