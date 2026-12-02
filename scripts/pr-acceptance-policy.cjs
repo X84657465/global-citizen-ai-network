@@ -4,6 +4,13 @@ const REQUIRED_CI_JOBS = [
   "Windows Ollama and local execution integration",
   "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
+// Treat the portable quality gate as one required job across the runner migration.
+// The legacy display name remains the stable logical key for existing consumers.
+function matchesRequiredJobName(requiredName, observedName) {
+  return observedName === requiredName ||
+    (requiredName === "Windows Runner quality gates — tests, types, lint, audit and production build" &&
+      observedName === "Linux hosted quality gates — tests, types, lint, audit and production build");
+}
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_AGENT_JOB = "Linux Ollama agent and sandbox read-back";
 const REQUIRED_TRUSTED_LIVE_FENCING_JOB = "Trusted main Coordinator smoke — no candidate checkout";
@@ -59,7 +66,7 @@ function evaluateAcceptance(input) {
   }
   const jobs = Array.isArray(ci.jobs) ? ci.jobs : [];
   for (const name of REQUIRED_CI_JOBS) {
-    const matches = jobs.filter(job => job.name === name);
+    const matches = jobs.filter(job => matchesRequiredJobName(name, job.name));
     if (matches.length !== 1) {
       failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
         detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
@@ -598,4 +605,4 @@ function isFactoryE2EApplicable(changedFiles, expectedChangedFiles) {
   return changedFiles.some(file => [file.filename, file.previous_filename].some(isFactoryE2EPath));
 }
 
-module.exports = { isFactoryE2EPath, isFactoryE2EApplicable, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesManualMergeBackfill, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, selectLatestPreMergeAttempt, splitCreatedAtRange, collectCompleteWorkflowRuns };
+module.exports = { matchesRequiredJobName, isFactoryE2EPath, isFactoryE2EApplicable, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, REQUIRED_FACTORY_STEPS, REQUIRED_FACTORY_AGENT_STEPS, REQUIRED_TRUSTED_LIVE_FENCING_JOB, REQUIRED_TRUSTED_LIVE_FENCING_STEPS, evaluateAcceptance, getPullRequestHeadFilter, isMetadataOnlyCiRun, isPullRequestBasedOnCurrentMain, isUnambiguousPullRequestFallback, matchesManualMergeBackfill, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, selectLatestPreMergeAttempt, splitCreatedAtRange, collectCompleteWorkflowRuns };

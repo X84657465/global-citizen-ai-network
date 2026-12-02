@@ -54,7 +54,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns, matchesManualMergeBackfill, isFactoryE2EApplicable } = require(
+            const { evaluateAcceptance, matchesRequiredJobName, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns, matchesManualMergeBackfill, isFactoryE2EApplicable } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -248,7 +248,7 @@ jobs:
                 completedAt: attemptCompletionEvidence || null, jobs: []
               };
               const selectedJobs = requiredJobNames.map(name => {
-                const matches = jobs.filter(job => job.name === name);
+                const matches = jobs.filter(job => matchesRequiredJobName(name, job.name));
                 if (matches.length !== 1) return { name, runId: run.id, runAttempt: attemptNumber,
                   status: 'missing_or_duplicate', conclusion: null, completedAt: null };
                 const job = matches[0];

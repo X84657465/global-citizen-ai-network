@@ -5,7 +5,7 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import acceptancePolicy from "./pr-acceptance-policy.cjs";
 
-const { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, isFactoryE2EApplicable, collectCompleteWorkflowRuns } = acceptancePolicy;
+const { matchesRequiredJobName, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, isFactoryE2EApplicable, collectCompleteWorkflowRuns } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
@@ -42,7 +42,7 @@ function independentApproval(pull, reviews) {
 }
 
 function jobState(run, name) {
-  const matches = run.jobs.filter((job) => job.name === name);
+  const matches = run.jobs.filter((job) => matchesRequiredJobName(name, job.name));
   if (matches.length !== 1) return matches.length ? "DUPLICATE" : "MISSING";
   const [job] = matches;
   if (!matchesJobIdentity(run, job)) return "WRONG_IDENTITY";
@@ -55,7 +55,10 @@ function jobState(run, name) {
 
 function renderRun(label, run, names, repoUrl) {
   if (!run) return "- " + label + " `NO_RUN`";
-  const states = names.map((name) => [name, jobState(run, name)]);
+  const states = names.map((name) => {
+    const matches = run.jobs.filter(job => matchesRequiredJobName(name, job.name));
+    return [matches.length === 1 ? matches[0].name : name, jobState(run, name)];
+  });
   const jobs = states.map(([name, state]) => name + " = " + state).join(" · ");
   const runState = run.status === "completed" ? run.conclusion ?? "unknown" : run.status;
   let state = runState;
@@ -71,7 +74,7 @@ function presentedJobs(run, names, repository) {
   const linked = new Map();
   if (!run) return linked;
   for (const name of names) {
-    const jobs = run.jobs.filter((job) => job.name === name);
+    const jobs = run.jobs.filter((job) => matchesRequiredJobName(name, job.name));
     if (jobs.length !== 1) continue;
     const [job] = jobs;
     if (!matchesJobIdentity(run, job) || !Number.isSafeInteger(job.id) || job.id <= 0 ||

@@ -150,6 +150,26 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   }, head), true);
 });
 
+test("daily report recognizes Linux quality name and rejects simultaneous aliases", async () => {
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  for (const duplicate of [false, true]) {
+    const { api } = fixture();
+    const request = api.request.bind(api);
+    api.request = async suffix => {
+      const data = await request(suffix);
+      if (new URL("https://api.github.com" + suffix).pathname === "/repos/" + repository + "/actions/runs/102/attempts/2/jobs") {
+        const legacy = data.jobs.find(job => job.name === policy.REQUIRED_CI_JOBS[1]);
+        const replacement = { ...legacy, name: linux, steps: [{ name: "test" }] };
+        data.jobs = duplicate ? [...data.jobs, replacement] : data.jobs.map(job => job === legacy ? replacement : job);
+      }
+      return data;
+    };
+    const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.equal(complete, true, report);
+    assert.ok(report.includes(duplicate ? policy.REQUIRED_CI_JOBS[1] + " = DUPLICATE" : linux + " = SUCCESS"), report);
+  }
+});
+
 test("daily report does not show independent approval while another reviewer objects", async () => {
   const review = (login, state, submitted_at = created, commit_id = head) => ({
     user: { login, type: "User" }, state, submitted_at, commit_id,
