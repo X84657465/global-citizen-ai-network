@@ -408,10 +408,15 @@ jobs:
 
             // PR #929 is the one-time bootstrap: this workflow is not present on main
             // until #929 is merged. Every later applicable PR must have this trusted-base run.
-            const candidateAdmissionPolicyApplicable = prNumber !== 929 &&
-              isCandidateAdmissionPolicyApplicable(changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean)));
-            let candidateAdmission = { applicable: candidateAdmissionPolicyApplicable, status: candidateAdmissionPolicyApplicable ? 'missing' : 'not_applicable' };
-            if (candidateAdmissionPolicyApplicable) {
+            const candidateAdmissionPolicyApplicable = isCandidateAdmissionPolicyApplicable(
+              changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean))
+            );
+            // Every full Factory acceptance PR also requires the trusted-base admission lane.
+            // Keep the one-time bootstrap exception limited to PR #929 itself.
+            const candidateAdmissionApplicable = prNumber !== 929 &&
+              (factoryApplicable || candidateAdmissionPolicyApplicable);
+            let candidateAdmission = { applicable: candidateAdmissionApplicable, status: candidateAdmissionApplicable ? 'missing' : 'not_applicable' };
+            if (candidateAdmissionApplicable) {
               const admissionWorkflowResponse = await github.request(
                 'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
                 { owner, repo, workflow_id: 'factory-candidate-admission.yml', headers: { accept: 'application/vnd.github+json' } }
