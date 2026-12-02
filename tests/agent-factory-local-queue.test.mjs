@@ -212,6 +212,108 @@ test("a coordinated lease expiry stages failure before any successor can claim w
   }, { now: () => current, leaseMs: 1_000 });
 });
 
+test("a newer coordinator fence recovers an abandoned SQLite claim before its local deadline", () => {
+  const current = 1_800_000_000_000;
+  const options = { now: () => current, leaseMs: 600_000 };
+  withQueue((queue, directory) => {
+    const { id } = queue.add({ title: "Abandoned coordinated work", payload: {} });
+    const first = queue.claim("first-worker", { coordinatorFencingToken: 7 });
+    const [running] = queue.listPendingCoordinatorStates();
+    assert.equal(queue.acknowledgeCoordinatorState(running.event_id), true);
+    assert.ok(first.lease_expires_at > current);
+
+    const reopened = createLocalFactoryQueue({ databasePath: join(directory, "factory.sqlite"), ...options });
+    try {
+      assert.equal(reopened.claim("standalone-worker"), null);
+      assert.equal(reopened.claim("stale-worker", { coordinatorFencingToken: 6 }), null);
+      assert.equal(reopened.claim("same-fence-worker", { coordinatorFencingToken: 7 }), null);
+      assert.equal(reopened.get(id).status, "running");
+      assert.deepEqual(reopened.listPendingCoordinatorStates(), []);
+
+      assert.equal(reopened.claim("next-worker", { coordinatorFencingToken: 8 }), null);
+      assert.equal(reopened.get(id).status, "queued");
+      assert.equal(reopened.get(id).lease_expiries, 1);
+      assert.equal(reopened.get(id).failures, 0);
+      const [recovered] = reopened.listPendingCoordinatorStates();
+      assert.equal(recovered.state.status, "failed");
+      assert.equal(recovered.state.failure_scope, "system");
+      assert.equal(recovered.state.predecessor_event_id, running.event_id);
+      assert.equal(recovered.state.next_status, "queued");
+      assert.match(recovered.state.error, /coordinator fence was superseded/i);
+      assert.equal(queue.renewLease(id, "first-worker", first.lease_token, { coordinatorFencingToken: 7 }), false);
+      assert.throws(() => queue.complete(id, "first-worker", first.lease_token, {}), /lease is not owned/);
+      assert.throws(() => queue.fail(id, "first-worker", first.lease_token, "fixture failure"), /lease is not owned/);
+
+      assert.equal(reopened.claim("next-worker", { coordinatorFencingToken: 8 }), null);
+      assert.deepEqual(reopened.listPendingCoordinatorStates(), [recovered]);
+      assert.equal(reopened.acknowledgeCoordinatorState(recovered.event_id), true);
+      const next = reopened.claim("next-worker", { coordinatorFencingToken: 8 });
+      assert.equal(next.id, id);
+      assert.equal(next.attempts, 2);
+      assert.notEqual(next.lease_token, first.lease_token);
+    } finally {
+      reopened.close();
+    }
+  }, options);
+});
+
+test("crashed coordinator worker preserves undelivered running event before fence recovery", async () => {
+  const current = 1_800_000_000_000;
+  await withQueueAsync(async (queue, directory) => {
+    const { id } = queue.add({ title: "Crash before coordinator delivery", payload: {} });
+    const databasePath = join(directory, "factory.sqlite");
+    const moduleUrl = new URL("../lib/agent-factory-local-queue.mjs", import.meta.url).href;
+    const script = [
+      'import { createLocalFactoryQueue } from ' + JSON.stringify(moduleUrl) + ';',
+      'const queue = createLocalFactoryQueue({ databasePath: process.argv[1], now: () => 1800000000000, leaseMs: 600000 });',
+      'if (!queue.claim("crashed-worker", { coordinatorFencingToken: 7 })) process.exit(2);',
+      'process.exit(0);',
+    ].join("\n");
+    const child = spawn(process.execPath, ["--input-type=module", "-e", script, databasePath], {
+      stdio: ["ignore", "ignore", "inherit"],
+    });
+    const exitCode = await new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", resolve);
+    });
+    assert.equal(exitCode, 0);
+    const reopened = createLocalFactoryQueue({ databasePath, now: () => current, leaseMs: 600_000 });
+    try {
+      const [running] = reopened.listPendingCoordinatorStates();
+      assert.equal(running.state.status, "running");
+      assert.equal(running.state.task_id, id);
+      assert.ok(reopened.get(id).lease_expires_at > current);
+      assert.equal(reopened.claim("replacement-worker", { coordinatorFencingToken: 8 }), null);
+      const [pendingRunning, recovered] = reopened.listPendingCoordinatorStates();
+      assert.deepEqual(pendingRunning, running);
+      assert.equal(recovered.state.predecessor_event_id, running.event_id);
+      assert.equal(recovered.state.status, "failed");
+      assert.equal(recovered.state.failure_scope, "system");
+      assert.equal(reopened.get(id).failures, 0);
+      assert.equal(reopened.acknowledgeCoordinatorState(recovered.event_id), false);
+      assert.equal(reopened.acknowledgeCoordinatorState(running.event_id), true);
+      assert.equal(reopened.claim("replacement-worker", { coordinatorFencingToken: 8 }), null);
+      assert.equal(reopened.acknowledgeCoordinatorState(recovered.event_id), true);
+      const next = reopened.claim("replacement-worker", { coordinatorFencingToken: 8 });
+      assert.equal(next.id, id);
+      assert.equal(next.attempts, 2);
+    } finally {
+      reopened.close();
+    }
+  }, { now: () => current, leaseMs: 600_000 });
+});
+
+test("a coordinator claim preserves a live standalone SQLite lease", () => {
+  withQueue((queue) => {
+    const { id } = queue.add({ title: "Standalone work", payload: {} });
+    const standalone = queue.claim("standalone-worker");
+    assert.equal(queue.claim("coordinator-worker", { coordinatorFencingToken: 8 }), null);
+    assert.equal(queue.get(id).status, "running");
+    assert.equal(queue.renewLease(id, "standalone-worker", standalone.lease_token), true);
+    assert.deepEqual(queue.listPendingCoordinatorStates(), []);
+  });
+});
+
 test("coordinator acknowledgement rolls back deletion when delivery journaling fails", () => {
   withQueue((queue, directory) => {
     const { id } = queue.add({ title: "Durable coordinator receipt", payload: {} });
