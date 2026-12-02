@@ -351,6 +351,8 @@ jobs:
               'lib/agent-task-queue.mjs',
               'lib/github-api-client.mjs',
               'lib/github-pagination.mjs',
+              'scripts/report-factory-operations.mjs',
+              'tests/factory-operations-report.test.mjs',
               'lib/agent-path-safety.mjs',
               'lib/agent-scratch-evidence.mjs',
               'lib/agent-publisher-branch.mjs',
