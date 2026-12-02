@@ -91,3 +91,16 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
   }
   assert.doesNotMatch(sqlite[1], /\bnode\s+-e\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
 });
+
+
+test("Windows harness preserves native GitHub CLI auth exit code and classifies missing auth as BLOCKED", () => {
+  const harness = readFileSync(
+    new URL("../scripts/windows/Test-FactoryWorker.ps1", import.meta.url),
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  assert.match(harness, /function Invoke-FactoryNativeExitCode/);
+  assert.match(harness, /gh-auth-failure\.cmd/);
+  assert.match(harness, /Invoke-FactoryNativeExitCode -Executable \$cmd\.Source -Arguments @\("\/c", \$ghAuthFailurePath, "auth", "status"\)/);
+  assert.match(harness, /Invoke-FactoryNativeExitCode -Executable \$gh\.Source -Arguments @\("auth", "status"\)/);
+  assert.match(harness, /Add-Check "GitHub CLI authentication" "BLOCKED"/);
+});
