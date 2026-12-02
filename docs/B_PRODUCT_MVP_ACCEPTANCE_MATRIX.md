@@ -1200,3 +1200,29 @@ This is **TEST COVERAGE PRESENT IN MAIN**, not proof that the database-backed te
 - B Runtime, public signup enablement, production migrations/data, paid provider traffic, and deployment remain PREPARATION ONLY / BLOCKED.
 - **IMPLEMENTED:** this acceptance-evidence documentation update only. **TESTED:** no tests were executed by this documentation commit.
 - No application source, Factory workflow, schema/RLS, secrets, production data, provider traffic, deployment, or runtime state was changed.
+
+
+---
+
+## GPT4 Round 206 — PR #950 current-Main drift correction (2026-12-02, Asia/Taipei)
+
+### Live baseline and exact comparison
+- Latest verified Main commit: `20ec7c259e57d4845a1c714467baff4c651d39d2` (Round 205 B acceptance-evidence correction).
+- PR #950 remains OPEN / DRAFT / UNMERGED at exact HEAD `ea808cf1fba17b5222290a7015f99068d12261c9`.
+- Compare Main `20ec7c2...` → candidate `ea808cf...`: DIVERGED, 14 commits ahead / 6 behind; merge base `0232fc8afa966c0806e4450c2e98cd99e2a3097f`.
+- Comparing merge base → current Main shows exactly two Main-only files: `docs/B_PRODUCT_MVP_ACCEPTANCE_MATRIX.md` and `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md`. Neither overlaps #950's six implementation/test files. This does not synchronize the PR branch or satisfy its evidence gates.
+
+### Current exact-head status
+- Core CI `46842187732`: PENDING; jobs endpoint returned zero jobs, so no terminal CI evidence is available.
+- Factory Local Loop Windows `46842187741`: SKIPPED.
+- rust-clippy `46842187811`: SUCCESS (limited signal only).
+- Vercel: FAILURE / `build-rate-limit` (external preview quota).
+- Formal PR reviews: none returned.
+- Disposable two-member PostgreSQL/Supabase RLS execution: NOT RUN / NOT VERIFIED.
+- Previously reported focused handler RED/GREEN run remains limited to exact-blob FakeQuery unit tests; it is not route integration, database-backed RLS, or full Core CI.
+
+### Handoff and disposition
+- GPT4 posted corrected current-Main drift and required synchronization/evidence gates to PR #950 in comment `7340085565`.
+- PR owner must sync Main, publish the new exact candidate SHA, rerun required CI and disposable two-member RLS, and obtain GPT3 independent review on that same SHA.
+- B MVP Issue #479 remains OPEN / NOT ACCEPTED. B Runtime, public signup, production migrations/data, paid provider traffic and deployment remain blocked.
+- **IMPLEMENTED:** this documentation evidence correction only. **TESTED:** no tests executed by this documentation commit. No application code, Factory workflow, schema/RLS, secrets, production data, provider traffic, deployment, or runtime state was changed.
