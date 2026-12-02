@@ -119,7 +119,9 @@ jobs:
 
       - name: Run CI trigger and security policy regression test
         shell: bash
-        run: node --test tests/ci-trigger-policy.test.mjs
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/ci-trigger-policy.test.mjs 2>&1 | tee "$RUNNER_TEMP/factory-ci-policy-test.log"
 
       - name: Publish exact-head test summary
         if: always()
@@ -135,6 +137,14 @@ jobs:
             else
               echo "Test log was not produced."
             fi
+            echo
+            echo "## CI trigger and security policy regression"
+            echo
+            if [[ -f "$RUNNER_TEMP/factory-ci-policy-test.log" ]]; then
+              cat "$RUNNER_TEMP/factory-ci-policy-test.log"
+            else
+              echo "CI policy test log was not produced."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload exact-head regression evidence
@@ -145,5 +155,6 @@ jobs:
           path: |
             ${{ runner.temp }}/factory-regression-identity.txt
             ${{ runner.temp }}/factory-regression-test.log
+            ${{ runner.temp }}/factory-ci-policy-test.log
           if-no-files-found: warn
           retention-days: 14
