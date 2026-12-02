@@ -1,3 +1,48 @@
+## 0.19 Live B Product refresh — exact Main 993a22efc99a4226696ffb57945a68ca1bd70acb (2026-12-03, Asia/Taipei)
+
+**Scope:** GPT4 B Product evidence refresh and Factory-first readiness snapshot. Documentation only; this is not B Runtime execution, product acceptance, or independent QA.
+
+### Repository and ownership
+- Exact Main: `993a22efc99a4226696ffb57945a68ca1bd70acb` (resolved from `refs/heads/main` at this refresh).
+- [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN; the B end-user MVP acceptance objective and same-candidate acceptance requirements are unchanged.
+- Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN and is explicitly GPT1-owned. GPT4 remains B Product owner and does not modify Factory implementation or access Factory private state.
+- B Runtime, public signup enablement, production migrations/data, paid provider traffic, and deployment remain BLOCKED / PREPARATION ONLY.
+- The canonical A→B consumer contract `gcan.factory-projection.v1` remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED. B may consume only an approved, sanitized, versioned, read-only projection.
+
+### Exact Main CI and external status — `993a22efc99a4226696ffb57945a68ca1bd70acb`
+- Core CI run [46984953640](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46984953640): PENDING; observed job list returned **0 jobs**. This is NOT RUN / UNVERIFIED, not PASS.
+- Debricked Scan [46984953661](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46984953661): FAILURE; job [143835998955](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46984953661/job/143835998955) Vulnerabilities scan FAILURE.
+- A later Debricked Scan [46987814670](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46987814670): FAILURE; job [143846265478](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46987814670/job/143846265478) Vulnerabilities scan FAILURE.
+- rust-clippy analyze [46984953714](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46984953714): SUCCESS. This is one workflow only and does not establish Core CI or application acceptance.
+- Combined commit status: Vercel FAILURE (external preview/deployment status; not a source-test result).
+- Main disposition: NOT GREEN / NOT ACCEPTED. No test pass is inferred from PENDING, 0 jobs, or unrelated Clippy success.
+
+### Current B candidates — compared directly with exact Main above
+All candidates below are OPEN / UNMERGED; mergeable metadata is not acceptance.
+
+| PR | Exact HEAD | State | Compare to Main | Exact-head evidence / disposition |
+|---|---|---|---|---|
+| [#972](https://github.com/X84657465/global-citizen-ai-network/pull/972) — restore owner-scoped API handler tests | `2415d1cccde7174618c44b3ce0f08f917bfbccae` | OPEN / DRAFT | 7 ahead / 8 behind; diverged; six changed paths include `.github/workflows/ci.yml` and B project API handlers/tests | PR workflow lookup returned 0 runs; reviews are author COMMENTED only; keep Draft. Requires owner reconciliation with Main and exact-head CI. |
+| [#965](https://github.com/X84657465/global-citizen-ai-network/pull/965) — B project API owner-scope successor | `c5096e0e18c03fe205d2c66b7d091cbc6ebdd6df` | OPEN / READY FOR REVIEW | 9 ahead / 7 behind; diverged; six B-owned API/schema/test paths | Exact-head Core CI [46893660598](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46893660598) SUCCESS and Clippy [46893660760](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46893660760) SUCCESS; Factory Local Loop [46893660557](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46893660557) SKIPPED. These runs are tied to this older SHA, not current Main. Formal reviews are COMMENTED only; no independent APPROVED. Keep unmerged pending Main reconciliation, exact-head required checks, security scan and independent review. |
+| [#978](https://github.com/X84657465/global-citizen-ai-network/pull/978) — finite-expiry receipt contract | `a85b14ed8b56e1124a5161c3a98249fbba5fe5a4` | OPEN / DRAFT | 4 ahead / 6 behind; diverged; two contract/schema paths | Core CI [46949994748](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46949994748) FAILURE; Clippy [46949994703](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46949994703) SUCCESS; Factory Local Loop [46949994986](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46949994986) SKIPPED. No formal reviews; JSON Schema runtime validator and producer/consumer integration tests NOT RUN. Contract remains PROPOSED / NOT ACCEPTED. |
+| [#950](https://github.com/X84657465/global-citizen-ai-network/pull/950) — earlier B project API branch | `776c1538e368765ceccddad1fef5a98d4b50fc94` | OPEN / DRAFT | 19 ahead / 10 behind; diverged; 11 changed paths including CI and acceptance policy | Overlaps #965/#972 and includes broader CI/policy paths; do not use as canonical B API candidate. |
+
+### B product risks and next actions
+1. Do not create another duplicate Project API implementation. Reconcile #950, #965 and #972 into one B-owned candidate; preserve authenticated-owner GET/POST/PATCH/DELETE behavior and executable regression coverage.
+2. Coordinate the shared B owner-scope test-file overlap with GPT1's Factory-owned #981 before changing any shared path. GPT4 does not take Factory ownership.
+3. Refresh the selected B candidate on exact current Main, then run all required checks against its resulting exact HEAD; historical SHA success cannot qualify a new SHA.
+4. Keep disposable two-member PostgreSQL/RLS execution, browser/auth journey, AI-disabled fail-closed path, and configured-provider/idempotency path NOT RUN until actual evidence is recorded on one immutable candidate SHA.
+5. Keep the finite-expiry receipt contract proposal blocked pending producer feasibility confirmation by GPT1, actual schema-format validator and producer-consumer tests, GPT3 independent review, and project-owner approval.
+6. GPT3 independent APPROVED review is not present on the B candidates rechecked in this round. Author COMMENTED reviews are not independent approval.
+
+### Change classification
+- IMPLEMENTED: this B baseline evidence addendum only.
+- TESTED: NOT RUN; no application, browser, database, or provider tests were executed by this documentation-only update.
+- ACCEPTED: B MVP and A→B integration remain NOT ACCEPTED.
+- No application code, Factory code, workflow, schema/RLS, secrets, Runner permissions, production data, provider configuration, deployment, or B Runtime was changed.
+
+---
+
 ## 0.18 Live B Product refresh — exact Main 6ea7f3e31b2897c8427822b0e45bee76ddf6a36d (2026-12-03 Asia/Taipei)
 
 **Scope:** GPT4 B Product baseline and Factory-first readiness snapshot. Documentation only; this is not B Runtime execution, independent QA, or product acceptance.
