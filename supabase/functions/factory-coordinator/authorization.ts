@@ -135,7 +135,7 @@ export function factoryActionRequiresCurrentMain(action: string): boolean {
 
 // Critical operations recheck main even within a cached run attempt.
 export function factoryActionRequiresUncachedMain(action: string): boolean {
-  return ["acquire", "assert", "reserve_publication", "issue_intake_intent"].includes(action);
+  return ["acquire", "renew", "assert", "persist_state", "reserve_publication", "issue_intake_intent"].includes(action);
 }
 
 export function factoryActionAuthorized(claims: Record<string, unknown>, action: string, scope: unknown): boolean {
