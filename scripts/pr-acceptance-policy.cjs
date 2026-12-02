@@ -32,7 +32,7 @@ function evaluateAcceptance(input) {
   }
   const jobs = Array.isArray(ci.jobs) ? ci.jobs : [];
   for (const name of REQUIRED_CI_JOBS) {
-    const matches = jobs.filter(job => matchesRequiredJobName(name, job?.name));
+    const matches = jobs.filter(job => job?.name === name);
     if (matches.length !== 1) {
       failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
         detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
