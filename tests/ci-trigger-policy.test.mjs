@@ -32,6 +32,13 @@ function findNamedStepBlock(source, name, fromIndex = 0, endIndex = source.lengt
   return source.slice(start, end);
 }
 
+function readStepField(stepBlock, fieldName) {
+  const fieldPattern = new RegExp("^ {8}" + fieldName + ":\\s*(.*?)\\s*$", "gm");
+  const matches = [...stepBlock.matchAll(fieldPattern)];
+  assert.equal(matches.length, 1, "workflow step must define exactly one " + fieldName + " field");
+  return matches[0][1];
+}
+
 test("named workflow step extraction never crosses into a later job", () => {
   const source = [
     "  prepare-task:\n",
@@ -173,8 +180,8 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.ok(quality.includes("github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest'"));
   for (const stepName of ["Verify Windows Runner, Docker and Ollama", "Verify bounded local Ollama inference"]) {
     const step = findNamedStepBlock(workflow, stepName, qualityStart, qualityEnd);
-    assert.match(step, /^\s+if: github\.event_name == 'push'\s*$/m,
-      stepName + " must be restricted to trusted main pushes");
+    assert.equal(readStepField(step, "if"), "github.event_name == 'push'",
+      stepName + " must have exactly one if field restricted to trusted main pushes");
   }
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
     "read-only quality gates must use the Runner's native queue, not the shared durable-state writer lock");
