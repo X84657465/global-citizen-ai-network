@@ -1,7 +1,9 @@
 const REQUIRED_CI_JOBS = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
-  "Windows Ollama and local execution integration",
+  // The PR CI build job checks out trusted main and intentionally skips its host Ollama
+  // checks on pull_request. Candidate Factory integration is enforced by the separate,
+  // artifact-bound Factory E2E gate when changed paths make it applicable.
   "Linux Supabase migrations, PostgreSQL and RLS integration",
 ];
 

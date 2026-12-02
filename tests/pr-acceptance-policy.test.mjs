@@ -23,7 +23,7 @@ function valid(overrides = {}) {
     hasCurrentHeadApproval: true, mergeable: true, draft: false, ...overrides,
   };
 }
-test("accepts four successful required jobs from one exact CI run and attempt", () => {
+test("accepts three successful required CI jobs from one exact CI run and attempt", () => {
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
@@ -703,9 +703,17 @@ test("keeps an in-progress exact-head Preflight on HOLD until its required job i
 });
 
 test("does not treat PR-skipped Ollama integration placeholder as required CI evidence", () => {
-  assert.equal(
-    REQUIRED_CI_JOBS.includes("Windows Ollama and local execution integration"),
-    false,
-    "The PR CI job skips its Ollama checks and cannot count as integration evidence."
-  );
+  const input = valid();
+  const placeholder = {
+    name: "Windows Ollama and local execution integration",
+    runId: 12345, runAttempt: 2, status: "completed", conclusion: "success",
+    steps: [
+      { name: "Verify Windows Runner, Docker and Ollama", status: "completed", conclusion: "skipped" },
+      { name: "Verify bounded local Ollama inference", status: "completed", conclusion: "skipped" }
+    ]
+  };
+  input.ci.jobs.push(placeholder);
+  assert.equal(REQUIRED_CI_JOBS.includes(placeholder.name), false);
+  assert.equal(evaluateAcceptance(input).accepted, true,
+    "A successful wrapper job with skipped Ollama steps must not count as integration evidence.");
 });
