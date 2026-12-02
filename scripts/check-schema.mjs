@@ -466,7 +466,6 @@ assert.ok(reconciliationOperationsPage.includes("event.evidence_reference") &&
   reconciliationOperationsPage.includes("event.actor_id"),
   "Admin reconciliation history must expose evidence, rationale, and accountable actor metadata");
 
-const projectApiHandlers = readText("lib/projects/project-api-handlers.ts");
 assert.ok(projectApiHandlers.includes('new URL(request.url).searchParams.get("includeArchived")'),
   "Project listing must support explicit inclusion of archived records");
 assert.ok(projectApiHandlers.includes('.is("archived_at", null)'),
