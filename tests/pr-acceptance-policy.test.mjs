@@ -661,3 +661,24 @@ test("incomplete immutable inventory cannot exempt a one-file Factory PR", async
   assert.equal(!inventoryComplete || !inventoryStable ||
     isFactoryE2EApplicable(invalidInventorySentinel, 1), true);
 });
+
+test("malformed Preflight and Factory job entries fail closed without throwing", () => {
+  const preflight = valid({
+    preflight: {
+      applicable: true, workflowId: 654,
+      workflowPath: ".github/workflows/agent-task-preflight.yml",
+      event: "pull_request", runId: 456, runAttempt: 3, headSha: sha,
+      status: "completed", conclusion: "success", jobs: [null]
+    }
+  });
+  const preflightResult = evaluateAcceptance(preflight);
+  assert.equal(preflightResult.accepted, false);
+  assert.ok(preflightResult.failures.some(failure => failure.code === "PREFLIGHT_JOB_MISSING"));
+
+  const factory = validFactory({ jobs: [null] });
+  const factoryResult = evaluateAcceptance(valid({ factory }));
+  assert.equal(factoryResult.accepted, false);
+  for (const code of ["FACTORY_JOB_MISSING", "FACTORY_PRODUCER_MISSING", "FACTORY_TRUSTED_JOB_MISSING"]) {
+    assert.ok(factoryResult.failures.some(failure => failure.code === code), code);
+  }
+});
