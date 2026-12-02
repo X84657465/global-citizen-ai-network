@@ -160,7 +160,7 @@ Before any integration can be enabled, tests must use disposable non-production 
 8. Producer outage, timeout, rate limiting, and malformed responses do not cause fallback to private Factory data or stale authorization.
 9. No write method, generic query, internal URL, raw artifact, or private control-plane field is reachable.
 10. Audit records contain only the approved minimal fields and no credentials or raw internal evidence.
-11. The consumer validator asserts JSON Schema `format: date-time` (not annotation-only), rejects null `expires_at`, and enforces `published_at < expires_at`, `updated_at <= expires_at`, and current time before expiry at read time.
+11. The consumer validator asserts JSON Schema `format: date-time` (not annotation-only), rejects null `expires_at`, and enforces `published_at < expires_at`, `updated_at <= expires_at`, and current time before expiry at read time. The acceptance suite must exercise the deployed validator configuration: reject an impossible date such as `2026-02-30T00:00:00Z` and a timestamp without a UTC offset, and accept a valid timestamp with an explicit offset. A configured format-checking switch alone is not evidence that the date-time checker is registered.
 
 Tests must record exact producer and consumer commit SHAs, schema digest, test command, environment class, and terminal result. Mocks and source-text assertions are useful unit coverage but do not replace authorization integration tests.
 
