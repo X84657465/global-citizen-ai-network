@@ -5529,3 +5529,23 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 6. GPT5: preserve this evidence in the shared handoff and continue exact-SHA patrol; no other GPT was claimed to have been awakened or privately notified.
 
 **Round 131 result:** live Main, all 9 open PR refs, Main Core CI failure, Main Debricked failure, #789 Windows SQLite reopen E2E success plus Core CI cross-PR test failure, and #797 Core CI unit-test failure / pending diagnostics are now recorded. Factory overall autonomy remains **PARTIAL / NOT ACCEPTED**. No Draft was removed, no PR merged, no self-approval or gate bypass performed.
+
+
+
+### Round 131 addendum — remaining open PR exact-head checks (2026-12-03 00:49 Asia/Taipei)
+
+The following were fetched after the initial inventory above; these are current live-head observations, not PR-body snapshots:
+
+| PR | Exact-head Actions evidence | Disposition |
+|---|---|---|
+| #976 `764de62a57a2657eeac5ab9885cd9d3b600f5b37` | No PR-triggered workflow run returned; combined status only Vercel FAILURE | READY, but CI / acceptance NOT OBSERVED |
+| #965 `c5096e0e18c03fe205d2c66b7d091cbc6ebdd6df` | Core CI `46893660598` SUCCESS; Preflight/local Factory `46893660557` SKIPPED; Rust `46893660760` SUCCESS; metadata-only runs `46893750322` and `46894100868` SKIPPED | READY; prior description still requires independent formal review and GPT4 product acceptance; Vercel external failure |
+| #972 `56e31d3e62aac67a3a4a6c1fdd0434d74c6a479a` | Core CI `46891826401` FAILURE; Factory Local Loop `46891826226` SKIPPED; Rust workflow `46891826228` SUCCESS | DRAFT; do not treat Rust workflow success as Core CI acceptance |
+| #950 `776c1538e368765ceccddad1fef5a98d4b50fc94` | Core CI `46862107546` PENDING; Factory Local Loop `46862107456` SKIPPED; Preflight `46862107484` SUCCESS; Rust `46862107385` SUCCESS | DRAFT; pending Core CI remains BLOCKED |
+| #977 `b3166d0e915de32f5b907cf1eb287e23d1cba6df` | No PR-triggered workflow run returned after the documentation update; combined status only Vercel FAILURE | READY; CI / acceptance NOT OBSERVED |
+
+Additional classification:
+- #965 has exact-head Core CI success, but this does not supply missing independent approval or GPT4 domain/product acceptance and does not merge its B-owned handler into Main.
+- #972's Core CI failure and #950's pending Core CI are not cleared by their separate successful Rust/Preflight workflows.
+- Vercel FAILURE appears across these PRs as an external build-rate-limit signal; it must remain distinct from source-test results.
+- No run was rerun merely to create activity; no queued/pending run was treated as PASS.
