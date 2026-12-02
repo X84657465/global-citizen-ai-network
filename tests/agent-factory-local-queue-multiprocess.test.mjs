@@ -10,10 +10,16 @@ import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const queueModuleUrl = pathToFileURL(join(repositoryRoot, "lib", "agent-factory-local-queue.mjs")).href;
 
-function runWorker(databasePath, workerId) {
+const leaseMs = 1000;
+
+function runWorker(databasePath, workerId, now) {
   const source = `
     import { createLocalFactoryQueue } from ${JSON.stringify(queueModuleUrl)};
-    const queue = createLocalFactoryQueue({ databasePath: process.env.GCAN_FACTORY_DB, leaseMs: 1000 });
+    const queue = createLocalFactoryQueue({
+      databasePath: process.env.GCAN_FACTORY_DB,
+      leaseMs: ${leaseMs},
+      now: () => ${now},
+    });
     try {
       const task = queue.claim(process.env.GCAN_WORKER_ID);
       process.stdout.write(JSON.stringify(task ? { id: task.id, lease_token: task.lease_token } : null));
@@ -42,7 +48,8 @@ function runWorker(databasePath, workerId) {
 test("independent Node processes share SQLite claim fencing and recover a crashed worker lease", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "gcan-multiprocess-queue-"));
   const databasePath = join(directory, "shared-factory.sqlite");
-  const queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000 });
+  let now = Date.now();
+  const queue = createLocalFactoryQueue({ databasePath, leaseMs, now: () => now });
   t.after(() => {
     queue.close();
     rmSync(directory, { recursive: true, force: true });
@@ -52,21 +59,21 @@ test("independent Node processes share SQLite claim fencing and recover a crashe
   queue.add({ id: "issue-102", title: "Issue 102", payload: {} });
 
   const [workerA, workerB] = await Promise.all([
-    runWorker(databasePath, "process-a"),
-    runWorker(databasePath, "process-b"),
+    runWorker(databasePath, "process-a", now),
+    runWorker(databasePath, "process-b", now),
   ]);
   const claims = [workerA, workerB].filter(Boolean);
   assert.equal(claims.length, 1, "only one independent process may claim while the shared lease is active");
   assert.equal(claims[0].id, firstTask.id, "oldest ready task is claimed first");
   assert.equal(queue.list({ status: "running" }).length, 1, "the shared database must never expose two running tasks");
 
-  // The claiming process has exited without completing the task: model a crashed Worker.
-  await new Promise((resolve) => setTimeout(resolve, 1100));
-  const recovered = await runWorker(databasePath, "process-c");
+  // Advance the shared test clock after the claiming process exits.
+  now += leaseMs + 1;
+  const recovered = await runWorker(databasePath, "process-c", now);
   assert.equal(recovered?.id, firstTask.id, "a new process must recover and reclaim the expired lease");
   assert.notEqual(recovered.lease_token, claims[0].lease_token, "recovery must issue a fresh fencing token");
   assert.throws(
-    () => queue.complete(firstTask.id, "process-a", claims[0].lease_token, { stale: true }),
+    () => queue.complete(firstTask.id, workerA ? "process-a" : "process-b", claims[0].lease_token, { stale: true }),
     /lease is not owned/,
     "the old process token must not complete a recovered task",
   );
