@@ -217,66 +217,6 @@ jobs:
           GCAN_FACTORY_DB: ${{ runner.temp }}/factory-local-e2e-${{ github.run_id }}-${{ github.run_attempt }}.sqlite
         run: node scripts/factory-local-loop-sqlite-smoke.mjs
 
-  linux-local-loop-regression:
-    needs: [detect-factory-scope, resolve-dispatch-target]
-    if: ${jobIf}
-    name: Linux local queue, worker and SQLite read-back
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    timeout-minutes: 25
-    steps:
-      - name: Checkout exact branch revision
-        uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-          ref: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
-
-      - name: Verify exact checked-out candidate
-        env:
-          EXPECTED_CANDIDATE_HEAD: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
-        run: |
-          set -euo pipefail
-          actual="$(git rev-parse HEAD)"
-          if [ "$actual" != "$EXPECTED_CANDIDATE_HEAD" ]; then
-            echo "::error::Candidate checkout does not match the expected exact HEAD."
-            exit 1
-          fi
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v5
-        with:
-          node-version: "22.13.0"
-
-      - name: Verify local Factory source syntax
-        id: factory_syntax
-        run: |
-          set -euo pipefail
-          node --version
-          node --check scripts/factory-local.mjs
-          node --check lib/agent-factory-local-queue.mjs
-          node --check lib/agent-factory-local-worker.mjs
-          node --check lib/agent-factory-local-adapter.mjs
-          node --check lib/agent-factory-local-publisher.mjs
-          node --check lib/agent-factory-local-publication-contract.mjs
-          node --check lib/agent-factory-local-issue-intake.mjs
-          node --check lib/agent-factory-local-sandbox.mjs
-          node --check lib/agent-factory-trusted-oracle.mjs
-
-      - name: Run local Factory queue, adapter, worker and process-tree tests
-        id: local_regression
-        if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}
-        run: |
-          set -euo pipefail
-          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
-
-      - name: Execute one real SQLite-backed local queue task and reopen evidence
-        id: sqlite_readback
-        if: ${{ !cancelled() && steps.local_regression.outcome == 'success' }}
-        env:
-          GCAN_FACTORY_DB: ${{ runner.temp }}/factory-local-e2e-${{ github.run_id }}-${{ github.run_attempt }}.sqlite
-        run: node scripts/factory-local-loop-sqlite-smoke.mjs
-
   windows-local-loop-validation:
     needs: [detect-factory-scope, resolve-dispatch-target]
     if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.detect-factory-scope.result == 'success' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner == 'true') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && needs.resolve-dispatch-target.result == 'success') || (github.event_name == 'push' && github.actor == github.repository_owner && github.ref == 'refs/heads/feat/factory-local-loop-v1')) }}
