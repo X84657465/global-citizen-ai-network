@@ -230,7 +230,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     "database integration must never consume the persistent Windows Runner");
   assert.doesNotMatch(database, /issues:\s*write|pull-requests:\s*read/,
     "read-only database validation must not receive GitHub write permissions");
-  assert.match(database, /project_id = .gcan-ci-\$\{GITHUB_RUN_ID\}./),
+  assert.match(database, /project_id = .gcan-ci-\$\{GITHUB_RUN_ID\}./,
     "Supabase project identity must be isolated by exact workflow run");
   assert.ok(database.includes("supabase/setup-cli@v3"));
   assert.ok(database.includes("version: 3.2.0"));
