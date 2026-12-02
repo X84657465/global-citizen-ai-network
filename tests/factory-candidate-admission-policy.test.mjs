@@ -8,6 +8,40 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable } =
+  require("../scripts/pr-acceptance-policy.cjs");
+
+const FACTORY_V2_ACCEPTANCE_PATHS = [
+  "scripts/agent-factory-v2-controller.mjs",
+  "scripts/generate-agent-plan.mjs",
+  "scripts/generate-agent-patch.mjs",
+  "scripts/apply-agent-patch-to-scratch.mjs",
+  "scripts/publish-agent-patch.mjs",
+  "lib/agent-factory-controller.mjs",
+  "lib/agent-factory-state-machine.mjs",
+  "lib/agent-factory-state-store.mjs",
+  "lib/agent-task-validation.mjs",
+  "lib/agent-task-queue.mjs",
+  "tests/agent-factory-controller.test.mjs",
+  "tests/agent-factory-lifecycle.integration.test.mjs",
+  "tests/agent-factory-state-machine.test.mjs",
+  "tests/agent-factory-state-store.test.mjs",
+  "tests/agent-task-validation.test.mjs",
+  "tests/agent-patch-to-scratch.test.mjs",
+];
+
+
+test("Agent Factory V2 controller and lifecycle paths require trusted candidate admission", () => {
+  for (const path of FACTORY_V2_ACCEPTANCE_PATHS) {
+    assert.equal(isFactoryCandidateAdmissionApplicable([path]), true,
+      "Agent Factory V2 change must require trusted candidate admission: " + path);
+    assert.equal(isFactoryAcceptanceApplicable([path]), false,
+      "ordinary V2 runtime changes must not receive privileged OIDC admission: " + path);
+  }
+});
+
 test("trusted admission run identity binds the PR number and immutable candidate HEAD", () => {
   assert.match(workflow, /^run-name: Factory Trusted Candidate Admission — PR #\$\{\{ github\.event\.pull_request\.number \}\} — HEAD \$\{\{ github\.event\.pull_request\.head\.sha \}\}$/m);
 });
