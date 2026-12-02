@@ -532,7 +532,10 @@ jobs:
               // exposes submitted_at, not a reliable dismissal timestamp for historical reconstruction.
               latestReviewByUser.set(review.user.login, review);
             }
-            const approved = Array.from(latestReviewByUser.values()).some(review =>
+            // An effective unresolved objection is a veto, even when another reviewer approved HEAD.
+            const approved = !Array.from(latestReviewByUser.values()).some(review =>
+              review.user.login !== pr.user.login && review.state === 'CHANGES_REQUESTED'
+            ) && Array.from(latestReviewByUser.values()).some(review =>
               review.user.login !== pr.user.login &&
               review.state === 'APPROVED' &&
               review.commit_id === headSha

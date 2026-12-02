@@ -1092,3 +1092,43 @@ test("Factory E2E classification rejects whitespace-only current and previous pa
   assert.equal(isFactoryE2EApplicable([{ filename: "lib/agent-factory-local-worker.mjs" }], 1), true);
   assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md", status: "renamed", previous_filename: "scripts/factory-local.mjs" }], 1), true);
 });
+
+test("live acceptance and historical audit veto unresolved objections from other reviewers", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const oldSha = "b".repeat(40);
+  const cutoff = Date.parse("2026-12-02T01:00:00Z");
+  const review = (login, state, minute, commit_id = sha) => ({
+    user: { login }, state, commit_id,
+    submitted_at: "2026-12-02T00:" + String(minute).padStart(2, "0") + ":00Z",
+  });
+  const approval = review("reviewer-a", "APPROVED", 1);
+  const objection = review("reviewer-b", "CHANGES_REQUESTED", 2);
+  for (const [file, resultName] of [
+    ["pr-acceptance.yml", "hasCurrentHeadApproval"],
+    ["main-merge-audit.yml", "approved"],
+  ]) {
+    const source = await readFile(new URL("../.github/workflows/" + file, import.meta.url), "utf8");
+    const start = source.indexOf("const latestReviewByUser = new Map();");
+    const endMarker = resultName === "approved" ? "const evaluation =" : "const statusResponse =";
+    const end = source.indexOf(endMarker, start);
+    assert.ok(start >= 0 && end > start, file + ": review aggregation block");
+    const evaluate = new Function("reviews", "pr", "headSha", "evidenceCutoff",
+      source.slice(start, end) + "\nreturn " + resultName + ";");
+    const cases = [
+      ["approval", [approval], true],
+      ["self approval", [review("author", "APPROVED", 1)], false],
+      ["same reviewer objection", [approval, review("reviewer-a", "CHANGES_REQUESTED", 2)], false],
+      ["different reviewer objection", [approval, objection], false],
+      ["later approval", [approval, objection, review("reviewer-b", "APPROVED", 3)], true],
+      ["dismissal", [approval, objection, review("reviewer-b", "DISMISSED", 3)], true],
+      ["unresolved old SHA objection", [approval, review("reviewer-b", "CHANGES_REQUESTED", 2, oldSha)], false],
+      ["old SHA approval", [review("reviewer-a", "APPROVED", 1, oldSha)], false],
+    ];
+    if (resultName === "approved") cases.push(["post-cutoff objection",
+      [approval, { ...objection, submitted_at: "2026-12-02T02:00:00Z" }], true]);
+    for (const [label, records, expected] of cases) {
+      assert.equal(evaluate([...records], { user: { login: "author" } }, sha, cutoff),
+        expected, file + ": " + label);
+    }
+  }
+});

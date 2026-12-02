@@ -607,7 +607,10 @@ jobs:
                 latestReviewByUser.set(review.user.login, review);
               }
             }
-            const hasCurrentHeadApproval = Array.from(latestReviewByUser.values()).some(review =>
+            // An effective unresolved objection is a veto, even when another reviewer approved HEAD.
+            const hasCurrentHeadApproval = !Array.from(latestReviewByUser.values()).some(review =>
+              review.user.login !== pr.user.login && review.state === 'CHANGES_REQUESTED'
+            ) && Array.from(latestReviewByUser.values()).some(review =>
               review.user.login !== pr.user.login &&
               review.state === 'APPROVED' &&
               review.commit_id === headSha
