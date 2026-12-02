@@ -510,4 +510,6 @@ test("trusted PR Acceptance Gate discovers and binds Factory workflow_dispatch a
   assert.match(source, /event: 'workflow_dispatch'/);
   assert.match(source, /dispatchTargetVerified/);
   assert.match(source, /factory-dispatch-target-/);
+  assert.match(source, /const match = \/\^factory-dispatch-target-\\d\+/,
+    "dispatch artifact parser must match numeric PR, run and attempt identifiers");
 });
