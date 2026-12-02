@@ -67,7 +67,7 @@ function isFactoryAcceptanceApplicable(changedFiles) {
   }
   return changedFiles.some(path => PRIVILEGED_FACTORY_ACCEPTANCE_PATHS.has(path) ||
     path.startsWith("supabase/functions/factory-coordinator/") ||
-    /^supabase\\/(?:migrations|tests)\\/[^/]+\\.sql$/.test(path));
+    /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(path));
 }
 
 const CANDIDATE_ADMISSION_POLICY_PATHS = new Set([
