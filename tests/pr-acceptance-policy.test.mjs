@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, matchesPullRequestRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -172,10 +172,13 @@ test("manual PR acceptance dispatch always checks out policy from the repository
   assert.doesNotMatch(source, /github\.event_name == 'workflow_dispatch' && github\.ref/);
 });
 
-test("PR acceptance retains a dedicated serial queue without occupying the Windows Runner queue", async () => {
+test("PR acceptance serializes writes per resolved PR without globally blocking unrelated PRs", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(source, /^concurrency:\r?\n(?:  #[^\n]*\n)*  group: global-citizen-ai-network-pr-acceptance\r?\n  cancel-in-progress: false\r?\n  queue: max$/m);
+  assert.doesNotMatch(source, /^concurrency:/m);
+  assert.match(source, /^    concurrency:\r?\n      group: global-citizen-ai-network-pr-acceptance-\$\{\{ needs\.resolve-pr\.outputs\.pr_number \}\}\r?\n      cancel-in-progress: false\r?\n      queue: max$/m);
+  assert.match(source, /if: needs\.resolve-pr\.result == 'success' && needs\.resolve-pr\.outputs\.pr_number != ''/);
+  assert.doesNotMatch(source, /group: global-citizen-ai-network-pr-acceptance\s*\n/);
   assert.doesNotMatch(source, /group: global-citizen-ai-network-self-hosted-runner/);
 });
 
@@ -357,4 +360,666 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
+});
+
+
+test("Factory acceptance applicability follows changed Factory paths rather than PR numbers", async () => {
+  const oldFactoryPr = [
+    ".github/workflows/factory-local-loop-windows-validation.yml",
+    "lib/agent-factory-local-adapter.mjs",
+    "lib/agent-factory-local-queue.mjs",
+    "tests/agent-factory-local-queue.test.mjs",
+  ];
+  const oldCoordinatorPr = [
+    ".github/workflows/factory-local-loop-windows-validation.yml",
+    "scripts/factory-coordinator-smoke-test.mjs",
+    "lib/agent-factory-coordinator-oidc-identity.mjs",
+    "supabase/functions/factory-coordinator/index.ts",
+    "tests/factory-coordinator-authorization.test.mjs",
+  ];
+  assert.equal(isFactoryAcceptanceApplicable(oldFactoryPr), true,
+    "Factory runtime changes must require the full Windows E2E regardless of PR number");
+  assert.equal(isFactoryAcceptanceApplicable(oldCoordinatorPr), true,
+    "Coordinator and OIDC changes must require the full Windows E2E regardless of PR number");
+  assert.equal(isFactoryAcceptanceApplicable([
+    ".github/workflows/ci.yml",
+    ".github/workflows/factory-candidate-admission.yml",
+    "scripts/factory-candidate-policy-applicability.mjs",
+    "scripts/pr-acceptance-policy.cjs",
+    "tests/pr-acceptance-policy.test.mjs",
+    "tests/factory-candidate-admission-policy.test.mjs",
+  ]), false,
+    "the bootstrap and acceptance-classifier repair must not require a trusted Factory workflow that does not yet exist on Main");
+  assert.equal(isFactoryAcceptanceApplicable([
+    "docs/AGENT_HANDOFF.md",
+    "docs/B_PRODUCT_BASELINE_REPORT.md",
+    "app/api/projects/route.ts",
+  ]), false,
+    "documentation-only and unrelated B Product changes must not trigger Factory E2E");
+  assert.throws(() => isFactoryAcceptanceApplicable([""]), /changed-file paths are required/);
+});
+
+test("trusted PR acceptance workflow derives Factory applicability from paginated changed files", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
+  assert.match(source, /isFactoryAcceptanceApplicable\(/);
+  assert.doesNotMatch(source, /\[706,\s*710\]\.includes\(prNumber\)/);
+});
+
+test("PR acceptance github-script compiles and shares one changed-file snapshot", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const lines = source.replace(/\r\n/g, "\n").split("\n");
+  const evaluateStart = lines.findIndex(line => line.includes("Evaluate exact-head acceptance policy"));
+  assert.ok(evaluateStart >= 0);
+  const start = lines.findIndex((line, index) => index > evaluateStart && line.trim() === "script: |");
+  assert.ok(start >= 0, "expected github-script block");
+  const script = lines.slice(start + 1).map(line => line.slice(12)).join("\n");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", "require", script));
+  assert.equal([...script.matchAll(/const changedFiles =/g)].length, 1);
+  assert.match(script, /changedFiles\.flatMap\(file => \[file\.filename, file\.previous_filename\]/);
+});
+
+
+test("isolated Factory Coordinator changes require full Windows E2E", () => {
+  for (const [path, expected] of [
+    [
+      "supabase/functions/factory-coordinator/index.ts",
+      true
+    ],
+    [
+      "supabase/functions/factory-coordinator/authorization.ts",
+      true
+    ],
+    [
+      "supabase/functions/factory-coordinator/deno.json",
+      true
+    ],
+    [
+      "supabase/functions/factory-coordinator-legacy/index.ts",
+      false
+    ],
+    [
+      "supabase/functions/other/index.ts",
+      false
+    ],
+    [
+      "docs/AGENT_HANDOFF.md",
+      false
+    ]
+  ]) {
+    assert.equal(isFactoryAcceptanceApplicable([path]), expected, path);
+  }
+});
+
+
+test("acceptance rejects incomplete changed-file snapshots before classification", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const begin = source.indexOf("            const changedFiles = await github.paginate(github.rest.pulls.listFiles, {\n              owner, repo, pull_number: prNumber, per_page: 100\n            });\n");
+  const end = source.indexOf("            const preflightApplicable = changedFiles.some(file =>", begin);
+  assert.ok(begin >= 0 && end > begin);
+  const validate = new Function("pr", "changedFiles", source.slice(begin + 166, end));
+  const cases = [
+    ["complete", 1, [{"filename":"a","status":"modified"}], true],
+    ["truncated", 2, [{"filename":"a","status":"modified"}], false],
+    ["unknown count", undefined, [{"filename":"a"}], false],
+    ["duplicate", 2, [{"filename":"a"},{"filename":"a"}], false],
+    ["rename valid", 1, [{"filename":"a","status":"renamed","previous_filename":"b"}], true],
+    ["rename missing source", 1, [{"filename":"a","status":"renamed"}], false],
+    ["empty filename", 1, [{"filename":""}], false],
+    ["invalid previous path", 1, [{"filename":"a","previous_filename":42}], false],
+    ["empty valid", 0, [], true]
+  ];
+  for (const [name, count, files, expected] of cases) {
+    const check = () => validate({ changed_files: count }, files);
+    if (expected) assert.doesNotThrow(check, name);
+    else assert.throws(check, /Incomplete or invalid PR changed-file evidence/, name);
+  }
+  assert.ok(source.includes("currentPrResponse.data.base.sha !== pr.base.sha"));
+  assert.ok(source.includes("currentPrResponse.data.changed_files !== pr.changed_files"));
+});
+
+
+test("candidate admission policy changes require exact CI jobs and executed TAP steps", () => {
+  const { isCandidateAdmissionPolicyApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs","scripts/pr-acceptance-policy.cjs",".github/workflows/pr-acceptance.yml","tests/pr-acceptance-policy.test.mjs"];
+  for (const path of paths) assert.equal(isCandidateAdmissionPolicyApplicable([path]), true);
+  assert.equal(isCandidateAdmissionPolicyApplicable(["docs/a.md"]), false);
+  assert.equal(isCandidateAdmissionPolicyApplicable(["lib/agent-factory-local-worker.mjs"]), false);
+  const required = [
+  {
+    "name": "Generate candidate admission policy TAP — GitHub-hosted",
+    "steps": [
+      "Resolve candidate policy-lane applicability against stable PR identity",
+      "Run candidate admission policy regression tests with TAP evidence",
+      "Upload candidate admission policy TAP"
+    ]
+  },
+  {
+    "name": "Candidate admission policy regression — GitHub-hosted",
+    "steps": [
+      "Require successful candidate TAP producer and explicit applicability",
+      "Checkout trusted base TAP verifier",
+      "Verify immutable trusted parser",
+      "Verify candidate-controlled TAP in isolated job"
+    ]
+  }
+];
+  for (const name of ["missing","valid","skipped-job","wrong-attempt","missing-step","skipped-step","duplicate-step","duplicate-job","unrelated"]) {
+    const input = valid({ candidateAdmissionPolicyApplicable: name !== "unrelated" });
+    const { ci } = input;
+    if (name !== "missing" && name !== "unrelated") ci.jobs.push(...required.map(job => ({
+      name: job.name, runId: ci.runId, runAttempt: ci.runAttempt, status: "completed", conclusion: "success",
+      steps: job.steps.map(name => ({ name, status: "completed", conclusion: "success" }))
+    })));
+    const job = ci.jobs[4];
+    if (name === "skipped-job") job.conclusion = "skipped";
+    if (name === "wrong-attempt") job.runAttempt++;
+    if (name === "missing-step") job.steps.pop();
+    if (name === "skipped-step") job.steps[0].conclusion = "skipped";
+    if (name === "duplicate-step") job.steps.push({ ...job.steps[0] });
+    if (name === "duplicate-job") ci.jobs.push({ ...job });
+    assert.equal(evaluateAcceptance(input).accepted, name === "valid" || name === "unrelated", name);
+  }
+});
+
+test("trusted PR acceptance workflow tolerates an older default-branch policy module", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /typeof policy\.isFactoryAcceptanceApplicable === ['"]function['"]/);
+  assert.match(source, /typeof policy\.isCandidateAdmissionPolicyApplicable === ['"]function['"]/);
+  assert.match(source, /Factory applicability fallback requires complete changed-file paths/);
+  assert.match(source, /Candidate admission applicability fallback requires complete changed-file paths/);
+  assert.doesNotMatch(source, /const \{ evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable \} = policy;/);
+});
+
+test("acceptance uses one resolved PR lock across direct and associated events", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  assert.doesNotMatch(source, /^concurrency:/m);
+  assert.ok(source.includes("group: global-citizen-ai-network-pr-acceptance-" + "$" + "{{ needs.resolve-pr.outputs.pr_number }}"));
+  assert.ok(source.includes("if: needs.resolve-pr.result == 'success' && needs.resolve-pr.outputs.pr_number != ''"));
+  assert.match(source, /permissions:\n      pull-requests: read\n    outputs:/);
+  assert.match(source, /const prNumber = Number\(process.env.RESOLVED_PR_NUMBER\)/);
+  const lines = source.split("\n");
+  const step = lines.findIndex(line => line.includes("Resolve unique PR before acquiring acceptance lock"));
+  const start = lines.findIndex((line, index) => index > step && line.trim() === "script: |");
+  assert.ok(step >= 0 && start > step);
+  let end = start + 1;
+  while (end < lines.length && (lines[end] === "" || lines[end].startsWith("            "))) end++;
+  const script = lines.slice(start + 1, end).map(line => line.slice(12)).join("\n");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const resolve = new AsyncFunction("github", "context", "core", script);
+  const cases = [["direct","pull_request_target",{"pull_request":{"number":929,"head":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}},[],929,0],["review","pull_request_review",{"pull_request":{"number":929,"head":{"sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}},[],929,0],["manual","workflow_dispatch",{"inputs":{"pr_number":"929"}},[],929,0],["associated","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[{"number":929}]}},[],929,0],["missing association","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"open","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],929,1],["ambiguous","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"open","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}},{"number":930,"state":"open","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],null,1],["unrelated","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"open","head":{"ref":"other"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],null,1],["closed","workflow_run",{"workflow_run":{"head_sha":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"closed","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],null,1],["invalid manual","workflow_dispatch",{"inputs":{"pr_number":"0"}},[],null,0],["invalid SHA","workflow_run",{"workflow_run":{"head_sha":"x","head_branch":"branch","pull_requests":[]}},[{"number":929,"state":"open","head":{"ref":"branch"},"base":{"ref":"main","repo":{"full_name":"owner/repo"}}}],null,0],["invalid direct","pull_request_review",{"pull_request":{"number":-1}},[],null,0]];
+  for (const [name, eventName, payload, associated, expected, calls] of cases) {
+    const outputs = {};
+    let count = 0;
+    const summary = { addHeading() { return this; }, addRaw() { return this; }, async write() {} };
+    await resolve({ paginate: async () => { count++; return associated; } },
+      { repo: { owner: "owner", repo: "repo" }, eventName, payload },
+      { setOutput: (key, value) => { outputs[key] = value; }, warning() {}, summary });
+    assert.equal(count, calls, name);
+    assert.equal(outputs.pr_number, expected === null ? undefined : String(expected), name);
+    if (expected === null) assert.equal(outputs.acceptance_result, "NOT_APPLICABLE", name);
+  }
+});
+
+test("conflicting current-head reviews hold acceptance, including on pre-bootstrap trusted policy", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            const latestReviewByUser = new Map();");
+  const end = source.indexOf("            const statusResponse =", start);
+  assert.ok(start >= 0 && end > start);
+  const evaluateReviews = new Function("reviews", "pr", "headSha",
+    source.slice(start, end) + "\nreturn { hasCurrentHeadApproval, hasCurrentHeadChangesRequested };");
+  const cases = [
+  [
+    "author only",
+    [
+      [
+        "owner",
+        "APPROVED"
+      ]
+    ],
+    false,
+    false
+  ],
+  [
+    "independent approval",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ]
+    ],
+    true,
+    false
+  ],
+  [
+    "conflicting independent review",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa2",
+        "CHANGES_REQUESTED"
+      ]
+    ],
+    false,
+    true
+  ],
+  [
+    "same reviewer later rejects",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa1",
+        "CHANGES_REQUESTED"
+      ]
+    ],
+    false,
+    true
+  ],
+  [
+    "same reviewer later approves",
+    [
+      [
+        "qa1",
+        "CHANGES_REQUESTED"
+      ],
+      [
+        "qa1",
+        "APPROVED"
+      ]
+    ],
+    true,
+    false
+  ],
+  [
+    "different reviewer dismissal",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa2",
+        "CHANGES_REQUESTED"
+      ],
+      [
+        "qa2",
+        "DISMISSED"
+      ]
+    ],
+    true,
+    false
+  ],
+  [
+    "old-head rejection",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa2",
+        "CHANGES_REQUESTED",
+        "old"
+      ]
+    ],
+    true,
+    false
+  ],
+  [
+    "old-head approval",
+    [
+      [
+        "qa1",
+        "APPROVED",
+        "old"
+      ]
+    ],
+    false,
+    false
+  ],
+  [
+    "comment does not erase objection",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "qa2",
+        "CHANGES_REQUESTED"
+      ],
+      [
+        "qa2",
+        "COMMENTED"
+      ]
+    ],
+    false,
+    true
+  ],
+  [
+    "author objection excluded",
+    [
+      [
+        "qa1",
+        "APPROVED"
+      ],
+      [
+        "owner",
+        "CHANGES_REQUESTED"
+      ]
+    ],
+    true,
+    false
+  ]
+];
+  for (const [name, rows, approval, objection] of cases) {
+    const reviews = rows.map(([login, state, revision], index) => ({
+      user: { login }, state, commit_id: revision === "old" ? "b".repeat(40) : sha,
+      submitted_at: new Date(Date.UTC(2026, 11, 1, 0, index)).toISOString()
+    }));
+    const evidence = evaluateReviews(reviews, { user: { login: "owner" } }, sha);
+    assert.deepEqual(evidence, { hasCurrentHeadApproval: approval, hasCurrentHeadChangesRequested: objection }, name);
+    const result = evaluateAcceptance(valid(evidence));
+    assert.equal(result.accepted, approval && !objection, name);
+    assert.equal(result.failures.some(f => f.code === "REVIEW_CHANGES_REQUESTED"), objection, name);
+  }
+  assert.equal(evaluateAcceptance(valid({ hasCurrentHeadApproval: true, hasCurrentHeadChangesRequested: true })).accepted, false);
+});
+
+
+test("All top-level SQL migrations and tests require full Factory acceptance in both policy and trusted fallback", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            const isFactoryAcceptanceApplicable =");
+  const end = source.indexOf("            const isCandidateAdmissionPolicyApplicable =", start);
+  assert.ok(start >= 0 && end > start);
+  const fallback = new Function("policy", source.slice(start, end) + "\nreturn isFactoryAcceptanceApplicable;")({});
+  const cases = [
+    [
+      "supabase/migrations/20261128042422_factory_control_plane_fencing.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261128043308_factory_renew_lease_qualify_expiry.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261128070000_factory_publication_monotonicity.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261128071000_factory_task_state_fenced_replay.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261128072000_factory_issue_intake_intents.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261129000000_factory_publication_branch_checkpoint.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261129001000_factory_issue_dispatch_fence.sql",
+      true
+    ],
+    [
+      "supabase/tests/factory_control_fencing.test.sql",
+      true
+    ],
+    [
+      "supabase/tests/factory_issue_intake_intents.test.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261203000000_factory_future_contract.sql",
+      true
+    ],
+    [
+      "supabase/tests/factory_future_contract.test.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261118003031_initial_schema.sql",
+      true
+    ],
+    [
+      "supabase/tests/database_security.test.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261203000000_not_factory_contract.sql",
+      true
+    ],
+    [
+      "supabase/tests/factory_subdir/contract.test.sql",
+      false
+    ],
+    [
+      "supabase/tests/factory_contract.txt",
+      false
+    ],
+    ["supabase/migrations/20261203000000_generic_schema_change.sql", true],
+    ["supabase/tests/generic_schema_contract.sql", true],
+    ["supabase/migrations/README.md", false],
+    ["supabase/tests/notes.md", false],
+    ["supabase/migrations/other/nested.sql", false],
+    ["docs/schema.sql", false]
+  ];
+  for (const [path, expected] of cases) {
+    assert.equal(isFactoryAcceptanceApplicable([path]), expected, path);
+    assert.equal(fallback([path]), expected, "fallback: " + path);
+  }
+});
+
+
+test("Factory test runner and E2E oracle changes require full Factory acceptance", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            const isFactoryAcceptanceApplicable =");
+  const end = source.indexOf("            const isCandidateAdmissionPolicyApplicable =", start);
+  assert.ok(start >= 0 && end > start);
+  const fallback = new Function("policy", source.slice(start, end) + "\nreturn isFactoryAcceptanceApplicable;")({});
+  for (const [path, expected] of [["scripts/run-unit-tests.mjs",true],["tests/factory-local-loop-e2e-oracle.test.mjs",true],["scripts/run-unit-tests.mjs.bak",false],["tests/factory-local-loop-e2e-oracle.test.mjs.bak",false],[".github/workflows/ci.yml",false],["scripts/pr-acceptance-policy.cjs",false],["tests/factory-candidate-admission-policy.test.mjs",false]]) {
+    assert.equal(isFactoryAcceptanceApplicable([path]), expected, path);
+    assert.equal(fallback([path]), expected, "fallback: " + path);
+  }
+});
+
+test("Factory applicability rejects whitespace-only metadata in policy and trusted fallback", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            const isFactoryAcceptanceApplicable =");
+  const end = source.indexOf("            const isCandidateAdmissionPolicyApplicable =", start);
+  assert.ok(start >= 0 && end > start);
+  const fallback = new Function("policy", source.slice(start, end) + "\nreturn isFactoryAcceptanceApplicable;")({});
+  for (const classify of [isFactoryAcceptanceApplicable, fallback]) {
+    for (const path of ["", " ", "\t", "\r\n"]) {
+      assert.throws(() => classify([path]), /changed-file paths/);
+    }
+    assert.equal(classify(["docs/a file.md"]), false);
+    assert.equal(classify(["lib/agent-factory-local-worker.mjs"]), true);
+  }
+});
+
+test("merge audit rejects conflicting effective exact-head reviews at the merge cutoff", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const latestReviewByUser = new Map();");
+  const end = source.indexOf("const evaluation = evaluateAcceptance", start);
+  assert.ok(start >= 0 && end > start);
+  const reduce = new Function("reviews", "pr", "headSha", "evidenceCutoff",
+    source.slice(start, end) + "return { approved, hasCurrentHeadChangesRequested };");
+  const review = (login, state, commit_id = sha, submitted_at = "2026-12-01T00:00:00Z") =>
+    ({ user: { login }, state, commit_id, submitted_at });
+  const approval = review("qa", "APPROVED");
+  const block = review("security", "CHANGES_REQUESTED");
+  const later = "2026-12-01T01:00:00Z";
+  const cases = [
+    ["approval only", [approval], true, false],
+    ["conflicting reviewers", [approval, block], false, true],
+    ["later approval supersedes block", [approval, block, review("security", "APPROVED", sha, later)], true, false],
+    ["dismissed block", [approval, block, review("security", "DISMISSED", sha, later)], true, false],
+    ["comment does not clear block", [approval, block, review("security", "COMMENTED", sha, later)], false, true],
+    ["author block excluded", [approval, review("author", "CHANGES_REQUESTED")], true, false],
+    ["stale head block excluded", [approval, review("security", "CHANGES_REQUESTED", "b".repeat(40))], true, false],
+    ["post-merge block excluded", [approval, review("security", "CHANGES_REQUESTED", sha, "2026-12-03T00:00:00Z")], true, false],
+    ["author approval insufficient", [review("author", "APPROVED")], false, false],
+  ];
+  for (const [name, reviews, approved, hasCurrentHeadChangesRequested] of cases) {
+    const result = reduce([...reviews], { user: { login: "author" } }, sha, Date.parse("2026-12-02"));
+    assert.deepEqual(result, { approved, hasCurrentHeadChangesRequested }, name);
+    assert.equal(evaluateAcceptance(valid({
+      hasCurrentHeadApproval: result.approved,
+      hasCurrentHeadChangesRequested: result.hasCurrentHeadChangesRequested,
+    })).accepted, approved, name);
+  }
+  assert.match(source, /hasCurrentHeadApproval: approved,\s*hasCurrentHeadChangesRequested,/);
+});
+
+test("merge audit uses terminal attempt updated_at only as a conservative historical bound", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const attemptCompletionEvidence =");
+  const end = source.indexOf("const summary =", start);
+  const gateStart = source.indexOf("const attemptBeforeMerge =", end);
+  const gateEnd = source.indexOf("if (attemptBeforeMerge && jobsBeforeMerge)", gateStart);
+  assert.ok(start >= 0 && end > start && gateStart > end && gateEnd > gateStart);
+  const evaluate = new Function("attempt", "selectedJobs", "run", "attemptNumber", "evidenceCutoff",
+    source.slice(start, end) + source.slice(gateStart, gateEnd) + "return attemptBeforeMerge && jobsBeforeMerge;");
+  const cutoff = Date.parse("2026-12-02T03:00:00Z");
+  const attempt = { status: "completed", conclusion: "success",
+    run_started_at: "2026-12-02T02:57:07Z", updated_at: "2026-12-02T02:57:23Z" };
+  const job = { runId: 42, runAttempt: 1, status: "completed", conclusion: "success",
+    completedAt: "2026-12-02T02:57:22Z" };
+  const cases = [
+    ["REST attempt without completed_at", {}, {}, true],
+    ["explicit valid completion", { completed_at: "2026-12-02T02:57:23Z" }, {}, true],
+    ["update after merge", { updated_at: "2026-12-02T03:01:00Z" }, {}, false],
+    ["missing both timestamps", { updated_at: undefined }, {}, false],
+    ["invalid explicit completion", { completed_at: "invalid" }, {}, false],
+    ["completion precedes start", { updated_at: "2026-12-02T02:56:00Z" }, {}, false],
+    ["job precedes attempt", {}, { completedAt: "2026-12-02T02:56:00Z" }, false],
+    ["job later than observation bound", {}, { completedAt: "2026-12-02T02:58:00Z" }, false],
+    ["job after merge", {}, { completedAt: "2026-12-02T03:01:00Z" }, false],
+    ["nonterminal attempt", { status: "in_progress" }, {}, false],
+    ["failed attempt", { conclusion: "failure" }, {}, false],
+    ["skipped required job", {}, { conclusion: "skipped" }, false],
+    ["wrong attempt job", {}, { runAttempt: 2 }, false],
+  ];
+  for (const [name, attemptChanges, jobChanges, expected] of cases) {
+    assert.equal(evaluate({ ...attempt, ...attemptChanges }, [{ ...job, ...jobChanges }],
+      { id: 42 }, 1, cutoff), expected, name);
+  }
+});
+
+
+test("trusted candidate admission is required as an exact base-bound run for applicable PRs", () => {
+  const runId = 67890, runAttempt = 2, baseSha = "c".repeat(40);
+  const validAdmission = {
+    applicable: true, workflowId: 321, workflowPath: ".github/workflows/factory-candidate-admission.yml",
+    event: "pull_request_target", runId, runAttempt, headSha: sha, baseSha,
+    trustedWorkflowSha: baseSha, status: "completed", conclusion: "success",
+    jobs: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(required => ({
+      name: required.name, runId, runAttempt, headSha: baseSha,
+      status: "completed", conclusion: "success",
+      steps: required.steps.map(name => ({ name, status: "completed", conclusion: "success" }))
+    }))
+  };
+  assert.equal(evaluateAcceptance(valid({ candidateAdmissionApplicable: true, candidateAdmission: validAdmission })).accepted, true);
+  const missing = evaluateAcceptance(valid({ candidateAdmissionApplicable: true }));
+  assert.ok(missing.failures.some(item => item.code === "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"));
+  assert.ok(missing.failures.some(item => item.code === "TRUSTED_ADMISSION_JOB_MISSING"));
+  for (const [name, mutate, expected] of [
+    ["wrong candidate SHA", value => { value.headSha = "d".repeat(40); }, "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"],
+    ["wrong trusted base SHA", value => { value.trustedWorkflowSha = "e".repeat(40); }, "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"],
+    ["wrong event", value => { value.event = "pull_request"; }, "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"],
+    ["wrong run attempt", value => { value.jobs[0].runAttempt++; }, "TRUSTED_ADMISSION_JOB_NOT_SUCCESS"],
+    ["skipped job", value => { value.jobs[0].conclusion = "skipped"; }, "TRUSTED_ADMISSION_JOB_NOT_SUCCESS"],
+    ["missing critical step", value => { value.jobs[0].steps.pop(); }, "TRUSTED_ADMISSION_STEP_NOT_SUCCESS"],
+    ["skipped critical step", value => { value.jobs[0].steps[0].conclusion = "skipped"; }, "TRUSTED_ADMISSION_STEP_NOT_SUCCESS"],
+    ["duplicate critical step", value => { value.jobs[0].steps.push({ ...value.jobs[0].steps[0] }); }, "TRUSTED_ADMISSION_STEP_NOT_SUCCESS"]
+  ]) {
+    const admission = structuredClone(validAdmission);
+    mutate(admission);
+    const result = evaluateAcceptance(valid({ candidateAdmissionApplicable: true, candidateAdmission: admission }));
+    assert.ok(result.failures.some(item => item.code === expected), name);
+    assert.equal(result.accepted, false, name);
+  }
+  assert.equal(evaluateAcceptance(valid({ candidateAdmissionApplicable: false })).accepted, true,
+    "non-applicable PRs and the explicit one-time bootstrap exception do not require this lane");
+});
+
+
+test("trusted candidate admission is wired into live acceptance and post-merge audit", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const acceptance = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(acceptance, /Factory Trusted Candidate Admission/);
+  assert.match(acceptance, /event: 'pull_request_target'/);
+  assert.match(acceptance, /candidate\.head\?\.sha === headSha/);
+  assert.match(acceptance, /candidate\.base\?\.sha === pr\.base\.sha/);
+  assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
+  assert.match(acceptance, /prNumber !== 929/);
+  assert.match(acceptance, /factoryApplicable \|\| candidateAdmissionPolicyApplicable/);
+  assert.match(audit, /factoryAdmissionApplicable \|\| candidatePolicyAdmissionApplicable/);
+  assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
+  const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
+  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, evidenceCutoff/);
+  assert.match(policy, /Date\.parse\(run\.updated_at\) <= evidenceCutoff/);
+  assert.match(policy, /candidate\.head\?\.sha === headSha/);
+  assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
+  assert.match(audit, /Trusted candidate admission:/);
+});
+
+
+test("post-merge audit paginates trusted candidate admission runs before exact identity filtering", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(audit, /github\.paginate\(github\.rest\.actions\.listWorkflowRuns/);
+  assert.doesNotMatch(audit, /const admissionRunsResponse = await github\.rest\.actions\.listWorkflowRuns\(/);
+  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns/);
+});
+
+
+test("post-merge audit selects a valid historical admission on page two after 100 newer unrelated runs", () => {
+  const evidenceCutoff = Date.parse("2026-12-02T03:00:00Z");
+  const baseSha = "c".repeat(40);
+  const unrelated = Array.from({ length: 100 }, (_, index) => ({
+    id: 9000 + index, event: "pull_request_target",
+    path: ".github/workflows/factory-candidate-admission.yml",
+    run_attempt: 1, head_sha: "d".repeat(40),
+    updated_at: "2026-12-02T03:01:00Z",
+    pull_requests: []
+  }));
+  const historical = {
+    id: 42, event: "pull_request_target",
+    path: ".github/workflows/factory-candidate-admission.yml",
+    run_attempt: 1, head_sha: baseSha,
+    updated_at: "2026-12-02T02:59:00Z",
+    pull_requests: [{
+      number: 929,
+      head: { sha, ref: "factory/candidate" },
+      base: { ref: "main", sha: baseSha }
+    }]
+  };
+  const allPaginatedRuns = [...unrelated, historical];
+  assert.equal(allPaginatedRuns.slice(0, 100).some(run => run.id === historical.id), false,
+    "the valid historical admission is outside page one");
+  assert.equal(selectCandidateAdmissionRun(allPaginatedRuns, {
+    prNumber: 929, headSha: sha, headRef: "factory/candidate", evidenceCutoff
+  })?.id, historical.id);
 });
