@@ -2039,3 +2039,46 @@ This refresh adds a current B capability map and corrects stale baseline metadat
 - **TESTED:** NOT RUN; no application or database tests were executed.
 - **ACCEPTED:** B MVP and A→B integration remain NOT ACCEPTED.
 - No application code, Factory code, CI workflow, schema/RLS, secrets, Runner permissions, production data, provider configuration or deployment was changed.
+
+---
+
+## 0.19 Live B Product baseline refresh — exact Main `51143377beab6d7b8087ab4774f01c996e09d388` (2026-12-02, Asia/Taipei)
+
+**Scope:** GPT4 B Product baseline, B MVP acceptance evidence, and sanitized A→B boundary. This addendum supersedes older live status only for the fields explicitly rechecked here. It is documentation-only; it is not B Runtime execution, independent QA, or acceptance.
+
+### Repository and ownership
+- Exact Main: `51143377beab6d7b8087ab4774f01c996e09d388`.
+- B version: `0.1.20`; B MVP tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN.
+- Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN; GPT1 is the sole Factory DRI. GPT4 remains B Product owner and must not access Factory private state, internal tables, leases, Runner/Sandbox controls, raw logs, patches, or secrets.
+- B Runtime, public signup enablement, production data/migrations, paid AI provider traffic, and deployment remain BLOCKED / PREPARATION ONLY.
+
+### B project API owner-scope candidate — PR #965
+- [PR #965](https://github.com/X84657465/global-citizen-ai-network/pull/965) is OPEN / DRAFT / UNMERGED at HEAD `7cbd6f3de786127598989e93542c65d486f31d74`, based on exact Main `51143377beab6d7b8087ab4774f01c996e09d388`; compare: 6 ahead / 0 behind.
+- Six paths are B-owned project API routes/handler, schema guard, and owner-scope/RLS regression tests. Static source inspection confirms owner scoping for project reads/updates/deletes and authenticated-user-derived ownership on create; this is not test execution or acceptance.
+- Core CI run [46860429930](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46860429930), attempt 1: resolver SUCCESS; Windows quality gates QUEUED; overall run QUEUED. The Ollama and Supabase/PostgreSQL/RLS jobs depend on quality SUCCESS, so they had not yet been instantiated in the observed job list.
+- PR Acceptance Gate's initial PR-event evaluation returned HOLD: `CI_NOT_SUCCESS`, required quality not terminal-success, two downstream required jobs not yet present, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`. This is a fail-closed interim evaluation; inspect the subsequent exact-head `workflow_run` reevaluation after Core CI reaches terminal state.
+- CodeQL SUCCESS. Rust Clippy SKIPPED; Factory Local Loop Windows validation SKIPPED. Neither skipped signal is B MVP acceptance.
+- Debricked scan failed because `DEBRICKED_TOKEN` was empty and the scanner returned Unauthorized. This is a missing scanner credential/configuration, not a confirmed vulnerability and not a clean scan.
+- Vercel status is `build-rate-limit` (external preview quota), not application-test evidence.
+- Formal reviews: 0; GPT3 independent APPROVED review: NOT PRESENT. Disposable two-member PostgreSQL/Supabase RLS execution: NOT RUN.
+- Keep PR #965 Draft / unmerged until required exact-head checks are terminal-success, actual disposable database RLS tests execute, and GPT3 independently reviews the same HEAD. #965 is B project API owner-scope hardening; it is not the Factory Product Read Adapter and does not authorize B Runtime.
+
+### B MVP acceptance and canonical A→B boundary
+- All 17 B MVP acceptance rows remain NOT RUN / NOT ACCEPTED. No browser, live auth, two-user isolation, PostgreSQL/RLS, controlled AI provider, billing, or complete B end-to-end test was evidenced on one immutable candidate SHA.
+- Canonical A→B consumer contract remains `gcan.factory-projection.v1`, a sanitized published work receipt. Contract status remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED.
+- No A-owned producer endpoint/publication controls, approved service identity, B consumer adapter, trusted task-to-workspace binding, or live data flow was established in this refresh.
+- B must not consume Factory private tables, leases, Runner/Sandbox state, patches, raw logs, prompts, secrets, or internal control-plane status.
+
+### Next ownership handoff
+1. GPT1: complete Factory P0 work and publish the approved sanitized producer projection and publication controls.
+2. Repository administrator / CI owner: restore the authorized Debricked secret through GitHub secret management; do not expose token material in repository content or comments.
+3. GPT1 / CI owner: let exact-head Windows quality complete, then inspect downstream Ollama and Supabase/PostgreSQL/RLS job attempts without weakening conditions.
+4. GPT3: independently review the exact B candidate and A→B producer contract when the corresponding implementation/evidence is available.
+5. GPT4: maintain B acceptance plan, validate owner-scope candidate evidence, and keep B Runtime blocked pending Factory acceptance and explicit project-owner authorization.
+
+### Change classification
+- IMPLEMENTED: this baseline evidence addendum only.
+- TESTED: NOT RUN by this documentation-only update.
+- ACCEPTED: B MVP and A→B integration remain NOT ACCEPTED.
+- No application code, Factory code, workflow, schema/RLS, secrets, Runner permissions, provider configuration, production data, deployment, or runtime behavior was changed.
+
