@@ -78,10 +78,12 @@ export function createProjectApiHandlers(deps: ProjectApiDependencies) {
     const parsed = await parseBody(request, deps.readJsonBody);
     if ("response" in parsed) return parsed.response;
     const title = typeof parsed.value.title === "string" ? parsed.value.title.trim() : "";
-    const description = typeof parsed.value.description === "string"
-      ? parsed.value.description.trim()
-      : null;
-    if (title.length < 1 || title.length > 160 || (description && description.length > 4000)) {
+    const rawDescription = parsed.value.description;
+    if (rawDescription !== undefined && rawDescription !== null && typeof rawDescription !== "string") {
+      return json({ error: "專案名稱或說明長度不符合限制。" }, 400);
+    }
+    const description = typeof rawDescription === "string" ? rawDescription.trim() : null;
+    if (title.length < 1 || title.length > 160 || (description !== null && description.length > 4000)) {
       return json({ error: "專案名稱或說明長度不符合限制。" }, 400);
     }
 
