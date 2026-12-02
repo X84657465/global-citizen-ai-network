@@ -8,6 +8,10 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
+test("trusted admission run identity binds the PR number and immutable candidate HEAD", () => {
+  assert.match(workflow, /^run-name: Factory Trusted Candidate Admission — PR #\\$\\{\\{ github\\.event\\.pull_request\\.number \\}\\} — HEAD \\$\\{\\{ github\\.event\\.pull_request\\.head\\.sha \\}\\}$/m);
+});
+
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
   assert.match(workflow, /^on:\n  pull_request_target:\n/m);
   assert.match(workflow, /branches: \[main\]/);
