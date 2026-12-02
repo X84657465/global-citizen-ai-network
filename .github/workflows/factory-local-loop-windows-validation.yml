@@ -112,13 +112,13 @@ jobs:
             const patterns = [
               /^\.github\/workflows\/factory-[^/]+\.yml$/,
               /^GCAN_FACTORY_WORKER_TEST\.cmd$/,
-              /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)-|ollama-)/,
+              /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure|neural-decision|write-policy|generated-test-contract)-|ollama-)/,
               /^scripts\/(?:factory-|agent-factory-|ollama-|report-factory-|(?:prepare|select|resolve)-agent-task|generate-agent-(?:plan|patch)|apply-agent-patch-to-scratch|publish-agent-patch)/,
               /^scripts\/windows\/(?:Start|Test)-FactoryWorker\.ps1$/,
               /^supabase\/functions\/factory-coordinator\//,
               /^supabase\/migrations\/\d+_factory_/,
               /^supabase\/tests\/factory_/,
-              /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)-|factory-|ollama-)/
+              /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure|neural-decision|write-policy|generated-test-contract)-|factory-|ollama-)/
             ];
             const applicable = !inventoryComplete || files.some(file =>
               [file.filename, file.previous_filename].some(path =>
