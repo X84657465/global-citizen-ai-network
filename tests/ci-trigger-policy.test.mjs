@@ -139,9 +139,9 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
   assert.ok(workflowLevelConcurrency.includes("github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref"));
   assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:"));
 
-  const cancelExpression = /cancel-in-progress:\\s*\\$\\{\\{\\s*([\\s\\S]*?)\\s*\\}\\}/.exec(workflowLevelConcurrency);
+  const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
   assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
-  const groupExpressions = [...workflowLevelConcurrency.matchAll(/\\$\\{\\{\\s*([\\s\\S]*?)\\s*\\}\\}/g)];
+  const groupExpressions = [...workflowLevelConcurrency.matchAll(/\$\{\{\s*([\s\S]*?)\s*\}\}/g)];
   assert.ok(groupExpressions.length >= 2, "CI must expose metadata and concurrency group expressions");
   const groupExpression = groupExpressions[groupExpressions.length - 2][1];
   const contextFor = ({
