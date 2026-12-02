@@ -478,10 +478,18 @@ test("Factory acceptance applicability follows changed Factory paths rather than
   assert.throws(() => isFactoryAcceptanceApplicable([""]), /changed-file paths are required/);
 });
 
-test("trusted PR acceptance workflow derives Factory applicability from paginated changed files", async () => {
+test("trusted PR acceptance uses one immutable base/head changed-file inventory", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
+  assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
+  assert.match(source, /basehead: pr\.base\.sha \+ '\.\.\.' \+ headSha/);
+  assert.match(source, /comparison\.base_commit\?\.sha === pr\.base\.sha/);
+  assert.match(source, /comparisonHead === headSha/);
+  assert.match(source, /pr\.changed_files <= 300/);
+  assert.match(source, /comparisonFiles\.length === pr\.changed_files/);
+  assert.match(source, /!inventoryComplete/);
+  assert.doesNotMatch(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
+  assert.match(source, /isFactoryCandidateAdmissionApplicable\(/);
   assert.match(source, /isFactoryAcceptanceApplicable\(/);
   assert.doesNotMatch(source, /\[706,\s*710\]\.includes\(prNumber\)/);
 });
@@ -1123,3 +1131,17 @@ test("malformed null CI, Preflight, and Factory jobs fail closed without throwin
   assert.ok(evaluateAcceptance(factoryInput).failures.some(item => item.code === "FACTORY_JOB_MISSING"));
 });
 
+
+
+test("acceptance changed-file inventory is bound to immutable base/head SHAs and fails closed when capped", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
+  assert.match(source, /basehead: pr\.base\.sha \+ '\.\.\.' \+ headSha/);
+  assert.match(source, /comparison\.base_commit\?\.sha === pr\.base\.sha/);
+  assert.match(source, /comparisonHead === headSha/);
+  assert.match(source, /pr\.changed_files <= 300/);
+  assert.match(source, /comparisonFiles\.length === pr\.changed_files/);
+  assert.match(source, /!inventoryComplete/);
+  assert.doesNotMatch(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
+});
