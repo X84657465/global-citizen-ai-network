@@ -840,3 +840,19 @@ test("Factory test runner and E2E oracle changes require full Factory acceptance
     assert.equal(fallback([path]), expected, "fallback: " + path);
   }
 });
+
+test("Factory applicability rejects whitespace-only metadata in policy and trusted fallback", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            const isFactoryAcceptanceApplicable =");
+  const end = source.indexOf("            const isCandidateAdmissionPolicyApplicable =", start);
+  assert.ok(start >= 0 && end > start);
+  const fallback = new Function("policy", source.slice(start, end) + "\nreturn isFactoryAcceptanceApplicable;")({});
+  for (const classify of [isFactoryAcceptanceApplicable, fallback]) {
+    for (const path of ["", " ", "\t", "\r\n"]) {
+      assert.throws(() => classify([path]), /changed-file paths/);
+    }
+    assert.equal(classify(["docs/a file.md"]), false);
+    assert.equal(classify(["lib/agent-factory-local-worker.mjs"]), true);
+  }
+});
