@@ -1286,7 +1286,7 @@ test("dependency scanning stays blocking with npm audit fallback when Debricked 
     "the fallback must perform a real blocking dependency vulnerability audit");
   assert.match(scanSection, /if: \$\{\{ env\.DEBRICKED_TOKEN != '' \}\}/,
     "Debricked must run whenever its credential is configured");
-  assert.ok(scanSection.includes("- uses: debricked/actions@v4"));
+  assert.ok(scanSection.includes("uses: debricked/actions@v4"));
   assert.doesNotMatch(scanSection, /continue-on-error:/,
     "neither scanner may be converted into a soft failure");
 });
