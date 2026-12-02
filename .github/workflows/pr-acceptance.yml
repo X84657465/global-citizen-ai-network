@@ -8,7 +8,7 @@ on:
   pull_request_review:
     types: [submitted, edited, dismissed]
   workflow_run:
-    workflows: ["CI", "AI Agent Task Preflight", "Factory Local Loop Windows Validation"]
+    workflows: ["CI", "AI Agent Task Preflight", "Factory Local Loop Windows Validation", "Factory Trusted Candidate Admission"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -406,6 +406,63 @@ jobs:
               }
             }
 
+            // PR #929 is the one-time bootstrap: this workflow is not present on main
+            // until #929 is merged. Every later applicable PR must have this trusted-base run.
+            const candidateAdmissionPolicyApplicable = prNumber !== 929 &&
+              isCandidateAdmissionPolicyApplicable(changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean)));
+            let candidateAdmission = { applicable: candidateAdmissionPolicyApplicable, status: candidateAdmissionPolicyApplicable ? 'missing' : 'not_applicable' };
+            if (candidateAdmissionPolicyApplicable) {
+              const admissionWorkflowResponse = await github.request(
+                'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
+                { owner, repo, workflow_id: 'factory-candidate-admission.yml', headers: { accept: 'application/vnd.github+json' } }
+              );
+              const admissionWorkflow = admissionWorkflowResponse.data;
+              if (admissionWorkflow.path !== '.github/workflows/factory-candidate-admission.yml') {
+                throw new Error('Trusted candidate admission workflow path did not match the required workflow.');
+              }
+              const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', per_page: 100
+              });
+              const matchingAdmissionRuns = admissionRuns.filter(run =>
+                run.event === 'pull_request_target' &&
+                normalizeWorkflowPath(run.path) === '.github/workflows/factory-candidate-admission.yml' &&
+                run.head_sha === pr.base.sha &&
+                Array.isArray(run.pull_requests) && run.pull_requests.some(candidate =>
+                  candidate.number === prNumber &&
+                  candidate.head?.sha === headSha &&
+                  candidate.head?.ref === pr.head.ref &&
+                  candidate.base?.ref === 'main' &&
+                  candidate.base?.sha === pr.base.sha
+                ) &&
+                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
+              ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+              const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
+              candidateAdmission = {
+                applicable: true, workflowId: admissionWorkflow.id,
+                workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                runId: selectedAdmissionRun ? selectedAdmissionRun.id : null,
+                runAttempt: selectedAdmissionRun ? selectedAdmissionRun.run_attempt : null,
+                headSha, baseSha: pr.base.sha,
+                trustedWorkflowSha: selectedAdmissionRun ? selectedAdmissionRun.head_sha : null,
+                status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
+                conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
+                jobs: []
+              };
+              if (selectedAdmissionRun) {
+                const admissionJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: selectedAdmissionRun.id,
+                  attempt_number: selectedAdmissionRun.run_attempt, per_page: 100
+                });
+                candidateAdmission.jobs = admissionJobsResponse.data.jobs.map(job => ({
+                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                    name: step.name, status: step.status, conclusion: step.conclusion
+                  })) : []
+                }));
+              }
+            }
+
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
@@ -441,6 +498,8 @@ jobs:
             const evaluation = evaluateAcceptance({
               currentHeadSha: headSha,
               candidateAdmissionPolicyApplicable: isCandidateAdmissionPolicyApplicable(changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean))),
+              candidateAdmissionApplicable: candidateAdmission.applicable,
+              candidateAdmission,
               ci,
               preflight,
               factory,
