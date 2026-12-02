@@ -167,7 +167,8 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
   const quality = workflow.slice(qualityStart, qualityEnd);
-  assert.ok(quality.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(quality.includes("github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest'"));
+  assert.ok(quality.includes("if: github.event_name == 'push'"), "local Docker/Ollama checks must run only on trusted main pushes");
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
     "read-only quality gates must use the Runner's native queue, not the shared durable-state writer lock");
   assert.ok(quality.includes("does not mutate durable Factory state"));
@@ -190,7 +191,8 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: databaseStart, end: databaseEnd } = findJobSection(workflow, "database");
   const database = workflow.slice(databaseStart, databaseEnd);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest'"),
+    "pull-request Supabase/RLS integration must use hosted Windows instead of waiting for the local runner");
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "run-isolated Supabase integration must not consume durable Factory state-writer slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
@@ -529,6 +531,7 @@ test("CI verifies Docker Engine and Ollama API/model availability on the Windows
   const end = workflow.indexOf("- name: Migration filename safety guard", start);
   assert.ok(start >= 0 && end > start, "runner capability verification step must exist");
   const section = workflow.slice(start, end);
+  assert.ok(section.includes("if: github.event_name == 'push'"), "local Docker/Ollama checks must not block hosted PR validation");
   assert.ok(section.includes("docker info"), "Docker Engine health must be checked");
   assert.ok(section.includes("OLLAMA_BASE_URL"));
   assert.ok(section.includes("/api/tags"), "Ollama API must be queried");
@@ -587,7 +590,8 @@ test("preflight reserves and releases V2 leases and does not overproduce roadmap
 test("Supabase database and RLS integration uses run-isolated resources outside the durable state-writer queue", () => {
   const { start, end } = findJobSection(workflow, "database");
   const database = workflow.slice(start, end);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest'"),
+    "pull-request Supabase/RLS integration must use hosted Windows instead of waiting for the local runner");
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "isolated database validation must not consume durable Factory state-writer queue slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
