@@ -265,6 +265,7 @@ test("superseded acceptance evaluations fail before writing advisory state", asy
   };
   for (const changed of [
     { head: { ...pr.head, sha: "b".repeat(40) } },
+    { base: { ...pr.base, sha: "c".repeat(40) } },
     { base: { ref: "other" } },
     { draft: true },
   ]) {
@@ -357,4 +358,92 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
+});
+
+
+test("Factory E2E applicability fails closed for incomplete or malformed changed-file inventories", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  for (const input of [
+    [null], [{}], [{ filename: "" }], [{ filename: "   " }],
+    [{ filename: "README.md", status: "renamed" }],
+    [{ filename: "README.md", previous_filename: null }],
+    [""], [null, { filename: "README.md" }]
+  ]) assert.equal(isFactoryE2EApplicable(input, input.length), true, JSON.stringify(input));
+  assert.equal(isFactoryE2EApplicable(["README.md"], 2), true);
+  assert.equal(isFactoryE2EApplicable(Array(3000).fill("README.md"), 3000), true);
+});
+
+test("Factory E2E applicability detects current and renamed Factory paths but not valid docs-only changes", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md" }], 1), false);
+  assert.equal(isFactoryE2EApplicable([{ filename: ".github/workflows/pr-acceptance.yml" }], 1), false);
+  assert.equal(isFactoryE2EApplicable([{ filename: "lib/agent-factory-local-queue.mjs" }], 1), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "README.md", status: "renamed",
+    previous_filename: "lib/agent-factory-local-queue.mjs" }], 1), true);
+});
+
+test("trusted Factory E2E admission remains limited to the historical same-repository owner PRs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
+  const jobGuard = source.match(/^\s+if:\s*(.+)$/m)?.[1] ?? "";
+  assert.match(jobGuard, /github\.event\.pull_request\.head\.repo\.full_name\s*==\s*github\.repository/);
+  assert.match(jobGuard, /github\.event\.pull_request\.user\.login\s*==\s*github\.repository_owner/);
+  assert.match(jobGuard, /pull_request\.number\s*==\s*706/);
+  assert.match(jobGuard, /pull_request\.number\s*==\s*710/);
+  assert.match(source, /runs-on:\s*\[self-hosted, Windows, X64\]/);
+});;
+
+
+test("Factory E2E applicability fails closed when the expected changed-file count is absent or invalid", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const docsOnly = [{ filename: "README.md" }];
+  for (const count of [undefined, null, NaN, -1, 1.5, "1"]) {
+    assert.equal(isFactoryE2EApplicable(docsOnly, count), true, String(count));
+  }
+  assert.equal(isFactoryE2EApplicable(docsOnly), true);
+});
+
+test("acceptance inventory is invalidated when the PR base commit changes during evaluation", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /currentPrResponse\.data\.base\.sha !== pr\.base\.sha/);
+});
+
+test("Factory E2E concurrency preserves the primary PR queue and cancellation boundary", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
+  const group = source.match(/^  group: (.+)$/m)?.[1] ?? "";
+  const cancel = source.match(/^  cancel-in-progress: (.+)$/m)?.[1] ?? "";
+  assert.match(group, /pull_request\.number\s*!=\s*706/);
+  assert.match(group, /factory-local-loop-windows-validation-excluded-pr/);
+  assert.match(cancel, /pull_request\.number\s*==\s*706/);
+  assert.match(cancel, /github\.event\.action\s*==\s*'synchronize'/);
+});;
+
+test("acceptance changed-file inventory is bound to immutable base/head SHAs and fails closed when capped", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
+  assert.match(source, /basehead: pr\.base\.sha \+ '\.\.\.' \+ headSha/);
+  assert.match(source, /comparison\.base_commit\?\.sha === pr\.base\.sha/);
+  assert.match(source, /comparisonHead === headSha/);
+  assert.match(source, /pr\.changed_files <= 300/);
+  assert.match(source, /comparisonFiles\.length === pr\.changed_files/);
+  assert.match(source, /!inventoryComplete/);
+  assert.doesNotMatch(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
+});
+
+
+test("Factory E2E applicability includes neural decision, write policy, and generated-test contract paths", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  for (const path of [
+    "lib/agent-neural-decision.mjs",
+    "lib/agent-write-policy.mjs",
+    "lib/agent-generated-test-contract.mjs",
+    "tests/agent-neural-decision.test.mjs",
+    "tests/agent-write-policy.test.mjs",
+    "tests/agent-generated-test-contract.test.mjs"
+  ]) {
+    assert.equal(isFactoryE2EApplicable([{ filename: path }], 1), true, path);
+  }
 });
