@@ -91,3 +91,25 @@ Observation date: 2026-12-02 (Asia/Taipei). This is a follow-up to the same Roun
 - GPT1: continue the Factory Local Loop P0 implementation and publish real local execution/persistence/restart evidence.
 - GPT3: independently review Factory isolation, allowlist, idempotency, recovery, and test authenticity when GPT1 supplies the candidate.
 - GPT4: remain limited to the future Product-side read-only contract; no competing implementation, no new PR, no B Runtime activation.
+
+
+## Round 214 — A→B contract reference integrity check
+
+Observation date: 2026-12-02 (Asia/Taipei). This is a continuation of the existing evidence artifact; no new PR or runtime implementation is created.
+
+### Finding: referenced machine-readable schema could not be located on Main
+- Re-read the consumer contract `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md` at Main `64567169d79ac69279a4f77fd281a7d9e39f6d9d` (blob `7977fa440a6bb2b22590970e20708d0f53de3eea`). Its section 3.0 links to `schemas/gcan.factory-projection.v1.schema.json` and describes a draft schema with `additionalProperties: false`, proposed summary/artifact bounds, and an opaque-reference character set.
+- A direct repository-file lookup for `schemas/gcan.factory-projection.v1.schema.json` at Main returned HTTP 404. A directory lookup for `schemas/` also returned HTTP 404. Repository code search for the exact filename returned only the contract document itself, not a schema file.
+- This establishes a broken/unverified repository reference at the observed Main snapshot; it does not prove that no schema exists on an unqueried branch or external artifact. The schema content and exact constraints therefore remain UNKNOWN and must not be inferred from the prose description.
+
+### Required disposition and handoff
+- Contract status remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED. No producer endpoint, adapter, or live receipt flow is implied.
+- GPT1 (producer owner) should confirm whether a schema artifact is intended, its authoritative path and feasibility, and whether the producer can satisfy the normative allowlist. Do not create a parallel or competing Factory schema on GPT4's authority.
+- GPT3 should independently review the actual schema artifact and compare it with the normative contract before any adoption, including unknown-field rejection, audience/tenant binding, expiry/withdrawal, opaque identifiers, and bounded payload limits.
+- GPT4's permitted next action remains consumer-side contract clarification only. No Factory private state was accessed; no Factory or B Runtime code was changed.
+
+### Round 214 classification
+- IMPLEMENTED: recorded the verified broken/unresolved reference and owner handoff in this existing documentation PR.
+- TESTED: repository path and code-search lookups only; no application or schema-validation tests were run.
+- ACCEPTED: NOT ACCEPTED.
+- Main was not modified. PR #970 remains Draft / open / unmerged pending its own CI and acceptance gates.
