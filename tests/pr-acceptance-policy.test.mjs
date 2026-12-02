@@ -740,7 +740,7 @@ test("merge audit accepts pre-merge evidence for the event HEAD after the source
         assert.equal(params.head_sha, sha);
         return [run];
       }
-      if (endpoint === reviews) return [{ user: { login: "reviewer" }, state: "APPROVED",
+      if (endpoint === reviews) return [{ user: { login: "reviewer", type: "User" }, state: "APPROVED",
         commit_id: sha, submitted_at: completedAt }];
       assert.ok(endpoint === files || endpoint === checkRuns);
       return [];
@@ -802,7 +802,7 @@ test("merge audit accepts empty association with immutable closed-event identity
       }
       if (endpoint === pulls) return [eventPr];
       if (endpoint === events) return [{ event: "merged", created_at: eventPr.merged_at }];
-      if (endpoint === reviews) return [{ user: { login: "reviewer" }, state: "APPROVED",
+      if (endpoint === reviews) return [{ user: { login: "reviewer", type: "User" }, state: "APPROVED",
         commit_id: sha, submitted_at: completedAt }];
       assert.ok(endpoint === files || endpoint === checkRuns);
       return [];
@@ -861,7 +861,7 @@ test("merge audit accepts documented workflow attempt updated_at without complet
         assert.equal(params.head_sha, sha);
         return [run];
       }
-      if (endpoint === reviews) return [{ user: { login: "reviewer" }, state: "APPROVED",
+      if (endpoint === reviews) return [{ user: { login: "reviewer", type: "User" }, state: "APPROVED",
         commit_id: sha, submitted_at: completedAt }];
       assert.ok(endpoint === files || endpoint === checkRuns || endpoint === github.rest.issues.listForRepo);
       return [];
@@ -1002,7 +1002,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
           if (mode === "changed-files-rename-missing-source") return [{ filename: "docs/renamed-cli.md", status: "renamed" }];
           return mode === "changed-files-incomplete" ? [] : [{ filename: "docs/renamed-cli.md", previous_filename: "scripts/factory-local.mjs" }];
         }
-        return endpoint === reviews ? [{user:{login:"reviewer"},state:"APPROVED",commit_id:sha,submitted_at:end}] :
+        return endpoint === reviews ? [{user:{login:"reviewer",type:"User"},state:"APPROVED",commit_id:sha,submitted_at:end}] :
         endpoint === checkRuns || endpoint === issues ? [] : assert.fail("unexpected API");
       }
     };
@@ -1097,8 +1097,8 @@ test("live acceptance and historical audit veto unresolved objections from other
   const { readFile } = await import("node:fs/promises");
   const oldSha = "b".repeat(40);
   const cutoff = Date.parse("2026-12-02T01:00:00Z");
-  const review = (login, state, minute, commit_id = sha) => ({
-    user: { login }, state, commit_id,
+  const review = (login, state, minute, commit_id = sha, type = "User") => ({
+    user: { login, type }, state, commit_id,
     submitted_at: "2026-12-02T00:" + String(minute).padStart(2, "0") + ":00Z",
   });
   const approval = review("reviewer-a", "APPROVED", 1);
@@ -1117,6 +1117,12 @@ test("live acceptance and historical audit veto unresolved objections from other
     const cases = [
       ["approval", [approval], true],
       ["self approval", [review("author", "APPROVED", 1)], false],
+      ["case-insensitive self approval", [review("AUTHOR", "APPROVED", 1)], false],
+      ["bot approval", [review("automation[bot]", "APPROVED", 1, sha, "Bot")], false],
+      ["missing reviewer type", [{ ...approval, user: { login: "reviewer-a" } }], false],
+      ["case-insensitive later approval", [objection, review("REVIEWER-B", "APPROVED", 3)], true],
+      ["case-insensitive later objection", [approval, review("REVIEWER-A", "CHANGES_REQUESTED", 3)], false],
+      ["case-insensitive dismissal", [approval, objection, review("REVIEWER-B", "DISMISSED", 3)], true],
       ["same reviewer objection", [approval, review("reviewer-a", "CHANGES_REQUESTED", 2)], false],
       ["different reviewer objection", [approval, objection], false],
       ["later approval", [approval, objection, review("reviewer-b", "APPROVED", 3)], true],

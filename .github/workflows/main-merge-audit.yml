@@ -524,6 +524,7 @@ jobs:
               owner, repo, pull_number: prNumber, per_page: 100
             });
             const latestReviewByUser = new Map();
+            const authorLogin = pr.user?.login?.toLowerCase();
             const effectiveReviewStates = new Set(['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED']);
             reviews.sort((a, b) => Date.parse(a.submitted_at || '') - Date.parse(b.submitted_at || ''));
             for (const review of reviews) {
@@ -532,14 +533,15 @@ jobs:
                   !Number.isFinite(submittedAt) || submittedAt > evidenceCutoff) continue;
               // DISMISSED reviews are conservatively treated as non-approvals. The Reviews API
               // exposes submitted_at, not a reliable dismissal timestamp for historical reconstruction.
-              latestReviewByUser.set(review.user.login, review);
+              latestReviewByUser.set(review.user.login.toLowerCase(), review);
             }
             // An effective unresolved objection is a veto, even when another reviewer approved HEAD.
-            const approved = !Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login !== pr.user.login && review.state === 'CHANGES_REQUESTED'
+            const approved = Boolean(authorLogin) && !Array.from(latestReviewByUser.values()).some(review =>
+              review.user.login.toLowerCase() !== authorLogin && review.state === 'CHANGES_REQUESTED'
             ) && Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login !== pr.user.login &&
+              review.user.login.toLowerCase() !== authorLogin &&
               review.state === 'APPROVED' &&
+              review.user.type === 'User' &&
               review.commit_id === headSha
             );
 

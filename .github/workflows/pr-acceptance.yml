@@ -602,19 +602,21 @@ jobs:
               owner, repo, pull_number: prNumber, per_page: 100
             });
             const latestReviewByUser = new Map();
+            const authorLogin = pr.user?.login?.toLowerCase();
             const effectiveReviewStates = new Set(['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED']);
             reviews.sort((a, b) => new Date(a.submitted_at || 0) - new Date(b.submitted_at || 0));
             for (const review of reviews) {
               if (review.user && review.user.login && effectiveReviewStates.has(review.state)) {
-                latestReviewByUser.set(review.user.login, review);
+                latestReviewByUser.set(review.user.login.toLowerCase(), review);
               }
             }
             // An effective unresolved objection is a veto, even when another reviewer approved HEAD.
-            const hasCurrentHeadApproval = !Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login !== pr.user.login && review.state === 'CHANGES_REQUESTED'
+            const hasCurrentHeadApproval = Boolean(authorLogin) && !Array.from(latestReviewByUser.values()).some(review =>
+              review.user.login.toLowerCase() !== authorLogin && review.state === 'CHANGES_REQUESTED'
             ) && Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login !== pr.user.login &&
+              review.user.login.toLowerCase() !== authorLogin &&
               review.state === 'APPROVED' &&
+              review.user.type === 'User' &&
               review.commit_id === headSha
             );
 
