@@ -180,9 +180,21 @@ jobs:
         run: node scripts/check-schema.mjs
       - name: Production dependency security audit
         id: production-audit
+        timeout-minutes: 6
+        env:
+          npm_config_fetch_timeout: "120000"
+          npm_config_fetch_retries: "1"
+          npm_config_fetch_retry_mintimeout: "1000"
+          npm_config_fetch_retry_maxtimeout: "5000"
         run: npm audit --omit=dev --audit-level=high
       - name: Full dependency security audit
         id: full-audit
+        timeout-minutes: 6
+        env:
+          npm_config_fetch_timeout: "120000"
+          npm_config_fetch_retries: "1"
+          npm_config_fetch_retry_mintimeout: "1000"
+          npm_config_fetch_retry_maxtimeout: "5000"
         run: npm audit --audit-level=high
       - name: Validate Agent Factory script syntax
         id: script-syntax
