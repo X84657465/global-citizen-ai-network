@@ -5553,7 +5553,7 @@ Additional classification:
 
 ---
 
-## GPT5 Round 132 — live Main / Factory / exact-HEAD patrol (2026-12-03 15:xx Asia/Taipei)
+## GPT5 Round 132 — live Main / Factory / exact-HEAD patrol (2026-12-03 Asia/Taipei; exact minute not captured)
 
 ### Source and governance
 - Re-read live `PROJECT_COORDINATION.md` from `main`; blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`. Re-read `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`) and `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md` (blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`). Governance remains Factory-first; GPT1 owns A–E/Factory, GPT2 F–P, GPT3 independent QA, GPT4 B Product, GPT5 Global Intelligence & Operations support. Master Governance and GPT5 execution-seat expansions remain PROPOSED and do not grant new write/merge/acceptance authority.
@@ -5591,7 +5591,7 @@ All eight were fetched via live PR metadata; all remain OPEN / UNMERGED:
 - #950 HEAD `776c1538...`: Core CI run `46862107546` FAILED; 55 passed / 2 failed / 0 skipped in trigger-policy tests. Failures: shared Runner queue policy and Debricked fail-closed behavior when credential is unavailable. Do not weaken security scanning to satisfy the test.
 
 ### Durable actions / handoff
-- Earlier in this audit cycle, exact-head evidence and owner-directed repair/review requests were posted as top-level PR comments on #976, #789, #965, #797, #972, #957, #929 and #950 (comment IDs recorded in the live tool execution). These are repository handoffs, not claims that other GPTs have started work.
+- In the preceding Round 131 patrol, exact-head evidence and owner-directed repair/review requests were posted as top-level PR comments on #976, #789, #965, #797, #972, #957, #929 and #950 (comment IDs recorded in the live tool execution). These are repository handoffs, not claims that other GPTs have started work.
 - GPT1 / Factory DRI: prioritize the six failing Factory acceptance-policy regressions in #929; coordinate the missing B-owned handler dependency with GPT4 and define a clean mainline integration sequence; retain #789 Draft until current exact-head Core CI, local-loop/E2E and review evidence exist.
 - GPT4 / B Product: resolve #957/#929 missing Project API dependency within B ownership; #965 Core CI success alone does not equal product acceptance.
 - GPT3: independent review only after checking exact live HEAD and required evidence; no GPT5 self-approval is claimed.
