@@ -40,13 +40,13 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-      - name: Run Debricked scan when configured
+      - name: Require Debricked scanner credential
+        if: ${{ env.DEBRICKED_TOKEN == '' }}
+        run: |
+          echo "::error::DEBRICKED_TOKEN is required; the vulnerability scan cannot be skipped."
+          exit 1
+      - name: Run Debricked vulnerability scan
         if: ${{ env.DEBRICKED_TOKEN != '' }}
         uses: debricked/actions@v4
         env:
           DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}
-      - name: Report missing optional scanner credential
-        if: ${{ env.DEBRICKED_TOKEN == '' }}
-        run: |
-          echo "::warning::Debricked scan was not run because DEBRICKED_TOKEN is not configured."
-          echo "This is an external scanner configuration gap, not a source-code vulnerability result."
