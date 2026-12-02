@@ -7,13 +7,13 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
-test("Factory Windows E2E supersedes stale PR synchronize runs only", () => {
+test("Factory Windows E2E cancels stale synchronize runs only within the matching PR group", () => {
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
   assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 706 && github.event.action == 'synchronize' }}"),
-    "only PR #706 synchronize may supersede an in-flight primary E2E run");
+  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"),
+    "a synchronize event must supersede the obsolete SHA within that PR's isolated concurrency group");
   const admission = /^    if: (.+)$/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
   assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710 || github.event.pull_request.head.ref == 'codex/factory-worker-windows-cleanup-diagnostics'))",
