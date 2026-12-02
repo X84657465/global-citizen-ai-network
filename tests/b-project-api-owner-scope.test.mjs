@@ -222,3 +222,24 @@ test("database query failures return generic errors without leaking backend deta
     assert.equal((await response.clone().text()).includes("private database host"), false);
   }
 });
+
+test("POST rejects non-string descriptions and descriptions over 4000 characters", async () => {
+  for (const description of [42, true, {}, ["not", "a", "string"], "x".repeat(4001)]) {
+    const { handlers, rows } = makeHarness();
+    const originalCount = rows.length;
+    const response = await handlers.POST(jsonRequest("http://localhost/api/projects", {
+      title: "Invalid description",
+      description,
+    }));
+    assert.equal(response.status, 400);
+    assert.equal(rows.length, originalCount);
+  }
+
+  const { handlers, rows } = makeHarness();
+  const response = await handlers.POST(jsonRequest("http://localhost/api/projects", {
+    title: "Explicitly empty description",
+    description: null,
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(rows.find((row) => row.title === "Explicitly empty description").description, null);
+});
