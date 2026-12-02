@@ -461,15 +461,15 @@ test("manual PR acceptance dispatch always checks out policy from the repository
   assert.doesNotMatch(source, /github\.event_name == 'workflow_dispatch' && github\.ref/);
 });
 
-test("trusted PR acceptance binds the initial owner actor and does not reject a collaborator rerun", async () => {
+test("both acceptance consumers bind original and triggering actors to the exact attempt", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /run\.actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
-  assert.doesNotMatch(source, /run\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
-  assert.doesNotMatch(source, /trustedAttempt\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
-  assert.match(audit, /actor: selectedTrustedRun\?\.actor\?\.login \|\| null/);
-  assert.doesNotMatch(audit, /trustedAttempt\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
+  assert.match(source, /trustedLiveFencing\.actor = trustedAttempt\.actor\?\.login \|\| null/);
+  assert.match(source, /trustedLiveFencing\.triggeringActor = trustedAttempt\.triggering_actor\?\.login \|\| null/);
+  assert.match(audit, /actor: selected\?\.attempt\.actor\?\.login \|\| null/);
+  assert.match(audit, /triggeringActor: selected\?\.attempt\.triggering_actor\?\.login \|\| null/);
 });
 
 test("PR acceptance retains a dedicated serial queue without occupying the Windows Runner queue", async () => {
@@ -969,6 +969,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
   for (const mode of ["missing", "skipped", "late", "wrong-sha", "missing-step", "trusted-missing", "trusted-failure",
     "trusted-wrong-sha", "trusted-wrong-attempt", "trusted-missing-step", "trusted-late", "trusted-wrong-actor",
     "trusted-not-ancestor", "factory-not-ancestor", "post-merge-rerun", "failed-pre-merge-rerun",
+    "trusted-attempt-missing-actor", "trusted-attempt-other-actor",
     "premerge-rerun-by-collaborator", "attempt-unavailable", "jobs-unavailable", "changed-files-incomplete", "changed-files-api-error", "changed-files-malformed", "changed-files-null-entry", "changed-files-non-array", "changed-files-empty-name", "changed-files-rename-missing-source", "success"]) {
     const incidents = [], notices = [], failures = [];
     const observed = { ...factory, updated_at: mode === "late" ? "2026-11-30T10:00:00Z" : end };
@@ -1018,6 +1019,8 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
           return {data:{...base, id:args.run_id, run_attempt:args.attempt_number,
             head_sha:args.run_id === 103 ? trustedMainSha : base.head_sha,
             event:base.event, path:base.path,
+            actor: args.run_id === 103 && mode === "trusted-attempt-missing-actor" ? undefined :
+              args.run_id === 103 && mode === "trusted-attempt-other-actor" ? { login: "other" } : base.actor,
             updated_at:(args.run_id === 103 && mode === "trusted-late") || (args.run_id === 102 && mode === "late") ? "2026-11-30T10:00:00Z" : end}};
         }
         if (route.includes("/compare/")) return {data:{status:(mode === "trusted-not-ancestor" && args.base === trustedMainSha) || (mode === "factory-not-ancestor" && args.base === factoryRunSha) ? "diverged" : "ahead"}};
@@ -1052,7 +1055,7 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
       assert.equal(notices.length,1,mode); assert.equal(incidents.length,0,mode);
     }
     else { assert.equal(incidents.length,1,mode); assert.match(incidents[0],/ACCEPTANCE BREACH/); assert.equal(failures.length,1,mode);
-      if (mode === "premerge-rerun-by-collaborator") {
+      if (mode === "premerge-rerun-by-collaborator" || mode.startsWith("trusted-attempt-")) {
         assert.match(incidents[0], /TRUSTED_FENCING_RUN_IDENTITY_INVALID/);
       }
       if (mode.startsWith("changed-files-")) {

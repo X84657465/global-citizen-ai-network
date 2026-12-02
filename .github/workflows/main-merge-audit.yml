@@ -468,7 +468,7 @@ jobs:
                   displayTitle: selectedTrustedRun ? selectedTrustedRun.display_title : null,
                   trustedHeadSha: selectedTrustedRun ? selectedTrustedRun.head_sha : null,
                   trustedRef: selectedTrustedRun?.head_branch === 'main' ? 'refs/heads/main' : null,
-                  actor: selectedTrustedRun?.actor?.login || null,
+                  actor: selected?.attempt.actor?.login || null,
                   triggeringActor: selected?.attempt.triggering_actor?.login || null,
                   status: selection.status,
                   conclusion: null,
