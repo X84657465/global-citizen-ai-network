@@ -216,6 +216,11 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   }
 });
 
+test("documents that pull_request lifecycle triggers must be present on the base branch", () => {
+  assert.ok(workflow.includes("# GitHub loads pull_request workflow triggers from the base branch: this event becomes active only after this change reaches main."));
+  assert.ok(workflow.includes("types: [opened, edited, reopened, ready_for_review, synchronize]"));
+});
+
 test("marking a draft PR ready starts the complete pull-request CI path", () => {
   assert.ok(workflow.includes("types: [opened, edited, reopened, ready_for_review, synchronize]"));
   const { start, end } = findJobSection(workflow, "resolve-candidate");
