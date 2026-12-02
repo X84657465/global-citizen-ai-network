@@ -5,7 +5,7 @@
 > **Independent reviewer:** GPT3  
 > **Status:** PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED  
 > **Contract version:** `gcan.factory-projection.v1` (draft identifier only)  
-> **Baseline reviewed:** Main `18da69375c0653bbc35fff35e24a37d34e414d36`  
+> **Baseline reviewed:** Main `a9298ed55b231efa060a749e9d209294ca6c419a`  
 > **Scope:** Consumer-side requirements for a future, explicitly approved, sanitized read-only projection. This document does not authorize a live connection or imply that a producer endpoint exists.
 
 ## 1. Purpose and hard boundary
@@ -183,7 +183,7 @@ A document merge, successful mock, source-text assertion, or producer-side unit 
 
 ## 12. Current disposition and next handoff
 
-- Contract: **PROPOSED / DOCUMENTED IN THIS BRANCH ONLY**.
+- Contract: **PROPOSED / DOCUMENTED ON MAIN / NOT ACCEPTED**.
 - Producer endpoint: **NOT IMPLEMENTED / NOT VERIFIED**.
 - B consumer adapter: **NOT IMPLEMENTED**.
 - Live data flow: **BLOCKED / NOT AUTHORIZED**.
