@@ -202,14 +202,14 @@ test("database query failures return generic errors without leaking backend deta
     jsonRequest("http://localhost/api/projects/" + PROJECT_A, { title: "must not persist" }, "PATCH"),
     { params: Promise.resolve({ id: PROJECT_A }) },
   );
-  assert.equal(patchResponse.status, 400);
+  assert.equal(patchResponse.status, 500);
   assert.deepEqual(await patchResponse.json(), { error: "目前無法更新專案。" });
 
   const deleteResponse = await failed.handlers.DELETE(
     new Request("http://localhost/api/projects/" + PROJECT_A, { method: "DELETE" }),
     { params: Promise.resolve({ id: PROJECT_A }) },
   );
-  assert.equal(deleteResponse.status, 400);
+  assert.equal(deleteResponse.status, 500);
   assert.deepEqual(await deleteResponse.json(), { error: "目前無法刪除專案。" });
 
   for (const response of [getResponse, patchResponse, deleteResponse]) {
