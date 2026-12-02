@@ -36,11 +36,17 @@ function validFactory(overrides = {}) {
     runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
     jobs: [
       { name: "Windows local queue, worker and SQLite read-back",
-        runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
+        runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
         steps: factoryStepNames.map(name => ({ name, status: "completed", conclusion: "success" })) },
       { name: "Trusted main Coordinator smoke — no candidate checkout",
         runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
-        steps: [{ name: "Verify cross-executor lease fencing against the live Factory control plane", status: "completed", conclusion: "success" }] }
+        steps: [{ name: "Verify cross-executor lease fencing against the live Factory control plane", status: "completed", conclusion: "success" }] },
+      { name: "Linux local queue, worker and SQLite read-back",
+        runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
+        steps: [factoryStepNames[0], factoryStepNames[2], factoryStepNames[3]].map(name => ({ name, status: "completed", conclusion: "success" })) },
+      { name: "Windows desktop supervisor and Ollama validation",
+        runId, runAttempt, headSha: "c".repeat(40), status: "completed", conclusion: "success",
+        steps: [factoryStepNames[1], factoryStepNames[4]].map(name => ({ name, status: "completed", conclusion: "success" })) },
     ],
     ...overrides,
   };
@@ -525,7 +531,7 @@ test("accepts dispatch Factory job evidence only when the exact target artifact 
   const dispatchFactory = validFactory({
     event: "workflow_dispatch",
     dispatchTargetVerified: true,
-    jobs: [{ ...validFactory().jobs[0], headSha: "b".repeat(40) }],
+    jobs: validFactory().jobs,
   });
   assert.equal(evaluateAcceptance(valid({ factory: dispatchFactory })).accepted, true);
   const unverified = validFactory({ event: "workflow_dispatch", dispatchTargetVerified: false });
@@ -543,4 +549,23 @@ test("trusted PR Acceptance Gate discovers and binds Factory workflow_dispatch a
   assert.match(source, /factory-dispatch-target-/);
   assert.match(source, /const match = \/\^factory-dispatch-target-\\d\+/,
     "dispatch artifact parser must match numeric PR, run and attempt identifiers");
+});
+
+test("rejects successful echo summary when actual Factory producer evidence is missing or skipped", () => {
+  for (const mutate of [
+    f => { f.jobs = f.jobs.slice(0, 2); },
+    f => { f.jobs[3].steps[1].conclusion = "skipped"; },
+    f => { f.jobs[3].steps.pop(); },
+    f => { f.jobs[2].steps[0].conclusion = "failure"; },
+    f => { f.jobs[3].runAttempt++; },
+    f => { f.jobs[3].headSha = "d".repeat(40); },
+    f => { f.jobs.push({...f.jobs[3]}); },
+    f => { f.jobs[3].steps.push({...f.jobs[3].steps[1]}); },
+  ]) {
+    const factory = validFactory();
+    mutate(factory);
+    const result = evaluateAcceptance(valid({factory}));
+    assert.equal(result.accepted, false);
+    assert.ok(result.failures.some(f => f.code.startsWith("FACTORY_PRODUCER_")));
+  }
 });

@@ -12,6 +12,17 @@ const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Execute one real SQLite-backed local queue task and reopen evidence",
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ]);
+const REQUIRED_FACTORY_PRODUCERS = Object.freeze([
+  ["Linux local queue, worker and SQLite read-back", [
+    "Verify local Factory source syntax",
+    "Run local Factory queue, adapter, worker and process-tree tests",
+    "Execute one real SQLite-backed local queue task and reopen evidence"
+  ]],
+  ["Windows desktop supervisor and Ollama validation", [
+    "Exercise desktop one-click Windows supervisor harness",
+    "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+  ]]
+]);
 const REQUIRED_FACTORY_TRUSTED_JOB = "Trusted main Coordinator smoke — no candidate checkout";
 const REQUIRED_FACTORY_TRUSTED_STEP = "Verify cross-executor lease fencing against the live Factory control plane";
 
@@ -134,7 +145,7 @@ function evaluateAcceptance(input) {
     } else {
       const job = requiredFactoryJobs[0];
       if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt ||
-          (!trustedDispatch && job.headSha !== factory.headSha) ||
+          job.headSha !== (trustedDispatch ? factory.trustedWorkflowSha : factory.headSha) ||
           job.status !== "completed" || job.conclusion !== "success") {
         failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
           detail: `${REQUIRED_FACTORY_JOB}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and be completed/success; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
@@ -148,6 +159,28 @@ function evaluateAcceptance(input) {
         } else if (matches[0].status !== "completed" || matches[0].conclusion !== "success") {
           failures.push({ code: "FACTORY_STEP_NOT_SUCCESS",
             detail: `${name}: critical step must be completed/success; observed ${matches[0].status || "UNKNOWN"}/${matches[0].conclusion || "UNKNOWN"}.` });
+        }
+      }
+    }
+    // A successful summary is not proof that the upstream execution steps ran.
+    // For dispatch runs the API job SHA identifies trusted main; the dispatch
+    // artifact separately binds the candidate PR HEAD.
+    for (const [name, requiredSteps] of REQUIRED_FACTORY_PRODUCERS) {
+      const matches = factoryJobs.filter(job => job.name === name);
+      if (matches.length !== 1) {
+        failures.push({ code: matches.length === 0 ? "FACTORY_PRODUCER_MISSING" : "FACTORY_PRODUCER_DUPLICATE", detail: name + ": expected exactly one actual producer job." });
+        continue;
+      }
+      const job = matches[0];
+      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt ||
+          job.headSha !== (trustedDispatch ? factory.trustedWorkflowSha : factory.headSha) ||
+          job.status !== "completed" || job.conclusion !== "success") {
+        failures.push({ code: "FACTORY_PRODUCER_NOT_SUCCESS", detail: name + ": exact-run producer must be completed/success." });
+      }
+      for (const stepName of requiredSteps) {
+        const steps = (Array.isArray(job.steps) ? job.steps : []).filter(step => step?.name === stepName);
+        if (steps.length !== 1 || steps[0].status !== "completed" || steps[0].conclusion !== "success") {
+          failures.push({ code: "FACTORY_PRODUCER_STEP_NOT_SUCCESS", detail: name + ": " + stepName + " must be uniquely present and completed/success." });
         }
       }
     }
