@@ -172,14 +172,12 @@ test("manual PR acceptance dispatch always checks out policy from the repository
   assert.doesNotMatch(source, /github\.event_name == 'workflow_dispatch' && github\.ref/);
 });
 
-test("PR acceptance serializes writes per PR without globally blocking unrelated PRs", async () => {
+test("PR acceptance serializes writes per resolved PR without globally blocking unrelated PRs", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(source, /^concurrency:\r?\n(?:  #[^\n]*\n)*  group: global-citizen-ai-network-pr-acceptance-\$\{\{[\s\S]*?\}\}\r?\n  cancel-in-progress: false\r?\n  queue: max$/m);
-  assert.match(source, /github\.event\.pull_request\.number/);
-  assert.match(source, /github\.event\.workflow_run\.pull_requests\[0\]\.number/);
-  assert.match(source, /github\.event\.inputs\.pr_number/);
-  assert.match(source, /github\.run_id/);
+  assert.doesNotMatch(source, /^concurrency:/m);
+  assert.match(source, /^    concurrency:\r?\n      group: global-citizen-ai-network-pr-acceptance-\$\{\{ needs\.resolve-pr\.outputs\.pr_number \}\}\r?\n      cancel-in-progress: false\r?\n      queue: max$/m);
+  assert.match(source, /if: needs\.resolve-pr\.result == 'success' && needs\.resolve-pr\.outputs\.pr_number != ''/);
   assert.doesNotMatch(source, /group: global-citizen-ai-network-pr-acceptance\s*\n/);
   assert.doesNotMatch(source, /group: global-citizen-ai-network-self-hosted-runner/);
 });
