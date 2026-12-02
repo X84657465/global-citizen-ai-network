@@ -321,6 +321,7 @@ jobs:
                 workflowPath: factoryWorkflow.path,
                 event: selectedFactoryDispatchRun ? 'workflow_dispatch' : 'pull_request',
                 dispatchTargetVerified: Boolean(selectedFactoryDispatchRun),
+                trustedWorkflowSha: selectedFactoryRun ? selectedFactoryRun.head_sha : null,
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
                 headSha, status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
