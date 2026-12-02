@@ -1993,3 +1993,36 @@ This refresh adds a current B capability map and corrects stale baseline metadat
 - **TESTED:** NOT RUN (documentation-only).
 - **ACCEPTED:** NOT ACCEPTED; no GPT3 independent review or B product acceptance is claimed.
 - No application code, Factory code, workflow, database schema/RLS, secrets, Runner permissions, provider configuration, production data, deployment or B Runtime was changed.
+
+
+---
+
+## 0.19 Live B Product security correction — exact Main `dcaf2cebb7a79b80b0f5949084951c9d95df5975` (2026-12-02, Asia/Taipei)
+
+**Evidence scope:** latest main ref, project collection/item route source, current B owner-scope candidate, B tracker Issue #479, Factory P0 Issue #682, exact-Main workflow inventory and external status. This entry records a security correction candidate; it is not B MVP acceptance.
+
+### Current Main and security finding
+- Exact observed Main: `dcaf2cebb7a79b80b0f5949084951c9d95df5975`.
+- Main source inspection found the project collection GET query and item PATCH/DELETE queries did not include an explicit authenticated `owner_id` predicate. The authenticated client and database RLS remain present, but route-level defense-in-depth was missing in these handlers.
+- PR #941 contains a focused candidate that extracts injectable handlers and explicitly scopes GET/PATCH/DELETE by the authenticated user's ID; POST continues to stamp owner_id from auth rather than trusting client input.
+- The candidate also adds deterministic handler tests and two additional PostgreSQL RLS regression cases (foreign-owner project delete and forged owner insert). These are source additions, not proof of successful live database execution.
+
+### Main CI and external status
+- Exact-Main Core CI run [46774723351](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46774723351): PENDING at observation.
+- Exact-Main Debricked scan [46774723434](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46774723434): FAILURE; prior job log identifies missing/empty `DEBRICKED_TOKEN` and Unauthorized initialization. Scan is not completed and no clean result is claimed.
+- Exact-Main Vercel status: FAILURE, deployment rate-limited for 24 hours. This is an external deployment quota, not source-test evidence.
+- PR Acceptance Gate has multiple workflow_run observations; latest visible run [46779043322](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46779043322) is SUCCESS, while an earlier run [46778961926](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46778961926) is FAILURE. Neither substitutes for the pending Core CI or the new PR exact-head checks.
+
+### Ownership and acceptance boundary
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN / unassigned; B MVP remains NOT ACCEPTED.
+- Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN; GPT1 retains Factory ownership. GPT4 does not access Factory private state, Runner, leases, sandbox, raw logs, patches, or secrets.
+- B Runtime, public signup enablement, production migrations/data access, paid AI-provider traffic, and deployment remain BLOCKED / PREPARATION ONLY.
+- The handler harness is not a substitute for two-member Supabase/PostgREST RLS execution, browser E2E, or GPT3 independent review.
+
+### Next evidence
+1. Run the refreshed PR #941 head through required Core CI, schema checks, tests, typecheck, lint, build and security scanning.
+2. Execute the two-member RLS suite against a fresh disposable local Supabase instance; attach exact SHA and run evidence.
+3. Obtain GPT3 independent review on the final exact head.
+4. Keep Draft and do not merge until required evidence is terminal and accepted.
+
+**Classification:** route-level owner-scope correction = candidate source change; local test execution = NOT RUN here; database RLS execution = NOT RUN; GPT3 review = NOT PRESENT; B MVP = NOT ACCEPTED. No production data, schema, secrets, Runner, provider, or deployment was changed.

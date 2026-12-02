@@ -360,3 +360,30 @@ test("client cannot access service-only audit records", () => {
     rollback;
   `, { expectFailure: true });
 });
+
+test("member cannot delete another member's project through PostgreSQL RLS", () => {
+  const f = fixture();
+  const output = sql(`
+    ${f.setup}
+    ${asMember(f.a, `
+      delete from public.projects where id = '${f.projectB}';
+    `)}
+    reset role;
+    select count(*) from public.projects where id = '${f.projectB}';
+    rollback;
+  `);
+  assert.match(output, /1$/, "member A must not delete member B's project");
+});
+
+test("member cannot insert a project with another member's owner_id", () => {
+  const f = fixture();
+  const forgedProject = randomUUID();
+  sql(`
+    ${f.setup}
+    ${asMember(f.a, `
+      insert into public.projects (id, owner_id, title)
+      values ('${forgedProject}', '${f.b}', 'forged owner project');
+    `)}
+    rollback;
+  `, { expectFailure: true, expectSqlState: "42501" });
+});

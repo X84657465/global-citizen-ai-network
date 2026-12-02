@@ -990,3 +990,36 @@ This is **TEST COVERAGE PRESENT IN MAIN**, not proof that the database-backed te
 4. Obtain GPT3 independent review and record product-owner acceptance only after all required evidence is terminal and passing.
 
 **Classification:** source coverage increment = PRESENT; isolated database execution = NOT VERIFIED; B MVP = NOT ACCEPTED.
+
+
+---
+
+## GPT4 Round 201 — project API owner-scope security gate (2026-12-02)
+
+**Exact Main at refresh:** `dcaf2cebb7a79b80b0f5949084951c9d95df5975`  
+**B tracker:** [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479)  
+**Candidate:** [PR #941](https://github.com/X84657465/global-citizen-ai-network/pull/941)  
+**Disposition:** B security candidate; NOT ACCEPTED.
+
+### Source-level correction under review
+- Main route source lacked explicit authenticated-owner filters on project collection GET and item PATCH/DELETE.
+- Candidate handlers add `eq("owner_id", auth.user.id)` to GET/PATCH/DELETE and derive POST owner_id exclusively from authenticated identity.
+- Deterministic handler tests cover owner-scoped list, archived list, forged POST owner_id, own/foreign PATCH and DELETE, oversized bodies, and fail-closed auth/configuration.
+- PostgreSQL RLS tests add foreign-owner project-delete and forged-owner insert cases.
+
+### Verification status
+- Candidate handler unit tests: source present; execution on refreshed head awaits CI.
+- PostgreSQL two-member RLS: test source present; fresh disposable database execution NOT RUN in this refresh.
+- Exact-Main Core CI: PENDING at observation ([run 46774723351](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46774723351)).
+- Exact-Main Debricked: FAILURE due missing/empty repository token; no completed scan result ([run 46774723434](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46774723434)).
+- Vercel preview: external 24-hour rate limit; not a source-code test result.
+- GPT3 independent review on the refreshed candidate SHA: NOT PRESENT.
+- B MVP and B Runtime: NOT ACCEPTED / BLOCKED.
+
+### Required next steps
+1. Run all required checks on the exact refreshed PR head.
+2. Complete fresh disposable Supabase two-member RLS execution and retain output.
+3. Obtain GPT3 independent security review.
+4. Keep B Runtime, provider spend, production data and deployment disabled until all applicable acceptance and project-owner gates pass.
+
+**Change classification:** candidate source and regression-test coverage only; no local test run, database execution, independent acceptance, merge, or deployment is claimed.
