@@ -129,6 +129,19 @@ test("POST ignores a forged client owner_id and stamps the authenticated owner",
   assert.equal(rows.find((row) => row.title === "Created by A").owner_id, MEMBER_A);
 });
 
+test("POST rejects non-string descriptions instead of silently discarding them", async () => {
+  for (const description of [{ invalid: true }, 42, false]) {
+    const { handlers, rows } = makeHarness();
+    const originalRowCount = rows.length;
+    const response = await handlers.POST(jsonRequest("http://localhost/api/projects", {
+      title: "Invalid description",
+      description,
+    }));
+    assert.equal(response.status, 400);
+    assert.equal(rows.length, originalRowCount);
+  }
+});
+
 test("PATCH updates an owned project but cannot change a foreign-owned project", async () => {
   const { handlers, rows } = makeHarness();
   const ownResponse = await handlers.PATCH(
