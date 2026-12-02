@@ -10,6 +10,7 @@ concurrency:
 on:
   push:
     branches: [main]
+  # Draft-to-Ready transitions emit ready_for_review rather than opened; run the full exact-HEAD CI path.
   pull_request:
     branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]
     types: [opened, edited, reopened, ready_for_review, synchronize]
