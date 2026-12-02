@@ -62,8 +62,9 @@ test("live fencing remains a hard gate while independent local evidence can stil
   assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
 });
 
-test("Windows E2E validates both the Factory loop PR and its stacked publisher recovery PR", () => {
-  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710 \|\| github\.event\.pull_request\.head\.ref == 'codex\/factory-worker-windows-cleanup-diagnostics'/);
+test("Windows E2E admission is pinned to the exact Factory PR identities", () => {
+  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710 \|\| github\.event\.pull_request\.number == 981/);
+  assert.doesNotMatch(workflow, /github\.event\.pull_request\.head\.ref == 'codex\/factory-worker-windows-cleanup-diagnostics'/, "branch-name reuse must not grant privileged Runner admission");
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
 });
