@@ -542,9 +542,8 @@ test("CI executes a bounded real Ollama inference smoke test after API/model hea
   const section = workflow.slice(smokeStep, migrationGuard);
   assert.ok(section.includes('OLLAMA_SMOKE_TIMEOUT_MS: "600000"'));
   for (const jobName of ["quality", "build"]) {
-    const jobStart = workflow.indexOf(`  ${jobName}:`);
-    const nextJob = workflow.indexOf("\n  ", jobStart + 3);
-    const jobSection = workflow.slice(jobStart, nextJob < 0 ? workflow.length : nextJob);
+    const { start, end } = findJobSection(workflow, jobName);
+    const jobSection = workflow.slice(start, end);
     assert.ok(jobSection.includes('OLLAMA_SMOKE_TIMEOUT_MS: "600000"'), `${jobName} must retain the bounded ten-minute Ollama timeout`);
   }
   assert.ok(section.includes("node scripts/ollama-smoke-test.mjs"));
