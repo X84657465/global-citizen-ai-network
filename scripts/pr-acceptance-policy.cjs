@@ -43,12 +43,31 @@ function isFactoryAcceptancePath(path) {
   );
 }
 
+function isFactoryCandidateAdmissionApplicable(changedFiles) {
+  if (!Array.isArray(changedFiles) ||
+      changedFiles.some((path) => typeof path !== "string" || !path.trim())) {
+    throw new TypeError("Pull request changed-file paths are required for Factory candidate admission applicability.");
+  }
+  return changedFiles.some(isFactoryAcceptancePath);
+}
+
+const PRIVILEGED_FACTORY_ACCEPTANCE_PATHS = new Set([
+  ".github/workflows/factory-local-loop-windows-validation.yml",
+  "lib/agent-factory-coordinator-oidc-identity.mjs",
+  "lib/agent-factory-cross-executor-coordinator.mjs",
+  "scripts/factory-coordinator-smoke-test.mjs",
+  "tests/agent-factory-coordinator-oidc-identity.test.mjs",
+  "tests/agent-factory-cross-executor-coordinator.test.mjs",
+  "tests/factory-coordinator-authorization.test.mjs"
+]);
 function isFactoryAcceptanceApplicable(changedFiles) {
   if (!Array.isArray(changedFiles) ||
       changedFiles.some((path) => typeof path !== "string" || !path.trim())) {
-    throw new TypeError("Pull request changed-file paths are required for Factory applicability.");
+    throw new TypeError("Pull request changed-file paths are required for privileged Factory E2E applicability.");
   }
-  return changedFiles.some(isFactoryAcceptancePath);
+  return changedFiles.some(path => PRIVILEGED_FACTORY_ACCEPTANCE_PATHS.has(path) ||
+    path.startsWith("supabase/functions/factory-coordinator/") ||
+    /^supabase\\/(?:migrations|tests)\\/[^/]+\\.sql$/.test(path));
 }
 
 const CANDIDATE_ADMISSION_POLICY_PATHS = new Set([
@@ -349,4 +368,4 @@ function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, evidenc
   ).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id - a.id)[0] || null;
 }
 
-module.exports = { isCandidateAdmissionPolicyApplicable, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
