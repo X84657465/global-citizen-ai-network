@@ -110,25 +110,41 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     return field ? data?.[field] : data;
   });
   const latestMatchingRun = async (suffix, field, predicate) => {
-    // GitHub's workflow-runs endpoint does not document a stable cross-page
-    // ordering contract. Collect every page before selecting the newest match.
-    const runs = await collectGitHubPages(async (page) => {
+    // Request an explicit newest-first order and verify it as we page. The first
+    // exact match is the newest; continue only through its timestamp boundary
+    // so a same-second duplicate cannot be silently accepted.
+    let candidate = null;
+    let candidateCreatedAt = null;
+    let previousCreatedAt = Number.POSITIVE_INFINITY;
+    for (let page = 1; page <= 10; page += 1) {
       const separator = suffix.includes('?') ? '&' : '?';
-      const data = await request(suffix + separator + 'page=' + page);
-      return field ? data?.[field] : data;
-    });
-    const matches = runs.filter(predicate);
-    for (const candidate of matches) {
-      if (!Number.isSafeInteger(candidate.id) || candidate.id < 1 ||
-          !Number.isFinite(Date.parse(candidate.created_at || ''))) {
-        throw new Error('Matching workflow run is missing a valid ID or creation timestamp; refusing to infer the latest run.');
+      const data = await request(suffix + separator +
+        'sort=created&direction=desc&page=' + page);
+      const batch = field ? data?.[field] : data;
+      if (!Array.isArray(batch)) throw new Error('Workflow run history response is incomplete.');
+      for (const run of batch) {
+        const createdAt = Date.parse(run?.created_at || '');
+        if (!Number.isFinite(createdAt)) {
+          throw new Error('Workflow run is missing a valid creation timestamp; refusing to infer order.');
+        }
+        if (createdAt > previousCreatedAt) {
+          throw new Error('Workflow run history is not ordered by creation time descending; refusing to infer the latest run.');
+        }
+        previousCreatedAt = createdAt;
+        if (candidate && createdAt < candidateCreatedAt) return candidate;
+        if (!predicate(run)) continue;
+        if (!Number.isSafeInteger(run.id) || run.id < 1) {
+          throw new Error('Matching workflow run is missing a valid ID; refusing to infer the latest run.');
+        }
+        if (candidate) {
+          throw new Error('Matching workflow runs share an indistinguishable creation timestamp; refusing to infer the latest run.');
+        }
+        candidate = run;
+        candidateCreatedAt = createdAt;
       }
+      if (batch.length < 100) return candidate;
     }
-    matches.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    if (matches.length > 1 && Date.parse(matches[0].created_at) === Date.parse(matches[1].created_at)) {
-      throw new Error('Matching workflow runs share an indistinguishable creation timestamp; refusing to infer the latest run.');
-    }
-    return matches[0] || null;
+    throw new Error('Workflow run history reached the 10-page safety limit before the latest matching run could be established.');
   };
   const lines = ["# 工廠每日巡檢", "", "- 採樣時間 " + timestamp(now), ""];
 

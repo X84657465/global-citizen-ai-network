@@ -217,7 +217,42 @@ test("daily report suppresses only the linked check and retains another Actions 
   assert.equal(report.split("\n").filter((value) => value === line).length, 1, report);
 });
 
-test("daily report scans every target-run page before selecting the newest exact candidate", async () => {
+test("daily report stops target-run pagination after the newest exact candidate is proven", async () => {
+  const { api } = fixture();
+  const request = api.request.bind(api);
+  let targetPages = 0;
+  api.request = async (suffix) => {
+    const url = new URL("https://api.github.com" + suffix);
+    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+      targetPages += 1;
+      assert.equal(url.searchParams.get("sort"), "created");
+      assert.equal(url.searchParams.get("direction"), "desc");
+      const response = await request(suffix);
+      const match = response.workflow_runs[0];
+      const before = Array.from({ length: 30 }, (_, index) => ({
+        ...match, id: 2000 + index,
+        display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
+        created_at: new Date(Date.parse("2026-11-28T00:59:00Z") - index * 60_000).toISOString(),
+        pull_requests: [{ number: 999, head: match.pull_requests[0].head, base: match.pull_requests[0].base }],
+      }));
+      const candidate = { ...match, id: 103, created_at: "2026-11-28T00:29:00Z" };
+      const after = Array.from({ length: 69 }, (_, index) => ({
+        ...match, id: 2100 + index,
+        display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
+        created_at: new Date(Date.parse("2026-11-28T00:28:00Z") - index * 1000).toISOString(),
+        pull_requests: [{ number: 999, head: match.pull_requests[0].head, base: match.pull_requests[0].base }],
+      }));
+      return { workflow_runs: [...before, candidate, ...after] };
+    }
+    return request(suffix);
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true, report);
+  assert.equal(targetPages, 1, "newest exact candidate should stop base-branch history scanning");
+  assert.match(report, /Factory E2E.*actions\/runs\/103/);
+});
+
+test("daily report fails closed when equal-time exact candidates straddle a page boundary", async () => {
   const { api } = fixture();
   const request = api.request.bind(api);
   let targetPages = 0;
@@ -229,26 +264,24 @@ test("daily report scans every target-run page before selecting the newest exact
       const match = response.workflow_runs[0];
       if (url.searchParams.get("page") === "1") {
         const unrelated = Array.from({ length: 99 }, (_, index) => ({
-          ...match,
-          id: 2000 + index,
+          ...match, id: 3000 + index,
           display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
+          created_at: new Date(Date.parse("2026-11-28T00:59:00Z") - index * 35_000).toISOString(),
           pull_requests: [{ number: 999, head: match.pull_requests[0].head, base: match.pull_requests[0].base }],
         }));
-        const older = { ...match, id: 104, created_at: "2026-11-27T23:30:00Z" };
-        return { workflow_runs: [...unrelated, older] };
+        return { workflow_runs: [...unrelated, { ...match, id: 103, created_at: "2026-11-28T00:00:00Z" }] };
       }
       if (url.searchParams.get("page") === "2") {
-        return { workflow_runs: [{ ...match, id: 103, created_at: "2026-11-28T00:30:00Z" }] };
+        return { workflow_runs: [{ ...match, id: 104, created_at: "2026-11-28T00:00:00Z" }] };
       }
       throw new Error("unexpected third target-run page");
     }
     return request(suffix);
   };
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
-  assert.equal(complete, true, report);
-  assert.equal(targetPages, 2, "all candidate pages must be inspected before selecting the latest run");
-  assert.match(report, /Factory E2E.*actions\/runs\/103/);
-  assert.doesNotMatch(report, /actions\/runs\/104/);
+  assert.equal(complete, false, report);
+  assert.equal(targetPages, 2);
+  assert.match(report, /indistinguishable creation timestamp/);
 });
 
 test("daily report fails closed when matching runs have indistinguishable creation timestamps", async () => {
