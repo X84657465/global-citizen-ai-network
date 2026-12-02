@@ -326,18 +326,38 @@ jobs:
               'package.json',
               '.github/workflows/ci.yml'
             ]);
-            const changedFiles = await github.paginate(github.rest.pulls.listFiles, {
-              owner, repo, pull_number: prNumber, per_page: 100
-            });
-            if (!Number.isSafeInteger(pr.changed_files) || pr.changed_files < 0 ||
-                !Array.isArray(changedFiles) || changedFiles.length !== pr.changed_files ||
-                new Set(changedFiles.map(file => file?.filename)).size !== changedFiles.length ||
-                changedFiles.some(file => typeof file?.filename !== 'string' || !file.filename.trim() ||
-                  (file.status === 'renamed' && (typeof file.previous_filename !== 'string' || !file.previous_filename.trim())) ||
-                  (file.previous_filename != null && (typeof file.previous_filename !== 'string' || !file.previous_filename.trim())))) {
-              throw new Error('Incomplete or invalid PR changed-file evidence; refusing acceptance classification.');
-            }
-            const preflightApplicable = changedFiles.some(file =>
+            // Bind changed-file classification to immutable base/head commits. The PR
+            // listFiles endpoint is mutable while a PR changes; Compare API identity,
+            // terminal commit, authoritative count, and path shape must all agree.
+            const comparisonResponse = await github.request(
+              'GET /repos/{owner}/{repo}/compare/{basehead}',
+              {
+                owner, repo, basehead: pr.base.sha + '...' + headSha,
+                per_page: 100,
+                headers: { accept: 'application/vnd.github+json' }
+              }
+            );
+            const comparison = comparisonResponse.data;
+            const comparisonFiles = Array.isArray(comparison.files) ? comparison.files : [];
+            const comparisonHead = Array.isArray(comparison.commits) && comparison.commits.length
+              ? comparison.commits[comparison.commits.length - 1].sha : null;
+            const validChangedFile = file => !!file && typeof file === 'object' && !Array.isArray(file) &&
+              typeof file.filename === 'string' && file.filename.trim().length > 0 &&
+              (file.previous_filename === undefined ||
+                (typeof file.previous_filename === 'string' && file.previous_filename.trim().length > 0)) &&
+              (file.status !== 'renamed' || typeof file.previous_filename === 'string' && file.previous_filename.trim().length > 0);
+            const inventoryComplete = comparison.base_commit?.sha === pr.base.sha &&
+              comparisonHead === headSha &&
+              Number.isSafeInteger(pr.changed_files) && pr.changed_files >= 0 &&
+              pr.changed_files <= 300 && comparisonFiles.length === pr.changed_files &&
+              new Set(comparisonFiles.map(file => file?.filename)).size === comparisonFiles.length &&
+              comparisonFiles.every(validChangedFile);
+            // Compare returns at most 300 files. Missing, capped, malformed, or
+            // SHA/count-mismatched inventory forces all applicable evidence lanes.
+            const changedFiles = inventoryComplete
+              ? comparisonFiles
+              : [{ filename: '__incomplete_immutable_changed_file_inventory__' }];
+            const preflightApplicable = !inventoryComplete || changedFiles.some(file =>
               preflightPaths.has(file.filename) || (file.previous_filename && preflightPaths.has(file.previous_filename))
             );
             let preflight = { applicable: false, status: 'not_applicable' };
@@ -382,8 +402,8 @@ jobs:
             // Only live Coordinator/OIDC and privileged workflow changes require the legacy
             // self-hosted Windows + OIDC lane; never widen that runner's PR allowlist.
             const changedPaths = changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean));
-            const factoryCandidateApplicable = isFactoryCandidateAdmissionApplicable(changedPaths);
-            const factoryApplicable = isFactoryAcceptanceApplicable(changedPaths);
+            const factoryCandidateApplicable = !inventoryComplete || isFactoryCandidateAdmissionApplicable(changedPaths);
+            const factoryApplicable = !inventoryComplete || isFactoryAcceptanceApplicable(changedPaths);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
@@ -429,9 +449,7 @@ jobs:
 
             // PR #929 is the one-time bootstrap: this workflow is not present on main
             // until #929 is merged. Every later applicable PR must have this trusted-base run.
-            const candidateAdmissionPolicyApplicable = isCandidateAdmissionPolicyApplicable(
-              changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean))
-            );
+            const candidateAdmissionPolicyApplicable = !inventoryComplete || isCandidateAdmissionPolicyApplicable(changedPaths);
             // Every full Factory acceptance PR also requires the trusted-base admission lane.
             // Keep the one-time bootstrap exception limited to PR #929 itself.
             const candidateAdmissionApplicable = prNumber !== 929 &&
