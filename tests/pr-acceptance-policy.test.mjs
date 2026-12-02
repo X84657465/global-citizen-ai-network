@@ -440,7 +440,6 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
 
 test("Factory acceptance applicability follows changed Factory paths rather than PR numbers", async () => {
   const oldFactoryPr = [
-    ".github/workflows/factory-local-loop-windows-validation.yml",
     "lib/agent-factory-local-adapter.mjs",
     "lib/agent-factory-local-queue.mjs",
     "tests/agent-factory-local-queue.test.mjs",
@@ -456,6 +455,8 @@ test("Factory acceptance applicability follows changed Factory paths rather than
     "general Factory runtime changes must require trusted hosted candidate admission regardless of PR number");
   assert.equal(isFactoryAcceptanceApplicable(oldFactoryPr), false,
     "general Factory runtime changes must not require the privileged self-hosted/OIDC lane");
+  assert.equal(isFactoryAcceptanceApplicable([".github/workflows/factory-local-loop-windows-validation.yml"]), true,
+    "privileged workflow changes must still require the live-control-plane lane");
   assert.equal(isFactoryCandidateAdmissionApplicable(oldCoordinatorPr), true,
     "Coordinator and OIDC changes must also require trusted hosted candidate admission");
   assert.equal(isFactoryAcceptanceApplicable(oldCoordinatorPr), true,
@@ -542,31 +543,35 @@ test("isolated Factory Coordinator changes require full Windows E2E", () => {
 });
 
 
-test("acceptance rejects incomplete changed-file snapshots before classification", async () => {
+test("acceptance only trusts complete immutable changed-file snapshots", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
-  const begin = source.indexOf("            const changedFiles = await github.paginate(github.rest.pulls.listFiles, {\n              owner, repo, pull_number: prNumber, per_page: 100\n            });\n");
-  const end = source.indexOf("            const preflightApplicable = changedFiles.some(file =>", begin);
+  const begin = source.indexOf("            const comparisonFiles = ");
+  const end = source.indexOf("            const preflightApplicable = ", begin);
   assert.ok(begin >= 0 && end > begin);
-  const validate = new Function("pr", "changedFiles", source.slice(begin + 166, end));
-  const cases = [
-    ["complete", 1, [{"filename":"a","status":"modified"}], true],
-    ["truncated", 2, [{"filename":"a","status":"modified"}], false],
-    ["unknown count", undefined, [{"filename":"a"}], false],
-    ["duplicate", 2, [{"filename":"a"},{"filename":"a"}], false],
-    ["rename valid", 1, [{"filename":"a","status":"renamed","previous_filename":"b"}], true],
-    ["rename missing source", 1, [{"filename":"a","status":"renamed"}], false],
-    ["empty filename", 1, [{"filename":""}], false],
-    ["invalid previous path", 1, [{"filename":"a","previous_filename":42}], false],
-    ["empty valid", 0, [], true]
-  ];
-  for (const [name, count, files, expected] of cases) {
-    const check = () => validate({ changed_files: count }, files);
-    if (expected) assert.doesNotThrow(check, name);
-    else assert.throws(check, /Incomplete or invalid PR changed-file evidence/, name);
+  const validate = new Function("pr", "headSha", "comparison",
+    source.slice(begin, end) + "return { inventoryComplete, changedFiles };");
+  const base = "a".repeat(40);
+  const exact = { base_commit: { sha: base }, commits: [{ sha }] };
+  const file = { filename: "a", status: "modified" };
+  for (const [name, changedCount, files, overrides, expected] of [
+    ["complete", 1, [file], {}, true],
+    ["truncated", 2, [file], {}, false],
+    ["unknown count", undefined, [file], {}, false],
+    ["duplicate names", 2, [file, file], {}, false],
+    ["rename valid", 1, [{ filename: "a", status: "renamed", previous_filename: "b" }], {}, true],
+    ["rename missing source", 1, [{ filename: "a", status: "renamed" }], {}, false],
+    ["blank filename", 1, [{ filename: " " }], {}, false],
+    ["wrong base", 1, [file], { base_commit: { sha: "wrong" } }, false],
+    ["wrong head", 1, [file], { commits: [{ sha: "wrong" }] }, false],
+    ["missing files at zero count", 0, undefined, {}, false],
+    ["explicit empty list", 0, [], {}, true],
+  ]) {
+    const result = validate({ base: { sha: base }, changed_files: changedCount }, sha, { ...exact, files, ...overrides });
+    assert.equal(result.inventoryComplete, expected, name);
+    if (expected) assert.deepEqual(result.changedFiles, files, name);
+    else assert.equal(result.changedFiles[0].filename, "__incomplete_immutable_changed_file_inventory__", name);
   }
-  assert.ok(source.includes("currentPrResponse.data.base.sha !== pr.base.sha"));
-  assert.ok(source.includes("currentPrResponse.data.changed_files !== pr.changed_files"));
 });
 
 
@@ -618,7 +623,7 @@ test("trusted PR acceptance workflow tolerates an older default-branch policy mo
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /typeof policy\.isFactoryAcceptanceApplicable === ['"]function['"]/);
   assert.match(source, /typeof policy\.isCandidateAdmissionPolicyApplicable === ['"]function['"]/);
-  assert.match(source, /Factory applicability fallback requires complete changed-file paths/);
+  assert.match(source, /Privileged Factory E2E applicability requires complete changed-file paths/);
   assert.match(source, /Candidate admission applicability fallback requires complete changed-file paths/);
   assert.doesNotMatch(source, /const \{ evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable \} = policy;/);
 });
@@ -913,15 +918,16 @@ test("All top-level SQL migrations and tests require full Factory acceptance in 
 });
 
 
-test("Factory test runner and E2E oracle changes require full Factory acceptance", async () => {
+test("Factory test runner and E2E oracle changes require isolated candidate admission", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  const start = source.indexOf("            const isFactoryAcceptanceApplicable =");
-  const end = source.indexOf("            const isCandidateAdmissionPolicyApplicable =", start);
+  const start = source.indexOf("            const isFactoryCandidateAdmissionApplicable =");
+  const end = source.indexOf("            const isFactoryAcceptanceApplicable =", start);
   assert.ok(start >= 0 && end > start);
-  const fallback = new Function("policy", source.slice(start, end) + "\nreturn isFactoryAcceptanceApplicable;")({});
+  const fallback = new Function("policy", source.slice(start, end) + "\nreturn isFactoryCandidateAdmissionApplicable;")({});
   for (const [path, expected] of [["scripts/run-unit-tests.mjs",true],["tests/factory-local-loop-e2e-oracle.test.mjs",true],["scripts/run-unit-tests.mjs.bak",false],["tests/factory-local-loop-e2e-oracle.test.mjs.bak",false],[".github/workflows/ci.yml",false],["scripts/pr-acceptance-policy.cjs",false],["tests/factory-candidate-admission-policy.test.mjs",false]]) {
-    assert.equal(isFactoryAcceptanceApplicable([path]), expected, path);
+    assert.equal(isFactoryCandidateAdmissionApplicable([path]), expected, path);
+    assert.equal(isFactoryAcceptanceApplicable([path]), false, "privileged: " + path);
     assert.equal(fallback([path]), expected, "fallback: " + path);
   }
 });
@@ -938,7 +944,8 @@ test("Factory applicability rejects whitespace-only metadata in policy and trust
       assert.throws(() => classify([path]), /changed-file paths/);
     }
     assert.equal(classify(["docs/a file.md"]), false);
-    assert.equal(classify(["lib/agent-factory-local-worker.mjs"]), true);
+    assert.equal(classify(["lib/agent-factory-local-worker.mjs"]), false);
+    assert.equal(classify(["lib/agent-factory-coordinator-oidc-identity.mjs"]), true);
   }
 });
 

@@ -346,7 +346,8 @@ jobs:
               (file.previous_filename === undefined ||
                 (typeof file.previous_filename === 'string' && file.previous_filename.trim().length > 0)) &&
               (file.status !== 'renamed' || typeof file.previous_filename === 'string' && file.previous_filename.trim().length > 0);
-            const inventoryComplete = comparison.base_commit?.sha === pr.base.sha &&
+            const inventoryComplete = Array.isArray(comparison.files) &&
+              comparison.base_commit?.sha === pr.base.sha &&
               comparisonHead === headSha &&
               Number.isSafeInteger(pr.changed_files) && pr.changed_files >= 0 &&
               pr.changed_files <= 300 && comparisonFiles.length === pr.changed_files &&
