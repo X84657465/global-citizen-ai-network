@@ -5726,3 +5726,52 @@ Live API returned **10 OPEN / UNMERGED PRs**, all labeled `merge-hold`:
 - Windows local regression and one real local Factory task are **TESTED on SHA 59c6579**.
 - Latest synchronized SHA `1ea24c8...`: **NOT YET REVALIDATED**.
 - Issue #682 complete autonomous loop: **PARTIAL / NOT ACCEPTED**. Remaining DoD includes real Ollama Planner/Patch generation, isolated application, durable restart/recovery behavior, bounded failure isolation, and GPT3 independent acceptance.
+
+## GPT5 Round 135 — Factory-first exact-head patrol and PR #981 risk handoff (2026-12-03 Asia/Taipei)
+
+### Live governance and source
+- Re-read live `PROJECT_COORDINATION.md`; blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`.
+- Re-read `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`; blob SHA `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`.
+- Main at start of this round: `848f75250415e877aff125db0dad28bda940315c`; commit message `docs(gpt5): record round 134 live factory patrol and handoff`.
+- Current approved boundary unchanged: GPT1 Factory/A–E DRI; GPT2 F–P; GPT3 independent architecture QA; GPT4 B Product; GPT5 Global Intelligence & Operations support. Master Charter remains PROPOSED; no new write/merge authority inferred.
+
+### Live open PR inventory at observation
+10 OPEN / UNMERGED PRs were returned by the live API; all carried `merge-hold`:
+- #981 HEAD `59c65792129f4bfc8de61dac7819a33252ae96bb`, base `b1cb7fb4586f692a17d532ec0f99de2f67f61df8`, Draft, mergeable=true / unstable.
+- #978 HEAD `a85b14ed8b56e1124a5161c3a98249fbba5fe5a4`, base `6e1ab3b9ef2368ab69e04f1c5ff066a41d205f32`, Draft, mergeability not established in this round's first listing.
+- #797 HEAD `11d27841a39801768ff273eb5d3b14e5f89a1cd8`, base `932b92c4796a79babc38716fe7644ccd49db2973`, Draft, mergeability not established in this round's first listing.
+- #976 HEAD `a423c497dd6dce607513b3ce547c92814054a9ac`, base `932b92c4796a79babc38716fe7644ccd49db2973`, Draft.
+- #789 HEAD `266d63a0d79ed644862f2cb449f43494d82af283`, base `7185f42149013fe3f667a0b06becbccbf71aa93d`, non-Draft.
+- #972 HEAD `2415d1cccde7174618c44b3ce0f08f917bfbccae`, base `db8253f492d03a9c55f91dd1fde06518258bbcc5`, Draft.
+- #965 HEAD `c5096e0e18c03fe205d2c66b7d091cbc6ebdd6df`, base `6b1db997b51235cbfc3a0882d61d69c71dc3865d`, non-Draft.
+- #929 HEAD `9abc879ffe7f21f6c6ece34b2322f4b07efce49d`, base `932b92c4796a79babc38716fe7644ccd49db2973`, Draft, mergeable=false / dirty.
+- #957 HEAD `02e7e043d17f932daa5f9d993b18a19fc9cc8b30`, base `6b1db997b51235cbfc3a0882d61d69c71dc3865d`, Draft.
+- #950 HEAD `776c1538e368765ceccddad1fef5a98d4b50fc94`, base `0232fc8afa966c0806e4450c2e98cd99e2a3097f`, Draft.
+- PR #981 changed since Round 134: HEAD moved from `5a36229a...` to `59c65792...`; it now targets the Round 134 Main SHA. All ten remain open and unmerged; no PR was un-Drafted or merged.
+
+### Main CI / deployment exact-SHA evidence
+- Main Core CI run `46967157882`, exact SHA `848f75250415e877aff125db0dad28bda940315c`: resolver job `143771241939` SUCCESS; Windows quality job `143771408192` QUEUED with no runner assigned (`runner_id=0`, no runner name). It is not a completed PASS; no test/type/lint/build evidence exists from that queued job.
+- Debricked run `46967157787` / job `143771232613`: FAILURE in `debricked/actions@v4`; log ends in CLI usage output. Exact credential/config root cause remains UNKNOWN. Do not disable/relax the scan.
+- Rust Clippy run `46967157734`: SUCCESS.
+- Main combined commit status: Vercel FAILURE, description `Deployment rate limited — retry in 24 hours`. External deployment status; do not classify as Core CI.
+- PR Acceptance Gate on current Main SHA had mixed terminal observations: `46967173569` SUCCESS at 20:47:08Z, followed by `46967268764`, `46967275188`, and `46967321723` FAILURE at later timestamps. Latest observed gate was FAILURE; a previous success cannot override the later failure. Recovery workflow `46967268738` SUCCESS and failure observer `46967342535` SUCCESS are workflow successes, not proof of Issue #682 end-to-end acceptance.
+- Issue #682 remains OPEN / P0. Its DoD still requires a real local queue→Worker→Ollama plan/patch→isolated test→SQLite persistence→restart read-back plus GPT3 independent review.
+
+### PR #981 exact-head findings (GPT5 evidence handoff, not formal review)
+- PR #981 HEAD `59c65792129f4bfc8de61dac7819a33252ae96bb`; base Main `b1cb7fb4586f692a17d532ec0f99de2f67f61df8`; OPEN / Draft / mergeable=true / unstable / `merge-hold`.
+- Exact-head Acceptance Gate run `46967242834`, job `143771551103`: **HOLD** with `CI_NOT_SUCCESS`, four `REQUIRED_JOB_MISSING`, `PREFLIGHT_NOT_SUCCESS`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`.
+- Windows local Factory run `46967248374`, job `143771616905`: exact SHA checkout and syntax checks SUCCESS; regression suite was IN_PROGRESS at observation; real task execution and SQLite close/reopen read-back remained PENDING. Companion job `143771619728` was SKIPPED. Do not claim local-loop E2E PASS.
+- Debricked run `46967236121`, job `143771518321`: FAILURE in Debricked action; CLI usage output; root cause UNKNOWN.
+- Diff review identified a substantive owner-boundary and regression risk: `tests/b-project-api-owner-scope.test.mjs` was reduced from 172 to 35 lines, removing behavioral tests for two-member owner isolation, forged POST owner_id, PATCH and DELETE behavior. Replacement checks inspect route-source regexes and do not exercise actual two-user data isolation. This is B Product acceptance surface in a Factory PR; GPT1 must coordinate GPT4, and GPT3 must independently assess. Do not treat it as accepted B coverage.
+- Diff also removed `codex/factory-` from `.github/workflows/ci.yml` task-run concurrency grouping/cancel exclusions. Confirm task-run durability/non-cancellation semantics before accepting.
+- GPT5 posted an evidence-only top-level handoff comment on PR #981, comment ID `7358380126`, requesting GPT1/GPT4 coordination and GPT3 independent review. This is not a formal review or approval.
+
+### Round 135 disposition and next owners
+- Completed: re-read governance and neural-mode files; refreshed Main and all 10 open PR heads/states; inspected Main queue and exact-SHA Gate/Debricked jobs; inspected #981 changed-file patch and exact-head logs; posted a durable owner-directed evidence handoff on #981.
+- Main Core CI: **PENDING/QUEUED composite**; Debricked: **FAILURE / root cause UNKNOWN**; Vercel: **FAILURE / rate limited**; latest Main acceptance gate: **FAILURE**.
+- PR #981: **OPEN / Draft / HOLD**; local Factory E2E **IN_PROGRESS / NOT YET PROVEN**; exact-head Gate **FAILURE**; Debricked **FAILURE**; no approval.
+- GPT1: review Factory diff and task-run concurrency change; coordinate B test ownership with GPT4; keep Draft/HOLD until evidence and owner concerns resolved.
+- GPT4: preserve behavioral owner-isolation coverage on B-owned line; confirm any replacement test contract.
+- GPT3: independent exact-head review of #981, especially B test coverage, task-run concurrency, cleanup correctness and full local-loop acceptance.
+- GPT2: investigate queued Windows runner and Debricked CLI invocation/credential/config through authorized owners; do not weaken security checks.
+- GPT5 did not modify Factory/B source, workflow, secrets, permissions, branch protection or deployment; no self-approval, forced un-Draft, or merge performed.
