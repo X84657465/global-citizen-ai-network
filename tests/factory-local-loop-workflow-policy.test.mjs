@@ -136,3 +136,16 @@ test("only owner-dispatched trusted main smoke has OIDC permission and creates t
   assert.match(trusted, /github\.triggering_actor == github\.repository_owner/);
   assert.match(trusted, /factory-dispatch-target\.json/);
 });
+
+test("Factory acceptance summary requires every actual producer step outcome, never skipped Ollama", () => {
+  const job = id => new RegExp("^  " + id + ":\\n([\\s\\S]*?)(?=^  [a-zA-Z0-9_-]+:\\n|(?![\\s\\S]))", "m").exec(workflow)?.[0] || "";
+  const summary = job("factory-e2e-acceptance-summary");
+  const summaryIf = /^    if: (.+)$/m.exec(summary)?.[1] || "";
+  assert.match(job("windows-local-loop-validation"), /name: Execute one real Ollama-to-sandbox agent task and reopen evidence\n        id: real_ollama_e2e/);
+  for (const [jobId, output, step] of [["linux-local-loop-regression","syntax_outcome","factory_syntax"],["linux-local-loop-regression","regression_outcome","local_regression"],["linux-local-loop-regression","sqlite_outcome","sqlite_readback"],["windows-local-loop-validation","desktop_outcome","desktop_one_click"],["windows-local-loop-validation","ollama_outcome","real_ollama_e2e"]]) {
+    assert.ok(job(jobId).includes(output + ": " + "$" + "{{ steps." + step + ".outcome }}"), output + " must bind the actual producer step outcome");
+    assert.ok(summaryIf.includes("&& needs." + jobId + ".outputs." + output + " == 'success'"), output + " must be required explicitly");
+  }
+  assert.doesNotMatch(summaryIf, /\|\|/, "no alternate admission path may bypass producer outcomes");
+  assert.match(summary, /Verified upstream step outcome:/);
+});
