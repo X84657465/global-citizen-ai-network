@@ -701,3 +701,11 @@ test("keeps an in-progress exact-head Preflight on HOLD until its required job i
   assert.equal(result.accepted, false);
   assert.ok(result.failures.some(failure => failure.code === "PREFLIGHT_NOT_SUCCESS"));
 });
+
+test("does not treat PR-skipped Ollama integration placeholder as required CI evidence", () => {
+  assert.equal(
+    REQUIRED_CI_JOBS.includes("Windows Ollama and local execution integration"),
+    false,
+    "The PR CI job skips its Ollama checks and cannot count as integration evidence."
+  );
+});
