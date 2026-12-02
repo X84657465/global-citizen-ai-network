@@ -569,8 +569,8 @@ test("trusted PR Acceptance Gate discovers and binds Factory workflow_dispatch a
   assert.match(source, /event: 'workflow_dispatch'/);
   assert.match(source, /dispatchTargetVerified/);
   assert.match(source, /factory-dispatch-target-/);
-  assert.match(source, /const match = \/\^factory-dispatch-target-\\d\+/,
-    "dispatch artifact parser must match numeric PR, run and attempt identifiers");
+  assert.ok(source.includes(String.raw`const match = /^factory-dispatch-target-(\d+)-([a-f0-9]{40})-(\d+)-(\d+)$/`),
+    "dispatch artifact parser must bind numeric PR, run and attempt identifiers plus the exact SHA");
 });
 
 test("rejects successful echo summary when actual Factory producer evidence is missing or skipped", () => {
