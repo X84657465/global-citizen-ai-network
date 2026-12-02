@@ -50,6 +50,32 @@ on:
       - tests/agent-factory-coordinator-oidc-identity.test.mjs
       - tests/factory-local-loop-e2e-oracle.test.mjs
       - tests/factory-local-loop-workflow-policy.test.mjs
+      - scripts/agent-factory-*.mjs
+      - scripts/prepare-agent-task.mjs
+      - scripts/select-agent-task.mjs
+      - scripts/resolve-agent-task-pr.mjs
+      - scripts/generate-agent-plan.mjs
+      - scripts/generate-agent-patch.mjs
+      - scripts/apply-agent-patch-to-scratch.mjs
+      - scripts/publish-agent-patch.mjs
+      - lib/agent-factory-*.mjs
+      - lib/agent-task-*.mjs
+      - lib/agent-failure-scope.mjs
+      - lib/agent-scratch-evidence.mjs
+      - lib/agent-publisher-branch.mjs
+      - lib/github-api-client.mjs
+      - lib/github-pagination.mjs
+      - tests/agent-factory-*.test.mjs
+      - tests/agent-failure-scope.test.mjs
+      - tests/agent-task-*.test.mjs
+      - tests/github-api-client.test.mjs
+      - tests/github-pagination.test.mjs
+      - tests/agent-patch-to-scratch.test.mjs
+      - tests/agent-plan-validation.test.mjs
+      - tests/agent-patch-validation.test.mjs
+      - tests/agent-path-safety.test.mjs
+      - tests/agent-scratch-evidence.test.mjs
+      - tests/agent-publisher-branch.test.mjs
 
 permissions:
   contents: read
@@ -190,6 +216,26 @@ jobs:
             "lib/agent-factory-local-publication-contract.mjs",
             "lib/agent-factory-local-issue-intake.mjs",
             "lib/agent-factory-local-sandbox.mjs",
+            "scripts/agent-factory-controller.mjs",
+            "scripts/agent-factory-v2-controller.mjs",
+            "scripts/prepare-agent-task.mjs",
+            "scripts/select-agent-task.mjs",
+            "scripts/resolve-agent-task-pr.mjs",
+            "scripts/generate-agent-plan.mjs",
+            "scripts/generate-agent-patch.mjs",
+            "scripts/apply-agent-patch-to-scratch.mjs",
+            "scripts/publish-agent-patch.mjs",
+            "lib/agent-factory-controller.mjs",
+            "lib/agent-factory-state-machine.mjs",
+            "lib/agent-factory-state-store.mjs",
+            "lib/agent-task-validation.mjs",
+            "lib/agent-task-queue.mjs",
+            "lib/agent-failure-scope.mjs",
+            "lib/agent-scratch-evidence.mjs",
+            "lib/agent-publisher-branch.mjs",
+            "lib/agent-task-pr-metadata.mjs",
+            "lib/github-api-client.mjs",
+            "lib/github-pagination.mjs",
             "lib/agent-factory-trusted-oracle.mjs"
           )
           foreach ($path in $paths) {
@@ -225,6 +271,23 @@ jobs:
             "tests/agent-factory-trusted-oracle.test.mjs",
             "tests/factory-coordinator-authorization.test.mjs",
             "tests/factory-local-loop-workflow-policy.test.mjs",
+            "tests/agent-factory-controller.test.mjs",
+            "tests/agent-factory-lifecycle.integration.test.mjs",
+            "tests/agent-factory-state-machine.test.mjs",
+            "tests/agent-factory-state-store.test.mjs",
+            "tests/agent-factory-policy.test.mjs",
+            "tests/agent-failure-scope.test.mjs",
+            "tests/agent-task-queue.test.mjs",
+            "tests/github-api-client.test.mjs",
+            "tests/github-pagination.test.mjs",
+            "tests/agent-patch-to-scratch.test.mjs",
+            "tests/agent-task-validation.test.mjs",
+            "tests/agent-plan-validation.test.mjs",
+            "tests/agent-patch-validation.test.mjs",
+            "tests/agent-path-safety.test.mjs",
+            "tests/agent-scratch-evidence.test.mjs",
+            "tests/agent-publisher-branch.test.mjs",
+            "tests/agent-task-pr-metadata.test.mjs",
             "tests/ci-trigger-policy.test.mjs"
           )
           if ($env:FACTORY_OIDC_VALIDATION -eq "present") {
