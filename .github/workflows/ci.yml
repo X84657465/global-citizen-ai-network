@@ -134,7 +134,9 @@ jobs:
          github.event.client_payload.head_sha != '' &&
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
-    runs-on: [self-hosted, Windows, X64]
+    # PR and repository_dispatch candidate code runs on an ephemeral hosted VM.
+    # Only trusted main pushes use the persistent local Windows Runner for Docker/Ollama.
+    runs-on: ${{ github.event_name == 'push' && fromJSON('["self-hosted", "Windows", "X64"]') || 'windows-latest' }}
     timeout-minutes: 35
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
@@ -152,6 +154,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Verify Windows Runner, Docker and Ollama
+        if: github.event_name == 'push'
         env:
           OLLAMA_BASE_URL: "http://127.0.0.1:11434"
         run: |
@@ -167,6 +170,7 @@ jobs:
           if ($models.Count -eq 0) { throw "No local Ollama model is installed." }
           Write-Host ("Ollama models available: " + $models.Count)
       - name: Verify bounded local Ollama inference
+        if: github.event_name == 'push'
         env:
           OLLAMA_BASE_URL: "http://127.0.0.1:11434"
           GCAN_OLLAMA_MODEL: "qwen3:8b"

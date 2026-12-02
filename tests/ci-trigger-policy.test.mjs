@@ -167,10 +167,27 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
   const quality = workflow.slice(qualityStart, qualityEnd);
-  assert.ok(quality.includes("runs-on: [self-hosted, Windows, X64]"));
+  const runnerMatch = /runs-on:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(quality);
+  assert.ok(runnerMatch, "quality runner selection must be an explicit event-aware expression");
+  const runnerFor = eventName => runInNewContext(runnerMatch[1], {
+    github: { event_name: eventName },
+    fromJSON: JSON.parse,
+  });
+  assert.deepEqual(runnerFor("push"), ["self-hosted", "Windows", "X64"],
+    "trusted main pushes retain the local Windows Runner");
+  assert.equal(runnerFor("pull_request"), "windows-latest",
+    "candidate PR code must run on an ephemeral hosted Windows VM");
+  assert.equal(runnerFor("repository_dispatch"), "windows-latest",
+    "dispatched candidate task code must never run on the persistent local Runner");
+  for (const stepName of ["Verify Windows Runner, Docker and Ollama", "Verify bounded local Ollama inference"]) {
+    const step = findNamedStepBlock(workflow, stepName, qualityStart, qualityEnd);
+    assert.match(step, /if: github\.event_name == 'push'/,
+      stepName + " must only inspect trusted main's persistent local services");
+  }
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
     "read-only quality gates must use the Runner's native queue, not the shared durable-state writer lock");
   assert.ok(quality.includes("does not mutate durable Factory state"));
+  assert.ok(quality.includes("ephemeral hosted VM"), "candidate execution must be isolated from the persistent local Runner");
   assert.equal(quality.includes("shell: bash"), false);
   for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
     assert.ok(quality.includes(command), "Windows quality job must execute " + command);
