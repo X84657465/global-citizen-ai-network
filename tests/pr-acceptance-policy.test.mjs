@@ -1048,10 +1048,13 @@ test("post-merge audit requires exact Factory E2E and trusted live fencing for c
     };
     await audit(require, {env:{GITHUB_WORKSPACE:fileURLToPath(new URL("../", import.meta.url))}}, {repo:{owner:"owner",repo:"repo"},payload:{pull_request:eventPr}}, github,
       {info:message=>notices.push(message),warning:()=>{},setFailed:message=>failures.push(message)});
-    if (mode === "success" || mode === "post-merge-rerun" || mode === "premerge-rerun-by-collaborator") {
+    if (mode === "success" || mode === "post-merge-rerun") {
       assert.equal(notices.length,1,mode); assert.equal(incidents.length,0,mode);
     }
     else { assert.equal(incidents.length,1,mode); assert.match(incidents[0],/ACCEPTANCE BREACH/); assert.equal(failures.length,1,mode);
+      if (mode === "premerge-rerun-by-collaborator") {
+        assert.match(incidents[0], /TRUSTED_FENCING_RUN_IDENTITY_INVALID/);
+      }
       if (mode.startsWith("changed-files-")) {
         assert.match(incidents[0], /Changed-file evidence unavailable/);
         assert.match(incidents[0], /Preflight, Factory E2E and trusted live fencing were conservatively required/);
