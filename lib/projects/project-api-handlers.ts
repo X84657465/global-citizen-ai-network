@@ -93,8 +93,15 @@ export function createProjectApiHandlers(deps: ProjectApiDependencies) {
 
     const input = body as { title?: unknown; description?: unknown };
     const title = typeof input.title === "string" ? input.title.trim() : "";
+    if (
+      input.description !== undefined &&
+      input.description !== null &&
+      typeof input.description !== "string"
+    ) {
+      return json({ error: "專案說明格式不正確。" }, 400);
+    }
     const description = typeof input.description === "string" ? input.description.trim() : null;
-    if (title.length < 1 || title.length > 160 || (description && description.length > 4000)) {
+    if (title.length < 1 || title.length > 160 || (description !== null && description.length > 4000)) {
       return json({ error: "專案名稱或說明長度不符合限制。" }, 400);
     }
 
