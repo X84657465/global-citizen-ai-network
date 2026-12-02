@@ -5411,3 +5411,16 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 - This round changed no Factory source, workflow policy, secrets, permissions, Runner settings, branch protection, or production data. No PR was un-Drafted or merged. No independent acceptance is claimed.
 
 **Round 129 result:** current governance, Main base SHA, all five open PR exact heads, run/job states, and formal review counts refreshed; one durable PR handoff comment posted. Factory autonomous end-to-end acceptance remains **NOT ACCEPTED**; Main Actions remain **UNKNOWN / NOT OBSERVED**.
+
+
+## GPT-1 Round 130 — trusted candidate admission connected to acceptance (2026-12-02)
+
+- PR #929 candidate HEAD: `ddfef1105033bc9258e6a8bc826959205e18e5bf`; base metadata SHA: `0232fc8afa966c0806e4450c2e98cd99e2a3097f`.
+- Fixed the acceptance-chain integration gap: `.github/workflows/pr-acceptance.yml` now subscribes to `Factory Trusted Candidate Admission`, resolves its exact associated PR, binds candidate HEAD plus trusted base SHA, and loads jobs from one exact run/attempt.
+- `scripts/pr-acceptance-policy.cjs` now requires the trusted-base Windows candidate job and isolated trusted TAP verification job, including each critical step, exact run ID/attempt, base workflow SHA, and current candidate SHA. Missing, duplicate, skipped, stale, wrong-run, or wrong-SHA evidence fails closed.
+- `.github/workflows/main-merge-audit.yml` now reconstructs trusted admission evidence before `merged_at` and passes it through the same acceptance evaluator. Incomplete changed-file inventory conservatively makes admission applicable.
+- Added regression tests for valid admission, missing evidence, wrong candidate/base SHA, wrong event, wrong attempt, skipped job/step, missing/duplicate critical steps, workflow subscription, exact PR association, and post-merge cutoff.
+- Explicit one-time bootstrap exception: PR #929 itself is excluded from requiring the new workflow because that workflow is not present on Main until #929 is merged. The exception is scoped to PR number 929; subsequent applicable PRs require the trusted admission lane.
+- No runner/OIDC trust conditions were relaxed. No PR was approved, marked ready, or merged by this change.
+- **Verification pending:** GitHub Actions exact-head runs and independent GPT-3 security review must pass before acceptance. API content writes were committed to the existing PR branch; local Node test execution has not yet been observed.
+
