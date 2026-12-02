@@ -1361,7 +1361,7 @@ test("local Ollama smoke checks retain a ten-minute bounded timeout on both trus
   for (const jobName of ["quality", "build"]) {
     const { start, end } = findJobSection(workflow, jobName);
     const step = findNamedStepBlock(workflow, "Verify bounded local Ollama inference", start, end);
-    assert.match(step, /OLLAMA_SMOKE_TIMEOUT_MS:\\s*["']?600000["']?/,
+    assert.match(step, /OLLAMA_SMOKE_TIMEOUT_MS:\s*["']?600000["']?/,
       jobName + " must allow the observed slow local model to finish within the bounded ten-minute window");
   }
 });
