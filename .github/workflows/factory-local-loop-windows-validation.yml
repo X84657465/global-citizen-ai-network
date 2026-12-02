@@ -247,9 +247,9 @@ jobs:
 
       - name: Provision Ollama and qwen3:8b model
         id: provision_ollama
-        if: \${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         env:
-          OLLAMA_MODELS: \${{ runner.temp }}/ollama-models
+          OLLAMA_MODELS: ${{ runner.temp }}/ollama-models
           OLLAMA_HOST: 127.0.0.1:11434
         run: |
           $ErrorActionPreference = "Stop"

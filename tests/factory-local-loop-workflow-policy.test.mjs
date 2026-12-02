@@ -22,6 +22,7 @@ test("trusted Windows Ollama E2E provisions the API and pinned model before exec
   const ollamaAt = workflow.indexOf("- name: Execute one real Ollama-to-sandbox agent task and reopen evidence");
   assert.ok(provisionAt >= 0 && ollamaAt > provisionAt, "Ollama provisioning must precede model-backed task execution");
   const provision = workflow.slice(provisionAt, ollamaAt);
+  assert.equal(provision.includes("\\${{"), false, "GitHub expressions must not be escaped as literal text");
   assert.match(provision, /github\.event_name == 'workflow_dispatch'/);
   assert.match(provision, /https:\/\/ollama\.com\/install\.ps1/);
   assert.match(provision, /pull "qwen3:8b"/);
