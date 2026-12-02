@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolveCandidateAdmissionPolicyApplicability } from "../scripts/factory-candidate-policy-applicability.mjs";
+import { CANDIDATE_ADMISSION_POLICY_PATHS, resolveCandidateAdmissionPolicyApplicability } from "../scripts/factory-candidate-policy-applicability.mjs";
 
 const workflow = readFileSync(
   new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url),
@@ -14,6 +14,17 @@ test("candidate admission is defined by a base-trusted pull_request_target workf
   assert.match(workflow, /types: \[opened, synchronize, reopened, ready_for_review\]/);
   assert.match(workflow, /factory-local-loop-windows-validation\.yml/);
   assert.match(workflow, /factory-candidate-admission\.yml/);
+});
+
+test("every protected candidate-admission policy path triggers the trusted workflow", () => {
+  const pathFilter = workflow.split("    paths:\\n")[1]?.split("\\n\\npermissions:")[0] ?? "";
+  const triggerPaths = new Set(pathFilter.split("\\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("- "))
+    .map((line) => line.slice(2)));
+  for (const path of CANDIDATE_ADMISSION_POLICY_PATHS) {
+    assert.ok(triggerPaths.has(path), "protected policy path does not trigger trusted admission: " + path);
+  }
 });
 
 test("candidate admission is read-only and never receives OIDC or repository secrets", () => {
