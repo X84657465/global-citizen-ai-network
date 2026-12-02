@@ -281,13 +281,13 @@ jobs:
             const isFactoryE2EApplicable = policy.isFactoryE2EApplicable ?? ((files, expectedCount) => {
               const patterns = [
                 /^\.github\/workflows\/(?:factory-|agent-task-preflight)/,
-                /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\. )|agent-(?:neural-decision|write-policy|generated-test-contract)\.|ollama-)/,
+                /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\.)|agent-(?:neural-decision|write-policy|generated-test-contract)\.|ollama-)/,
                 /^scripts\/(?:factory-|agent-factory-|ollama-|report-factory-|(?:prepare|select|resolve)-agent-task|generate-agent-(?:plan|patch)|apply-agent-patch-to-scratch|publish-agent-patch)/,
                 /^scripts\/windows\/(?:Start|Test)-FactoryWorker\.ps1$/,
                 /^supabase\/functions\/factory-coordinator\//,
                 /^supabase\/migrations\/\d+_factory_/,
                 /^supabase\/tests\/factory_/,
-                /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\. )|agent-(?:neural-decision|write-policy|generated-test-contract)\.|factory-|ollama-)/
+                /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\.)|agent-(?:neural-decision|write-policy|generated-test-contract)\.|factory-|ollama-)/
               ];
               if (!Number.isSafeInteger(expectedCount) || expectedCount < 0 ||
                   !Array.isArray(files) || files.length >= 3000 || files.length !== expectedCount) return true;
