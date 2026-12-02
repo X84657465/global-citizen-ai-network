@@ -1,6 +1,6 @@
 import { createProjectApiHandlers } from "@/lib/projects/project-api-handlers";
 import { readJsonBody } from "@/lib/http/read-json-body";
-import { getAuthenticatedClient } from "@/lib/supabase/authenticated";
+import { getAuthenticatedClient, isUuid } from "@/lib/supabase/authenticated";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ const handlers = createProjectApiHandlers({
   ),
   getAuthenticatedClient,
   readJsonBody,
-  isUuid: () => false,
+  isUuid,
 });
 
 export const GET = handlers.GET;
