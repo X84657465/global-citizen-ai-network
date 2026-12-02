@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { CANDIDATE_ADMISSION_POLICY_PATHS, resolveCandidateAdmissionPolicyApplicability } from "../scripts/factory-candidate-policy-applicability.mjs";
 
 const workflow = readFileSync(
@@ -8,13 +9,16 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
-import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable } =
   require("../scripts/pr-acceptance-policy.cjs");
 
-const FACTORY_V2_ACCEPTANCE_PATHS = [
+const FACTORY_V2_SOURCE_PATHS = [
+  "scripts/agent-factory-controller.mjs",
   "scripts/agent-factory-v2-controller.mjs",
+  "scripts/prepare-agent-task.mjs",
+  "scripts/select-agent-task.mjs",
+  "scripts/resolve-agent-task-pr.mjs",
   "scripts/generate-agent-plan.mjs",
   "scripts/generate-agent-patch.mjs",
   "scripts/apply-agent-patch-to-scratch.mjs",
@@ -24,21 +28,53 @@ const FACTORY_V2_ACCEPTANCE_PATHS = [
   "lib/agent-factory-state-store.mjs",
   "lib/agent-task-validation.mjs",
   "lib/agent-task-queue.mjs",
+  "lib/agent-failure-scope.mjs",
+  "lib/agent-scratch-evidence.mjs",
+  "lib/agent-publisher-branch.mjs",
+  "lib/agent-task-pr-metadata.mjs",
+  "lib/github-api-client.mjs",
+  "lib/github-pagination.mjs",
+];
+const FACTORY_V2_TEST_PATHS = [
   "tests/agent-factory-controller.test.mjs",
   "tests/agent-factory-lifecycle.integration.test.mjs",
   "tests/agent-factory-state-machine.test.mjs",
   "tests/agent-factory-state-store.test.mjs",
-  "tests/agent-task-validation.test.mjs",
+  "tests/agent-factory-policy.test.mjs",
+  "tests/agent-failure-scope.test.mjs",
+  "tests/agent-task-queue.test.mjs",
+  "tests/github-api-client.test.mjs",
+  "tests/github-pagination.test.mjs",
   "tests/agent-patch-to-scratch.test.mjs",
+  "tests/agent-task-validation.test.mjs",
+  "tests/agent-plan-validation.test.mjs",
+  "tests/agent-patch-validation.test.mjs",
+  "tests/agent-path-safety.test.mjs",
+  "tests/agent-scratch-evidence.test.mjs",
+  "tests/agent-publisher-branch.test.mjs",
+  "tests/agent-task-pr-metadata.test.mjs",
 ];
 
 
 test("Agent Factory V2 controller and lifecycle paths require trusted candidate admission", () => {
-  for (const path of FACTORY_V2_ACCEPTANCE_PATHS) {
+  for (const path of [...FACTORY_V2_SOURCE_PATHS, ...FACTORY_V2_TEST_PATHS]) {
     assert.equal(isFactoryCandidateAdmissionApplicable([path]), true,
       "Agent Factory V2 change must require trusted candidate admission: " + path);
     assert.equal(isFactoryAcceptanceApplicable([path]), false,
       "ordinary V2 runtime changes must not receive privileged OIDC admission: " + path);
+  }
+});
+
+test("trusted admission executes syntax and regression checks for the Agent Factory V2 lifecycle", () => {
+  const syntaxStep = workflow.split("name: Verify Factory source syntax")[1]?.split("name: Run Windows Factory regression")[0] ?? "";
+  const regressionStep = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Simulate candidate tampering")[0] ?? "";
+  for (const path of FACTORY_V2_SOURCE_PATHS) {
+    assert.ok(syntaxStep.includes('"' + path + '"'),
+      "Agent Factory V2 source must receive exact syntax validation: " + path);
+  }
+  for (const path of FACTORY_V2_TEST_PATHS) {
+    assert.ok(regressionStep.includes('"' + path + '"'),
+      "Agent Factory V2 regression suite must execute: " + path);
   }
 });
 
