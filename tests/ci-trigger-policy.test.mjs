@@ -650,7 +650,7 @@ test("Supabase database and RLS integration uses run-isolated Linux containers o
   assert.doesNotMatch(database, /runs-on:\s*\[?self-hosted/);
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "isolated database validation must not consume durable Factory state-writer queue slots");
-  assert.match(database, /project_id = .gcan-ci-\$\{GITHUB_RUN_ID\}./),
+  assert.match(database, /project_id = .gcan-ci-\$\{GITHUB_RUN_ID\}./,
     "each CI run must have an isolated Supabase project identity");
   assert.ok(database.includes("supabase/setup-cli@v3"));
   assert.ok(database.includes("version: 3.2.0"));
