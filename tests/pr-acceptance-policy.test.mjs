@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryAcceptanceApplicable, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -924,4 +924,41 @@ test("merge audit uses terminal attempt updated_at only as a conservative histor
     assert.equal(evaluate({ ...attempt, ...attemptChanges }, [{ ...job, ...jobChanges }],
       { id: 42 }, 1, cutoff), expected, name);
   }
+});
+
+
+test("trusted candidate admission is required as an exact base-bound run for applicable PRs", () => {
+  const runId = 67890, runAttempt = 2, baseSha = "c".repeat(40);
+  const validAdmission = {
+    applicable: true, workflowId: 321, workflowPath: ".github/workflows/factory-candidate-admission.yml",
+    event: "pull_request_target", runId, runAttempt, headSha: sha, baseSha,
+    trustedWorkflowSha: baseSha, status: "completed", conclusion: "success",
+    jobs: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(required => ({
+      name: required.name, runId, runAttempt, headSha: baseSha,
+      status: "completed", conclusion: "success",
+      steps: required.steps.map(name => ({ name, status: "completed", conclusion: "success" }))
+    }))
+  };
+  assert.equal(evaluateAcceptance(valid({ candidateAdmissionApplicable: true, candidateAdmission: validAdmission })).accepted, true);
+  const missing = evaluateAcceptance(valid({ candidateAdmissionApplicable: true }));
+  assert.ok(missing.failures.some(item => item.code === "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"));
+  assert.ok(missing.failures.some(item => item.code === "TRUSTED_ADMISSION_JOB_MISSING"));
+  for (const [name, mutate, expected] of [
+    ["wrong candidate SHA", value => { value.headSha = "d".repeat(40); }, "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"],
+    ["wrong trusted base SHA", value => { value.trustedWorkflowSha = "e".repeat(40); }, "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"],
+    ["wrong event", value => { value.event = "pull_request"; }, "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"],
+    ["wrong run attempt", value => { value.jobs[0].runAttempt++; }, "TRUSTED_ADMISSION_JOB_NOT_SUCCESS"],
+    ["skipped job", value => { value.jobs[0].conclusion = "skipped"; }, "TRUSTED_ADMISSION_JOB_NOT_SUCCESS"],
+    ["missing critical step", value => { value.jobs[0].steps.pop(); }, "TRUSTED_ADMISSION_STEP_NOT_SUCCESS"],
+    ["skipped critical step", value => { value.jobs[0].steps[0].conclusion = "skipped"; }, "TRUSTED_ADMISSION_STEP_NOT_SUCCESS"],
+    ["duplicate critical step", value => { value.jobs[0].steps.push({ ...value.jobs[0].steps[0] }); }, "TRUSTED_ADMISSION_STEP_NOT_SUCCESS"]
+  ]) {
+    const admission = structuredClone(validAdmission);
+    mutate(admission);
+    const result = evaluateAcceptance(valid({ candidateAdmissionApplicable: true, candidateAdmission: admission }));
+    assert.ok(result.failures.some(item => item.code === expected), name);
+    assert.equal(result.accepted, false, name);
+  }
+  assert.equal(evaluateAcceptance(valid({ candidateAdmissionApplicable: false })).accepted, true,
+    "non-applicable PRs and the explicit one-time bootstrap exception do not require this lane");
 });
