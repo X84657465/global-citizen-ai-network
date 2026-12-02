@@ -161,7 +161,7 @@ jobs:
                   ]);
                   return changedFiles.some(value => exactPaths.has(value) ||
                     value.startsWith('supabase/functions/factory-coordinator/') ||
-                    /^supabase\\/(?:migrations|tests)\\/[^/]+\\.sql$/.test(value) ||
+                    /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(value) ||
                     (value.startsWith('lib/agent-factory-local-') && value.endsWith('.mjs')) ||
                     (value.startsWith('tests/agent-factory-local-') && value.endsWith('.test.mjs')));
                 };
@@ -183,7 +183,7 @@ jobs:
                   ]);
                   return changedFiles.some(value => privilegedPaths.has(value) ||
                     value.startsWith('supabase/functions/factory-coordinator/') ||
-                    /^supabase\\/(?:migrations|tests)\\/[^/]+\\.sql$/.test(value));
+                    /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(value));
                 };
             const isCandidateAdmissionPolicyApplicable = typeof policy.isCandidateAdmissionPolicyApplicable === 'function'
               ? policy.isCandidateAdmissionPolicyApplicable
