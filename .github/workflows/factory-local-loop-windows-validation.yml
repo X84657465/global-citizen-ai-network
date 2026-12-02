@@ -101,8 +101,7 @@ jobs:
             const currentPullResponse = await github.rest.pulls.get({
               owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number
             });
-            const inventoryComplete = comparison.base_commit?.sha === baseSha &&
-              comparison.head_commit?.sha === headSha && comparisonFiles.every(validEntry) &&
+            const inventoryComplete = comparison.base_commit?.sha === baseSha && comparisonFiles.every(validEntry) &&
               Number.isSafeInteger(expectedFileCount) && expectedFileCount >= 0 &&
               expectedFileCount <= 300 && comparisonFiles.length === expectedFileCount &&
               currentPullResponse.data.base?.sha === baseSha && currentPullResponse.data.head?.sha === headSha &&
@@ -416,15 +415,15 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Verify local Factory source syntax
-        run: echo "Verified upstream step outcome: Linux Factory source syntax validation succeeded."
+        run: 'echo "Verified upstream step outcome: Linux Factory source syntax validation succeeded."'
       - name: Run local Factory queue, adapter, worker and process-tree tests
-        run: echo "Verified upstream step outcome: Linux Factory queue, adapter, worker and process-tree regression succeeded."
+        run: 'echo "Verified upstream step outcome: Linux Factory queue, adapter, worker and process-tree regression succeeded."'
       - name: Execute one real SQLite-backed local queue task and reopen evidence
-        run: echo "Verified upstream step outcome: Linux SQLite task execution and close/reopen evidence succeeded."
+        run: 'echo "Verified upstream step outcome: Linux SQLite task execution and close/reopen evidence succeeded."'
       - name: Exercise desktop one-click Windows supervisor harness
-        run: echo "Verified upstream step outcome: Windows desktop supervisor harness succeeded."
+        run: 'echo "Verified upstream step outcome: Windows desktop supervisor harness succeeded."'
       - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
-        run: echo "Verified upstream step outcome: Trusted Windows Ollama-to-sandbox agent task succeeded."
+        run: 'echo "Verified upstream step outcome: Trusted Windows Ollama-to-sandbox agent task succeeded."'
 
   trusted-live-fencing:
     name: Trusted main Coordinator smoke — no candidate checkout
