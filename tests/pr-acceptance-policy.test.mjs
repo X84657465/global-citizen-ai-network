@@ -1076,3 +1076,19 @@ test("Factory path classification fails closed on incomplete or ambiguous change
   assert.equal(isFactoryE2EApplicable([], 0), false);
   assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md", status: "renamed", previous_filename: "scripts/factory-local.mjs" }], 1), true);
 });
+
+test("Factory E2E classification rejects whitespace-only current and previous paths", () => {
+  const { isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  for (const filename of [" ", "\t", "\r\n"]) {
+    for (const files of [
+      [{ filename }],
+      [{ filename: "docs/new.md", status: "renamed", previous_filename: filename }],
+      [{ filename: "docs/new.md", previous_filename: filename }],
+    ]) {
+      assert.throws(() => isFactoryE2EApplicable(files, 1), /complete changed-file metadata/);
+    }
+  }
+  assert.equal(isFactoryE2EApplicable([{ filename: "docs/a file.md" }], 1), false);
+  assert.equal(isFactoryE2EApplicable([{ filename: "lib/agent-factory-local-worker.mjs" }], 1), true);
+  assert.equal(isFactoryE2EApplicable([{ filename: "docs/new.md", status: "renamed", previous_filename: "scripts/factory-local.mjs" }], 1), true);
+});
