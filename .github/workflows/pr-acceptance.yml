@@ -291,7 +291,8 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = policy.isFactoryE2EApplicable(changedFiles, pr.changed_files);
+            const factoryApplicable = !inventoryComplete || !inventoryStable ||
+              policy.isFactoryE2EApplicable(changedFiles, pr.changed_files);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
