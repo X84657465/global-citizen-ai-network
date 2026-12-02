@@ -24,7 +24,11 @@ test("Factory Windows E2E uses per-PR concurrency and cancels only superseded sy
   assert.match(jobIf, /github\.event_name == 'push'/);
   assert.match(jobIf, /needs\.detect-factory-scope\.outputs\.applicable == 'true'/);
   assert.match(jobIf, /needs\.detect-factory-scope\.outputs\.trusted_runner == 'true'/);
-  assert.ok(workflow.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(workflow.includes("runs-on: ${{ github.event_name == 'pull_request' && 'windows-latest' || fromJSON('[\\"self-hosted\\", \\"Windows\\", \\"X64\\"]') }}"));
+  assert.doesNotMatch(workflow, /^\\s*runs-on: \\[self-hosted, Windows, X64\\]$/m,
+    "PR-controlled workflow YAML must never route candidate code to the persistent self-hosted runner");
+  assert.match(workflow, /Execute one real Ollama-to-sandbox agent task and reopen evidence\\n        if: \\$\\{\\{ !cancelled\\(\\) && steps\\.sqlite_readback\\.outcome == 'success' && github\\.event_name != 'pull_request' \\}\\}/,
+    "the local Ollama task is reserved for trusted non-PR execution");
   assert.ok(workflow.includes("tests/factory-local-loop-workflow-policy.test.mjs"),
     "the Windows E2E run must execute its own queue-policy regression");
   assert.ok(workflow.includes(".github/workflows/ci.yml"),
@@ -66,7 +70,7 @@ test("live fencing remains a hard gate while independent local evidence can stil
   assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
 });
 
-test("Windows E2E derives applicability from changed paths and keeps privileged admission owner-only", () => {
+test("Windows E2E derives applicability from changed paths and gates owner-only ephemeral candidate validation", () => {
   assert.match(workflow, /const applicable = !completeFileList \|\| files\.some/);
   assert.match(workflow, /files\.length === expectedFileCount && files\.length < 3000/);
   assert.match(workflow, /file\.filename, file\.previous_filename/);
