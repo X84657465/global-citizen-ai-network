@@ -306,6 +306,7 @@ jobs:
     name: Windows Ollama and local execution integration
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
+      current_head: ${{ steps.head-check.outputs.current }}
       candidate_start_ignored: ${{ steps.register-candidate.outputs.ignored || 'false' }}
       api_cooldown_until: ${{ steps.register-candidate.outputs.api_cooldown_until }}
     if: >-
@@ -334,13 +335,54 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Revalidate exact PR HEAD after Runner allocation
+        id: head-check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
+          EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+        run: |
+          $current = "true"
+          $checkedOutSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $checkedOutSha -cne $env:EXPECTED_HEAD_SHA) {
+            throw "Checked-out revision does not match the immutable candidate HEAD; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Pull request identity is missing after Runner allocation; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "repository_dispatch" -and $env:GITHUB_EVENT_ACTION -eq "ai-task-ci" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Task dispatch PR identity is missing after Runner allocation; failing closed."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            if ($env:EXPECTED_HEAD_SHA -notmatch '^[0-9a-f]{40}$' -or [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) {
+              throw "Expected candidate HEAD or read-only GitHub token is invalid."
+            }
+            $apiBase = if ([string]::IsNullOrWhiteSpace($env:GH_API_URL)) { "https://api.github.com" } else { $env:GH_API_URL.TrimEnd('/') }
+            $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+            $uri = "$apiBase/repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER"
+            try {
+              $pr = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get -TimeoutSec 15 -ErrorAction Stop
+            } catch {
+              throw "Unable to revalidate candidate PR HEAD after Runner allocation; failing closed."
+            }
+            if ($pr.state -ne "open" -or $pr.head.sha -cne $env:EXPECTED_HEAD_SHA -or
+                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_HEAD_REF) -and $pr.head.ref -cne $env:EXPECTED_HEAD_REF)) {
+              $current = "false"
+              Write-Host "::notice::STALE_CANDIDATE: queued run no longer matches the open PR HEAD; skipping all expensive validation and state writes."
+            }
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "current=$current" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          if ($current -eq "true") { Write-Host "EXACT_CANDIDATE_HEAD_CONFIRMED" }
       - name: Set up Node.js
+        if: steps.head-check.outputs.current == 'true'
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
       - name: Register exact candidate CI run
         id: register-candidate
-        if: needs.resolve-candidate.outputs.is_task_pr == 'true'
+        if: (needs.resolve-candidate.outputs.is_task_pr == 'true') && steps.head-check.outputs.current == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -353,6 +395,7 @@ jobs:
           CI_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: node scripts/agent-factory-v2-controller.mjs
       - name: Verify Windows Runner, Docker and Ollama
+        if: steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
         run: |
@@ -375,6 +418,7 @@ jobs:
             Write-Host "Ollama model available: $($model.name)"
           }
       - name: Verify bounded local Ollama inference
+        if: steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
@@ -382,7 +426,7 @@ jobs:
         run: node scripts/ollama-smoke-test.mjs
       - name: Classify Windows integration failure
         id: classify-failure
-        if: failure()
+        if: (failure()) && steps.head-check.outputs.current == 'true'
         run: |
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=system`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "Windows/Docker/Ollama integration failure is system-scoped."
@@ -400,6 +444,7 @@ jobs:
     name: Windows Supabase migrations, PostgreSQL and RLS integration
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
+      current_head: ${{ steps.head-check.outputs.current }}
     if: >-
       needs.resolve-candidate.result == 'success' &&
       needs.quality.result == 'success' &&
@@ -426,16 +471,59 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Revalidate exact PR HEAD after Runner allocation
+        id: head-check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
+          EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+        run: |
+          $current = "true"
+          $checkedOutSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $checkedOutSha -cne $env:EXPECTED_HEAD_SHA) {
+            throw "Checked-out revision does not match the immutable candidate HEAD; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Pull request identity is missing after Runner allocation; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "repository_dispatch" -and $env:GITHUB_EVENT_ACTION -eq "ai-task-ci" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Task dispatch PR identity is missing after Runner allocation; failing closed."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            if ($env:EXPECTED_HEAD_SHA -notmatch '^[0-9a-f]{40}$' -or [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) {
+              throw "Expected candidate HEAD or read-only GitHub token is invalid."
+            }
+            $apiBase = if ([string]::IsNullOrWhiteSpace($env:GH_API_URL)) { "https://api.github.com" } else { $env:GH_API_URL.TrimEnd('/') }
+            $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+            $uri = "$apiBase/repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER"
+            try {
+              $pr = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get -TimeoutSec 15 -ErrorAction Stop
+            } catch {
+              throw "Unable to revalidate candidate PR HEAD after Runner allocation; failing closed."
+            }
+            if ($pr.state -ne "open" -or $pr.head.sha -cne $env:EXPECTED_HEAD_SHA -or
+                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_HEAD_REF) -and $pr.head.ref -cne $env:EXPECTED_HEAD_REF)) {
+              $current = "false"
+              Write-Host "::notice::STALE_CANDIDATE: queued run no longer matches the open PR HEAD; skipping all expensive validation and state writes."
+            }
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "current=$current" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          if ($current -eq "true") { Write-Host "EXACT_CANDIDATE_HEAD_CONFIRMED" }
       - name: Set up Node.js
+        if: steps.head-check.outputs.current == 'true'
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
           cache: npm
       - name: Install locked dependencies
+        if: steps.head-check.outputs.current == 'true'
         run: |
           npm ci --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
       - name: Install verified Supabase CLI without symlink privileges
+        if: steps.head-check.outputs.current == 'true'
         id: supabase-cli
         run: |
           $version = "3.2.0"
@@ -460,6 +548,7 @@ jobs:
           & $exe --version
           if ($LASTEXITCODE -ne 0) { throw "Supabase CLI version verification failed." }
       - name: Initialize isolated local Supabase project
+        if: steps.head-check.outputs.current == 'true'
         run: |
           if (-not (Test-Path "supabase/config.toml")) {
             supabase init
@@ -505,6 +594,7 @@ jobs:
           Write-Host "Isolated Supabase project: $projectId"
           Write-Host "Allocated API/DB/shadow ports: $basePort / $($basePort + 1) / $($basePort + 2)"
       - name: Start isolated Supabase and apply migrations
+        if: steps.head-check.outputs.current == 'true'
         id: supabase-start
         run: |
           $startOutput = & $env:ComSpec /d /s /c 'supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1' | Out-String
@@ -515,11 +605,13 @@ jobs:
           if ($redactedOutput) { Write-Output ($redactedOutput -join [Environment]::NewLine) }
           if ($startExitCode -ne 0) { throw "Supabase startup or migration application failed." }
       - name: Run PostgreSQL and RLS pgTAP tests
+        if: steps.head-check.outputs.current == 'true'
         id: database-tests
         run: |
           supabase test db
           if ($LASTEXITCODE -ne 0) { throw "PostgreSQL or RLS pgTAP tests failed." }
       - name: Run two-member application RLS integration tests
+        if: steps.head-check.outputs.current == 'true'
         id: application-rls-tests
         run: |
           $projectId = "gcan-ci-" + $env:GITHUB_RUN_ID
@@ -554,12 +646,12 @@ jobs:
           node --test tests/security/two-member-rls.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "Two-member application RLS integration tests failed." }
       - name: Stop Supabase services
-        if: always() && steps.supabase-start.outcome != 'skipped'
+        if: (always() && steps.supabase-start.outcome != 'skipped') && steps.head-check.outputs.current == 'true'
         continue-on-error: true
         run: supabase stop --no-backup
       - name: Classify database failure scope
         id: classify-failure
-        if: failure()
+        if: (failure()) && steps.head-check.outputs.current == 'true'
         env:
           CLI_INSTALL: ${{ steps.supabase-cli.outcome }}
           SUPABASE_START: ${{ steps.supabase-start.outcome }}
@@ -708,9 +800,12 @@ jobs:
       needs.resolve-candidate.result == 'success' &&
       needs.resolve-candidate.outputs.is_current_head == 'true' &&
       needs.quality.result == 'success' &&
+      needs.quality.outputs.current_head == 'true' &&
       needs.build.result == 'success' &&
+      needs.build.outputs.current_head == 'true' &&
       needs.build.outputs.candidate_start_ignored != 'true' &&
       needs.database.result == 'success' &&
+      needs.database.outputs.current_head == 'true' &&
       (
         (github.event_name == 'push' &&
          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/codex/issue-'))) ||
