@@ -692,6 +692,44 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
       task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([optionalPath, changedPath]),
     });
     assert.deepEqual(both.patch.files.map(file => file.path), [optionalPath, changedPath]);
+    const secondPrompt = JSON.parse(patchRequests.at(-1).prompt);
+    assert.deepEqual(secondPrompt.approved_patch_paths, [changedPath]);
+    assert.deepEqual(secondPrompt.source_files.map(file => file.path), [changedPath]);
+    assert.deepEqual(secondPrompt.read_only_context, [{
+      path: optionalPath, revision: "proposed", content: "export const changed = true;\n",
+    }]);
+    const original = "export const siblingApi = true;\n";
+    const storedPath = join(root, changedPath);
+    try {
+      writeFileSync(storedPath, original);
+      const wrongScope = async (url, options = {}) => {
+        if (url.endsWith("/api/tags")) return tagsResponse;
+        const prompt = JSON.parse(JSON.parse(options.body).prompt);
+        assert.equal(prompt.read_only_context[0].path, changedPath);
+        return { ok: true, body: ollamaStreamBody(JSON.stringify({
+          schema_version: 1, files: [{ path: changedPath, operation: "modify", content: original }],
+        })) };
+      };
+      await assert.rejects(generateLocalFactoryPatch({
+        task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: wrongScope,
+      }), /Patch batch 1 failed independent validation/);
+      for (const content of [original, "x".repeat(9000)]) {
+        writeFileSync(storedPath, content);
+        const withSibling = await generateLocalFactoryPatch({
+          task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([optionalPath]),
+        });
+        const earlierPrompt = JSON.parse(patchRequests.at(-2).prompt);
+        assert.deepEqual(earlierPrompt.approved_patch_paths, [optionalPath]);
+        assert.deepEqual(withSibling.patch.files.map(file => file.path), [optionalPath]);
+        if (content === original) {
+          assert.deepEqual(earlierPrompt.read_only_context, [{ path: changedPath, revision: "original", content }]);
+        } else {
+          assert.equal(earlierPrompt.read_only_context, undefined);
+        }
+      }
+    } finally {
+      rmSync(storedPath, { force: true });
+    }
     await assert.rejects(generateLocalFactoryPatch({
       task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([]),
     }), /Patch manifest failed independent validation: Patch must contain between 1 and 20 files/);
