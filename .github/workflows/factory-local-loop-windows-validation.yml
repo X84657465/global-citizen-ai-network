@@ -10,6 +10,7 @@ on:
       - lib/agent-factory-local-*.mjs
       - lib/agent-factory-trusted-oracle.mjs
       - scripts/factory-local.mjs
+      - scripts/factory-local-loop-sqlite-smoke.mjs
       - scripts/run-unit-tests.mjs
       - tests/agent-factory-local-*.test.mjs
       - tests/agent-factory-cross-executor-coordinator.test.mjs
@@ -23,38 +24,177 @@ on:
       - tests/factory-local-loop-workflow-policy.test.mjs
       - tests/ci-trigger-policy.test.mjs
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Open owner-authored pull request targeting main"
+        required: true
+        type: number
   pull_request:
     branches: [main, codex/factory-p0-local-loop-682]
 
 permissions:
   contents: read
-  id-token: write
+  pull-requests: read
 
-# Factory E2E evidence is bound to one exact PR head. On a new PR synchronize,
-# cancel the obsolete SHA run so the single Windows Runner validates the latest
-# revision; manual dispatches do not cancel a running diagnostic attempt.
+# Factory E2E evidence is bound to one exact PR head. PR synchronizes cancel obsolete SHA runs.
+# Linux hosted runners handle cross-platform regression and SQLite; Windows handles the desktop supervisor.
+# Only owner-dispatched trusted-main runs may use self-hosted Windows or request OIDC.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 706 && github.event.action == 'synchronize' }}
+  group: ${{ github.event_name == 'pull_request' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
 
 jobs:
-  windows-local-loop-validation:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))
-    name: Windows local queue, worker and SQLite read-back
-    runs-on: [self-hosted, Windows, X64]
+  resolve-dispatch-target:
+    name: Resolve trusted PR head for manual Factory E2E
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write
+      pull-requests: read
+    outputs:
+      head_sha: ${{ steps.resolve.outputs.head_sha }}
+      pr_number: ${{ steps.resolve.outputs.pr_number }}
+    steps:
+      - name: Validate PR identity and resolve exact head SHA
+        id: resolve
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const rawNumber = context.payload.inputs && context.payload.inputs.pr_number;
+            const prNumber = Number(rawNumber);
+            if (!Number.isSafeInteger(prNumber) || prNumber < 1) {
+              throw new Error('A valid positive PR number is required.');
+            }
+            const response = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: prNumber
+            });
+            const pull = response.data;
+            const expectedRepository = context.repo.owner + '/' + context.repo.repo;
+            if (pull.state !== 'open' ||
+                pull.base?.ref !== 'main' ||
+                pull.base?.repo?.full_name !== expectedRepository ||
+                pull.head?.repo?.full_name !== expectedRepository ||
+                pull.user?.login !== context.repo.owner ||
+                !/^[a-f0-9]{40}$/i.test(pull.head?.sha || '')) {
+              throw new Error('Manual Factory E2E accepts only an open, owner-authored, same-repository PR targeting main with a valid exact HEAD SHA.');
+            }
+            core.setOutput('head_sha', pull.head.sha);
+            core.setOutput('pr_number', String(prNumber));
+            core.info('Validated PR #' + prNumber + ' at exact HEAD ' + pull.head.sha);
+  detect-factory-scope:
+    name: Detect Factory E2E applicability
+    if: github.event_name == 'pull_request'
+    # Scope detection is unprivileged and runs for every PR. Candidate code runs only
+    # on an ephemeral GitHub-hosted Windows runner; trusted OIDC stays on main dispatch.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      applicable: ${{ steps.scope.outputs.applicable }}
+      trusted_runner: ${{ steps.scope.outputs.trusted_runner }}
+    steps:
+      - name: Resolve changed Factory files
+        id: scope
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pullResponse = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number
+            });
+            const pull = pullResponse.data;
+            const baseSha = pull.base?.sha;
+            const headSha = pull.head?.sha;
+            const expectedFileCount = pull.changed_files;
+            const validPath = (path) => typeof path === 'string' && path.trim().length > 0;
+            const comparisonResponse = await github.request(
+              'GET /repos/{owner}/{repo}/compare/{basehead}',
+              { owner: context.repo.owner, repo: context.repo.repo,
+                basehead: baseSha + '...' + headSha, per_page: 100,
+                headers: { accept: 'application/vnd.github+json' } }
+            );
+            const comparison = comparisonResponse.data;
+            const comparisonFiles = Array.isArray(comparison.files) ? comparison.files : [];
+            const validEntry = (file) => !!file && validPath(file.filename) &&
+              (file.previous_filename === undefined || validPath(file.previous_filename)) &&
+              (file.status !== 'renamed' || validPath(file.previous_filename));
+            const currentPullResponse = await github.rest.pulls.get({
+              owner: context.repo.owner, repo: context.repo.repo, pull_number: context.issue.number
+            });
+            const inventoryComplete = comparison.base_commit?.sha === baseSha &&
+              comparison.head_commit?.sha === headSha && comparisonFiles.every(validEntry) &&
+              Number.isSafeInteger(expectedFileCount) && expectedFileCount >= 0 &&
+              expectedFileCount <= 300 && comparisonFiles.length === expectedFileCount &&
+              currentPullResponse.data.base?.sha === baseSha && currentPullResponse.data.head?.sha === headSha &&
+              currentPullResponse.data.changed_files === expectedFileCount;
+            const files = inventoryComplete ? comparisonFiles : [{ filename: '__incomplete_immutable_changed_file_inventory__' }];
+            // Keep this producer conservative: incomplete or moving metadata requires E2E.
+            const patterns = [
+              /^\.github\/workflows\/factory-[^/]+\.yml$/,
+              /^GCAN_FACTORY_WORKER_TEST\.cmd$/,
+              /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)-|ollama-)/,
+              /^scripts\/(?:factory-|agent-factory-|ollama-|report-factory-|(?:prepare|select|resolve)-agent-task|generate-agent-(?:plan|patch)|apply-agent-patch-to-scratch|publish-agent-patch)/,
+              /^scripts\/windows\/(?:Start|Test)-FactoryWorker\.ps1$/,
+              /^supabase\/functions\/factory-coordinator\//,
+              /^supabase\/migrations\/\d+_factory_/,
+              /^supabase\/tests\/factory_/,
+              /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)-|factory-|ollama-)/
+            ];
+            const applicable = !inventoryComplete || files.some(file =>
+              [file.filename, file.previous_filename].some(path =>
+                typeof path === 'string' && patterns.some(pattern => pattern.test(path))
+              )
+            );
+            const trustedRunner = context.eventName !== 'pull_request' ||
+              (context.payload.pull_request.head.repo.full_name === context.repo.owner + '/' + context.repo.repo &&
+               context.payload.pull_request.user.login === context.repo.owner);
+            core.setOutput('applicable', String(applicable));
+            core.setOutput('trusted_runner', String(trustedRunner));
+            core.info('Factory E2E applicable: ' + applicable);
+            core.info('Owner-authored ephemeral candidate validation admitted: ' + trustedRunner);
+  factory-untrusted-pr-block:
+    needs: detect-factory-scope
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner != 'true' }}
+    name: Factory E2E blocked — untrusted PR author
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Explain fail-closed Factory E2E policy
+        run: |
+          echo "::error::Factory E2E is required for this PR's changed paths, but candidate validation is restricted to repository-owner-authored same-repository PRs."
+          echo "The Linux and Windows candidate jobs remain skipped and acceptance must HOLD. No self-hosted runner or OIDC permission was exposed."
+  linux-local-loop-regression:
+    needs: [detect-factory-scope, resolve-dispatch-target]
+    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.detect-factory-scope.result == 'success' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner == 'true') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && needs.resolve-dispatch-target.result == 'success') || (github.event_name == 'push' && github.actor == github.repository_owner && github.ref == 'refs/heads/feat/factory-local-loop-v1')) }}
+    name: Linux local queue, worker and SQLite read-back
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 25
-    defaults:
-      run:
-        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+    outputs:
+      syntax_outcome: ${{ steps.factory_syntax.outcome }}
+      regression_outcome: ${{ steps.local_regression.outcome }}
+      sqlite_outcome: ${{ steps.sqlite_readback.outcome }}
     steps:
       - name: Checkout exact branch revision
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact checked-out candidate
+        env:
+          EXPECTED_CANDIDATE_HEAD: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_CANDIDATE_HEAD" ]; then
+            echo "::error::Candidate checkout does not match the expected exact HEAD."
+            exit 1
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
@@ -64,27 +204,65 @@ jobs:
       - name: Verify local Factory source syntax
         id: factory_syntax
         run: |
-          $ErrorActionPreference = "Stop"
+          set -euo pipefail
           node --version
-          if ($LASTEXITCODE -ne 0) { throw "Node.js is unavailable." }
           node --check scripts/factory-local.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Factory CLI syntax check failed." }
           node --check lib/agent-factory-local-queue.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Queue syntax check failed." }
           node --check lib/agent-factory-local-worker.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Worker syntax check failed." }
           node --check lib/agent-factory-local-adapter.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Adapter syntax check failed." }
           node --check lib/agent-factory-local-publisher.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Publisher syntax check failed." }
           node --check lib/agent-factory-local-publication-contract.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Publication contract syntax check failed." }
           node --check lib/agent-factory-local-issue-intake.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Issue intake syntax check failed." }
           node --check lib/agent-factory-local-sandbox.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Sandbox syntax check failed." }
           node --check lib/agent-factory-trusted-oracle.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Trusted Oracle syntax check failed." }
+
+      - name: Run local Factory queue, adapter, worker and process-tree tests
+        id: local_regression
+        if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
+
+      - name: Execute one real SQLite-backed local queue task and reopen evidence
+        id: sqlite_readback
+        if: ${{ !cancelled() && steps.local_regression.outcome == 'success' }}
+        env:
+          GCAN_FACTORY_DB: ${{ runner.temp }}/factory-local-e2e-${{ github.run_id }}-${{ github.run_attempt }}.sqlite
+        run: node scripts/factory-local-loop-sqlite-smoke.mjs
+
+  windows-local-loop-validation:
+    needs: [detect-factory-scope, resolve-dispatch-target]
+    if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.detect-factory-scope.result == 'success' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner == 'true') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && needs.resolve-dispatch-target.result == 'success') || (github.event_name == 'push' && github.actor == github.repository_owner && github.ref == 'refs/heads/feat/factory-local-loop-v1')) }}
+    name: Windows desktop supervisor and Ollama validation
+    runs-on: ${{ github.event_name == 'pull_request' && 'windows-latest' || fromJSON('["self-hosted", "Windows", "X64"]') }}
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    outputs:
+      desktop_outcome: ${{ steps.desktop_one_click.outcome }}
+      ollama_outcome: ${{ steps.real_ollama_e2e.outcome }}
+    defaults:
+      run:
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+    steps:
+      - name: Checkout exact branch revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact checked-out candidate
+        env:
+          EXPECTED_CANDIDATE_HEAD: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actual = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_CANDIDATE_HEAD) { throw "Candidate checkout does not match the expected exact HEAD." }
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
 
       - name: Exercise desktop one-click Windows supervisor harness
         id: desktop_one_click
@@ -100,75 +278,9 @@ jobs:
           powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/windows/Test-FactoryWorker.ps1 -NoInstall -SkipUnitTests -SkipAI -CI
           if ($LASTEXITCODE -ne 0) { throw "Desktop one-click Windows supervisor harness failed." }
 
-      - name: Verify cross-executor lease fencing against the live Factory control plane
-        id: live_fencing
-        env:
-          GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
-          GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
-        run: node scripts/factory-coordinator-smoke-test.mjs
-
-      # Collect independent local evidence even if the live RPC fails. The live
-      # step remains a hard failure; never use continue-on-error or mark it passed.
-      - name: Run local Factory queue, adapter, worker and process-tree tests
-        id: local_regression
-        if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Local Factory regression suite failed." }
-
-      - name: Execute one real SQLite-backed local queue task and reopen evidence
-        id: sqlite_readback
-        if: ${{ !cancelled() && steps.local_regression.outcome == 'success' }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-local-e2e-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
-
-          $addOutput = & node scripts/factory-local.mjs task add --title "Windows Runner local Factory E2E"
-          if ($LASTEXITCODE -ne 0) { throw "Factory task intake failed." }
-          $added = ($addOutput -join [Environment]::NewLine) | ConvertFrom-Json
-          if (-not $added.accepted -or -not $added.task.id) { throw "Factory task intake evidence is invalid." }
-          $taskId = [string]$added.task.id
-          Write-Host "FACTORY_TASK_ID=$taskId"
-
-          $runOutput = & node scripts/factory-local.mjs run-once
-          if ($LASTEXITCODE -ne 0) { throw "Factory run-once failed." }
-          $runResult = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
-          if ($null -eq $runResult -or $null -eq $runResult.task -or [string]$runResult.task.id -cne $taskId -or
-              $runResult.claimed -ne $true -or $runResult.completed -ne $true -or $runResult.task.status -cne "succeeded" -or
-              $null -eq $runResult.task.result.exit_code -or $runResult.task.result.exit_code -ne 0) {
-            throw "Factory worker did not persist a succeeded task."
-          }
-
-          $statusOutput = & node scripts/factory-local.mjs status
-          if ($LASTEXITCODE -ne 0) { throw "Factory status read-back failed." }
-          # Windows PowerShell 5.1 emits a JSON array as a single pipeline object.
-          # Assign it first, then enumerate its items when filtering.
-          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
-          $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })
-          if ($matchingRows.Count -ne 1) { throw "Expected exactly one matching persisted Factory task." }
-          $restored = $matchingRows[0]
-          if ($restored.status -cne "succeeded" -or $null -eq $restored.result.exit_code -or $restored.result.exit_code -ne 0) {
-            throw "SQLite close/reopen read-back did not preserve the successful result."
-          }
-
-          $logsOutput = & node scripts/factory-local.mjs logs $taskId
-          if ($LASTEXITCODE -ne 0) { throw "Factory event read-back failed." }
-          # Parse the pretty-printed JSON in PowerShell itself. Passing JSON as a
-          # native-process argument on Windows PowerShell 5.1 strips embedded quotes.
-          $events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json
-          $matchingEvents = @($events | Where-Object {
-            [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded"
-          })
-          if ($matchingEvents.Count -ne 1) {
-            throw "Persisted task_succeeded event is missing or ambiguous."
-          }
-
-          Write-Host "FACTORY_SQLITE_REOPEN_READBACK_PASSED"
-          Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
-
       - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
-        if: ${{ !cancelled() && steps.sqlite_readback.outcome == 'success' }}
+        id: real_ollama_e2e
+        if: ${{ !cancelled() && steps.desktop_one_click.outcome == 'success' && github.event_name != 'pull_request' }}
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
@@ -314,3 +426,90 @@ jobs:
           }
           Write-Host "FACTORY_LOCAL_ONLY_NO_DUPLICATE_PR"
           Write-Host "FACTORY_OLLAMA_SQLITE_RESTART_AND_ORACLE_E2E_PASSED"
+
+  factory-e2e-acceptance-summary:
+    name: Windows local queue, worker and SQLite read-back
+    needs: [linux-local-loop-regression, windows-local-loop-validation]
+    if: ${{ !cancelled() && needs.linux-local-loop-regression.result == 'success' && needs.windows-local-loop-validation.result == 'success' && needs.linux-local-loop-regression.outputs.syntax_outcome == 'success' && needs.linux-local-loop-regression.outputs.regression_outcome == 'success' && needs.linux-local-loop-regression.outputs.sqlite_outcome == 'success' && needs.windows-local-loop-validation.outputs.desktop_outcome == 'success' && needs.windows-local-loop-validation.outputs.ollama_outcome == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - name: Verify local Factory source syntax
+        run: echo "Verified upstream step outcome: Linux Factory source syntax validation succeeded."
+      - name: Run local Factory queue, adapter, worker and process-tree tests
+        run: echo "Verified upstream step outcome: Linux Factory queue, adapter, worker and process-tree regression succeeded."
+      - name: Execute one real SQLite-backed local queue task and reopen evidence
+        run: echo "Verified upstream step outcome: Linux SQLite task execution and close/reopen evidence succeeded."
+      - name: Exercise desktop one-click Windows supervisor harness
+        run: echo "Verified upstream step outcome: Windows desktop supervisor harness succeeded."
+      - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
+        run: echo "Verified upstream step outcome: Trusted Windows Ollama-to-sandbox agent task succeeded."
+
+  trusted-live-fencing:
+    name: Trusted main Coordinator smoke — no candidate checkout
+    needs: resolve-dispatch-target
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && needs.resolve-dispatch-target.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout immutable trusted main revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.workflow_sha }}
+      - name: Verify trusted main revision before requesting OIDC
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actual = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:GITHUB_WORKFLOW_SHA -or $actual -cne $env:GITHUB_SHA -or $env:GITHUB_REF -cne "refs/heads/main") { throw "Trusted smoke must run from immutable main." }
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Persist trusted PR target identity
+        id: dispatch_receipt
+        env:
+          FACTORY_TARGET_PR_NUMBER: ${{ needs.resolve-dispatch-target.outputs.pr_number }}
+          FACTORY_TARGET_HEAD_SHA: ${{ needs.resolve-dispatch-target.outputs.head_sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ($env:FACTORY_TARGET_HEAD_SHA.Length -ne 40 -or $env:FACTORY_TARGET_HEAD_SHA -match '[^a-fA-F0-9]') { throw "Resolved Factory target SHA is invalid." }
+          if ([string]::IsNullOrWhiteSpace($env:FACTORY_TARGET_PR_NUMBER) -or $env:FACTORY_TARGET_PR_NUMBER -match '[^0-9]') { throw "Resolved Factory target PR number is invalid." }
+          $receipt = [ordered]@{
+            schemaVersion = 1
+            repository = $env:GITHUB_REPOSITORY
+            pullRequestNumber = [int]$env:FACTORY_TARGET_PR_NUMBER
+            headSha = $env:FACTORY_TARGET_HEAD_SHA
+            workflowRef = $env:GITHUB_WORKFLOW_REF
+            workflowRunId = [long]$env:GITHUB_RUN_ID
+            runAttempt = [int]$env:GITHUB_RUN_ATTEMPT
+          }
+          $path = Join-Path $env:RUNNER_TEMP "factory-dispatch-target.json"
+          [System.IO.File]::WriteAllText($path, ($receipt | ConvertTo-Json -Depth 5), [System.Text.UTF8Encoding]::new($false))
+          Write-Host ("FACTORY_DISPATCH_TARGET_PR=" + $receipt.pullRequestNumber)
+          Write-Host ("FACTORY_DISPATCH_TARGET_SHA=" + $receipt.headSha)
+
+      - name: Verify cross-executor lease fencing against the live Factory control plane
+        id: live_fencing
+        env:
+          GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
+          GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
+        run: node scripts/factory-coordinator-smoke-test.mjs
+
+      - name: Upload trusted PR target identity
+        if: ${{ always() && steps.dispatch_receipt.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-dispatch-target-${{ needs.resolve-dispatch-target.outputs.pr_number }}-${{ needs.resolve-dispatch-target.outputs.head_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-dispatch-target.json
+          if-no-files-found: error
+          retention-days: 30

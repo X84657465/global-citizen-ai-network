@@ -35,9 +35,18 @@ jobs:
   vulnerabilities-scan:
     name: Vulnerabilities scan
     runs-on: ubuntu-latest
+    env:
+      DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}
 
     steps:
       - uses: actions/checkout@v4
-      - uses: debricked/actions@v4
+      - name: Require Debricked scanner credential
+        if: ${{ env.DEBRICKED_TOKEN == '' }}
+        run: |
+          echo "::error::DEBRICKED_TOKEN is required; the vulnerability scan cannot be skipped."
+          exit 1
+      - name: Run Debricked vulnerability scan
+        if: ${{ env.DEBRICKED_TOKEN != '' }}
+        uses: debricked/actions@v4
         env:
           DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}
