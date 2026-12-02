@@ -567,6 +567,7 @@ jobs:
               '- Result: **' + (evaluation.accepted ? 'ACCEPTED' : 'HOLD') + '**',
               '- Preflight: ' + evaluation.preflight,
               '- Factory Windows E2E: ' + (factory.applicable ? factory.status + '/' + (factory.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
+              '- Trusted candidate admission: ' + (candidateAdmission.applicable ? candidateAdmission.status + '/' + (candidateAdmission.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
               '',
               '### Acceptance findings',
               failureSummary,
