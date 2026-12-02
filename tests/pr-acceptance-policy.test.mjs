@@ -854,3 +854,38 @@ test("Factory applicability rejects whitespace-only metadata in policy and trust
     assert.equal(classify(["lib/agent-factory-local-worker.mjs"]), true);
   }
 });
+
+test("merge audit rejects conflicting effective exact-head reviews at the merge cutoff", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const latestReviewByUser = new Map();");
+  const end = source.indexOf("const evaluation = evaluateAcceptance", start);
+  assert.ok(start >= 0 && end > start);
+  const reduce = new Function("reviews", "pr", "headSha", "evidenceCutoff",
+    source.slice(start, end) + "return { approved, hasCurrentHeadChangesRequested };");
+  const review = (login, state, commit_id = sha, submitted_at = "2026-12-01T00:00:00Z") =>
+    ({ user: { login }, state, commit_id, submitted_at });
+  const approval = review("qa", "APPROVED");
+  const block = review("security", "CHANGES_REQUESTED");
+  const later = "2026-12-01T01:00:00Z";
+  const cases = [
+    ["approval only", [approval], true, false],
+    ["conflicting reviewers", [approval, block], false, true],
+    ["later approval supersedes block", [approval, block, review("security", "APPROVED", sha, later)], true, false],
+    ["dismissed block", [approval, block, review("security", "DISMISSED", sha, later)], true, false],
+    ["comment does not clear block", [approval, block, review("security", "COMMENTED", sha, later)], false, true],
+    ["author block excluded", [approval, review("author", "CHANGES_REQUESTED")], true, false],
+    ["stale head block excluded", [approval, review("security", "CHANGES_REQUESTED", "b".repeat(40))], true, false],
+    ["post-merge block excluded", [approval, review("security", "CHANGES_REQUESTED", sha, "2026-12-03T00:00:00Z")], true, false],
+    ["author approval insufficient", [review("author", "APPROVED")], false, false],
+  ];
+  for (const [name, reviews, approved, hasCurrentHeadChangesRequested] of cases) {
+    const result = reduce([...reviews], { user: { login: "author" } }, sha, Date.parse("2026-12-02"));
+    assert.deepEqual(result, { approved, hasCurrentHeadChangesRequested }, name);
+    assert.equal(evaluateAcceptance(valid({
+      hasCurrentHeadApproval: result.approved,
+      hasCurrentHeadChangesRequested: result.hasCurrentHeadChangesRequested,
+    })).accepted, approved, name);
+  }
+  assert.match(source, /hasCurrentHeadApproval: approved,\s*hasCurrentHeadChangesRequested,/);
+});

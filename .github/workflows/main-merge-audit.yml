@@ -256,17 +256,22 @@ jobs:
               // exposes submitted_at, not a reliable dismissal timestamp for historical reconstruction.
               latestReviewByUser.set(review.user.login, review);
             }
-            const approved = Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login !== pr.user.login &&
-              review.state === 'APPROVED' &&
-              review.commit_id === headSha
+            const currentIndependentReviews = Array.from(latestReviewByUser.values()).filter(review =>
+              review.user.login !== pr.user.login && review.commit_id === headSha
             );
+            const hasCurrentHeadChangesRequested = currentIndependentReviews.some(review =>
+              review.state === 'CHANGES_REQUESTED'
+            );
+            // Match the live acceptance gate and fail closed even with older policy exports.
+            const approved = !hasCurrentHeadChangesRequested &&
+              currentIndependentReviews.some(review => review.state === 'APPROVED');
 
             const evaluation = evaluateAcceptance({
               currentHeadSha: headSha,
               ci,
               preflight,
               hasCurrentHeadApproval: approved,
+              hasCurrentHeadChangesRequested,
               mergeable: true,
               draft: false
             });
