@@ -136,7 +136,7 @@ test("Factory workflow has unique step IDs, no detached PowerShell fragments and
   const jobIds = Array.from(jobsSection.matchAll(/^  ([a-zA-Z0-9_-]+):$/gm), match => match[1]);
   assert.equal(jobIds.length, new Set(jobIds).size, "workflow job IDs must be unique");
   assert.equal(workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path")).length, 1);
-  assert.match(workflow, /name: Windows local queue, worker and SQLite read-back/);
+  assert.match(workflow, /name: Linux local queue, worker and SQLite read-back/);
 });
 
 test("only owner-dispatched trusted main smoke has OIDC permission and creates the target receipt", () => {
