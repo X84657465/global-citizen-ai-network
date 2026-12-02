@@ -575,13 +575,13 @@ test("trusted PR Acceptance Gate discovers and binds Factory workflow_dispatch a
 test("rejects successful echo summary when actual Factory producer evidence is missing or skipped", () => {
   for (const mutate of [
     f => { f.jobs = f.jobs.slice(0, 2); },
-    f => { f.jobs[3].steps[1].conclusion = "skipped"; },
-    f => { f.jobs[3].steps.pop(); },
+    f => { f.jobs[2].steps[1].conclusion = "skipped"; },
+    f => { f.jobs[2].steps.pop(); },
     f => { f.jobs[2].steps[0].conclusion = "failure"; },
-    f => { f.jobs[3].runAttempt++; },
-    f => { f.jobs[3].headSha = "d".repeat(40); },
-    f => { f.jobs.push({...f.jobs[3]}); },
-    f => { f.jobs[3].steps.push({...f.jobs[3].steps[1]}); },
+    f => { f.jobs[2].runAttempt++; },
+    f => { f.jobs[2].headSha = "d".repeat(40); },
+    f => { f.jobs.push({...f.jobs[2]}); },
+    f => { f.jobs[2].steps.push({...f.jobs[2].steps[1]}); },
   ]) {
     const factory = validFactory();
     mutate(factory);
