@@ -650,3 +650,16 @@ test("every literal Factory acceptance path triggers trusted candidate admission
   }));
   assert.deepEqual(uncovered, [], "all Factory acceptance paths require a trusted admission trigger");
 });
+
+test("candidate admission rejects whitespace-only changed path metadata regardless of test presence", () => {
+  for (const path of ["", " ", "\t", "\r\n"]) {
+    for (const candidateTestExists of [false, true]) {
+      assert.throws(() => resolveCandidateAdmissionPolicyApplicability({ changedFiles: [path], candidateTestExists }), /Changed PR paths/);
+    }
+  }
+});
+
+test("candidate admission preserves valid filenames containing spaces and exact policy paths", () => {
+  assert.equal(resolveCandidateAdmissionPolicyApplicability({ changedFiles: ["docs/a file.md"], candidateTestExists: false }).applicable, false);
+  assert.equal(resolveCandidateAdmissionPolicyApplicability({ changedFiles: [".github/workflows/ci.yml"], candidateTestExists: true }).applicable, true);
+});
