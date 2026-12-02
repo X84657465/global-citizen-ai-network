@@ -16,8 +16,8 @@ test("Factory Windows E2E cancels stale synchronize runs only within the matchin
     "a synchronize event must supersede the obsolete SHA within that PR's isolated concurrency group");
   const admission = /^    if: (.+)$/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
-  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710 || github.event.pull_request.number == 981))",
-    "only the three explicitly authorized same-repository owner PRs may acquire the self-hosted worker");
+  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))",
+    "only the two explicitly authorized same-repository owner PRs may acquire the self-hosted worker");
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
@@ -39,7 +39,7 @@ test("local-only Windows validation has no repository write permissions", () => 
 
 test("Windows E2E artifacts are isolated by run and attempt", () => {
   const databases = workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path"));
-  assert.equal(databases.length, 2);
+  assert.equal(databases.length, 3);
   for (const line of databases) {
     assert.match(line, /\$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.sqlite"/);
   }
@@ -63,7 +63,7 @@ test("live fencing remains a hard gate while independent local evidence can stil
 });
 
 test("Windows E2E admission is pinned to the exact Factory PR identities", () => {
-  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710 \|\| github\.event\.pull_request\.number == 981/);
+  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710/);
   assert.doesNotMatch(workflow, /github\.event\.pull_request\.head\.ref == 'codex\/factory-worker-windows-cleanup-diagnostics'/, "branch-name reuse must not grant privileged Runner admission");
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
@@ -91,4 +91,20 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
     assert.ok(sqlite[1].includes(guard), "missing SQLite evidence guard: " + guard);
   }
   assert.doesNotMatch(sqlite[1], /\bnode\s+-e\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
+});
+
+test("PR #981 runs only on a credential-free hosted Windows lane", () => {
+  const boundary = workflow.indexOf("  windows-local-loop-pr981-validation:");
+  assert.ok(boundary > 0);
+  const legacy = workflow.slice(0, boundary);
+  const hosted = workflow.slice(boundary);
+  assert.doesNotMatch(legacy, /github\.event\.pull_request\.number == 981/);
+  assert.doesNotMatch(legacy.split("jobs:")[0], /id-token: write/);
+  assert.match(hosted, /github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 981 && github\.event\.pull_request\.base\.ref == 'main'/);
+  assert.match(hosted, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.event\.pull_request\.user\.login == github\.repository_owner/);
+  assert.match(hosted, /runs-on: windows-latest\n    permissions:\n      contents: read\n/);
+  assert.doesNotMatch(hosted, /id-token: write|secrets\.|self-hosted|live_fencing/);
+  assert.match(hosted, /persist-credentials: false/);
+  assert.ok(hosted.includes("ref: ${{ github.event.pull_request.head.sha }}"));
+  assert.match(hosted, /FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
 });
