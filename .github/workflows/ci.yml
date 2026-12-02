@@ -382,6 +382,7 @@ jobs:
           set -euo pipefail
           npm ci --no-audit --no-fund
       - name: Install pinned Supabase CLI
+        id: install-supabase-cli
         uses: supabase/setup-cli@v3
         with:
           version: 3.2.0
