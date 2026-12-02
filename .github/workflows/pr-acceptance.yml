@@ -93,11 +93,11 @@ jobs:
                   owner, repo, run_id: workflowRun.id, per_page: 100
                 });
                 const matches = artifactResponse.data.artifacts.filter(artifact => {
-                  const match = /^factory-dispatch-target-(\\d+)-([a-f0-9]{40})-(\\d+)-(\\d+)$/.exec(artifact.name || '');
+                  const match = /^factory-dispatch-target-(\d+)-([a-f0-9]{40})-(\d+)-(\d+)$/.exec(artifact.name || '');
                   return match && policy.matchesFactoryDispatchArtifact(artifact, workflowRun, Number(match[1]), match[2]);
                 });
                 if (matches.length === 1) {
-                  const match = /^factory-dispatch-target-(\\d+)-([a-f0-9]{40})-(\\d+)-(\\d+)$/.exec(matches[0].name);
+                  const match = /^factory-dispatch-target-(\d+)-([a-f0-9]{40})-(\d+)-(\d+)$/.exec(matches[0].name);
                   dispatchTarget = { prNumber: Number(match[1]), headSha: match[2] };
                 }
               }
