@@ -139,11 +139,11 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.match(localWorkflow, /detect-factory-scope:/);
   assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
   assert.match(source, /comparison\.base_commit\?\.sha === pr\.base\.sha/);
-  assert.doesNotMatch(source, /comparison\\.head_commit/);
+  assert.doesNotMatch(source, /comparison\.head_commit/);
   assert.match(source, /currentPrAfterCompare\.data\.head\?\.sha === headSha/);
   assert.match(localWorkflow, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
   assert.match(localWorkflow, /comparison\.base_commit\?\.sha === baseSha/);
-  assert.doesNotMatch(localWorkflow, /comparison\\.head_commit/);
+  assert.doesNotMatch(localWorkflow, /comparison\.head_commit/);
   assert.match(localWorkflow, /currentPullResponse\.data\.head\?\.sha === headSha/);
   assert.match(localWorkflow, /needs\.detect-factory-scope\.outputs\.applicable/);
   const windowsJob = localWorkflow.match(/windows-local-loop-validation:[\s\S]*?(?=\n  [a-zA-Z0-9_-]+:|$)/)?.[0] || "";
