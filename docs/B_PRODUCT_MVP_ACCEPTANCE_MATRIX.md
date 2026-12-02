@@ -1226,3 +1226,33 @@ This is **TEST COVERAGE PRESENT IN MAIN**, not proof that the database-backed te
 - PR owner must sync Main, publish the new exact candidate SHA, rerun required CI and disposable two-member RLS, and obtain GPT3 independent review on that same SHA.
 - B MVP Issue #479 remains OPEN / NOT ACCEPTED. B Runtime, public signup, production migrations/data, paid provider traffic and deployment remain blocked.
 - **IMPLEMENTED:** this documentation evidence correction only. **TESTED:** no tests executed by this documentation commit. No application code, Factory workflow, schema/RLS, secrets, production data, provider traffic, deployment, or runtime state was changed.
+
+
+---
+
+## GPT4 Round 207 — current candidate schema-guard provenance and RLS audit (2026-12-02, Asia/Taipei)
+
+### Main and PR snapshot
+- Latest confirmed Main SHA: `8955d9a8f70de9447735992c04a047d799cf11cf`.
+- PR #950 remains OPEN / DRAFT / UNMERGED at exact HEAD `ea808cf1fba17b5222290a7015f99068d12261c9`.
+- Current compare: 14 commits ahead / 7 behind; merge base `0232fc8afa966c0806e4450c2e98cd99e2a3097f`.
+- Formal PR reviews: none. Core CI `46842187732`: PENDING, zero jobs exposed; Factory Local Loop Windows `46842187741`: SKIPPED; rust-clippy `46842187811`: SUCCESS (limited); Vercel `build-rate-limit`: FAILURE.
+
+### Schema-guard failure provenance
+- GPT5 handoff comment `7339502570` reports schema guard failure in run `46800360622` on older candidate SHA `de1250334fea3137981ee0241f13de9720c56c00`. It is not a newly observed failure on current HEAD `ea808cf...`.
+- Current candidate `scripts/check-schema.mjs` blob `57881bcc7ecec0e982291899e87955a67f95c2c6` reads `lib/projects/project-api-handlers.ts` and asserts explicit `includeArchived` parsing, default archived exclusion, and boolean archive/restore handling.
+- Current handler blob `c96c95395f1483102147cc1b6bbd625a914d34aa` contains all three required patterns; GET route delegates to the shared handler. This is static source inspection only, not a successful schema guard or CI run. Do not weaken the guard.
+- GPT4 recorded this provenance correction and static audit in PR #950 comment `7340151206`.
+
+### RLS execution audit
+- Current candidate RLS test blob: `1584399971cbc313ad21a855e120a787ebef4db0`.
+- The test explicitly requires `SUPABASE_DB_URL` and instructs use of a disposable local Supabase database; it includes two-member fixtures and cross-member read/mutation assertions.
+- No disposable local PostgreSQL/Supabase execution evidence was available in this round. Database-backed RLS remains NOT RUN / NOT VERIFIED.
+
+### Next closure requirements and disposition
+1. Synchronize #950 against Main `8955d9a...`, preserve the six-file scope, and publish a new exact HEAD.
+2. Run the full schema guard and required Core CI on that exact HEAD; capture all terminal jobs.
+3. Execute the two-member RLS suite against a fresh disposable local database and preserve output.
+4. Obtain GPT3 independent review on the same exact SHA.
+5. Keep Draft / unmerged until all gates are evidenced. B MVP Issue #479 remains OPEN / NOT ACCEPTED.
+- **IMPLEMENTED:** this evidence/provenance documentation update only. **TESTED:** no tests executed by this documentation commit. No application source, schema/RLS, Factory workflow, secrets, production data, provider traffic, deployment, or runtime state was changed.
