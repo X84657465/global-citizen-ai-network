@@ -196,27 +196,27 @@ test("database query failures return generic errors without leaking backend deta
 
   const getResponse = await failed.handlers.GET(new Request("http://localhost/api/projects"));
   assert.equal(getResponse.status, 500);
-  assert.deepEqual(await getResponse.json(), { error: "目前無法讀取專案。" });
+  assert.deepEqual(await getResponse.clone().json(), { error: "目前無法讀取專案。" });
 
   const postResponse = await failed.handlers.POST(jsonRequest("http://localhost/api/projects", {
     title: "database failure",
   }));
   assert.equal(postResponse.status, 500);
-  assert.deepEqual(await postResponse.json(), { error: "目前無法建立專案。" });
+  assert.deepEqual(await postResponse.clone().json(), { error: "目前無法建立專案。" });
 
   const patchResponse = await failed.handlers.PATCH(
     jsonRequest("http://localhost/api/projects/" + PROJECT_A, { title: "must not persist" }, "PATCH"),
     { params: Promise.resolve({ id: PROJECT_A }) },
   );
   assert.equal(patchResponse.status, 500);
-  assert.deepEqual(await patchResponse.json(), { error: "目前無法更新專案。" });
+  assert.deepEqual(await patchResponse.clone().json(), { error: "目前無法更新專案。" });
 
   const deleteResponse = await failed.handlers.DELETE(
     new Request("http://localhost/api/projects/" + PROJECT_A, { method: "DELETE" }),
     { params: Promise.resolve({ id: PROJECT_A }) },
   );
   assert.equal(deleteResponse.status, 500);
-  assert.deepEqual(await deleteResponse.json(), { error: "目前無法刪除專案。" });
+  assert.deepEqual(await deleteResponse.clone().json(), { error: "目前無法刪除專案。" });
 
   for (const response of [getResponse, postResponse, patchResponse, deleteResponse]) {
     assert.equal((await response.clone().text()).includes("private database host"), false);
