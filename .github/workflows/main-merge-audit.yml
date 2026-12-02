@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -288,21 +288,9 @@ jobs:
               const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', per_page: 100
               });
-              const matchingAdmissionRuns = admissionRuns.filter(run =>
-                run.event === 'pull_request_target' &&
-                normalizeWorkflowPath(run.path) === '.github/workflows/factory-candidate-admission.yml' &&
-                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 &&
-                Number.isFinite(Date.parse(run.updated_at || '')) &&
-                Date.parse(run.updated_at) <= evidenceCutoff &&
-                Array.isArray(run.pull_requests) && run.pull_requests.some(candidate =>
-                  candidate.number === prNumber &&
-                  candidate.head?.sha === headSha &&
-                  candidate.head?.ref === pr.head.ref &&
-                  candidate.base?.ref === 'main' &&
-                  candidate.base?.sha === run.head_sha
-                )
-              ).sort((a,b) => new Date(b.updated_at) - new Date(a.updated_at) || b.id - a.id);
-              const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
+              const selectedAdmissionRun = selectCandidateAdmissionRun(admissionRuns, {
+                prNumber, headSha, headRef: pr.head.ref, evidenceCutoff
+              });
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
