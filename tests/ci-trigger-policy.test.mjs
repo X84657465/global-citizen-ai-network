@@ -179,7 +179,10 @@ test("CI removes PR-wide pending locks and gates stale candidates before expensi
 test("PR title and body edits neither interrupt validation nor take a Windows Runner", () => {
   const metadataOnly = "github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from";
   assert.ok(workflow.startsWith("name: CI\nrun-name: ${{ " + metadataOnly + " && 'CI metadata-only' || 'CI' }}"));
-  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-${{ " + metadataOnly + " && 'metadata-' || '' }}"));
+  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-run-${{ github.run_id }}"),
+    "each CI run must have an independent concurrency group so metadata edits cannot cancel validation");
+  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress: false"),
+    "a later metadata-only run must not cancel an active exact-HEAD validation");
   const { start, end } = findJobSection(workflow, "resolve-candidate");
   assert.ok(workflow.slice(start, end).includes("(github.event.action != 'edited' || github.event.changes.base.ref.from != '')"));
   assert.ok(acceptance.includes("!isMetadataOnlyCiRun(run, headSha)"));
