@@ -65,7 +65,8 @@ const FACTORY_ACCEPTANCE_EXACT_PATHS = new Set([
   "tests/agent-path-safety.test.mjs",
   "tests/agent-scratch-evidence.test.mjs",
   "tests/agent-publisher-branch.test.mjs",
-  "tests/agent-task-pr-metadata.test.mjs"
+  "tests/agent-task-pr-metadata.test.mjs",
+  "tests/factory-local-loop-workflow-policy.test.mjs"
 ]);
 
 function isFactoryAcceptancePath(path) {
