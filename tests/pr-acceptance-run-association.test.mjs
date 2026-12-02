@@ -482,3 +482,37 @@ test("live acceptance writes HOLD on unusable file inventory before checking oth
   assert.equal((await invoke([{ filename: "scripts/factory-local.mjs" }], 1)).factoryApplicable, true);
   assert.equal(holds.length, 2);
 });
+
+test("merge audit retains CI evidence when related workflow lookups fail", async () => {
+  const source = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            let preflight = changedFilesEvidenceError");
+  const end = source.indexOf("            const reviews = await", start);
+  assert.ok(start >= 0 && end > start);
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const lookup = new AsyncFunction("github", "core", "selectPreMergeAttempt",
+    "const owner = 'owner', repo = 'repo', prNumber = 789, headSha = 'a'.repeat(40);\n" +
+    "const changedFilesEvidenceError = null, preflightApplicable = true, factoryApplicable = true;\n" +
+    "const REQUIRED_FACTORY_JOB = 'windows', REQUIRED_FACTORY_AGENT_JOB = 'linux';\n" +
+    "const pullCreatedAt = 0, evidenceCutoff = 1;\n" +
+    "const listCompleteWorkflowRuns = async () => [];\n" +
+    "const selectHistoricalAttempt = async () => ({status: 'missing', attempt: null});\n" +
+    source.slice(start, end) + "\nreturn { preflight, factory, trustedLiveFencing, expectedTrustedWorkflowId };");
+  const warnings = [];
+  const core = { warning: message => warnings.push(message) };
+  const fail = async () => { throw new Error("workflow API temporarily unavailable"); };
+  const unavailable = await lookup({request: fail}, core, fail);
+  for (const evidence of [unavailable.preflight, unavailable.factory, unavailable.trustedLiveFencing]) {
+    assert.equal(evidence.applicable, true);
+    assert.equal(evidence.status, "unavailable");
+    assert.match(evidence.error, /temporarily unavailable/);
+  }
+  assert.equal(unavailable.expectedTrustedWorkflowId, null);
+  const valid = {request: async (_, {workflow_id}) => ({data: {id: 12, path: ".github/workflows/" + workflow_id}})};
+  const failedHistory = await lookup(valid, core, fail);
+  assert.equal(failedHistory.preflight.status, "unavailable");
+  assert.equal(failedHistory.factory.status, "unavailable");
+  assert.equal(failedHistory.trustedLiveFencing.status, "missing",
+    "Factory candidate lookup failure must not suppress independent trusted attempt lookup");
+  assert.equal(failedHistory.expectedTrustedWorkflowId, 12);
+  assert.ok(warnings.length >= 4);
+});
