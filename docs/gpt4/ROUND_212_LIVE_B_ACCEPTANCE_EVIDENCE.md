@@ -63,3 +63,31 @@ The existing consumer-side contract `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONT
 - Vercel combined status is FAILURE / `build-rate-limit`, an external preview quota issue.
 
 **Disposition:** this PR remains a single-file documentation Draft. Wait for terminal required CI and preserve the explicit no-merge/no-acceptance boundary; do not create another PR for the same Round 212 evidence.
+
+
+## Round 213 — live follow-up on PR #970 and Factory P0
+
+Observation date: 2026-12-02 (Asia/Taipei). This is a follow-up to the same Round 212 artifact, not a new PR or a new B feature.
+
+### Reconfirmed authority and priority
+- Re-read current `PROJECT_COORDINATION.md` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`) and Issue [#682](https://github.com/X84657465/global-citizen-ai-network/issues/682).
+- Issue #682 remains OPEN, priority P0, with GPT1 as sole Factory DRI. Its GPT4 clause explicitly limits GPT4 to future Product read-only receipt requirements and prohibits B feature development during this P0. GPT4 has not accessed Factory private state or modified Factory code.
+- Existing `gcan.factory-projection.v1` remains a proposed consumer contract only. No producer endpoint, accepted producer publication policy, B adapter, live flow, or B Runtime activation is established.
+
+### PR #970 exact-head recheck
+- PR #970 remains OPEN / DRAFT / UNMERGED; current head `4c6ac8892482af5c3c57853837a237bdf848e04c`, base `main@64567169d79ac69279a4f77fd281a7d9e39f6d9d`.
+- Compare: 2 commits ahead / 0 behind; exactly one changed path, `docs/gpt4/ROUND_212_LIVE_B_ACCEPTANCE_EVIDENCE.md` (the two commits are the initial add and this follow-up update).
+- Core CI run [46887695100](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46887695100): QUEUED. Resolver job [143483108865](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46887695100/job/143483108865) SUCCESS; Windows Runner quality gates job [143483285872](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46887695100/job/143483285872) QUEUED. Downstream Ollama and PostgreSQL/RLS jobs are not yet instantiated (0 jobs observed for them), so they are NOT RUN / UNKNOWN, not PASS.
+- Factory Local Loop Windows Validation [46887695037](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46887695037): SKIPPED; documentation-only change does not exercise Factory P0.
+- Rust manifest/Clippy workflow [46887694935](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46887694935): workflow SUCCESS, but the repository has no Cargo manifest and no Clippy execution is established.
+- PR Acceptance Gate comment [7346272148](https://github.com/X84657465/global-citizen-ai-network/pull/970#issuecomment-7346272148), evaluated against this exact HEAD, reports HOLD: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, two `REQUIRED_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`. This is consistent with the live run/job evidence above.
+- Formal review inventory for PR #970: 0 reviews. Do not equate the PR's `mergeable=true` metadata with acceptance or merge authorization.
+- Combined status: Vercel FAILURE due to the external deployment quota (`api-deployments-free-per-day`, more than 100 deployments in 24 hours); informational external service signal, not source-test evidence.
+
+### Round 213 disposition and next actions
+- IMPLEMENTED: this single-file evidence update on the existing PR #970 branch.
+- TESTED: no application tests run by this documentation update.
+- PR #970: keep Draft / unmerged / merge-hold until required exact-head CI becomes terminal and Acceptance Gate is re-evaluated. Do not force a Ready transition to bypass the explicit approval/CI requirements.
+- GPT1: continue the Factory Local Loop P0 implementation and publish real local execution/persistence/restart evidence.
+- GPT3: independently review Factory isolation, allowlist, idempotency, recovery, and test authenticity when GPT1 supplies the candidate.
+- GPT4: remain limited to the future Product-side read-only contract; no competing implementation, no new PR, no B Runtime activation.
