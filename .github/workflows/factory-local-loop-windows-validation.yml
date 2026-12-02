@@ -212,7 +212,9 @@ jobs:
     needs: [detect-factory-scope, resolve-dispatch-target]
     if: ${{ !cancelled() && ((github.event_name == 'pull_request_target' && needs.detect-factory-scope.result == 'success' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner == 'true') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && needs.resolve-dispatch-target.result == 'success')) }}
     name: Windows desktop supervisor and Ollama validation
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && fromJSON('["self-hosted", "Windows", "X64"]') || 'windows-latest' }}
+    # Candidate code is untrusted even when the dispatching workflow is trusted.
+    # Never execute a PR checkout on the persistent self-hosted Windows machine.
+    runs-on: windows-latest
     permissions:
       contents: read
     timeout-minutes: 25
