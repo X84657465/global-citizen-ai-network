@@ -35,7 +35,7 @@ test("Coordinator passes the action-specific freshness decision into OIDC verifi
   assert.ok(auth >= 0 && parse > auth, "authentication must precede body parsing");
   assert.match(source, /factoryActionRequiresCurrentMain\(action\)\s*&&\s*!\(await isCurrentFactoryWorkflowRevision\(claims, fetch, factoryActionRequiresUncachedMain\(action\)\)\)/);
   assert.match(source, /claims\.exp <= Math\.floor\(Date\.now\(\) \/ 1000\)/);
-  assert.match(source, /const rpcName = action \? RPC_ALLOWLIST\[action\] : undefined/);
+  assert.match(source, /const rpcName = Object\.hasOwn\(RPC_ALLOWLIST, action\) \? RPC_ALLOWLIST\[action\] : undefined/);
 });
 
 test("validation can exercise all existing smoke RPCs only in its own run/attempt", () => {
@@ -348,6 +348,13 @@ test("Coordinator rejects a token expiring during main freshness before privileg
     assert.equal(valid.status, 200, "positive control must dispatch an unexpired authenticated request");
     assert.equal(rpcCalls, 1);
     assert.equal(freshnessCalls, 1);
+    for (const invalidBody of [{}, { action: "unknown", args: {} }, { action: "acquire", args: [] }]) {
+      const rejected = await handler(makeRequest(JSON.stringify(invalidBody), { authorization: "Bearer " + token }));
+      assert.equal(rejected.status, 400);
+      assert.deepEqual(await rejected.json(), { error: "unsupported_factory_action" });
+      assert.equal(freshnessCalls, 1, "invalid action or args must not perform main lookup");
+      assert.equal(rpcCalls, 1);
+    }
     advanceDuringFreshness = true;
     const expired = await handler(request());
     assert.equal(freshnessCalls, 2, "critical operation must recheck main");

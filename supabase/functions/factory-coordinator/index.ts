@@ -102,20 +102,22 @@ Deno.serve(async (request: Request) => {
   if (!parsed.ok) return Response.json({ error: parsed.error }, { status: parsed.status });
   const body = parsed.body;
   const action = typeof body.action === "string" ? body.action : "";
+  // A slow body read must not extend the signed token's lifetime.
+  if (typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) {
+    return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
+  }
+  const rpcName = Object.hasOwn(RPC_ALLOWLIST, action) ? RPC_ALLOWLIST[action] : undefined;
+  if (!rpcName || !body.args || typeof body.args !== "object" || Array.isArray(body.args)) {
+    return Response.json({ error: "unsupported_factory_action" }, { status: 400 });
+  }
+
   try {
-    // A slow body read must not extend the signed token's lifetime.
-    if (typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000) ||
-        (factoryActionRequiresCurrentMain(action) &&
-         !(await isCurrentFactoryWorkflowRevision(claims, fetch, factoryActionRequiresUncachedMain(action))))) {
+    if (factoryActionRequiresCurrentMain(action) &&
+        !(await isCurrentFactoryWorkflowRevision(claims, fetch, factoryActionRequiresUncachedMain(action)))) {
       throw new Error("github_oidc_workflow_revision_stale_or_expired");
     }
   } catch {
     return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
-  }
-
-  const rpcName = action ? RPC_ALLOWLIST[action] : undefined;
-  if (!rpcName || !body.args || typeof body.args !== "object" || Array.isArray(body.args)) {
-    return Response.json({ error: "unsupported_factory_action" }, { status: 400 });
   }
 
   const args = body.args as Record<string, unknown>;
