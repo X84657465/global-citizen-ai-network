@@ -21,7 +21,7 @@ test("Factory Windows E2E uses per-PR concurrency and cancels only superseded sy
   assert.ok(windowsJob, "Windows validation job must exist");
   const jobIf = /^    if: (.+)$/m.exec(windowsJob)?.[1] || "";
   assert.match(jobIf, /!cancelled\(\)/);
-  assert.match(jobIf, /github\.event_name != 'pull_request'/);
+  assert.match(jobIf, /github\.event_name == 'push'/);
   assert.match(jobIf, /needs\.detect-factory-scope\.outputs\.applicable == 'true'/);
   assert.match(jobIf, /needs\.detect-factory-scope\.outputs\.trusted_runner == 'true'/);
   assert.ok(workflow.includes("runs-on: [self-hosted, Windows, X64]"));
@@ -35,7 +35,8 @@ test("Factory Windows E2E uses per-PR concurrency and cancels only superseded sy
 test("local-only Windows validation has no repository write permissions", () => {
   const job = /^  windows-local-loop-validation:\n([\s\S]*?)^    steps:/m.exec(workflow);
   assert.ok(job);
-  assert.match(job[1], /^    permissions:\n      contents: read\n      id-token: write$/m);
+  assert.match(job[1], /^    permissions:\n      contents: read$/m);
+  assert.doesNotMatch(job[1], /id-token: write/);
   assert.doesNotMatch(workflow, /^\s*(?:contents|pull-requests): write\s*$/m);
   assert.match(workflow, /publication\.state -ne "deferred_local_only"/);
 });
@@ -123,6 +124,33 @@ test("trusted workflow_dispatch resolves and validates one exact owner-authored 
   assert.match(windowsJob, /needs\.resolve-dispatch-target\.result == 'success'/);
   assert.match(windowsJob, /needs\.resolve-dispatch-target\.outputs\.head_sha/);
   assert.match(windowsJob, /ref: \$\{\{[\s\S]*?needs\.resolve-dispatch-target\.outputs\.head_sha/);
-  assert.match(windowsJob, /Persist trusted PR target identity/);
-  assert.match(windowsJob, /factory-dispatch-target-/);
+  assert.match(windowsJob, /Verify exact checked-out candidate/);
+  const trusted = workflow.slice(workflow.indexOf("  trusted-live-fencing:\n"));
+  assert.match(trusted, /Persist trusted PR target identity/);
+  assert.match(trusted, /factory-dispatch-target-/);
+  assert.doesNotMatch(windowsJob, /id-token: write/);
+});
+
+
+test("Factory workflow has one canonical step sequence with no duplicate IDs or stray YAML fragments", () => {
+  const ids = Array.from(workflow.matchAll(/^        id: (.+)$/gm), match => match[1]);
+  assert.equal(ids.length, new Set(ids).size, "step IDs must be unique");
+  assert.doesNotMatch(workflow, /^\) \{ throw/m, "no detached PowerShell fragments");
+  assert.equal(workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path")).length, 2);
+});
+
+test("only owner-dispatched trusted main smoke has OIDC permission and creates the target receipt", () => {
+  const offset = workflow.indexOf("  trusted-live-fencing:\n");
+  assert.ok(offset > 0);
+  const trusted = workflow.slice(offset);
+  assert.doesNotMatch(workflow.slice(0, offset), /^\s*id-token: write$/m);
+  assert.equal(Array.from(trusted.matchAll(/^\s*id-token: write$/gm)).length, 1);
+  assert.match(trusted, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(trusted, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(trusted, /github\.actor == github\.repository_owner/);
+  assert.match(trusted, /github\.triggering_actor == github\.repository_owner/);
+  assert.match(trusted, /github\.workflow_sha/);
+  assert.doesNotMatch(trusted, /ref:.*outputs\.head_sha/);
+  assert.match(trusted, /WriteAllText/);
+  assert.match(trusted, /factory-dispatch-target\.json/);
 });
