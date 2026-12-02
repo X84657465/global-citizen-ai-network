@@ -608,7 +608,7 @@ test("candidate changed-file pagination accepts exactly the 3000-file API ceilin
 
 test("acceptance policy consumer changes and renames require the admission policy lane", async () => {
   const { isCandidateAdmissionPolicyApplicable } = (await import("../scripts/pr-acceptance-policy.cjs")).default;
-  const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs","scripts/pr-acceptance-policy.cjs",".github/workflows/pr-acceptance.yml","tests/pr-acceptance-policy.test.mjs"];
+  const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml",".github/workflows/agent-task-preflight.yml",".github/workflows/factory-exact-head-linux-regression.yml",".github/workflows/main-merge-audit.yml","lib/agent-factory-publication-fencing.mjs","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs","scripts/pr-acceptance-policy.cjs",".github/workflows/pr-acceptance.yml","tests/pr-acceptance-policy.test.mjs"];
   const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   const producer = ci.slice(ci.indexOf("  candidate-admission-policy-tap:"));
   const match = producer.match(/node --input-type=module <<'NODE'\n([\s\S]*?)\n\s*NODE\n/);
@@ -618,6 +618,7 @@ test("acceptance policy consumer changes and renames require the admission polic
   const evaluate = new AsyncFunction("process", "fetch", "appendFileSync", "existsSync", "console", script);
   for (const path of paths) {
     assert.equal(isCandidateAdmissionPolicyApplicable([path]), true, path);
+    assert.equal(isCandidateAdmissionPolicyApplicable(["docs/renamed.md", path]), true, "renamed " + path);
     assert.throws(() => resolveCandidateAdmissionPolicyApplicability({ changedFiles: [path], candidateTestExists: false }), /omits its required regression test/, path);
     for (const renamed of [false, true]) {
       const files = [renamed ? { filename: "docs/renamed.md", previous_filename: path, status: "renamed" } : { filename: path, status: "modified" }];

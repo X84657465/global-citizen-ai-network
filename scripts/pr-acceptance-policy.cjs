@@ -54,6 +54,10 @@ function isFactoryAcceptanceApplicable(changedFiles) {
 const CANDIDATE_ADMISSION_POLICY_PATHS = new Set([
   ".github/workflows/ci.yml",
   ".github/workflows/factory-candidate-admission.yml",
+  ".github/workflows/agent-task-preflight.yml",
+  ".github/workflows/factory-exact-head-linux-regression.yml",
+  ".github/workflows/main-merge-audit.yml",
+  "lib/agent-factory-publication-fencing.mjs",
   "tests/factory-candidate-admission-policy.test.mjs",
   "scripts/factory-candidate-policy-applicability.mjs",
   "scripts/pr-acceptance-policy.cjs",
