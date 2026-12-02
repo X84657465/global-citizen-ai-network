@@ -10,7 +10,7 @@ export const CANDIDATE_ADMISSION_POLICY_PATHS = Object.freeze([
 
 export function resolveCandidateAdmissionPolicyApplicability({ changedFiles, candidateTestExists } = {}) {
   if (!Array.isArray(changedFiles) || typeof candidateTestExists !== "boolean" ||
-      changedFiles.some((path) => typeof path !== "string" || path.length === 0)) {
+      changedFiles.some((path) => typeof path !== "string" || !path.trim())) {
     throw new TypeError("Changed PR paths and candidate test presence are required.");
   }
   const policyPaths = new Set(CANDIDATE_ADMISSION_POLICY_PATHS);
