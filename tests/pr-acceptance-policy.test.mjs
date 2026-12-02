@@ -740,3 +740,83 @@ test("conflicting current-head reviews hold acceptance, including on pre-bootstr
   }
   assert.equal(evaluateAcceptance(valid({ hasCurrentHeadApproval: true, hasCurrentHeadChangesRequested: true })).accepted, false);
 });
+
+
+test("Factory-owned SQL changes require full Factory acceptance in both policy and trusted fallback", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            const isFactoryAcceptanceApplicable =");
+  const end = source.indexOf("            const isCandidateAdmissionPolicyApplicable =", start);
+  assert.ok(start >= 0 && end > start);
+  const fallback = new Function("policy", source.slice(start, end) + "\nreturn isFactoryAcceptanceApplicable;")({});
+  const cases = [
+    [
+      "supabase/migrations/20261128042422_factory_control_plane_fencing.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261128043308_factory_renew_lease_qualify_expiry.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261128070000_factory_publication_monotonicity.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261128071000_factory_task_state_fenced_replay.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261128072000_factory_issue_intake_intents.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261129000000_factory_publication_branch_checkpoint.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261129001000_factory_issue_dispatch_fence.sql",
+      true
+    ],
+    [
+      "supabase/tests/factory_control_fencing.test.sql",
+      true
+    ],
+    [
+      "supabase/tests/factory_issue_intake_intents.test.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261203000000_factory_future_contract.sql",
+      true
+    ],
+    [
+      "supabase/tests/factory_future_contract.test.sql",
+      true
+    ],
+    [
+      "supabase/migrations/20261118003031_initial_schema.sql",
+      false
+    ],
+    [
+      "supabase/tests/database_security.test.sql",
+      false
+    ],
+    [
+      "supabase/migrations/20261203000000_not_factory_contract.sql",
+      false
+    ],
+    [
+      "supabase/tests/factory_subdir/contract.test.sql",
+      false
+    ],
+    [
+      "supabase/tests/factory_contract.txt",
+      false
+    ]
+  ];
+  for (const [path, expected] of cases) {
+    assert.equal(isFactoryAcceptanceApplicable([path]), expected, path);
+    assert.equal(fallback([path]), expected, "fallback: " + path);
+  }
+});
