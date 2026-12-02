@@ -447,3 +447,14 @@ test("Factory E2E applicability includes neural decision, write policy, and gene
     assert.equal(isFactoryE2EApplicable([{ filename: path }], 1), true, path);
   }
 });
+
+
+test("pull_request_target keeps Factory applicability available from trusted main before candidate policy lands", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /policy\.isFactoryE2EApplicable \?\?/);
+  assert.match(source, /const isFactoryE2EApplicable = policy\.isFactoryE2EApplicable/);
+  assert.match(source, /files\.length !== expectedCount/);
+  assert.match(source, /file\.previous_filename/);
+  assert.match(source, /const factoryApplicable = isFactoryE2EApplicable\(changedFiles, pr\.changed_files\)/);
+});
