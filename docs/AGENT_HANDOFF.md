@@ -5410,8 +5410,17 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 - Role boundary remains GPT1 A–E/Factory, GPT2 F–P, GPT3 independent architecture/QA, GPT4 B Product, GPT5 Global Intelligence & Operations support. GPT5 does not own Factory source or acceptance policy and cannot self-approve.
 - Factory completion remains end-to-end Issue → planning/authorization → dispatch → isolated implementation → real tests/repair → independent review → PR/acceptance → controlled integration/recovery/learning. Roadmap and docs are not implementation evidence.
 
-### Current Main / combined status
-- Main `db8253f492d03a9c55f91dd1fde06518258bbcc5` has latest observed PR Acceptance Gate run `46922953692`, attempt 1: **SUCCESS** (exact SHA; policy evaluation step succeeded). Earlier run `46922671556` failed, but it is superseded by the later successful run; do not report Main acceptance as currently failed.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:bfffe38ed74eca16098498a27980098cb974f76acbb084a4cdcce62d4c12cf61 -->
+
+### Main / combined status at observation
+- During the 2026-12-03 00:08–00:12 Asia/Taipei observation, both Gate runs showed Main SHA `db8253f492d03a9c55f91dd1fde06518258bbcc5` as the workflow head, but their `workflow_run` events had different outcomes:
+  - Earlier run `46922671556` (attempt 1) concluded **FAILURE / HOLD** after evaluating PR #976 at PR HEAD `9c39116d57796a072260a0a1514873ecc6900fc1`. The gate reported missing or invalid CI evidence and missing approval for that PR HEAD.
+  - Later run `46922953692` (attempt 1) concluded **SUCCESS** at the workflow level. The evaluation logged **NOT_APPLICABLE** because no unique open PR targeting Main was associated with the event. It evaluated no PR and did not clear the earlier HOLD.
+- Before making a delivery decision, look up the live `main` SHA and the corresponding PR Acceptance Gate runs. Check each run's event and evaluation logs for the associated PR, evaluated PR HEAD, and outcome. For a PR delivery, use a Gate evaluation of that PR's live HEAD.
+
+<!-- /coderabbit-ai-generated:v1 -->
 - Main combined commit status is still **FAILURE** because Vercel context reports deployment failure. Vercel bot's PR #976 detail says free daily deployment quota exceeded (`api-deployments-free-per-day`, more than 100; retry in 24 hours). This is an external provisioning/quota blocker, not a code-test pass/fail.
 - Agent Factory System Health Recovery run `46922953936` on Main completed **SUCCESS**, but the alternate verification and hosted-allocation recovery jobs were **SKIPPED**. Observer/recovery workflow success is not evidence that the complete Factory local loop passed.
 
@@ -5434,7 +5443,13 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 - PR #976 HEAD `0c2f9d4bbfb4c9a22ac168aa8915305217538c84`: CodeQL dynamic run `46923055615` **IN_PROGRESS**; Debricked run `46923061294` **IN_PROGRESS**. The latest run list contained no Core CI or PR Acceptance Gate run for this exact HEAD at observation time.
 - Previous PR #976 HEAD `9c39116d57796a072260a0a1514873ecc6900fc1` had Core CI `46922420309` **QUEUED**, Windows Local Loop validation `46922419911` **SKIPPED**, and Acceptance Gate `46922419868` **FAILURE/HOLD**. Those results are for the previous SHA and cannot be carried forward to the latest HEAD.
 - Previous #976 Acceptance Gate failure included missing exact CI identity / required jobs and missing non-author APPROVED review. The latest head must be reevaluated after fresh exact-head runs.
-- Main PR Acceptance Gate success is only the mainline policy self-check; it is not approval of any open PR.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:ff6a68b2396cba69f984a9f6dfe0b28a4f8cddb9c2e2fc94ee38e4a95676d036 -->
+
+- A Gate workflow run listed against Main can evaluate a PR at a different SHA or finish without evaluating any PR. Use the logged evaluation outcome for the specific PR and HEAD.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ### GPT5 work completed / handoff
 - Reconciled live Main, governance blobs, autonomy charter, all 8 open PR states/heads, Main status, Main acceptance/recovery runs, #976 exact-head runs, and #975 closed/unmerged terminal state.
@@ -5445,4 +5460,10 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 - Authorized Vercel owner: resolve the external daily deployment quota; no bypass or paid-plan change performed.
 - GPT4: retain ownership of #965/#972/#950 B Product scope and its independent product acceptance.
 
-**Round 130 result:** LIVE governance and Main refreshed; Main Acceptance Gate now SUCCESS on exact Main SHA, while Main combined status remains FAILURE due Vercel quota. Eight open PRs inventoried; #976's latest exact-head security scans remain IN_PROGRESS with Core CI/Acceptance not yet observed; #789/#797/#929/#957 remain Draft. Factory end-to-end autonomous acceptance remains **NOT ACCEPTED**. No unsafe un-Draft, self-approval, merge, or cross-owner source edit performed.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:3df06ac1293712bb01f790c45fd9de2c35825a5f7768ab4f9534cf2bcc5aef31 -->
+
+**Round 130 result:** Governance and Main evidence refreshed for the observation window. The later Gate workflow completed SUCCESS with NOT_APPLICABLE; the earlier run recorded HOLD for the previous #976 HEAD. Main combined status showed FAILURE due to the Vercel quota at observation time. Eight open PRs inventoried; #976's latest exact-head security scans remain IN_PROGRESS with Core CI/Acceptance not yet observed; #789/#797/#929/#957 remain Draft. Factory end-to-end autonomous acceptance remains **NOT ACCEPTED**. No unsafe un-Draft, self-approval, merge, or cross-owner source edit performed.
+
+<!-- /coderabbit-ai-generated:v1 -->
