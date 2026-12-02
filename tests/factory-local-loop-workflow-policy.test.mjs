@@ -99,7 +99,7 @@ test("trusted Coordinator fencing remains a hard gate separate from candidate ex
 test("Factory applicability is derived from complete changed-path inventory and fails closed", () => {
   assert.match(workflow, /const applicable = !inventoryComplete \|\| files\.some/);
   assert.match(workflow, /comparison\.base_commit\?\.sha === baseSha/);
-  assert.doesNotMatch(workflow, /comparison\\.head_commit/);
+  assert.doesNotMatch(workflow, /comparison\.head_commit/);
   assert.match(workflow, /comparisonFiles\.length === expectedFileCount/);
   assert.match(workflow, /currentPullResponse\.data\.head\?\.sha === headSha/);
   assert.match(workflow, /file\.filename, file\.previous_filename/);
