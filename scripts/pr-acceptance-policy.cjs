@@ -2,7 +2,7 @@ const REQUIRED_CI_JOBS = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
   "Windows Ollama and local execution integration",
-  "Windows Supabase migrations, PostgreSQL and RLS integration",
+  "Linux Supabase migrations, PostgreSQL and RLS integration",
 ];
 
 // One logical portable quality gate spans the legacy Windows and hosted Linux runners.
