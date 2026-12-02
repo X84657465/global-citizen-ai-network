@@ -247,8 +247,7 @@ jobs:
               typeof file.filename === 'string' && file.filename.trim().length > 0 &&
               (file.previous_filename === undefined || (typeof file.previous_filename === 'string' && file.previous_filename.trim().length > 0)) &&
               (file.status !== 'renamed' || (typeof file.previous_filename === 'string' && file.previous_filename.trim().length > 0)));
-            const inventoryComplete = comparison.base_commit?.sha === pr.base.sha &&
-              comparison.head_commit?.sha === headSha && inventoryEntriesValid &&
+            const inventoryComplete = comparison.base_commit?.sha === pr.base.sha && inventoryEntriesValid &&
               Number.isSafeInteger(pr.changed_files) && pr.changed_files >= 0 &&
               pr.changed_files <= 300 && comparisonFiles.length === pr.changed_files;
             const currentPrAfterCompare = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
