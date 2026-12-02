@@ -698,6 +698,34 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
     assert.deepEqual(secondPrompt.read_only_context, [{
       path: optionalPath, revision: "proposed", content: "export const changed = true;\n",
     }]);
+    const previousOptional = "export const api = 'old';\n";
+    const updatedOptional = "export const api = 'new';\n";
+    const optionalOnDisk = join(root, optionalPath);
+    const reportedPath = optionalPath.replace("optional", "OPTIONAL");
+    let caseVariantPrompt;
+    try {
+      writeFileSync(optionalOnDisk, previousOptional);
+      const mixedCaseFetch = async (url, options = {}) => {
+        if (url.endsWith("/api/tags")) return tagsResponse;
+        const prompt = JSON.parse(JSON.parse(options.body).prompt);
+        const currentPath = prompt.approved_patch_paths[0];
+        if (currentPath === changedPath) caseVariantPrompt = prompt;
+        const files = currentPath === optionalPath
+          ? [{ path: reportedPath, operation: "modify", content: updatedOptional }]
+          : [];
+        return { ok: true, body: ollamaStreamBody(JSON.stringify({ schema_version: 1, files })) };
+      };
+      const caseVariant = await generateLocalFactoryPatch({
+        task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: mixedCaseFetch,
+      });
+      assert.equal(caseVariant.patch.files[0].path, reportedPath);
+      assert.deepEqual(caseVariantPrompt.source_files.map(file => file.path), [changedPath]);
+      assert.deepEqual(caseVariantPrompt.read_only_context, [{
+        path: reportedPath, revision: "proposed", content: updatedOptional,
+      }], "the validated proposal must shadow case-equivalent original context");
+    } finally {
+      rmSync(optionalOnDisk, { force: true });
+    }
     const original = "export const siblingApi = true;\n";
     const storedPath = join(root, changedPath);
     try {
@@ -789,13 +817,26 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
     assert.equal(tagCalls, 1, "no second model listing after shared budget exhaustion");
     assert.equal(generationCalls, 1, "no second inference or partial accepted patch");
 
-    for (const phase of ["generation-abort", "late-output", "tags-abort", "early-provider-failure", "early-http-failure"]) {
+    for (const phase of [
+      "generation-abort", "late-output", "tags-abort", "late-http", "late-tags-http",
+      "late-tags-empty", "early-provider-failure", "early-http-failure", "early-tags-http", "early-tags-empty",
+    ]) {
       clock = 0;
       let listings = 0;
       let generations = 0;
       const fetchForPhase = async (url, options = {}) => {
         if (url.endsWith("/api/tags")) {
           listings++;
+          if (listings === 2 && phase.endsWith("tags-http")) {
+            if (phase.startsWith("late-")) clock = 6;
+            return { ok: false, status: 503 };
+          }
+          if (listings === 2 && phase.endsWith("tags-empty")) {
+            return { ok: true, status: 200, json: async () => {
+              if (phase.startsWith("late-")) clock = 6;
+              return { models: [] };
+            } };
+          }
           if (listings === 2 && phase === "tags-abort") {
             clock = 6;
             throw new Error("model lookup exceeded the task budget");
@@ -809,6 +850,7 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
         } else {
           clock = 6;
           if (phase === "generation-abort") throw new Error("timed out");
+          if (phase === "late-http") return { ok: false, status: 503 };
         }
         return baseFetch(url, options);
       };
