@@ -255,6 +255,17 @@ test("Coordinator cancels an oversized chunked stream without waiting for EOF", 
   assert.deepEqual(await readFactoryRequestBody(makeRequest(stream), 16), tooLarge);
   assert.equal(cancelled, true);
 });
+test("Coordinator cancels a stalled body even when its prefix is valid JSON", { timeout: 2000 }, async () => {
+  for (const prefix of ["{", "{}"]) {
+    let cancelled = false;
+    const stream = new ReadableStream({
+      start(c) { c.enqueue(new TextEncoder().encode(prefix)); },
+      cancel() { cancelled = true; },
+    });
+    assert.deepEqual(await readFactoryRequestBody(makeRequest(stream), 16, 30), invalid);
+    assert.equal(cancelled, true);
+  }
+});
 test("Coordinator counts UTF-8 bytes and decodes split multibyte characters at the limit", async () => {
   const payload = JSON.stringify({ x: "漢" });
   const bytes = new TextEncoder().encode(payload);

@@ -1,7 +1,7 @@
 type BodyResult = { ok: true; body: Record<string, unknown> } |
   { ok: false; status: 400 | 413; error: "invalid_json_body" | "request_too_large" };
 
-export async function readFactoryRequestBody(request: Request, maxBytes = 1_048_576): Promise<BodyResult> {
+export async function readFactoryRequestBody(request: Request, maxBytes = 1_048_576, timeoutMs = 10_000): Promise<BodyResult> {
   const tooLarge = { ok: false, status: 413, error: "request_too_large" } as const;
   const invalid = { ok: false, status: 400, error: "invalid_json_body" } as const;
   const declared = request.headers.get("content-length");
@@ -14,9 +14,15 @@ export async function readFactoryRequestBody(request: Request, maxBytes = 1_048_
   const decoder = new TextDecoder("utf-8", { fatal: true });
   let bytes = 0;
   let raw = "";
+  let timedOut = false;
+  const deadline = setTimeout(() => {
+    timedOut = true;
+    void reader.cancel().catch(() => {});
+  }, timeoutMs);
   try {
     for (;;) {
       const { done, value } = await reader.read();
+      if (timedOut) return invalid;
       if (done) break;
       if (value.byteLength > maxBytes - bytes) {
         void reader.cancel().catch(() => {});
@@ -33,6 +39,7 @@ export async function readFactoryRequestBody(request: Request, maxBytes = 1_048_
     void reader.cancel().catch(() => {});
     return invalid;
   } finally {
+    clearTimeout(deadline);
     reader.releaseLock();
   }
 }
