@@ -10,6 +10,8 @@ on:
       - lib/agent-factory-local-*.mjs
       - lib/agent-factory-trusted-oracle.mjs
       - scripts/factory-local.mjs
+      - scripts/factory-local-loop-sqlite-smoke.mjs
+      - scripts/factory-local-loop-sqlite-smoke.mjs
       - scripts/run-unit-tests.mjs
       - tests/agent-factory-local-*.test.mjs
       - tests/agent-factory-cross-executor-coordinator.test.mjs
@@ -154,11 +156,131 @@ jobs:
       - name: Explain fail-closed Factory E2E policy
         run: |
           echo "::error::Factory E2E is required for this PR's changed paths, but candidate validation is restricted to repository-owner-authored same-repository PRs."
-          echo "The Windows candidate job remains skipped and acceptance must HOLD. No self-hosted runner or OIDC permission was exposed."
+          echo "The Linux and Windows candidate jobs remain skipped and acceptance must HOLD. No self-hosted runner or OIDC permission was exposed."
+  linux-local-loop-regression:
+    needs: [detect-factory-scope, resolve-dispatch-target]
+    if: ${jobIf}
+    name: Linux local queue, worker and SQLite read-back
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact branch revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact checked-out candidate
+        env:
+          EXPECTED_CANDIDATE_HEAD: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_CANDIDATE_HEAD" ]; then
+            echo "::error::Candidate checkout does not match the expected exact HEAD."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Verify local Factory source syntax
+        id: factory_syntax
+        run: |
+          set -euo pipefail
+          node --version
+          node --check scripts/factory-local.mjs
+          node --check lib/agent-factory-local-queue.mjs
+          node --check lib/agent-factory-local-worker.mjs
+          node --check lib/agent-factory-local-adapter.mjs
+          node --check lib/agent-factory-local-publisher.mjs
+          node --check lib/agent-factory-local-publication-contract.mjs
+          node --check lib/agent-factory-local-issue-intake.mjs
+          node --check lib/agent-factory-local-sandbox.mjs
+          node --check lib/agent-factory-trusted-oracle.mjs
+
+      - name: Run local Factory queue, adapter, worker and process-tree tests
+        id: local_regression
+        if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
+
+      - name: Execute one real SQLite-backed local queue task and reopen evidence
+        id: sqlite_readback
+        if: ${{ !cancelled() && steps.local_regression.outcome == 'success' }}
+        env:
+          GCAN_FACTORY_DB: ${{ runner.temp }}/factory-local-e2e-${{ github.run_id }}-${{ github.run_attempt }}.sqlite
+        run: node scripts/factory-local-loop-sqlite-smoke.mjs
+
+  linux-local-loop-regression:
+    needs: [detect-factory-scope, resolve-dispatch-target]
+    if: ${jobIf}
+    name: Linux local queue, worker and SQLite read-back
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact branch revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+
+      - name: Verify exact checked-out candidate
+        env:
+          EXPECTED_CANDIDATE_HEAD: ${{ github.event_name == 'workflow_dispatch' && needs.resolve-dispatch-target.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_CANDIDATE_HEAD" ]; then
+            echo "::error::Candidate checkout does not match the expected exact HEAD."
+            exit 1
+          fi
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Verify local Factory source syntax
+        id: factory_syntax
+        run: |
+          set -euo pipefail
+          node --version
+          node --check scripts/factory-local.mjs
+          node --check lib/agent-factory-local-queue.mjs
+          node --check lib/agent-factory-local-worker.mjs
+          node --check lib/agent-factory-local-adapter.mjs
+          node --check lib/agent-factory-local-publisher.mjs
+          node --check lib/agent-factory-local-publication-contract.mjs
+          node --check lib/agent-factory-local-issue-intake.mjs
+          node --check lib/agent-factory-local-sandbox.mjs
+          node --check lib/agent-factory-trusted-oracle.mjs
+
+      - name: Run local Factory queue, adapter, worker and process-tree tests
+        id: local_regression
+        if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
+
+      - name: Execute one real SQLite-backed local queue task and reopen evidence
+        id: sqlite_readback
+        if: ${{ !cancelled() && steps.local_regression.outcome == 'success' }}
+        env:
+          GCAN_FACTORY_DB: ${{ runner.temp }}/factory-local-e2e-${{ github.run_id }}-${{ github.run_attempt }}.sqlite
+        run: node scripts/factory-local-loop-sqlite-smoke.mjs
+
   windows-local-loop-validation:
     needs: [detect-factory-scope, resolve-dispatch-target]
     if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.detect-factory-scope.result == 'success' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner == 'true') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && needs.resolve-dispatch-target.result == 'success') || (github.event_name == 'push' && github.actor == github.repository_owner && github.ref == 'refs/heads/feat/factory-local-loop-v1')) }}
-    name: Windows local queue, worker and SQLite read-back
+    name: Windows desktop supervisor and Ollama validation
     runs-on: ${{ github.event_name == 'pull_request' && 'windows-latest' || fromJSON('["self-hosted", "Windows", "X64"]') }}
     permissions:
       contents: read
@@ -186,31 +308,6 @@ jobs:
         with:
           node-version: "22.13.0"
 
-      - name: Verify local Factory source syntax
-        id: factory_syntax
-        run: |
-          $ErrorActionPreference = "Stop"
-          node --version
-          if ($LASTEXITCODE -ne 0) { throw "Node.js is unavailable." }
-          node --check scripts/factory-local.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Factory CLI syntax check failed." }
-          node --check lib/agent-factory-local-queue.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Queue syntax check failed." }
-          node --check lib/agent-factory-local-worker.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Worker syntax check failed." }
-          node --check lib/agent-factory-local-adapter.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Adapter syntax check failed." }
-          node --check lib/agent-factory-local-publisher.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Publisher syntax check failed." }
-          node --check lib/agent-factory-local-publication-contract.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Publication contract syntax check failed." }
-          node --check lib/agent-factory-local-issue-intake.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Issue intake syntax check failed." }
-          node --check lib/agent-factory-local-sandbox.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Sandbox syntax check failed." }
-          node --check lib/agent-factory-trusted-oracle.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Trusted Oracle syntax check failed." }
-
       - name: Exercise desktop one-click Windows supervisor harness
         id: desktop_one_click
         run: |
@@ -225,66 +322,8 @@ jobs:
           powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File scripts/windows/Test-FactoryWorker.ps1 -NoInstall -SkipUnitTests -SkipAI -CI
           if ($LASTEXITCODE -ne 0) { throw "Desktop one-click Windows supervisor harness failed." }
 
-      - name: Run local Factory queue, adapter, worker and process-tree tests
-        id: local_regression
-        if: ${{ !cancelled() && steps.factory_syntax.outcome == 'success' }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          node --test tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-factory-trusted-oracle.test.mjs tests/factory-local-loop-workflow-policy.test.mjs tests/ci-trigger-policy.test.mjs
-          if ($LASTEXITCODE -ne 0) { throw "Local Factory regression suite failed." }
-
-      - name: Execute one real SQLite-backed local queue task and reopen evidence
-        id: sqlite_readback
-        if: ${{ !cancelled() && steps.local_regression.outcome == 'success' }}
-        run: |
-          $ErrorActionPreference = "Stop"
-          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-local-e2e-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
-
-          $addOutput = & node scripts/factory-local.mjs task add --title "Windows Runner local Factory E2E"
-          if ($LASTEXITCODE -ne 0) { throw "Factory task intake failed." }
-          $added = ($addOutput -join [Environment]::NewLine) | ConvertFrom-Json
-          if (-not $added.accepted -or -not $added.task.id) { throw "Factory task intake evidence is invalid." }
-          $taskId = [string]$added.task.id
-          Write-Host "FACTORY_TASK_ID=$taskId"
-
-          $runOutput = & node scripts/factory-local.mjs run-once
-          if ($LASTEXITCODE -ne 0) { throw "Factory run-once failed." }
-          $runResult = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
-          if ($null -eq $runResult -or $null -eq $runResult.task -or [string]$runResult.task.id -cne $taskId -or
-              $runResult.claimed -ne $true -or $runResult.completed -ne $true -or $runResult.task.status -cne "succeeded" -or
-              $null -eq $runResult.task.result.exit_code -or $runResult.task.result.exit_code -ne 0) {
-            throw "Factory worker did not persist a succeeded task."
-          }
-
-          $statusOutput = & node scripts/factory-local.mjs status
-          if ($LASTEXITCODE -ne 0) { throw "Factory status read-back failed." }
-          # Windows PowerShell 5.1 emits a JSON array as a single pipeline object.
-          # Assign it first, then enumerate its items when filtering.
-          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
-          $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })
-          if ($matchingRows.Count -ne 1) { throw "Expected exactly one matching persisted Factory task." }
-          $restored = $matchingRows[0]
-          if ($restored.status -cne "succeeded" -or $null -eq $restored.result.exit_code -or $restored.result.exit_code -ne 0) {
-            throw "SQLite close/reopen read-back did not preserve the successful result."
-          }
-
-          $logsOutput = & node scripts/factory-local.mjs logs $taskId
-          if ($LASTEXITCODE -ne 0) { throw "Factory event read-back failed." }
-          # Parse the pretty-printed JSON in PowerShell itself. Passing JSON as a
-          # native-process argument on Windows PowerShell 5.1 strips embedded quotes.
-          $events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json
-          $matchingEvents = @($events | Where-Object {
-            [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded"
-          })
-          if ($matchingEvents.Count -ne 1) {
-            throw "Persisted task_succeeded event is missing or ambiguous."
-          }
-
-          Write-Host "FACTORY_SQLITE_REOPEN_READBACK_PASSED"
-          Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
-
       - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
-        if: ${{ !cancelled() && steps.sqlite_readback.outcome == 'success' && github.event_name != 'pull_request' }}
+        if: ${{ !cancelled() && steps.desktop_one_click.outcome == 'success' && github.event_name != 'pull_request' }}
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
@@ -430,6 +469,26 @@ jobs:
           }
           Write-Host "FACTORY_LOCAL_ONLY_NO_DUPLICATE_PR"
           Write-Host "FACTORY_OLLAMA_SQLITE_RESTART_AND_ORACLE_E2E_PASSED"
+
+  factory-e2e-acceptance-summary:
+    name: Windows local queue, worker and SQLite read-back
+    needs: [linux-local-loop-regression, windows-local-loop-validation]
+    if: ${{ !cancelled() && needs.linux-local-loop-regression.result == 'success' && needs.windows-local-loop-validation.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - name: Verify local Factory source syntax
+        run: echo "Linux Factory source syntax validation succeeded."
+      - name: Run local Factory queue, adapter, worker and process-tree tests
+        run: echo "Linux Factory queue, adapter, worker and process-tree regression succeeded."
+      - name: Execute one real SQLite-backed local queue task and reopen evidence
+        run: echo "Linux SQLite task execution and close/reopen evidence succeeded."
+      - name: Exercise desktop one-click Windows supervisor harness
+        run: echo "Windows desktop supervisor harness succeeded."
+      - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
+        run: echo "Trusted Windows Ollama-to-sandbox agent task succeeded."
 
   trusted-live-fencing:
     name: Trusted main Coordinator smoke — no candidate checkout

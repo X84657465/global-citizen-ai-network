@@ -134,6 +134,16 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.match(windowsJobIf, /^\$\{\{\s*!cancelled\(\)/);
   assert.match(windowsJobIf, /needs\.detect-factory-scope\.outputs\.applicable == 'true'/);
   assert.match(windowsJobIf, /needs\.detect-factory-scope\.outputs\.trusted_runner == 'true'/);
+  const linuxJob = localWorkflow.match(/linux-local-loop-regression:[\\s\\S]*?(?=\\n  [a-zA-Z0-9_-]+:|$)/)?.[0] || "";
+  assert.match(linuxJob, /runs-on: ubuntu-latest/);
+  assert.match(linuxJob, /id: local_regression/);
+  assert.match(linuxJob, /id: sqlite_readback/);
+  assert.match(linuxJob, /node scripts\\/factory-local-loop-sqlite-smoke\\.mjs/);
+  assert.doesNotMatch(windowsJob, /local_regression|sqlite_readback/);
+  const summaryJob = localWorkflow.match(/factory-e2e-acceptance-summary:[\\s\\S]*?(?=\\n  [a-zA-Z0-9_-]+:|$)/)?.[0] || "";
+  assert.match(summaryJob, /needs: \\[linux-local-loop-regression, windows-local-loop-validation\\]/);
+  for (const name of factoryStepNames) assert.ok(summaryJob.includes("- name: " + name), name);
+
   const detectJob = localWorkflow.match(/detect-factory-scope:[\s\S]*?(?=\n  factory-untrusted-pr-block:)/)?.[0] || "";
   assert.match(detectJob, /if: github\.event_name == 'pull_request'/);
   assert.doesNotMatch(detectJob, /pull_request\.user\.login == github\.repository_owner/);
