@@ -744,8 +744,8 @@ jobs:
           retention-days: 90
 
   ci-diagnostics:
-    # Use the verified Windows self-hosted Runner while hosted Ubuntu
-    # allocation is failing; serialize with other CI jobs.
+    # Keep read-only PR evidence on the same hosted lane as quality.
+    # Trusted main pushes retain their existing self-hosted queue.
     name: Exact-SHA CI failure diagnostics and evidence
     needs: [resolve-candidate, quality, build, database]
     if: >-
@@ -754,9 +754,9 @@ jobs:
        needs.quality.result == 'failure' ||
        needs.build.result == 'failure' ||
        needs.database.result == 'failure')
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: ${{ github.event_name == 'push' && fromJSON('["self-hosted", "Windows", "X64"]') || 'windows-latest' }}
     concurrency:
-      group: global-citizen-ai-network-self-hosted-runner
+      group: ${{ github.event_name == 'push' && 'global-citizen-ai-network-self-hosted-runner' || format('global-citizen-ai-network-readonly-diagnostics-{0}', github.run_id) }}
       queue: max
       cancel-in-progress: false
     timeout-minutes: 10

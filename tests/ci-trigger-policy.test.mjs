@@ -833,12 +833,13 @@ test("CI candidate execution is fenced to the exact event head SHA", () => {
   assert.ok(resolver.includes("pull.head?.sha === expectedSha"));
   assert.ok(workflow.includes("github.event.client_payload.head_sha || github.event.pull_request.head.sha"));
 });
-test("CI diagnostics use the verified Windows Runner and preserve fallback evidence before checkout", () => {
+test("CI diagnostics isolate hosted PRs and preserve fallback evidence before checkout", () => {
   const x = findJobSection(workflow, "ci-diagnostics");
   const section = workflow.slice(x.start, x.end);
-  assert.ok(section.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(section.includes("group: global-citizen-ai-network-self-hosted-runner"));
+  assert.ok(section.includes("runs-on: ${{ github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest' }}"), "PR diagnostics must follow the hosted Windows quality lane");
+  assert.ok(section.includes("group: ${{ github.event_name == 'push' && 'global-citizen-ai-network-self-hosted-runner' || format('global-citizen-ai-network-readonly-diagnostics-{0}', github.run_id) }}"), "only main diagnostic jobs may share the self-hosted queue");
   assert.ok(section.includes("queue: max"));
+  assert.ok(section.includes("persist-credentials: false"));
   assert.ok(section.includes("cancel-in-progress: false"));
   assert.ok(section.includes("actions: read"));
   assert.ok(section.includes("contents: read"));
