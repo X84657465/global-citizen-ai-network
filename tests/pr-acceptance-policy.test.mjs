@@ -278,7 +278,7 @@ test("rejects incomplete, ambiguous or unsuccessful Factory critical step eviden
 
 test("PR Acceptance Gate has a fail-closed current-main ancestry fallback for the trusted main policy", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const match = source.match(/const isPullRequestBasedOnCurrentMain = policy\.isPullRequestBasedOnCurrentMain \?\? \(\(input\) => \{[\s\S]*?\n\s*\}\);/);
   assert.ok(match, "the workflow must define a local fallback because main policy may not export the helper yet");
   const resolveHelper = new Function("policy", match[0] + "; return isPullRequestBasedOnCurrentMain;");
@@ -300,7 +300,7 @@ test("PR Acceptance Gate has a fail-closed current-main ancestry fallback for th
 
 test("PR acceptance subscribes to Factory Windows E2E completion and evaluates its exact run", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /Factory Local Loop Windows Validation/);
   assert.match(source, /factory-local-loop-windows-validation\.yml/);
   assert.match(source, /policy\.isFactoryE2EApplicable\(changedFiles, pr\.changed_files\)/);
@@ -340,7 +340,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
 });
 test("PR Acceptance Gate embedded script compiles after trusted-run binding changes", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const marker = "          script: |\n";
   const start = source.indexOf(marker);
   assert.ok(start >= 0, "PR Acceptance Gate script block must exist");
@@ -448,21 +448,21 @@ test("rejects missing approval, mergeability false/unknown, and Draft", () => {
 
 test("merge audit renders the exact CI jobs collection without an undefined variable", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /\.\.\.ci\.jobs\.map\(job =>/);
   assert.doesNotMatch(source, /\.\.\.ciJobs\.map\(job =>/);
 });
 
 test("manual PR acceptance dispatch always checks out policy from the repository default branch", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /ref: \$\{\{ github\.event\.repository\.default_branch \}\}/);
   assert.doesNotMatch(source, /github\.event_name == 'workflow_dispatch' && github\.ref/);
 });
 
 test("trusted PR acceptance binds the initial owner actor and does not reject a collaborator rerun", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /run\.actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
   assert.doesNotMatch(source, /run\.triggering_actor\?\.login\?\.toLowerCase\(\) === owner\.toLowerCase\(\)/);
@@ -473,7 +473,7 @@ test("trusted PR acceptance binds the initial owner actor and does not reject a 
 
 test("PR acceptance retains a dedicated serial queue without occupying the Windows Runner queue", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /^concurrency:\r?\n(?:  #[^\n]*\n)*  group: global-citizen-ai-network-pr-acceptance\r?\n  cancel-in-progress: false\r?\n  queue: max$/m);
   assert.doesNotMatch(source, /group: global-citizen-ai-network-self-hosted-runner/);
 });
@@ -513,7 +513,7 @@ test("rejects Preflight job from a different run or attempt", () => {
 
 test("merge audit retains applicable Preflight evidence for final policy evaluation", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const initialDeclaration = source.indexOf("let preflight = changedFilesEvidenceError");
   const applicabilityGuard = source.indexOf("if (preflightApplicable && changedFilesEvidenceError === null) {", initialDeclaration);
   const applicableAssignment = source.indexOf("preflight = {", applicabilityGuard);
@@ -527,7 +527,7 @@ test("merge audit retains applicable Preflight evidence for final policy evaluat
 
 test("PR acceptance gate retains applicable Preflight evidence for final policy evaluation", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const initialDeclaration = source.indexOf("let preflight = { applicable: false, status: 'not_applicable' };");
   const applicabilityGuard = source.indexOf("if (preflightApplicable) {", initialDeclaration);
   const applicableAssignment = source.indexOf("preflight = {", applicabilityGuard);
@@ -541,14 +541,14 @@ test("PR acceptance gate retains applicable Preflight evidence for final policy 
 
 test("acceptance re-evaluates review submit and dismissal events", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /pull_request_review:\s*types: \[submitted, edited, dismissed\]/);
   assert.match(source, /effectiveReviewStates = new Set\(\['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'\]\)/);
 });
 
 test("compare request errors persist HOLD only for the same PR snapshot and propagate unchanged", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const evaluate = new Function("require", "process", "context", "github", "core",
     "return (async () => { " + source.split("          script: |\n")[1] + " })();");
   const pr = { number: 7, state: "open", head: { sha, ref: "feature" }, base: { ref: "main", sha: trustedMainSha } };
@@ -583,7 +583,7 @@ test("compare request errors persist HOLD only for the same PR snapshot and prop
 
 test("superseded acceptance evaluations fail before writing advisory state", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const start = source.indexOf("const currentPrResponse =");
   assert.ok(start >= 0);
   const finalize = new Function("github", "core", "owner", "repo", "prNumber", "headSha", "pr", "evaluation",
@@ -615,7 +615,7 @@ test("superseded acceptance evaluations fail before writing advisory state", asy
 
 test("merge audit only updates an existing incident created by the trusted GitHub Actions bot", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /issue\.user && issue\.user\.login === 'github-actions\[bot\]'/);
   assert.match(source, /issue\.body\.includes\(marker\)/);
   assert.match(source, /github\.rest\.issues\.create\(/);
@@ -623,7 +623,7 @@ test("merge audit only updates an existing incident created by the trusted GitHu
 
 test("merge audit uses isolated concurrency and effective review decisions", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /group: merge-audit-pr-\$\{\{ github\.event\.pull_request\.number/);
   assert.match(source, /effectiveReviewStates = new Set\(\['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'\]\)/);
 });
@@ -631,7 +631,7 @@ test("merge audit uses isolated concurrency and effective review decisions", asy
 
 test("merge audit uses merged_at as a strict cutoff for historical CI and Preflight attempts", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /Date\.parse\(pr\.merged_at \|\| ''\)/);
   assert.match(source, /actions\/runs\/\{run_id\}\/attempts\/\{attempt_number\}/);
   assert.match(source, /attemptCompletedAt <= evidenceCutoff/);
@@ -642,7 +642,7 @@ test("merge audit uses merged_at as a strict cutoff for historical CI and Prefli
 
 test("merge audit evaluates only the latest pre-merge attempt and never falls back to an earlier success", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /return selectLatestPreMergeAttempt\(attempts, evidenceCutoff\)/);
   assert.match(source, /if \(attemptFailedBeforeMerge \|\| \(attemptBeforeMerge && jobsBeforeMerge\)\) return summary/);
   assert.doesNotMatch(source, /eligible\.sort/);
@@ -651,7 +651,7 @@ test("merge audit evaluates only the latest pre-merge attempt and never falls ba
 
 test("merge audit fails closed when timestamps are missing or reviews were submitted after merge", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /!Number\.isFinite\(mergedAt\)/);
   assert.match(source, /Number\.isFinite\(attemptStartedAt\)/);
   assert.match(source, /Number\.isFinite\(attemptCompletedAt\)/);
@@ -662,14 +662,14 @@ test("merge audit fails closed when timestamps are missing or reviews were submi
 
 test("acceptance HOLD does not automatically convert a Ready PR to Draft", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.doesNotMatch(source, /convertPullRequestToDraft/);
   assert.match(source, /merge-hold/);
 });
 
 test("main merge audit runs from the trusted base and accepts only the immutable merged closed-event HEAD", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /pull_request_target:\s*branches: \[main\]\s*types: \[closed\]/);
   assert.doesNotMatch(source, /^  pull_request:/m);
   assert.match(source, /github\.event_name == 'pull_request_target' && github\.event\.pull_request\.merged == true/);
@@ -737,7 +737,7 @@ test("matches PR target runs by exact nested candidate identity and trusted base
 
 test("merge audit accepts pre-merge evidence for the event HEAD after the source branch advances", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const script = source.split("          script: |\n")[1];
   assert.ok(script);
   const audit = new Function("require", "process", "context", "github", "core",
@@ -795,7 +795,7 @@ test("merge audit accepts pre-merge evidence for the event HEAD after the source
 
 test("merge audit accepts empty association with immutable closed-event identity after source advances", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const script = source.split("          script: |\n")[1];
   assert.ok(script);
   const audit = new Function("require", "process", "context", "github", "core",
@@ -857,7 +857,7 @@ test("merge audit accepts empty association with immutable closed-event identity
 
 test("merge audit accepts documented workflow attempt updated_at without completed_at", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const script = source.split("          script: |\n")[1];
   assert.ok(script);
   const audit = new Function("require", "process", "context", "github", "core",
@@ -929,7 +929,7 @@ test("merge audit accepts documented workflow attempt updated_at without complet
 
 test("post-merge audit requires exact Factory E2E and trusted live fencing for changed paths on any PR", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /requiredJobNames: \[REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB\]/);
   assert.match(source, /Factory Trusted Live Fencing PR-/);
   assert.match(source, /isFactoryE2EApplicable\(files, pr\.changed_files\)/);
