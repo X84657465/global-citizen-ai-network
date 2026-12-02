@@ -30,6 +30,9 @@ on:
     types: [opened, reopened, synchronize, ready_for_review]
     paths:
       - ".github/workflows/factory-exact-head-linux-regression.yml"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/debricked.yml"
+      - "tests/ci-trigger-policy.test.mjs"
       - "lib/agent-factory-local-*.mjs"
       - "lib/agent-factory-cross-executor-coordinator.mjs"
       - "lib/agent-factory-trusted-oracle.mjs"

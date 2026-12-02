@@ -124,6 +124,19 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.equal(workflow.includes('branches: [main, "codex/**"]'), false);
 });
 
+test("Factory Linux regression includes policy-only changes for both push and PR events", () => {
+  const source = readFileSync(new URL("../.github/workflows/factory-exact-head-linux-regression.yml", import.meta.url), "utf8")
+    .replace(/\r\n/g, "\n");
+  for (const event of ["push", "pull_request"]) {
+    const eventBlock = new RegExp("^  " + event + ":\\n((?: {4}[^\\n]+\\n)+)", "m").exec(source)?.[1];
+    assert.ok(eventBlock, "missing " + event);
+    const paths = [...eventBlock.matchAll(/^      - "([^"]+)"$/gm)].map(match => match[1]);
+    for (const path of [".github/workflows/ci.yml", ".github/workflows/debricked.yml", "tests/ci-trigger-policy.test.mjs"]) {
+      assert.ok(paths.includes(path), event + " must cover " + path);
+    }
+  }
+});
+
 test("CI protects only verified task runs and coalesces ordinary Factory PR revisions", () => {
   assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-"));
   assert.ok(workflowLevelConcurrency.includes("format('task-run-{0}', github.run_id)"),
@@ -148,6 +161,7 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
     eventName = "pull_request", pullRequestRef = "", pullRequestBody = "",
     pullRequestNumber = 789, dispatchRef = "", dispatchAction = "ai-task-ci",
     dispatchPullRequestNumber = 789, refName = "codex/factory-global-system-breaker-v1", runId = 100,
+    verifiedTask = false,
   } = {}) => ({
     github: {
       event_name: eventName,
@@ -160,6 +174,7 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
         client_payload: { head_ref: dispatchRef, pull_request_number: dispatchPullRequestNumber },
       },
     },
+    needs: { "resolve-candidate": { outputs: { is_task_pr: String(verifiedTask) } } },
     startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
     contains: (value, search) => typeof value === "string" && value.includes(search),
     format: (template, value) => template.replace("{0}", String(value)),
@@ -200,6 +215,18 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
     qualityFor({ pullRequestRef: "main" }));
   assert.equal(qualityFor({ eventName: "repository_dispatch", dispatchPullRequestNumber: 789 }),
     qualityFor({ pullRequestNumber: 789 }), "read-only quality may coalesce only the same PR");
+  for (const eventName of ["pull_request", "repository_dispatch"]) {
+    assert.notEqual(qualityFor({ eventName, verifiedTask: true, runId: 101 }),
+      qualityFor({ eventName, verifiedTask: true, runId: 102 }),
+      "verified task quality runs must not cancel a different candidate run");
+  }
+  const qualityCancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(
+    workflow.slice(qualitySection.start, qualitySection.end));
+  assert.ok(qualityCancelExpression, "quality must explicitly preserve verified task runs");
+  for (const verifiedTask of [true, false]) {
+    assert.equal(runInNewContext(qualityCancelExpression[1], contextFor({ verifiedTask })), !verifiedTask);
+  }
+
   assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-p0-local-loop-682" }), false,
     "Factory repository_dispatch work must not be cancelled");
   assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/issue-123" }), false,

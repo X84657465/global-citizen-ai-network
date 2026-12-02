@@ -140,8 +140,8 @@ jobs:
     # Portable, read-only quality checks run on hosted Linux. Reserve the
     # single self-hosted Windows Runner for Ollama and Supabase integration.
     concurrency:
-      group: global-citizen-ai-network-readonly-quality-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'repository_dispatch' && format('pr-{0}', github.event.client_payload.pull_request_number) || format('push-{0}', github.ref_name) }}
-      cancel-in-progress: true
+      group: global-citizen-ai-network-readonly-quality-${{ needs['resolve-candidate'].outputs.is_task_pr == 'true' && format('task-run-{0}', github.run_id) || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'repository_dispatch' && format('pr-{0}', github.event.client_payload.pull_request_number) || format('push-{0}', github.ref_name) }}
+      cancel-in-progress: ${{ needs['resolve-candidate'].outputs.is_task_pr != 'true' }}
     name: Linux hosted quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
     if: >-
