@@ -1,8 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun, isFactoryE2EApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+const acceptanceWorkflow = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+test("acceptance gate ignores metadata-only edits but still rechecks base retargets", () => {
+  assert.ok(acceptanceWorkflow.includes("github.event.changes.base.ref.from != null"));
+  assert.ok(acceptanceWorkflow.includes("!startsWith(github.event.workflow_run.display_title, 'CI metadata-only — ')"));
+});
+
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
