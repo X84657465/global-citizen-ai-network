@@ -738,8 +738,7 @@ jobs:
           retention-days: 90
 
   ci-diagnostics:
-    # Use the verified Windows self-hosted Runner while hosted Ubuntu
-    # allocation is failing; serialize with other CI jobs.
+    # Read-only diagnostics use an ephemeral hosted Windows VM.
     name: Exact-SHA CI failure diagnostics and evidence
     needs: [resolve-candidate, quality, build, database]
     if: >-
@@ -748,11 +747,7 @@ jobs:
        needs.quality.result == 'failure' ||
        needs.build.result == 'failure' ||
        needs.database.result == 'failure')
-    runs-on: [self-hosted, Windows, X64]
-    concurrency:
-      group: global-citizen-ai-network-self-hosted-runner
-      queue: max
-      cancel-in-progress: false
+    runs-on: windows-latest
     timeout-minutes: 10
     permissions:
       actions: read

@@ -204,6 +204,14 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.ok(build.includes("if: needs.resolve-candidate.outputs.is_task_pr == 'true'"));
   assert.ok(build.includes("run: node scripts/agent-factory-v2-controller.mjs"),
     "candidate-state mutation must stay within the authorized task-PR path");
+  const buildRunnerMatch = /runs-on:\\s*\\$\\{\\{\\s*([\\s\\S]*?)\\s*\\}\\}/.exec(build);
+  assert.ok(buildRunnerMatch);
+  const buildRunnerFor = eventName => runInNewContext(buildRunnerMatch[1], {
+    github: { event_name: eventName }, fromJSON: JSON.parse,
+  });
+  assert.deepEqual(buildRunnerFor("push"), ["self-hosted", "Windows", "X64"]);
+  assert.equal(buildRunnerFor("pull_request"), "windows-latest");
+  assert.deepEqual(buildRunnerFor("repository_dispatch"), ["self-hosted", "Windows", "X64"]);
   const trustedBuildCheckout = findNamedStepBlock(workflow, "Checkout trusted main Factory controller revision", buildStart, buildEnd);
   assert.match(trustedBuildCheckout, /ref: main/);
   assert.doesNotMatch(trustedBuildCheckout, /github\\.event\\.pull_request\\.head\\.sha|client_payload\\.head_sha/,
@@ -568,7 +576,12 @@ test("candidate callbacks revalidate the current PR head and check out the exact
     assert.ok(job.includes("EXPECTED_HEAD_REF: ${{ needs.resolve-candidate.outputs.head_ref }}"));
     assert.ok(job.includes("steps.revalidate.outputs.is_current_head == 'true'"));
     assert.ok(job.includes("steps.revalidate.outputs.is_task_pr == 'true'"));
-    assert.ok(job.includes("ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}"));
+    assert.ok(job.includes("Checkout trusted main Factory"));
+    assert.ok(job.includes("ref: main"), "recovery jobs must run trusted main scripts");
+    const trustedRecoveryCheckout = job.includes("Checkout trusted main Factory recovery scripts")
+      ? stepBlock(job, "Checkout trusted main Factory recovery scripts")
+      : stepBlock(job, "Checkout trusted main Factory success scripts");
+    assert.doesNotMatch(trustedRecoveryCheckout, /github\.event\.pull_request\.head\.sha|client_payload\.head_sha/);
   }
 });
 
@@ -635,7 +648,15 @@ test("preflight reserves and releases V2 leases and does not overproduce roadmap
 test("Supabase database and RLS integration uses run-isolated resources outside the durable state-writer queue", () => {
   const { start, end } = findJobSection(workflow, "database");
   const database = workflow.slice(start, end);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  const databaseRunnerMatch = /runs-on:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(database);
+  assert.ok(databaseRunnerMatch);
+  const databaseRunnerFor = eventName => runInNewContext(databaseRunnerMatch[1], {
+    github: { event_name: eventName }, fromJSON: JSON.parse,
+  });
+  assert.deepEqual(databaseRunnerFor("push"), ["self-hosted", "Windows", "X64"]);
+  assert.equal(databaseRunnerFor("pull_request"), "windows-latest");
+  assert.equal(databaseRunnerFor("repository_dispatch"), "windows-latest");
+  assert.doesNotMatch(database, /issues:\s*write|pull-requests:\s*read/);
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "isolated database validation must not consume durable Factory state-writer queue slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
@@ -828,7 +849,9 @@ test("CI candidate execution is fenced to the exact event head SHA", () => {
 test("CI diagnostics use the verified Windows Runner and preserve fallback evidence before checkout", () => {
   const x = findJobSection(workflow, "ci-diagnostics");
   const section = workflow.slice(x.start, x.end);
-  assert.ok(section.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(section.includes("runs-on: windows-latest"));
+  assert.equal(section.includes("global-citizen-ai-network-self-hosted-runner"), false,
+    "read-only diagnostics must not queue behind persistent state writers");
   assert.ok(section.includes("group: global-citizen-ai-network-self-hosted-runner"));
   assert.ok(section.includes("queue: max"));
   assert.ok(section.includes("cancel-in-progress: false"));
@@ -840,7 +863,7 @@ test("CI diagnostics use the verified Windows Runner and preserve fallback evide
   assert.ok(section.includes("retention-days: 90"));
   assert.equal(section.includes("issues: write"), false);
   const fallback = section.indexOf("Initialize fallback CI evidence before checkout");
-  const checkout = section.indexOf("Checkout exact tested revision");
+  const checkout = section.indexOf("Checkout trusted main diagnostics scripts");
   const upload = section.indexOf("Upload redacted CI failure evidence");
   assert.ok(fallback >= 0 && fallback < checkout);
   assert.ok(upload > checkout && section.slice(upload).includes("if: always()"));
