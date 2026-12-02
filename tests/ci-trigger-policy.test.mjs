@@ -247,6 +247,33 @@ test("read-only PR metadata resolution uses hosted Linux and does not consume Wi
   assert.ok(resolverJob.includes("pull-requests: read"));
 });
 
+test("portable CI quality gates run on hosted Linux; Windows Runner is reserved for Ollama and Supabase integration", () => {
+  const qualityBounds = findJobSection(workflow, "quality");
+  const quality = workflow.slice(qualityBounds.start, qualityBounds.end);
+  assert.ok(quality.includes("runs-on: ubuntu-latest"),
+    "portable quality checks must not wait for the scarce self-hosted Windows Runner");
+  assert.ok(quality.includes("defaults:\\n      run:\\n        shell: pwsh"),
+    "hosted Linux quality checks must explicitly use PowerShell Core for the repository's Windows-default scripts");
+  assert.ok(quality.includes("Linux hosted quality gates"));
+  assert.ok(quality.includes("npm run test:unit"));
+  assert.ok(quality.includes("npx --no-install tsc --noEmit"));
+  assert.ok(quality.includes("npm run lint"));
+  assert.ok(quality.includes("npm run build"));
+  assert.doesNotMatch(quality, /Verify Windows Runner, Docker and Ollama/);
+  assert.doesNotMatch(quality, /Verify bounded local Ollama inference/);
+
+  const buildBounds = findJobSection(workflow, "build");
+  const build = workflow.slice(buildBounds.start, buildBounds.end);
+  assert.ok(build.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(build.includes("Verify Windows Runner, Docker and Ollama"));
+  assert.ok(build.includes("Verify bounded local Ollama inference"));
+
+  const databaseBounds = findJobSection(workflow, "database");
+  const database = workflow.slice(databaseBounds.start, databaseBounds.end);
+  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("supabase test db"));
+});
+
 test("preflight coalesces only scheduled pollers while preserving actionable triggers in the shared Runner queue", () => {
   assert.ok(preflight.includes("      - feat/agent-factory-v2\n"), "A-line pushes must run the synthetic factory validation on the active development branch");
   assert.ok(preflight.includes('      - "lib/agent-failure-scope.mjs"\n'), "changes to the task-failure scope helper must trigger factory validation");
