@@ -50,7 +50,7 @@ on:
         type: string
   pull_request_target:
     branches: [main]
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, edited]
     paths:
       - .github/workflows/factory-local-loop-windows-validation.yml
       - .github/workflows/ci.yml
@@ -116,13 +116,12 @@ on:
 permissions:
   contents: read
 
-# Factory E2E evidence is bound to one exact PR head. On a new PR synchronize,
-# cancel the obsolete SHA run so ephemeral hosted runners validate the latest
-# revision. Branch diagnostics have their own concurrency group and cannot
-# cancel trusted PR evidence or a manual fencing run.
+# Keep exact candidate/base evidence in independent pending slots: a delayed
+# event for an old revision must not evict a newer one. Manual fencing is
+# separate by candidate, and only diagnostics can cancel an active run.
 concurrency:
-  group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && format('factory-local-loop-windows-validation-diagnostic-{0}', github.ref_name)) || 'factory-local-loop-windows-validation' }}
-  cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}
+  group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}-{1}-{2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha) || (github.event_name == 'workflow_dispatch' && format('factory-local-loop-windows-validation-trusted-{0}-{1}', inputs.candidate_pr_number, inputs.candidate_head_sha)) || (github.event_name == 'push' && format('factory-local-loop-windows-validation-diagnostic-{0}', github.ref_name)) || 'factory-local-loop-windows-validation' }}
+  cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' }}
 
 jobs:
   trusted-live-fencing:
@@ -197,7 +196,7 @@ jobs:
         run: node scripts/factory-coordinator-smoke-test.mjs
 
   windows-local-loop-validation:
-    if: ((github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1') && github.actor == github.repository_owner))
+    if: ((github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base != null) && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1') && github.actor == github.repository_owner))
     name: Windows local queue, worker and SQLite read-back
     runs-on: windows-latest
     permissions:
@@ -373,7 +372,7 @@ jobs:
           Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
 
   linux-ollama-agent-validation:
-    if: (github.event_name == 'pull_request_target' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1') && github.actor == github.repository_owner)
+    if: (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base != null) && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && (github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1') && github.actor == github.repository_owner)
     name: Linux Ollama agent and sandbox read-back
     runs-on: ubuntu-latest
     permissions:

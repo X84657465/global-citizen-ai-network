@@ -50,13 +50,16 @@ test("Factory Windows E2E isolates branch diagnostics from trusted PR concurrenc
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request_target' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || (github.event_name == 'push' && format('factory-local-loop-windows-validation-diagnostic-{0}', github.ref_name)) || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ (github.event_name == 'pull_request_target' && github.event.action == 'synchronize') || (github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789') }}"),
-    "only a same-PR synchronize or a diagnostic branch update may supersede its own run");
+  assert.match(concurrency, /format\('factory-local-loop-windows-validation-pr-\{0\}-\{1\}-\{2\}', github\.event\.pull_request\.number, github\.event\.pull_request\.head\.sha, github\.sha\)/,
+    "different candidate or trusted base SHAs must never compete for the same pending slot");
+  assert.match(concurrency, /format\('factory-local-loop-windows-validation-trusted-\{0\}-\{1\}', inputs\.candidate_pr_number, inputs\.candidate_head_sha\)/,
+    "manual fencing requests for different candidates must not replace each other");
+  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' }}"),
+    "only branch diagnostics may cancel an active run");
   assert.doesNotMatch(concurrency, /factory-local-loop-windows-validation-pr-789[\x27\x22]/,
     "branch diagnostics must not use a trusted PR concurrency group");
   assert.equal(/^\s*queue:/m.test(concurrency), false,
-    "default single-pending policy must not retain stale queued revisions");
+    "same exact revision should use the default single pending slot");
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
   assert.ok(workflow.includes("runs-on: windows-latest"));
   assert.doesNotMatch(workflow, /runs-on: \[self-hosted/);
@@ -205,7 +208,9 @@ test("trusted live-fencing dispatch re-fetches and verifies the exact owner PR b
 });
 
 test("Windows E2E admits same-repository owner PRs for Factory changed paths", () => {
-  assert.match(workflow, /pull_request_target:\n    branches: \[main\]\n    types: \[opened, synchronize, reopened, labeled\]\n    paths:/);
+  assert.match(workflow, /pull_request_target:\n    branches: \[main\]\n    types: \[opened, synchronize, reopened, labeled, edited\]\n    paths:/);
+  const trigger = /^  pull_request_target:\n([\s\S]*?)(?=^permissions:)/m.exec(workflow);
+  assert.ok(trigger);
   for (const path of [
     "scripts/factory-local.mjs",
     "scripts/run-unit-tests.mjs",
@@ -216,7 +221,8 @@ test("Windows E2E admits same-repository owner PRs for Factory changed paths", (
     "tests/factory-local-loop-e2e-oracle.test.mjs",
     "supabase/migrations/*.sql",
     "supabase/tests/*.sql"
-  ]) assert.ok(workflow.includes(path), "Factory acceptance path must trigger E2E: " + path);
+  ]) assert.ok(trigger[1].split("\n").includes("      - " + path),
+    "Factory acceptance path must trigger PR E2E: " + path);
   assert.doesNotMatch(workflow, /^\s*pull_request:/m, "self-hosted PR validation must not use a PR-controlled workflow definition");
   assert.match(workflow, /github\.event_name == 'pull_request_target'/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
@@ -225,6 +231,18 @@ test("Windows E2E admits same-repository owner PRs for Factory changed paths", (
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
   assert.doesNotMatch(workflow, /github\.event\.pull_request\.number == 706|github\.event\.pull_request\.number == 710/);
+  for (const job of ["windows-local-loop-validation", "linux-ollama-agent-validation"]) {
+    const admission = /^    if: (.+)$/m.exec(workflowJob(job));
+    assert.ok(admission);
+    const prAdmission = admission[1].split("|| (github.event_name == 'push'")[0];
+    for (const guard of [
+      "github.event_name == 'pull_request_target'",
+      "(github.event.action != 'edited' || github.event.changes.base != null)",
+      "github.event.pull_request.base.ref == 'main'",
+      "github.event.pull_request.head.repo.full_name == github.repository",
+      "github.event.pull_request.user.login == github.repository_owner",
+    ]) assert.ok(prAdmission.includes(guard), job + " PR lane requires " + guard);
+  }
   const linuxAdmission = /^    if: (.+)$/m.exec(workflowJob("linux-ollama-agent-validation"));
   assert.ok(linuxAdmission);
   assert.doesNotMatch(linuxAdmission[1], /github\.event\.pull_request\.number\s*==/);
