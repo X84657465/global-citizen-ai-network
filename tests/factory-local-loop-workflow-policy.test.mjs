@@ -97,7 +97,7 @@ test("trusted Coordinator fencing remains a hard gate separate from candidate ex
 });
 
 test("Factory applicability is derived from complete changed-path inventory and fails closed", () => {
-  assert.match(workflow, /const applicable = !completeFileList \|\| files\.some/);
+  assert.match(workflow, /const applicable = !inventoryComplete \|\| files\.some/);
   assert.match(workflow, /comparison\.base_commit\?\.sha === baseSha/);
   assert.match(workflow, /comparison\.head_commit\?\.sha === headSha/);
   assert.match(workflow, /comparisonFiles\.length === expectedFileCount/);
@@ -188,7 +188,7 @@ test("Factory producer requires E2E for malformed individual API file entries", 
     const pull = { changed_files: 1, base: { sha: baseSha }, head: { sha: headSha } };
     const github = {
       request: async () => ({ data: {
-        base_commit: { sha: baseSha }, head_commit: { sha: headSha }, files: [entry],
+        base_commit: { sha: baseSha }, files: [entry],
       } }),
       rest: { pulls: { get: async () => ({ data: pull }) } },
     };
@@ -205,7 +205,7 @@ test("Factory producer requires E2E for malformed individual API file entries", 
 });
 
 test("pull_request_target admits only owner-authored same-repository candidates", () => {
-  const match = /const trustedRunner = ([\\s\\S]*?);\\n\\s*core\\.setOutput\\('applicable'/m.exec(workflow);
+  const match = /const trustedRunner = ([\s\S]*?);\n\s*core\.setOutput\('applicable'/m.exec(workflow);
   assert.ok(match, "trusted runner admission expression must exist");
   const evaluate = new Function("context", "return (" + match[1] + ");");
   const contextFor = (repository, author) => ({
