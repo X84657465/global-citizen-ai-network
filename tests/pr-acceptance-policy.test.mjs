@@ -567,3 +567,16 @@ test("reports required jobs missing after the exact CI workflow has completed", 
   assert.equal(result.failures.filter(failure => failure.code === "REQUIRED_JOB_MISSING").length, 2);
   assert.deepEqual(result.deferredJobs, []);
 });
+
+
+test("does not defer required jobs when no exact CI workflow run exists", () => {
+  const input = valid();
+  input.ci.status = "missing";
+  input.ci.conclusion = null;
+  input.ci.jobs = [];
+  const result = evaluateAcceptance(input);
+  assert.equal(result.accepted, false);
+  assert.ok(result.failures.some(failure => failure.code === "CI_NOT_SUCCESS"));
+  assert.equal(result.failures.filter(failure => failure.code === "REQUIRED_JOB_MISSING").length, REQUIRED_CI_JOBS.length);
+  assert.deepEqual(result.deferredJobs, []);
+});
