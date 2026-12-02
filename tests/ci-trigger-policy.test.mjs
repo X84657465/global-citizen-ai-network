@@ -224,22 +224,17 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: databaseStart, end: databaseEnd } = findJobSection(workflow, "database");
   const database = workflow.slice(databaseStart, databaseEnd);
-  const databaseRunnerMatch = /runs-on:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(database);
-  assert.ok(databaseRunnerMatch, "candidate database validation must use an event-aware runner selector");
-  const databaseRunnerFor = eventName => runInNewContext(databaseRunnerMatch[1], {
-    github: { event_name: eventName },
-    fromJSON: JSON.parse,
-  });
-  assert.deepEqual(databaseRunnerFor("push"), ["self-hosted", "Windows", "X64"],
-    "trusted main database validation retains the local Windows Runner");
-  assert.equal(databaseRunnerFor("pull_request"), "windows-latest",
-    "candidate PR migrations must run on an ephemeral hosted Windows VM");
-  assert.equal(databaseRunnerFor("repository_dispatch"), "windows-latest",
-    "dispatched candidate migrations must never run on the persistent local Runner");
+  assert.ok(database.includes("runs-on: ubuntu-latest"),
+    "Supabase containers must run on an ephemeral Linux hosted VM");
+  assert.doesNotMatch(database, /runs-on:\s*\[?self-hosted/,
+    "database integration must never consume the persistent Windows Runner");
   assert.doesNotMatch(database, /issues:\s*write|pull-requests:\s*read/,
     "read-only database validation must not receive GitHub write permissions");
-  assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
-    "Supabase projects must remain isolated by exact workflow run");
+  assert.ok(database.includes('project_id = \\"gcan-ci-${GITHUB_RUN_ID}\\"'),
+    "Supabase project identity must be isolated by exact workflow run");
+  assert.ok(database.includes("supabase/setup-cli@v3"));
+  assert.ok(database.includes("version: 3.2.0"));
+  assert.ok(database.includes("supabase test db"));
 
   const { start: diagnosticsStart, end: diagnosticsEnd } = findJobSection(workflow, "ci-diagnostics");
   const diagnostics = workflow.slice(diagnosticsStart, diagnosticsEnd);
@@ -648,32 +643,25 @@ test("preflight reserves and releases V2 leases and does not overproduce roadmap
 });
 
 
-test("Supabase database and RLS integration uses run-isolated resources outside the durable state-writer queue", () => {
+test("Supabase database and RLS integration uses run-isolated Linux containers outside the durable state-writer queue", () => {
   const { start, end } = findJobSection(workflow, "database");
   const database = workflow.slice(start, end);
-  const databaseRunnerMatch = /runs-on:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(database);
-  assert.ok(databaseRunnerMatch);
-  const databaseRunnerFor = eventName => runInNewContext(databaseRunnerMatch[1], {
-    github: { event_name: eventName }, fromJSON: JSON.parse,
-  });
-  assert.deepEqual(databaseRunnerFor("push"), ["self-hosted", "Windows", "X64"]);
-  assert.equal(databaseRunnerFor("pull_request"), "windows-latest");
-  assert.equal(databaseRunnerFor("repository_dispatch"), "windows-latest");
-  assert.doesNotMatch(database, /issues:\s*write|pull-requests:\s*read/);
+  assert.ok(database.includes("runs-on: ubuntu-latest"));
+  assert.doesNotMatch(database, /runs-on:\s*\[?self-hosted/);
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "isolated database validation must not consume durable Factory state-writer queue slots");
-  assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
+  assert.ok(database.includes('project_id = \\"gcan-ci-${GITHUB_RUN_ID}\\"'),
     "each CI run must have an isolated Supabase project identity");
-  assert.ok(database.includes("$candidate = 20000 + (([int64]$env:GITHUB_RUN_ID + ($attempt * 7)) % 19998)"),
-    "each CI run must allocate a separate available port range");
-  assert.ok(database.includes("$env:ComSpec /d /s /c 'supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1'"), "native stderr must be redirected by cmd.exe before PowerShell captures output");
-  assert.equal(database.includes("$startOutput = & supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1 | Out-String"), false, "PowerShell 5.1 must not reinterpret native stderr as NativeCommandError");
+  assert.ok(database.includes("supabase/setup-cli@v3"));
+  assert.ok(database.includes("version: 3.2.0"));
+  assert.ok(database.includes("supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit"));
   assert.ok(database.includes("supabase test db"));
   assert.ok(database.includes("node --test tests/security/two-member-rls.test.mjs"));
   assert.ok(database.includes("SUPABASE_DB_CONTAINER"));
   assert.ok(database.includes("DOCKER_BIN"));
   assert.ok(database.includes("supabase stop --no-backup"));
-  assert.ok(database.includes('$env:APPLICATION_RLS_TESTS -eq "failure"'));
+  assert.ok(database.includes("APPLICATION_RLS_SCOPE"));
+  assert.ok(database.includes("failure_scope=task"));
 });
 
 
@@ -788,19 +776,17 @@ test("candidate dependency install and offline test retain separate least-networ
 });
 
 test("database job discovers isolated PostgreSQL by Supabase DB port and separates infrastructure from RLS assertion failures", () => {
-  assert.ok(workflow.includes("- name: Run two-member application RLS integration tests"));
-  assert.ok(workflow.includes("SUPABASE_DB_URL"));
-  assert.ok(workflow.includes("SUPABASE_DB_CONTAINER"));
-  assert.ok(workflow.includes('Get-Command docker.exe -ErrorAction Stop'));
-  assert.ok(workflow.includes("$dbPort = ([uri]$dbUrl).Port"));
-  assert.ok(workflow.includes('$containerRows = @(& $docker.Source ps --format "{{.ID}}|{{.Names}}|{{.Ports}}")'));
-  assert.ok(workflow.includes('$portPattern = ":$dbPort->5432/tcp"'));
-  assert.ok(workflow.includes("$matchingContainers.Count -ne 1"));
-  assert.ok(workflow.includes("$env:SUPABASE_DB_CONTAINER = $containerId"));
-  assert.ok(workflow.includes('& $env:DOCKER_BIN inspect --format "{{.State.Running}}" $containerId'));
-  assert.ok(workflow.includes("failure_scope=task"));
-  assert.ok(workflow.includes("APPLICATION_RLS_SCOPE: ${{ steps.application-rls-tests.outputs.failure_scope }}"));
-  assert.ok(workflow.includes('$env:APPLICATION_RLS_TESTS -eq "failure" -and $env:APPLICATION_RLS_SCOPE -eq "task"'));
+  const { start, end } = findJobSection(workflow, "database");
+  const database = workflow.slice(start, end);
+  assert.ok(database.includes("SUPABASE_DB_URL"));
+  assert.ok(database.includes("SUPABASE_DB_CONTAINER"));
+  assert.ok(database.includes("docker ps --format"));
+  assert.ok(database.includes("awk -F'|'"));
+  assert.ok(database.includes("docker inspect --format '{{.State.Running}}'"));
+  assert.ok(database.includes("failure_scope=task"));
+  assert.ok(database.includes("APPLICATION_RLS_SCOPE: ${{ steps.application-rls-tests.outputs.failure_scope }}"));
+  assert.ok(database.includes('APPLICATION_RLS_SCOPE == "task"'));
+  assert.ok(database.includes("CLI_INSTALL: ${{ steps.install-supabase-cli.outcome }}"));
 });
 
 
