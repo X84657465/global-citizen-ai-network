@@ -522,7 +522,7 @@ test("pull_request_target keeps Factory applicability available from trusted mai
   assert.match(source, /const isFactoryE2EApplicable = policy\.isFactoryE2EApplicable/);
   assert.match(source, /files\.length !== expectedCount/);
   assert.match(source, /file\.previous_filename/);
-  assert.match(source, /const factoryApplicable = isFactoryE2EApplicable\(changedFiles, pr\.changed_files\)/);
+  assert.match(source, /const factoryApplicable = !inventoryComplete \|\| isFactoryE2EApplicable\(changedFiles, pr\.changed_files\)/);
 });
 
 
@@ -619,5 +619,36 @@ test("defers missing downstream jobs for every recognized non-terminal CI run st
     assert.ok(result.failures.some(failure => failure.code === "CI_NOT_SUCCESS"), status);
     assert.equal(result.failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"), false, status);
     assert.deepEqual(result.deferredJobs, REQUIRED_CI_JOBS.slice(1), status);
+  }
+});
+
+test("invalid immutable inventory cannot exempt single-file Factory PRs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const inventoryStart = source.indexOf("const comparison = comparisonResponse.data");
+  const inventoryEnd = source.indexOf("let preflight =", inventoryStart);
+  const classifierStart = source.indexOf("const isFactoryE2EApplicable = policy.isFactoryE2EApplicable");
+  const classifierEnd = source.indexOf("let factory =", classifierStart);
+  assert.ok(inventoryStart >= 0 && inventoryEnd > inventoryStart);
+  assert.ok(classifierStart >= 0 && classifierEnd > classifierStart);
+  const evaluate = new Function("comparisonResponse", "pr", "headSha", "preflightPaths", "policy",
+    source.slice(inventoryStart, inventoryEnd) + source.slice(classifierStart, classifierEnd) +
+    "; return { factoryApplicable, preflightApplicable };");
+  const base = "a".repeat(40), head = "b".repeat(40);
+  const validComparison = { base_commit: { sha: base }, commits: [{ sha: head }], files: [{ filename: "README.md" }] };
+  for (const policy of [{}, { isFactoryE2EApplicable }]) {
+    const run = (data, count = 1) => evaluate({ data }, { base: { sha: base }, changed_files: count }, head, new Set(), policy);
+    for (const data of [
+      null,
+      { ...validComparison, base_commit: { sha: "c".repeat(40) } },
+      { ...validComparison, commits: [{ sha: "c".repeat(40) }] },
+      { ...validComparison, files: undefined },
+      { ...validComparison, files: [null] },
+      { ...validComparison, files: [{ filename: "" }] },
+      { ...validComparison, files: [{ filename: "README.md", status: "renamed" }] },
+    ]) assert.deepEqual(run(data), { factoryApplicable: true, preflightApplicable: true });
+    assert.deepEqual(run({ ...validComparison, files: undefined }, 0), { factoryApplicable: true, preflightApplicable: true });
+    assert.equal(run(validComparison).factoryApplicable, false);
+    assert.equal(run({ ...validComparison, files: [{ filename: "lib/agent-factory-local-queue.mjs" }] }).factoryApplicable, true);
   }
 });
