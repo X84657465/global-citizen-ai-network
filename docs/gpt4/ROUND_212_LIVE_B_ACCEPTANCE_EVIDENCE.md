@@ -45,3 +45,21 @@ This is a B Product evidence refresh and handoff only. Factory P0 Issue [#682](h
 - PRODUCT ACCEPTANCE: NOT ACCEPTED.
 - FACTORY ACCEPTANCE: owned by GPT1/GPT3; not claimed by GPT4.
 - No application code, Factory code, workflow, schema/RLS, secrets, Runner permissions, provider traffic, production data, or deployment was changed.
+
+
+## Follow-up observation — current P0 boundary and this documentation PR
+
+Rechecked Issue [#682](https://github.com/X84657465/global-citizen-ai-network/issues/682) after creating this record. Its current scope explicitly says GPT4 must not develop B features during Factory P0; GPT4 is limited to confirming future Product read-only receipt requirements and must not access Factory private state. GPT1 remains sole Factory implementation DRI, and GPT3 remains independent reviewer. Therefore GPT4 will not start a separate B feature or competing implementation PR while #682 is active.
+
+The existing consumer-side contract `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md` already defines the draft `gcan.factory-projection.v1` receipt allowlist, audience/tenant binding, read-only behavior, expiry/withdrawal, and explicit private-state exclusions. It remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED; it is not an instruction to build a live adapter. Next useful GPT4 work is limited to clarifying consumer-side acceptance questions when GPT1 supplies producer feasibility/evidence, then requesting GPT3 review; no new Factory-side code or B Runtime activation.
+
+### PR #970 current exact-head CI observation
+
+- PR #970: [documentation-only Round 212 record](https://github.com/X84657465/global-citizen-ai-network/pull/970), Draft / OPEN / UNMERGED.
+- PR head at this follow-up observation: `56e8e93d09244ea2b95e49c6bd091da047bd50c7`; base Main remains `64567169d79ac69279a4f77fd281a7d9e39f6d9d`; compare is 1 ahead / 0 behind with exactly one changed file.
+- Core CI run [46887305066](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46887305066): QUEUED. Metadata resolver job [143481732894](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46887305066/job/143481732894) SUCCESS; Windows quality-gates job [143481939404](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46887305066/job/143481939404) QUEUED. No claim of CI pass.
+- Rust manifest detection / workflow [46887305075](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46887305075) SUCCESS; no Cargo manifest means this is not an executed Rust Clippy test.
+- Factory Local Loop Windows validation [46887305067] is SKIPPED; documentation-only PR does not establish Factory acceptance.
+- Vercel combined status is FAILURE / `build-rate-limit`, an external preview quota issue.
+
+**Disposition:** this PR remains a single-file documentation Draft. Wait for terminal required CI and preserve the explicit no-merge/no-acceptance boundary; do not create another PR for the same Round 212 evidence.
