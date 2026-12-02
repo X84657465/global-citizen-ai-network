@@ -7,20 +7,23 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
-test("Factory Windows E2E supersedes stale PR synchronize runs only", () => {
+test("Factory Windows E2E uses per-PR concurrency and cancels only superseded synchronize runs", () => {
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 706 && github.event.action == 'synchronize' }}"),
-    "only PR #706 synchronize may supersede an in-flight primary E2E run");
-  const admission = /^    if: (.+)$/m.exec(workflow);
-  assert.ok(admission, "Windows job admission must be explicit");
-  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))",
-    "only the two explicitly authorized same-repository owner PRs may acquire the self-hosted worker");
+  assert.ok(concurrency.includes("group: \${{ github.event_name == 'pull_request' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
+  assert.ok(concurrency.includes("cancel-in-progress: \${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"),
+    "a new PR synchronize run may supersede only that PR's obsolete revision");
   assert.equal(/^\s*queue:/m.test(concurrency), false,
-    "default single-pending policy must not retain stale queued revisions");
+    "do not opt into an unbounded pending queue for the single Windows worker");
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
+  const windowsJob = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
+  assert.ok(windowsJob, "Windows validation job must exist");
+  const jobIf = /^    if: (.+)$/m.exec(windowsJob)?.[1] || "";
+  assert.match(jobIf, /!cancelled\(\)/);
+  assert.match(jobIf, /github\.event_name != 'pull_request'/);
+  assert.match(jobIf, /needs\.detect-factory-scope\.outputs\.applicable == 'true'/);
+  assert.match(jobIf, /needs\.detect-factory-scope\.outputs\.trusted_runner == 'true'/);
   assert.ok(workflow.includes("runs-on: [self-hosted, Windows, X64]"));
   assert.ok(workflow.includes("tests/factory-local-loop-workflow-policy.test.mjs"),
     "the Windows E2E run must execute its own queue-policy regression");
@@ -62,10 +65,17 @@ test("live fencing remains a hard gate while independent local evidence can stil
   assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
 });
 
-test("Windows E2E validates both the Factory loop PR and its stacked publisher recovery PR", () => {
-  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710/);
-  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
-  assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
+test("Windows E2E derives applicability from changed paths and keeps privileged admission owner-only", () => {
+  assert.match(workflow, /const applicable = !completeFileList \|\| files\.some/);
+  assert.match(workflow, /files\.length === expectedFileCount && files\.length < 3000/);
+  assert.match(workflow, /file\.filename, file\.previous_filename/);
+  assert.match(workflow, /core\.setOutput\('applicable', String\(applicable\)\)/);
+  assert.match(workflow, /core\.setOutput\('trusted_runner', String\(trustedRunner\)\)/);
+  assert.ok(workflow.includes("const trustedRunner = context.eventName !== 'pull_request' ||"));
+  assert.ok(workflow.includes("context.payload.pull_request.head.repo.full_name === context.repo.owner + '/' + context.repo.repo"));
+  assert.ok(workflow.includes("context.payload.pull_request.user.login === context.repo.owner"));
+  assert.match(workflow, /factory-untrusted-pr-block:/);
+  assert.doesNotMatch(workflow, /pull_request\.number\s*==\s*(706|710)/);
 });
 
 test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {
@@ -90,4 +100,29 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
     assert.ok(sqlite[1].includes(guard), "missing SQLite evidence guard: " + guard);
   }
   assert.doesNotMatch(sqlite[1], /\bnode\s+-e\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
+});
+
+
+test("trusted workflow_dispatch resolves and validates one exact owner-authored main PR head before Windows execution", () => {
+  assert.match(workflow, /workflow_dispatch:\n    inputs:\n      pr_number:[\s\S]*?required: true[\s\S]*?type: number/);
+  assert.match(workflow, /resolve-dispatch-target:/);
+  assert.match(workflow, /github\.rest\.pulls\.get/);
+  assert.match(workflow, /pull\.state !== 'open'/);
+  assert.match(workflow, /pull\.base\?\.ref !== 'main'/);
+  assert.match(workflow, /pull\.base\?\.repo\?\.full_name !== expectedRepository/);
+  assert.match(workflow, /pull\.head\?\.repo\?\.full_name !== expectedRepository/);
+  assert.match(workflow, /pull\.user\?\.login !== context\.repo\.owner/);
+  assert.match(workflow, /core\.setOutput\('head_sha', pull\.head\.sha\)/);
+  const dispatchIdentityStep = /- name: Persist trusted PR target identity\n([\s\S]*?)(?=\n      - name:)/.exec(workflow);
+  assert.ok(dispatchIdentityStep, "manual dispatch must persist the resolved PR identity before execution");
+  assert.match(dispatchIdentityStep[1], /FACTORY_TARGET_HEAD_SHA\.Length -ne 40/);
+  assert.match(dispatchIdentityStep[1], /FACTORY_TARGET_PR_NUMBER/);
+  assert.match(workflow, /- name: Set up Node\.js\n        uses: actions\/setup-node@v5\n        with:\n          node-version: "22\.13\.0"/);
+  const windowsJob = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
+  assert.match(windowsJob, /needs: \[detect-factory-scope, resolve-dispatch-target\]/);
+  assert.match(windowsJob, /needs\.resolve-dispatch-target\.result == 'success'/);
+  assert.match(windowsJob, /needs\.resolve-dispatch-target\.outputs\.head_sha/);
+  assert.match(windowsJob, /ref: \$\{\{[\s\S]*?needs\.resolve-dispatch-target\.outputs\.head_sha/);
+  assert.match(windowsJob, /Persist trusted PR target identity/);
+  assert.match(windowsJob, /factory-dispatch-target-/);
 });
