@@ -216,7 +216,7 @@ test("critical actions recheck main within a run attempt and invalidate a stale 
   const currentSha = "a".repeat(40);
   const movedSha = "b".repeat(40);
   const response = (sha) => async () => new Response(JSON.stringify({ commit: { sha } }), { status: 200 });
-  for (const [index, action] of ["acquire", "assert", "reserve_publication", "issue_intake_intent"].entries()) {
+  for (const [index, action] of ["acquire", "renew", "assert", "persist_state", "reserve_publication", "issue_intake_intent"].entries()) {
     const currentRun = { ...worker, sha: currentSha, workflow_sha: currentSha,
       run_id: String(991900 + index), exp: Math.floor(Date.now() / 1000) + 300 };
     assert.equal(factoryActionRequiresUncachedMain(action), true, action);
@@ -233,10 +233,16 @@ test("critical API failure clears the positive cache while ordinary renewal rema
   const current = async () => new Response(JSON.stringify({ commit: { sha: currentSha } }), { status: 200 });
   const unavailable = async () => { throw new Error("GitHub unavailable"); };
   assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, current), true);
-  for (const action of ["renew", "persist_state", "release", "record_publication"]) {
+  for (const action of ["acquire", "renew", "assert", "persist_state", "reserve_publication", "issue_intake_intent"]) {
+    assert.equal(factoryActionRequiresUncachedMain(action), true, action);
+  }
+  for (const action of ["release", "record_publication"]) {
     assert.equal(factoryActionRequiresUncachedMain(action), false, action);
   }
-  assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable, factoryActionRequiresUncachedMain("renew")), true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable, factoryActionRequiresUncachedMain("renew")), false,
+    "renew must fail closed when the uncached current-main check is unavailable");
+  assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable, factoryActionRequiresUncachedMain("persist_state")), false,
+    "persist_state must fail closed when the uncached current-main check is unavailable");
   assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable, factoryActionRequiresUncachedMain("reserve_publication")), false);
   assert.equal(await isCurrentFactoryWorkflowRevision(currentRun, unavailable), false);
 });
