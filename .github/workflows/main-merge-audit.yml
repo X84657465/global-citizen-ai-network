@@ -54,9 +54,17 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, matchesRequiredJobName, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns, matchesManualMergeBackfill, isFactoryE2EApplicable } = require(
+            const { evaluateAcceptance, matchesRequiredJobName, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter: policyGetPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns, matchesManualMergeBackfill, isFactoryE2EApplicable } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
+            const resolvePullRequestHeadFilter = typeof policyGetPullRequestHeadFilter === 'function'
+              ? policyGetPullRequestHeadFilter
+              : pull => {
+                  const headOwner = pull?.head?.repo?.owner?.login;
+                  const headRef = pull?.head?.ref;
+                  return typeof headOwner === 'string' && headOwner.length > 0 &&
+                    typeof headRef === 'string' && headRef.length > 0 ? headOwner + ':' + headRef : null;
+                };
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const isManualBackfill = context.eventName === 'workflow_dispatch';
@@ -100,7 +108,7 @@ jobs:
             // pull_request run. Query all bases for the exact head repository/ref;
             // check which PRs could have used that head when each run was created.
             // Deleted fork repositories cannot establish fallback identity.
-            const headFilter = getPullRequestHeadFilter(auditedPr);
+            const headFilter = resolvePullRequestHeadFilter(auditedPr);
             let matchingHeadPulls = [];
             if (headFilter) {
               try {
