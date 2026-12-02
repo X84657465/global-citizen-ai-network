@@ -42,7 +42,7 @@ const FACTORY_E2E_PATH_PATTERNS = Object.freeze([
   /^supabase\/functions\/factory-coordinator\//,
   /^supabase\/migrations\/\d+_factory_/,
   /^supabase\/tests\/factory_/,
-  /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure|neural-decision|write-policy|generated-test-contract)-|factory-|ollama-)/
+  /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure|neural-decision|write-policy|generated-test-contract)(?:-|\\.)|factory-|ollama-)/
 ]);
 
 function isFactoryE2EApplicable(changedFiles, expectedFileCount = null) {
