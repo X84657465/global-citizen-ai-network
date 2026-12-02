@@ -85,8 +85,8 @@ jobs:
   detect-factory-scope:
     name: Detect Factory E2E applicability
     if: github.event_name == 'pull_request'
-    # Scope detection is unprivileged and runs for every PR. Only the Windows/OIDC
-    # producer below is admitted for repository-owner-authored same-repository PRs.
+    # Scope detection is unprivileged and runs for every PR. Candidate code runs only
+    # on an ephemeral GitHub-hosted Windows runner; trusted OIDC stays on main dispatch.
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -142,7 +142,7 @@ jobs:
             core.setOutput('applicable', String(applicable));
             core.setOutput('trusted_runner', String(trustedRunner));
             core.info('Factory E2E applicable: ' + applicable);
-            core.info('Privileged Windows Runner admitted: ' + trustedRunner);
+            core.info('Owner-authored ephemeral Windows validation admitted: ' + trustedRunner);
   factory-untrusted-pr-block:
     needs: detect-factory-scope
     if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner != 'true' }}
@@ -153,13 +153,13 @@ jobs:
     steps:
       - name: Explain fail-closed Factory E2E policy
         run: |
-          echo "::error::Factory E2E is required for this PR's changed paths, but privileged self-hosted Windows + OIDC execution is restricted to repository-owner-authored same-repository PRs."
-          echo "The required Windows Factory job remains skipped; trusted PR acceptance must HOLD. No privileged runner was exposed."
+          echo "::error::Factory E2E is required for this PR's changed paths, but candidate validation is restricted to repository-owner-authored same-repository PRs."
+          echo "The Windows candidate job remains skipped and acceptance must HOLD. No self-hosted runner or OIDC permission was exposed."
   windows-local-loop-validation:
     needs: [detect-factory-scope, resolve-dispatch-target]
     if: ${{ !cancelled() && ((github.event_name == 'pull_request' && needs.detect-factory-scope.result == 'success' && needs.detect-factory-scope.outputs.applicable == 'true' && needs.detect-factory-scope.outputs.trusted_runner == 'true') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && needs.resolve-dispatch-target.result == 'success') || (github.event_name == 'push' && github.actor == github.repository_owner && github.ref == 'refs/heads/feat/factory-local-loop-v1')) }}
     name: Windows local queue, worker and SQLite read-back
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: ${{ github.event_name == 'pull_request' && 'windows-latest' || fromJSON('["self-hosted", "Windows", "X64"]') }}
     permissions:
       contents: read
     timeout-minutes: 25
@@ -284,7 +284,7 @@ jobs:
           Write-Host "FACTORY_LOCAL_LOOP_WINDOWS_VALIDATION_PASSED"
 
       - name: Execute one real Ollama-to-sandbox agent task and reopen evidence
-        if: ${{ !cancelled() && steps.sqlite_readback.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.sqlite_readback.outcome == 'success' && github.event_name != 'pull_request' }}
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
