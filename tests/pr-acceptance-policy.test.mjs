@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, matchesPullRequestRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -377,10 +377,14 @@ test("Factory acceptance applicability follows changed Factory paths rather than
     "supabase/functions/factory-coordinator/index.ts",
     "tests/factory-coordinator-authorization.test.mjs",
   ];
-  assert.equal(isFactoryAcceptanceApplicable(oldFactoryPr), true,
-    "Factory runtime changes must require the full Windows E2E regardless of PR number");
+  assert.equal(isFactoryCandidateAdmissionApplicable(oldFactoryPr), true,
+    "general Factory runtime changes must require trusted hosted candidate admission regardless of PR number");
+  assert.equal(isFactoryAcceptanceApplicable(oldFactoryPr), false,
+    "general Factory runtime changes must not require the privileged self-hosted/OIDC lane");
+  assert.equal(isFactoryCandidateAdmissionApplicable(oldCoordinatorPr), true,
+    "Coordinator and OIDC changes must also require trusted hosted candidate admission");
   assert.equal(isFactoryAcceptanceApplicable(oldCoordinatorPr), true,
-    "Coordinator and OIDC changes must require the full Windows E2E regardless of PR number");
+    "Coordinator and OIDC changes must retain the privileged live-control-plane E2E lane");
   assert.equal(isFactoryAcceptanceApplicable([
     ".github/workflows/ci.yml",
     ".github/workflows/factory-candidate-admission.yml",
