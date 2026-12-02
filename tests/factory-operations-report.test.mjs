@@ -141,7 +141,7 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   assert.doesNotMatch(report, /\/pull\/5/);
   assert.ok(called.every(({ path }) => !/99[5-9]/.test(path)));
   const factoryRunsRequest = called.find(({ path }) => path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs");
-  assert.equal(factoryRunsRequest?.query.get("head_sha"), null);
+  assert.equal(factoryRunsRequest?.query.get("head_sha"), head);
   assert.equal(factoryRunsRequest?.query.get("branch"), "factory/work");
   assert.equal(policy.normalizeWorkflowPath(".github/workflows/ci.yml@factory/work"), ".github/workflows/ci.yml");
   assert.equal(policy.isMetadataOnlyCiRun({
