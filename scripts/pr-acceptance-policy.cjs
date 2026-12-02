@@ -14,6 +14,37 @@ const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ]);
 
+const FACTORY_E2E_PATH_PATTERNS = Object.freeze([
+  /^\.github\/workflows\/(?:factory-|agent-task-preflight)/,
+  /^lib\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\.)|agent-(?:neural-decision|write-policy|generated-test-contract)\.|ollama-)/,
+  /^scripts\/(?:factory-|agent-factory-|ollama-|report-factory-|(?:prepare|select|resolve)-agent-task|generate-agent-(?:plan|patch)|apply-agent-patch-to-scratch|publish-agent-patch)/,
+  /^scripts\/windows\/(?:Start|Test)-FactoryWorker\.ps1$/,
+  /^supabase\/functions\/factory-coordinator\//,
+  /^supabase\/migrations\/\d+_factory_/,
+  /^supabase\/tests\/factory_/,
+  /^tests\/(?:agent-(?:factory|task|plan|patch|publisher|path|scratch|failure)(?:-|\.)|agent-(?:neural-decision|write-policy|generated-test-contract)\.|factory-|ollama-)/
+]);
+
+function isFactoryE2EApplicable(changedFiles, expectedFileCount) {
+  // Both the inventory and its authoritative count are required to prove
+  // non-applicability. Missing or malformed metadata must fail closed.
+  if (!Number.isSafeInteger(expectedFileCount) || expectedFileCount < 0) return true;
+  if (!Array.isArray(changedFiles) || changedFiles.length >= 3000 ||
+      changedFiles.length !== expectedFileCount) return true;
+  const validPath = value => typeof value === "string" && value.trim().length > 0;
+  const validEntry = file => typeof file === "string" ? validPath(file) :
+    !!file && typeof file === "object" && !Array.isArray(file) &&
+    validPath(file.filename) &&
+    (file.previous_filename === undefined || validPath(file.previous_filename)) &&
+    (file.status !== "renamed" || validPath(file.previous_filename));
+  if (!changedFiles.every(validEntry)) return true;
+  return changedFiles.some(file => {
+    const paths = typeof file === "string" ? [file] : [file.filename, file.previous_filename];
+    return paths.some(path => typeof path === "string" &&
+      FACTORY_E2E_PATH_PATTERNS.some(pattern => pattern.test(path)));
+  });
+}
+
 function evaluateAcceptance(input) {
   const failures = [];
   const ci = input.ci || {};
@@ -144,4 +175,4 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryE2EApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
