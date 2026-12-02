@@ -626,6 +626,12 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
 
 
 test("Ollama patch generation enforces a shared task budget across batches", async (t) => {
+  const priorModel = process.env.GCAN_OLLAMA_MODEL;
+  delete process.env.GCAN_OLLAMA_MODEL;
+  t.after(() => {
+    if (priorModel === undefined) delete process.env.GCAN_OLLAMA_MODEL;
+    else process.env.GCAN_OLLAMA_MODEL = priorModel;
+  });
   const optionalPath = "lib/local-adapter-optional-fixture.mjs";
   const changedPath = "lib/local-adapter-required-fixture.mjs";
   const multiTask = task({ allowed_paths: [optionalPath, changedPath] });
@@ -689,6 +695,38 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
     await assert.rejects(generateLocalFactoryPatch({
       task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: patchFetch([]),
     }), /Patch manifest failed independent validation: Patch must contain between 1 and 20 files/);
+
+    // A later no-op batch must neither silently switch the model nor
+    // attribute the first batch's accepted changes to a different model.
+    for (const modelRemoved of [false, true]) {
+      let modelLists = 0;
+      const selectedModels = [];
+      const base = patchFetch([optionalPath]);
+      const changingModels = async (url, options = {}) => {
+        if (url.endsWith("/api/tags")) {
+          if (++modelLists === 1) return tagsResponse;
+          return { ok: true, json: async () => ({ models: [
+            { name: "smaller-model", size: 1 },
+            ...(modelRemoved ? [] : [{ name: "test-model", size: 2 }]),
+          ] }) };
+        }
+        selectedModels.push(JSON.parse(options.body).model);
+        return base(url, options);
+      };
+      const generation = generateLocalFactoryPatch({
+        task: multiTask, plan: accepted, repositoryRoot: root, fetchImpl: changingModels,
+      });
+      if (modelRemoved) {
+        await assert.rejects(generation, error =>
+          error.scope === "system" && /selected Ollama model is no longer available/.test(error.message));
+        assert.deepEqual(selectedModels, ["test-model"]);
+      } else {
+        const patch = await generation;
+        assert.deepEqual(selectedModels, ["test-model", "test-model"]);
+        assert.equal(patch.model, "test-model");
+        assert.deepEqual(patch.patch.files.map(file => file.path), [optionalPath]);
+      }
+    }
 
     // A valid first batch can consume the shared task budget. Do not grant
     // a fresh timeout to the second batch; this is task-scoped exhaustion and
