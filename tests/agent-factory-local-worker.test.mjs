@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readFile } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
@@ -326,4 +327,27 @@ test("timeout termination kills the worker and its descendant process tree", asy
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   assert.equal(stillAlive, false, "descendant process must not survive worker termination");
+});
+
+
+test("cleanup failure preserves the original Worker failure and blocks acceptance", async () => {
+  const repositoryRoot = mkdtempSync(join(tmpdir(), "gcan-factory-empty-root-"));
+  try {
+    await assert.rejects(
+      runLocalFactoryTask({
+        payload: { schema_version: 1, kind: "local-queue-tests" },
+        repositoryRoot,
+        scratchCleanup: async () => {
+          throw Object.assign(new Error("simulated cleanup EBUSY"), { code: "EBUSY" });
+        },
+      }),
+      (error) => error instanceof LocalFactoryWorkerError &&
+        error.scope === "system" &&
+        /Disposable scratch cleanup failed/.test(error.message) &&
+        /original Worker failure: Required allowlisted test source is missing/.test(error.message) &&
+        /simulated cleanup EBUSY/.test(error.message),
+    );
+  } finally {
+    rmSync(repositoryRoot, { recursive: true, force: true });
+  }
 });
