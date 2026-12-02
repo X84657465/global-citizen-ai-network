@@ -76,9 +76,9 @@ jobs:
               return;
             }
             const sourcePr = isManualBackfill ? pr : eventPr;
-            const headSha = String(isManualBackfill
-              ? context.payload.inputs.source_head_sha
-              : sourcePr.head && sourcePr.head.sha || '').trim();
+            // Manual input is used to confirm identity; GitHub supplies the
+            // canonical SHA for case-sensitive workflow and review matching.
+            const headSha = String(sourcePr.head && sourcePr.head.sha || '').trim();
             if (!/^[0-9a-f]{40}$/i.test(headSha)) throw new Error('Merged PR evidence is missing its exact source HEAD SHA.');
             const auditedPr = {
               number: prNumber,
@@ -259,26 +259,28 @@ jobs:
                   })) : [] };
               });
               summary.jobs = selectedJobs;
+              // GitHub timestamps are second-granularity. Evidence from the
+              // merge second is ambiguous and cannot prove pre-merge success.
               const attemptBeforeMerge = attempt.status === 'completed' &&
                 attempt.conclusion === 'success' && Number.isFinite(attemptStartedAt) &&
                 Number.isFinite(attemptCompletedAt) && attemptStartedAt <= attemptCompletedAt &&
-                attemptCompletedAt <= evidenceCutoff;
+                attemptCompletedAt < evidenceCutoff;
               const attemptFailedBeforeMerge = attempt.status === 'completed' &&
                 attempt.conclusion !== 'success' && Number.isFinite(attemptStartedAt) &&
                 Number.isFinite(attemptCompletedAt) && attemptStartedAt <= attemptCompletedAt &&
-                attemptCompletedAt <= evidenceCutoff;
+                attemptCompletedAt < evidenceCutoff;
               const jobsBeforeMerge = selectedJobs.every(job => {
                 const completedAt = Date.parse(job.completedAt || '');
                 return job.runId === run.id && job.runAttempt === attemptNumber &&
                   job.status === 'completed' && job.conclusion === 'success' &&
                   Number.isFinite(completedAt) && completedAt >= attemptStartedAt &&
-                  completedAt <= attemptCompletedAt && completedAt <= evidenceCutoff;
+                  completedAt <= attemptCompletedAt && completedAt < evidenceCutoff;
               });
               if (attemptFailedBeforeMerge || (attemptBeforeMerge && jobsBeforeMerge)) return summary;
               return { ...summary, status: 'not_completed_by_merge', conclusion: null,
                 jobs: summary.jobs.map(job => ({ ...job,
-                  status: job.status === 'completed' && Date.parse(job.completedAt || '') > evidenceCutoff
-                    ? 'completed_after_merge' : job.status
+                  status: job.status === 'completed' && Date.parse(job.completedAt || '') >= evidenceCutoff
+                    ? 'completed_at_or_after_merge' : job.status
                 })) };
             };
             const mergeSha = pr.merge_commit_sha || 'UNKNOWN';

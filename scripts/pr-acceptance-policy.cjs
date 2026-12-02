@@ -214,7 +214,7 @@ function evaluateAcceptance(input) {
     const createdAt = Date.parse(trusted.createdAt || "");
     const completedAt = Date.parse(trusted.completedAt || "");
     if (!Number.isFinite(createdAt) || !Number.isFinite(completedAt) || createdAt > completedAt ||
-        (Number.isFinite(input.evidenceCutoff) && completedAt > input.evidenceCutoff)) {
+        (Number.isFinite(input.evidenceCutoff) && completedAt >= input.evidenceCutoff)) {
       failures.push({ code: "TRUSTED_FENCING_TIME_INVALID",
         detail: "Trusted live fencing must have a valid creation/completion interval and, for merge audit, complete before the merge cutoff." });
     }
@@ -238,7 +238,7 @@ function evaluateAcceptance(input) {
           detail: `${REQUIRED_TRUSTED_LIVE_FENCING_JOB}: job ID, run ID, attempt, trusted main SHA, and completed/success state must match the selected workflow run.` });
       }
       if (!Number.isFinite(jobCompletedAt) || jobCompletedAt < createdAt || jobCompletedAt > completedAt ||
-          (Number.isFinite(input.evidenceCutoff) && jobCompletedAt > input.evidenceCutoff)) {
+          (Number.isFinite(input.evidenceCutoff) && jobCompletedAt >= input.evidenceCutoff)) {
         failures.push({ code: "TRUSTED_FENCING_JOB_TIME_INVALID",
           detail: "Trusted fencing job must complete within its selected run and before the merge cutoff." });
       }

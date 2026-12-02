@@ -247,6 +247,21 @@ test("trusted live fencing is mandatory and binds owner-dispatched main evidence
   assert.ok(lateJobResult.failures.some(item => item.code === "TRUSTED_FENCING_JOB_TIME_INVALID"));
 });
 
+test("merge cutoff excludes trusted fencing evidence from the merge second", () => {
+  const fencing = validTrustedLiveFencing();
+  const completion = Date.parse(fencing.completedAt);
+  const accepted = (cutoff, evidence) => evaluateAcceptance(valid({
+    factory: validFactory(), trustedLiveFencing: evidence, evidenceCutoff: cutoff,
+  }));
+  assert.equal(accepted(completion + 1_000, fencing).accepted, true);
+  const sameSecond = structuredClone(fencing);
+  sameSecond.jobs[0].completedAt = sameSecond.completedAt;
+  const observed = accepted(completion, sameSecond);
+  assert.equal(observed.accepted, false);
+  assert.ok(observed.failures.some(item => item.code === "TRUSTED_FENCING_TIME_INVALID"));
+  assert.ok(observed.failures.some(item => item.code === "TRUSTED_FENCING_JOB_TIME_INVALID"));
+});
+
 test("post-merge trusted fencing must be an ancestor of the immutable merge commit", () => {
   const evidence = validTrustedLiveFencing({ trustedHeadIsAncestorOfMerge: false });
   const rejected = evaluateAcceptance(valid({ factory: validFactory(), currentBaseSha: undefined, trustedLiveFencing: evidence }));
@@ -635,8 +650,10 @@ test("merge audit uses merged_at as a strict cutoff for historical CI and Prefli
   const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   assert.match(source, /Date\.parse\(pr\.merged_at \|\| ''\)/);
   assert.match(source, /actions\/runs\/\{run_id\}\/attempts\/\{attempt_number\}/);
-  assert.match(source, /attemptCompletedAt <= evidenceCutoff/);
-  assert.match(source, /completedAt <= evidenceCutoff/);
+  assert.match(source, /attemptCompletedAt < evidenceCutoff/);
+  assert.match(source, /completedAt < evidenceCutoff/);
+  assert.doesNotMatch(source, /(?:attemptCompletedAt|completedAt) <= evidenceCutoff/);
+  assert.match(source, /headSha = String\(sourcePr\.head && sourcePr\.head\.sha/);
   assert.match(source, /requiredJobNames: \['Linux offline scratch fixture validation'\]/);
   assert.match(source, /submittedAt > evidenceCutoff/);
 });
