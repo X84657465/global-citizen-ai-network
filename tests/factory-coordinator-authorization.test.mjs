@@ -360,3 +360,66 @@ test("Coordinator rejects a token expiring during main freshness before privileg
     else globalThis.Deno = previous.deno;
   }
 });
+
+{
+const currentSha = "a".repeat(40);
+const movedSha = "b".repeat(40);
+const response = sha => new Response(JSON.stringify({ commit: { sha } }), { status: 200 });
+function workerClaims(runId) {
+  return { repository: EXPECTED_REPOSITORY, repository_owner: "X84657465", repository_id: "1460944830", repository_owner_id: "95466521", actor: "X84657465", ref: "refs/heads/main", event_name: "schedule", workflow_ref: EXPECTED_REPOSITORY + "/.github/workflows/agent-task-preflight.yml@refs/heads/main", sub: "repo:x84657465@95466521/global-citizen-ai-network@1460944830:ref:refs/heads/main", sha: currentSha, workflow_sha: currentSha, run_id: runId, run_attempt: "1", exp: Math.floor(Date.now() / 1000) + 300 };
+}
+function deferred() {
+  let resolve;
+  const promise = new Promise(r => { resolve = r; });
+  return { promise, resolve };
+}
+test("a delayed positive freshness response cannot restore the cache after a concurrent negative check", async () => {
+  const claims = workerClaims("990001");
+  const slow = deferred();
+  const older = isCurrentFactoryWorkflowRevision(claims, () => slow.promise, true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(movedSha), true), false);
+  slow.resolve(response(currentSha));
+  assert.equal(await older, false, "overlapping response must fail closed after a negative check");
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(movedSha)), false);
+});
+test("a late negative response clears a positive cache established while it was pending", async () => {
+  const claims = workerClaims("990002");
+  const slow = deferred();
+  const older = isCurrentFactoryWorkflowRevision(claims, () => slow.promise, true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(currentSha), true), true);
+  slow.resolve(response(movedSha));
+  assert.equal(await older, false);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(movedSha)), false);
+});
+test("concurrent positive checks preserve normal cache behavior", async () => {
+  const claims = workerClaims("990003");
+  const slow = deferred();
+  const older = isCurrentFactoryWorkflowRevision(claims, () => slow.promise, true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(currentSha), true), true);
+  slow.resolve(response(currentSha));
+  assert.equal(await older, true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => { throw new Error("cache expected"); }), true);
+});
+test("a concurrent HTTP failure invalidates a delayed positive response; a later fresh check can recover", async () => {
+  const claims = workerClaims("990004");
+  const slow = deferred();
+  const older = isCurrentFactoryWorkflowRevision(claims, () => slow.promise, true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => new Response("unavailable", { status: 503 }), true), false);
+  slow.resolve(response(currentSha));
+  assert.equal(await older, false);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(currentSha)), true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => { throw new Error("cache expected"); }), true);
+});
+test("a thrown concurrent check clears a positive cache without affecting another run attempt", async () => {
+  const claims = workerClaims("990005");
+  const other = { ...claims, run_attempt: "2" };
+  const slow = deferred();
+  const older = isCurrentFactoryWorkflowRevision(claims, () => slow.promise, true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(currentSha), true), true);
+  assert.equal(await isCurrentFactoryWorkflowRevision(other, async () => response(currentSha), true), true);
+  slow.resolve(Promise.reject(new Error("network error")));
+  assert.equal(await older, false);
+  assert.equal(await isCurrentFactoryWorkflowRevision(claims, async () => response(movedSha)), false);
+  assert.equal(await isCurrentFactoryWorkflowRevision(other, async () => { throw new Error("cache expected"); }), true);
+});
+}

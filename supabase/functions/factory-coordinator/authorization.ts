@@ -12,6 +12,8 @@ const workerActions = new Set([...smokeActions, "issue_intake_intent"]);
 const TRUSTED_RUN_FRESHNESS_CACHE_TTL_MS = 5 * 60_000;
 const MAX_TRUSTED_RUN_FRESHNESS_CACHE_ENTRIES = 256;
 const trustedRunFreshnessCache = new Map<string, number>();
+// Share invalidation only across overlapping checks for the same run attempt.
+const inFlightFreshnessChecks = new Map<string, { pending: number; invalidated: boolean }>();
 
 function trustedRunFreshnessCacheKey(role: "smoke" | "worker", claims: Record<string, unknown>): string | null {
   if (typeof claims.run_id !== "string" || !/^[0-9]+$/.test(claims.run_id) ||
@@ -79,6 +81,12 @@ export async function isCurrentFactoryWorkflowRevision(
     signal: AbortSignal.timeout(5_000),
   };
 
+  const inFlight = cacheKey ? (inFlightFreshnessChecks.get(cacheKey) ?? { pending: 0, invalidated: false }) : undefined;
+  if (cacheKey && inFlight) {
+    inFlight.pending++;
+    inFlightFreshnessChecks.set(cacheKey, inFlight);
+  }
+  let confirmedFresh = false;
   try {
     const response = await fetchImpl(apiUrl, requestInit);
     if (!response.ok) return false;
@@ -92,7 +100,9 @@ export async function isCurrentFactoryWorkflowRevision(
     const fresh = isSha(currentMainSha) &&
       currentMainSha.toLowerCase() === claims.sha.toLowerCase() &&
       currentMainSha.toLowerCase() === claims.workflow_sha.toLowerCase();
-    if (fresh && cacheKey && typeof claims.exp === "number" && Number.isFinite(claims.exp)) {
+    if (!fresh || inFlight?.invalidated) return false;
+    confirmedFresh = true;
+    if (cacheKey && typeof claims.exp === "number" && Number.isFinite(claims.exp)) {
       const expiry = Math.min(now + TRUSTED_RUN_FRESHNESS_CACHE_TTL_MS, claims.exp * 1000);
       if (expiry > now) {
         trustedRunFreshnessCache.set(cacheKey, expiry);
@@ -103,9 +113,17 @@ export async function isCurrentFactoryWorkflowRevision(
         }
       }
     }
-    return fresh;
+    return true;
   } catch {
     return false;
+  } finally {
+    if (cacheKey && inFlight) {
+      if (!confirmedFresh) {
+        inFlight.invalidated = true;
+        trustedRunFreshnessCache.delete(cacheKey);
+      }
+      if (--inFlight.pending === 0) inFlightFreshnessChecks.delete(cacheKey);
+    }
   }
 }
 
