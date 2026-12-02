@@ -972,7 +972,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /event: 'pull_request_target'/);
   assert.match(acceptance, /candidate\.head\?\.sha === headSha/);
   assert.match(acceptance, /candidate\.base\?\.sha === pr\.base\.sha/);
-  assert.match(acceptance, /candidateAdmissionApplicable,\s*candidateAdmission,/);
+  assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /prNumber !== 929/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   assert.match(audit, /Date\.parse\(run\.updated_at\) <= evidenceCutoff/);
