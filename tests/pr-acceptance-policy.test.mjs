@@ -619,3 +619,21 @@ test("pending CI defers only absent downstream jobs and never becomes PASS", () 
     assert.deepEqual(result.deferredJobs, REQUIRED_CI_JOBS.slice(1));
   }
 });
+
+
+test("Factory E2E applicability includes neural decision, write policy and generated-test contract paths", () => {
+  const factoryPaths = [
+    "lib/agent-neural-decision.mjs",
+    "lib/agent-write-policy.mjs",
+    "lib/agent-generated-test-contract.mjs",
+    "tests/agent-neural-decision.test.mjs",
+    "tests/agent-write-policy.test.mjs",
+    "tests/agent-generated-test-contract.test.mjs",
+  ];
+  for (const filename of factoryPaths) {
+    assert.equal(isFactoryE2EApplicable([{ filename }], 1), true, filename);
+  }
+  for (const filename of ["README.md", "docs/ops/factory-runbook.md"]) {
+    assert.equal(isFactoryE2EApplicable([{ filename }], 1), false, filename);
+  }
+});
