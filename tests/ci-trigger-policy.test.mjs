@@ -134,22 +134,24 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   }
   assert.ok(workflowLevelConcurrency.includes("github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref"));
   assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "durable task PR runs must be protected from superseded-run cancellation");
-  assert.equal(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, 'codex/factory-')"), false,
-    "a codex/factory branch name alone must not exempt an ordinary PR from superseded-run cancellation");
+  assert.ok(workflowLevelConcurrency.includes("contains(github.event.pull_request.body, '<!-- ai-task:')"),
+    "codex/factory tasks require the explicit durable marker");
   assert.equal(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, 'codex/factory-')"), false,
     "a codex/factory dispatch ref alone must not exempt an ordinary run from superseded-run cancellation");
 
   const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
   assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
-  function cancelFor({ pullRequestRef = "", dispatchRef = "" } = {}) {
+  function cancelFor({ pullRequestRef = "", pullRequestBody = "", dispatchRef = "", eventName = "pull_request" } = {}) {
     return runInNewContext(cancelExpression[1], {
       github: {
+        event_name: eventName,
         event: {
-          pull_request: { head: { ref: pullRequestRef } },
+          pull_request: { head: { ref: pullRequestRef }, body: pullRequestBody },
           client_payload: { head_ref: dispatchRef },
         },
       },
       startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
+      contains: (value, search) => typeof value === "string" && value.includes(search),
     });
   }
   for (const ref of ["ai-task/issue-682-abcdef123456", "codex/issue-123", "factory/local-task/123"]) {
@@ -159,7 +161,9 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     "durable issue dispatch work must not be cancelled");
   assert.equal(cancelFor({ pullRequestRef: "codex/factory-patch-scratch-cleanup-recovery-current" }), true,
     "an ordinary codex/factory PR without the durable-task marker must replace obsolete queued CI");
-  assert.equal(cancelFor({ dispatchRef: "codex/factory-patch-scratch-cleanup-recovery-current" }), true,
+  assert.equal(cancelFor({ pullRequestRef: "codex/factory-work-item", pullRequestBody: "<!-- ai-task: 682 -->" }), false,
+    "a marked durable codex/factory task must not be cancelled");
+  assert.equal(cancelFor({ dispatchRef: "codex/factory-patch-scratch-cleanup-recovery-current", eventName: "repository_dispatch" }), true,
     "a codex/factory dispatch ref without the durable-task marker must remain cancellable");
   assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), true,
     "ordinary feature PR runs remain cancellable");
