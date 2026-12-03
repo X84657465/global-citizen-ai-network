@@ -1440,7 +1440,8 @@ test("historical admission survives a later rerun but never uses post-merge or i
   const requiredSteps = REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS;
   const pick = runs => selectCandidateAdmissionRun(runs, { prNumber: 123, headSha: sha, headRef: "candidate", baseSha },
     admissionRuns => select({ workflowPath: path, event, headSha: sha,
-      requiredJobNames: requiredSteps.map(job => job.name), requiredSteps, admissionRuns }));
+      requiredJobNames: requiredSteps.map(job => job.name), requiredSteps, admissionRuns }),
+    async (candidate, identity) => candidate.id === run.id && identity.baseSha === baseSha && identity.baseRef === "main");
   assert.equal((await pick([{ ...run, run_attempt: 1 }])).runAttempt, 1);
   assert.equal((await pick([run])).runAttempt, 1);
   skipStep = true;
