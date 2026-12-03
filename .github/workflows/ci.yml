@@ -353,6 +353,11 @@ jobs:
           $runOutput = & node scripts/factory-local.mjs run-once
           $runExitCode = $LASTEXITCODE
           $runResult = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $taskFailureSummary = [string]$runResult.task.last_error
+          if ([string]::IsNullOrWhiteSpace($taskFailureSummary)) { $taskFailureSummary = "No task.last_error was persisted." }
+          $taskFailureSummary = ($taskFailureSummary -replace "[\r\n]+", " ").Trim()
+          if ($taskFailureSummary.Length -gt 1000) { $taskFailureSummary = $taskFailureSummary.Substring(0, 1000) + " [truncated]" }
+          Write-Host "FACTORY_LOCAL_AGENT_FAILURE=$taskFailureSummary"
           if ($runExitCode -ne 0 -and $runResult.failure_scope -ceq "task") {
             [System.IO.File]::AppendAllText($env:GITHUB_ENV, "AGENT_FACTORY_FAILURE_SCOPE=task`n", [System.Text.UTF8Encoding]::new($false))
           }
