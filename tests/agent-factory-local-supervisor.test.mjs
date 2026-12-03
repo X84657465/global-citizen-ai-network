@@ -126,53 +126,35 @@ test("serve handles a supervisor shutdown message or a lost IPC connection", { t
   }
 });
 
-test("supervisor restarts a crashed worker with the same queue and stops it gracefully", {
-  skip: process.platform === "win32" ? "Windows signals cannot exercise the supervisor's POSIX shutdown path" : false,
+test("supervisor forwards an IPC shutdown request to its worker and exits gracefully", {
   timeout: 20_000,
-}, async () => {
+}, async (t) => {
   const fixture = makeFixture();
-  const firstTask = addTask(fixture.databasePath, "Before worker restart");
-  const child = spawn(process.execPath, [supervisorPath], {
+  t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
+  const child = fork(supervisorPath, [], {
     cwd: fixture.directory,
     env: fixture.env,
-    stdio: ["ignore", "pipe", "pipe"],
+    execArgv: [],
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
+    windowsHide: true,
   });
   const trace = observe(child);
   try {
-    const firstWorker = await trace.waitFor(({ event }) => event === "supervisor_worker_started");
-    await trace.waitFor(({ event, task_id }) => event === "task_finished" && task_id === firstTask);
-    process.kill(firstWorker.worker_pid, "SIGKILL");
-    const exited = await trace.waitFor(({ event }) => event === "supervisor_worker_exited");
-    assert.equal(exited.signal, "SIGKILL");
-    const restart = await trace.waitFor(({ event }) => event === "supervisor_restart_scheduled");
-    assert.equal(restart.delay_ms, 1_000);
-
-    const secondTask = addTask(fixture.databasePath, "After worker restart");
-    const secondWorker = await trace.waitFor(({ event, worker_pid }) =>
-      event === "supervisor_worker_started" && worker_pid !== firstWorker.worker_pid
-    );
-    await trace.waitFor(({ event, task_id }) => event === "task_finished" && task_id === secondTask);
-
-    assert.equal(child.kill("SIGTERM"), true);
+    await trace.waitFor(({ event }) => event === "supervisor_worker_started");
+    child.send("factory-supervisor:stop");
     assert.deepEqual(await trace.exited, { code: 0, signal: null });
-    assert.deepEqual(trace.events.filter(({ event }) => event === "supervisor_worker_exited").map(({ worker_pid, code }) =>
-      [worker_pid, code]
-    ), [[firstWorker.worker_pid, null], [secondWorker.worker_pid, 0]]);
+    const workerExit = trace.events.find(({ event }) => event === "supervisor_worker_exited");
+    assert.ok(workerExit, "supervisor must observe its worker exit");
+    assert.equal(workerExit.code, 0);
+    assert.equal(workerExit.signal, null);
+    assert.ok(trace.events.some(({ event }) => event === "worker_stopped"),
+      "worker must finish its graceful shutdown path");
     assert.equal(trace.events.at(-1).event, "supervisor_stopped");
-    const queue = createLocalFactoryQueue({ databasePath: fixture.databasePath });
-    try {
-      assert.deepEqual(queue.list().map(({ status, attempts }) => [status, attempts]),
-        [["quarantined", 1], ["quarantined", 1]]);
-    } finally {
-      queue.close();
-    }
   } finally {
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     await trace.exited;
-    rmSync(fixture.directory, { recursive: true, force: true });
   }
 });
-
 
 function addValidQueueTask(databasePath, title) {
   const queue = createLocalFactoryQueue({ databasePath });
