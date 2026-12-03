@@ -172,35 +172,44 @@ test("supervisor restarts a crashed worker with the same queue and stops it grac
   }
 });
 
-test("supervisor forwards an IPC shutdown request to its worker and exits gracefully", {
-  timeout: 20_000,
-}, async (t) => {
-  const fixture = makeFixture();
-  t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
-  const child = fork(supervisorPath, [], {
-    cwd: fixture.directory,
-    env: fixture.env,
-    execArgv: [],
-    stdio: ["ignore", "pipe", "pipe", "ipc"],
-    windowsHide: true,
+for (const [label, reason, requestStop] of [
+  ["an IPC shutdown request", "ipc", (child) => child.send("factory-supervisor:stop")],
+  ["a parent IPC disconnect", "ipc_disconnect", (child) => child.disconnect()],
+]) {
+  test("supervisor forwards " + label + " to its worker and exits gracefully", {
+    timeout: 20_000,
+  }, async (t) => {
+    const fixture = makeFixture();
+    t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
+    const child = fork(supervisorPath, [], {
+      cwd: fixture.directory,
+      env: fixture.env,
+      execArgv: [],
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
+      windowsHide: true,
+    });
+    const trace = observe(child);
+    try {
+      await trace.waitFor(({ event }) => event === "supervisor_worker_started");
+      requestStop(child);
+      const shutdown = await trace.waitFor(({ event }) => event === "supervisor_shutdown_requested");
+      assert.equal(shutdown.signal, reason);
+      await trace.waitFor(({ event }) => event === "supervisor_stopped");
+      assert.deepEqual(await trace.exited, { code: 0, signal: null });
+      const workerExit = trace.events.find(({ event }) => event === "supervisor_worker_exited");
+      assert.ok(workerExit, "supervisor must observe its worker exit");
+      assert.equal(workerExit.code, 0);
+      assert.equal(workerExit.signal, null);
+      assert.ok(trace.events.some(({ event }) => event === "worker_stopped"),
+        "worker must finish its graceful shutdown path");
+      assert.equal(trace.events.at(-1).event, "supervisor_stopped");
+      assert.ok(!trace.events.some(({ event }) => event === "supervisor_restart_scheduled"));
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      await trace.exited;
+    }
   });
-  const trace = observe(child);
-  try {
-    await trace.waitFor(({ event }) => event === "supervisor_worker_started");
-    child.send("factory-supervisor:stop");
-    assert.deepEqual(await trace.exited, { code: 0, signal: null });
-    const workerExit = trace.events.find(({ event }) => event === "supervisor_worker_exited");
-    assert.ok(workerExit, "supervisor must observe its worker exit");
-    assert.equal(workerExit.code, 0);
-    assert.equal(workerExit.signal, null);
-    assert.ok(trace.events.some(({ event }) => event === "worker_stopped"),
-      "worker must finish its graceful shutdown path");
-    assert.equal(trace.events.at(-1).event, "supervisor_stopped");
-  } finally {
-    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-    await trace.exited;
-  }
-});
+}
 
 function addValidQueueTask(databasePath, title) {
   const queue = createLocalFactoryQueue({ databasePath });
