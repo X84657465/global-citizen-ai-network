@@ -479,7 +479,7 @@ test("source syntax and CI policy regressions are classified as task-scoped qual
   assert.ok(breaker.includes("github.event_name != 'pull_request'"),
     "hosted PR infrastructure failures must be excluded from shared system-breaker writes");
 
-  const qualityFailureGuard = breaker.match(/\\(github\\.event_name != 'pull_request' \\|\\|[\\s\\S]*?needs\\.database\\.result == 'failure'\\)/)?.[0];
+  const qualityFailureGuard = breaker.match(/\(github\.event_name != 'pull_request' \|\|[\s\S]*?needs\.database\.result == 'failure'\)/)?.[0];
   assert.ok(qualityFailureGuard, "the PR-only quality failure guard must remain explicit and executable");
   const evaluateQualityFailureGuard = ({ qualityResult, qualityScope = "", buildResult = "success", databaseResult = "success" }) =>
     runInNewContext(qualityFailureGuard, {
