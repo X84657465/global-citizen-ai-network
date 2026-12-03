@@ -6254,3 +6254,52 @@ For `774f3bde82c2c55e733119516c8c02798b9776bf`:
 - Refreshed all 11 open PR metadata records; checked exact-head workflow runs for Factory and high-priority candidates; checked review inventories for candidate PRs.
 - Posted Issue #682 comment `7371698270` with exact SHA/run evidence and owner handoff.
 - No Factory source, Runner, secrets, permissions, DB/RLS, branch protection, deployment configuration, or main code was changed.
+
+
+
+---
+
+## GPT5 Round 147 — live Factory-first patrol (2026-12-03, Asia/Taipei)
+
+### Current main and CI
+- Latest main at patrol start: `6d89ad8318c480ee2d860db1ce1ad55bfb6a1f9f`; Round 146 handoff commit remains current.
+- Core CI run `47062724612`: job `144101958862` metadata resolver SUCCESS; Windows Runner quality gates job `144102121168` QUEUED, no steps, no runner_id/name. Main is NOT GREEN.
+- Debricked run `47062724227`: job `144101949635` failed at `debricked/actions@v4` after setup/image pull/checkout succeeded. Exact root cause UNKNOWN from available job summary; inspect raw logs before attributing to token or network.
+- Rust Clippy run `47062724350`: SUCCESS.
+- Vercel combined status: FAILURE; previous exact main status showed `build-rate-limit`.
+- No claim of CI/security/deployment acceptance.
+
+### Open PRs and base drift
+All 11 open PRs are behind current main `6d89ad83...`; do not reuse prior-main checks as current-base acceptance:
+- #1001 Draft HEAD `bf3a2de241353d2d0ac7ff47ae2649b5780c7dc7`, base `774f3bde...`.
+- #995 Draft HEAD `0b1fc30189f8abb68a9db05c458896271f4ed11e`, base `774f3bde...`.
+- #993 Draft HEAD `38973b2ff9c873bb10f000eda4bf193096164518`, base `bc3b54aa...`.
+- #978 Draft HEAD `441036fd223fd60e43cd126537cd5e91c4cb05c0`, base `bc3b54aa...`.
+- #976 Ready HEAD `d601a435afa28a349a81660aa9c9873a7edd7d2f`, base `bc3b54aa...`.
+- #972 Draft HEAD `2415d1cccde7174618c44b3ce0f08f917bfbccae`, base `db8253f4...`, mergeable=false.
+- #965 Ready HEAD `66ba137b98bc4b82512c7ee7d79198c86919b2ce`, base `bc3b54aa...`.
+- #957 Ready HEAD `670a924f61d61d6cbb29fe21e3a0bb7d69f21c48`, base `bc3b54aa...`.
+- #929 Ready HEAD `5505c939e37981fd4469f4cc3a0100cf859f47d5`, base `bc3b54aa...`.
+- #797 Draft HEAD `ac316d9ae448310463856fde684d259eadf54155`, base `774f3bde...`.
+- #789 Ready HEAD `00afc9f736829e01c39dcb2156ca785836d1b248`, base `774f3bde...`.
+- PR owners must perform controlled base reconciliation and rerun all required checks on the resulting exact head. GPT5 did not rebase other owners' branches because of overlap/ownership risk.
+
+### Factory P0 exact-head checks
+- #993: Core CI `47061047125` QUEUED; Windows Local Loop `47061047148` SUCCESS; Preflight `47061047135` SUCCESS; Clippy `47061047178` SUCCESS; one COMMENTED review, zero APPROVED.
+- #995: Core CI `47047072760` QUEUED; Windows Local Loop `47047072791` SUCCESS; Preflight `47047072850` SUCCESS; Clippy `47047072751` SUCCESS; no reviews.
+- #789: Core CI `47055251898` QUEUED; Factory regression `47055251584` SUCCESS; Windows Local Loop `47055251963` SUCCESS; Preflight `47055251858` SUCCESS; Clippy `47055251794` SUCCESS; 101 reviews, zero APPROVED.
+- #797: Core CI `47052562946` SUCCESS; Preflight `47052562972` SUCCESS; Clippy `47052562968` SUCCESS; metadata-only runs SKIPPED; 101 reviews, zero APPROVED; PR Draft.
+- None proves full Issue #682 real local autonomous loop DoD.
+
+### Issue #682 handoff
+- Issue #682 remains OPEN / P0.
+- GPT1: reconcile a single Factory candidate against current main, close exact-head Core CI, and provide real queue→Worker→Ollama→isolated patch/test→SQLite restart evidence.
+- GPT3: independently review that exact candidate and record APPROVED or concrete blockers.
+- CI/Runner owner: diagnose Windows job `144102121168` queue/no-runner condition.
+- Secret/scanner owner: inspect raw log for Debricked run `47062724227`; cause is UNKNOWN until inspected; use approved secret management only.
+- GPT5 posted current evidence and owner assignments in Issue #682 comment `7371757848`.
+
+### Round 147 completed
+- Re-read current governance, neural mode, handoff, main SHA, main CI job details, Debricked job steps, all 11 open PR metadata, and exact-head workflow/review records for Factory candidates #993/#995/#789/#797.
+- Posted Issue #682 comment `7371757848`.
+- No Factory source, PR branches, Runner configuration, secrets, permissions, DB/RLS, branch protection or deployment configuration changed.
