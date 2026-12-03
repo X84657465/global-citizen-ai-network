@@ -124,7 +124,7 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.equal(workflow.includes('branches: [main, "codex/**"]'), false);
 });
 
-test("CI reserves the shared Runner queue for durable state writers, not read-only quality gates", () => {
+test("CI runs read-only quality gates on hosted Windows and reserves the local Runner for integrations and state writers", () => {
   assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-"));
   assert.ok(workflowLevelConcurrency.includes("format('task-run-{0}', github.run_id)"),
     "protected durable task runs must not queue the entire workflow behind an older run for the same PR");
@@ -167,10 +167,14 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
   const quality = workflow.slice(qualityStart, qualityEnd);
-  assert.ok(quality.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
-    "read-only quality gates must use the Runner's native queue, not the shared durable-state writer lock");
-  assert.ok(quality.includes("does not mutate durable Factory state"));
+  assert.ok(quality.includes("runs-on: windows-latest"),
+    "read-only quality gates must not wait for the local self-hosted Runner");
+  assert.equal(quality.includes("runs-on: [self-hosted, Windows, X64]"), false);
+  assert.equal(quality.includes("Verify Windows Runner, Docker and Ollama"), false,
+    "local Docker/Ollama checks belong to the self-hosted integration job");
+  assert.equal(quality.includes("Verify bounded local Ollama inference"), false,
+    "local model inference must not gate hosted code-quality checks");
+  assert.ok(quality.includes("does not need local GPU/Docker resources"));
   assert.equal(quality.includes("shell: bash"), false);
   for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
     assert.ok(quality.includes(command), "Windows quality job must execute " + command);
@@ -180,6 +184,10 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: buildStart, end: buildEnd } = findJobSection(workflow, "build");
   const build = workflow.slice(buildStart, buildEnd);
+  assert.ok(build.includes("runs-on: [self-hosted, Windows, X64]"),
+    "Docker and Ollama integration must remain on the local Windows Runner");
+  assert.ok(build.includes("- name: Verify Windows Runner, Docker and Ollama"));
+  assert.ok(build.includes("- name: Verify bounded local Ollama inference"));
   assert.ok(build.includes("needs.resolve-candidate.outputs.is_task_pr == 'true'"));
   assert.ok(build.includes("global-citizen-ai-network-self-hosted-runner"));
   assert.ok(build.includes("global-citizen-ai-network-readonly-build-"));
@@ -524,24 +532,31 @@ test("candidate callbacks revalidate the current PR head and check out the exact
   }
 });
 
-test("CI verifies Docker Engine and Ollama API/model availability on the Windows Runner", () => {
-  const start = workflow.indexOf("- name: Verify Windows Runner, Docker and Ollama");
-  const end = workflow.indexOf("- name: Migration filename safety guard", start);
-  assert.ok(start >= 0 && end > start, "runner capability verification step must exist");
-  const section = workflow.slice(start, end);
+test("CI verifies Docker Engine and Ollama API/model availability on the local Windows integration Runner", () => {
+  const { start: buildStart, end: buildEnd } = findJobSection(workflow, "build");
+  const build = workflow.slice(buildStart, buildEnd);
+  const start = build.indexOf("- name: Verify Windows Runner, Docker and Ollama");
+  const end = build.indexOf("- name: Verify bounded local Ollama inference", start);
+  assert.ok(start >= 0 && end > start, "local runner capability verification step must exist");
+  const section = build.slice(start, end);
   assert.ok(section.includes("docker info"), "Docker Engine health must be checked");
   assert.ok(section.includes("OLLAMA_BASE_URL"));
   assert.ok(section.includes("/api/tags"), "Ollama API must be queried");
   assert.ok(section.includes("$models.Count -eq 0"), "an installed model must be required");
 });
 
-test("CI executes a bounded real Ollama inference smoke test after API/model health checks", () => {
-  const smokeStep = workflow.indexOf("- name: Verify bounded local Ollama inference");
-  const migrationGuard = workflow.indexOf("- name: Migration filename safety guard", smokeStep);
-  assert.ok(smokeStep >= 0 && migrationGuard > smokeStep);
-  const section = workflow.slice(smokeStep, migrationGuard);
+test("CI executes bounded real Ollama inference only on the local Windows integration Runner", () => {
+  const { start: buildStart, end: buildEnd } = findJobSection(workflow, "build");
+  const build = workflow.slice(buildStart, buildEnd);
+  const smokeStep = build.indexOf("- name: Verify bounded local Ollama inference");
+  const failureStep = build.indexOf("- name: Classify Windows integration failure", smokeStep);
+  assert.ok(smokeStep >= 0 && failureStep > smokeStep);
+  const section = build.slice(smokeStep, failureStep);
   assert.ok(section.includes('OLLAMA_SMOKE_TIMEOUT_MS: "180000"'));
   assert.ok(section.includes("node scripts/ollama-smoke-test.mjs"));
+  const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
+  const quality = workflow.slice(qualityStart, qualityEnd);
+  assert.equal(quality.includes("node scripts/ollama-smoke-test.mjs"), false);
 });
 
 test("CI resolves the current task PR and binds candidate outcomes to exact run evidence", () => {

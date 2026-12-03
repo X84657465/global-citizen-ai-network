@@ -109,9 +109,9 @@ jobs:
           retention-days: 90
 
   quality:
-    # Read-only validation does not mutate durable Factory state. Let the
-    # single self-hosted Runner's native queue serialize it instead of placing
-    # quality checks behind the shared state-writer concurrency queue.
+    # Read-only quality gates do not need local GPU/Docker resources. Run them
+    # on GitHub's hosted Windows image so a sleeping local Runner cannot block
+    # tests, types, lint, audit or the production build.
     name: Windows Runner quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
     if: >-
@@ -134,7 +134,7 @@ jobs:
          github.event.client_payload.head_sha != '' &&
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: windows-latest
     timeout-minutes: 35
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
@@ -151,27 +151,6 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Verify Windows Runner, Docker and Ollama
-        env:
-          OLLAMA_BASE_URL: "http://127.0.0.1:11434"
-        run: |
-          docker info
-          if ($LASTEXITCODE -ne 0) { throw "Docker Engine is unavailable on the Windows Runner." }
-          $tagsUrl = "$($env:OLLAMA_BASE_URL.TrimEnd('/'))/api/tags"
-          try {
-            $ollama = Invoke-RestMethod -Uri $tagsUrl -Method Get -TimeoutSec 10
-          } catch {
-            throw "Ollama API is unavailable on the Windows Runner."
-          }
-          $models = @($ollama.models | Where-Object { $_.name })
-          if ($models.Count -eq 0) { throw "No local Ollama model is installed." }
-          Write-Host ("Ollama models available: " + $models.Count)
-      - name: Verify bounded local Ollama inference
-        env:
-          OLLAMA_BASE_URL: "http://127.0.0.1:11434"
-          GCAN_OLLAMA_MODEL: "qwen3:8b"
-          OLLAMA_SMOKE_TIMEOUT_MS: "180000"
-        run: node scripts/ollama-smoke-test.mjs
       - name: Migration filename safety guard
         id: migration-guard
         run: node scripts/check-migration-versions.mjs
