@@ -376,3 +376,30 @@ test("Windows launcher forwards its stdin stop command through supervisor IPC", 
     await trace.exited;
   }
 });
+
+
+test("launcher exits when its supervisor fails even if the caller leaves stdin open", {
+  timeout: 12_000,
+}, async () => {
+  const fixture = makeFixture();
+  const launcherPath = join(repositoryRoot, "scripts", "factory-local-supervisor-launcher.mjs");
+  const child = spawn(process.execPath, [launcherPath], {
+    cwd: repositoryRoot,
+    env: { ...fixture.env, GCAN_FACTORY_DB: "intentionally-relative.sqlite" },
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const trace = observe(child);
+  const timeout = new AbortController();
+  try {
+    await trace.waitFor(({ event }) => event === "supervisor_failed", 6_000);
+    const result = await Promise.race([trace.exited, delay(3_000, null, { signal: timeout.signal })]);
+    assert.deepEqual(result, { code: 1, signal: null },
+      "launcher must return the supervisor failure without waiting for stdin EOF");
+  } finally {
+    timeout.abort();
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await trace.exited;
+    rmSync(fixture.directory, { recursive: true, force: true });
+  }
+});

@@ -26,6 +26,7 @@ function requestStop() {
 }
 
 function cleanup() {
+  process.stdin.destroy();
   process.off("SIGINT", requestStop);
   process.off("SIGTERM", requestStop);
   process.off("SIGBREAK", requestStop);
@@ -49,6 +50,7 @@ process.stdin.on("data", (chunk) => {
 });
 
 supervisor.once("error", (error) => {
+  cleanup();
   console.error("Factory supervisor launcher failed:", error.message);
   process.exitCode = 1;
 });
