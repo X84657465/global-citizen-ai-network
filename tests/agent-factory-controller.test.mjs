@@ -2906,3 +2906,43 @@ test("candidate recovery checks the exact original attempt and every bounded lat
     assert.equal(Boolean(store.state.tasks["42"].candidate_dispatch_retry_at),recover);
   }
 });
+
+test("candidate recovery distinguishes a successful rerun for another exact candidate", async () => {
+  const sha="b".repeat(40),otherSha="c".repeat(40);
+  const prefix="factory-dispatch-v1-r123456-a2-",other="p89-h"+otherSha+"-i43-abcdef123456",candidate="p88-h"+sha+"-i42-abcdef123456";
+  const artifact=(identity,overrides={})=>({name:prefix+identity,expired:false,size_in_bytes:100,...overrides});
+  const cases=[
+    [{},true],[{latestFailure:true},true],[{artifacts:[artifact(candidate)]},false],
+    [{artifacts:[artifact(other+"--"+candidate)]},false],[{artifacts:[]},false],
+    [{artifacts:[artifact(other),artifact(other)]},false],[{artifacts:[artifact(other+"--"+other)]},false],
+    [{artifacts:[artifact(other,{expired:true})]},false],[{artifacts:[artifact(other,{size_in_bytes:0})]},false],
+    [{artifacts:[artifact("bad")]},false],[{stepFailure:true},false],[{truncated:true},false],
+  ];
+  for(const [opts,recover] of cases){
+    const store=fakeStore(awaitingCandidate());
+    const run=n=>({id:123456,run_attempt:n,path:".github/workflows/agent-task-preflight.yml",
+      head_sha:"a".repeat(40),status:"completed",conclusion:n===1||opts.latestFailure?"failure":"success"});
+    const api={async request(path){
+      if(path.endsWith("/runs/123456"))return run(2);
+      const match=/\/attempts\/(\d+)(\/jobs\?.*)?$/.exec(path);
+      if(match){
+        const n=Number(match[1]);
+        if(!match[2])return run(n);
+        return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",
+          run_id:123456,run_attempt:n,status:"completed",conclusion:n===1?"failure":"success",
+          steps:[{name:"Upload complete successful candidate dispatch receipt",status:"completed",conclusion:opts.stepFailure?"failure":"success"}]}]};
+      }
+      if(path.includes("/artifacts?")){
+        const artifacts=opts.artifacts??[artifact(other)];
+        return {total_count:opts.truncated?artifacts.length+1:artifacts.length,artifacts};
+      }
+      if(path.endsWith("/pulls/88"))return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},
+        base:{ref:"main",repo:{full_name:"owner/repo"}},head:{ref:"ai-task/issue-42-abcdef123456",sha,repo:{full_name:"owner/repo"}}};
+      throw Error("unexpected "+path);
+    }};
+    const controller=createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
+    const result=await controller.run({AGENT_FACTORY_MODE:"check"});
+    assert.equal(result.outputs.recovery_candidate_pr_number,recover?88:"",JSON.stringify(opts));
+    assert.equal(store.writes,Number(recover));
+  }
+});

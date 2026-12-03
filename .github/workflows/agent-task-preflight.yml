@@ -1301,6 +1301,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Revalidate and dispatch the recorded candidate
+        id: dispatch
         uses: actions/github-script@v7
         env:
           CANDIDATE_PR_NUMBER: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number || '' }}
@@ -1358,3 +1359,28 @@ jobs:
             }
             if (failures.length === 1) throw failures[0];
             if (failures.length > 1) throw new AggregateError(failures, "Multiple candidate dispatches failed");
+            // A receipt is emitted only after every deduplicated dispatch succeeds.
+            const runId = Number(process.env.GITHUB_RUN_ID);
+            const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
+            if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1) {
+              throw new Error("Invalid dispatch receipt run identity");
+            }
+            const identities = [...candidates].map(([number, {sha, ref}]) =>
+              'p' + number + '-h' + sha + '-i' + ref.slice('ai-task/issue-'.length));
+            core.setOutput('receipt_name', 'factory-dispatch-v1-r' + runId + '-a' + attempt + '-' + identities.join('--'));
+
+      - name: Write complete successful candidate dispatch receipt
+        env:
+          RECEIPT_NAME: ${{ steps.dispatch.outputs.receipt_name }}
+        shell: bash
+        run: |
+          test -n "$RECEIPT_NAME"
+          printf '%s\n' "$RECEIPT_NAME" > "$RUNNER_TEMP/factory-dispatch-receipt.txt"
+
+      - name: Upload complete successful candidate dispatch receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dispatch.outputs.receipt_name }}
+          path: ${{ runner.temp }}/factory-dispatch-receipt.txt
+          if-no-files-found: error
+          retention-days: 30

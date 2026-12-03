@@ -1416,9 +1416,9 @@ test("candidate CI dispatch follows durable awaiting_ci recording and is isolate
 test("post-publication dispatch runs only for exact live candidate identity", async () => {
   const section = findJobSection(preflight, "dispatch-candidate-ci");
   const job = preflight.slice(section.start, section.end);
-  const script = job.split("          script: |\n")[1];
+  const script = job.split("          script: |\n")[1].split("\n      - name:")[0];
   assert.ok(script, "missing executable dispatch script");
-  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", script);
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", "core", script);
   const sha = "a".repeat(40);
   const ref = "ai-task/issue-42-abcdef123456";
   const repository = "owner/repo";
@@ -1428,7 +1428,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
     base: { ref: "main", repo: { full_name: repository } },
     head: { sha, ref, repo: { full_name: repository } },
   };
-  const env = { CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
+  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2", CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
   const calls = [];
   const execute = (candidate, overrides = {}) => run({
     rest: {
@@ -1443,7 +1443,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
         calls.push(request);
       } },
     },
-  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}});
+  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}}, {setOutput(){}});
   await execute(pull);
   assert.deepEqual(calls, [{owner:"owner",repo:"repo",event_type:"ai-task-ci",client_payload:{pull_request_number:88,head_sha:sha,head_ref:ref}}]);
   calls.length = 0;
@@ -1468,8 +1468,8 @@ test("post-publication dispatch runs only for exact live candidate identity", as
 
 test("publication and recovery candidates both dispatch without duplication or mutual failure masking", async () => {
   const section = findJobSection(preflight, "dispatch-candidate-ci");
-  const script = preflight.slice(section.start, section.end).split("          script: |\n")[1];
-  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", script);
+  const script = preflight.slice(section.start, section.end).split("          script: |\n")[1].split("\n      - name:")[0];
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", "core", script);
   const sha = "a".repeat(40), recoverySha = "b".repeat(40);
   const ref = "ai-task/issue-42-abcdef123456", recoveryRef = "ai-task/issue-43-abcdef123456";
   const makePull = (number, issue, headSha, headRef) => ({
@@ -1479,7 +1479,7 @@ test("publication and recovery candidates both dispatch without duplication or m
   });
   const pulls = {88:makePull(88,42,sha,ref),89:makePull(89,43,recoverySha,recoveryRef)};
   const calls = [];
-  const env = {CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+  const env = {GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
     RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:recoverySha,RECOVERY_HEAD_REF:recoveryRef};
   const execute = (overrides = {}, failNumber = null) => run({rest:{
     pulls:{get:async ({pull_number})=>({data:pulls[pull_number]})},
@@ -1487,7 +1487,7 @@ test("publication and recovery candidates both dispatch without duplication or m
       if(client_payload.pull_request_number===failNumber) throw Error("injected dispatch failure");
       calls.push(client_payload.pull_request_number);
     }},
-  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}});
+  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},{setOutput(){}});
   await execute();
   assert.deepEqual(calls.sort(),[88,89]);
   calls.length=0;
@@ -1505,7 +1505,7 @@ test("publication and recovery candidates both dispatch without duplication or m
 
 test("candidate dispatch gives each API request a separate bounded abort signal", async () => {
   const section = findJobSection(preflight,"dispatch-candidate-ci");
-  const script = preflight.slice(section.start,section.end).split("          script: |\n")[1];
+  const script = preflight.slice(section.start,section.end).split("          script: |\n")[1].split("\n      - name:")[0];
   const run = new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","AbortSignal",script);
   const sha="a".repeat(40),ref="ai-task/issue-42-abcdef123456",recoveryRef="ai-task/issue-43-abcdef123456";
   for (const timeoutStage of ["get","dispatch"]) {
@@ -1526,11 +1526,37 @@ test("candidate dispatch gives each API request a separate bounded abort signal"
         check(request,client_payload.pull_request_number,"dispatch");calls.push(client_payload.pull_request_number);
       }},
     }},{repo:{owner:"owner",repo:"repo"}},{env:{
-      CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+      GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
       RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:recoveryRef,
-    }},signalFactory),/simulated timeout/);
+    }},signalFactory,{setOutput(){}}),/simulated timeout/);
     assert.deepEqual(calls,[89]);
     assert.equal(signals.length,timeoutStage==="get"?3:4);
     assert.equal(new Set(signals).size,signals.length);
   }
+});
+
+test("successful dispatch receipt binds the entire deduplicated candidate set to its run and attempt", async () => {
+  const section=findJobSection(preflight,"dispatch-candidate-ci");
+  const script=preflight.slice(section.start,section.end).split("          script: |\n")[1].split("\n      - name:")[0];
+  const run=new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","core",script);
+  const sha="b".repeat(40),otherSha="c".repeat(40),ref="ai-task/issue-42-abcdef123456",otherRef="ai-task/issue-43-abcdef123456";
+  const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+    RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:otherSha,RECOVERY_HEAD_REF:otherRef};
+  const outputs=[];
+  const execute=(fail,overrides={})=>run({rest:{
+    pulls:{get:async({pull_number:n})=>({data:{number:n,state:"open",body:"<!-- ai-task:"+(n===88?42:43)+" -->",
+      user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
+      head:{sha:n===88?sha:otherSha,ref:n===88?ref:otherRef,repo:{full_name:"owner/repo"}}}})},
+    repos:{createDispatchEvent:async({client_payload})=>{if(client_payload.pull_request_number===fail)throw Error("injected failure")}},
+  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},{setOutput:(key,value)=>outputs.push([key,value])});
+  await execute(null);
+  const prefix="factory-dispatch-v1-r123456-a2-";
+  const first="p88-h"+sha+"-i42-abcdef123456",second="p89-h"+otherSha+"-i43-abcdef123456";
+  assert.deepEqual(outputs,[["receipt_name",prefix+first+"--"+second]]);
+  outputs.length=0;
+  await assert.rejects(execute(88),/injected failure/);
+  assert.deepEqual(outputs,[]);
+  await execute(null,{RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
+  assert.deepEqual(outputs,[["receipt_name",prefix+first]]);
+  assert.match(preflight.slice(section.start,section.end),/name: Upload complete successful candidate dispatch receipt/);
 });
