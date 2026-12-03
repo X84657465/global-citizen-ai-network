@@ -496,6 +496,37 @@ jobs:
           $scope = if ($env:AGENT_FACTORY_FAILURE_SCOPE -ceq "task") { "task" } else { "system" }
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=$scope`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "Windows/Docker/Ollama integration failure scope: $scope"
+      - name: Reconcile run-scoped Factory sandbox containers and scratch directories
+        if: always() && steps.head-check.outputs.current == 'true'
+        env:
+          FACTORY_RUN_ID: ${{ github.run_id }}
+          FACTORY_RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $containerFilters = @(
+            "--all", "--quiet",
+            "--filter", "label=gcan.factory.run_id=$env:FACTORY_RUN_ID",
+            "--filter", "label=gcan.factory.run_attempt=$env:FACTORY_RUN_ATTEMPT"
+          )
+          $containers = @(docker ps @containerFilters)
+          if ($LASTEXITCODE -ne 0) { throw "Unable to enumerate run-scoped Factory sandbox containers." }
+          foreach ($containerId in $containers) {
+            docker rm --force $containerId
+            if ($LASTEXITCODE -ne 0) { throw "Unable to remove a run-scoped Factory sandbox container." }
+          }
+          $remainingContainers = @(docker ps @containerFilters)
+          if ($LASTEXITCODE -ne 0 -or $remainingContainers.Count -gt 0) {
+            throw "Run-scoped Factory sandbox container cleanup could not be verified."
+          }
+
+          $scratchPattern = "gcan-factory-patch-$env:FACTORY_RUN_ID-$env:FACTORY_RUN_ATTEMPT-*"
+          $scratchDirectories = @(Get-ChildItem -LiteralPath $env:TEMP -Directory -Filter $scratchPattern -ErrorAction Stop)
+          foreach ($scratchDirectory in $scratchDirectories) {
+            Remove-Item -LiteralPath $scratchDirectory.FullName -Recurse -Force -ErrorAction Stop
+          }
+          $remainingScratch = @(Get-ChildItem -LiteralPath $env:TEMP -Directory -Filter $scratchPattern -ErrorAction Stop)
+          if ($remainingScratch.Count -gt 0) { throw "Run-scoped Factory scratch cleanup could not be verified." }
+          Write-Host "FACTORY_RUN_SCOPED_CLEANUP_PASSED containers_removed=$($containers.Count) scratch_directories_removed=$($scratchDirectories.Count)"
   database:
     # Supabase uses a run-scoped project ID and isolated ports. It does not
     # mutate durable Factory state; hosted Linux provides disposable Docker
