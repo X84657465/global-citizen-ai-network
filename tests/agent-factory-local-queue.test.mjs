@@ -92,8 +92,8 @@ async function waitForExit(child) {
 test("claim lease starts after a competing process releases SQLite write lock", async () => {
   let releaseMarkerPath;
   await withQueueAsync(async (queue, directory) => {
-    const task = queue.add({ title: "lock delayed claim", payload: { goal: "lease must start after lock acquisition" } });
     releaseMarkerPath = join(directory, "sqlite-lock-released");
+    const task = queue.add({ title: "lock delayed claim", payload: { goal: "lease must start after lock acquisition" } });
     const child = await startSQLiteWriteLock(join(directory, "factory.sqlite"), 1_600, releaseMarkerPath);
     try {
       const claimed = queue.claim("worker-after-lock");
