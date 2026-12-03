@@ -1466,7 +1466,7 @@ test("trusted candidate admission allows explicit edited-event recovery without 
   const concurrency = /^concurrency:\n([\s\S]*?)^jobs:/m.exec(candidateAdmission);
   assert.ok(concurrency, "trusted admission must isolate metadata recovery events");
   assert.ok(concurrency[1].includes("format('factory-admission-metadata-{0}', github.run_id)"));
-  assert.match(concurrency[1], /cancel-in-progress: \$\{\{ github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != '' \$\}\}/);
+  assert.match(concurrency[1], /cancel-in-progress: \$\{\{ github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != '' \}\}/);
 
   const job = /^  windows-candidate-admission:\n    if: >-\n([\s\S]*?)\n    name:/m.exec(candidateAdmission);
   assert.ok(job, "trusted candidate admission job must have an explicit authorization guard");
