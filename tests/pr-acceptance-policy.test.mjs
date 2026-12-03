@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_FACTORY_PROFILES, isFactoryApplicable, matchesPullRequestRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -62,6 +62,53 @@ function validFactory(overrides = {}) {
 test("accepts Factory Windows E2E only from the exact successful workflow run and attempt", () => {
   assert.equal(evaluateAcceptance(valid({ factory: validFactory() })).accepted, true);
 });
+
+const pr993FactorySteps = [
+  "Checkout exact PR #993 candidate revision",
+  "Set up Node.js",
+  "Verify exact PR #993 candidate SHA",
+  "Validate Factory source syntax",
+  "Run Windows-compatible Factory queue, worker, lease, intake and publication regression tests",
+  "Execute one local Factory task and verify SQLite close-reopen evidence"
+];
+function validPr993Factory(overrides = {}) {
+  const runId = 54322, runAttempt = 1;
+  return {
+    applicable: true, workflowId: 765,
+    workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
+    event: "pull_request", runId, runAttempt, headSha: sha,
+    status: "completed", conclusion: "success",
+    jobs: [{
+      name: "Windows local Factory regression and SQLite read-back (PR #993, no OIDC)",
+      runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
+      steps: pr993FactorySteps.map(name => ({ name, status: "completed", conclusion: "success" }))
+    }],
+    ...overrides
+  };
+}
+test("accepts the PR #993 credential-free Factory regression and SQLite profile on exact run/attempt/SHA", () => {
+  assert.equal(evaluateAcceptance(valid({ factory: validPr993Factory() })).accepted, true);
+});
+test("recognizes Factory applicability from changed paths rather than PR-number allowlists", () => {
+  assert.equal(isFactoryApplicable([{ filename: "lib/agent-factory-local-sandbox.mjs" }]), true);
+  assert.equal(isFactoryApplicable([{ filename: "tests/agent-factory-local-sandbox.test.mjs" }]), true);
+  assert.equal(isFactoryApplicable([{ filename: ".github/workflows/factory-local-loop-windows-validation.yml" }]), true);
+  assert.equal(isFactoryApplicable([{ filename: "README.md" }]), false);
+  assert.equal(isFactoryApplicable([{ filename: "docs/notes.md", previous_filename: "lib/agent-factory-local-adapter.mjs" }]), true);
+});
+test("rejects incomplete PR #993 profile evidence and a non-skipped competing profile", () => {
+  const missingStep = validPr993Factory();
+  missingStep.jobs[0].steps.pop();
+  assert.ok(evaluateAcceptance(valid({ factory: missingStep })).failures.some(x => x.code === "FACTORY_STEP_MISSING"));
+  const competing = validPr993Factory();
+  competing.jobs.push({
+    name: "Windows local queue, worker and SQLite read-back",
+    runId: 54322, runAttempt: 1, headSha: sha,
+    status: "completed", conclusion: "failure", steps: []
+  });
+  assert.ok(evaluateAcceptance(valid({ factory: competing })).failures.some(x => x.code === "FACTORY_JOB_NOT_SUCCESS"));
+});
+
 test("rejects queued, failed and skipped Factory Windows E2E evidence", () => {
   const cases = [
     validFactory({ status: "queued", conclusion: null,
@@ -123,6 +170,14 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
   for (const name of factoryStepNames) assert.ok(localWorkflow.includes("- name: " + name), name);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
+});
+
+test("PR Acceptance Gate derives Factory applicability from changed paths and removes PR-number pinning", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /const factoryApplicable = isFactoryApplicable\\(changedFiles\\)/);
+  assert.doesNotMatch(source, /\\[706, 710\\]\\.includes\\(prNumber\\)/);
+  assert.ok(REQUIRED_FACTORY_PROFILES.some(profile => profile.id === "pr993-local"));
 });
 test("rejects a required job with SKIPPED", () => {
   const input=valid(); input.ci.jobs[1].conclusion="skipped";
