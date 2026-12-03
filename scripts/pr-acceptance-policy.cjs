@@ -174,7 +174,7 @@ const REQUIRED_CI_JOBS = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
   "Windows Ollama and local execution integration",
-  "Windows Supabase migrations, PostgreSQL and RLS integration",
+  "Supabase migrations, PostgreSQL and RLS integration",
 ];
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_STEPS = Object.freeze([
@@ -191,7 +191,9 @@ const REQUIRED_FACTORY_STEPS = Object.freeze([
 function matchesRequiredJobName(requiredName, observedName) {
   return observedName === requiredName ||
     (requiredName === "Windows Runner quality gates — tests, types, lint, audit and production build" &&
-      observedName === "Linux hosted quality gates — tests, types, lint, audit and production build");
+      observedName === "Linux hosted quality gates — tests, types, lint, audit and production build") ||
+    (requiredName === "Supabase migrations, PostgreSQL and RLS integration" &&
+      observedName === "Windows Supabase migrations, PostgreSQL and RLS integration");
 }
 
 function evaluateAcceptance(input) {

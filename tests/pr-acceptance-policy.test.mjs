@@ -20,6 +20,11 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
+test("required CI job names match the current CI workflow job identifiers", () => {
+  assert.ok(REQUIRED_CI_JOBS.includes("Supabase migrations, PostgreSQL and RLS integration"));
+  assert.ok(!REQUIRED_CI_JOBS.includes("Windows Supabase migrations, PostgreSQL and RLS integration"));
+});
+
 const factoryStepNames = [
   "Verify local Factory source syntax",
   "Exercise desktop one-click Windows supervisor harness",
@@ -1491,4 +1496,25 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
   assert.equal(check(706, "legacy", false, migration).factoryApplicable, true);
   assert.equal(check(998, "isFactoryAcceptanceApplicable", true, migration).factoryApplicable, true);
   assert.equal(check(998, "isFactoryAcceptanceApplicable migrationOnlyOwnerPr", true, migration).factoryApplicable, false);
+});
+
+test("legacy and platform-neutral RLS job names are one exact required slot", () => {
+  const name = "Supabase migrations, PostgreSQL and RLS integration";
+  const legacy = "Windows Supabase migrations, PostgreSQL and RLS integration";
+  const input = valid();
+  const job = input.ci.jobs.find(entry => entry.name === name);
+  assert.ok(job);
+  job.name = legacy;
+  assert.equal(evaluateAcceptance(input).accepted, true);
+  job.conclusion = "skipped";
+  assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_SKIPPED"));
+  job.conclusion = "success";
+  job.runAttempt += 1;
+  assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_NOT_SUCCESS"));
+  job.runAttempt -= 1;
+  input.ci.jobs.push({ ...job, name });
+  assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_DUPLICATE"));
+  input.ci.jobs.pop();
+  job.name += " lookalike";
+  assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_MISSING"));
 });
