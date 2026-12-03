@@ -470,3 +470,23 @@ test("Patch Sandbox cleanup failure preserves the original sandbox error and blo
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test("Patch Sandbox scratch cleanup retries transient Windows EACCES locks", () => {
+  let attempts = 0;
+  const delays = [];
+  const result = removeLocalFactoryPatchScratchDirectory("C:\\\\scratch\\\\factory", {
+    maxAttempts: 2,
+    retryDelayMs: 15,
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: () => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw Object.assign(new Error("access denied while releasing Windows file handle"), { code: "EACCES" });
+      }
+    },
+  });
+  assert.deepEqual(result, { attempts: 2, removed: true });
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [15]);
+});
