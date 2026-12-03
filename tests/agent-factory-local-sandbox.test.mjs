@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyTapFailureCause, parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
+import { buildSandboxFailureSummary, classifyTapFailureCause, parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
 
 function tap(rootPoint = "ok 1 - accepted", plan = "1..1") {
   return [
@@ -62,4 +62,25 @@ test("classifies leading Node loader errors without echoing untrusted details", 
 
 test("does not expose sandbox-controlled module paths or symbols", () => {
   assert.equal(classifyTapFailureCause("# SyntaxError: The requested module '/workspace/private-path' does not provide an export named 'private_symbol'"), "SyntaxError (missing named export: unknown export from unknown module)");
+});
+
+test("sandbox failure summaries never echo generated TAP text or stack paths", () => {
+  const untrusted = [
+    "# ReferenceError: PRIVATE_GENERATED_SYMBOL",
+    "not ok 1 - injected test output",
+    "#     at C:\\private\\workspace\\generated.test.mjs:9:1",
+    "PRIVATE_TOKEN_SHAPED_VALUE",
+  ].join("\\n");
+  const summary = buildSandboxFailureSummary(untrusted, {
+    tests: 1,
+    pass: 0,
+    fail: 1,
+    cancelled: 0,
+    skipped: 0,
+    todo: 0,
+    valid: false,
+  });
+  assert.match(summary, /^First failure: ReferenceError\\./);
+  assert.match(summary, /TAP summary: tests=1, pass=0, fail=1, cancelled=0, skipped=0, todo=0\\.$/);
+  assert.doesNotMatch(summary, /PRIVATE_GENERATED_SYMBOL|injected test output|private\\\\workspace|PRIVATE_TOKEN_SHAPED_VALUE|not ok|at C:/);
 });
