@@ -1,4 +1,4 @@
-import { factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, factoryActionRequiresUncachedMain, isCurrentFactoryWorkflowRevision } from "./authorization.ts";
+import { factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, factoryActionRequiresUncachedMain, isCurrentFactoryWorkflowRevision, GitHubMainRefRateLimitError } from "./authorization.ts";
 import { readFactoryRequestBody } from "./request-body.ts";
 
 const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
@@ -113,10 +113,14 @@ Deno.serve(async (request: Request) => {
 
   try {
     if (factoryActionRequiresCurrentMain(action) &&
-        !(await isCurrentFactoryWorkflowRevision(claims, fetch, factoryActionRequiresUncachedMain(action)))) {
+        !(await isCurrentFactoryWorkflowRevision(claims, fetch, factoryActionRequiresUncachedMain(action), request.headers.get("x-github-api-token")))) {
       throw new Error("github_oidc_workflow_revision_stale_or_expired");
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof GitHubMainRefRateLimitError) {
+      const retryAfter = error.retryAfter && /^[0-9]{1,5}$/.test(error.retryAfter) ? error.retryAfter : "60";
+      return Response.json({ error: "github_api_rate_limited" }, { status: 503, headers: { "retry-after": retryAfter } });
+    }
     return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
   }
 

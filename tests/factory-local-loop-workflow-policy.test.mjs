@@ -164,6 +164,7 @@ test("trusted OIDC control-plane smoke is isolated from both candidate execution
     "trusted OIDC smoke must prove the checked-out workflow revision equals the run's main HEAD");
   assert.match(trusted[1], /Verify trusted main ref and candidate identity before requesting OIDC/);
   assert.match(trusted[1], /Verify GitHub Actions OIDC identity claims and cross-executor lease fencing/);
+  assert.match(trusted[1], /GCAN_FACTORY_GITHUB_API_TOKEN: \$\{\{ github\.token \}\}/);
   assert.match(trusted[1], /node scripts\/factory-coordinator-smoke-test\.mjs/);
   assert.match(workflow, /run-name:.*Factory Trusted Live Fencing PR/);
   assert.ok(workflow.includes("format('Factory candidate validation PR-{0} @ {1} base {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha)"),

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, factoryActionRequiresUncachedMain, isCurrentFactoryWorkflowRevision } from "../supabase/functions/factory-coordinator/authorization.ts";
+import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, factoryActionRequiresUncachedMain, isCurrentFactoryWorkflowRevision, GitHubMainRefRateLimitError } from "../supabase/functions/factory-coordinator/authorization.ts";
 import { readFactoryRequestBody } from "../supabase/functions/factory-coordinator/request-body.ts";
 
 const repo = EXPECTED_REPOSITORY;
@@ -33,9 +33,37 @@ test("Coordinator passes the action-specific freshness decision into OIDC verifi
   const auth = source.indexOf("claims = await verifyGitHubActionsToken(tokenMatch[1]);");
   const parse = source.indexOf("const parsed = await readFactoryRequestBody(request);");
   assert.ok(auth >= 0 && parse > auth, "authentication must precede body parsing");
-  assert.match(source, /factoryActionRequiresCurrentMain\(action\)\s*&&\s*!\(await isCurrentFactoryWorkflowRevision\(claims, fetch, factoryActionRequiresUncachedMain\(action\)\)\)/);
+  assert.match(source, /factoryActionRequiresCurrentMain\(action\)\s*&&\s*!\(await isCurrentFactoryWorkflowRevision\(claims, fetch, factoryActionRequiresUncachedMain\(action\), request\.headers\.get\("x-github-api-token"\)\)\)/);
+  assert.match(source, /instanceof GitHubMainRefRateLimitError/);
+  assert.match(source, /status: 503, headers: \{ "retry-after": retryAfter \}/);
   assert.match(source, /claims\.exp <= Math\.floor\(Date\.now\(\) \/ 1000\)/);
   assert.match(source, /const rpcName = Object\.hasOwn\(RPC_ALLOWLIST, action\) \? RPC_ALLOWLIST\[action\] : undefined/);
+});
+
+test("main-ref verification uses the scoped GitHub API token", async () => {
+  const sha = "a".repeat(40);
+  let requestOptions;
+  const fresh = await isCurrentFactoryWorkflowRevision(
+    { ...worker, sha, workflow_sha: sha },
+    async (_url, options) => { requestOptions = options; return Response.json({ commit: { sha } }); },
+    true,
+    "ghs_readonly_test",
+  );
+  assert.equal(fresh, true);
+  assert.equal(requestOptions.headers.authorization, "Bearer ghs_readonly_test");
+});
+
+test("GitHub main-ref rate limits are retryable, not invalid OIDC", async () => {
+  const sha = "a".repeat(40);
+  await assert.rejects(
+    isCurrentFactoryWorkflowRevision(
+      { ...worker, sha, workflow_sha: sha },
+      async () => new Response("rate limited", { status: 429, headers: { "retry-after": "120" } }),
+      true,
+      "ghs_readonly_test",
+    ),
+    error => error instanceof GitHubMainRefRateLimitError && error.retryAfter === "120",
+  );
 });
 
 test("validation can exercise all existing smoke RPCs only in its own run/attempt", () => {
@@ -331,6 +359,7 @@ test("Coordinator rejects a token expiring during main freshness before privileg
   let handler;
   let now = exp - 1;
   let advanceDuringFreshness = false;
+  let rateLimitFreshness = false;
   let rpcCalls = 0;
   let freshnessCalls = 0;
   try {
@@ -339,13 +368,15 @@ test("Coordinator rejects a token expiring during main freshness before privileg
       env: { get: key => ({ SUPABASE_URL: "https://coordinator.invalid", SUPABASE_SERVICE_ROLE_KEY: "synthetic-test-key" })[key] },
     };
     Date.now = () => now * 1000;
-    globalThis.fetch = async input => {
+    globalThis.fetch = async (input, init = {}) => {
       const url = String(input);
       if (url === "https://token.actions.githubusercontent.com/.well-known/jwks") {
         return Response.json({ keys: [{ ...publicJwk, kid: "test-key" }] });
       }
       if (url === "https://api.github.com/repos/" + repo + "/branches/main") {
         freshnessCalls++;
+        assert.equal(init.headers?.authorization, "Bearer ghs_test_readonly");
+        if (rateLimitFreshness) return new Response("rate limited", { status: 429, headers: { "retry-after": "120" } });
         if (advanceDuringFreshness) now = exp;
         return Response.json({ commit: { sha: currentSha } });
       }
@@ -359,7 +390,7 @@ test("Coordinator rejects a token expiring during main freshness before privileg
     assert.equal(typeof handler, "function");
     const request = () => makeRequest(JSON.stringify({
       action: "acquire", args: { p_owner_id: "github-actions:123:2", p_scope_key: workerScope },
-    }), { authorization: "Bearer " + token });
+    }), { authorization: "Bearer " + token, "x-github-api-token": "ghs_test_readonly" });
     const valid = await handler(request());
     assert.equal(valid.status, 200, "positive control must dispatch an unexpired authenticated request");
     assert.equal(rpcCalls, 1);
@@ -376,6 +407,14 @@ test("Coordinator rejects a token expiring during main freshness before privileg
     assert.equal(freshnessCalls, 2, "critical operation must recheck main");
     assert.equal(expired.status, 401);
     assert.equal(rpcCalls, 1, "expired token must not dispatch a second privileged RPC");
+    now = exp - 1;
+    advanceDuringFreshness = false;
+    rateLimitFreshness = true;
+    const rateLimited = await handler(request());
+    assert.equal(rateLimited.status, 503);
+    assert.equal(rateLimited.headers.get("retry-after"), "120");
+    assert.deepEqual(await rateLimited.json(), { error: "github_api_rate_limited" });
+    assert.equal(rpcCalls, 1, "rate-limited freshness must not dispatch a privileged RPC");
   } finally {
     Date.now = previous.now;
     globalThis.fetch = previous.fetch;

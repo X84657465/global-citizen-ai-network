@@ -51,10 +51,20 @@ export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | 
 }
 
 
+export class GitHubMainRefRateLimitError extends Error {
+  readonly retryAfter: string | null;
+  constructor(retryAfter: string | null) {
+    super("github_api_rate_limited");
+    this.name = "GitHubMainRefRateLimitError";
+    this.retryAfter = retryAfter;
+  }
+}
+
 export async function isCurrentFactoryWorkflowRevision(
   claims: Record<string, unknown>,
   fetchImpl: typeof fetch = fetch,
   bypassCache = false,
+  githubApiToken: string | null = null,
 ): Promise<boolean> {
   const role = factoryWorkflowRole(claims);
   const isSha = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
@@ -73,11 +83,13 @@ export async function isCurrentFactoryWorkflowRevision(
   // GitHub re-runs increment run_attempt. Cache only a successful check for
   // that exact attempt, bounded by the OIDC token expiry and five minutes.
   const apiUrl = "https://api.github.com/repos/" + EXPECTED_REPOSITORY + "/branches/main";
+  const githubHeaders: Record<string, string> = {
+    accept: "application/vnd.github+json",
+    "x-github-api-version": "2022-11-28",
+  };
+  if (typeof githubApiToken === "string" && githubApiToken.trim()) githubHeaders.authorization = "Bearer " + githubApiToken.trim();
   const requestInit: RequestInit = {
-    headers: {
-      accept: "application/vnd.github+json",
-      "x-github-api-version": "2022-11-28",
-    },
+    headers: githubHeaders,
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(5_000),
@@ -91,7 +103,14 @@ export async function isCurrentFactoryWorkflowRevision(
   let confirmedFresh = false;
   try {
     const response = await fetchImpl(apiUrl, requestInit);
-    if (!response.ok) return false;
+    if (!response.ok) {
+      const retryAfter = response.headers?.get("retry-after") ?? null;
+      const remaining = response.headers?.get("x-ratelimit-remaining") ?? null;
+      if (response.status === 429 || (response.status === 403 && (remaining === "0" || retryAfter !== null))) {
+        throw new GitHubMainRefRateLimitError(retryAfter);
+      }
+      return false;
+    }
     const branchBody: unknown = await response.json();
     const branchCommit = branchBody && typeof branchBody === "object"
       ? (branchBody as Record<string, unknown>).commit
@@ -116,7 +135,8 @@ export async function isCurrentFactoryWorkflowRevision(
       }
     }
     return true;
-  } catch {
+  } catch (error) {
+    if (error instanceof GitHubMainRefRateLimitError) throw error;
     return false;
   } finally {
     if (cacheKey && inFlight) {

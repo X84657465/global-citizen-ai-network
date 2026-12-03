@@ -196,6 +196,7 @@ jobs:
         env:
           GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
           GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
+          GCAN_FACTORY_GITHUB_API_TOKEN: ${{ github.token }}
         run: node scripts/factory-coordinator-smoke-test.mjs
 
   resolve-diagnostic-candidate:
