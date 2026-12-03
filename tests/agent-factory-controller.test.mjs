@@ -2784,7 +2784,7 @@ test("retry reconciliation rechecks terminal source evidence before durable writ
       assert.equal(result.outputs.retry_lookup_blocked_issues, writes === 1 ? "1" : "");
       assert.equal(result.outputs.superseded_tasks, expected === "superseded" ? 1 : 0);
     }
-    assert.equal(reads,2);
+    assert.equal(reads, latest === "closed" ? 3 : 2);
     assert.equal(store.writes,writes);
     assert.equal(store.state.tasks["1"].status,expected);
   }
