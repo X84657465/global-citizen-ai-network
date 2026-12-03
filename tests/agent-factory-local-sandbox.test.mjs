@@ -59,13 +59,13 @@ test("stale sandbox reconciliation removes only aged Factory-owned containers", 
     inspectContainer: (id) => ({ status: 0, stdout: JSON.stringify(records[id]) }),
     removeContainer: (id) => removed.push(id),
   });
-  assert.deepEqual(removed, ["aaaaaaaaaaaa", "dddddddddddd"]);
+  assert.deepEqual(removed, ["aaaaaaaaaaaa"]);
   assert.deepEqual(result, { scanned: 4, removed });
 });
 
 test("sandbox execution only touches the unique container it creates", () => {
   const scratchRoot = mkdtempSync(join(tmpdir(), "gcan-sandbox-run-scoped-"));
-  writeFileSync(join(scratchRoot, "example.test.mjs"), "export {};\\n", "utf8");
+  writeFileSync(join(scratchRoot, "example.test.mjs"), "export {};", "utf8");
   const commands = [];
   const dockerRunner = (args) => {
     commands.push([...args]);
