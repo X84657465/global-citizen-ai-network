@@ -442,11 +442,9 @@ function matchesCandidateAdmissionBindingManifest(text, repository, identity) {
 
 // Gate and audit run on trusted Ubuntu hosts. Never extract archive paths to
 // the workspace; read only the single expected file, with bounded output/time.
-function readCandidateAdmissionBindingZip(data) {
-  const { mkdtempSync, writeFileSync, rmSync } = require("node:fs");
-  const { tmpdir } = require("node:os");
-  const { join } = require("node:path");
-  const { execFileSync } = require("node:child_process");
+async function readCandidateAdmissionBindingZip(data) {
+  const [{ mkdtempSync, writeFileSync, rmSync }, { tmpdir }, { join }, { execFileSync }] =
+    await Promise.all([import("node:fs"), import("node:os"), import("node:path"), import("node:child_process")]);
   const bytes = Buffer.from(data);
   if (bytes.length < 1 || bytes.length > 65536) throw new Error("Invalid binding archive size");
   const directory = mkdtempSync(join(tmpdir(), "gcan-admission-binding-"));
@@ -472,7 +470,7 @@ async function verifyCandidateAdmissionBindingArtifact(github, owner, repo, arti
       owner, repo, artifact_id: artifact.id, archive_format: "zip",
       request: { signal: AbortSignal.timeout(15000) },
     });
-    return matchesCandidateAdmissionBindingManifest(readManifest(response.data), owner + "/" + repo, identity);
+    return matchesCandidateAdmissionBindingManifest(await readManifest(response.data), owner + "/" + repo, identity);
   } catch {
     return false;
   }

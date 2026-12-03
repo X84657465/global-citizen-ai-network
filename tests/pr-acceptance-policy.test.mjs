@@ -1656,6 +1656,8 @@ test("immutable admission binding verifies manifest content, not just artifact n
   }}}};
   const verify=(candidate=artifact,read=data=>data)=>verifyCandidateAdmissionBindingArtifact(github,"owner","repo",candidate,identity,read);
   assert.equal(await verify(),true);
+  assert.equal(await verify(artifact,async data=>data),true);
+  assert.equal(await verify(artifact,async()=>{throw Error("asynchronous archive failure")}),false);
   body=JSON.stringify({...manifest,head_sha:"c".repeat(40)});
   assert.equal(await verify(),false);
   body="not JSON";
@@ -1663,5 +1665,5 @@ test("immutable admission binding verifies manifest content, not just artifact n
   assert.equal(await verify(artifact,()=>{throw Error("invalid zip")}),false);
   assert.equal(await verify({...artifact,expired:true}),false);
   assert.equal(await verify({...artifact,size_in_bytes:65537}),false);
-  assert.equal(reads,4);
+  assert.equal(reads,6);
 });
