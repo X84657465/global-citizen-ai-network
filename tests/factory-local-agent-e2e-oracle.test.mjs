@@ -15,7 +15,7 @@ function failGeneratedTest(message) {
   throw error;
 }
 
-export function assertTrustedGeneratedTestSource(source) {
+function trustedGeneratedAssertionKind(source) {
   if (typeof source !== "string" || source.length > 16_384) {
     failGeneratedTest("Generated Oracle test source is invalid.");
   }
@@ -45,9 +45,15 @@ export function assertTrustedGeneratedTestSource(source) {
     new RegExp("^assert\\.(?:equal|strictEqual)\\s*\\(\\s*" + documentVariable + "\\.includes\\s*\\(\\s*" + markerLiteral + "\\s*\\)\\s*,\\s*true\\s*\\)\\s*;?$"),
     new RegExp("^assert\\.match\\s*\\(\\s*" + documentVariable + "\\s*,\\s*/" + marker + "/[dgimsuvy]*\\s*\\)\\s*;?$"),
   ];
-  if (!assertionPatterns.some((pattern) => pattern.test(assertion))) {
+  const assertionIndex = assertionPatterns.findIndex((pattern) => pattern.test(assertion));
+  if (assertionIndex === -1) {
     failGeneratedTest("Generated Oracle test must contain exactly one direct assertion for the exact trusted marker.");
   }
+  return assertionIndex === 2 ? "match" : "boolean";
+}
+
+export function assertTrustedGeneratedTestSource(source) {
+  trustedGeneratedAssertionKind(source);
   return true;
 }
 
@@ -86,7 +92,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const generatedTest = readFileSync("tests/factory-local-agent-e2e-generated.test.mjs", "utf8");
 
     assert.ok(document.includes(marker), "the generated smoke document must contain the exact marker");
-    assertTrustedGeneratedTestSource(generatedTest);
+    const assertionKind = trustedGeneratedAssertionKind(generatedTest);
 
     const positive = executeGeneratedTest(document, generatedTest, "positive");
     assert.equal(positive.error, undefined, positive.error?.message);
@@ -111,7 +117,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     assert.equal([...negativeOutput.matchAll(/^not ok \d+/gm)].length, 1,
       "the negative control must contain exactly one failing TAP point");
 
-    if (/assert\.match\s*\(/.test(generatedTest)) {
+    if (assertionKind === "match") {
       assert.match(negativeOutput, /operator: 'match'/,
         "assert.match negative control must report the match operator");
       assert.ok(negativeOutput.includes("GCAN_FACTORY_AGENT_E2E=REMOVED"),
@@ -153,5 +159,33 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     assert.match(output, /(?:expected: |The input did not match the regular expression )\/GCAN_FACTORY_AGENT_E2E=PASS\/[dgimsuvy]*(?:\. Input:|\r?$)/m);
     assert.match(output, /^# tests 1$/m);
     assert.match(output, /^# fail 1$/m);
+  });
+
+  test("trusted Oracle selects diagnostics from the validated assertion, never the test title", () => {
+    const fixture = (name, assertion) => [
+      'import assert from "node:assert/strict";',
+      'import { readFileSync } from "node:fs";',
+      'import test from "node:test";',
+      'test("' + name + '", () => {',
+      '  const document = readFileSync(new URL("../docs/factory-local-agent-e2e-smoke.md", import.meta.url), "utf8");',
+      assertion,
+      '});',
+    ].join("\n");
+    for (const [name, assertion, kind] of [
+      ["mentions assert.match(", "assert.ok(document.includes('" + marker + "'));", "boolean"],
+      ["mentions assert.ok(", "assert.match(document, /" + marker + "/);", "match"],
+      ["mentions assert.match(", "assert.strictEqual(document.includes('" + marker + "'), true);", "boolean"],
+    ]) {
+      const generated = fixture(name, assertion);
+      assert.equal(assertTrustedGeneratedTestSource(generated), true);
+      assert.equal(trustedGeneratedAssertionKind(generated), kind);
+      const result = executeGeneratedTest("GCAN_FACTORY_AGENT_E2E=REMOVED", generated, "diagnostic-kind");
+      assert.equal(result.status, 1);
+      const output = String(result.stdout ?? "") + String(result.stderr ?? "");
+      assert.match(output, /code: 'ERR_ASSERTION'/);
+      assert.match(output, kind === "match" ? /operator: 'match'/ : /operator: '(?:==|strictEqual)'/);
+    }
+    assert.throws(() => trustedGeneratedAssertionKind(fixture("assert.match(", "assert.ok(true);")),
+      { code: "TRUSTED_ORACLE_INVALID" });
   });
 }
