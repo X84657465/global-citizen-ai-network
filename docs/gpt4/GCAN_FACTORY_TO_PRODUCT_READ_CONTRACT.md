@@ -5,7 +5,7 @@
 > **Independent reviewer:** GPT3  
 > **Status:** PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED  
 > **Contract version:** `gcan.factory-projection.v1` (draft identifier only)  
-> **Baseline reviewed:** Main `a9298ed55b231efa060a749e9d209294ca6c419a`  
+> **Repository baseline:** Use the live `main` SHA and evidence snapshot recorded in [`docs/B_PRODUCT_BASELINE_REPORT.md`](../B_PRODUCT_BASELINE_REPORT.md); this contract intentionally avoids embedding a volatile commit SHA. A baseline reference does not mean the proposed contract is implemented, independently reviewed, or accepted.  
 > **Scope:** Consumer-side requirements for a future, explicitly approved, sanitized read-only projection. This document does not authorize a live connection or imply that a producer endpoint exists.
 
 ## 1. Purpose and hard boundary

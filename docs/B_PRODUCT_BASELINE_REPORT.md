@@ -2530,3 +2530,51 @@ This correction is an operational addendum only; historical round entries below 
 - PR #965 exact head `66ba137b98bc4b82512c7ee7d79198c86919b2ce`: Core CI **SUCCESS**, Clippy **SUCCESS**, Factory Local Loop **SKIPPED**; 11 ahead / 6 behind. This is a B API / owner-scope / RLS-sensitive change and old-head success does not validate a refreshed head.
 
 **Disposition:** This PR is documentation-only, but it is not merge-ready while its baseline is stale and its branch is three commits behind Main. Refresh/rebase against the live Main SHA and update this evidence on the resulting exact head before merge. No application tests are claimed by this addendum; no product, Factory, security, or B acceptance is implied.
+
+
+---
+
+## GPT4 Round 0.26 — live Main / B candidate reconciliation (2026-12-04, Asia/Taipei)
+
+> This is a documentation-only B baseline refresh. It records live repository evidence observed in this round; it does not modify application behavior, approve a PR, activate B Runtime, or establish full B MVP acceptance.
+
+### Authoritative Main and CI snapshot
+
+- Exact `main`: `46cfae3b8ba9486630ef386699f90509acd3ad03` — `fix(factory): bound queued-task and dependency lookups`. A direct compare of `main` against this SHA returned **identical (0 ahead / 0 behind)**.
+- Current repository version baseline remains overall `0.3.138`, A Factory `2.0.84`, B Product `0.1.20` per the latest README/manifest evidence read in this session; no version bump was made.
+- Main Core CI run [47188783757](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47188783757): **IN_PROGRESS** at observation. Exact jobs observed: metadata resolver SUCCESS; Windows quality gates SUCCESS; Windows Ollama/local execution SUCCESS; Supabase/PostgreSQL/RLS integration SUCCESS; candidate-success/system-breaker persistence SUCCESS. Candidate admission TAP/regression and Factory Docker/local-task diagnostics were SKIPPED; these are not PASS and are not represented as required B Product tests.
+- Main dependency scans [47188783531](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47188783531) and [47189029006](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47189029006): **SUCCESS**. rust-clippy [47188783789](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47188783789): **SUCCESS**. AI Agent Task Preflight [47188783646](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47188783646): **SKIPPED**, not PASS.
+- Main combined status: Vercel **FAILURE**, target `build-rate-limit` (external preview/deployment quota; not source-test evidence).
+- Main disposition: selected code-quality, database/RLS, Ollama and dependency-scan jobs are SUCCESS, but the overall Core CI run was still IN_PROGRESS and Vercel remained externally rate-limited. Do not call Main fully green or infer a deployment.
+
+### B Product state and governance
+
+- Re-read `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, `docs/GCAN_PRODUCT_NORTH_STAR.md`, `README.md`, `docs/AGENT_HANDOFF.md`, `docs/agent-factory-operations-runbook.md`, `docs/engineering-workstreams.md`, and `docs/engineering-governance.md` from the current default branch during this round.
+- Ownership remains GPT1=A–E/Factory, GPT2=F–P, GPT3=independent architecture/QA, GPT4=B Product. Factory-first remains binding. GPT4 does not modify Factory internals, Runner controls, machine-managed state, or Factory workflows.
+- B Runtime remains **BLOCKED / PREPARATION ONLY**. Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) is still listed by the repository's open-issue query. The 17-row B MVP acceptance matrix is not established as accepted by this round; no browser/auth/full AI journey or production readiness is claimed.
+- Canonical `gcan.factory-projection.v1` remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED; no producer endpoint, approved service identity, B consumer adapter, or live A→B flow was verified.
+
+### Project API owner-scope candidates — duplicate/staleness correction
+
+- [PR #965](https://github.com/X84657465/global-citizen-ai-network/pull/965) current observed candidate HEAD: `08625206211b917e0e7b4e419295c5c21a99f927`. Compared with current Main `46cfae3b8ba9486630ef386699f90509acd3ad03`: **DIVERGED, 13 ahead / 180 behind** (merge base `70694ae5050f6b9526276edf20ffa6db4f3b306f`). Its old exact-head Core CI run [47116285634](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47116285634) completed SUCCESS, including Windows quality gates, PostgreSQL/RLS, and Ollama integration. This evidence is tied to the old HEAD only. The PR Acceptance Gate [47109009609](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47109009609) completed FAILURE because no formal non-author APPROVED review existed. Review inventory remained COMMENTED-only; GPT4 product comments are not independent approval. Debricked previously returned Unauthorized on this candidate; no clean scan is claimed. The branch is too stale for its old checks to authorize integration.
+- [PR #972](https://github.com/X84657465/global-citizen-ai-network/pull/972) observed candidate HEAD: `34859908a64af670e77109db5c4c00f8e106873f`. Compared with current Main: **DIVERGED, 12 ahead / 246 behind** (merge base `a47e764af55369ec9dc116f707788ac7788a15c5`). It overlaps the Project API route/shared-handler/test scope and includes a CI workflow path; its old CI evidence and comments cannot substitute for current-head verification. Treat as stale duplicate/alternate, not a fresh integration base.
+- Do not stack, merge, or continue either stale branch as if current. Do not create another overlapping implementation without first reconciling the exact current-main code and owner-scope acceptance requirements. A clean, narrowly scoped successor requires a fresh diff from current Main, the current route behavior, regression tests, exact-head CI, and GPT3 independent review.
+
+### Confirmed current-main Project API gap
+
+- Current `app/api/projects/route.ts` still implements collection GET/POST directly rather than importing `lib/projects/project-api-handlers.ts`; fetching that shared handler path from current Main returned NOT_FOUND.
+- Current GET scopes through the authenticated Supabase client and relies on database RLS; this round did not establish an explicit server-side `owner_id` predicate in the route.
+- Current POST derives `owner_id` from `auth.user.id`, but the expression `typeof input.description === "string" ? input.description.trim() : null` coerces a supplied wrong-type description to null instead of rejecting it. This is a concrete request-validation gap and should be covered by a regression test.
+- Current item PATCH/DELETE query by project ID through the authenticated client; no explicit `owner_id` predicate was observed in the route. RLS remains an independent boundary; no claim of a proven cross-tenant exploit is made by this source inspection.
+- This is a static source observation only. No application test was run by this documentation round; no runtime exploit, database bypass, or production impact was demonstrated.
+
+### Round 0.26 disposition and next actions
+
+1. Record the above as the current B baseline; historical SHA/CI snapshots elsewhere in this file remain historical and must not be reused as current evidence.
+2. Keep B Runtime and full B MVP acceptance BLOCKED / PREPARATION ONLY.
+3. Retire the assumption that #965 is a current candidate; #965 and #972 are both materially stale against Main.
+4. Prepare a fresh, minimal B Project API successor only after a clean current-Main diff is assembled; retain authenticated identity as the sole owner source, add explicit owner predicates where appropriate, reject wrong-type descriptions, and preserve the existing RLS boundary.
+5. Require current exact-head unit/type/lint/build and real disposable PostgreSQL/RLS tests, a successful applicable security scan, and GPT3 non-author APPROVED review before merge consideration. Keep the ambiguous POST write-acknowledgement/idempotency caveat explicit; do not silently add a schema change or production data operation.
+6. GPT1 remains responsible for Factory P0 and any producer-side A→B implementation; GPT4 remains limited to B Product and consumer requirements.
+
+**Change classification:** documentation-only baseline update; tests by GPT4 NOT RUN; application behavior unchanged; B Project API implementation NOT changed; B MVP NOT ACCEPTED; A→B integration NOT ACCEPTED. No Factory code, CI workflow, schema/RLS, secrets, Runner permissions, paid provider traffic, production data, or deployment was changed.

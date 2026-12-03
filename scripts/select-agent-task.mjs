@@ -1,7 +1,8 @@
 import { appendFileSync } from "node:fs";
-import { collectGitHubPages } from "../lib/github-pagination.mjs";
-import { taskDependenciesResolved } from "../lib/agent-task-dependencies.mjs";
-import { sortTaskIssues, isMergedTaskPullRequest, isTaskAlreadyPublished } from "../lib/agent-task-queue.mjs";
+import { trustedTaskPullIssueNumber } from "../lib/agent-task-pr-metadata.mjs";
+import { collectGitHubPages, collectGitHubHistoryPages } from "../lib/github-pagination.mjs";
+import { hydrateHighestPriorityTaskDependencies } from "../lib/agent-task-dependencies.mjs";
+import { sortTaskIssues, isMergedTaskPullRequest, isTaskAlreadyPublished, isTrustedTaskIssue } from "../lib/agent-task-queue.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { createFactoryStateStore } from "../lib/agent-factory-state-store.mjs";
 import { persistApiCooldownDeadline } from "../lib/agent-factory-api-cooldown.mjs";
@@ -42,14 +43,14 @@ const apiGet = async (path) => {
   }
 };
 
-const apiGetAllPages = (path) => collectGitHubPages((page) => {
+const apiGetAllPages = (path, collect = collectGitHubPages) => collect((page) => {
   const separator = path.includes("?") ? "&" : "?";
   return apiGet(path + separator + "page=" + page);
 });
 
 const [issues, pulls] = await Promise.all([
-  apiGetAllPages("/issues?state=all&per_page=100&sort=created&direction=asc"),
-  apiGetAllPages("/pulls?state=all&per_page=100"),
+  apiGetAllPages("/issues?state=open&per_page=100&sort=created&direction=asc"),
+  apiGetAllPages("/pulls?state=all&per_page=100", collectGitHubHistoryPages),
 ]);
 if (!Array.isArray(issues) || !Array.isArray(pulls)) fail("GitHub queue response has an unexpected shape.");
 
@@ -77,17 +78,12 @@ const mergedTaskIssueNumbers = new Set();
 const openTaskPrNumbers = new Set();
 const issuesByNumber = new Map(issues.filter((issue) => !issue.pull_request).map((issue) => [issue.number, issue]));
 for (const pull of pulls) {
-  const match = typeof pull.body === "string" ? pull.body.match(/<!-- ai-task:(\d+) -->/) : null;
-  if (match && pull.state === "open") openTaskPrNumbers.add(Number(match[1]));
-  if (match && isMergedTaskPullRequest(pull)) mergedTaskIssueNumbers.add(Number(match[1]));
+  const issueNumber = trustedTaskPullIssueNumber(pull, repository);
+  if (issueNumber && pull.state === "open") openTaskPrNumbers.add(issueNumber);
+  if (issueNumber && isMergedTaskPullRequest(pull)) mergedTaskIssueNumbers.add(issueNumber);
 }
 const ready = issues.filter((issue) =>
-  !issue.pull_request &&
-  issue.state === "open" &&
-  (issue.user?.login?.toLowerCase() === owner ||
-   (issue.user?.login?.toLowerCase() === "github-actions[bot]" &&
-    typeof issue.body === "string" && issue.body.includes("<!-- ai-task-generated-by-planner -->"))) &&
-  typeof issue.title === "string" && issue.title.startsWith("[AI Task]") &&
+  issue.state === "open" && isTrustedTaskIssue(issue, owner) &&
   !isTaskAlreadyPublished(
     issue.number,
     taskStateByIssue[String(issue.number)],
@@ -98,20 +94,49 @@ const ready = issues.filter((issue) =>
   (!taskStateByIssue[String(issue.number)] ||
    (taskStateByIssue[String(issue.number)].status === "queued" && !taskStateByIssue[String(issue.number)].quarantined))
 );
-const dependencyReady = ready.filter((issue) => taskDependenciesResolved(issue.body, issuesByNumber, mergedTaskIssueNumbers));
-const blockedByDependencies = ready.length - dependencyReady.length;
-const openTaskPrs = openTaskPrNumbers.size;
-
 // Explicit P0-P3 priority first; preserve FIFO order within each priority class.
-const orderedTasks = sortTaskIssues(dependencyReady);
+const orderedTasks = sortTaskIssues(ready);
+const openTaskPrs = openTaskPrNumbers.size;
+let selected = null;
+let blockedByDependencies = 0;
+if (orderedTasks.length) {
+  try {
+    const dependencyResult = await hydrateHighestPriorityTaskDependencies(
+      orderedTasks,
+      issuesByNumber,
+      mergedTaskIssueNumbers,
+      async (number) => {
+        try {
+          return await api.request("/repos/" + repository + "/issues/" + number);
+        } catch (error) {
+          if (error?.status === 404 && !error.rateLimited) return null;
+          throw error;
+        }
+      },
+    );
+    if (dependencyResult.resolved) selected = dependencyResult.task;
+    else blockedByDependencies = 1;
+  } catch (error) {
+    if (error?.rateLimited === true) {
+      fail("GitHub dependency lookup was rate limited: " + (error instanceof Error ? error.message : String(error)), error);
+    }
+    // An incomplete dependency read blocks dispatch but is not a system
+    // failure: do not trigger the global Factory cooldown or skip to a lower
+    // priority task. The next preflight can retry this exact top candidate.
+    appendFileSync(output, "queue_inventory_verified=false\nissue_number=\nblocked_by_dependencies=1\nopen_task_prs=" + openTaskPrs + "\n", "utf8");
+    console.error("Queue blocked: highest-priority task dependency evidence is incomplete; no task was dispatched.");
+    process.exit(0);
+  }
+}
 
-const selected = orderedTasks[0];
-if (!selected) {
+const selectedTask = selected;
+appendFileSync(output, "queue_inventory_verified=true\n", "utf8");
+if (!selectedTask) {
   appendFileSync(output, "issue_number=\nblocked_by_dependencies=" + blockedByDependencies + "\nopen_task_prs=" + openTaskPrs + "\n", "utf8");
   console.log(blockedByDependencies > 0
     ? "Queue waiting: " + blockedByDependencies + " task(s) have unresolved dependencies; no dependent task was started."
     : "Queue empty: no eligible open owner-authored [AI Task] issue remains without an open task PR.");
 } else {
-  appendFileSync(output, "issue_number=" + selected.number + "\nblocked_by_dependencies=" + blockedByDependencies + "\nopen_task_prs=" + openTaskPrs + "\n", "utf8");
-  console.log("Selected one queued task: issue #" + selected.number + ". Existing task PRs are excluded; later cycles will pick the next task.");
+  appendFileSync(output, "issue_number=" + selectedTask.number + "\nblocked_by_dependencies=" + blockedByDependencies + "\nopen_task_prs=" + openTaskPrs + "\n", "utf8");
+  console.log("Selected one queued task: issue #" + selectedTask.number + ". Existing task PRs are excluded; later cycles will pick the next task.");
 }
