@@ -433,7 +433,7 @@ jobs:
       pull-requests: read
     env:
       AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
-    name: Windows Supabase migrations, PostgreSQL and RLS integration
+    name: Supabase migrations, PostgreSQL and RLS integration
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
       current_head: ${{ steps.head-check.outputs.current }}
