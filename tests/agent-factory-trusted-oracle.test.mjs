@@ -91,6 +91,38 @@ test("trusted Oracle accepts Windows CRLF checkout when Git blob identity is unc
   assert.equal(verified.oracle_sha256, contract.oracle_sha256);
 });
 
+test("trusted Oracle accepts a maximum-size Git blob after Windows CRLF checkout expansion", (t) => {
+  const { root } = fixture();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, "tests/oracle.test.mjs");
+  const source = "//x\n".repeat(65_536);
+  assert.equal(Buffer.byteLength(source), 256 * 1024, "tracked source must be exactly the Git blob limit");
+  execFileSync("git", ["config", "core.autocrlf", "true"], { cwd: root });
+  writeFileSync(path, source.replace(/\n/g, "\r\n"));
+  execFileSync("git", ["add", "tests/oracle.test.mjs"], { cwd: root });
+  execFileSync("git", ["commit", "-m", "maximum-size oracle fixture"], { cwd: root, stdio: "ignore" });
+  const baseSha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+  const committedSize = Number(execFileSync("git", ["cat-file", "-s", "HEAD:tests/oracle.test.mjs"], {
+    cwd: root, encoding: "utf8",
+  }).trim());
+  assert.equal(committedSize, 256 * 1024, "Git clean filters must preserve the 256 KiB blob limit");
+  const checkoutBytes = readFileSync(path);
+  assert.equal(checkoutBytes.length, 320 * 1024, "CRLF checkout should expand the fixture to 320 KiB");
+  const contract = createTrustedAcceptanceOracle({
+    repositoryRoot: root,
+    baseSha,
+    taskId: "oracle-fixture-task",
+    oracleTestFiles: ["tests/oracle.test.mjs"],
+  });
+  const verified = verifyTrustedAcceptanceOracle({
+    repositoryRoot: root,
+    contract,
+    taskId: "oracle-fixture-task",
+  });
+  assert.equal(verified.valid, true);
+  assert.equal(verified.test_file_count, 1);
+});
+
 test("trusted Oracle rejects a modified checkout file", (t) => {
   const { root, baseSha } = fixture();
   t.after(() => rmSync(root, { recursive: true, force: true }));
