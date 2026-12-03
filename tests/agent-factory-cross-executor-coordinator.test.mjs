@@ -117,7 +117,6 @@ function fixture() {
     GITHUB_RUN_ID: "12345",
     GITHUB_RUN_ATTEMPT: "2",
     GITHUB_REPOSITORY: "X84657465/global-citizen-ai-network",
-    GCAN_FACTORY_GITHUB_API_TOKEN: "ghs_test_readonly",
   };
   const fetchImpl = async (url, options) => {
     calls.push({ url: String(url), options });
@@ -156,20 +155,11 @@ test("coordinator requests a scoped OIDC token and binds lease calls to the curr
   assert.equal(oidcUrl.searchParams.get("audience"), FACTORY_COORDINATOR_AUDIENCE);
   assert.equal(calls[0].options.headers.authorization, "Bearer request-token");
   assert.equal(calls[1].options.headers.apikey, "sb_publishable_test");
-  assert.equal(calls[1].options.headers["x-github-api-token"], "ghs_test_readonly");
   assert.equal(calls[1].options.headers.authorization.startsWith("Bearer "), true);
   const request = JSON.parse(calls[1].options.body);
   assert.equal(request.action, "acquire");
   assert.equal(request.args.p_owner_id, "github-actions:12345:2");
   assert.equal(request.args.p_lease_ms, 120000);
-});
-
-test("coordinator does not forward a GitHub API token when none is configured", async () => {
-  const { calls, env, fetchImpl } = fixture();
-  delete env.GCAN_FACTORY_GITHUB_API_TOKEN;
-  const coordinator = createGitHubActionsFactoryCoordinator({ env, fetchImpl });
-  await coordinator.acquireLease("repo/test/factory-worker", 120000);
-  assert.equal(Object.hasOwn(calls[1].options.headers, "x-github-api-token"), false);
 });
 
 test("coordinator reuses an unexpired OIDC token for subsequent lease operations", async () => {

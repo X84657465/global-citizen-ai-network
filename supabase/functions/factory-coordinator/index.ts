@@ -1,5 +1,4 @@
-import { factoryWorkflowRole, factoryActionAuthorized, factoryActionRequiresCurrentMain, factoryActionRequiresUncachedMain, isCurrentFactoryWorkflowRevision, GitHubMainRefRateLimitError } from "./authorization.ts";
-import { readFactoryRequestBody } from "./request-body.ts";
+import { factoryWorkflowRole, factoryActionAuthorized } from "./authorization.ts";
 
 const EXPECTED_AUDIENCE = "gcan-factory-control-plane";
 const encoder = new TextEncoder();
@@ -89,8 +88,6 @@ Deno.serve(async (request: Request) => {
   const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
   if (!tokenMatch) return Response.json({ error: "github_oidc_token_required" }, { status: 401 });
 
-  // Authenticate before consuming any request body. Freshness depends on the
-  // authenticated action, so it is checked after bounded parsing.
   let claims: Record<string, unknown>;
   try {
     claims = await verifyGitHubActionsToken(tokenMatch[1]);
@@ -98,30 +95,19 @@ Deno.serve(async (request: Request) => {
     return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
   }
 
-  const parsed = await readFactoryRequestBody(request);
-  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: parsed.status });
-  const body = parsed.body;
-  const action = typeof body.action === "string" ? body.action : "";
-  // A slow body read must not extend the signed token's lifetime.
-  if (typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) {
-    return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
-  }
-  const rpcName = Object.hasOwn(RPC_ALLOWLIST, action) ? RPC_ALLOWLIST[action] : undefined;
-  if (!rpcName || !body.args || typeof body.args !== "object" || Array.isArray(body.args)) {
-    return Response.json({ error: "unsupported_factory_action" }, { status: 400 });
+  let body: Record<string, unknown>;
+  try {
+    const raw = await request.text();
+    if (raw.length > 1_048_576) return Response.json({ error: "request_too_large" }, { status: 413 });
+    body = JSON.parse(raw);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid_body");
+  } catch {
+    return Response.json({ error: "invalid_json_body" }, { status: 400 });
   }
 
-  try {
-    if (factoryActionRequiresCurrentMain(action) &&
-        !(await isCurrentFactoryWorkflowRevision(claims, fetch, factoryActionRequiresUncachedMain(action), request.headers.get("x-github-api-token")))) {
-      throw new Error("github_oidc_workflow_revision_stale_or_expired");
-    }
-  } catch (error) {
-    if (error instanceof GitHubMainRefRateLimitError) {
-      const retryAfter = error.retryAfter && /^[0-9]{1,5}$/.test(error.retryAfter) ? error.retryAfter : "60";
-      return Response.json({ error: "github_api_rate_limited" }, { status: 503, headers: { "retry-after": retryAfter } });
-    }
-    return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
+  const rpcName = typeof body.action === "string" ? RPC_ALLOWLIST[body.action] : undefined;
+  if (!rpcName || !body.args || typeof body.args !== "object" || Array.isArray(body.args)) {
+    return Response.json({ error: "unsupported_factory_action" }, { status: 400 });
   }
 
   const args = body.args as Record<string, unknown>;
@@ -141,12 +127,6 @@ Deno.serve(async (request: Request) => {
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) {
     return Response.json({ error: "factory_coordinator_not_configured" }, { status: 503 });
-  }
-
-  // The asynchronous main-ref lookup can outlive the signed token. Recheck
-  // immediately before dispatch, including at the exact expiry boundary.
-  if (typeof claims.exp !== "number" || claims.exp <= Math.floor(Date.now() / 1000)) {
-    return Response.json({ error: "github_oidc_authentication_failed" }, { status: 401 });
   }
 
   try {

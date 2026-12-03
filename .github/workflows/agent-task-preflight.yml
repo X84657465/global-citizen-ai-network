@@ -1,5 +1,4 @@
 name: AI Agent Task Preflight
-run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && 'Preflight metadata-only' || 'AI Agent Task Preflight' }} — ${{ github.event.pull_request.head.sha || github.sha }}
 
 on:
   push:
@@ -7,7 +6,6 @@ on:
       - main
       - codex/ai-runner-foundation
       - feat/agent-factory-v2
-      - fix/factory-windows-validation-admit-pr-789
     paths:
       - "lib/agent-task-validation.mjs"
       - "lib/agent-patch-validation.mjs"
@@ -24,8 +22,6 @@ on:
       - "lib/agent-task-queue.mjs"
       - "lib/github-api-client.mjs"
       - "lib/github-pagination.mjs"
-      - "scripts/report-factory-operations.mjs"
-      - "tests/factory-operations-report.test.mjs"
       - "lib/agent-path-safety.mjs"
       - "lib/agent-scratch-evidence.mjs"
       - "lib/agent-publisher-branch.mjs"
@@ -38,17 +34,6 @@ on:
       - "tests/agent-task-queue.test.mjs"
       - "tests/github-api-client.test.mjs"
       - "tests/github-pagination.test.mjs"
-      - ".github/workflows/factory-local-loop-windows-validation.yml"
-      - ".github/workflows/main-merge-audit.yml"
-      - ".github/workflows/pr-acceptance.yml"
-      - "lib/agent-factory-coordinator-oidc-identity.mjs"
-      - "scripts/factory-coordinator-smoke-test.mjs"
-      - "scripts/pr-acceptance-policy.cjs"
-      - "tests/agent-factory-coordinator-oidc-identity.test.mjs"
-      - "tests/factory-local-loop-workflow-policy.test.mjs"
-      - "tests/pr-acceptance-policy.test.mjs"
-      - "supabase/functions/factory-coordinator/authorization.ts"
-      - "tests/factory-coordinator-authorization.test.mjs"
       - "eslint.config.mjs"
       - "scripts/generate-agent-plan.mjs"
       - "scripts/generate-agent-patch.mjs"
@@ -67,8 +52,6 @@ on:
       - "tests/agent-publisher-branch.test.mjs"
       - "tests/agent-task-pr-metadata.test.mjs"
       - "package.json"
-      - ".github/workflows/agent-task-preflight.yml"
-      - "tests/ci-trigger-policy.test.mjs"
       - ".github/workflows/ci.yml"
   pull_request:
     branches: [main]
@@ -88,8 +71,6 @@ on:
       - "lib/agent-task-queue.mjs"
       - "lib/github-api-client.mjs"
       - "lib/github-pagination.mjs"
-      - "scripts/report-factory-operations.mjs"
-      - "tests/factory-operations-report.test.mjs"
       - "lib/agent-path-safety.mjs"
       - "lib/agent-scratch-evidence.mjs"
       - "lib/agent-publisher-branch.mjs"
@@ -118,23 +99,10 @@ on:
       - "tests/agent-scratch-evidence.test.mjs"
       - "tests/agent-publisher-branch.test.mjs"
       - "tests/agent-task-pr-metadata.test.mjs"
-      - ".github/workflows/factory-local-loop-windows-validation.yml"
-      - ".github/workflows/main-merge-audit.yml"
-      - ".github/workflows/pr-acceptance.yml"
-      - "lib/agent-factory-coordinator-oidc-identity.mjs"
-      - "scripts/factory-coordinator-smoke-test.mjs"
-      - "scripts/pr-acceptance-policy.cjs"
-      - "tests/agent-factory-coordinator-oidc-identity.test.mjs"
-      - "tests/factory-local-loop-workflow-policy.test.mjs"
-      - "tests/pr-acceptance-policy.test.mjs"
-      - "supabase/functions/factory-coordinator/authorization.ts"
-      - "tests/factory-coordinator-authorization.test.mjs"
       - "eslint.config.mjs"
       - "package.json"
-      - ".github/workflows/agent-task-preflight.yml"
-      - "tests/ci-trigger-policy.test.mjs"
       - ".github/workflows/ci.yml"
-    types: [opened, reopened, synchronize, edited]
+    types: [opened, reopened, synchronize]
 
   issues:
     types: [opened, reopened]
@@ -163,23 +131,18 @@ jobs:
   linux-fixture-validation:
     name: Linux offline scratch fixture validation
     if: >-
-      (github.event_name == 'pull_request' &&
-       (github.event.action != 'edited' || github.event.changes.base != null) &&
-       github.event.pull_request.base.ref == 'main' &&
-       github.event.pull_request.head.repo.full_name == github.repository) ||
-      (github.event_name == 'push' &&
-       github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' &&
-       github.actor == github.repository_owner)
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: read
     steps:
       - name: Checkout exact pull request head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
           fetch-depth: 1
       - name: Set up Node.js
@@ -198,127 +161,6 @@ jobs:
             cat "$RUNNER_TEMP/linux-fixture-test.log"
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$test_status"
-      - name: Run PR #797 workflow and acceptance policy tests
-        if: always()
-        shell: bash
-        env:
-          EXPECTED_CHECKOUT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          actual_sha=$(git rev-parse HEAD) || exit 1
-          [[ "$actual_sha" == "$EXPECTED_CHECKOUT_SHA" ]] || { echo "Checkout SHA mismatch"; exit 1; }
-          evidence="$RUNNER_TEMP/factory-policy-evidence.txt"
-          printf 'run_id=%s\nrun_attempt=%s\nexpected_sha=%s\nactual_sha=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$EXPECTED_CHECKOUT_SHA" "$actual_sha" > "$evidence" || exit 1
-          set +e
-          node --experimental-strip-types --test \
-            tests/agent-factory-coordinator-oidc-identity.test.mjs \
-            tests/factory-coordinator-authorization.test.mjs \
-            tests/factory-operations-report.test.mjs \
-            tests/factory-local-loop-workflow-policy.test.mjs \
-            tests/pr-acceptance-policy.test.mjs \
-            tests/pr-acceptance-run-association.test.mjs \
-            tests/ci-trigger-policy.test.mjs \
-            2>&1 | tee "$RUNNER_TEMP/factory-policy-test.log"
-          pipeline_status=("${PIPESTATUS[@]}")
-          test_status=${pipeline_status[0]}
-          printf 'test_exit_code=%s\nlog_exit_code=%s\n' "$test_status" "${pipeline_status[1]}" >> "$evidence" || exit 1
-          [[ "${pipeline_status[1]}" == 0 ]] || exit 1
-          {
-            echo "PR #797 policy test exit code: ${test_status}"
-            echo
-            cat "$RUNNER_TEMP/factory-policy-test.log"
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$test_status"
-      - name: Resolve exact owner-controlled PR #789 HEAD
-        id: resolve-factory-candidate
-        if: >-
-          github.event_name == 'push' ||
-          (github.event_name == 'pull_request' &&
-           github.event.pull_request.number == 797 &&
-           github.event.pull_request.user.login == github.repository_owner)
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const { data: pr } = await github.rest.pulls.get({
-              owner, repo, pull_number: 789
-            });
-            if (pr.state !== 'open' || pr.base.ref !== 'main' ||
-                pr.head.repo?.full_name !== `${owner}/${repo}` ||
-                pr.user?.login !== owner) {
-              core.setFailed('PR #789 is not an open owner-controlled main candidate.');
-              return;
-            }
-            core.setOutput('head_sha', pr.head.sha);
-            core.setOutput('head_ref', pr.head.ref);
-      - name: Checkout exact PR #789 candidate
-        if: >-
-          github.event_name == 'push' ||
-          (github.event_name == 'pull_request' &&
-           github.event.pull_request.number == 797 &&
-           github.event.pull_request.user.login == github.repository_owner)
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ github.repository }}
-          ref: ${{ steps.resolve-factory-candidate.outputs.head_sha }}
-          path: factory-candidate
-          persist-credentials: false
-          fetch-depth: 1
-      - name: Run exact PR #789 Factory regression tests
-        if: >-
-          github.event_name == 'push' ||
-          (github.event_name == 'pull_request' &&
-           github.event.pull_request.number == 797 &&
-           github.event.pull_request.user.login == github.repository_owner)
-        working-directory: factory-candidate
-        shell: bash
-        env:
-          EXPECTED_CHECKOUT_SHA: ${{ steps.resolve-factory-candidate.outputs.head_sha }}
-        run: |
-          actual_sha=$(git rev-parse HEAD) || exit 1
-          [[ "$actual_sha" == "$EXPECTED_CHECKOUT_SHA" ]] || { echo "Checkout SHA mismatch"; exit 1; }
-          evidence="$RUNNER_TEMP/factory-candidate-evidence.txt"
-          printf 'run_id=%s\nrun_attempt=%s\nexpected_sha=%s\nactual_sha=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$EXPECTED_CHECKOUT_SHA" "$actual_sha" > "$evidence" || exit 1
-          set +e
-          node --test \
-            tests/agent-factory-local-adapter.test.mjs \
-            tests/agent-factory-local-cli.test.mjs \
-            tests/agent-factory-local-queue.test.mjs \
-            tests/agent-factory-local-worker.test.mjs \
-            tests/agent-factory-local-queue-regression.test.mjs \
-            tests/agent-factory-local-queue-multiprocess.test.mjs \
-            tests/agent-factory-local-publisher.test.mjs \
-            tests/agent-factory-publication-fencing.test.mjs \
-            tests/agent-factory-local-issue-intake.test.mjs \
-            tests/agent-factory-issue-intake-reservation.test.mjs \
-            tests/agent-factory-cross-executor-coordinator.test.mjs \
-            tests/agent-patch-validation.test.mjs \
-            tests/ollama-generate-stream.test.mjs \
-            tests/ollama-patch-batches.test.mjs \
-            2>&1 | tee "$RUNNER_TEMP/factory-candidate-test.log"
-          pipeline_status=("${PIPESTATUS[@]}")
-          test_status=${pipeline_status[0]}
-          printf 'test_exit_code=%s\nlog_exit_code=%s\n' "$test_status" "${pipeline_status[1]}" >> "$evidence" || exit 1
-          [[ "${pipeline_status[1]}" == 0 ]] || exit 1
-          {
-            echo "PR #789 exact-head Factory test exit code: ${test_status}"
-            echo
-            cat "$RUNNER_TEMP/factory-candidate-test.log"
-          } >> "$GITHUB_STEP_SUMMARY"
-          exit "$test_status"
-      - name: Upload Factory regression test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: factory-regression-validation-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/factory-policy-test.log
-            ${{ runner.temp }}/factory-candidate-test.log
-            ${{ runner.temp }}/factory-policy-evidence.txt
-            ${{ runner.temp }}/factory-candidate-evidence.txt
-          if-no-files-found: warn
-          retention-days: 3
-
       - name: Upload Linux fixture failure evidence
         if: always()
         uses: actions/upload-artifact@v4

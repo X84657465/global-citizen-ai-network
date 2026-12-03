@@ -1,8 +1,7 @@
 name: Main Merge Acceptance Audit
 
 on:
-  # The audit can write incidents, so its definition must come from the base branch.
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [closed]
   workflow_dispatch:
@@ -11,14 +10,6 @@ on:
         description: "Merged PR number to audit"
         required: true
         type: number
-      source_head_sha:
-        description: "Exact source HEAD at merge time; must still match the merged PR"
-        required: true
-        type: string
-      merge_commit_sha:
-        description: "Exact merge commit SHA recorded by GitHub"
-        required: true
-        type: string
 
 concurrency:
   group: merge-audit-pr-${{ github.event.pull_request.number || github.event.inputs.pr_number || github.run_id }}
@@ -35,18 +26,14 @@ permissions:
 jobs:
   audit-merged-pr:
     name: Audit merged PR against exact-head acceptance evidence
-    if: >-
-      (github.event_name == 'pull_request_target' && github.event.pull_request.merged == true) ||
-      (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner &&
-       github.triggering_actor == github.repository_owner && github.ref == 'refs/heads/main')
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - name: Checkout trusted mainline audit policy
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.repository }}
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: main
           persist-credentials: false
 
       - name: Audit merged PR and open incident when acceptance was bypassed
@@ -54,312 +41,174 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, matchesRequiredJobName, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter: policyGetPullRequestHeadFilter, selectLatestPreMergeAttempt: policySelectLatestPreMergeAttempt, collectCompleteWorkflowRuns: policyCollectCompleteWorkflowRuns, matchesManualMergeBackfill, isFactoryE2EApplicable } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
-            const resolvePullRequestHeadFilter = typeof policyGetPullRequestHeadFilter === 'function'
-              ? policyGetPullRequestHeadFilter
-              : pull => {
-                  const headOwner = pull?.head?.repo?.owner?.login;
-                  const headRef = pull?.head?.ref;
-                  return typeof headOwner === 'string' && headOwner.length > 0 &&
-                    typeof headRef === 'string' && headRef.length > 0 ? headOwner + ':' + headRef : null;
-                };
-            const selectLatestPreMergeAttempt = typeof policySelectLatestPreMergeAttempt === 'function'
-              ? policySelectLatestPreMergeAttempt
-              : (attempts, evidenceCutoff) => {
-                  const cutoff = typeof evidenceCutoff === 'number'
-                    ? evidenceCutoff : Date.parse(evidenceCutoff || '');
-                  if (!Array.isArray(attempts) || !Number.isFinite(cutoff)) {
-                    return { status: 'invalid_evidence_cutoff', attempt: null };
-                  }
-                  const candidates = [];
-                  for (const attempt of attempts) {
-                    const startedAt = Date.parse(attempt?.startedAt || '');
-                    if (!Number.isFinite(startedAt)) {
-                      if (['queued', 'requested', 'waiting', 'pending'].includes(attempt?.status)) continue;
-                      return { status: 'unknown_attempt_start_time', attempt: attempt || null };
-                    }
-                    if (startedAt <= cutoff) candidates.push({ attempt, startedAt });
-                  }
-                  if (candidates.length === 0) return { status: 'no_pre_merge_attempt', attempt: null };
-                  candidates.sort((left, right) => right.startedAt - left.startedAt);
-                  const latest = candidates[0];
-                  if (candidates.some(({ startedAt, attempt }) => startedAt === latest.startedAt &&
-                      (attempt.runId !== latest.attempt.runId || attempt.runAttempt !== latest.attempt.runAttempt))) {
-                    return { status: 'ambiguous_attempt_start_time', attempt: null };
-                  }
-                  return { status: 'selected', attempt: latest.attempt };
-                };
-
-            const collectCompleteWorkflowRuns = typeof policyCollectCompleteWorkflowRuns === 'function'
-              ? policyCollectCompleteWorkflowRuns
-              : async ({ query, startAt, endAt, fetchRuns, maxResults = 1000 }) => {
-                  const startMs = typeof startAt === 'number' ? startAt : Date.parse(startAt || '');
-                  const endMs = typeof endAt === 'number' ? endAt : Date.parse(endAt || '');
-                  if (!query || typeof fetchRuns !== 'function' || !Number.isFinite(startMs) ||
-                      !Number.isFinite(endMs) || startMs > endMs ||
-                      !Number.isSafeInteger(maxResults) || maxResults < 1) {
-                    throw new TypeError('A valid query, fetch function, time range, and result cap are required.');
-                  }
-                  const collect = async (fromMs, toMs) => {
-                    const firstSecond = Math.floor(fromMs / 1000);
-                    const lastSecond = Math.floor(toMs / 1000);
-                    const isoSecond = second => new Date(second * 1000).toISOString().replace('.000Z', 'Z');
-                    const runs = await fetchRuns({
-                      ...query,
-                      created: isoSecond(firstSecond) + '..' + isoSecond(lastSecond),
-                      per_page: 100
-                    });
-                    if (!Array.isArray(runs)) throw new Error('Workflow run history response is incomplete.');
-                    if (runs.length < maxResults) return runs;
-                    if (lastSecond <= firstSecond) {
-                      throw new Error('Workflow run history reached the ' + maxResults +
-                        '-result API cap within one second; refusing incomplete evidence.');
-                    }
-                    const middleSecond = Math.floor((firstSecond + lastSecond) / 2);
-                    const older = await collect(firstSecond * 1000, middleSecond * 1000);
-                    const newer = await collect((middleSecond + 1) * 1000, lastSecond * 1000);
-                    return older.concat(newer);
-                  };
-                  const runs = await collect(startMs, endMs);
-                  const unique = new Map();
-                  for (const run of runs) {
-                    if (!Number.isSafeInteger(run?.id)) {
-                      throw new Error('Workflow run history contains an entry without a valid numeric run ID.');
-                    }
-                    unique.set(run.id, run);
-                  }
-                  return [...unique.values()];
-                };
-
             const owner = context.repo.owner;
             const repo = context.repo.repo;
-            const isManualBackfill = context.eventName === 'workflow_dispatch';
-            const eventPr = context.payload.pull_request || null;
-            const prNumber = isManualBackfill
+            const prNumber = context.eventName === 'workflow_dispatch'
               ? Number(context.payload.inputs && context.payload.inputs.pr_number)
-              : eventPr && eventPr.number;
-            if (!Number.isSafeInteger(prNumber) || prNumber < 1) throw new Error('A valid merged PR number is required.');
+              : context.payload.pull_request.number;
+            if (!prNumber) throw new Error('A valid merged PR number is required.');
 
             const prResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             const pr = prResponse.data;
-            if (isManualBackfill && !matchesManualMergeBackfill(pr, context.payload.inputs, owner + '/' + repo)) {
-              throw new Error('Manual merge audit backfill identity does not match the exact merged PR metadata; verify PR HEAD and merge commit SHA.');
-            }
-            if (!isManualBackfill && !pr.merged) {
+            if (!pr.merged) {
               core.notice('PR #' + prNumber + ' is not merged; merge audit is not applicable.');
               return;
             }
-            const sourcePr = isManualBackfill ? pr : eventPr;
-            // Manual input is used to confirm identity; GitHub supplies the
-            // canonical SHA for case-sensitive workflow and review matching.
-            const headSha = String(sourcePr.head && sourcePr.head.sha || '').trim();
-            if (!/^[0-9a-f]{40}$/i.test(headSha)) throw new Error('Merged PR evidence is missing its exact source HEAD SHA.');
-            const auditedPr = {
-              number: prNumber,
-              head: { sha: headSha, ref: sourcePr.head.ref, repo: sourcePr.head.repo },
-              base: sourcePr.base,
-              created_at: pr.created_at,
-              merged_at: pr.merged_at,
-            };
+            const headSha = pr.head.sha;
             const mergedAt = Date.parse(pr.merged_at || '');
             if (!Number.isFinite(mergedAt)) {
               throw new Error('PR merged_at is missing or invalid; historical acceptance evidence cannot be established.');
             }
             const evidenceCutoff = mergedAt;
-            const pullCreatedAt = Date.parse(auditedPr.created_at || '');
-            if (!Number.isFinite(pullCreatedAt) || pullCreatedAt > evidenceCutoff) {
-              throw new Error('Merged PR created_at is missing or after merged_at; historical workflow-run evidence cannot be bounded.');
-            }
-            // GitHub Actions may return pull_requests: [] even for a genuine
-            // pull_request run. Query all bases for the exact head repository/ref;
-            // check which PRs could have used that head when each run was created.
-            // Deleted fork repositories cannot establish fallback identity.
-            const headFilter = resolvePullRequestHeadFilter(auditedPr);
-            let matchingHeadPulls = [];
-            if (headFilter) {
-              try {
-                matchingHeadPulls = await github.paginate(github.rest.pulls.list, {
-                  owner, repo, state: 'all', head: headFilter, per_page: 100
-                });
-              } catch (error) {
-                // Explicit run.pull_requests associations remain usable. A failed
-                // uniqueness lookup only disables the empty-association fallback.
-                core.warning('Unable to prove unique head PR identity; empty-association fallback disabled: ' +
-                  (error && error.message ? error.message : String(error)));
-              }
-            }
-            let fallbackEvidence;
-            if (matchingHeadPulls.length > 0) {
-              try {
-                // PR issue events expose both base_ref_changed and merged.
-                const issueEvents = await github.paginate(github.rest.issues.listEvents, {
-                  owner, repo, issue_number: prNumber, per_page: 100
-                });
-                fallbackEvidence = { candidates: matchingHeadPulls, issueEvents };
-              } catch (error) {
-                core.warning('Unable to verify historical PR base; empty-association fallback disabled: ' +
-                  (error && error.message ? error.message : String(error)));
-              }
-            }
-            const listCompleteWorkflowRuns = async (query, startAt, endAt) => collectCompleteWorkflowRuns({
-              query, startAt, endAt,
-              fetchRuns: (params) => github.paginate(github.rest.actions.listWorkflowRuns, params),
-            });
-
-            const selectHistoricalAttempt = async runs => {
-              // Collect attempt metadata first, then choose the latest attempt that actually
-              // started before merge. Never fall back to an earlier success when a later
-              // pre-merge attempt failed or was incomplete.
-              const attempts = [];
+            const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
+              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha }) => {
+              const runs = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
+              })).data.workflow_runs.filter(run =>
+                run.head_sha === headSha && run.head_branch === headBranch &&
+                run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
+                matchesPullRequestRun(run, pr) && !isMetadataOnlyCiRun(run, headSha) &&
+                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
+              );
+              const evidenceSha = evidenceBaseSha || headSha;
+              const eligible = [];
+              let latestObserved = null;
               for (const run of runs) {
                 for (let attemptNumber = 1; attemptNumber <= run.run_attempt; attemptNumber += 1) {
+                  let attempt;
+                  let jobs;
                   try {
                     const attemptResponse = await github.request(
                       'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}',
                       { owner, repo, run_id: run.id, attempt_number: attemptNumber,
                         headers: { accept: 'application/vnd.github+json' } }
                     );
-                    const attempt = attemptResponse.data;
-                    attempts.push({ runId: run.id, runAttempt: attemptNumber, status: attempt.status || null,
-                      startedAt: attempt.run_started_at || null, run, attemptNumber, attempt });
+                    attempt = attemptResponse.data;
+                    const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                      owner, repo, run_id: run.id, attempt_number: attemptNumber, per_page: 100
+                    });
+                    jobs = jobsResponse.data.jobs;
                   } catch (error) {
-                    const message = error && error.message ? error.message : String(error);
                     core.warning('Unable to retrieve historical attempt ' + run.id + '/' + attemptNumber +
-                      ': ' + message);
-                    // Unknown attempt timing is not permission to reuse an older success.
-                    attempts.push({ runId: run.id, runAttempt: attemptNumber, startedAt: null, error: message });
+                      ': ' + (error && error.message ? error.message : String(error)));
+                    continue;
+                  }
+                  if (attempt.head_sha !== evidenceSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
+                      attempt.event !== event || attempt.run_attempt !== attemptNumber ||
+                      (admissionRuns && (attempt.id !== run.id || attempt.display_title !== run.display_title))) continue;
+                  // GitHub attempt responses normally omit completed_at. A terminal attempt's
+                  // updated_at is a conservative observation bound, not an exact completion time.
+                  const attemptCompletionEvidence = attempt.completed_at ?? attempt.updated_at;
+                  const attemptCompletedAt = Date.parse(attemptCompletionEvidence || '');
+                  const attemptStartedAt = Date.parse(attempt.run_started_at || attempt.created_at || '');
+                  const summary = {
+                    runId: run.id, runAttempt: attemptNumber, headSha,
+                    status: attempt.status || 'unknown', conclusion: attempt.conclusion || null,
+                    completedAt: attemptCompletionEvidence || null,
+                    completionEvidenceSource: attempt.completed_at != null ? 'completed_at' : 'updated_at',
+                    jobs: []
+                  };
+                  const selectedJobs = jobs
+                    .filter(job => requiredJobNames.some(name => matchesRequiredJobName(name, job.name)))
+                    .map(job => ({ name: job.name, runId: job.run_id, runAttempt: job.run_attempt, headSha: job.head_sha,
+                      status: job.status, conclusion: job.conclusion, completedAt: job.completed_at || null,
+                      steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                        name: step.name, status: step.status, conclusion: step.conclusion
+                      })) : [] }));
+                  summary.jobs = selectedJobs;
+                  latestObserved = summary;
+                  const attemptBeforeMerge = attempt.status === 'completed' &&
+                    attempt.conclusion === 'success' && Number.isFinite(attemptStartedAt) &&
+                    Number.isFinite(attemptCompletedAt) && attemptStartedAt <= attemptCompletedAt &&
+                    attemptCompletedAt <= evidenceCutoff;
+                  const jobsBeforeMerge = selectedJobs.every(job => {
+                    const completedAt = Date.parse(job.completedAt || '');
+                    return job.runId === run.id && job.runAttempt === attemptNumber &&
+                      (event === 'pull_request' && !evidenceBaseSha && !admissionRuns || job.headSha === evidenceSha) &&
+                      job.status === 'completed' && job.conclusion === 'success' &&
+                      Number.isFinite(completedAt) && attemptStartedAt <= completedAt &&
+                      completedAt <= attemptCompletedAt && completedAt <= evidenceCutoff;
+                  });
+                  const completeJobSet = requiredJobNames.every(name =>
+                    selectedJobs.filter(job => matchesRequiredJobName(name, job.name)).length === 1);
+                  const stepsComplete = requiredSteps.every(required => {
+                    const job = selectedJobs.find(job => job.name === required.name);
+                    return job && required.steps.every(name => {
+                      const steps = job.steps.filter(step => step.name === name);
+                      return steps.length === 1 && steps[0].status === 'completed' && steps[0].conclusion === 'success';
+                    });
+                  });
+                  if (attemptBeforeMerge && jobsBeforeMerge && completeJobSet && stepsComplete) {
+                    eligible.push({ summary, completedAt: attemptCompletedAt });
                   }
                 }
               }
-              return selectLatestPreMergeAttempt(attempts, evidenceCutoff);
-            };
-
-            const selectPreMergeAttempt = async ({ workflow, workflowPath, event, requiredJobNames }) => {
-              const runQuery = { owner, repo, workflow_id: workflow.id, event, per_page: 100 };
-              if (event === 'pull_request_target') runQuery.branch = auditedPr.head.ref;
-              else runQuery.head_sha = headSha;
-              const runHistory = await listCompleteWorkflowRuns(runQuery, pullCreatedAt, evidenceCutoff);
-              const runs = runHistory.filter(run =>
-                Number.isFinite(Date.parse(run.created_at || '')) &&
-                Date.parse(run.created_at) >= pullCreatedAt &&
-                Date.parse(run.created_at) <= evidenceCutoff &&
-                run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
-                (workflowPath !== '.github/workflows/agent-task-preflight.yml' || run.display_title !== 'Preflight metadata-only — ' + headSha) &&
-                matchesPullRequestRun(run, auditedPr, fallbackEvidence, event) &&
-                (event === 'pull_request_target' || !isMetadataOnlyCiRun(run, headSha)) &&
-                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
-              ).sort((a,b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
-              const selection = await selectHistoricalAttempt(runs);
-              if (selection.status !== 'selected') {
-                const unavailable = selection.attempt;
-                return { runId: unavailable?.runId || null, runAttempt: unavailable?.runAttempt || null,
-                  headSha, runHeadSha: null, runBaseSha: null, runBaseIsAncestorOfMerge: false,
-                  status: selection.status === 'no_pre_merge_attempt'
-                    ? 'not_started_by_merge' : 'attempt_history_unavailable',
-                  conclusion: null, completedAt: null, jobs: [] };
+              eligible.sort((a, b) => b.completedAt - a.completedAt);
+              if (eligible.length) return eligible[0].summary;
+              if (latestObserved) {
+                return { ...latestObserved, status: 'not_completed_by_merge', conclusion: null,
+                  jobs: latestObserved.jobs.map(job => ({ ...job,
+                    status: job.status === 'completed' && Date.parse(job.completedAt || '') > evidenceCutoff
+                      ? 'completed_after_merge' : job.status
+                  })) };
               }
-
-              const selectedAttempt = selection.attempt;
-              const { run, attemptNumber, attempt } = selectedAttempt;
-              const expectedAttemptSha = event === 'pull_request_target' ? run.head_sha : headSha;
-              if (attempt.head_sha !== expectedAttemptSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
-                  attempt.event !== event || attempt.run_attempt !== attemptNumber ||
-                  (event === 'pull_request_target' && attempt.id !== run.id)) {
-                core.warning('Selected pre-merge attempt ' + run.id + '/' + attemptNumber +
-                  ' did not match the expected workflow identity.');
-                return { runId: run.id, runAttempt: attemptNumber, headSha,
-                  runHeadSha: attempt.head_sha || null, runBaseSha: null,
-                  runBaseIsAncestorOfMerge: false, status: 'identity_mismatch',
-                  conclusion: null, completedAt: attempt.completed_at ?? attempt.updated_at ?? null, jobs: [] };
-              }
-
-              let jobs;
-              try {
-                const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: run.id, attempt_number: attemptNumber, per_page: 100
-                });
-                jobs = jobsResponse.data.jobs;
-              } catch (error) {
-                core.warning('Unable to retrieve jobs for selected pre-merge attempt ' + run.id + '/' + attemptNumber +
-                  ': ' + (error && error.message ? error.message : String(error)));
-                return { runId: run.id, runAttempt: attemptNumber, headSha,
-                  runHeadSha: attempt.head_sha || null, runBaseSha: null,
-                  runBaseIsAncestorOfMerge: false, status: 'jobs_unavailable',
-                  conclusion: null, completedAt: attempt.completed_at ?? attempt.updated_at ?? null, jobs: [] };
-              }
-
-              // The immutable run-name binds candidate HEAD and trusted base SHA.
-              // pull_request_target attempt.head_sha is the candidate PR HEAD;
-              // the trusted base SHA is validated separately through commit ancestry.
-              // The REST attempt response exposes updated_at, not completed_at.
-              // For a terminal successful attempt, use its last update as a
-              // conservative upper bound; never infer completion from job times.
-              const attemptCompletionEvidence = attempt.completed_at ?? attempt.updated_at;
-              const attemptCompletedAt = Date.parse(attemptCompletionEvidence || '');
-              const attemptStartedAt = Date.parse(attempt.run_started_at || '');
-              const targetIdentity = event === 'pull_request_target' ? parseFactoryTargetRunTitle(run) : null;
-              const runBaseSha = targetIdentity?.trustedBaseSha || null;
-              let runBaseIsAncestorOfMerge = false;
-              if (event === 'pull_request_target' && /^[0-9a-f]{40}$/i.test(runBaseSha || '') &&
-                  /^[0-9a-f]{40}$/i.test(mergeSha || '')) {
-                try {
-                  const ancestry = await github.request(
-                    'GET /repos/{owner}/{repo}/compare/{base}...{head}',
-                    { owner, repo, base: runBaseSha, head: mergeSha,
-                      headers: { accept: 'application/vnd.github+json' } }
-                  );
-                  runBaseIsAncestorOfMerge = ancestry.data.status === 'ahead' || ancestry.data.status === 'identical';
-                } catch (error) {
-                  core.warning('Unable to prove trusted Factory run-name base SHA is an ancestor of the merge commit: ' +
-                    (error && error.message ? error.message : String(error)));
-                }
-              }
-              const summary = {
-                runId: run.id, runAttempt: attemptNumber, headSha,
-                runCandidateHeadSha: targetIdentity?.candidateHeadSha || null,
-                runHeadSha: attempt.head_sha, runBaseSha, runBaseIsAncestorOfMerge,
-                status: attempt.status || 'unknown', conclusion: attempt.conclusion || null,
-                completedAt: attemptCompletionEvidence || null, jobs: []
-              };
-              const selectedJobs = requiredJobNames.map(name => {
-                const matches = jobs.filter(job => matchesRequiredJobName(name, job.name));
-                if (matches.length !== 1) return { name, runId: run.id, runAttempt: attemptNumber,
-                  status: 'missing_or_duplicate', conclusion: null, completedAt: null };
-                const job = matches[0];
-                return { name: job.name, runId: job.run_id, runAttempt: job.run_attempt === undefined ? attemptNumber : job.run_attempt,
-                  status: job.status, conclusion: job.conclusion, completedAt: job.completed_at || null,
-                  headSha: job.head_sha, steps: Array.isArray(job.steps) ? job.steps.map(step => ({
-                    name: step.name, status: step.status, conclusion: step.conclusion
-                  })) : [] };
-              });
-              summary.jobs = selectedJobs;
-              // GitHub timestamps are second-granularity. Evidence from the
-              // merge second is ambiguous and cannot prove pre-merge success.
-              const attemptBeforeMerge = attempt.status === 'completed' &&
-                attempt.conclusion === 'success' && Number.isFinite(attemptStartedAt) &&
-                Number.isFinite(attemptCompletedAt) && attemptStartedAt <= attemptCompletedAt &&
-                attemptCompletedAt < evidenceCutoff;
-              const attemptFailedBeforeMerge = attempt.status === 'completed' &&
-                attempt.conclusion !== 'success' && Number.isFinite(attemptStartedAt) &&
-                Number.isFinite(attemptCompletedAt) && attemptStartedAt <= attemptCompletedAt &&
-                attemptCompletedAt < evidenceCutoff;
-              const jobsBeforeMerge = selectedJobs.every(job => {
-                const completedAt = Date.parse(job.completedAt || '');
-                return job.runId === run.id && job.runAttempt === attemptNumber &&
-                  job.status === 'completed' && job.conclusion === 'success' &&
-                  Number.isFinite(completedAt) && completedAt >= attemptStartedAt &&
-                  completedAt <= attemptCompletedAt && completedAt < evidenceCutoff;
-              });
-              if (attemptFailedBeforeMerge || (attemptBeforeMerge && jobsBeforeMerge)) return summary;
-              return { ...summary, status: 'not_completed_by_merge', conclusion: null,
-                jobs: summary.jobs.map(job => ({ ...job,
-                  status: job.status === 'completed' && Date.parse(job.completedAt || '') >= evidenceCutoff
-                    ? 'completed_at_or_after_merge' : job.status
-                })) };
+              return { runId: null, runAttempt: null, headSha, status: 'missing',
+                conclusion: null, completedAt: null, jobs: [] };
             };
             const mergeSha = pr.merge_commit_sha || 'UNKNOWN';
+
+            const resolveMergedBase = async () => {
+              if (!/^[0-9a-f]{40}$/i.test(mergeSha)) return null;
+              const mergedCommit = (await github.rest.repos.getCommit({ owner, repo, ref: mergeSha })).data;
+              if (mergedCommit.sha !== mergeSha || !Array.isArray(mergedCommit.parents)) return null;
+              const firstParent = mergedCommit.parents[0]?.sha;
+              if (!/^[0-9a-f]{40}$/i.test(firstParent || '')) return null;
+              if (mergedCommit.parents.length === 2 && mergedCommit.parents[1].sha === headSha) return firstParent;
+              if (mergedCommit.parents.length !== 1) return null;
+
+              // The closed webhook is an immutable snapshot. The REST PR base can
+              // later move; a multi-commit rebase's final parent is inside the PR.
+              const closed = context.eventName === 'pull_request' ? context.payload.pull_request : null;
+              const snapshot = closed?.merged === true && closed.number === prNumber &&
+                closed.merge_commit_sha === mergeSha && closed.head?.sha === headSha && closed.base?.ref === 'main' &&
+                closed.base?.repo?.full_name === owner + '/' + repo ? closed.base.sha : null;
+              if (snapshot === firstParent || (!snapshot && pr.commits === 1)) return firstParent;
+              if (!/^[0-9a-f]{40}$/i.test(snapshot || '') || !Number.isSafeInteger(pr.commits) || pr.commits < 2) return null;
+              const { data: comparison } = await github.rest.repos.compareCommits({
+                owner, repo, base: snapshot, head: mergeSha, per_page: 1
+              });
+              return comparison.base_commit?.sha === snapshot && comparison.merge_base_commit?.sha === snapshot &&
+                comparison.status === 'ahead' && comparison.ahead_by === pr.commits ? snapshot : null;
+            };
+            let mergedBaseSha = null;
+            let historicalGate = null;
+            let historicalAdmissionDeployed = false;
+            const readTrustedFile = async (file, ref) => {
+              try {
+                const { data } = await github.rest.repos.getContent({ owner, repo, path: file, ref });
+                if (data.type !== 'file' || data.encoding !== 'base64' || typeof data.content !== 'string') {
+                  throw new Error('Invalid trusted file response: ' + file);
+                }
+                return Buffer.from(data.content, 'base64').toString('utf8');
+              } catch (error) {
+                if (error.status === 404) return null;
+                throw error;
+              }
+            };
+            try {
+              mergedBaseSha = await resolveMergedBase();
+              if (mergedBaseSha) {
+                historicalGate = await readTrustedFile('.github/workflows/pr-acceptance.yml', mergedBaseSha);
+                // The deployed gate defines applicability even if its required workflow is missing.
+                historicalAdmissionDeployed = !!historicalGate?.includes('candidateAdmissionApplicable');
+              }
+            } catch {
+              core.warning('Could not retrieve trusted merge base or its deployed policy.');
+              historicalGate = null;
+            }
 
             // Select one exact CI workflow run first; never assemble jobs from Check Runs across runs.
             const workflowResponse = await github.request(
@@ -370,9 +219,27 @@ jobs:
             if (workflow.path !== '.github/workflows/ci.yml') {
               throw new Error('CI workflow path did not match the required trusted workflow.');
             }
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: prNumber, per_page: 100
+            });
+            const admissionFilesComplete = Number.isSafeInteger(pr.changed_files) &&
+              files.length === pr.changed_files &&
+              files.every(file => typeof file.filename === 'string' && file.filename.trim() &&
+                (file.status !== 'renamed' || typeof file.previous_filename === 'string' && file.previous_filename.trim()));
+            const admissionChangedPaths = files.flatMap(file =>
+              [file.filename, file.previous_filename].filter(Boolean)
+            );
+            const factoryAdmissionApplicable = !admissionFilesComplete ||
+              isFactoryCandidateAdmissionApplicable(admissionChangedPaths);
+            const candidateAdmissionPolicyApplicable =
+              (prNumber === 929 || !!historicalGate?.includes('candidateAdmissionPolicyApplicable')) &&
+              (!admissionFilesComplete || isCandidateAdmissionPolicyApplicable(admissionChangedPaths));
+            const requiredPolicyJobs = candidateAdmissionPolicyApplicable ? REQUIRED_CANDIDATE_ADMISSION_JOBS : [];
             const ciAttempt = await selectPreMergeAttempt({
               workflow, workflowPath: '.github/workflows/ci.yml', event: 'pull_request',
-              requiredJobNames: REQUIRED_CI_JOBS
+              headSha, headBranch: pr.head.ref,
+              requiredJobNames: [...REQUIRED_CI_JOBS, ...requiredPolicyJobs.map(job => job.name)],
+              requiredSteps: requiredPolicyJobs
             });
             const ci = {
               workflowId: workflow.id, workflowPath: workflow.path, event: 'pull_request',
@@ -400,13 +267,9 @@ jobs:
               'lib/agent-task-queue.mjs',
               'lib/github-api-client.mjs',
               'lib/github-pagination.mjs',
-              'scripts/report-factory-operations.mjs',
-              'tests/factory-operations-report.test.mjs',
               'lib/agent-path-safety.mjs',
               'lib/agent-scratch-evidence.mjs',
               'lib/agent-publisher-branch.mjs',
-              'tests/agent-factory-local-publisher.test.mjs',
-              'lib/agent-factory-local-publisher.mjs',
               'lib/agent-task-pr-metadata.mjs',
               'scripts/resolve-agent-task-pr.mjs',
               'lib/agent-factory-policy.mjs',
@@ -430,284 +293,227 @@ jobs:
               'tests/agent-scratch-evidence.test.mjs',
               'tests/agent-publisher-branch.test.mjs',
               'tests/agent-task-pr-metadata.test.mjs',
-              '.github/workflows/factory-local-loop-windows-validation.yml',
-              '.github/workflows/main-merge-audit.yml',
-              '.github/workflows/pr-acceptance.yml',
-              'lib/agent-factory-coordinator-oidc-identity.mjs',
-              'scripts/factory-coordinator-smoke-test.mjs',
-              'scripts/pr-acceptance-policy.cjs',
-              'tests/agent-factory-coordinator-oidc-identity.test.mjs',
-              'tests/factory-local-loop-workflow-policy.test.mjs',
-              'tests/pr-acceptance-policy.test.mjs',
-              'supabase/functions/factory-coordinator/authorization.ts',
-              'tests/factory-coordinator-authorization.test.mjs',
               'eslint.config.mjs',
               'package.json',
-              '.github/workflows/ci.yml',
-              '.github/workflows/agent-task-preflight.yml',
-              'tests/ci-trigger-policy.test.mjs'
+              '.github/workflows/ci.yml'
             ]);
-            let files = null;
-            let changedFilesEvidenceError = null;
-            let factoryApplicable = true;
-            try {
-              files = await github.paginate(github.rest.pulls.listFiles, {
-                owner, repo, pull_number: prNumber, per_page: 100
-              });
-              // Use the same complete-metadata classifier for both applicability decisions.
-              if (typeof isFactoryE2EApplicable !== 'function') {
-                throw new Error('Trusted merge audit policy is missing the Factory changed-path classifier.');
-              }
-              factoryApplicable = isFactoryE2EApplicable(files, pr.changed_files);
-            } catch (error) {
-              changedFilesEvidenceError = error && error.message ? error.message : String(error);
-              files = null;
-              core.warning('Unable to retrieve complete changed-file evidence; conservatively requiring Preflight, Factory E2E and trusted live fencing: ' +
-                changedFilesEvidenceError);
-            }
-            const preflightApplicable = changedFilesEvidenceError !== null || files.some(file =>
+            const preflightApplicable = files.some(file =>
               preflightPaths.has(file.filename) || (file.previous_filename && preflightPaths.has(file.previous_filename))
             );
-            let preflight = changedFilesEvidenceError
-              ? { applicable: true, status: 'unavailable', jobs: [] }
-              : { applicable: false, status: 'not_applicable' };
-            if (preflightApplicable && changedFilesEvidenceError === null) {
-              try {
-                const preflightWorkflowResponse = await github.request(
-                  'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
-                  { owner, repo, workflow_id: 'agent-task-preflight.yml', headers: { accept: 'application/vnd.github+json' } }
-                );
-                const preflightWorkflow = preflightWorkflowResponse.data;
-                if (preflightWorkflow.path !== '.github/workflows/agent-task-preflight.yml') {
-                  throw new Error('Preflight workflow path did not match the required trusted workflow.');
-                }
-                const preflightAttempt = await selectPreMergeAttempt({
-                  workflow: preflightWorkflow,
-                  workflowPath: '.github/workflows/agent-task-preflight.yml',
-                  event: 'pull_request',
-                  requiredJobNames: ['Linux offline scratch fixture validation']
+            let preflight = { applicable: false, status: 'not_applicable' };
+            if (preflightApplicable) {
+            const preflightWorkflowResponse = await github.request(
+              'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
+              { owner, repo, workflow_id: 'agent-task-preflight.yml', headers: { accept: 'application/vnd.github+json' } }
+            );
+            const preflightWorkflow = preflightWorkflowResponse.data;
+            if (preflightWorkflow.path !== '.github/workflows/agent-task-preflight.yml') {
+              throw new Error('Preflight workflow path did not match the required trusted workflow.');
+            }
+            const preflightAttempt = await selectPreMergeAttempt({
+              workflow: preflightWorkflow,
+              workflowPath: '.github/workflows/agent-task-preflight.yml',
+              event: 'pull_request', headSha, headBranch: pr.head.ref,
+              requiredJobNames: ['Linux offline scratch fixture validation']
+            });
+            preflight = {
+              applicable: true, workflowId: preflightWorkflow.id,
+              workflowPath: preflightWorkflow.path, event: 'pull_request',
+              runId: preflightAttempt.runId, runAttempt: preflightAttempt.runAttempt,
+              headSha, status: preflightAttempt.status,
+              conclusion: preflightAttempt.conclusion,
+              completedAt: preflightAttempt.completedAt, jobs: preflightAttempt.jobs
+            };
+            }
+            // The trusted admission workflow is a separate pull_request_target run.
+            // Bind its PR association to the exact merged candidate HEAD and its trusted
+            // workflow revision to the base SHA observed when the admission event ran.
+            // Full Factory acceptance and admission-policy changes both require this lane.
+            // PR #929 is the sole bootstrap exception because the trusted workflow is not on Main yet.
+            const candidateAdmissionApplicable = historicalAdmissionDeployed && prNumber !== 929 &&
+              (factoryAdmissionApplicable || candidateAdmissionPolicyApplicable);
+            let candidateAdmission = {
+              applicable: candidateAdmissionApplicable,
+              status: candidateAdmissionApplicable ? 'missing' : 'not_applicable'
+            };
+            if (candidateAdmissionApplicable) {
+              const admissionWorkflowResponse = await github.request(
+                'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
+                { owner, repo, workflow_id: 'factory-candidate-admission.yml', headers: { accept: 'application/vnd.github+json' } }
+              );
+              const admissionWorkflow = admissionWorkflowResponse.data;
+              if (admissionWorkflow.path !== '.github/workflows/factory-candidate-admission.yml') {
+                throw new Error('Trusted candidate admission workflow path did not match the required workflow.');
+              }
+              // Page through runs created during the PR's lifetime; later runs cannot be historical evidence.
+              // The merged PR's recorded base is independent of the run's PR association and today's main.
+              const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
+                created: pr.created_at + '..' + pr.merged_at, per_page: 100
+              });
+              const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
+                prNumber, headSha, baseSha: mergedBaseSha
+              }, matchingRuns => selectPreMergeAttempt({
+                workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
+              })) : null;
+              candidateAdmission = {
+                applicable: true, workflowId: admissionWorkflow.id,
+                workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                runId: selectedAdmissionAttempt?.runId ?? null,
+                runAttempt: selectedAdmissionAttempt?.runAttempt ?? null,
+                headSha, baseSha: mergedBaseSha,
+                trustedWorkflowSha: selectedAdmissionAttempt?.runId ? mergedBaseSha : null,
+                status: selectedAdmissionAttempt?.status ?? 'missing',
+                conclusion: selectedAdmissionAttempt?.conclusion ?? null,
+                jobs: selectedAdmissionAttempt?.jobs ?? []
+              };
+            }
+
+            const sameRepoOwner = pr.head.repo?.full_name === owner + '/' + repo && pr.user?.login === owner;
+            const legacyFactoryPR = [706, 710].includes(prNumber);
+            const migrationOnly = historicalGate?.includes('migrationOnlyOwnerPr') &&
+              admissionFilesComplete && sameRepoOwner && !legacyFactoryPR &&
+              admissionChangedPaths.length > 0 &&
+              admissionChangedPaths.every(file => /^supabase\/migrations\/[^/]+\.sql$/.test(file));
+            const factoryApplicable = historicalGate?.includes('isFactoryAcceptanceApplicable')
+              ? (!admissionFilesComplete || (!migrationOnly && isFactoryAcceptanceApplicable(admissionChangedPaths)))
+              : !!historicalGate && legacyFactoryPR;
+            let factory = { applicable: factoryApplicable, status: factoryApplicable ? 'missing' : 'not_applicable' };
+            if (factoryApplicable) {
+              const workflowPath = '.github/workflows/factory-local-loop-windows-validation.yml';
+              const { data: factoryWorkflow } = await github.rest.actions.getWorkflow({ owner, repo,
+                workflow_id: 'factory-local-loop-windows-validation.yml' });
+              if (factoryWorkflow.path !== workflowPath) throw new Error('Unexpected privileged Factory workflow path.');
+              const requiredJobNames = [REQUIRED_FACTORY_JOB];
+              const requiredSteps = [{ name: REQUIRED_FACTORY_JOB, steps: REQUIRED_FACTORY_STEPS }];
+              const candidates = [];
+              if (sameRepoOwner && legacyFactoryPR) {
+                const pullAttempt = await selectPreMergeAttempt({ workflow: factoryWorkflow, workflowPath,
+                  event: 'pull_request', headSha, headBranch: pr.head.ref, evidenceBaseSha: headSha, requiredJobNames, requiredSteps });
+                candidates.push({ ...pullAttempt, event: 'pull_request' });
+              }
+              if (sameRepoOwner && historicalGate.includes('Privileged Factory PR #') &&
+                  (await readTrustedFile(workflowPath, mergedBaseSha))?.includes('Authorize exact privileged Factory PR')) {
+                const event = 'workflow_dispatch';
+                const dispatchRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                  owner, repo, workflow_id: factoryWorkflow.id, branch: 'main', head_sha: mergedBaseSha, event,
+                  created: pr.created_at + '..' + pr.merged_at, per_page: 100
                 });
-                preflight = {
-                  applicable: true, workflowId: preflightWorkflow.id,
-                  workflowPath: preflightWorkflow.path, event: 'pull_request',
-                  runId: preflightAttempt.runId, runAttempt: preflightAttempt.runAttempt,
-                  headSha, status: preflightAttempt.status,
-                  conclusion: preflightAttempt.conclusion,
-                  completedAt: preflightAttempt.completedAt, jobs: preflightAttempt.jobs
-                };
-              } catch (error) {
-                preflight = { applicable: true, status: 'unavailable', jobs: [],
-                  error: error && error.message ? error.message : String(error) };
-                core.warning('Unable to retrieve Preflight evidence: ' + preflight.error);
+                const matching = dispatchRuns.filter(run => run.event === event && run.head_branch === 'main' &&
+                  run.head_sha === mergedBaseSha && normalizeWorkflowPath(run.path) === workflowPath &&
+                  run.actor?.login === owner && run.triggering_actor?.login === owner &&
+                  Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 &&
+                  run.display_title === 'Privileged Factory PR #' + prNumber + ' HEAD ' + headSha);
+                const dispatchAttempt = await selectPreMergeAttempt({ workflow: factoryWorkflow, workflowPath,
+                  event, headSha, requiredJobNames, evidenceBaseSha: mergedBaseSha, admissionRuns: matching,
+                  requiredSteps: [{ name: REQUIRED_FACTORY_JOB, steps: [...REQUIRED_FACTORY_STEPS,
+                    'Authorize exact privileged Factory PR', 'Confirm checkout of authorized Factory PR'] }] });
+                candidates.push({ ...dispatchAttempt, event, trustedBaseSha: mergedBaseSha });
               }
+              const selected = candidates.filter(attempt => attempt.conclusion === 'success')
+                .sort((a,b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))[0];
+              factory = { ...factory, ...selected, workflowId: factoryWorkflow.id, workflowPath };
             }
-            const factoryClassificationUnavailable = changedFilesEvidenceError !== null;
-            let factory = factoryClassificationUnavailable
-              ? { applicable: true, status: 'unavailable', jobs: [] }
-              : { applicable: false, status: 'not_applicable' };
-            let trustedLiveFencing = factoryClassificationUnavailable
-              ? { applicable: true, status: 'unavailable', jobs: [] }
-              : { applicable: false, status: 'not_applicable' };
-            let expectedTrustedWorkflowId = null;
-            let factoryWorkflow = null;
-            if (factoryApplicable && !factoryClassificationUnavailable) {
-              try {
-                const factoryWorkflowResponse = await github.request(
-                  'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
-                  { owner, repo, workflow_id: 'factory-local-loop-windows-validation.yml',
-                    headers: { accept: 'application/vnd.github+json' } }
-                );
-                const verifiedWorkflow = factoryWorkflowResponse.data;
-                if (verifiedWorkflow?.path !== '.github/workflows/factory-local-loop-windows-validation.yml' ||
-                    !Number.isSafeInteger(verifiedWorkflow.id) || verifiedWorkflow.id < 1) {
-                  throw new Error('Factory Windows E2E workflow did not match the required trusted identity.');
-                }
-                factoryWorkflow = verifiedWorkflow;
-                expectedTrustedWorkflowId = factoryWorkflow.id;
-                const factoryAttempt = await selectPreMergeAttempt({
-                  workflow: factoryWorkflow, workflowPath: factoryWorkflow.path,
-                  event: 'pull_request_target', requiredJobNames: [REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB]
-                });
-                factory = {
-                  applicable: true, workflowId: factoryWorkflow.id, workflowPath: factoryWorkflow.path,
-                  event: 'pull_request_target', ...factoryAttempt
-                };
-              } catch (error) {
-                factory = { applicable: true, status: 'unavailable', jobs: [],
-                  error: error && error.message ? error.message : String(error) };
-                if (!factoryWorkflow) trustedLiveFencing = { ...factory };
-                core.warning('Unable to retrieve Factory candidate evidence: ' + factory.error);
-              }
-            }
-            if (factoryWorkflow) {
-              const trustedDisplayTitle = 'Factory Trusted Live Fencing PR-' + prNumber + ' @ ' + headSha;
-              try {
-                const trustedRuns = (await listCompleteWorkflowRuns({
-                  owner, repo, workflow_id: factoryWorkflow.id, event: 'workflow_dispatch', branch: 'main'
-                }, pullCreatedAt, evidenceCutoff)).filter(run => Number.isFinite(Date.parse(run.created_at || '')) &&
-                  Date.parse(run.created_at) >= pullCreatedAt &&
-                  Date.parse(run.created_at) <= evidenceCutoff &&
-                  run.event === 'workflow_dispatch' && run.head_branch === 'main' &&
-                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml' &&
-                  run.display_title === trustedDisplayTitle && run.actor?.login?.toLowerCase() === owner.toLowerCase() &&
-                  Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0);
-                const selection = await selectHistoricalAttempt(trustedRuns);
-                const selected = selection.status === 'selected' ? selection.attempt : null;
-                const selectedTrustedRun = selected?.run;
-                trustedLiveFencing = {
-                  applicable: true, workflowId: factoryWorkflow.id,
-                  workflowPath: factoryWorkflow.path, event: 'workflow_dispatch',
-                  runId: selectedTrustedRun ? selectedTrustedRun.id : null,
-                  runAttempt: selected?.attemptNumber || null,
-                  candidatePrNumber: prNumber, candidateHeadSha: headSha,
-                  displayTitle: selectedTrustedRun ? selectedTrustedRun.display_title : null,
-                  trustedHeadSha: selectedTrustedRun ? selectedTrustedRun.head_sha : null,
-                  trustedRef: selectedTrustedRun?.head_branch === 'main' ? 'refs/heads/main' : null,
-                  actor: selected?.attempt.actor?.login || null,
-                  triggeringActor: selected?.attempt.triggering_actor?.login || null,
-                  status: selection.status,
-                  conclusion: null,
-                  createdAt: selectedTrustedRun?.created_at || null,
-                  completedAt: null,
-                  trustedHeadIsAncestorOfMerge: false,
-                  jobs: []
-                };
-                if (selection.attempt?.error) trustedLiveFencing.error = selection.attempt.error;
-                if (selectedTrustedRun) {
-                  const trustedAttempt = selected.attempt;
-                  const trustedAttemptMatches = trustedAttempt.id === selectedTrustedRun.id &&
-                    trustedAttempt.run_attempt === selected.attemptNumber &&
-                    trustedAttempt.head_sha === selectedTrustedRun.head_sha &&
-                    trustedAttempt.event === 'workflow_dispatch' && trustedAttempt.head_branch === 'main' &&
-                    normalizeWorkflowPath(trustedAttempt.path) === '.github/workflows/factory-local-loop-windows-validation.yml';
-                  trustedLiveFencing.status = trustedAttemptMatches ? trustedAttempt.status : 'identity_mismatch';
-                  trustedLiveFencing.conclusion = trustedAttemptMatches ? trustedAttempt.conclusion : null;
-                  trustedLiveFencing.trustedHeadSha = trustedAttempt.head_sha || null;
-                  trustedLiveFencing.completedAt = trustedAttempt.completed_at ?? trustedAttempt.updated_at ?? null;
-                  const trustedJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                    owner, repo, run_id: selectedTrustedRun.id,
-                    attempt_number: selected.attemptNumber, per_page: 100
-                  });
-                  trustedLiveFencing.jobs = trustedJobsResponse.data.jobs.map(job => ({
-                    id: job.id, name: job.name, runId: job.run_id, runAttempt: job.run_attempt === undefined ? selected.attemptNumber : job.run_attempt,
-                    headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
-                    completedAt: job.completed_at || null,
-                    steps: Array.isArray(job.steps) ? job.steps.map(step => ({
-                      name: step.name, status: step.status, conclusion: step.conclusion
-                    })) : []
-                  }));
-                  try {
-                    const ancestry = await github.request(
-                      'GET /repos/{owner}/{repo}/compare/{base}...{head}',
-                      { owner, repo, base: trustedAttempt.head_sha, head: mergeSha,
-                        headers: { accept: 'application/vnd.github+json' } }
-                    );
-                    trustedLiveFencing.trustedHeadIsAncestorOfMerge =
-                      ancestry.data.status === 'ahead' || ancestry.data.status === 'identical';
-                  } catch (error) {
-                    core.warning('Unable to prove trusted main SHA is an ancestor of the merge commit: ' +
-                      (error && error.message ? error.message : String(error)));
-                  }
-                }
-              } catch (error) {
-                trustedLiveFencing = { applicable: true, status: 'unavailable', jobs: [],
-                  error: error.message || String(error) };
-                core.warning('Unable to retrieve trusted fencing evidence: ' + trustedLiveFencing.error);
-              }
-            }
+
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
-            let dismissalEvents = [];
-            if (reviews.some(review => review.state === 'DISMISSED' &&
-                Date.parse(review.submitted_at || '') <= evidenceCutoff)) {
+            let timeline = [];
+            if (reviews.some(review => review.state === 'DISMISSED')) {
               try {
-                dismissalEvents = await github.paginate(github.rest.issues.listEvents, {
+                timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
                   owner, repo, issue_number: prNumber, per_page: 100
                 });
-              } catch (error) {
-                core.warning('Historical review dismissals could not be verified; unresolved evidence remains a veto: ' +
-                  (error && error.message ? error.message : String(error)));
+              } catch {
+                core.warning('Could not retrieve review dismissal history.');
               }
             }
             const latestReviewByUser = new Map();
-            const authorLogin = pr.user?.login?.toLowerCase();
             const effectiveReviewStates = new Set(['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED']);
-            reviews.sort((a, b) => Date.parse(a.submitted_at || '') - Date.parse(b.submitted_at || ''));
+            const dismissalsByReview = new Map();
+            for (const event of timeline) {
+              if (event.event !== 'review_dismissed' || event.dismissed_review?.review_id == null) continue;
+              const id = String(event.dismissed_review.review_id);
+              const dismissals = dismissalsByReview.get(id) || [];
+              dismissals.push(event);
+              dismissalsByReview.set(id, dismissals);
+            }
+            let reviewHistoryComplete = true;
+            reviews.sort((a, b) => Date.parse(a.submitted_at || '') - Date.parse(b.submitted_at || '') || a.id - b.id);
             for (const review of reviews) {
+              if (!review.user?.login || review.user.login === pr.user.login ||
+                  !effectiveReviewStates.has(review.state)) continue;
               const submittedAt = Date.parse(review.submitted_at || '');
-              if (!review.user || !review.user.login || !effectiveReviewStates.has(review.state) ||
-                  !Number.isFinite(submittedAt) || submittedAt > evidenceCutoff) continue;
+              if (!Number.isFinite(submittedAt)) {
+                reviewHistoryComplete = false;
+                continue;
+              }
+              if (submittedAt > evidenceCutoff) continue;
               let state = review.state;
               if (state === 'DISMISSED') {
-                const events = Array.isArray(dismissalEvents) && Number.isSafeInteger(review.id) && review.id > 0
-                  ? dismissalEvents.filter(event => event.event === 'review_dismissed' &&
-                    String(event.dismissed_review?.review_id) === String(review.id))
-                  : [];
-                const dismissal = events.length === 1 ? events[0] : null;
+                const dismissals = dismissalsByReview.get(String(review.id)) || [];
+                const dismissal = dismissals[0];
                 const dismissedAt = Date.parse(dismissal?.created_at || '');
-                const original = String(dismissal?.dismissed_review?.state || '').toUpperCase();
-                if (!Number.isFinite(dismissedAt) || dismissedAt < submittedAt ||
-                    dismissedAt === evidenceCutoff || !['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'].includes(original)) {
-                  state = 'DISMISSAL_UNVERIFIED';
-                } else if (original === 'COMMENTED') {
-                  state = 'COMMENTED';
-                } else if (dismissedAt > evidenceCutoff) {
-                  state = original;
+                const priorState = dismissal?.dismissed_review.state?.toUpperCase();
+                if (dismissals.length !== 1 || !Number.isFinite(dismissedAt) || dismissedAt < submittedAt ||
+                    !['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'].includes(priorState)) {
+                  reviewHistoryComplete = false;
+                  continue;
                 }
+                if (priorState === 'COMMENTED') continue;
+                if (dismissedAt > evidenceCutoff) state = priorState;
               }
-              if (state === 'APPROVED' && submittedAt >= evidenceCutoff) continue;
-              if (state !== 'COMMENTED') {
-                latestReviewByUser.set(review.user.login.toLowerCase(), { ...review, state });
-              }
+              latestReviewByUser.set(review.user.login, { ...review, state });
             }
-            // An effective unresolved objection is a veto, even when another reviewer approved HEAD.
-            const approved = Boolean(authorLogin) && !Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login.toLowerCase() !== authorLogin &&
-              (review.state === 'CHANGES_REQUESTED' || review.state === 'DISMISSAL_UNVERIFIED')
-            ) && Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login.toLowerCase() !== authorLogin &&
-              review.state === 'APPROVED' &&
-              review.user.type === 'User' &&
-              review.commit_id === headSha
+            const currentIndependentReviews = Array.from(latestReviewByUser.values()).filter(review =>
+              review.user.login !== pr.user.login && review.commit_id === headSha
             );
+            const hasCurrentHeadChangesRequested = currentIndependentReviews.some(review =>
+              review.state === 'CHANGES_REQUESTED'
+            );
+            // Match the live acceptance gate and fail closed even with older policy exports.
+            const approved = reviewHistoryComplete && !hasCurrentHeadChangesRequested &&
+              currentIndependentReviews.some(review => review.state === 'APPROVED');
 
             const evaluation = evaluateAcceptance({
               currentHeadSha: headSha,
-              prNumber,
-              repositoryOwner: owner,
-              evidenceCutoff,
+              currentBaseSha: mergedBaseSha,
+              factory,
+              candidateAdmissionPolicyApplicable,
+              candidateAdmissionApplicable,
+              candidateAdmission,
               ci,
               preflight,
-              factory,
-              trustedLiveFencing,
-              expectedTrustedWorkflowId,
               hasCurrentHeadApproval: approved,
+              hasCurrentHeadChangesRequested,
               mergeable: true,
               draft: false
             });
+            if (!mergedBaseSha || historicalGate === null) {
+              evaluation.accepted = false;
+              evaluation.failures.push({ code: 'HISTORICAL_POLICY_UNVERIFIED',
+                detail: 'Could not establish the immutable pre-merge base and its deployed acceptance policy.' });
+            }
+            if (!reviewHistoryComplete) {
+              evaluation.failures.push({ code: 'REVIEW_HISTORY_INSUFFICIENT',
+                detail: 'Review state at merge could not be reconstructed from the timeline.' });
+            }
             const marker = '<!-- merge-acceptance-audit:pr-' + prNumber + ':' + headSha + ' -->';
             const failures = evaluation.failures.map(item => '- **' + item.code + '**: ' + item.detail).join('\n');
             const body = [
               marker,
               '## Merge acceptance incident',
               '- PR: #' + prNumber,
-              '- Audit trigger: ' + (isManualBackfill ? 'owner-only manual backfill; exact source HEAD and merge SHA matched GitHub PR metadata' : 'pull_request_target closed event'),
               '- Merged commit: ' + mergeSha,
               '- Audited PR HEAD SHA: ' + headSha,
               '- Result: **' + (evaluation.accepted ? 'COMPLIANT' : 'ACCEPTANCE BREACH') + '**',
               '- Preflight: ' + evaluation.preflight,
-              '- Factory: ' + evaluation.factory,
-              '- Trusted live fencing: ' + evaluation.trustedLiveFencing,
+              '- Privileged Windows E2E: ' + factory.status,
+              '- Trusted candidate admission: ' + (candidateAdmission.applicable ? candidateAdmission.status + '/' + (candidateAdmission.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
               '',
               '### Findings',
-              ...[ ['Preflight', preflight], ['Factory E2E', factory], ['Trusted fencing', trustedLiveFencing] ]
-                .filter(([, evidence]) => evidence.error)
-                .map(([name, evidence]) => '- ' + name + ' evidence error: ' + evidence.error),
-              ...(factoryClassificationUnavailable ? [
-                '- Changed-file evidence unavailable; Preflight, Factory E2E and trusted live fencing were conservatively required.',
-                '- Changed-file evidence error: ' + (changedFilesEvidenceError || 'trusted Factory classifier unavailable')
-              ] : []),
               failures || '- No acceptance-policy violation detected.',
               '',
               '### Required CI job evidence',

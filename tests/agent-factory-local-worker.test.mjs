@@ -30,16 +30,33 @@ test("scratch cleanup retries transient Windows file locks and remains bounded",
   assert.deepEqual(delays, [25, 25]);
 });
 
-test("scratch cleanup does not retry permanent errors or hide exhaustion", async () => {
+test("scratch cleanup retries transient Windows EACCES locks but remains bounded", async () => {
+  let attempts = 0;
+  const delays = [];
+  const result = await removeLocalFactoryScratchDirectory("scratch", {
+    retries: 2,
+    retryDelayMs: 10,
+    sleep: async (milliseconds) => { delays.push(milliseconds); },
+    remove: async () => {
+      attempts += 1;
+      if (attempts < 3) throw Object.assign(new Error("transient access denied while a file handle is open"), { code: "EACCES" });
+    },
+  });
+  assert.deepEqual(result, { attempts: 3, removed: true });
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [10, 10]);
+});
+
+test("scratch cleanup does not retry permanent errors or hide retry exhaustion", async () => {
   let attempts = 0;
   await assert.rejects(removeLocalFactoryScratchDirectory("scratch", {
     retries: 5,
     sleep: async () => assert.fail("permanent errors must not sleep"),
     remove: async () => {
       attempts += 1;
-      throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+      throw Object.assign(new Error("invalid path"), { code: "EINVAL" });
     },
-  }), (error) => error.code === "EACCES");
+  }), (error) => error.code === "EINVAL");
   assert.equal(attempts, 1);
 
   attempts = 0;
@@ -48,9 +65,9 @@ test("scratch cleanup does not retry permanent errors or hide exhaustion", async
     sleep: async () => {},
     remove: async () => {
       attempts += 1;
-      throw Object.assign(new Error("still busy"), { code: "EBUSY" });
+      throw Object.assign(new Error("still access denied"), { code: "EACCES" });
     },
-  }), (error) => error.code === "EBUSY");
+  }), (error) => error.code === "EACCES");
   assert.equal(attempts, 3);
 });
 
@@ -140,7 +157,7 @@ test("local agent worker accepts only after separate generated and trusted Oracl
     taskId,
     // Pure fixture identity: no remote publication occurs in this test.
     repository: "X84657465/global-citizen-ai-network",
-    baseBranch: "factory-oracle-fixture-base",
+    baseBranch,
     baseSha,
     contractSha256: trustedOracleContract.contract_sha256,
   });

@@ -74,9 +74,8 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     if (path === "/actions/workflows/agent-task-preflight.yml/runs") return { workflow_runs: [] };
     if (path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs") return { workflow_runs: [{
       id: 103, run_attempt: 2, head_sha: head, head_branch: "factory/work", head_repository: { id: 11, full_name: repository },
-      repository: { id: 22 }, event: "pull_request_target",
-      path: ".github/workflows/factory-local-loop-windows-validation.yml@main",
-      display_title: "Factory candidate validation PR-7 @ " + head + " base " + main,
+      repository: { id: 22 }, event: "pull_request",
+      path: ".github/workflows/factory-local-loop-windows-validation.yml@factory/work",
       status: "queued", conclusion: null, created_at: created,
       pull_requests: [{ number: 7,
         head: { ref: "factory/work", sha: head, repo: { id: 11 } },
@@ -86,9 +85,6 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
       { id: 77, name: policy.REQUIRED_FACTORY_JOB, status: "queued", conclusion: null,
         run_id: 103, run_attempt: 2, head_sha: head,
         check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/77" },
-      { id: 79, name: policy.REQUIRED_FACTORY_AGENT_JOB, status: "queued", conclusion: null,
-        run_id: 103, run_attempt: 2, head_sha: head,
-        check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/79" },
     ] };
     if (path === "/commits/" + head + "/check-runs") {
       return { check_runs: [
@@ -101,8 +97,6 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
           app: { id: 99999, slug: "external-quality-app" } },
         { id: 6, head_sha: head, name: "Linux offline scratch fixture validation", conclusion: "failure",
           app: { id: 99999, slug: "external-quality-app" } },
-        { id: 79, head_sha: head, name: policy.REQUIRED_FACTORY_AGENT_JOB, status: "queued", conclusion: null,
-          app: { id: 15368, slug: "github-actions" }, check_suite: { id: 24 } },
         ...(collision ? [
           { id: 7, head_sha: head, name: policy.REQUIRED_CI_JOBS[0], status: "completed", conclusion: "failure",
             app: { id: 15368, slug: "github-actions" }, check_suite: { id: 21 } },
@@ -131,7 +125,7 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   assert.match(report, /Factory 路徑分類 FACTORY_CHANGE/);
   assert.match(report, /獨立 GitHub 核准 MISSING/);
   assert.match(report, /Preflight `NO_RUN`/);
-  assert.match(report, /Factory E2E `QUEUED`.*2 Jobs.*Windows local queue, worker and SQLite read-back = QUEUED.*Linux Ollama agent and sandbox read-back = QUEUED/);
+  assert.match(report, /Factory E2E `QUEUED`.*1 Job.*Windows local queue, worker and SQLite read-back = QUEUED/);
   assert.match(report, /Acceptance Gate `FAILURE`/);
   assert.doesNotMatch(report, /Acceptance Gate `(?:CANCELLED|IN_PROGRESS)`/);
   assert.match(report, /Persist candidate or system CI failures `FAILURE`/);
@@ -176,13 +170,14 @@ test("daily report does not show independent approval while another reviewer obj
     user: { login, type: "User" }, state, submitted_at, commit_id,
   });
   const approval = review("alice", "APPROVED");
-  const objection = review("bob", "CHANGES_REQUESTED", created, main);
+  const objection = review("bob", "CHANGES_REQUESTED");
   for (const [reviews, expected] of [
     [[approval, objection], "MISSING"],
     [[approval, objection, review("bob", "COMMENTED", "2026-11-28T00:01:00Z")], "MISSING"],
     [[approval, objection, review("BOB", "DISMISSED", "2026-11-28T00:02:00Z")], "APPROVED"],
     [[approval, objection, review("bob", "APPROVED", "2026-11-28T00:02:00Z")], "APPROVED"],
     [[approval, review("OWNER", "CHANGES_REQUESTED")], "APPROVED"],
+    [[approval, review("bob", "CHANGES_REQUESTED", created, main)], "APPROVED"],
   ]) {
     const { api } = fixture();
     const request = api.request.bind(api);
@@ -271,6 +266,7 @@ test("daily report scopes Factory E2E history to exact candidate SHA before pagi
       targetPages += 1;
       assert.equal(url.searchParams.get("head_sha"), head);
       assert.equal(url.searchParams.get("branch"), "factory/work");
+      assert.equal(url.searchParams.get("event"), "pull_request");
       assert.ok(url.searchParams.get("created"), "workflow history must be bounded by a documented created range");
       assert.equal(url.searchParams.get("sort"), null, "do not rely on undocumented sort parameters");
       assert.equal(url.searchParams.get("direction"), null, "do not rely on undocumented direction parameters");
@@ -332,7 +328,6 @@ test("daily report fails closed when equal-time exact candidates straddle a page
       if (url.searchParams.get("page") === "1") {
         const unrelated = Array.from({ length: 99 }, (_, index) => ({
           ...match, id: 3000 + index,
-          display_title: "Factory candidate validation PR-999 @ " + head + " base " + main,
           created_at: new Date(Date.parse("2026-11-28T00:59:00Z") - index * 35_000).toISOString(),
           pull_requests: [{ number: 999, head: match.pull_requests[0].head, base: match.pull_requests[0].base }],
         }));
@@ -448,37 +443,29 @@ test("daily report locates an exact main run before the Git commit timestamp", a
   assert.ok(called.some(({ path }) => path === "/pulls/7"));
 });
 
-test("daily report excludes metadata-only Preflight runs without masking actual failed validation", async () => {
-  for (const outcome of ["success", "failure", "missing"]) {
-    const {api} = fixture();
-    const request = api.request.bind(api);
-    const metadata = {id:107, run_attempt:1, head_sha:head, head_branch:"factory/work",
-      event:"pull_request", path:".github/workflows/agent-task-preflight.yml@factory/work",
-      display_title:"Preflight metadata-only — " + head, status:"completed", conclusion:"skipped",
-      created_at:"2026-11-28T00:30:00Z", head_repository:{id:11,full_name:repository}, repository:{id:22},
-      pull_requests:[{number:7,head:{sha:head,ref:"factory/work",repo:{id:11}},base:{ref:"main",repo:{id:22}}}]};
-    const validation = {...metadata,id:106,display_title:"AI Agent Task Preflight — " + head,
-      created_at:"2026-11-28T00:15:00Z",conclusion:outcome};
-    const requested = [];
-    api.request = async suffix => {
-      const path = new URL("https://api.github.com" + suffix).pathname;
-      if (path.endsWith("/actions/workflows/agent-task-preflight.yml/runs")) return {workflow_runs:
-        outcome === "missing" ? [metadata] : [metadata,validation]};
-      if (path.includes("/actions/runs/107/")) {
-        requested.push(107);
-        return {jobs:[]};
-      }
-      if (path.endsWith("/actions/runs/106/attempts/1/jobs")) {
-        requested.push(106);
-        return {jobs:[{name:"Linux offline scratch fixture validation",run_id:106,run_attempt:1,
-          head_sha:head,status:"completed",conclusion:outcome,steps:[{name:"test"}]}]};
-      }
-      return request(suffix);
-    };
-    const {report,complete} = await buildFactoryOperationsReport({api,repository,now});
-    assert.equal(complete,true,report);
-    assert.ok(report.includes("Preflight " + String.fromCharCode(96) +
-      (outcome === "missing" ? "NO_RUN" : outcome.toUpperCase()) + String.fromCharCode(96)),report);
-    assert.deepEqual(requested,outcome === "missing" ? [] : [106]);
-  }
+test("daily report retains the latest exact-head Preflight result even when an earlier run succeeded", async () => {
+  const { api, called } = fixture();
+  const request = api.request.bind(api);
+  const newer = {
+    id: 107, run_attempt: 2, head_sha: head, head_branch: "factory/work",
+    event: "pull_request", path: ".github/workflows/agent-task-preflight.yml@factory/work",
+    status: "completed", conclusion: "failure", created_at: "2026-11-28T00:30:00Z",
+    pull_requests: [{ number: 7, head: { ref: "factory/work" }, base: { ref: "main" } }],
+  };
+  const older = { ...newer, id: 106, conclusion: "success", created_at: "2026-11-28T00:15:00Z" };
+  api.request = async (suffix) => {
+    const path = new URL("https://api.github.com" + suffix).pathname;
+    if (path.endsWith("/actions/workflows/agent-task-preflight.yml/runs")) {
+      return { workflow_runs: [older, newer] };
+    }
+    if (path.endsWith("/actions/runs/107/attempts/2/jobs")) {
+      return { jobs: [{ name: "Linux offline scratch fixture validation", run_id: 107, run_attempt: 2,
+        head_sha: head, status: "completed", conclusion: "failure", steps: [{ name: "test" }] }] };
+    }
+    return request(suffix);
+  };
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true, report);
+  assert.match(report, /Preflight `FAILURE`.*actions\/runs\/107/);
+  assert.ok(called.every(({ path }) => !path.includes("/actions/runs/106/")));
 });

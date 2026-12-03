@@ -12,7 +12,7 @@ const requiredJobNames = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
   "Windows Ollama and local execution integration",
-  "Windows Supabase migrations, PostgreSQL and RLS integration",
+  "Supabase migrations, PostgreSQL and RLS integration",
 ];
 const run = (overrides = {}) => ({
   id: 1234,
@@ -82,6 +82,12 @@ test("requires all four exact current workflow gates for CI pass", () => {
   assert.deepEqual(complete.required_jobs.map((job) => job.conclusion), [
     "success", "success", "success", "success",
   ]);
+
+  const legacyDatabase = { ...jobs[3], name: "Windows Supabase migrations, PostgreSQL and RLS integration" };
+  const report = (jobs) => createCiFailureReport({ run: run({ conclusion: "success" }), jobs, expectedHeadSha: sha });
+  assert.equal(report([...jobs.slice(0, 3), legacyDatabase]).complete_ci_pass, true);
+  assert.equal(report([...jobs, legacyDatabase]).complete_ci_pass, false);
+  assert.equal(report([...jobs.slice(0, 3), { ...legacyDatabase, conclusion: "skipped" }]).complete_ci_pass, false);
 
   const missingResolver = createCiFailureReport({
     run: run({ conclusion: "success" }),
