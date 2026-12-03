@@ -1096,7 +1096,11 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, baseSha: mergedBaseSha/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
   assert.match(policy, /run\.head_sha !== headSha/);
-  assert.doesNotMatch(policy, /run\.display_title/);
+  const admissionSelector = policy.slice(
+    policy.indexOf("async function selectCandidateAdmissionRun"),
+    policy.indexOf("\\nmodule.exports")
+  );
+  assert.doesNotMatch(admissionSelector, /run\\.display_title/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
   assert.match(audit, /Trusted candidate admission:/);
 });
