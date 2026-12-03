@@ -353,6 +353,9 @@ jobs:
           $runOutput = & node scripts/factory-local.mjs run-once
           $runExitCode = $LASTEXITCODE
           $runResult = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if ($runExitCode -ne 0 -and $runResult.failure_scope -ceq "task") {
+            [System.IO.File]::AppendAllText($env:GITHUB_ENV, "AGENT_FACTORY_FAILURE_SCOPE=task`n", [System.Text.UTF8Encoding]::new($false))
+          }
           if ($runExitCode -ne 0 -or [string]$runResult.task.id -cne $taskId -or
               $runResult.claimed -ne $true -or $runResult.completed -ne $true -or
               $runResult.task.status -cne "succeeded" -or
@@ -383,8 +386,9 @@ jobs:
         id: classify-failure
         if: failure()
         run: |
-          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=system`n", [System.Text.UTF8Encoding]::new($false))
-          Write-Host "Windows/Docker/Ollama integration failure is system-scoped."
+          $scope = if ($env:AGENT_FACTORY_FAILURE_SCOPE -ceq "task") { "task" } else { "system" }
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=$scope`n", [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Windows/Docker/Ollama integration failure scope: $scope"
   database:
     # Supabase uses a run-scoped project ID and isolated ports. It does not
     # mutate durable Factory state; the one self-hosted Runner serializes it

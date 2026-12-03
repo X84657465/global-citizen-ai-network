@@ -149,6 +149,10 @@ test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle 
   assert.match(step[1], /factory-local\.mjs status/);
   assert.match(step[1], /factory-local\.mjs logs \$taskId/);
   assert.match(step[1], /FACTORY_LOCAL_OLLAMA_PLANNER_PATCH_SANDBOX_ORACLE_PASSED/);
+  assert.match(step[1], /runResult\.failure_scope -ceq "task"/,
+    "a real model/patch rejection must retain task-scoped failure classification");
+  assert.match(build[1], /\$scope = if \(\$env:AGENT_FACTORY_FAILURE_SCOPE -ceq "task"\) \{ "task" \} else \{ "system" \}/,
+    "Runner/Docker/Ollama infrastructure failures must remain system-scoped");
   assert.doesNotMatch(step[1], /GITHUB_TOKEN|secrets\.|id-token: write/,
     "the local-only smoke task must not receive publication credentials or OIDC");
 });
