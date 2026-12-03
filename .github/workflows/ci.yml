@@ -369,7 +369,8 @@ jobs:
               throw "Unable to revalidate candidate PR HEAD after Runner allocation; failing closed."
             }
             if ($pr.state -ne "open" -or $pr.head.sha -cne $env:EXPECTED_HEAD_SHA -or
-                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_HEAD_REF) -and $pr.head.ref -cne $env:EXPECTED_HEAD_REF)) {
+                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_HEAD_REF) -and $pr.head.ref -cne $env:EXPECTED_HEAD_REF) -or
+                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_LOCAL_TASK_BASE) -and $pr.base.ref -cne $env:EXPECTED_LOCAL_TASK_BASE)) {
               $current = "false"
               Write-Host "::notice::STALE_CANDIDATE: queued run no longer matches the open PR HEAD; skipping all expensive validation and state writes."
             }
@@ -1061,6 +1062,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
           EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+          EXPECTED_LOCAL_TASK_BASE: feat/factory-local-loop-v1
         run: *windows-head-check
       - name: Set up Node.js
         if: steps.head-check.outputs.current == 'true'

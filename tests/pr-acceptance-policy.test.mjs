@@ -492,7 +492,7 @@ test("trusted PR acceptance uses one immutable base/head changed-file inventory"
   assert.doesNotMatch(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
   assert.match(source, /isFactoryCandidateAdmissionApplicable\(/);
   assert.match(source, /isFactoryAcceptanceApplicable\(/);
-  assert.doesNotMatch(source, /\[706,\s*710\]\.includes\(prNumber\)/);
+  assert.match(source, /const pullRequestE2EEligible = \[706, 710\]\.includes\(prNumber\)/);
 });
 
 test("PR acceptance github-script compiles and shares one changed-file snapshot", async () => {
@@ -549,7 +549,7 @@ test("acceptance only trusts complete immutable changed-file snapshots", async (
   const begin = source.indexOf("            const comparisonFiles = ");
   const end = source.indexOf("            const preflightApplicable = ", begin);
   assert.ok(begin >= 0 && end > begin);
-  const validate = new Function("pr", "headSha", "comparison", "comparisonHead",
+  const validate = new ((async () => {}).constructor)("pr", "headSha", "comparison", "comparisonHead",
     source.slice(begin, end) + "return { inventoryComplete, changedFiles };");
   const base = "a".repeat(40);
   const exact = { base_commit: { sha: base }, commits: [{ sha }] };
@@ -568,7 +568,7 @@ test("acceptance only trusts complete immutable changed-file snapshots", async (
     ["explicit empty list", 0, [], {}, true],
   ]) {
     const comparison = { ...exact, files, ...overrides };
-    const result = validate({ base: { sha: base }, changed_files: changedCount }, sha, comparison, comparison.commits.at(-1)?.sha);
+    const result = await validate({ base: { sha: base }, changed_files: changedCount }, sha, comparison, comparison.commits.at(-1)?.sha);
     assert.equal(result.inventoryComplete, expected, name);
     if (expected) assert.deepEqual(result.changedFiles, files, name);
     else assert.equal(result.changedFiles[0].filename, "__incomplete_immutable_changed_file_inventory__", name);
@@ -1007,7 +1007,7 @@ test("merge audit uses terminal attempt updated_at only as a conservative histor
   const gateEnd = source.indexOf("const completeJobSet", gateStart);
   assert.ok(start >= 0 && end > start && gateStart > end && gateEnd > gateStart);
   const evaluate = new Function("attempt", "selectedJobs", "run", "attemptNumber", "evidenceCutoff",
-    "const admissionRuns = undefined;" + source.slice(start, end) + source.slice(gateStart, gateEnd) + "return attemptBeforeMerge && jobsBeforeMerge;");
+    "const admissionRuns = undefined, evidenceBaseSha = undefined, event = 'pull_request';" + source.slice(start, end) + source.slice(gateStart, gateEnd) + "return attemptBeforeMerge && jobsBeforeMerge;");
   const cutoff = Date.parse("2026-12-02T03:00:00Z");
   const attempt = { status: "completed", conclusion: "success",
     run_started_at: "2026-12-02T02:57:07Z", updated_at: "2026-12-02T02:57:23Z" };
@@ -1078,8 +1078,8 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(acceptance, /Factory Trusted Candidate Admission/);
   assert.match(acceptance, /event: 'pull_request_target'/);
-  assert.match(acceptance, /candidate\.head\?\.sha === headSha/);
-  assert.match(acceptance, /candidate\.base\?\.sha === pr\.base\.sha/);
+  assert.match(acceptance, /run\.head_sha === headSha/);
+  assert.match(acceptance, /' — BASE ' \+ pr\.base\.sha/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
@@ -1087,9 +1087,9 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /factoryAdmissionApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
-  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, baseSha: mergedBaseSha/);
+  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, baseSha: mergedBaseSha/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
-  assert.match(policy, /candidate\.head\?\.sha === headSha/);
+  assert.match(policy, /run\.head_sha === headSha/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
   assert.match(audit, /Trusted candidate admission:/);
 });
@@ -1119,11 +1119,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
     run_attempt: 1, head_sha: sha,
     display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + baseSha,
     updated_at: "2026-12-02T02:59:00Z",
-    pull_requests: [{
-      number: 929,
-      head: { sha, ref: "factory/candidate" },
-      base: { ref: "main", sha: baseSha }
-    }]
+    pull_requests: []
   };
   const allPaginatedRuns = [...unrelated, historical];
   assert.equal(allPaginatedRuns.slice(0, 100).some(run => run.id === historical.id), false,
@@ -1174,7 +1170,7 @@ test("acceptance changed-file inventory is bound to immutable base/head SHAs and
   assert.doesNotMatch(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
 });
 
-test("incomplete inventory retains candidate policy applicability through final evaluation", async () => {
+test("incomplete inventory holds acceptance without guessing admission applicability", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const declaration = source.match(/const candidateAdmissionPolicyApplicable = ([^;\r\n]+);/);
@@ -1185,7 +1181,8 @@ test("incomplete inventory retains candidate policy applicability through final 
     "const changedPaths = changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean));\n" +
     "const candidateAdmissionPolicyApplicable = " + declaration[1] + ";\nreturn " + (evaluation[1] || "candidateAdmissionPolicyApplicable") + ";");
   const classify = paths => paths.includes(".github/workflows/factory-candidate-admission.yml");
-  assert.equal(compute(false, [{ filename: "__incomplete_immutable_changed_file_inventory__" }], classify), true);
+  assert.equal(compute(false, [{ filename: "__incomplete_immutable_changed_file_inventory__" }], classify), false);
+  assert.match(source, /if \(!inventoryComplete\) \{\s*evaluation.accepted = false;\s*evaluation.failures.push\(\{ code: 'CHANGED_FILE_INVENTORY_INCOMPLETE'/);
   assert.equal(compute(true, [{ filename: "README.md" }], classify), false);
   assert.equal(compute(true, [{ filename: ".github/workflows/factory-candidate-admission.yml" }], classify), true);
 });
@@ -1270,28 +1267,36 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   assert.notEqual(duplicateResult.conclusion, "success", "two names for the same gate must not be accepted");
 });
 
-test("historical admission uses merge commit parent, not mutable PR base metadata", async () => {
+test("historical base distinguishes merge, squash, and single or multi-commit rebase", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
-  const start = source.indexOf("              let mergedBaseSha = null;");
-  const end = source.indexOf("              const selectedAdmissionAttempt =", start);
-  assert.ok(start >= 0 && end > start, "audit must establish actual merge parent before selecting admission");
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const resolve = new AsyncFunction("github", "owner", "repo", "mergeSha", "headSha", "core",
-    source.slice(start,end) + "\nreturn mergedBaseSha;");
-  const mergeSha = "b".repeat(40), base = "c".repeat(40);
-  const get = data => ({request: async (route, args) => {
-    assert.equal(args.ref, mergeSha);
-    return {data};
-  }});
-  const core = {warning() {}};
-  assert.equal(await resolve(get({sha:mergeSha,parents:[{sha:base},{sha}]}),"owner","repo",mergeSha,sha,core),base);
-  assert.equal(await resolve(get({sha:mergeSha,parents:[{sha:base}]}),"owner","repo",mergeSha,sha,core),base);
-  assert.equal(await resolve(get({sha:mergeSha,parents:[{sha:base},{sha:"d".repeat(40)}]}),"owner","repo",mergeSha,sha,core),null);
-  assert.equal(await resolve(get({sha:"d".repeat(40),parents:[{sha:base}]}),"owner","repo",mergeSha,sha,core),null);
-  assert.equal(await resolve({request: async () => {throw new Error("unavailable");}},"owner","repo",mergeSha,sha,core),null);
-  assert.match(source, /baseSha: mergedBaseSha/);
-  assert.match(source, /headSha, baseSha: mergedBaseSha,/);
+  const start = source.indexOf("const resolveMergedBase =");
+  const end = source.indexOf("let mergedBaseSha =", start);
+  assert.ok(start >= 0 && end > start);
+  const AsyncFunction = (async () => {}).constructor;
+  const resolve = new AsyncFunction("github", "owner", "repo", "mergeSha", "headSha", "context", "pr", "prNumber",
+    source.slice(start, end) + "return resolveMergedBase();");
+  const mergeSha = "b".repeat(40), base = "c".repeat(40), intermediate = "d".repeat(40);
+  const closed = { merged: true, number: 999, merge_commit_sha: mergeSha, head: { sha },
+    base: { ref: "main", sha: base, repo: { full_name: "owner/repo" } } };
+  const run = (parents, commits, snapshot = closed, ahead = commits) => resolve({
+    rest: { repos: {
+      getCommit: async () => ({ data: { sha: mergeSha, parents: parents.map(sha => ({ sha })) } }),
+      compareCommits: async args => {
+        assert.equal(args.base, base);
+        assert.equal(args.head, mergeSha);
+        return { data: { base_commit: { sha: base }, merge_base_commit: { sha: base }, status: "ahead", ahead_by: ahead } };
+      },
+    } },
+  }, "owner", "repo", mergeSha, sha, { eventName: snapshot ? "pull_request" : "workflow_dispatch",
+    payload: { pull_request: snapshot } }, { commits, base: { sha: intermediate } }, 999);
+  assert.equal(await run([base, sha], 3, null), base);
+  assert.equal(await run([base, intermediate], 3), null);
+  assert.equal(await run([base], 3), base, "squash");
+  assert.equal(await run([base], 1, null), base, "single-commit rebase");
+  assert.equal(await run([intermediate], 3), base, "multi-commit rebase");
+  assert.equal(await run([intermediate], 3, closed, 2), null, "snapshot does not bound the full rebase");
+  assert.equal(await run([intermediate], 3, null), null, "ambiguous manual audit must fail closed");
 });
 
 test("privileged dispatch requires successful exact checkout evidence and the current trusted base", () => {
@@ -1352,7 +1357,7 @@ test("migration-only privileged E2E exemption is limited to complete owner PR in
   const paths = ["supabase/migrations/1.sql"];
   const evaluate = (complete, paths, number, pr) => classify(complete, paths, number, pr, "owner", "repo", isFactoryAcceptanceApplicable);
   assert.equal(evaluate(true, paths, 999, pr), false);
-  assert.equal(evaluate(false, paths, 999, pr), true);
+  assert.equal(evaluate(false, paths, 999, pr), false, "the explicit inventory HOLD handles unknown applicability");
   assert.equal(evaluate(true, paths, 706, pr), true);
   assert.equal(evaluate(true, paths, 710, pr), true);
   assert.equal(evaluate(true, [...paths, "lib/agent-factory-cross-executor-coordinator.mjs"], 999, pr), true);
@@ -1398,4 +1403,92 @@ test("historical admission survives a later rerun but never uses post-merge or i
   assert.equal((await pick([run])).runAttempt, 1);
   skipStep = true;
   assert.notEqual((await pick([run])).conclusion, "success");
+});
+
+test("complete Git trees recover the capped comparison inventory and reject ambiguous evidence", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const readChangedTrees =");
+  const end = source.indexOf("const { comparison, comparisonHead }", start);
+  assert.ok(start >= 0 && end > start);
+  const read = new Function("github", "owner", "repo", source.slice(start, end) + "return readChangedTrees;");
+  const baseSha = "b".repeat(40), baseTree = "c".repeat(40), headTree = "d".repeat(40);
+  const old = { type: "blob", path: "old-path", mode: "100644", sha: "e".repeat(40) };
+  const newPaths = Array.from({ length: 300 }, (_, i) => ({ ...old, path: "new-" + i }));
+  const fixtures = { truncated: false, wrongTree: false };
+  const github = { rest: { git: {
+    getCommit: async ({ commit_sha }) => ({ data: { sha: commit_sha, tree: { sha: commit_sha === baseSha ? baseTree : headTree } } }),
+    getTree: async ({ tree_sha, recursive }) => {
+      assert.equal(recursive, "true");
+      return { data: { sha: fixtures.wrongTree ? sha : tree_sha, truncated: fixtures.truncated,
+        tree: tree_sha === baseTree ? [old] : newPaths } };
+    },
+  } } };
+  const inventory = read(github, "owner", "repo");
+  assert.equal((await inventory(baseSha, sha, 301)).length, 301);
+  assert.equal((await inventory(baseSha, sha, 301))[0].filename, "old-path");
+  assert.equal(await inventory(baseSha, sha, 300), null, "count mismatch remains unverified");
+  fixtures.truncated = true;
+  assert.equal(await inventory(baseSha, sha, 301), null);
+  fixtures.truncated = false;
+  fixtures.wrongTree = true;
+  assert.equal(await inventory(baseSha, sha, 301), null);
+});
+
+test("bootstrap fallback requires TAP for audit-only changes and recognizes the v2 runtime", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { isCandidateAdmissionPolicyApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const { CANDIDATE_ADMISSION_POLICY_PATHS } = await import("../scripts/factory-candidate-policy-applicability.mjs");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const evaluateWithBootstrapCompatibility =");
+  const end = source.indexOf("// Keep metadata-run filtering local", start);
+  assert.ok(start >= 0 && end > start);
+  const classify = new Function("policy", "evaluateAcceptance", source.slice(start, end) + "\nreturn { " +
+    "evaluateWithBootstrapCompatibility, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable };");
+  const bootstrap = classify({}, evaluateAcceptance);
+  for (const path of CANDIDATE_ADMISSION_POLICY_PATHS) {
+    assert.equal(bootstrap.isCandidateAdmissionPolicyApplicable([path]), isCandidateAdmissionPolicyApplicable([path]), path);
+  }
+  assert.equal(bootstrap.isFactoryCandidateAdmissionApplicable(["scripts/agent-factory-v2-controller.mjs"]), true);
+  const result = bootstrap.evaluateWithBootstrapCompatibility(valid({
+    candidateAdmissionPolicyApplicable: bootstrap.isCandidateAdmissionPolicyApplicable([".github/workflows/main-merge-audit.yml"])
+  }));
+  assert.equal(result.accepted, false);
+  assert.ok(result.failures.some(failure => failure.code === "CANDIDATE_POLICY_JOB_NOT_SUCCESS"));
+});
+
+test("historical applicability keeps legacy E2E and gates migration and TAP rules on deployment", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { isCandidateAdmissionPolicyApplicable } = require("../scripts/pr-acceptance-policy.cjs");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const candidateAdmissionPolicyApplicable =");
+  const end = source.indexOf("const requiredPolicyJobs", start);
+  const admissionStart = source.indexOf("const candidateAdmissionApplicable =");
+  const admissionEnd = source.indexOf("let candidateAdmission =", admissionStart);
+  const factoryStart = source.indexOf("const sameRepoOwner =");
+  const factoryEnd = source.indexOf("let factory =", factoryStart);
+  const classify = new Function("historicalGate", "historicalAdmissionDeployed", "prNumber", "admissionChangedPaths",
+    "isCandidateAdmissionPolicyApplicable", "isFactoryCandidateAdmissionApplicable", "isFactoryAcceptanceApplicable",
+    `const admissionFilesComplete = true;
+      const owner = 'owner', repo = 'repo';
+      const pr = { head: { repo: { full_name: 'owner/repo' } }, user: { login: 'owner' } };
+      const factoryAdmissionApplicable = isFactoryCandidateAdmissionApplicable(admissionChangedPaths);
+      ${source.slice(start, end)}${source.slice(admissionStart, admissionEnd)}${source.slice(factoryStart, factoryEnd)}
+      return { candidateAdmissionPolicyApplicable, candidateAdmissionApplicable, factoryApplicable };`);
+  const check = (number, gate, deployed, paths) => classify(gate, deployed, number, paths,
+    isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable);
+  const audit = [".github/workflows/main-merge-audit.yml"];
+  assert.deepEqual(check(998, "legacy", false, audit), {
+    candidateAdmissionPolicyApplicable: false, candidateAdmissionApplicable: false, factoryApplicable: false,
+  });
+  assert.deepEqual(check(929, "legacy", false, audit), {
+    candidateAdmissionPolicyApplicable: true, candidateAdmissionApplicable: false, factoryApplicable: false,
+  });
+  assert.deepEqual(check(998, "candidateAdmissionPolicyApplicable", true, audit), {
+    candidateAdmissionPolicyApplicable: true, candidateAdmissionApplicable: true, factoryApplicable: false,
+  });
+  const migration = ["supabase/migrations/1.sql"];
+  assert.equal(check(706, "legacy", false, migration).factoryApplicable, true);
+  assert.equal(check(998, "isFactoryAcceptanceApplicable", true, migration).factoryApplicable, true);
+  assert.equal(check(998, "isFactoryAcceptanceApplicable migrationOnlyOwnerPr", true, migration).factoryApplicable, false);
 });
