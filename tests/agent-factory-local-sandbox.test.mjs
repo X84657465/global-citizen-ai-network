@@ -52,6 +52,8 @@ test("stale sandbox reconciliation removes only aged Factory-owned containers", 
   };
   const removed = [];
   const result = reconcileStaleFactorySandboxContainers({
+    runId: "47100000000",
+    runAttempt: "1",
     now,
     listContainers: () => ({ status: 0, stdout: Object.keys(records).join("\n") }),
     inspectContainer: (id) => ({ status: 0, stdout: JSON.stringify(records[id]) }),
@@ -95,6 +97,8 @@ test("sandbox execution only touches the unique container it creates", () => {
 test("stale sandbox reconciliation refuses a TTL shorter than the runner safety window", () => {
   let enumerations = 0;
   assert.throws(() => reconcileStaleFactorySandboxContainers({
+    runId: "47100000000",
+    runAttempt: "1",
     staleAfterMs: 60 * 60 * 1000,
     listContainers: () => { enumerations += 1; return { status: 0, stdout: "" }; },
   }), /options are invalid/);
@@ -237,10 +241,14 @@ test("stale sandbox reconciliation tolerates a container removed concurrently bu
   const listContainers = () => ({ status: 0, stdout: id });
   const removeContainer = () => assert.fail("already absent container must not be removed again");
   assert.deepEqual(reconcileStaleFactorySandboxContainers({
+    runId: "47100000000",
+    runAttempt: "1",
     listContainers, removeContainer,
     inspectContainer: () => ({ status: 1, stderr: "Error: No such object: " + id }),
   }), { scanned: 1, removed: [] });
   assert.throws(() => reconcileStaleFactorySandboxContainers({
+    runId: "47100000000",
+    runAttempt: "1",
     listContainers, removeContainer,
     inspectContainer: () => ({ status: 1, stderr: "Cannot connect to the Docker daemon" }),
   }), error => error.scope === "system");
