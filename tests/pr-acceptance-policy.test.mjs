@@ -16,7 +16,7 @@ function valid(overrides = {}) {
     hasCurrentHeadApproval: true, mergeable: true, draft: false, ...overrides,
   };
 }
-test("accepts four successful required jobs from one exact CI run and attempt", () => {
+test("accepts all required jobs from one exact CI run and attempt", () => {
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
@@ -357,4 +357,28 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
+});
+
+
+test("requires exact hosted-Windows quality and Supabase job contracts", () => {
+  assert.equal(evaluateAcceptance(valid()).accepted, true);
+  const aliases = [
+    [1, "Linux hosted quality gates — tests, types, lint, audit and production build"],
+    [3, "Linux Supabase migrations, PostgreSQL and RLS integration"]
+  ];
+  for (const [index, alias] of aliases) {
+    const altered = valid();
+    altered.ci.jobs[index].name = alias;
+    assert.ok(evaluateAcceptance(altered).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"),
+      "unconfigured runner/job aliases must not satisfy " + REQUIRED_CI_JOBS[index]);
+  }
+});
+
+
+test("requires Windows Ollama and local execution integration evidence", () => {
+  assert.ok(REQUIRED_CI_JOBS.includes("Windows Ollama and local execution integration"));
+  const missingOllama = valid();
+  missingOllama.ci.jobs = missingOllama.ci.jobs.filter(job =>
+    job.name !== "Windows Ollama and local execution integration");
+  assert.ok(evaluateAcceptance(missingOllama).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"));
 });

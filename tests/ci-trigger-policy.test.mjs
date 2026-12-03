@@ -32,6 +32,13 @@ function findNamedStepBlock(source, name, fromIndex = 0, endIndex = source.lengt
   return source.slice(start, end);
 }
 
+function readStepField(stepBlock, fieldName) {
+  const fieldPattern = new RegExp("^ {8}" + fieldName + ":\\s*(.*?)\\s*$", "gm");
+  const matches = [...stepBlock.matchAll(fieldPattern)];
+  assert.equal(matches.length, 1, "workflow step must define exactly one " + fieldName + " field");
+  return matches[0][1];
+}
+
 test("named workflow step extraction never crosses into a later job", () => {
   const source = [
     "  prepare-task:\n",
@@ -105,7 +112,7 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.ok(workflow.includes("  push:\n    branches: [main]\n"));
   assert.equal(workflow.includes("  push:\n    branches: [main, feat/agent-factory-v2]\n"), false);
   assert.ok(workflow.includes("— ${{ github.event.pull_request.head.sha || github.sha }}"));
-  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, synchronize]\n"));
+  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, ready_for_review, synchronize]\n"));
   assert.ok(workflow.includes("  repository_dispatch:\n    types: [ai-task-ci]\n"));
   const { start: localQualityStart, end: localQualityEnd } = findJobSection(workflow, "quality");
   const localQuality = workflow.slice(localQualityStart, localQualityEnd);
@@ -141,9 +148,10 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
   assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
-  function cancelFor({ pullRequestRef = "", dispatchRef = "" } = {}) {
+  function cancelFor({ eventName = "pull_request", pullRequestRef = "", dispatchRef = "" } = {}) {
     return runInNewContext(cancelExpression[1], {
       github: {
+        event_name: eventName,
         event: {
           pull_request: { head: { ref: pullRequestRef } },
           client_payload: { head_ref: dispatchRef },
@@ -155,19 +163,26 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/issue-123", "factory/local-task/123"]) {
     assert.equal(cancelFor({ pullRequestRef: ref }), false, ref + " must not be cancelled");
   }
-  assert.equal(cancelFor({ dispatchRef: "codex/factory-p0-local-loop-682" }), false,
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-p0-local-loop-682" }), false,
     "Factory repository_dispatch work must not be cancelled");
-  assert.equal(cancelFor({ dispatchRef: "codex/issue-123" }), false,
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "codex/issue-123" }), false,
     "durable issue dispatch work must not be cancelled");
-  assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), true,
-    "ordinary feature PR runs remain cancellable");
-  assert.equal(cancelFor({ dispatchRef: "feature/unrelated-change" }), true,
-    "ordinary dispatch runs remain cancellable");
+  assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), false,
+    "an active exact-SHA PR validation must finish instead of being cancelled by a newer PR event");
+  assert.equal(cancelFor({ eventName: "repository_dispatch", dispatchRef: "feature/unrelated-change" }), true,
+    "ordinary non-task dispatch runs remain cancellable");
+  assert.equal(cancelFor({ eventName: "push" }), true,
+    "superseded main push runs remain cancellable");
   assert.equal(workflowLevelConcurrency.includes("queue: max"), false);
 
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
   const quality = workflow.slice(qualityStart, qualityEnd);
-  assert.ok(quality.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(quality.includes("github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest'"));
+  for (const stepName of ["Verify Windows Runner, Docker and Ollama", "Verify bounded local Ollama inference"]) {
+    const step = findNamedStepBlock(workflow, stepName, qualityStart, qualityEnd);
+    assert.equal(readStepField(step, "if"), "github.event_name == 'push'",
+      stepName + " must have exactly one if field restricted to trusted main pushes");
+  }
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
     "read-only quality gates must use the Runner's native queue, not the shared durable-state writer lock");
   assert.ok(quality.includes("does not mutate durable Factory state"));
@@ -190,7 +205,10 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: databaseStart, end: databaseEnd } = findJobSection(workflow, "database");
   const database = workflow.slice(databaseStart, databaseEnd);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"),
+    "Supabase local integration requires the Docker-capable Windows Runner");
+  assert.equal(database.includes("runs-on: windows-latest"), false,
+    "do not route Docker-backed Supabase integration to hosted Windows without Docker Engine");
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "run-isolated Supabase integration must not consume durable Factory state-writer slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
@@ -208,6 +226,24 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   }
 });
 
+test("validates pull requests into main on synchronize as well as ready_for_review", () => {
+  const trigger = workflow.match(/^  pull_request:\n((?: {4}[^\n]+\n)+)/m)?.[1];
+  assert.ok(trigger, "CI must define a pull_request trigger");
+  assert.match(trigger, /^    branches: \[main(?:,|\])/m);
+  assert.match(trigger, /^    types: \[.*\bsynchronize\b/m);
+  assert.match(trigger, /^    types: \[.*\bready_for_review\b/m);
+});
+
+test("marking a draft PR ready starts the complete pull-request CI path", () => {
+  assert.ok(workflow.includes("types: [opened, edited, reopened, ready_for_review, synchronize]"));
+  const { start, end } = findJobSection(workflow, "resolve-candidate");
+  const resolverJob = workflow.slice(start, end);
+  assert.ok(resolverJob.includes("github.event.action != 'edited'"),
+    "ready_for_review must not be treated as a metadata-only edit");
+  const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
+  assert.ok(workflow.slice(qualityStart, qualityEnd).includes("needs.resolve-candidate.outputs.is_current_head == 'true'"));
+});
+
 test("PR title and body edits neither interrupt validation nor take a Windows Runner", () => {
   const metadataOnly = "github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from";
   assert.ok(workflow.startsWith("name: CI\nrun-name: ${{ " + metadataOnly + " && 'CI metadata-only' || 'CI' }}"));
@@ -215,6 +251,22 @@ test("PR title and body edits neither interrupt validation nor take a Windows Ru
   const { start, end } = findJobSection(workflow, "resolve-candidate");
   assert.ok(workflow.slice(start, end).includes("(github.event.action != 'edited' || github.event.changes.base.ref.from != '')"));
   assert.ok(acceptance.includes("!isMetadataOnlyCiRun(run, headSha)"));
+});
+
+test("Ollama integration remains isolated to the trusted self-hosted Windows Runner", () => {
+  const { start, end } = findJobSection(workflow, "build");
+  const ollamaJob = workflow.slice(start, end);
+  assert.ok(ollamaJob.includes("name: Windows Ollama and local execution integration"));
+  assert.ok(ollamaJob.includes("runs-on: [self-hosted, Windows, X64]"),
+    "local Ollama and Docker integration must execute on the dedicated Windows Runner");
+  assert.ok(ollamaJob.includes("github.event_name == 'push' && (github.actor == github.repository_owner || github.actor == 'mergify[bot]')"));
+  assert.ok(ollamaJob.includes("github.event.pull_request.user.login == github.repository_owner"),
+    "owner-authored PRs may validate the local integration path");
+  assert.ok(ollamaJob.includes("startsWith(github.event.pull_request.head.ref, 'ai-task/issue-')") &&
+    ollamaJob.includes("needs.resolve-candidate.outputs.is_task_pr == 'true'"),
+    "Factory-generated task PRs require the validated task marker before using the local Runner");
+  assert.doesNotMatch(ollamaJob, /runs-on:.*windows-latest/,
+    "Ollama integration must not silently migrate to an unrelated hosted Runner");
 });
 
 test("read-only PR metadata resolution uses hosted Linux and does not consume Windows Factory capacity", () => {
@@ -529,6 +581,7 @@ test("CI verifies Docker Engine and Ollama API/model availability on the Windows
   const end = workflow.indexOf("- name: Migration filename safety guard", start);
   assert.ok(start >= 0 && end > start, "runner capability verification step must exist");
   const section = workflow.slice(start, end);
+  assert.ok(section.includes("if: github.event_name == 'push'"), "local Docker/Ollama checks must not block hosted PR validation");
   assert.ok(section.includes("docker info"), "Docker Engine health must be checked");
   assert.ok(section.includes("OLLAMA_BASE_URL"));
   assert.ok(section.includes("/api/tags"), "Ollama API must be queried");
@@ -540,7 +593,7 @@ test("CI executes a bounded real Ollama inference smoke test after API/model hea
   const migrationGuard = workflow.indexOf("- name: Migration filename safety guard", smokeStep);
   assert.ok(smokeStep >= 0 && migrationGuard > smokeStep);
   const section = workflow.slice(smokeStep, migrationGuard);
-  assert.ok(section.includes('OLLAMA_SMOKE_TIMEOUT_MS: "180000"'));
+  assert.ok(section.includes('OLLAMA_SMOKE_TIMEOUT_MS: "600000"'));
   assert.ok(section.includes("node scripts/ollama-smoke-test.mjs"));
 });
 
@@ -587,7 +640,10 @@ test("preflight reserves and releases V2 leases and does not overproduce roadmap
 test("Supabase database and RLS integration uses run-isolated resources outside the durable state-writer queue", () => {
   const { start, end } = findJobSection(workflow, "database");
   const database = workflow.slice(start, end);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"),
+    "Supabase/RLS integration requires the Docker-capable self-hosted Windows Runner");
+  assert.equal(database.includes("runs-on: windows-latest"), false,
+    "do not route Docker-backed Supabase integration to hosted Windows without Docker Engine");
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "isolated database validation must not consume durable Factory state-writer queue slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
@@ -777,17 +833,23 @@ test("CI candidate execution is fenced to the exact event head SHA", () => {
   assert.ok(resolver.includes("pull.head?.sha === expectedSha"));
   assert.ok(workflow.includes("github.event.client_payload.head_sha || github.event.pull_request.head.sha"));
 });
-test("CI diagnostics use the verified Windows Runner and preserve fallback evidence before checkout", () => {
+test("CI diagnostics isolate hosted PRs and preserve fallback evidence before checkout", () => {
   const x = findJobSection(workflow, "ci-diagnostics");
   const section = workflow.slice(x.start, x.end);
-  assert.ok(section.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(section.includes("group: global-citizen-ai-network-self-hosted-runner"));
+  assert.ok(section.includes("runs-on: ${{ github.event_name == 'push' && fromJSON('[\"self-hosted\", \"Windows\", \"X64\"]') || 'windows-latest' }}"), "PR diagnostics must follow the hosted Windows quality lane");
+  assert.ok(section.includes("group: ${{ github.event_name == 'push' && 'global-citizen-ai-network-self-hosted-runner' || format('global-citizen-ai-network-readonly-diagnostics-{0}', github.run_id) }}"), "only main diagnostic jobs may share the self-hosted queue");
   assert.ok(section.includes("queue: max"));
+  assert.ok(section.includes("persist-credentials: false"));
   assert.ok(section.includes("cancel-in-progress: false"));
   assert.ok(section.includes("actions: read"));
   assert.ok(section.includes("contents: read"));
   assert.ok(section.includes("Invoke-RestMethod"));
   assert.ok(section.includes("CI_EXPECTED_HEAD_SHA"));
+  assert.ok(section.includes("$runUri/attempts/$env:GITHUB_RUN_ATTEMPT/jobs?per_page=100"), "use exact-attempt job inventory");
+  assert.ok(section.includes("/actions/jobs/$jobId/logs"), "capture completed failed job logs before the workflow ends");
+  assert.equal(section.includes("$runUri/logs"), false);
+  assert.ok(section.includes("$job.run_id -ne [long]$env:GITHUB_RUN_ID"));
+  assert.ok(section.includes("Failed job log is empty or too large"));
   assert.ok(section.includes("ci-failure-diagnostics.json"));
   assert.ok(section.includes("retention-days: 90"));
   assert.equal(section.includes("issues: write"), false);
@@ -1317,4 +1379,13 @@ test("Debricked vulnerability scan remains blocking and fail-closed when its cre
   assert.ok(scanSection.includes("DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}"),
     "the scanner must receive only the configured repository secret");
   assert.doesNotMatch(scanSection, /continue-on-error:/);
+});
+
+test("local Ollama smoke checks retain a ten-minute bounded timeout on both trusted execution paths", () => {
+  for (const jobName of ["quality", "build"]) {
+    const { start, end } = findJobSection(workflow, jobName);
+    const step = findNamedStepBlock(workflow, "Verify bounded local Ollama inference", start, end);
+    assert.match(step, /OLLAMA_SMOKE_TIMEOUT_MS:\s*["']?600000["']?/,
+      jobName + " must allow the observed slow local model to finish within the bounded ten-minute window");
+  }
 });

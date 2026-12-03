@@ -243,8 +243,16 @@ test("Windows supervisor restarts a crashed worker and preserves completed SQLit
     try {
       const restored = queue.list().filter(({ id }) => [firstTask, secondTask].includes(id));
       const byId = new Map(restored.map(({ id, status, attempts }) => [id, { status, attempts }]));
-      assert.deepEqual(byId.get(firstTask), { status: "succeeded", attempts: 1 });
-      assert.deepEqual(byId.get(secondTask), { status: "succeeded", attempts: 1 });
+      for (const [label, taskId] of [["before restart", firstTask], ["after restart", secondTask]]) {
+        const observed = byId.get(taskId);
+        if (observed?.status !== "succeeded" || observed.attempts !== 1) {
+          const persistedEvents = queue.events(taskId).slice(-12);
+          const processEvents = trace.events.filter(event => event.task_id === taskId).slice(-12);
+          assert.deepEqual(observed, { status: "succeeded", attempts: 1 },
+            "Windows Worker " + label + " must complete exactly once. Evidence: " +
+            JSON.stringify({ persistedEvents, processEvents }).slice(-8000));
+        }
+      }
     } finally {
       queue.close();
     }

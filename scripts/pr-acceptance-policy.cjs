@@ -4,6 +4,7 @@ const REQUIRED_CI_JOBS = [
   "Windows Ollama and local execution integration",
   "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
+
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Verify local Factory source syntax",
@@ -31,7 +32,7 @@ function evaluateAcceptance(input) {
   }
   const jobs = Array.isArray(ci.jobs) ? ci.jobs : [];
   for (const name of REQUIRED_CI_JOBS) {
-    const matches = jobs.filter(job => job.name === name);
+    const matches = jobs.filter(job => job?.name === name);
     if (matches.length !== 1) {
       failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
         detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
