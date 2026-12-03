@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
 
@@ -81,6 +81,131 @@ test("coordinator lease contention is not reported as an empty task queue", () =
   assert.deepEqual(classifyUnclaimedRun({ claimed: false }), {
     stop_reason: "no_eligible_task",
   });
+  assert.deepEqual(classifyUnclaimedRun({
+    claimed: false, queue_wide_system_cooldown: true, cooldown_until: 123, system_failure_count: 2,
+  }), {
+    stop_reason: "system_cooldown_active", cooldown_until: 123, system_failure_count: 2,
+  });
+});
+
+test("run-once redacts the local lease token when the coordinator cannot confirm a claim", (t) => {
+  const { databasePath, directory, invoke } = openFixture(t);
+  const added = invoke(["task", "add", "--title", "Coordinator delivery fixture"]);
+  const mockFetchPath = join(directory, "mock-coordinator.mjs");
+  writeFileSync(mockFetchPath, `
+    import assert from "node:assert/strict";
+
+    globalThis.fetch = async (url, options) => {
+      const endpoint = new URL(url);
+      if (endpoint.origin === "https://oidc.invalid") {
+        const claims = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 600 })).toString("base64url");
+        return Response.json({ value: "fixture." + claims + ".fixture" });
+      }
+      assert.equal(endpoint.origin, "https://coordinator.invalid");
+      const { action, args } = JSON.parse(options.body);
+      if (action === "acquire") {
+        return Response.json({ ok: true, data: [{ acquired: true, lease_token: "fixture-coordinator", fencing_token: 1 }] });
+      }
+      if (action === "assert" || action === "release") return Response.json({ ok: true, data: true });
+      assert.equal(action, "persist_state");
+      assert.equal(args.p_state.status, "running");
+      return Response.json({ ok: false, error: "fixture_coordinator_unavailable" }, { status: 503 });
+    };
+  `);
+
+  const result = invoke(["run-once"], {
+    exit: 1,
+    env: {
+      NODE_OPTIONS: "--import=" + pathToFileURL(mockFetchPath).href,
+      GCAN_FACTORY_COORDINATOR_URL: "https://coordinator.invalid/",
+      GCAN_FACTORY_COORDINATOR_ANON_KEY: "fixture",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "https://oidc.invalid/",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fixture",
+      GITHUB_RUN_ID: "1",
+      GITHUB_RUN_ATTEMPT: "1",
+      GITHUB_REPOSITORY: "X84657465/global-citizen-ai-network",
+    },
+  });
+  assert.equal(result.claimed, true);
+  assert.equal(result.completed, false);
+  assert.equal(result.task.id, added.task.id);
+  assert.equal(result.task.status, "running");
+  assert.match(result.coordinator_sync_error, /fixture_coordinator_unavailable/);
+  assert.ok(result.task.lease_token === null, "claim failure output must redact the local lease token");
+
+  const queue = createLocalFactoryQueue({ databasePath });
+  try {
+    assert.equal(queue.get(added.task.id).status, "running");
+    const pending = queue.listPendingCoordinatorStates();
+    assert.equal(pending.length, 1);
+    assert.equal(pending[0].state.status, "running");
+    assert.equal(pending[0].state.task_id, added.task.id);
+  } finally {
+    queue.close();
+  }
+});
+
+test("run-once reclaims ready work after synchronizing superseded-fence recovery", (t) => {
+  const { databasePath, directory, invoke } = openFixture(t);
+  const queue = createLocalFactoryQueue({ databasePath, leaseMs: 600_000 });
+  let id;
+  try {
+    ({ id } = queue.add({ title: "Recover a crashed worker", payload: queueTest }));
+    const stale = queue.claim("crashed-worker", { coordinatorFencingToken: 1 });
+    assert.equal(stale.id, id);
+    assert.ok(stale.lease_expires_at > Date.now());
+  } finally {
+    queue.close();
+  }
+  const journalPath = join(directory, "journal.jsonl");
+  const mock = join(directory, "mock-reclaim.mjs");
+  writeFileSync(mock, `
+    import assert from "node:assert/strict";
+    import { appendFileSync } from "node:fs";
+    let version = 0;
+    globalThis.fetch = async (url, options) => {
+      const origin = new URL(url).origin;
+      if (origin === "https://oidc.invalid") {
+        const claims = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 600 })).toString("base64url");
+        return Response.json({ value: "fixture." + claims + ".fixture" });
+      }
+      assert.equal(origin, "https://coordinator.invalid");
+      const { action, args } = JSON.parse(options.body);
+      if (action === "acquire") {
+        return Response.json({ ok: true, data: [{ acquired: true, lease_token: "fixture-coordinator", fencing_token: 2 }] });
+      }
+      if (action === "assert" || action === "release") return Response.json({ ok: true, data: true });
+      assert.equal(action, "persist_state");
+      appendFileSync(process.env.GCAN_TEST_JOURNAL, JSON.stringify(args.p_state) + "\\n");
+      return Response.json({ ok: true, data: [{ persisted: true, version: ++version }] });
+    };
+  `);
+  const result = invoke(["run-once"], {
+    env: {
+      NODE_OPTIONS: "--import=" + pathToFileURL(mock).href,
+      GCAN_TEST_JOURNAL: journalPath,
+      GCAN_FACTORY_COORDINATOR_URL: "https://coordinator.invalid/",
+      GCAN_FACTORY_COORDINATOR_ANON_KEY: "fixture",
+      ACTIONS_ID_TOKEN_REQUEST_URL: "https://oidc.invalid/",
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN: "fixture",
+      GITHUB_RUN_ID: "1",
+      GITHUB_RUN_ATTEMPT: "1",
+      GITHUB_REPOSITORY: "X84657465/global-citizen-ai-network",
+    },
+  });
+  assert.equal(result.claimed, true);
+  assert.equal(result.completed, true);
+  assert.equal(result.task.id, id);
+  const events = readFileSync(journalPath, "utf8").trim().split("\n").map(JSON.parse);
+  assert.deepEqual(events.map(event => [event.status, event.attempts]),
+    [["running", 1], ["failed", 1], ["running", 2], ["succeeded", 2]]);
+  const reopened = createLocalFactoryQueue({ databasePath });
+  try {
+    assert.equal(reopened.get(id).status, "succeeded");
+    assert.deepEqual(reopened.listPendingCoordinatorStates(), []);
+  } finally {
+    reopened.close();
+  }
 });
 
 test("a stored local agent task reaches Ollama configuration validation after CLI restart", (t) => {
@@ -176,6 +301,8 @@ test("long worker diagnostics persist a bounded failure and release the task lea
   for (const filename of [
     "agent-factory-local-queue.mjs",
     "agent-factory-local-adapter.mjs",
+    "ollama-generate-stream.mjs",
+    "ollama-patch-batches.mjs",
     "agent-plan-validation.mjs",
     "agent-neural-decision.mjs",
     "agent-patch-validation.mjs",
@@ -191,9 +318,9 @@ test("long worker diagnostics persist a bounded failure and release the task lea
     copyFileSync(join(repositoryRoot, "lib", filename), join(directory, "lib", filename));
   }
   writeFileSync(join(directory, "tests", "agent-factory-local-queue.test.mjs"),
-    'import test from "node:test"; test("long diagnostic fixture", () => { throw new Error("X".repeat(4000)); });');
+    'import test from "node:test"; test("local queue persists a task with long diagnostic fixture", () => { throw new Error("X".repeat(4000)); });');
   writeFileSync(join(directory, "tests", "agent-factory-local-queue-regression.test.mjs"),
-    'import test from "node:test"; test("fixture passes", () => {});');
+    'import test from "node:test"; test("queue rejects invalid payloads fixture passes", () => {});');
   const env = { GCAN_FACTORY_COORDINATOR_URL: "" };
   const id = invoke(["task", "add", "--title", "Long diagnostic"], { env }).task.id;
   const result = invoke(["run-once"], { cwd: directory, exit: 1, env });
@@ -275,12 +402,40 @@ test("local spool submit rejects oversized stdin with a bounded read", async (t)
   assert.match(stderr, /Manifest exceeds 32 KiB/);
 });
 
+test("run-once and run-until-idle expose the durable queue-wide cooldown deadline", (t) => {
+  const { databasePath, invoke } = openFixture(t);
+  const queue = createLocalFactoryQueue({
+    databasePath, systemRetryDelayMs: 120_000, maxSystemRetryDelayMs: 120_000,
+  });
+  try {
+    queue.add({ id: "cooldown-a", title: "Cooldown source failure", payload: queueTest });
+    queue.add({ id: "cooldown-b", title: "Waiting task", payload: queueTest });
+    const a = queue.claim("cooldown-worker");
+    assert.equal(a.id, "cooldown-a");
+    queue.fail(a.id, "cooldown-worker", a.lease_token, "shared dependency unavailable", { scope: "system" });
+    assert.equal(queue.getSystemBreaker().cooldown_active, true);
+  } finally {
+    queue.close();
+  }
+
+  const once = invoke(["run-once"], { exit: 1 });
+  assert.equal(once.queue_wide_system_cooldown, true);
+  assert.ok(Number.isSafeInteger(once.cooldown_until) && once.cooldown_until > Date.now());
+  assert.equal(once.system_failure_count, 1);
+  assert.equal(runOnceNeedsRetry(once), true);
+
+  const batch = invoke(["run-until-idle"], { exit: 1 });
+  assert.equal(batch.stop_reason, "system_cooldown_active");
+  assert.equal(batch.cooldown_until, once.cooldown_until);
+});
+
 test("run-once reports recovery and coordinator failures even without a newly claimed task", () => {
   assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "pending" }] }), true);
   assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "failed" }] }), true);
   assert.equal(runOnceNeedsRetry({ claimed: false, coordinator_lease: "lease_held" }), true);
   assert.equal(runOnceNeedsRetry({ claimed: false, recovered_publications: [{ state: "draft_pr_created" }] }), false);
   assert.equal(runOnceNeedsRetry({ claimed: false }), false);
+  assert.equal(runOnceNeedsRetry({ claimed: false, queue_wide_system_cooldown: true }), true);
   assert.equal(runOnceNeedsRetry({ claimed: true, completed: true, publication: { state: "deferred_local_only" } }), false);
 });
 

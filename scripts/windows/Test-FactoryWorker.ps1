@@ -90,6 +90,8 @@ function Invoke-FactoryNativeExitCode {
     $ErrorActionPreference = "Continue"
     $null = & $Executable @Arguments 2>$null
     $exitCode = $LASTEXITCODE
+  } catch {
+    $exitCode = 1
   } finally {
     $ErrorActionPreference = $previousErrorAction
   }
@@ -270,7 +272,7 @@ try {
   if ($env:OS -eq "Windows_NT") {
     try {
       Test-FactoryProcessGuards
-      Add-Check "Windows PowerShell native process guards" "PASS" "JSON stderr/exit-code handling, task identity, and TAP stderr/exit-code capture passed."
+      Add-Check "Windows PowerShell native process guards" "PASS" "JSON and TAP stderr/exit-code handling, task identity, and GitHub CLI authentication exit-code capture passed."
     } catch {
       Add-Check "Windows PowerShell native process guards" "FAIL" $_.Exception.Message
     }

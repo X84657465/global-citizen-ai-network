@@ -40,7 +40,7 @@ const first = executor("executor-first");
 const second = executor("executor-successor");
 const root = mkdtempSync(join(tmpdir(), "gcan-coordinator-replay-"));
 const databasePath = join(root, "queue.sqlite");
-let time = Date.now();
+const time = Date.now();
 const openQueue = () => createLocalFactoryQueue({ databasePath, now: () => time, leaseMs: 1_000 });
 let queue = openQueue();
 try {
@@ -81,11 +81,12 @@ try {
     " and event_id=" + quote(pending.event_id)), 1);
   assert.equal(queue.get(task.id).status, "succeeded");
   assert.equal(queue.get(task.id).attempts, 1);
-  // Crash before sending the next running event. Its delayed arrival must not replace newer state.
+  // Crash before delivering the next running event. A newer coordinator fence must
+  // recover it without waiting for the local lease TTL or rewinding the projection.
   assert.equal(second.release(takeover), true);
   queue.close();
   queue = openQueue();
-  time += 1_001;
+  assert.ok(queue.get(next.id).lease_expires_at > time);
   const fresh = first.acquire();
   assert.equal(fresh.acquired, true);
   assert.equal(fresh.fencing_token, takeover.fencing_token + 1);
@@ -94,10 +95,13 @@ try {
     task_id: randomUUID(), status: "running", attempts: 1, worker_id: "newer-worker",
     started_fencing_token: fresh.fencing_token,
   }).persisted, true);
-  assert.equal(queue.recoverExpiredLeases(), 1);
+  assert.equal(queue.recoverExpiredLeases(), 0);
+  assert.equal(queue.claim("first-local-worker", { coordinatorFencingToken: fresh.fencing_token }), null);
   const late = queue.listPendingCoordinatorStates();
   assert.deepEqual(late.map(({ state }) => state.status), ["running", "failed"]);
   assert.equal(late[1].state.predecessor_event_id, late[0].event_id);
+  assert.equal(late[1].state.failure_scope, "system");
+  assert.match(late[1].state.error, /coordinator fence was superseded/i);
   await flushFactoryCoordinatorOutbox({ queue, coordinator: first, lease: fresh });
   const projection = sql("select to_json(last_event_id) from factory_control.task_state where scope_key=" + quote(scope));
   assert.equal(projection, newerEventId);
