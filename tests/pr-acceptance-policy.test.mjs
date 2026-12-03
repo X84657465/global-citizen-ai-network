@@ -20,6 +20,11 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
+test("required CI job names match the current CI workflow job identifiers", () => {
+  assert.ok(REQUIRED_CI_JOBS.includes("Supabase migrations, PostgreSQL and RLS integration"));
+  assert.ok(!REQUIRED_CI_JOBS.includes("Windows Supabase migrations, PostgreSQL and RLS integration"));
+});
+
 const factoryStepNames = [
   "Verify local Factory source syntax",
   "Exercise desktop one-click Windows supervisor harness",

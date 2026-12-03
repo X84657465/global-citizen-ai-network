@@ -132,7 +132,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, '" + prefix + "')"));
     assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, '" + prefix + "')"));
   }
-  assert.ok(workflowLevelConcurrency.includes("github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref"));
+  assert.ok(workflowLevelConcurrency.includes("github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.event.client_payload.pull_request_number || github.ref"));
   assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "durable task PR runs must be protected from superseded-run cancellation");
   assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, 'codex/factory-')"),
     "Factory task PR refs in the codex/factory namespace must never be cancelled");
@@ -167,10 +167,12 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
   const quality = workflow.slice(qualityStart, qualityEnd);
-  assert.ok(quality.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(quality.includes("runs-on: windows-latest"), "read-only quality gates must use hosted Windows instead of the scarce local Runner");
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
-    "read-only quality gates must use the Runner's native queue, not the shared durable-state writer lock");
+    "hosted read-only quality gates must not reserve the shared durable-state writer lock");
   assert.ok(quality.includes("does not mutate durable Factory state"));
+  assert.equal(quality.includes("Verify Windows Runner, Docker and Ollama"), false, "local Docker/Ollama checks belong to the self-hosted integration job, not hosted quality gates");
+  assert.equal(quality.includes("Verify bounded local Ollama inference"), false, "local model inference must remain on the self-hosted integration job, not hosted quality gates");
   assert.equal(quality.includes("shell: bash"), false);
   for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
     assert.ok(quality.includes(command), "Windows quality job must execute " + command);
@@ -524,22 +526,26 @@ test("candidate callbacks revalidate the current PR head and check out the exact
   }
 });
 
-test("CI verifies Docker Engine and Ollama API/model availability on the Windows Runner", () => {
-  const start = workflow.indexOf("- name: Verify Windows Runner, Docker and Ollama");
-  const end = workflow.indexOf("- name: Migration filename safety guard", start);
-  assert.ok(start >= 0 && end > start, "runner capability verification step must exist");
-  const section = workflow.slice(start, end);
+test("CI verifies Docker Engine and Ollama API/model availability in the self-hosted integration job", () => {
+  const { start, end } = findJobSection(workflow, "build");
+  const integration = workflow.slice(start, end);
+  const capabilityStart = integration.indexOf("- name: Verify Windows Runner, Docker and Ollama");
+  const smokeStart = integration.indexOf("- name: Verify bounded local Ollama inference");
+  assert.ok(capabilityStart >= 0 && smokeStart > capabilityStart, "runner capability verification must remain in the self-hosted integration job");
+  const section = integration.slice(capabilityStart, smokeStart);
   assert.ok(section.includes("docker info"), "Docker Engine health must be checked");
   assert.ok(section.includes("OLLAMA_BASE_URL"));
   assert.ok(section.includes("/api/tags"), "Ollama API must be queried");
   assert.ok(section.includes("$models.Count -eq 0"), "an installed model must be required");
 });
 
-test("CI executes a bounded real Ollama inference smoke test after API/model health checks", () => {
-  const smokeStep = workflow.indexOf("- name: Verify bounded local Ollama inference");
-  const migrationGuard = workflow.indexOf("- name: Migration filename safety guard", smokeStep);
-  assert.ok(smokeStep >= 0 && migrationGuard > smokeStep);
-  const section = workflow.slice(smokeStep, migrationGuard);
+test("CI executes a bounded real Ollama inference smoke test after API/model health checks in the self-hosted integration job", () => {
+  const { start, end } = findJobSection(workflow, "build");
+  const integration = workflow.slice(start, end);
+  const smokeStep = integration.indexOf("- name: Verify bounded local Ollama inference");
+  const classifyFailure = integration.indexOf("- name: Classify Windows integration failure", smokeStep);
+  assert.ok(smokeStep >= 0 && classifyFailure > smokeStep);
+  const section = integration.slice(smokeStep, classifyFailure);
   assert.ok(section.includes('OLLAMA_SMOKE_TIMEOUT_MS: "180000"'));
   assert.ok(section.includes("node scripts/ollama-smoke-test.mjs"));
 });
@@ -777,13 +783,12 @@ test("CI candidate execution is fenced to the exact event head SHA", () => {
   assert.ok(resolver.includes("pull.head?.sha === expectedSha"));
   assert.ok(workflow.includes("github.event.client_payload.head_sha || github.event.pull_request.head.sha"));
 });
-test("CI diagnostics use the verified Windows Runner and preserve fallback evidence before checkout", () => {
+test("CI diagnostics use hosted Windows and preserve fallback evidence before checkout", () => {
   const x = findJobSection(workflow, "ci-diagnostics");
   const section = workflow.slice(x.start, x.end);
-  assert.ok(section.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(section.includes("group: global-citizen-ai-network-self-hosted-runner"));
-  assert.ok(section.includes("queue: max"));
-  assert.ok(section.includes("cancel-in-progress: false"));
+  assert.ok(section.includes("runs-on: windows-latest"));
+  assert.equal(/^\\s*runs-on:.*self-hosted/im.test(section), false, "read-only diagnostics must not target a self-hosted Runner");
+  assert.equal(section.includes("global-citizen-ai-network-self-hosted-runner"), false, "diagnostics must not join the local Runner queue");
   assert.ok(section.includes("actions: read"));
   assert.ok(section.includes("contents: read"));
   assert.ok(section.includes("Invoke-RestMethod"));
