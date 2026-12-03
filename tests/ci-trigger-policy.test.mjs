@@ -641,7 +641,8 @@ test("preflight reserves and releases V2 leases and does not overproduce roadmap
   assert.ok(preflight.includes("AGENT_FACTORY_MODE: reserve"));
   assert.ok(preflight.includes("AGENT_FACTORY_MODE: transition"));
   assert.ok(preflight.includes("scripts/agent-factory-v2-controller.mjs"));
-  assert.ok(preflight.includes("steps.factory-gate.outputs.pending_tasks == '0'"));
+  assert.ok(preflight.includes("steps.select-task.outputs.queue_inventory_verified == 'true'"));
+  assert.ok(preflight.includes("steps.select-task.outcome == 'success'"));
   assert.ok(preflight.includes("steps.select-task.outputs.open_task_prs == '0'"));
   assert.ok(preflight.includes("NEXT_TASK_STATE = \"awaiting_ci\""));
 });

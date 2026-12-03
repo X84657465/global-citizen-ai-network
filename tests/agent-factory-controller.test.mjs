@@ -1221,7 +1221,7 @@ test("V2 plan mode creates roadmap tasks through the durable V2 controller", asy
   const api = {
     async request(path, options = {}) {
       requests.push({ path, options });
-      if (path.includes("/issues?state=all")) return [];
+      if (path.includes("/issues?state=open") || path.includes("/issues?state=all&per_page=100&creator=")) return [];
       if (path.includes("/pulls?state=all")) return [];
       if (path.endsWith("/issues") && options.method === "POST") return { number: 901 };
       throw new Error("Unexpected GitHub API request: " + path);
@@ -1239,7 +1239,7 @@ test("V2 plan mode waits while an eligible AI Task Issue is open", async () => {
   const store = fakeStore(createInitialFactoryState(1000));
   const api = {
     async request(path) {
-      if (path.includes("/issues?state=all")) {
+      if (path.includes("/issues?state=open")) {
         return [{ number: 42, title: "[AI Task] Existing task", state: "open", created_at: "2026-01-01T00:00:00Z" }];
       }
       if (path.includes("/pulls?state=all")) return [];
@@ -1256,7 +1256,7 @@ test("V2 plan mode waits while an AI Task PR is open", async () => {
   const store = fakeStore(createInitialFactoryState(1000));
   const api = {
     async request(path) {
-      if (path.includes("/issues?state=all")) return [];
+      if (path.includes("/issues?state=open") || path.includes("/issues?state=all&per_page=100&creator=")) return [];
       if (path.includes("/pulls?state=all")) return [{ number: 88, state: "open", body: "<!-- ai-task:42 -->" }];
       throw new Error("Unexpected GitHub API request: " + path);
     },
@@ -1267,6 +1267,39 @@ test("V2 plan mode waits while an AI Task PR is open", async () => {
   assert.equal(result.outputs.active_task_pr, true);
 });
 
+
+
+test("roadmap plan reads scoped trusted history, ignores obsolete queue records, and honors active lease", async () => {
+  const reserved = reserveTask(createInitialFactoryState(1000), {
+    issue_number: 77, lease_id: "lease-old-77", lease_owner: "runner",
+    workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  }, 1000);
+  const failed = recordTaskFailure(reserved, 77, "lease-old-77", "old-task-77-failure", "PATCH_INVALID", "invalid patch", 2000).state;
+  const readyAt = Date.parse(failed.tasks["77"].next_attempt_at) + 1;
+  const init = requeueTask(failed, 77, readyAt);
+  assert.equal(init.tasks["77"].status, "queued");
+  const seen = [];
+  const api = { async request(path, options = {}) {
+    seen.push(path);
+    if (path.includes("/issues?state=open")) return [];
+    if (path.includes("/pulls?state=all")) return [];
+    if (path.includes("creator=owner")) return [{
+      number: 9, state:"closed", user:{login:"owner"},
+      title:"[AI Task] Planner: verify Factory roadmap fallback remains Factory-scoped",
+    }];
+    if (path.includes("creator=github-actions%5Bbot%5D")) return [];
+    if (path.endsWith("/issues") && options.method === "POST") {
+      assert.equal(options.body.title, "[AI Task] Planner: verify Factory planner output-budget schema");
+      return { number: 901 };
+    }
+    throw new Error("Unexpected request: " + path);
+  }};
+  const c = createAgentFactoryController({ store: fakeStore(init), api, repository: "owner/repo", now: () => readyAt + 1 });
+  assert.equal((await c.run({ AGENT_FACTORY_MODE:"plan" })).outputs.created_issue_number, 901);
+  assert.ok(seen.every(path => !path.includes("/issues?state=all") || path.includes("&creator=")));
+  const busy = createAgentFactoryController({ store:fakeStore(reserved), api:{request(){throw new Error("must not query while leased");}}, repository:"owner/repo", now:() => 2000 });
+  assert.equal((await busy.run({AGENT_FACTORY_MODE:"plan"})).outputs.planner_status, "blocked_by_active_lease_or_cooldown");
+});
 
 test("check mode excludes quarantined tasks from the pending planner count", async () => {
   let state = awaitingCandidate();

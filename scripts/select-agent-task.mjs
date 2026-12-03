@@ -119,6 +119,7 @@ const openTaskPrs = openTaskPrNumbers.size;
 const orderedTasks = sortTaskIssues(dependencyReady);
 
 const selected = orderedTasks[0];
+appendFileSync(output, "queue_inventory_verified=true\n", "utf8");
 if (!selected) {
   appendFileSync(output, "issue_number=\nblocked_by_dependencies=" + blockedByDependencies + "\nopen_task_prs=" + openTaskPrs + "\n", "utf8");
   console.log(blockedByDependencies > 0
