@@ -572,3 +572,10 @@ test("Patch Sandbox cleanup failure preserves a non-Error sandbox failure as the
     }
   }
 });
+
+test("local patch generation prompt includes an executable minimal ESM test template and undeclared-identifier guard", () => {
+  const source = readFileSync(new URL("../lib/agent-factory-local-adapter.mjs", import.meta.url), "utf8");
+  assert.ok(source.includes("verify every identifier used in its top-level code and callback is declared"));
+  assert.ok(source.includes("const contents = readFileSync(new URL"));
+  assert.ok(source.includes("Do not use undeclared variables, test context helpers, or additional imports."));
+});
