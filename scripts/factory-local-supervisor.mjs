@@ -66,8 +66,15 @@ async function supervise() {
     });
   };
 
+  const stopFromParent = (message) => {
+    if (message === "factory-supervisor:stop") stop("ipc");
+  };
+  const stopOnDisconnect = () => stop("ipc_disconnect");
+
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
+  process.on("message", stopFromParent);
+  process.on("disconnect", stopOnDisconnect);
   log("supervisor_started", { supervisor_pid: process.pid });
   try {
     while (!shutdown.signal.aborted) {
@@ -98,6 +105,8 @@ async function supervise() {
   } finally {
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
+    process.off("message", stopFromParent);
+    process.off("disconnect", stopOnDisconnect);
     log("supervisor_stopped");
   }
 }
