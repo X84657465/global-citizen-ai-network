@@ -352,7 +352,7 @@ jobs:
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
               const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
-                prNumber, headSha, baseSha: mergedBaseSha
+                prNumber, headSha, headRef: pr.head.ref, baseSha: mergedBaseSha, baseRef: pr.base.ref
               }, matchingRuns => selectPreMergeAttempt({
                 workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
                 headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
