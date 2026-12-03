@@ -509,7 +509,7 @@ test("Factory E2E path triggers cover every classifier prefix including non-MJS 
 });
 
 test("push diagnostics resolve the candidate PR once for both platform jobs", () => {
-  const resolver = /^  resolve-diagnostic-candidate:\n([\s\S]*?)(?=^  resolve-diagnostic-candidate:)/m.exec(workflow);
+  const resolver = /^  resolve-diagnostic-candidate:\n([\s\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
   assert.ok(resolver, "one shared diagnostic candidate resolver must exist");
   assert.match(resolver[1], /pull_number: 789/);
   for (const name of ["windows-local-loop-validation", "linux-ollama-agent-validation"]) {
