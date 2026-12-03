@@ -1370,7 +1370,7 @@ test("V2 plan mode waits while an AI Task PR is open", async () => {
   const api = {
     async request(path) {
       if (path.includes("/issues?state=open") || path.includes("/issues?state=all&per_page=100&creator=")) return [];
-      if (path.includes("/pulls?state=all")) return [{ number: 88, state: "open", body: "<!-- ai-task:42 -->" }];
+      if (path.includes("/pulls?state=all")) return [{ number: 88, state: "open", body: "<!-- ai-task:42 -->", user: { login: "github-actions[bot]" }, head: { ref: "ai-task/issue-42-abcdef123456", repo: { full_name: "owner/repo" } }, base: { ref: "main", repo: { full_name: "owner/repo" } } }];
       throw new Error("Unexpected GitHub API request: " + path);
     },
   };
@@ -2542,4 +2542,19 @@ test("roadmap planner ignores untrusted open task lookalikes and untrusted title
   const result = await c.run({ AGENT_FACTORY_MODE: "plan" });
   assert.equal(result.outputs.planner_status, "blocked_by_existing_tasks");
   assert.equal(result.outputs.pending_tasks, 1);
+});
+
+test("roadmap planner rejects foreign PR task markers as queue evidence", async () => {
+  const api = { async request(path, options = {}) {
+    if (path.includes("/issues?state=open") || path.includes("/issues?state=all&per_page=100&creator=")) return [];
+    if (path.includes("/pulls?state=all")) return [{
+      number: 88, state: "open", body: "<!-- ai-task:42 -->",
+      user: { login: "outsider" }, head: { ref: "ai-task/issue-42-abcdef123456", repo: { full_name: "outsider/repo" } },
+      base: { ref: "main", repo: { full_name: "owner/repo" } },
+    }];
+    if (path.endsWith("/issues") && options.method === "POST") return { number: 901 };
+    throw new Error("Unexpected request: " + path);
+  }};
+  const controller = createAgentFactoryController({ store: fakeStore(createInitialFactoryState(1000)), api, repository: "owner/repo", now: () => 2000 });
+  assert.equal((await controller.run({ AGENT_FACTORY_MODE: "plan" })).outputs.created_issue_number, 901);
 });

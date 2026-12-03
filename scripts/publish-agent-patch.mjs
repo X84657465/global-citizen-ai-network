@@ -7,6 +7,7 @@ import { validatePatchManifest } from "../lib/agent-patch-validation.mjs";
 import { scratchPatchEvidenceMatches } from "../lib/agent-scratch-evidence.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { ensureDeterministicBranch } from "../lib/agent-publisher-branch.mjs";
+import { trustedTaskPullIssueNumber } from "../lib/agent-task-pr-metadata.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import { persistApiCooldownDeadline } from "../lib/agent-factory-api-cooldown.mjs";
 
@@ -230,7 +231,7 @@ try {
     api("/repos/" + repository + "/pulls?state=open&per_page=100&page=" + page)
   );
   if (!Array.isArray(openPulls)) fail("GitHub returned an invalid open pull-request list.");
-  const matchingPulls = openPulls.filter((pull) => pull.body?.includes("<!-- ai-task:" + issueNumber + " -->"));
+  const matchingPulls = openPulls.filter((pull) => trustedTaskPullIssueNumber(pull, repository, defaultBranch) === issueNumber);
   if (matchingPulls.length > 1) fail("Multiple open pull requests exist for this task; refusing ambiguous publication.");
   const existingPull = matchingPulls[0] ?? null;
   if (existingPull && existingPull.head?.ref !== branch) {
@@ -328,7 +329,7 @@ try {
     );
     const recovered = Array.isArray(refreshedPulls)
       ? refreshedPulls.find((item) =>
-          item.body?.includes("<!-- ai-task:" + issueNumber + " -->") &&
+          trustedTaskPullIssueNumber(item, repository, defaultBranch) === issueNumber &&
           item.head?.ref === branch &&
           item.head?.sha === commitSha)
       : null;
@@ -336,7 +337,8 @@ try {
     pull = recovered;
   }
 
-  if (pull.head?.ref !== branch || pull.head?.sha !== commitSha) {
+  if (trustedTaskPullIssueNumber(pull, repository, defaultBranch) !== issueNumber ||
+      pull.state !== "open" || pull.head?.ref !== branch || pull.head?.sha !== commitSha) {
     fail("Created task PR does not point to the exact deterministic candidate commit.");
   }
 

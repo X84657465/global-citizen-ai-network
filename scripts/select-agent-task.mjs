@@ -1,4 +1,5 @@
 import { appendFileSync } from "node:fs";
+import { trustedTaskPullIssueNumber } from "../lib/agent-task-pr-metadata.mjs";
 import { collectGitHubPages, collectGitHubHistoryPages } from "../lib/github-pagination.mjs";
 import { hydrateHighestPriorityTaskDependencies } from "../lib/agent-task-dependencies.mjs";
 import { sortTaskIssues, isMergedTaskPullRequest, isTaskAlreadyPublished, isTrustedTaskIssue } from "../lib/agent-task-queue.mjs";
@@ -77,9 +78,9 @@ const mergedTaskIssueNumbers = new Set();
 const openTaskPrNumbers = new Set();
 const issuesByNumber = new Map(issues.filter((issue) => !issue.pull_request).map((issue) => [issue.number, issue]));
 for (const pull of pulls) {
-  const match = typeof pull.body === "string" ? pull.body.match(/<!-- ai-task:(\d+) -->/) : null;
-  if (match && pull.state === "open") openTaskPrNumbers.add(Number(match[1]));
-  if (match && isMergedTaskPullRequest(pull)) mergedTaskIssueNumbers.add(Number(match[1]));
+  const issueNumber = trustedTaskPullIssueNumber(pull, repository);
+  if (issueNumber && pull.state === "open") openTaskPrNumbers.add(issueNumber);
+  if (issueNumber && isMergedTaskPullRequest(pull)) mergedTaskIssueNumbers.add(issueNumber);
 }
 const ready = issues.filter((issue) =>
   issue.state === "open" && isTrustedTaskIssue(issue, owner) &&
