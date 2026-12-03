@@ -1153,9 +1153,9 @@ test("trusted admission persists the immutable base binding before candidate cod
   const candidate = source.indexOf("Checkout exact admitted candidate without persisted credentials");
   assert.ok(binding >= 0 && upload > binding && candidate > upload,
     "trusted binding must be written and uploaded before untrusted candidate checkout");
-  assert.match(source, /ACTUAL_BASE_SHA: \\$\\{\\{ github\\.sha \\}\\}/);
-  assert.match(source, /PR_BASE_SHA: \\$\\{\\{ github\\.event\\.pull_request\\.base\\.sha \\}\\}/);
-  assert.match(source, /base_sha = \\$env:ACTUAL_BASE_SHA/);
+  assert.ok(source.includes("ACTUAL_BASE_SHA: ${{ github.sha }}"));
+  assert.ok(source.includes("PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}"));
+  assert.ok(source.includes("base_sha = $env:ACTUAL_BASE_SHA"));
   assert.match(source, /retention-days: 90/);
 });
 
