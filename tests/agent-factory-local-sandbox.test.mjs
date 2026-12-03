@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
+import { classifyTapFailureCause, parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
 
 function tap(rootPoint = "ok 1 - accepted", plan = "1..1") {
   return [
@@ -50,4 +50,12 @@ test("strict TAP parser rejects duplicate plans and incomplete root output", () 
   assert.equal(parseStrictTapSummary(tap() + "1..1\n").valid, false);
   assert.equal(parseStrictTapSummary(tap("", "1..2")).valid, false);
   assert.equal(parseStrictTapSummary(tap().replace("# todo 0", "")).valid, false);
+});
+
+test("classifies leading Node loader errors without echoing untrusted details", () => {
+  const stack = "#     at ModuleJob._instantiate".repeat(80);
+  assert.equal(classifyTapFailureCause("# SyntaxError: module does not provide an export named private_value\n" + stack), "SyntaxError (missing named export)");
+  assert.equal(classifyTapFailureCause("# Error [ERR_MODULE_NOT_FOUND]: /private/path"), "ERR_MODULE_NOT_FOUND");
+  assert.equal(classifyTapFailureCause("# ReferenceError: private_value"), "ReferenceError");
+  assert.equal(classifyTapFailureCause("# at ModuleJob.run"), "");
 });
