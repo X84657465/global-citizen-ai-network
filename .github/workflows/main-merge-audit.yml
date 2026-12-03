@@ -297,16 +297,34 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
-              const selectedAdmissionRun = selectCandidateAdmissionRun(admissionRuns, {
-                prNumber, headSha, headRef: pr.head.ref, baseSha: pr.base.sha, evidenceCutoff
-              });
+              // Historical admission must be bound to the actual merged commit parent,
+              // not a PR base field that can be refreshed after merge.
+              let mergedBaseSha = null;
+              if (/^[0-9a-f]{40}$/i.test(mergeSha)) {
+                try {
+                  const mergedCommit = (await github.request('GET /repos/{owner}/{repo}/commits/{ref}', {
+                    owner, repo, ref: mergeSha, headers: { accept: 'application/vnd.github+json' }
+                  })).data;
+                  if (mergedCommit.sha === mergeSha && Array.isArray(mergedCommit.parents) &&
+                      [1, 2].includes(mergedCommit.parents.length) &&
+                      (mergedCommit.parents.length === 1 || mergedCommit.parents[1]?.sha === headSha) &&
+                      /^[0-9a-f]{40}$/i.test(mergedCommit.parents[0]?.sha || '')) {
+                    mergedBaseSha = mergedCommit.parents[0].sha;
+                  }
+                } catch {
+                  core.warning('Actual merge parent could not be established; admission remains missing.');
+                }
+              }
+              const selectedAdmissionRun = mergedBaseSha ? selectCandidateAdmissionRun(admissionRuns, {
+                prNumber, headSha, headRef: pr.head.ref, baseSha: mergedBaseSha, evidenceCutoff
+              }) : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
                 runId: selectedAdmissionRun ? selectedAdmissionRun.id : null,
                 runAttempt: selectedAdmissionRun ? selectedAdmissionRun.run_attempt : null,
-                headSha, baseSha: pr.base.sha,
-                trustedWorkflowSha: selectedAdmissionRun ? pr.base.sha : null,
+                headSha, baseSha: mergedBaseSha,
+                trustedWorkflowSha: selectedAdmissionRun ? mergedBaseSha : null,
                 status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
                 jobs: []

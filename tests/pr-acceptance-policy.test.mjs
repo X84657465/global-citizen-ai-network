@@ -1087,7 +1087,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /factoryAdmissionApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
-  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, baseSha: pr\.base\.sha, evidenceCutoff/);
+  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, baseSha: mergedBaseSha, evidenceCutoff/);
   assert.match(policy, /Date\.parse\(run\.updated_at\) <= evidenceCutoff/);
   assert.match(policy, /candidate\.head\?\.sha === headSha/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
@@ -1268,4 +1268,28 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
   const duplicateResult = await select(input);
   assert.notEqual(duplicateResult.conclusion, "success", "two names for the same gate must not be accepted");
+});
+
+test("historical admission uses merge commit parent, not mutable PR base metadata", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("              let mergedBaseSha = null;");
+  const end = source.indexOf("              const selectedAdmissionRun =", start);
+  assert.ok(start >= 0 && end > start, "audit must establish actual merge parent before selecting admission");
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const resolve = new AsyncFunction("github", "owner", "repo", "mergeSha", "headSha", "core",
+    source.slice(start,end) + "\nreturn mergedBaseSha;");
+  const mergeSha = "b".repeat(40), base = "c".repeat(40);
+  const get = data => ({request: async (route, args) => {
+    assert.equal(args.ref, mergeSha);
+    return {data};
+  }});
+  const core = {warning() {}};
+  assert.equal(await resolve(get({sha:mergeSha,parents:[{sha:base},{sha}]}),"owner","repo",mergeSha,sha,core),base);
+  assert.equal(await resolve(get({sha:mergeSha,parents:[{sha:base}]}),"owner","repo",mergeSha,sha,core),base);
+  assert.equal(await resolve(get({sha:mergeSha,parents:[{sha:base},{sha:"d".repeat(40)}]}),"owner","repo",mergeSha,sha,core),null);
+  assert.equal(await resolve(get({sha:"d".repeat(40),parents:[{sha:base}]}),"owner","repo",mergeSha,sha,core),null);
+  assert.equal(await resolve({request: async () => {throw new Error("unavailable");}},"owner","repo",mergeSha,sha,core),null);
+  assert.match(source, /baseSha: mergedBaseSha, evidenceCutoff/);
+  assert.match(source, /headSha, baseSha: mergedBaseSha,/);
 });
