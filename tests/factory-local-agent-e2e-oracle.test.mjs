@@ -102,3 +102,29 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
       "boolean marker assertions must report their comparison operator");
   }
 });
+
+test("trusted negative control accepts assert.match only when the marker assertion fails", () => {
+  const generatedTest = [
+    'import assert from "node:assert/strict";',
+    'import { readFileSync } from "node:fs";',
+    'import test from "node:test";',
+    'test("checks the exact marker", () => {',
+    '  const document = readFileSync(new URL("../docs/factory-local-agent-e2e-smoke.md", import.meta.url), "utf8");',
+    '  assert.match(document, /GCAN_FACTORY_AGENT_E2E=PASS/);',
+    '});',
+  ].join("\n");
+  const positive = executeGeneratedTest(marker, generatedTest, "match-positive");
+  assert.equal(positive.error, undefined, positive.error?.message);
+  assert.equal(positive.status, 0, positive.stdout + positive.stderr);
+
+  const negative = executeGeneratedTest("GCAN_FACTORY_AGENT_E2E=REMOVED", generatedTest, "match-negative");
+  assert.equal(negative.error, undefined, negative.error?.message);
+  assert.notEqual(negative.status, 0);
+  const output = String(negative.stdout ?? "") + String(negative.stderr ?? "");
+  assert.match(output, /code: 'ERR_ASSERTION'/);
+  assert.match(output, /operator: 'match'/);
+  assert.ok(output.includes("GCAN_FACTORY_AGENT_E2E=REMOVED"));
+  assert.ok(output.includes(marker));
+  assert.match(output, /^# tests 1$/m);
+  assert.match(output, /^# fail 1$/m);
+});
