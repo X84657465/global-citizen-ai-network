@@ -6,7 +6,8 @@ import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { assertTrustedGeneratedTestSource, createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
+import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
+import { assertTrustedGeneratedTestSource } from "./factory-local-agent-e2e-oracle.test.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { runLocalFactoryAgentTask, runLocalFactoryTask, verifyRequiredLeafTestExecution, terminateLocalFactoryProcessTree, removeLocalFactoryScratchDirectory, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
 
