@@ -2946,3 +2946,27 @@ test("candidate recovery distinguishes a successful rerun for another exact cand
     assert.equal(store.writes,Number(recover));
   }
 });
+
+test("candidate-start replays cannot authorize obsolete or terminal result callbacks", async () => {
+  const store=fakeStore(awaitingCandidate());
+  const controller=createAgentFactoryController({store,repository:"owner/repo",now:()=>3000,api:currentCandidatePullApi()});
+  const start=(id,attempt=1)=>controller.run({AGENT_FACTORY_MODE:"candidate-start",ISSUE_NUMBER:"42",
+    PULL_REQUEST_NUMBER:"88",HEAD_SHA:"b".repeat(40),HEAD_REF:"ai-task/issue-42-abcdef123456",
+    CI_RUN_ID:id,CI_RUN_ATTEMPT:String(attempt)});
+  await start("100");
+  assert.equal((await start("100")).outputs.ignored,false);
+  await start("101");
+  assert.equal((await start("100")).outputs.ignored,true);
+  assert.equal((await start("99")).outputs.candidate_status,"pending");
+  assert.equal((await start("99")).outputs.ignored,true);
+  await start("101",2);
+  assert.equal((await start("101",1)).outputs.ignored,true);
+  assert.equal((await start("101",2)).outputs.ignored,false);
+  assert.equal(store.writes,3);
+  await controller.run({AGENT_FACTORY_MODE:"candidate",ISSUE_NUMBER:"42",PULL_REQUEST_NUMBER:"88",
+    HEAD_SHA:"b".repeat(40),HEAD_REF:"ai-task/issue-42-abcdef123456",CI_RUN_ID:"101",CI_RUN_ATTEMPT:"2",CI_CONCLUSION:"success"});
+  const replay=await start("101",2);
+  assert.equal(replay.outputs.ignored,true);
+  assert.equal(replay.outputs.candidate_status,"success");
+  assert.equal(store.writes,4);
+});
