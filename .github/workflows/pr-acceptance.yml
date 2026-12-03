@@ -211,18 +211,36 @@ jobs:
             // Resolve the changed-file inventory against immutable commit SHAs.
             // The PR-number listFiles endpoint can move while a PR is updated; the
             // compare endpoint binds this inventory to the exact base/head snapshot.
-            const comparisonResponse = await github.request(
+            // Only the first page contains the changed-file inventory. Follow
+            // commit pages independently to prove the terminal candidate SHA.
+            const requestComparisonPage = page => github.request(
               'GET /repos/{owner}/{repo}/compare/{basehead}',
               {
                 owner, repo, basehead: pr.base.sha + '...' + headSha,
-                per_page: 100,
+                page, per_page: 100,
                 headers: { accept: 'application/vnd.github+json' }
               }
             );
+            let comparisonResponse = await requestComparisonPage(1);
+            let terminalResponse = comparisonResponse;
+            let comparisonPage = 1;
+            // Bound API work; unavailable or capped pagination cannot prove identity.
+            while (/(?:^|[,;]\s*)rel="next"(?:[,;]|$)/.test(terminalResponse.headers?.link || '')) {
+              if (comparisonPage >= 100) {
+                terminalResponse = { data: {} };
+                break;
+              }
+              terminalResponse = await requestComparisonPage(++comparisonPage);
+              if (terminalResponse.data?.base_commit?.sha !== pr.base.sha) {
+                terminalResponse = { data: {} };
+                break;
+              }
+            }
             const comparison = comparisonResponse.data ?? {};
             const comparisonFiles = Array.isArray(comparison.files) ? comparison.files : [];
-            const comparisonHead = Array.isArray(comparison.commits) && comparison.commits.length
-              ? comparison.commits[comparison.commits.length - 1].sha : null;
+            const terminalCommits = terminalResponse.data?.commits;
+            const comparisonHead = Array.isArray(terminalCommits) && terminalCommits.length
+              ? terminalCommits[terminalCommits.length - 1]?.sha : null;
             const inventoryComplete = Array.isArray(comparison.files) &&
               comparisonFiles.every(file => file && typeof file === 'object' && !Array.isArray(file) &&
                 typeof file.filename === 'string' && file.filename.trim().length > 0 &&

@@ -634,7 +634,7 @@ test("invalid immutable inventory cannot exempt single-file Factory PRs", async 
   assert.ok(inventoryStart >= 0 && inventoryEnd > inventoryStart);
   assert.ok(classifierStart >= 0 && classifierEnd > classifierStart);
   const evaluate = new Function("comparisonResponse", "pr", "headSha", "preflightPaths", "policy",
-    source.slice(inventoryStart, inventoryEnd) + source.slice(classifierStart, classifierEnd) +
+    "const terminalResponse = comparisonResponse;\n" + source.slice(inventoryStart, inventoryEnd) + source.slice(classifierStart, classifierEnd) +
     "; return { factoryApplicable, preflightApplicable };");
   const base = "a".repeat(40), head = "b".repeat(40);
   const validComparison = { base_commit: { sha: base }, commits: [{ sha: head }], files: [{ filename: "README.md" }] };
@@ -653,4 +653,29 @@ test("invalid immutable inventory cannot exempt single-file Factory PRs", async 
     assert.equal(run(validComparison).factoryApplicable, false);
     assert.equal(run({ ...validComparison, files: [{ filename: "lib/agent-factory-local-queue.mjs" }] }).factoryApplicable, true);
   }
+});
+
+test("immutable compare inventory follows commit pagination without losing first-page files", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("            // The PR-number listFiles endpoint");
+  const end = source.indexOf("            const preflightApplicable", start);
+  assert.ok(start >= 0 && end > start);
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const evaluate = new AsyncFunction("github", "owner", "repo", "pr", "headSha",
+    source.slice(start, end) + "\nreturn { inventoryComplete, changedFiles };");
+  const base = "a".repeat(40), head = "b".repeat(40);
+  const files = [{filename:"README.md"}];
+  const called = [];
+  const github = {request: async (route, args) => {
+    assert.equal(args.basehead, base + "..." + head);
+    called.push(args.page || 1);
+    if (!args.page || args.page === 1) return {data:{base_commit:{sha:base}, files, commits:[{sha:"c".repeat(40)}]},
+      headers:{link:'<https://api.github.com/example?page=2>; rel="next"'}};
+    return {data:{base_commit:{sha:base},commits:[{sha:head}]},headers:{}};
+  }};
+  const result = await evaluate(github,"owner","repo",{base:{sha:base},changed_files:1},head);
+  assert.equal(result.inventoryComplete,true);
+  assert.deepEqual(result.changedFiles,files);
+  assert.deepEqual(called,[1,2]);
 });
