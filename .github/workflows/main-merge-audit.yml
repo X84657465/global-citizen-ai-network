@@ -554,7 +554,7 @@ jobs:
             if (reviews.some(review => review.state === 'DISMISSED' &&
                 Date.parse(review.submitted_at || '') <= evidenceCutoff)) {
               try {
-                dismissalEvents = fallbackEvidence?.issueEvents || await github.paginate(github.rest.issues.listEvents, {
+                dismissalEvents = await github.paginate(github.rest.issues.listEvents, {
                   owner, repo, issue_number: prNumber, per_page: 100
                 });
               } catch (error) {
@@ -582,10 +582,13 @@ jobs:
                 if (!Number.isFinite(dismissedAt) || dismissedAt < submittedAt ||
                     dismissedAt === evidenceCutoff || !['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'].includes(original)) {
                   state = 'DISMISSAL_UNVERIFIED';
+                } else if (original === 'COMMENTED') {
+                  state = 'COMMENTED';
                 } else if (dismissedAt > evidenceCutoff) {
                   state = original;
                 }
               }
+              if (state === 'APPROVED' && submittedAt >= evidenceCutoff) continue;
               if (state !== 'COMMENTED') {
                 latestReviewByUser.set(review.user.login.toLowerCase(), { ...review, state });
               }
