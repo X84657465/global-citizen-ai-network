@@ -1096,11 +1096,6 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, baseSha: mergedBaseSha/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
   assert.match(policy, /run\.head_sha !== headSha/);
-  const admissionSelector = policy.slice(
-    policy.indexOf("async function selectCandidateAdmissionRun"),
-    policy.indexOf("module.exports")
-  );
-  assert.doesNotMatch(admissionSelector, /run[.]display_title/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
   assert.match(audit, /Trusted candidate admission:/);
 });
@@ -1115,7 +1110,7 @@ test("post-merge audit paginates trusted candidate admission runs before exact i
 });
 
 
-test("post-merge audit selects a valid historical admission by exact PR association on page two", async () => {
+test("post-merge audit selects a valid historical admission by its trusted run identity on page two", async () => {
   const baseSha = "c".repeat(40);
   const unrelated = Array.from({ length: 100 }, (_, index) => ({
     id: 9000 + index, event: "pull_request_target",
@@ -1129,7 +1124,7 @@ test("post-merge audit selects a valid historical admission by exact PR associat
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
     run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
-    display_title: "Factory Trusted Candidate Admission",
+    display_title: `Factory Trusted Candidate Admission — PR #929 — HEAD ${sha} — BASE ${baseSha}`,
     updated_at: "2026-12-02T02:59:00Z",
     pull_requests: [{
       number: 929,
@@ -1149,16 +1144,21 @@ test("post-merge audit selects a valid historical admission by exact PR associat
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [{
     ...historical.pull_requests[0], head: { ...historical.pull_requests[0].head, sha: "e".repeat(40) }
   }] }], identity, pick), null, "nested PR head SHA mismatch must fail closed");
-  assert.equal((await selectCandidateAdmissionRun([{ ...historical, display_title: undefined }], identity, pick))?.id, historical.id,
-    "display_title is not identity evidence and may be absent");
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, display_title: undefined }], identity, pick), null,
+    "a matching PR association cannot substitute for missing run-level base evidence");
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, display_title: historical.display_title.replace("#929", "#930") }], identity, pick), null,
+    "the trusted run title must bind the same PR number");
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
     ...historical.pull_requests, { ...historical.pull_requests[0], number: 930 }
   ] }], identity, pick), null, "ambiguous PR association must fail closed");
-  const staleBase = { ...historical, pull_requests: [{
-    ...historical.pull_requests[0], base: { ref: "main", sha: "e".repeat(40) }
+  const refreshedBaseSha = "e".repeat(40);
+  const refreshedAssociation = { ...historical, pull_requests: [{
+    ...historical.pull_requests[0], base: { ref: "main", sha: refreshedBaseSha }
   }] };
-  assert.equal(await selectCandidateAdmissionRun([staleBase], identity, pick), null,
-    "a run from a different base SHA cannot be rebound to the current PR");
+  assert.equal((await selectCandidateAdmissionRun([refreshedAssociation], identity, pick))?.id, historical.id,
+    "refreshing the nested PR base SHA does not invalidate the historical run");
+  assert.equal(await selectCandidateAdmissionRun([refreshedAssociation], { ...identity, baseSha: refreshedBaseSha }, pick), null,
+    "refreshing the nested PR base SHA cannot rebind the run to that base");
 
 });
 
