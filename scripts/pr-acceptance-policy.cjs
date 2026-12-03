@@ -406,19 +406,28 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha }, selectAttempt) {
+async function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, baseSha, baseRef = "main" }, selectAttempt) {
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
       !/^[0-9a-f]{40}$/i.test(headSha || "") ||
-      !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
+      typeof headRef !== "string" || !headRef.trim() ||
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+      typeof baseRef !== "string" || !baseRef.trim() ||
+      typeof selectAttempt !== "function") {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
-  const matching = runs.filter(run =>
-    run.event === "pull_request_target" && run.head_sha === headSha &&
-    // The trusted run title binds the workflow revision even if GitHub refreshes nested PR metadata.
-    run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber + " — HEAD " + headSha + " — BASE " + baseSha &&
-    normalizeWorkflowPath(run.path) === ".github/workflows/factory-candidate-admission.yml" &&
-    Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
-  );
+  const matching = runs.filter(run => {
+    if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+        run.head_branch !== headRef ||
+        normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
+        !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
+        !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+    const [associatedPull] = run.pull_requests;
+    return associatedPull?.number === prNumber &&
+      associatedPull.head?.sha === headSha &&
+      associatedPull.head?.ref === headRef &&
+      associatedPull.base?.ref === baseRef &&
+      associatedPull.base?.sha === baseSha;
+  });
   return matching.length ? selectAttempt(matching) : null;
 }
 
