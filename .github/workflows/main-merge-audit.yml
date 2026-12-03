@@ -54,7 +54,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, matchesRequiredJobName, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter: policyGetPullRequestHeadFilter, selectLatestPreMergeAttempt, collectCompleteWorkflowRuns, matchesManualMergeBackfill, isFactoryE2EApplicable } = require(
+            const { evaluateAcceptance, matchesRequiredJobName, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_AGENT_JOB, isMetadataOnlyCiRun, matchesPullRequestRun, parseFactoryTargetRunTitle, normalizeWorkflowPath, getPullRequestHeadFilter: policyGetPullRequestHeadFilter, selectLatestPreMergeAttempt: policySelectLatestPreMergeAttempt, collectCompleteWorkflowRuns: policyCollectCompleteWorkflowRuns, matchesManualMergeBackfill, isFactoryE2EApplicable } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const resolvePullRequestHeadFilter = typeof policyGetPullRequestHeadFilter === 'function'
@@ -65,6 +65,74 @@ jobs:
                   return typeof headOwner === 'string' && headOwner.length > 0 &&
                     typeof headRef === 'string' && headRef.length > 0 ? headOwner + ':' + headRef : null;
                 };
+            const selectLatestPreMergeAttempt = typeof policySelectLatestPreMergeAttempt === 'function'
+              ? policySelectLatestPreMergeAttempt
+              : (attempts, evidenceCutoff) => {
+                  const cutoff = typeof evidenceCutoff === 'number'
+                    ? evidenceCutoff : Date.parse(evidenceCutoff || '');
+                  if (!Array.isArray(attempts) || !Number.isFinite(cutoff)) {
+                    return { status: 'invalid_evidence_cutoff', attempt: null };
+                  }
+                  const candidates = [];
+                  for (const attempt of attempts) {
+                    const startedAt = Date.parse(attempt?.startedAt || '');
+                    if (!Number.isFinite(startedAt)) {
+                      if (['queued', 'requested', 'waiting', 'pending'].includes(attempt?.status)) continue;
+                      return { status: 'unknown_attempt_start_time', attempt: attempt || null };
+                    }
+                    if (startedAt <= cutoff) candidates.push({ attempt, startedAt });
+                  }
+                  if (candidates.length === 0) return { status: 'no_pre_merge_attempt', attempt: null };
+                  candidates.sort((left, right) => right.startedAt - left.startedAt);
+                  const latest = candidates[0];
+                  if (candidates.some(({ startedAt, attempt }) => startedAt === latest.startedAt &&
+                      (attempt.runId !== latest.attempt.runId || attempt.runAttempt !== latest.attempt.runAttempt))) {
+                    return { status: 'ambiguous_attempt_start_time', attempt: null };
+                  }
+                  return { status: 'selected', attempt: latest.attempt };
+                };
+
+            const collectCompleteWorkflowRuns = typeof policyCollectCompleteWorkflowRuns === 'function'
+              ? policyCollectCompleteWorkflowRuns
+              : async ({ query, startAt, endAt, fetchRuns, maxResults = 1000 }) => {
+                  const startMs = typeof startAt === 'number' ? startAt : Date.parse(startAt || '');
+                  const endMs = typeof endAt === 'number' ? endAt : Date.parse(endAt || '');
+                  if (!query || typeof fetchRuns !== 'function' || !Number.isFinite(startMs) ||
+                      !Number.isFinite(endMs) || startMs > endMs ||
+                      !Number.isSafeInteger(maxResults) || maxResults < 1) {
+                    throw new TypeError('A valid query, fetch function, time range, and result cap are required.');
+                  }
+                  const collect = async (fromMs, toMs) => {
+                    const firstSecond = Math.floor(fromMs / 1000);
+                    const lastSecond = Math.floor(toMs / 1000);
+                    const isoSecond = second => new Date(second * 1000).toISOString().replace('.000Z', 'Z');
+                    const runs = await fetchRuns({
+                      ...query,
+                      created: isoSecond(firstSecond) + '..' + isoSecond(lastSecond),
+                      per_page: 100
+                    });
+                    if (!Array.isArray(runs)) throw new Error('Workflow run history response is incomplete.');
+                    if (runs.length < maxResults) return runs;
+                    if (lastSecond <= firstSecond) {
+                      throw new Error('Workflow run history reached the ' + maxResults +
+                        '-result API cap within one second; refusing incomplete evidence.');
+                    }
+                    const middleSecond = Math.floor((firstSecond + lastSecond) / 2);
+                    const older = await collect(firstSecond * 1000, middleSecond * 1000);
+                    const newer = await collect((middleSecond + 1) * 1000, lastSecond * 1000);
+                    return older.concat(newer);
+                  };
+                  const runs = await collect(startMs, endMs);
+                  const unique = new Map();
+                  for (const run of runs) {
+                    if (!Number.isSafeInteger(run?.id)) {
+                      throw new Error('Workflow run history contains an entry without a valid numeric run ID.');
+                    }
+                    unique.set(run.id, run);
+                  }
+                  return [...unique.values()];
+                };
+
             const owner = context.repo.owner;
             const repo = context.repo.repo;
             const isManualBackfill = context.eventName === 'workflow_dispatch';
