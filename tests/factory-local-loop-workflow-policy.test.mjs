@@ -458,9 +458,9 @@ test("Factory diagnostic push admits the active #789 branch and relevant runtime
 test("Ollama diagnostic binds the resolved candidate branch and SHA through SQLite reopen", () => {
   const linux = workflowJob("linux-ollama-agent-validation");
   assert.ok(linux);
-  const resolver = /^  resolve-diagnostic-candidate:\\n([\\s\\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
+  const resolver = workflowJob("resolve-diagnostic-candidate");
   assert.ok(resolver);
-  assert.ok(resolver[1].includes("core.setOutput('head_ref', candidate.head.ref);"));
+  assert.ok(resolver.includes("core.setOutput('head_ref', candidate.head.ref);"));
   const start = linux.indexOf("name: Execute one real Ollama-to-sandbox agent task and reopen evidence");
   assert.ok(start >= 0);
   const step = linux.slice(start);
