@@ -48,8 +48,8 @@ try {
     exit 0
   }
 
-  # Remove a stale request only after this process owns the singleton mutex.
-  Remove-Item -LiteralPath $stopFilePath -Force -ErrorAction SilentlyContinue
+  # Never clear the stop request here: Task Scheduler can report Running before this
+  # process acquires the mutex, so a concurrent operator request must remain pending.
 
   $launcherPath = Join-Path $repoRoot "scripts\factory-local-supervisor-launcher.mjs"
   if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {

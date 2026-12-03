@@ -1,6 +1,6 @@
 import { fork } from "node:child_process";
 import { constants } from "node:fs";
-import { access, mkdir, stat } from "node:fs/promises";
+import { access, mkdir, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -16,6 +16,24 @@ function log(event, fields = {}) {
 }
 
 async function validateDatabasePath(databasePath) {
+  // A test-only barrier makes the early-disconnect race deterministic without
+  // exposing a production control surface.
+  const barrierPath = process.env.NODE_ENV === "test"
+    ? process.env.GCAN_FACTORY_SUPERVISOR_VALIDATION_BARRIER
+    : undefined;
+  if (barrierPath) {
+    await writeFile(`${barrierPath}.started`, "started");
+    for (;;) {
+      try {
+        await access(`${barrierPath}.release`);
+        break;
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+        await delay(10);
+      }
+    }
+  }
+
   if (!databasePath || !isAbsolute(databasePath)) {
     throw new Error("Set GCAN_FACTORY_DB to an absolute SQLite database path.");
   }

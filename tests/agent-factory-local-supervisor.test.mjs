@@ -216,17 +216,30 @@ test("supervisor exits without starting a worker when its parent disconnects dur
 }, async (t) => {
   const fixture = makeFixture();
   t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
+  const barrierPath = join(fixture.directory, "validation-barrier");
   const child = fork(supervisorPath, [], {
     cwd: fixture.directory,
-    env: fixture.env,
+    env: {
+      ...fixture.env,
+      NODE_ENV: "test",
+      GCAN_FACTORY_SUPERVISOR_VALIDATION_BARRIER: barrierPath,
+    },
     execArgv: [],
     stdio: ["ignore", "pipe", "pipe", "ipc"],
     windowsHide: true,
   });
   const trace = observe(child);
-  // Disconnect immediately after fork, while the supervisor's asynchronous
-  // database-path validation is still pending.
+
+  // Wait until the child confirms it is blocked inside async DB validation.
+  // Only then disconnect, guaranteeing the race window is actually exercised.
+  const deadline = Date.now() + 10_000;
+  while (!existsSync(`${barrierPath}.started`) && Date.now() < deadline) {
+    await delay(10);
+  }
+  assert.ok(existsSync(`${barrierPath}.started`), "validation barrier must be reached");
   child.disconnect();
+  writeFileSync(`${barrierPath}.release`, "release");
+
   assert.deepEqual(await trace.exited, { code: 0, signal: null });
   assert.ok(trace.events.some(({ event, signal }) =>
     event === "supervisor_shutdown_requested" && signal === "ipc_disconnect"));
@@ -234,6 +247,20 @@ test("supervisor exits without starting a worker when its parent disconnects dur
     "a supervisor with no parent must never start a worker");
   assert.equal(trace.events.at(-1).event, "supervisor_stopped");
 });
+
+test("Windows startup preserves pending operator stop requests until the launcher consumes them", () => {
+  const startupScript = readFileSync(
+    join(repositoryRoot, "scripts", "windows", "Start-FactoryWorker.ps1"),
+    "utf8"
+  );
+  assert.match(startupScript, /GCAN_FACTORY_STOP_FILE\s*=\s*\$stopFilePath/);
+  assert.doesNotMatch(
+    startupScript,
+    /Remove-Item\s+-LiteralPath\s+\$stopFilePath/,
+    "startup must not erase a stop request that arrived after Task Scheduler reported Running"
+  );
+});
+
 
 function addValidQueueTask(databasePath, title) {
   const queue = createLocalFactoryQueue({ databasePath });
