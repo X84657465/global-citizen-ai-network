@@ -1,6 +1,6 @@
 name: CI
 run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'CI metadata-only' || 'CI' }} — ${{ github.event.pull_request.head.sha || github.sha }}
-# Superseded ordinary PR runs are safe to cancel: only the newest exact SHA matters.
+# Coalesce duplicate ordinary PR runs only at the same SHA; older diagnostics cannot hold newer commits.
 # Protect durable AI-task PRs only when their explicit marker is present; a broad
 # codex/factory-* prefix also matches ordinary Factory governance PRs and can
 # otherwise create one non-cancellable workflow run for every revision.
@@ -19,7 +19,7 @@ concurrency:
       github.event.action == 'ai-task-ci' &&
       (startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-'))
     )
-    ) && format('task-run-{0}', github.run_id) || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref_name) || format('dispatch-run-{0}', github.run_id) }}
+    ) && format('task-run-{0}', github.run_id) || github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.event_name == 'push' && format('push-{0}', github.ref_name) || format('dispatch-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ !(
     (
       github.event_name == 'pull_request' &&

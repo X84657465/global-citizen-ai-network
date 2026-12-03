@@ -137,7 +137,7 @@ test("Factory Linux regression includes policy-only changes for both push and PR
   }
 });
 
-test("CI protects only verified task runs and coalesces ordinary Factory PR revisions", () => {
+test("CI protects durable task runs and coalesces ordinary PRs only at the exact SHA", () => {
   assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-"));
   assert.ok(workflowLevelConcurrency.includes("format('task-run-{0}', github.run_id)"),
     "protected durable task runs must not queue the entire workflow behind an older run for the same PR");
@@ -149,7 +149,7 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
     "Factory task PR protection must agree with the resolver's durable task marker");
   assert.ok(workflowLevelConcurrency.includes("github.event.action == 'ai-task-ci'"),
     "dispatch protection must be limited to the Factory task dispatch event");
-  assert.ok(workflowLevelConcurrency.includes("format('pr-{0}', github.event.pull_request.number)"));
+  assert.ok(workflowLevelConcurrency.includes("format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha)"));
   assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:"));
 
   const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
@@ -159,7 +159,7 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
   const groupExpression = groupExpressions[groupExpressions.length - 2][1];
   const contextFor = ({
     eventName = "pull_request", pullRequestRef = "", pullRequestBody = "",
-    pullRequestNumber = 789, dispatchRef = "", dispatchAction = "ai-task-ci",
+    pullRequestNumber = 789, pullRequestHeadSha = "a".repeat(40), dispatchRef = "", dispatchAction = "ai-task-ci",
     dispatchPullRequestNumber = 789, refName = "codex/factory-global-system-breaker-v1", runId = 100,
     verifiedTask = false,
   } = {}) => ({
@@ -170,14 +170,14 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
       run_id: runId,
       event: {
         action: dispatchAction,
-        pull_request: { head: { ref: pullRequestRef }, body: pullRequestBody, number: pullRequestNumber },
+        pull_request: { head: { ref: pullRequestRef, sha: pullRequestHeadSha }, body: pullRequestBody, number: pullRequestNumber },
         client_payload: { head_ref: dispatchRef, pull_request_number: dispatchPullRequestNumber },
       },
     },
     needs: { "resolve-candidate": { outputs: { is_task_pr: String(verifiedTask) } } },
     startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
     contains: (value, search) => typeof value === "string" && value.includes(search),
-    format: (template, value) => template.replace("{0}", String(value)),
+    format: (template, ...values) => template.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])),
   });
   const cancelFor = (args) => runInNewContext(cancelExpression[1], contextFor(args));
   const groupFor = (args) => runInNewContext(groupExpression, contextFor(args));
@@ -191,9 +191,12 @@ test("CI protects only verified task runs and coalesces ordinary Factory PR revi
   assert.equal(cancelFor({ pullRequestRef: "factory/local-task/123", pullRequestBody: "<!-- gcan-local-task: 123 -->" }), false,
     "Factory local-task PRs remain protected");
   assert.equal(cancelFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }), true,
-    "ordinary Factory governance PRs without an AI-task marker must be coalesced");
-  assert.equal(groupFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }), "pr-789",
-    "ordinary Factory governance PR revisions must share their PR-number group");
+    "duplicate ordinary Factory governance PR runs may be cancelled at the same SHA");
+  assert.equal(groupFor({ pullRequestRef: "codex/factory-global-system-breaker-v1" }), "pr-789-" + "a".repeat(40));
+  assert.equal(groupFor({ pullRequestHeadSha: "a".repeat(40), runId: 1 }), groupFor({ pullRequestHeadSha: "a".repeat(40), runId: 2 }),
+    "same candidate retries share one workflow group");
+  assert.notEqual(groupFor({ pullRequestHeadSha: "a".repeat(40) }), groupFor({ pullRequestHeadSha: "b".repeat(40) }),
+    "an older pending diagnostics run must not block a new candidate SHA");
   assert.notEqual(groupFor({ pullRequestRef: "same-branch", pullRequestNumber: 789 }),
     groupFor({ pullRequestRef: "same-branch", pullRequestNumber: 790 }),
     "different PRs must not cancel each other even when the source branch names match");
