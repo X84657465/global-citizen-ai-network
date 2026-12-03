@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { persistPublicationFailureScope } from "../lib/agent-publisher-failure-scope.mjs";
+import { isPublicationTaskAuthorAuthorized, validatePlannerPublicationSource } from "../lib/agent-task-validation.mjs";
 import { validateAgentPlan } from "../lib/agent-plan-validation.mjs";
 import { validatePatchManifest } from "../lib/agent-patch-validation.mjs";
 import { scratchPatchEvidenceMatches } from "../lib/agent-scratch-evidence.mjs";
@@ -50,7 +51,7 @@ const scratch = readJson("artifacts/agent-scratch.json", "Scratch test manifest"
 
 if (task?.repository !== repository || task?.mode !== "preflight_only" ||
     task?.ai_execution_enabled !== false || task?.issue?.number !== issueNumber ||
-    typeof task.issue.title !== "string" || task.issue.author?.toLowerCase() !== owner.toLowerCase()) {
+    typeof task.issue.title !== "string" || !isPublicationTaskAuthorAuthorized(task, repository)) {
   fail("Task repository, issue number, or owner authorization does not match this workflow.");
 }
 if (task.safety?.issue_content_is_untrusted_data !== true ||
@@ -139,7 +140,7 @@ const body = [
   "<!-- ai-task:" + issueNumber + " -->",
   "## Automated candidate change",
   "",
-  "This draft pull request was generated from repository-owner task issue #" + issueNumber + " after isolated validation.",
+  "This draft pull request was generated from an authorized task issue #" + issueNumber + " after isolated validation.",
   "",
   "**Source task:** https://github.com/" + repository + "/issues/" + issueNumber,
   "",
@@ -218,6 +219,10 @@ const dispatchAiTaskCi = async (pull) => {
 };
 
 try {
+  if (task.issue.author.toLowerCase() === "github-actions[bot]") {
+    const liveIssue = await api("/repos/" + repository + "/issues/" + issueNumber);
+    validatePlannerPublicationSource(task, liveIssue, repository, issueNumber);
+  }
   const repoInfo = await api("/repos/" + repository);
   const defaultBranch = repoInfo.default_branch;
   if (typeof defaultBranch !== "string" || !defaultBranch) fail("Repository default branch is unavailable.");
