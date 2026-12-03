@@ -70,7 +70,7 @@ test("sandbox failure summaries never echo generated TAP text or stack paths", (
     "not ok 1 - injected test output",
     "#     at C:\\private\\workspace\\generated.test.mjs:9:1",
     "PRIVATE_TOKEN_SHAPED_VALUE",
-  ].join("\\n");
+  ].join("\n");
   const summary = buildSandboxFailureSummary(untrusted, {
     tests: 1,
     pass: 0,
@@ -80,7 +80,7 @@ test("sandbox failure summaries never echo generated TAP text or stack paths", (
     todo: 0,
     valid: false,
   });
-  assert.match(summary, /^First failure: ReferenceError\\./);
+  assert.match(summary, /^First failure: ReferenceError\./);
   assert.match(summary, /TAP summary: tests=1, pass=0, fail=1, cancelled=0, skipped=0, todo=0\\.$/);
-  assert.doesNotMatch(summary, /PRIVATE_GENERATED_SYMBOL|injected test output|private\\\\workspace|PRIVATE_TOKEN_SHAPED_VALUE|not ok|at C:/);
+  assert.doesNotMatch(summary, /PRIVATE_GENERATED_SYMBOL|injected test output|private\\workspace|PRIVATE_TOKEN_SHAPED_VALUE|not ok|at C:/);
 });
