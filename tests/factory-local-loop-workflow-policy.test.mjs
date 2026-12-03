@@ -128,3 +128,27 @@ test("PR #993 cleanup regression runs on a credential-free hosted Windows lane",
   assert.ok(hosted.includes("tests/agent-factory-local-adapter.test.mjs"));
   assert.ok(hosted.includes("FACTORY_PR993_WINDOWS_SQLITE_REOPEN_READBACK_PASSED"));
 });
+
+
+test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle task", () => {
+  const coreCi = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const build = /^  build:\n([\s\S]*?)^  database:\n/m.exec(coreCi);
+  assert.ok(build, "the Windows local execution integration job must exist");
+  assert.match(build[1], /^    timeout-minutes: 35$/m, "the real local inference job needs a bounded end-to-end timeout");
+  const step = /- name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task \(PR #993\)\n([\s\S]*?)(?=\n      - name:|$)/.exec(build[1]);
+  assert.ok(step, "PR #993 must execute the real local agent pipeline");
+  assert.match(step[1], /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 993/);
+  assert.match(step[1], /GCAN_FACTORY_SANDBOX_TESTS: "1"/);
+  assert.match(step[1], /GCAN_OLLAMA_MODEL: qwen3:8b/);
+  assert.match(step[1], /task add-agent --file/);
+  assert.match(step[1], /--oracle-file tests\/factory-local-agent-e2e-oracle\.test\.mjs/);
+  assert.match(step[1], /scripts\/factory-local\.mjs run-once/);
+  assert.match(step[1], /acceptance_status -cne "ACCEPTED"/);
+  assert.match(step[1], /generated_code_executed -ne \$true/);
+  assert.match(step[1], /trusted_oracle_evidence\.valid -ne \$true/);
+  assert.match(step[1], /factory-local\.mjs status/);
+  assert.match(step[1], /factory-local\.mjs logs \$taskId/);
+  assert.match(step[1], /FACTORY_LOCAL_OLLAMA_PLANNER_PATCH_SANDBOX_ORACLE_PASSED/);
+  assert.doesNotMatch(step[1], /GITHUB_TOKEN|secrets\.|id-token: write/,
+    "the local-only smoke task must not receive publication credentials or OIDC");
+});

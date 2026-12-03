@@ -261,7 +261,7 @@ jobs:
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
     runs-on: [self-hosted, Windows, X64]
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - name: Checkout exact candidate revision
         uses: actions/checkout@v5
@@ -314,6 +314,71 @@ jobs:
           GCAN_OLLAMA_MODEL: qwen3:8b
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
+      - name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task (PR #993)
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 993
+        env:
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          GCAN_OLLAMA_MODEL: qwen3:8b
+          GCAN_FACTORY_SANDBOX_TESTS: "1"
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-agent-e2e-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
+          $taskPath = Join-Path $env:RUNNER_TEMP ("factory-agent-task-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".json")
+          $task = [ordered]@{
+            schema_version = 1
+            title = "Factory local Ollama end-to-end smoke task"
+            goal = "Create docs/factory-local-agent-e2e-smoke.md containing the exact marker GCAN_FACTORY_AGENT_E2E=PASS. Create tests/factory-local-agent-e2e-generated.test.mjs using node:test and node:assert/strict; the test must read the Markdown file relative to import.meta.url and assert the exact marker is present. Modify only these two allowlisted paths."
+            allowed_paths = @(
+              "docs/factory-local-agent-e2e-smoke.md",
+              "tests/factory-local-agent-e2e-generated.test.mjs"
+            )
+            acceptance_criteria = @(
+              "Create the Markdown smoke document and include the exact marker GCAN_FACTORY_AGENT_E2E=PASS.",
+              "Create a Node test that reads the smoke document and asserts the exact marker.",
+              "Use only Node built-in modules in the generated test.",
+              "Do not create, modify, or delete any path outside the two allowlisted paths."
+            )
+            explicit_exclusions = @(
+              "Do not modify source code, workflow files, package manifests, configuration, secrets, or existing tests.",
+              "Do not execute commands, access networks, install dependencies, or apply patches to the host checkout."
+            )
+          }
+          [System.IO.File]::WriteAllText($taskPath, ($task | ConvertTo-Json -Depth 8), [System.Text.UTF8Encoding]::new($false))
+          $addOutput = & node scripts/factory-local.mjs task add-agent --file $taskPath --oracle-file tests/factory-local-agent-e2e-oracle.test.mjs --repository $env:GITHUB_REPOSITORY --base-branch main
+          if ($LASTEXITCODE -ne 0) { throw "Factory local-agent task intake failed." }
+          $added = ($addOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if (-not $added.queued -or -not $added.task.id) { throw "Factory local-agent task was not durably queued." }
+          $taskId = [string]$added.task.id
+          Write-Host "FACTORY_LOCAL_AGENT_TASK_ID=$taskId"
+          $runOutput = & node scripts/factory-local.mjs run-once
+          $runExitCode = $LASTEXITCODE
+          $runResult = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if ($runExitCode -ne 0 -or [string]$runResult.task.id -cne $taskId -or
+              $runResult.claimed -ne $true -or $runResult.completed -ne $true -or
+              $runResult.task.status -cne "succeeded" -or
+              $runResult.task.result.acceptance_status -cne "ACCEPTED" -or
+              $runResult.task.result.generated_code_executed -ne $true -or
+              $runResult.task.result.scratch_evidence.sandbox_evidence.exit_code -ne 0 -or
+              $runResult.task.result.scratch_evidence.trusted_oracle_evidence.valid -ne $true -or
+              $runResult.task.result.scratch_evidence.trusted_oracle_evidence.exit_code -ne 0) {
+            throw "Ollama Planner/Patch/Sandbox/Trusted Oracle pipeline did not produce ACCEPTED evidence."
+          }
+          $statusOutput = & node scripts/factory-local.mjs status
+          if ($LASTEXITCODE -ne 0) { throw "Factory agent task SQLite status read-back failed." }
+          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })
+          if ($matchingRows.Count -ne 1 -or $matchingRows[0].status -cne "succeeded" -or
+              $matchingRows[0].result.acceptance_status -cne "ACCEPTED" -or
+              $matchingRows[0].result.generated_code_executed -ne $true) {
+            throw "SQLite reopen did not preserve the accepted local-agent result."
+          }
+          $logsOutput = & node scripts/factory-local.mjs logs $taskId
+          if ($LASTEXITCODE -ne 0) { throw "Factory agent event read-back failed." }
+          $events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingEvents = @($events | Where-Object { [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded" })
+          if ($matchingEvents.Count -ne 1) { throw "Persisted task_succeeded event is missing or ambiguous." }
+          Write-Host "FACTORY_LOCAL_OLLAMA_PLANNER_PATCH_SANDBOX_ORACLE_PASSED"
+          Write-Host "FACTORY_LOCAL_AGENT_SQLITE_REOPEN_ACCEPTANCE_PASSED"
       - name: Classify Windows integration failure
         id: classify-failure
         if: failure()
