@@ -171,9 +171,9 @@ test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle 
   assert.match(step[1], /\$safeFailure = \[string\]\$runResult\.task\.last_error/,
     "failure diagnostics may inspect persisted errors only for allowlisted fields");
   assert.match(step[1], /assertion_actual_type = \$actualType/);
-  assert.match(step[1], /\\$failureStage = switch -Regex \\(\\$safeFailure\\)/,
+  assert.match(step[1], /\$failureStage = switch -Regex \(\$safeFailure\)/,
     "failure evidence must classify known pipeline stages without persisting model-controlled diagnostics");
-  assert.match(step[1], /failure_stage = \\$failureStage/);
+  assert.match(step[1], /failure_stage = \$failureStage/);
   assert.match(step[1], /tap_summary = \$tapSummary/);
   assert.doesNotMatch(step[1], /Write-Host\s+\$safeFailure|Write-Host.*\$runResult\.task\.last_error|task_error\s*=/,
     "CI must never echo or persist raw task errors or model-controlled values");

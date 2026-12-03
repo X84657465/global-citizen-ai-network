@@ -492,7 +492,23 @@ jobs:
             Write-Host "FACTORY_LOCAL_AGENT_FAILURE=task_failed"
             $safeFailure = [string]$runResult.task.last_error
             $failureStage = switch -Regex ($safeFailure) {
-              '^Ollama planner did not return valid JSON\\.
+              '^Ollama planner did not return valid JSON\.$' { "planner_generation"; break }
+              '^Generated plan failed independent validation:' { "planner_validation"; break }
+              '^Neuro-symbolic decision gate rejected the plan:' { "planner_decision"; break }
+              '^Plan revalidation failed:' { "planner_revalidation"; break }
+              '^Ollama patch did not return valid JSON\.$' { "patch_generation"; break }
+              '^Patch batch \d+ failed independent validation:' { "patch_validation"; break }
+              '^Patch manifest failed independent validation:' { "patch_manifest_validation"; break }
+              '^Generated patch tests did not produce verifiable sandbox evidence\.' { "sandbox_execution_oracle"; break }
+              '^Generated patch tests did not produce complete exact-file TAP acceptance evidence\.' { "sandbox_tap_acceptance"; break }
+              '^Trusted Oracle verification failed before scratch creation:' { "trusted_oracle_preflight"; break }
+              '^Trusted Oracle contract does not bind' { "trusted_oracle_binding"; break }
+              '^Patch revalidation failed before scratch apply:' { "patch_revalidation"; break }
+              '^First failure:' { "sandbox_assertion"; break }
+              '^Ollama model listing' { "ollama_model_discovery"; break }
+              '^Local Ollama API is unavailable\.' { "ollama_api"; break }
+              default { "unclassified" }
+            }
             $failureCode = [regex]::Match($safeFailure, 'First failure: (ERR_ASSERTION|ERR_MODULE_NOT_FOUND|ERR_TEST_FAILURE|ERR_INVALID_ARG_TYPE|ERR_INVALID_MODULE_SPECIFIER|ENOENT|SyntaxError|ReferenceError|TypeError|AssertionError|Error)\.')
             $assertion = [regex]::Match($safeFailure, 'Assertion details: actual=(true|false|null|string|regexp|number), expected=(true|false|null|string|regexp|number), operator:(==|===|!=|!==|deepEqual|deepStrictEqual|notDeepEqual|notDeepStrictEqual|strictEqual|notStrictEqual|ok|match)\.')
             $tap = [regex]::Match($safeFailure, 'TAP summary: tests=(\d+|unknown), pass=(\d+|unknown), fail=(\d+|unknown), cancelled=(\d+|unknown), skipped=(\d+|unknown), todo=(\d+|unknown)\.')
