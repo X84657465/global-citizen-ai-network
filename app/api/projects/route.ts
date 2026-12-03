@@ -16,6 +16,7 @@ export async function GET(request: NextRequest) {
   let query = auth.supabase
     .from("projects")
     .select("id,title,description,archived_at,created_at,updated_at")
+    .eq("owner_id", auth.user.id)
     .order("updated_at", { ascending: false })
     .limit(100);
   if (!includeArchived) query = query.is("archived_at", null);
@@ -44,6 +45,9 @@ export async function POST(request: NextRequest) {
 
   const input = body as { title?: unknown; description?: unknown };
   const title = typeof input.title === "string" ? input.title.trim() : "";
+  if (input.description !== undefined && input.description !== null && typeof input.description !== "string") {
+    return NextResponse.json({ error: "專案說明格式錯誤。" }, { status: 400 });
+  }
   const description = typeof input.description === "string" ? input.description.trim() : null;
   if (title.length < 1 || title.length > 160 || (description && description.length > 4000)) {
     return NextResponse.json({ error: "專案名稱或說明長度不符合限制。" }, { status: 400 });
