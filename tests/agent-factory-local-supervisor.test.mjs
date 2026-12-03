@@ -365,7 +365,7 @@ test("Windows launcher forwards its stdin stop command through supervisor IPC", 
   const trace = observe(child);
   try {
     await trace.waitFor(({ event }) => event === "supervisor_worker_started", 10_000);
-    child.stdin.write("factory-supervisor:stop\n");
+    child.stdin.end("factory-supervisor:stop\n");
     const shutdown = await trace.waitFor(({ event }) => event === "supervisor_shutdown_requested", 6_000);
     assert.equal(shutdown.signal, "ipc");
     await trace.waitFor(({ event }) => event === "worker_stopped", 12_000);
