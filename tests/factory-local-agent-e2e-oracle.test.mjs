@@ -12,12 +12,12 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   const generatedTest = readFileSync("tests/factory-local-agent-e2e-generated.test.mjs", "utf8");
 
   assert.ok(document.includes(marker), "the generated smoke document must contain the exact marker");
-  assert.match(generatedTest, /node:assert\\/strict/, "the generated regression must use strict assertions");
-  assert.match(generatedTest, /readFileSync\\s*\\(/, "the generated regression must read the smoke document");
+  assert.match(generatedTest, /node:assert\/strict/, "the generated regression must use strict assertions");
+  assert.match(generatedTest, /readFileSync\s*\(/, "the generated regression must read the smoke document");
   assert.match(generatedTest, /node:test/, "the generated regression must use Node's test runner");
   assert.match(
     generatedTest,
-    /new\\s+URL\\s*\\(\\s*["']\\.\\.\\/docs\\/factory-local-agent-e2e-smoke\\.md["']\\s*,\\s*import\\.meta\\.url/,
+    /new\s+URL\s*\(\s*["']\.\.\/docs\/factory-local-agent-e2e-smoke\.md["']\s*,\s*import\.meta\.url/,
     "the generated regression must resolve its smoke document relative to import.meta.url"
   );
 
