@@ -1147,6 +1147,10 @@ test("post-merge audit selects only admission runs with immutable run-scoped bas
 
 test("candidate admission artifact identity rejects malformed run, PR and SHA fields", () => {
   const validIdentity = { runId: 42, runAttempt: 1, prNumber: 929, headSha: sha, baseSha: "b".repeat(40) };
+  assert.notEqual(candidateAdmissionBindingArtifactName(validIdentity),
+    candidateAdmissionBindingArtifactName({ ...validIdentity, runAttempt: 2 }));
+  assert.notEqual(candidateAdmissionBindingArtifactName(validIdentity),
+    candidateAdmissionBindingArtifactName({ ...validIdentity, baseSha: "c".repeat(40) }));
   for (const invalid of [
     { ...validIdentity, runId: 0 },
     { ...validIdentity, runAttempt: 0 },
