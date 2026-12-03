@@ -559,6 +559,8 @@ test("publisher binds scratch evidence, recovers deterministic branches, and avo
   const existingBlock = publisher.slice(existingStart, createStart);
   const newPullBlock = publisher.slice(createStart);
   assert.ok(existingBlock.includes("await dispatchAiTaskCi(existingPull);"));
+  assert.ok(publisher.includes('await api("/repos/" + repository + "/dispatches", "POST", {'), "retry dispatch must target the repository-scoped GitHub endpoint");
+  assert.equal(publisher.includes('await api("/dispatches", "POST"'), false);
   assert.equal(newPullBlock.includes("dispatchAiTaskCi("), false);
   assert.ok(newPullBlock.includes("item.head?.sha === commitSha"));
   assert.ok(newPullBlock.includes("pull.head?.sha !== commitSha"));

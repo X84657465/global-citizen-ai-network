@@ -209,7 +209,7 @@ const api = (path, method = "GET", payload = undefined) =>
   githubApi.request(path, { method, body: payload });
  
 const dispatchAiTaskCi = async (pull) => {
-  await api("/dispatches", "POST", {
+  await api("/repos/" + repository + "/dispatches", "POST", {
     event_type: "ai-task-ci",
     client_payload: {
       pull_request_number: pull.number,
