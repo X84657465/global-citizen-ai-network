@@ -364,6 +364,6 @@ test("required CI job names match the actual workflow job identifiers", async ()
   const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.ok(REQUIRED_CI_JOBS.includes("Supabase migrations, PostgreSQL and RLS integration"));
   assert.ok(!REQUIRED_CI_JOBS.includes("Windows Supabase migrations, PostgreSQL and RLS integration"));
-  assert.match(workflow, /^  database:\\n/m);
+  assert.match(workflow, /^  database:/m);
   assert.match(workflow, /name: Supabase migrations, PostgreSQL and RLS integration/);
 });
