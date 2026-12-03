@@ -35,6 +35,11 @@ test("stale sandbox reconciliation removes only aged Factory-owned containers", 
       Created: new Date(now - 72 * 60 * 60 * 1000).toISOString(),
       Config: { Labels: { "gcan.factory.run_id": "47100000002", "gcan.factory.run_attempt": "1" } },
     },
+    dddddddddddd: {
+      Name: "/gcan-factory-test-local-stale",
+      Created: new Date(now - 72 * 60 * 60 * 1000).toISOString(),
+      Config: { Labels: { "gcan.factory.run_id": "local", "gcan.factory.run_attempt": "local" } },
+    },
   };
   const removed = [];
   const result = reconcileStaleFactorySandboxContainers({
@@ -43,8 +48,8 @@ test("stale sandbox reconciliation removes only aged Factory-owned containers", 
     inspectContainer: (id) => ({ status: 0, stdout: JSON.stringify(records[id]) }),
     removeContainer: (id) => removed.push(id),
   });
-  assert.deepEqual(removed, ["aaaaaaaaaaaa"]);
-  assert.deepEqual(result, { scanned: 3, removed });
+  assert.deepEqual(removed, ["aaaaaaaaaaaa", "dddddddddddd"]);
+  assert.deepEqual(result, { scanned: 4, removed });
 });
 
 test("stale sandbox reconciliation refuses a TTL shorter than the runner safety window", () => {
