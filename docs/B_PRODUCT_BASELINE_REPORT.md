@@ -2512,3 +2512,21 @@ For Main `a30c17637cd0b10a47e479aae0746c7b948abef3`:
 - TESTED: NOT RUN; no application, browser, provider, or database test was executed by this documentation change.
 - ACCEPTED: B MVP and A→B integration remain NOT ACCEPTED.
 - No application code, Factory code, CI workflow, schema/RLS, secrets, Runner permissions, provider configuration, production data, deployment, or runtime behavior changed.
+
+
+---
+
+## GPT-2 live patrol correction — 2026-12-03 (supersedes stale baseline header)
+
+This correction is an operational addendum only; historical round entries below remain immutable historical observations and must not be interpreted as current state.
+
+- Live `main`: `15e5af319136fa6b0f264ae1fd8f4aaa99f48bc3` (`docs(ops): record GPT5 round 148 Factory patrol`).
+- This PR's current head at the time of the patrol: `bf3a2de241353d2d0ac7ff47ae2649b5780c7dc7`; its base ref was still `774f3bde82c2c55e733119516c8c02798b9776bf`. Comparison against live Main: **1 ahead / 3 behind (diverged)**. The evidence below is not a current-Main acceptance record.
+- Main CI at patrol: Core CI run `47063458989` **QUEUED**; rust-clippy `47063459125` **SUCCESS**; Debricked `47064110810` **FAILURE**; Vercel combined status **FAILURE** (`build-rate-limit`, external deployment quota). Main is **NOT GREEN / NOT ACCEPTED**.
+- PR #1002 exact head `bd14eb1167c2a4dbfaa670396656a42a015be25a`: Core CI `47064747530` **PENDING**, Clippy **SUCCESS**, Preflight **SUCCESS**, Factory Local Loop **SKIPPED**. It changes shared CI workflow policy and remains Draft / `merge-hold`.
+- PR #993 exact head `38973b2ff9c873bb10f000eda4bf193096164518`: Core CI **QUEUED**, Factory Local Loop **SUCCESS**, Clippy **SUCCESS**; 27 ahead / 3 behind and changes Factory worker/adapter plus shared CI policy.
+- PR #995 exact head `0b1fc30189f8abb68a9db05c458896271f4ed11e`: Core CI **QUEUED**, Factory Local Loop **SUCCESS**, Clippy **SUCCESS**; 27 ahead / 3 behind and changes Supervisor/Windows scripts plus shared CI policy.
+- PR #978 exact head `441036fd223fd60e43cd126537cd5e91c4cb05c0`: Core CI **SUCCESS**, Clippy **SUCCESS**, Factory Local Loop **SKIPPED**; 5 ahead / 6 behind. The finite-expiry receipt schema remains a producer/consumer contract proposal, not an implemented live receipt flow.
+- PR #965 exact head `66ba137b98bc4b82512c7ee7d79198c86919b2ce`: Core CI **SUCCESS**, Clippy **SUCCESS**, Factory Local Loop **SKIPPED**; 11 ahead / 6 behind. This is a B API / owner-scope / RLS-sensitive change and old-head success does not validate a refreshed head.
+
+**Disposition:** This PR is documentation-only, but it is not merge-ready while its baseline is stale and its branch is three commits behind Main. Refresh/rebase against the live Main SHA and update this evidence on the resulting exact head before merge. No application tests are claimed by this addendum; no product, Factory, security, or B acceptance is implied.
