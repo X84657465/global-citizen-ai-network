@@ -551,3 +551,30 @@ test("live trusted fencing does not prefer a newer-created run over a later-star
   assert.equal(unavailable.attempt?.attempt ?? null, null);
   assert.equal((await select([...runs, run(3, null)], fetch, policy)).status, "unknown_attempt_start_time");
 });
+
+test("live Factory candidate selects the latest started attempt instead of newest run creation", async () => {
+  const source = readFileSync(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("              const matchingFactoryRuns =");
+  const end = source.indexOf("              factory = {", start);
+  assert.ok(start >= 0 && end > start);
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const select = new AsyncFunction("factoryRuns", "github", "policy", "pr", "matchesPullRequestRun", "normalizeWorkflowPath", "owner", "repo",
+    source.slice(start, end) + "\nreturn selectedFactoryRun;");
+  const run = (id, attempts, created) => ({id, run_attempt: attempts, head_sha: "b".repeat(40),
+    created_at: created, event: "pull_request_target", path: ".github/workflows/factory-local-loop-windows-validation.yml",
+    status: "completed", conclusion: "success"});
+  const runs = [run(2, 1, "2026-11-30T05:05:00Z"), run(1, 2, "2026-11-30T05:00:00Z")];
+  const fixture = {"1/1": ["2026-11-30T05:00:00Z", "success"], "2/1": ["2026-11-30T05:05:00Z", "success"], "1/2": ["2026-11-30T05:07:00Z", "failure"]};
+  const invoke = (failure = false, mismatch = false) => select(runs, {request: async (_, {run_id, attempt_number}) => {
+    if (failure && run_id === 1 && attempt_number === 2) throw new Error("unavailable");
+    const [run_started_at, conclusion] = fixture[run_id + "/" + attempt_number];
+    return {data: {...runs.find(r => r.id === run_id), run_attempt: attempt_number, run_started_at, conclusion,
+      head_sha: mismatch && run_id === 1 && attempt_number === 2 ? "c".repeat(40) : "b".repeat(40)}};
+  }}, {selectLatestPreMergeAttempt}, {}, () => true, x => x, "owner", "repo");
+  const result = await invoke();
+  assert.equal(result.id, 1);
+  assert.equal(result.run_attempt, 2);
+  assert.equal(result.conclusion, "failure");
+  assert.equal(await invoke(true), null);
+  assert.equal(await invoke(false, true), null);
+});

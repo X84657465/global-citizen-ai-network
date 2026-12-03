@@ -479,9 +479,44 @@ jobs:
               });
               const matchingFactoryRuns = factoryRuns
                 .filter(run => matchesPullRequestRun(run, pr, undefined, 'pull_request_target') &&
-                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml')
-                .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              const selectedFactoryRun = matchingFactoryRuns[0] || null;
+                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml');
+              // Select by immutable attempt start, not run creation, exactly as in merge audit.
+              const factoryAttempts = [];
+              for (const run of matchingFactoryRuns) {
+                if (!Number.isSafeInteger(run.id) || run.id < 1 ||
+                    !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) {
+                  factoryAttempts.push({ runId: run.id, startedAt: null });
+                  continue;
+                }
+                for (let runAttempt = 1; runAttempt <= run.run_attempt; runAttempt += 1) {
+                  try {
+                    const attempt = (await github.request(
+                      'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}',
+                      { owner, repo, run_id: run.id, attempt_number: runAttempt,
+                        headers: { accept: 'application/vnd.github+json' } }
+                    )).data;
+                    if (attempt.id !== run.id || attempt.run_attempt !== runAttempt ||
+                        attempt.head_sha !== run.head_sha || attempt.event !== 'pull_request_target' ||
+                        normalizeWorkflowPath(attempt.path) !== '.github/workflows/factory-local-loop-windows-validation.yml') {
+                      throw new Error('Factory attempt identity mismatch.');
+                    }
+                    factoryAttempts.push({ runId: run.id, runAttempt, run, attempt,
+                      status: attempt.status, startedAt: attempt.run_started_at || null });
+                  } catch {
+                    factoryAttempts.push({ runId: run.id, runAttempt, startedAt: null });
+                  }
+                }
+              }
+              const factorySelection = typeof policy.selectLatestPreMergeAttempt === 'function'
+                ? policy.selectLatestPreMergeAttempt(factoryAttempts, Date.now())
+                : { status: 'attempt_selector_unavailable', attempt: null };
+              const selectedFactoryAttempt = factorySelection.status === 'selected' ? factorySelection.attempt : null;
+              const selectedFactoryRun = selectedFactoryAttempt ? {
+                ...selectedFactoryAttempt.run,
+                run_attempt: selectedFactoryAttempt.runAttempt,
+                status: selectedFactoryAttempt.attempt.status,
+                conclusion: selectedFactoryAttempt.attempt.conclusion
+              } : null;
               factory = {
                 applicable: true, workflowId: factoryWorkflow.id,
                 workflowPath: factoryWorkflow.path, event: 'pull_request_target',
@@ -492,7 +527,7 @@ jobs:
                 runHeadSha: selectedFactoryRun ? selectedFactoryRun.head_sha : null,
                 runBaseSha: parseFactoryTargetRunTitle(selectedFactoryRun)?.trustedBaseSha || null,
                 runBaseIsAncestorOfCurrentMain: false,
-                status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
+                status: selectedFactoryRun ? selectedFactoryRun.status : factorySelection.status,
                 conclusion: selectedFactoryRun ? selectedFactoryRun.conclusion : null,
                 jobs: []
               };
