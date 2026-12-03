@@ -691,6 +691,10 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
         "the per-batch schema must permit an explicit no-op");
       const prompt = JSON.parse(request.prompt);
       const targetPath = prompt.approved_patch_paths[0];
+      assert.deepEqual(request.format.properties.files.items.properties.path.enum, [targetPath],
+        "structured output must constrain every batch to its exact writable path");
+      assert.equal(request.format.properties.files.maxItems, 1,
+        "a single-file batch cannot propose multiple output files");
       const response = !pathsToChange.includes(targetPath)
         ? { schema_version: 1, files: [] }
         : { schema_version: 1, files: [{
@@ -742,7 +746,18 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
       assert.deepEqual(caseVariantPrompt.read_only_context, [{
         path: reportedPath, revision: "proposed", content: updatedOptional,
       }], "the validated proposal must shadow case-equivalent original context");
-    } finally {
+      await assert.rejects(generateLocalFactoryPatch({
+      task: multiTask, plan: accepted, repositoryRoot: root,
+      fetchImpl: async (url) => {
+        if (url.endsWith("/api/tags")) return tagsResponse;
+        return { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify({
+          schema_version: 1,
+          files: [{ path: changedPath, operation: "add", content: "export const rejected = true;\n" }],
+        })) };
+      },
+    }), /Patch batch 1 failed independent validation: Patch path was not explicitly authorized/,
+    "a model response ignoring its output schema must still be rejected");
+  } finally {
       rmSync(optionalOnDisk, { force: true });
     }
     const original = "export const siblingApi = true;\n";
