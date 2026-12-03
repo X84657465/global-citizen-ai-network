@@ -2789,3 +2789,52 @@ test("retry reconciliation rechecks terminal source evidence before durable writ
     assert.equal(store.state.tasks["1"].status,expected);
   }
 });
+
+test("candidate recovery isolates missing run, job and PR evidence without consuming dispatch retries", async () => {
+  const fixture = count => {
+    const state = createInitialFactoryState(1000);
+    for (let issue=1;issue<=count;issue++) state.tasks[String(issue)] = {
+      status:"awaiting_ci",candidate_status:"pending",quarantined:false,attempts:1,failures:0,
+      candidate_created_at:new Date(1000).toISOString(),workflow_run_id:String(100+issue),
+      run_attempt:1,pull_request_number:200+issue,head_sha:"b".repeat(40),base_sha:"a".repeat(40),
+    };
+    return state;
+  };
+  const build = (store, blocked) => createAgentFactoryController({
+    store,repository:"owner/repo",now:()=>1_000_000,
+    api:{async request(path) {
+      const match = /\/actions\/runs\/(\d+)/.exec(path);
+      const issue = match ? Number(match[1])-100 : Number(path.split("/").at(-1))-200;
+      const kind = match ? (path.includes("/jobs?")?"jobs":"run") : "pull";
+      const failure = blocked[issue];
+      if (failure?.kind===kind) throw Object.assign(new Error("HTTP "+failure.status),{status:failure.status,rateLimited:failure.rateLimited});
+      if (kind==="run") return {id:100+issue,run_attempt:1,path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40),status:"completed",conclusion:"failure"};
+      if (kind==="jobs") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",run_id:100+issue,run_attempt:1,status:"completed",conclusion:"failure"}]};
+      return {number:200+issue,state:"open",body:"<!-- ai-task:"+issue+" -->",user:{login:"owner"},
+        base:{ref:"main",repo:{full_name:"owner/repo"}},
+        head:{ref:"ai-task/issue-"+issue+"-abcdef123456",sha:"b".repeat(40),repo:{full_name:"owner/repo"}}};
+    }},
+  });
+  const store = fakeStore(fixture(4));
+  const first = await build(store,{1:{kind:"run",status:404},2:{kind:"jobs",status:410},3:{kind:"pull",status:404}}).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(first.outputs.recovery_candidate_pr_number,204);
+  assert.equal(first.outputs.recovery_lookup_blocked_issues,"1,2,3");
+  assert.equal(store.writes,1);
+  assert.ok(Object.values(store.state.tasks).slice(0,3).every(task=>task.candidate_dispatch_retry_at===undefined));
+  assert.equal(store.state.tasks["4"].candidate_dispatch_retry_at,new Date(1_000_000).toISOString());
+  for (const failure of [{status:401},{status:403},{status:429},{status:500},{status:404,rateLimited:true}]) {
+    const global = fakeStore(fixture(2));
+    await assert.rejects(build(global,{1:{kind:"run",...failure}}).run({AGENT_FACTORY_MODE:"check"}),/HTTP/);
+    assert.equal(global.writes,0);
+  }
+  const backlog = fakeStore(fixture(11));
+  const blocked = Object.fromEntries(Array.from({length:10},(_,i)=>[i+1,{kind:"run",status:404}]));
+  const passOne = await build(backlog,blocked).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(passOne.outputs.recovery_candidate_pr_number,"");
+  assert.equal(backlog.state.system.candidate_dispatch_scan_cursor,10);
+  const reopened = fakeStore(JSON.parse(JSON.stringify(backlog.state)));
+  const passTwo = await build(reopened,blocked).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(passTwo.outputs.recovery_candidate_pr_number,211);
+  assert.equal(reopened.state.system.candidate_dispatch_scan_cursor,11);
+  assert.ok(Object.values(reopened.state.tasks).slice(0,10).every(task=>task.candidate_dispatch_retry_at===undefined));
+});
