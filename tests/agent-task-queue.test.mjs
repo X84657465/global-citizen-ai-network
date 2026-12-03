@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { taskPriority, compareTaskIssues, sortTaskIssues, isMergedTaskPullRequest, isTaskAlreadyPublished } from "../lib/agent-task-queue.mjs";
-import { extractTaskDependencyNumbers, taskDependenciesResolved } from "../lib/agent-task-dependencies.mjs";
+import { extractTaskDependencyNumbers, hydrateTaskDependencyIssues, taskDependenciesResolved } from "../lib/agent-task-dependencies.mjs";
 
 const selectorSource = readFileSync(new URL("../scripts/select-agent-task.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const preflightWorkflow = readFileSync(new URL("../.github/workflows/agent-task-preflight.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -193,4 +193,35 @@ test("dependency resolution fails closed for open, missing, and non-completed cl
   assert.equal(taskDependenciesResolved(body, dependencies), true);
   assert.equal(taskDependenciesResolved("## Dependencies\n- #74", new Map()), false);
   assert.equal(taskDependenciesResolved("## Dependencies\n- #74", new Map(), new Set([74])), true);
+});
+
+test("selector hydrates only unique missing direct dependencies and pins issue identity", async () => {
+  const ready = [{body:"Dependencies: #10 #20 #30 #40 #50"}, {body:"Dependencies: #20"}];
+  const known = new Map([[10, { number:10, state:"open" }]]);
+  const calls = [];
+  const fetch = async number => {
+    calls.push(number);
+    if (number === 40) return null;
+    if (number === 50) return { number, state:"closed", state_reason:"completed", pull_request:{} };
+    return { number, state:"closed", state_reason:"completed" };
+  };
+  const hydrated = await hydrateTaskDependencyIssues(ready, known, new Set([30]), fetch);
+  assert.deepEqual(calls, [20,40,50]);
+  assert.equal(known.size, 1);
+  assert.equal(taskDependenciesResolved("Dependencies: #20 #30", hydrated, new Set([30])), true);
+  assert.equal(taskDependenciesResolved("Dependencies: #10 #40 #50", hydrated), false);
+  await assert.rejects(hydrateTaskDependencyIssues(ready, known, new Set(), fetch, {maxLookups:1}), /budget exceeded/);
+  await assert.rejects(hydrateTaskDependencyIssues([{body:"Dependencies: #20"}], known, new Set(),
+    async () => ({ number:21, state:"closed" })), /does not match/);
+  await assert.rejects(hydrateTaskDependencyIssues([{body:"Dependencies: #20"}], known, new Set(),
+    async () => { throw new Error("provider unavailable"); }), /provider unavailable/);
+});
+
+test("selector lists only open issues without discarding merged PR evidence", async () => {
+  const {readFile} = await import("node:fs/promises");
+  const source = await readFile(new URL("../scripts/select-agent-task.mjs", import.meta.url), "utf8");
+  assert.ok(source.includes("/issues?state=open&per_page=100"));
+  assert.ok(!source.includes("/issues?state=all"));
+  assert.ok(source.includes("/pulls?state=all&per_page=100"));
+  assert.ok(source.includes('if (error?.status === 404 && !error.rateLimited) return null;'));
 });

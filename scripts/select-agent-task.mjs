@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
-import { taskDependenciesResolved } from "../lib/agent-task-dependencies.mjs";
+import { hydrateTaskDependencyIssues, taskDependenciesResolved } from "../lib/agent-task-dependencies.mjs";
 import { sortTaskIssues, isMergedTaskPullRequest, isTaskAlreadyPublished } from "../lib/agent-task-queue.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { createFactoryStateStore } from "../lib/agent-factory-state-store.mjs";
@@ -48,7 +48,7 @@ const apiGetAllPages = (path) => collectGitHubPages((page) => {
 });
 
 const [issues, pulls] = await Promise.all([
-  apiGetAllPages("/issues?state=all&per_page=100&sort=created&direction=asc"),
+  apiGetAllPages("/issues?state=open&per_page=100&sort=created&direction=asc"),
   apiGetAllPages("/pulls?state=all&per_page=100"),
 ]);
 if (!Array.isArray(issues) || !Array.isArray(pulls)) fail("GitHub queue response has an unexpected shape.");
@@ -98,7 +98,20 @@ const ready = issues.filter((issue) =>
   (!taskStateByIssue[String(issue.number)] ||
    (taskStateByIssue[String(issue.number)].status === "queued" && !taskStateByIssue[String(issue.number)].quarantined))
 );
-const dependencyReady = ready.filter((issue) => taskDependenciesResolved(issue.body, issuesByNumber, mergedTaskIssueNumbers));
+let dependencyIssues;
+try {
+  dependencyIssues = await hydrateTaskDependencyIssues(ready, issuesByNumber, mergedTaskIssueNumbers, async (number) => {
+    try {
+      return await api.request("/repos/" + repository + "/issues/" + number);
+    } catch (error) {
+      if (error?.status === 404 && !error.rateLimited) return null;
+      throw error;
+    }
+  });
+} catch (error) {
+  fail("GitHub dependency lookup failed: " + (error instanceof Error ? error.message : String(error)), error);
+}
+const dependencyReady = ready.filter((issue) => taskDependenciesResolved(issue.body, dependencyIssues, mergedTaskIssueNumbers));
 const blockedByDependencies = ready.length - dependencyReady.length;
 const openTaskPrs = openTaskPrNumbers.size;
 
