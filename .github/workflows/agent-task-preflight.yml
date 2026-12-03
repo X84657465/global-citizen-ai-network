@@ -1303,32 +1303,53 @@ jobs:
       - name: Revalidate and dispatch the recorded candidate
         uses: actions/github-script@v7
         env:
-          CANDIDATE_PR_NUMBER: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_pr_number) || needs.prepare-task.outputs.recovery_candidate_pr_number }}
-          CANDIDATE_HEAD_SHA: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_head_sha) || needs.prepare-task.outputs.recovery_candidate_head_sha }}
-          CANDIDATE_HEAD_REF: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_head_ref) || needs.prepare-task.outputs.recovery_candidate_head_ref }}
+          CANDIDATE_PR_NUMBER: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number || '' }}
+          RECOVERY_PR_NUMBER: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_pr_number || '' }}
+          CANDIDATE_HEAD_SHA: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_head_sha || '' }}
+          RECOVERY_HEAD_SHA: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_head_sha || '' }}
+          CANDIDATE_HEAD_REF: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_head_ref || '' }}
+          RECOVERY_HEAD_REF: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_head_ref || '' }}
         with:
           script: |
-            const number = Number(process.env.CANDIDATE_PR_NUMBER);
-            const sha = process.env.CANDIDATE_HEAD_SHA;
-            const ref = process.env.CANDIDATE_HEAD_REF;
-            if (!Number.isSafeInteger(number) || number < 1 ||
-                !/^[a-f0-9]{40}$/.test(sha || '') ||
-                !/^ai-task\/issue-[1-9][0-9]*-[a-f0-9]{12}$/.test(ref || '')) {
-              throw new Error('Invalid recorded candidate identity');
+            const entries = [
+              [process.env.CANDIDATE_PR_NUMBER, process.env.CANDIDATE_HEAD_SHA, process.env.CANDIDATE_HEAD_REF],
+              [process.env.RECOVERY_PR_NUMBER, process.env.RECOVERY_HEAD_SHA, process.env.RECOVERY_HEAD_REF],
+            ].filter(entry => entry.some(Boolean));
+            if (!entries.length) throw new Error("Invalid recorded candidate identity");
+            const candidates = new Map();
+            for (const [rawNumber, sha, ref] of entries) {
+              const number = Number(rawNumber);
+              const prior = candidates.get(number);
+              if (prior && (prior.sha !== sha || prior.ref !== ref)) throw new Error("Conflicting candidate identity");
+              candidates.set(number, {sha, ref});
             }
-            const {owner, repo} = context.repo;
-            const repository = owner + '/' + repo;
-            const {data: pull} = await github.rest.pulls.get({owner, repo, pull_number: number});
-            const markers = [...String(pull.body || '').matchAll(/<!--\s*ai-task:(\d+)\s*-->/g)];
-            if (pull.number !== number || pull.state !== 'open' ||
-                pull.base?.ref !== 'main' || pull.base?.repo?.full_name !== repository ||
-                pull.head?.repo?.full_name !== repository || pull.head?.sha !== sha ||
-                pull.head?.ref !== ref ||
-                ![owner.toLowerCase(), 'github-actions[bot]'].includes(String(pull.user?.login || '').toLowerCase()) ||
-                markers.length !== 1 || !ref.startsWith('ai-task/issue-' + markers[0][1] + '-')) {
-              throw new Error('Recorded candidate no longer matches the trusted PR');
+            const dispatch = async (number, sha, ref) => {
+              if (!Number.isSafeInteger(number) || number < 1 ||
+                  !/^[a-f0-9]{40}$/.test(sha || '') ||
+                  !/^ai-task\/issue-[1-9][0-9]*-[a-f0-9]{12}$/.test(ref || '')) {
+                throw new Error('Invalid recorded candidate identity');
+              }
+              const {owner, repo} = context.repo;
+              const repository = owner + '/' + repo;
+              const {data: pull} = await github.rest.pulls.get({owner, repo, pull_number: number});
+              const markers = [...String(pull.body || '').matchAll(/<!--\s*ai-task:(\d+)\s*-->/g)];
+              if (pull.number !== number || pull.state !== 'open' ||
+                  pull.base?.ref !== 'main' || pull.base?.repo?.full_name !== repository ||
+                  pull.head?.repo?.full_name !== repository || pull.head?.sha !== sha ||
+                  pull.head?.ref !== ref ||
+                  ![owner.toLowerCase(), 'github-actions[bot]'].includes(String(pull.user?.login || '').toLowerCase()) ||
+                  markers.length !== 1 || !ref.startsWith('ai-task/issue-' + markers[0][1] + '-')) {
+                throw new Error('Recorded candidate no longer matches the trusted PR');
+              }
+              await github.rest.repos.createDispatchEvent({
+                owner, repo, event_type: 'ai-task-ci',
+                client_payload: {pull_request_number: number, head_sha: sha, head_ref: ref}
+              });
+            };
+            const failures = [];
+            for (const [number, {sha, ref}] of candidates) {
+              try { await dispatch(number, sha, ref); }
+              catch (error) { failures.push(error); }
             }
-            await github.rest.repos.createDispatchEvent({
-              owner, repo, event_type: 'ai-task-ci',
-              client_payload: {pull_request_number: number, head_sha: sha, head_ref: ref}
-            });
+            if (failures.length === 1) throw failures[0];
+            if (failures.length > 1) throw new AggregateError(failures, "Multiple candidate dispatches failed");
