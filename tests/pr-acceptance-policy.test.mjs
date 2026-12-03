@@ -1440,7 +1440,8 @@ test("historical admission survives a later rerun but never uses post-merge or i
   const requiredSteps = REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS;
   const pick = runs => selectCandidateAdmissionRun(runs, { prNumber: 123, headSha: sha, headRef: "candidate", baseSha },
     admissionRuns => select({ workflowPath: path, event, headSha: sha,
-      requiredJobNames: requiredSteps.map(job => job.name), requiredSteps, admissionRuns }),
+      requiredJobNames: requiredSteps.map(job => job.name), requiredSteps, admissionRuns,
+      verifyAttemptBinding: async (candidate, attemptNumber) => candidate.id === run.id && attemptNumber === 1 }),
     async (candidate, identity) => candidate.id === run.id && identity.baseSha === baseSha && identity.baseRef === "main");
   assert.equal((await pick([{ ...run, run_attempt: 1 }])).runAttempt, 1);
   assert.equal((await pick([run])).runAttempt, 1);
@@ -1555,4 +1556,51 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
   input.ci.jobs.pop();
   job.name += " lookalike";
   assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_MISSING"));
+});
+
+test("historical admission binding belongs to the selected attempt and existed before merge", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source=await readFile(new URL("../.github/workflows/main-merge-audit.yml",import.meta.url),"utf8");
+  const { matchesRequiredJobName, normalizeWorkflowPath } = require("../scripts/pr-acceptance-policy.cjs");
+  const start=source.indexOf("const selectPreMergeAttempt ="),end=source.indexOf("const mergeSha =",start);
+  const bindingStart=source.indexOf("const historicalAdmissionArtifacts =");
+  const bindingEnd=source.indexOf("              candidateAdmission = {",bindingStart);
+  assert.ok(start>=0&&end>start&&bindingStart>=0&&bindingEnd>bindingStart);
+  const path=".github/workflows/factory-candidate-admission.yml",baseSha="b".repeat(40),headRef="candidate";
+  const cutoff=Date.parse("2026-12-02T03:00:00Z");
+  const run={id:42,run_attempt:2,head_sha:sha,head_branch:headRef,event:"pull_request_target",path,
+    display_title:"fixture",pull_requests:[{number:123,head:{ref:headRef,sha},base:{ref:"main",sha:baseSha}}]};
+  const before="2026-12-02T02:15:00Z",after="2026-12-02T03:15:00Z";
+  const artifact=(n,created_at=before,extra={})=>({name:candidateAdmissionBindingArtifactName({
+    runId:42,runAttempt:n,prNumber:123,headSha:sha,baseSha}),expired:false,size_in_bytes:100,created_at,...extra});
+  const cases=[
+    [[artifact(2,after)],false],[[artifact(1)],true],[[artifact(1),artifact(2,after)],true],
+    [[artifact(1,after)],false],[[artifact(1,"2026-12-02T01:59:00Z")],false],
+    [[artifact(1,"2026-12-02T02:31:00Z")],false],[[artifact(1),artifact(1)],false],
+    [[artifact(1,before,{expired:true})],false],[[artifact(1,before,{size_in_bytes:0})],false],
+    [[artifact(1,before,{created_at:"invalid"})],false],[[artifact(1)],false,true],
+  ];
+  const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
+  const execute=new AsyncFunction("github","owner","repo","evidenceCutoff","matchesRequiredJobName","normalizeWorkflowPath",
+    "core","selectCandidateAdmissionRun","candidateAdmissionBindingArtifactName","REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS",
+    "admissionRuns","mergedBaseSha","prNumber","headSha","pr","admissionWorkflow",
+    source.slice(start,end)+source.slice(bindingStart,bindingEnd)+"return selectedAdmissionAttempt;");
+  for(const [artifacts,accepted,skipStep] of cases){
+    const github={
+      request:async(_,q)=>({data:{...run,run_attempt:q.attempt_number,status:"completed",conclusion:"success",
+        run_started_at:q.attempt_number===1?"2026-12-02T02:00:00Z":"2026-12-02T03:01:00Z",
+        updated_at:q.attempt_number===1?"2026-12-02T02:30:00Z":"2026-12-02T03:30:00Z"}}),
+      rest:{actions:{listWorkflowRunArtifacts:()=>{},listJobsForWorkflowRunAttempt:async q=>({data:{
+        jobs:REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(j=>({name:j.name,head_sha:sha,run_id:42,
+          run_attempt:q.attempt_number,status:"completed",conclusion:"success",
+          completed_at:q.attempt_number===1?"2026-12-02T02:20:00Z":"2026-12-02T03:20:00Z",
+          steps:j.steps.map(name=>({name,status:"completed",conclusion:skipStep&&q.attempt_number===1?"skipped":"success"}))}))
+      }})}},paginate:async()=>artifacts,
+    };
+    const result=await execute(github,"owner","repo",cutoff,matchesRequiredJobName,normalizeWorkflowPath,{warning:()=>{}},
+      selectCandidateAdmissionRun,candidateAdmissionBindingArtifactName,REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS,
+      [run],baseSha,123,sha,{head:{ref:headRef},base:{ref:"main"}},{id:1,path});
+    assert.equal(result?.conclusion==="success",accepted);
+    if(accepted)assert.equal(result.runAttempt,1);
+  }
 });
