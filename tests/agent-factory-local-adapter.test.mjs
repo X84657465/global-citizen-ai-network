@@ -408,6 +408,20 @@ test("Patch Sandbox scratch cleanup retries transient Windows locks within a bou
   assert.deepEqual(delays, [25, 25]);
 });
 
+test("Patch Sandbox scratch cleanup never exceeds eight outer attempts by default", () => {
+  let attempts = 0;
+  const delays = [];
+  assert.throws(() => removeLocalFactoryPatchScratchDirectory("C:\\\\scratch\\\\factory", {
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: () => {
+      attempts += 1;
+      throw Object.assign(new Error("persistent sharing violation"), { code: "EBUSY" });
+    },
+  }), /persistent sharing violation/);
+  assert.equal(attempts, 8);
+  assert.equal(delays.length, 7);
+});
+
 test("Patch Sandbox scratch cleanup stops after the configured retry budget", () => {
   let attempts = 0;
   const delays = [];
