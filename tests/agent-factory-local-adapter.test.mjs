@@ -1182,6 +1182,7 @@ test("stale Patch Sandbox reconciliation removes only aged owned temp directorie
     { name: "gcan-factory-patch-47100000000-1-old123", isDirectory: () => true },
     { name: "gcan-factory-patch-47100000001-1-fresh1", isDirectory: () => true },
     { name: "gcan-factory-patch-47100000002-1-link01", isDirectory: () => true },
+    { name: "gcan-factory-patch-47100000004-1-gone01", isDirectory: () => true },
     { name: "unrelated-directory", isDirectory: () => true },
     { name: "gcan-factory-patch-47100000003-1-file01", isDirectory: () => false },
   ];
@@ -1196,6 +1197,9 @@ test("stale Patch Sandbox reconciliation removes only aged owned temp directorie
       const name = path.split(/[\\/]/).pop();
       if (name.includes("link01")) {
         return { isSymbolicLink: () => true, isDirectory: () => false, mtimeMs: now - 72 * 60 * 60 * 1000 };
+      }
+      if (name.includes("gone01")) {
+        throw Object.assign(new Error("directory disappeared after enumeration"), { code: "ENOENT" });
       }
       return {
         isSymbolicLink: () => false,
@@ -1229,7 +1233,7 @@ test("Patch Sandbox scratch cleanup retries transient Windows locks within a bou
     remove: (_directory, options) => {
       attempts += 1;
       assert.deepEqual(options, {
-        recursive: true, force: true, maxRetries: 2, retryDelay: 100,
+        recursive: true, force: true, maxRetries: 0, retryDelay: 100,
       });
       if (attempts < 3) {
         throw Object.assign(new Error("sharing violation"), { code: "EBUSY" });

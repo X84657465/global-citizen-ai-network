@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSandboxFailureSummary, classifyTapFailureCause, parseStrictTapSummary, reconcileStaleFactorySandboxContainers } from "../lib/agent-factory-local-sandbox.mjs";
+import { join } from "node:path";
+import {
+  buildSandboxFailureSummary,
+  classifyTapFailureCause,
+  parseStrictTapSummary,
+  reconcileStaleFactorySandboxContainers,
+  runLocalFactorySandboxTests,
+} from "../lib/agent-factory-local-sandbox.mjs";
 
 function tap(rootPoint = "ok 1 - accepted", plan = "1..1") {
   return [
@@ -50,6 +57,21 @@ test("stale sandbox reconciliation removes only aged Factory-owned containers", 
   });
   assert.deepEqual(removed, ["aaaaaaaaaaaa", "dddddddddddd"]);
   assert.deepEqual(result, { scanned: 4, removed });
+});
+
+test("sandbox execution runs stale-container reconciliation before workspace access", () => {
+  const missingWorkspace = join(process.cwd(), ".factory-missing-workspace-" + Date.now());
+  const expected = Object.assign(new Error("stale-container reconciliation failed"), { scope: "system" });
+  let reconciled = false;
+  assert.throws(() => runLocalFactorySandboxTests({
+    scratchRoot: missingWorkspace,
+    testFiles: ["tests/example.test.mjs"],
+    reconcileStaleContainers: () => {
+      reconciled = true;
+      throw expected;
+    },
+  }), error => error === expected);
+  assert.equal(reconciled, true);
 });
 
 test("stale sandbox reconciliation refuses a TTL shorter than the runner safety window", () => {

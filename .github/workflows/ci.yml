@@ -446,6 +446,7 @@ jobs:
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
       - name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task (PR #993)
+        id: factory-e2e
         if: github.event_name == 'pull_request' && github.event.pull_request.number == 993 && steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
@@ -589,7 +590,7 @@ jobs:
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=$scope`n", [System.Text.UTF8Encoding]::new($false))
           Write-Host "Windows/Docker/Ollama integration failure scope: $scope"
       - name: Reconcile run-scoped Factory sandbox containers and scratch directories
-        if: always() && steps.head-check.outputs.current == 'true'
+        if: always() && steps.head-check.outputs.current == 'true' && steps.factory-e2e.outcome != 'skipped'
         env:
           FACTORY_RUN_ID: ${{ github.run_id }}
           FACTORY_RUN_ATTEMPT: ${{ github.run_attempt }}
