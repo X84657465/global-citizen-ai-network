@@ -166,6 +166,27 @@ test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle 
   assert.match(step[1], /FACTORY_LOCAL_OLLAMA_PLANNER_PATCH_SANDBOX_ORACLE_PASSED/);
   assert.match(step[1], /\$taskFailureSummary = \[string\]\$runResult\.task\.last_error/, "task-scoped failures must expose the bounded SQLite last_error in CI logs");
   assert.match(step[1], /FACTORY_LOCAL_AGENT_FAILURE=/, "the exact local-agent failure must be diagnosable without dumping generated patch contents");
+
+  const { start: buildStart, end: buildEnd } = (() => {
+    const start = coreCi.indexOf("  build:\\n");
+    const next = coreCi.indexOf("  database:\\n", start);
+    assert.ok(start >= 0 && next > start, "Core CI build job must have an explicit boundary");
+    return { start, end: next };
+  })();
+  const cleanup = /- name: Reconcile run-scoped Factory sandbox containers and scratch directories\\n([\\s\\S]*?)(?=\\n      - name:|$)/.exec(coreCi.slice(buildStart, buildEnd));
+  assert.ok(cleanup, "the persistent Runner must reconcile resources even after task failure or cancellation");
+  assert.ok(cleanup[0].includes("if: always() && steps.head-check.outputs.current == 'true'"));
+  assert.ok(cleanup[0].includes("label=gcan.factory.run_id="));
+  assert.ok(cleanup[0].includes("label=gcan.factory.run_attempt="));
+  assert.ok(cleanup[0].includes("docker rm --force"));
+  assert.ok(cleanup[0].includes("gcan-factory-patch-$env:FACTORY_RUN_ID-$env:FACTORY_RUN_ATTEMPT-"));
+  assert.ok(cleanup[0].includes("Get-ChildItem") && cleanup[0].includes("Remove-Item") && cleanup[0].includes("remainingScratch"));
+  const sandboxSource = readFileSync(new URL("../lib/agent-factory-local-sandbox.mjs", import.meta.url), "utf8");
+  assert.ok(sandboxSource.includes('"--label", "gcan.factory.run_id=" + runId'));
+  assert.ok(sandboxSource.includes('"--label", "gcan.factory.run_attempt=" + runAttempt'));
+  assert.ok(sandboxSource.includes("removeSandboxContainer(name)"));
+  const adapterSource = readFileSync(new URL("../lib/agent-factory-local-adapter.mjs", import.meta.url), "utf8");
+  assert.ok(adapterSource.includes('"gcan-factory-patch-" + runId + "-" + runAttempt + "-"'));
   assert.match(step[1], /runResult\.failure_scope -ceq "task"/,
     "a real model/patch rejection must retain task-scoped failure classification");
   assert.match(build[1], /\$scope = if \(\$env:AGENT_FACTORY_FAILURE_SCOPE -ceq "task"\) \{ "task" \} else \{ "system" \}/,
