@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -39,18 +39,19 @@ async function withQueueAsync(run, options = {}) {
   }
 }
 
-async function startSQLiteWriteLock(databasePath, durationMs) {
+async function startSQLiteWriteLock(databasePath, durationMs, releaseMarkerPath) {
   // Execute a regular module file so Windows runners do not need to quote a
   // multiline JavaScript snippet through a native process argument.
   const scriptPath = join(dirname(databasePath), "sqlite-lock-holder.mjs");
   writeFileSync(scriptPath, [
     'import { DatabaseSync } from "node:sqlite";',
+    'import { writeFileSync } from "node:fs";',
     'const db = new DatabaseSync(process.argv[2]);',
     'db.exec("PRAGMA busy_timeout=5000; BEGIN IMMEDIATE;");',
     'process.stdout.write("READY\\n");',
-    'setTimeout(() => { db.exec("COMMIT;"); db.close(); }, Number(process.argv[3]));',
+    'setTimeout(() => { db.exec("COMMIT;"); db.close(); writeFileSync(process.argv[4], "released"); }, Number(process.argv[3]));',
   ].join("\n"));
-  const child = spawn(process.execPath, [scriptPath, databasePath, String(durationMs)], {
+  const child = spawn(process.execPath, [scriptPath, databasePath, String(durationMs), releaseMarkerPath], {
     stdio: ["ignore", "pipe", "inherit"],
     windowsHide: true,
   });
@@ -89,19 +90,22 @@ async function waitForExit(child) {
 }
 
 test("claim lease starts after a competing process releases SQLite write lock", async () => {
+  let releaseMarkerPath;
   await withQueueAsync(async (queue, directory) => {
     const task = queue.add({ title: "lock delayed claim", payload: { goal: "lease must start after lock acquisition" } });
-    const child = await startSQLiteWriteLock(join(directory, "factory.sqlite"), 1_600);
+    releaseMarkerPath = join(directory, "sqlite-lock-released");
+    const child = await startSQLiteWriteLock(join(directory, "factory.sqlite"), 1_600, releaseMarkerPath);
     try {
       const claimed = queue.claim("worker-after-lock");
       assert.equal(claimed.id, task.id);
-      assert.ok(claimed.lease_expires_at > Date.now(), "new lease must still be valid when claim returns");
+      assert.equal(claimed.lease_expires_at, 1_800_000_002_000,
+        "claim must sample the injected clock only after the competing SQLite writer releases its lock");
       assert.equal(queue.get(task.id).status, "running");
       await waitForExit(child);
     } finally {
       if (child.exitCode === null) child.kill();
     }
-  }, { leaseMs: 1_000 });
+  }, { now: () => existsSync(releaseMarkerPath) ? 1_800_000_001_000 : 1_800_000_000_000, leaseMs: 1_000 });
 });
 
 test("expired lease recovery samples time after a competing process releases SQLite write lock", async () => {
