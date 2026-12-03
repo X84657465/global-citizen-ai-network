@@ -64,7 +64,7 @@ jobs:
             }
             const evidenceCutoff = mergedAt;
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
-              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha }) => {
+              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha, verifyAttemptBinding }) => {
               const runs = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
               })).data.workflow_runs.filter(run =>
@@ -98,7 +98,7 @@ jobs:
                   }
                   if (attempt.head_sha !== evidenceSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
                       attempt.event !== event || attempt.run_attempt !== attemptNumber ||
-                      (admissionRuns && (attempt.id !== run.id || attempt.display_title !== run.display_title))) continue;
+                      (admissionRuns && (attempt.id !== run.id || attempt.head_branch !== run.head_branch))) continue;
                   // GitHub attempt responses normally omit completed_at. A terminal attempt's
                   // updated_at is a conservative observation bound, not an exact completion time.
                   const attemptCompletionEvidence = attempt.completed_at ?? attempt.updated_at;
@@ -142,6 +142,8 @@ jobs:
                     });
                   });
                   if (attemptBeforeMerge && jobsBeforeMerge && completeJobSet && stepsComplete) {
+                    if (admissionRuns && (typeof verifyAttemptBinding !== 'function' ||
+                        !await verifyAttemptBinding(run, attemptNumber, attemptStartedAt, attemptCompletedAt))) continue;
                     eligible.push({ summary, completedAt: attemptCompletedAt });
                   }
                 }
@@ -351,22 +353,39 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
+              const historicalAdmissionArtifacts = new Map();
+              const historicalBinding = (run, attemptNumber, identity, startedAt, completedAt) => {
+                const expectedName = candidateAdmissionBindingArtifactName({
+                  runId: run.id, runAttempt: attemptNumber, prNumber: identity.prNumber,
+                  headSha: identity.headSha, baseSha: identity.baseSha
+                });
+                const matches = (historicalAdmissionArtifacts.get(run.id) || []).filter(artifact => artifact.name === expectedName);
+                if (matches.length !== 1) return false;
+                const artifact = matches[0];
+                const created = Date.parse(artifact.created_at || '');
+                return artifact.expired === false && Number.isSafeInteger(artifact.size_in_bytes) &&
+                  artifact.size_in_bytes > 0 && Number.isFinite(created) &&
+                  startedAt <= created && created <= completedAt && created <= evidenceCutoff;
+              };
               const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
                 prNumber, headSha, headRef: pr.head.ref, baseSha: mergedBaseSha, baseRef: pr.base.ref
               }, matchingRuns => selectPreMergeAttempt({
                 workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
                 headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
-                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
+                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns,
+                verifyAttemptBinding: (run, attemptNumber, startedAt, completedAt) => historicalBinding(
+                  run, attemptNumber, { prNumber, headSha, baseSha: mergedBaseSha }, startedAt, completedAt)
               }), async (run, identity) => {
                 const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
                   owner, repo, run_id: run.id, per_page: 100
                 });
-                const expectedName = candidateAdmissionBindingArtifactName({
-                  runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
-                  headSha: identity.headSha, baseSha: identity.baseSha
-                });
-                return artifacts.some(artifact => artifact.name === expectedName && artifact.expired === false &&
-                  Number.isSafeInteger(artifact.size_in_bytes) && artifact.size_in_bytes > 0);
+                historicalAdmissionArtifacts.set(run.id, artifacts);
+                // Do not require the latest attempt's binding to recover a historical
+                // pre-merge attempt. Each eligible attempt must prove its own binding.
+                for (let attemptNumber = 1; attemptNumber <= run.run_attempt; attemptNumber++) {
+                  if (historicalBinding(run, attemptNumber, identity, -Infinity, evidenceCutoff)) return true;
+                }
+                return false;
               }) : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
