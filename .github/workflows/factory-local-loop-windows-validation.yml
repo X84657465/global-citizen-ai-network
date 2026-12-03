@@ -399,7 +399,7 @@ jobs:
           Write-Host "FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED"
           Write-Host "FACTORY_PR981_WINDOWS_LOCAL_E2E_PASSED"
 
-windows-local-loop-pr993-validation:
+  windows-local-loop-pr993-validation:
     if: github.event_name == 'pull_request' && github.event.pull_request.number == 993 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
     name: Windows local Factory regression and SQLite read-back (PR #993, no OIDC)
     runs-on: windows-latest
