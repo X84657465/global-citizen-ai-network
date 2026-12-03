@@ -2690,7 +2690,7 @@ test("bounded candidate recovery scan survives restart and advances past ten sta
   visited.length = 0;
   const second = await controller(reopened).run({AGENT_FACTORY_MODE:"check"});
   assert.equal(second.outputs.recovery_candidate_pr_number, 211);
-  assert.deepEqual(visited,[111]);
+  assert.deepEqual(visited,[111,111], "the recovered run must be revalidated before the retry is persisted");
   assert.equal(reopened.state.system.candidate_dispatch_scan_cursor, 11);
   assert.equal(reopened.writes, 1);
   assert.equal(reopened.state.tasks["11"].candidate_dispatch_retry_at,new Date(1_000_000).toISOString());
