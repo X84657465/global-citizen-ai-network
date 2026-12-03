@@ -382,3 +382,24 @@ test("requires Windows Ollama and local execution integration evidence", () => {
     job.name !== "Windows Ollama and local execution integration");
   assert.ok(evaluateAcceptance(missingOllama).failures.some(failure => failure.code === "REQUIRED_JOB_MISSING"));
 });
+
+test("malformed null required evidence fails closed instead of throwing", () => {
+  const cases = [
+    ["REQUIRED_JOB_MISSING", () => {
+      const input = valid();
+      input.ci.jobs[1] = null;
+      return input;
+    }],
+    ["PREFLIGHT_JOB_MISSING", () => valid({ preflight: {
+      applicable: true, workflowId: 654, workflowPath: ".github/workflows/agent-task-preflight.yml",
+      event: "pull_request", runId: 456, runAttempt: 3, headSha: sha,
+      status: "completed", conclusion: "success", jobs: [null],
+    } })],
+    ["FACTORY_JOB_MISSING", () => valid({ factory: validFactory({ jobs: [null] }) })],
+  ];
+  for (const [code, fixture] of cases) {
+    const result = evaluateAcceptance(fixture());
+    assert.equal(result.accepted, false, code);
+    assert.ok(result.failures.some(failure => failure.code === code), code);
+  }
+});

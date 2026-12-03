@@ -62,7 +62,7 @@ function evaluateAcceptance(input) {
         detail: `Applicable Preflight run must be completed/success; observed ${preflight.status || "UNKNOWN"}/${preflight.conclusion || "UNKNOWN"}.` });
     }
     const preflightJobs = Array.isArray(preflight.jobs) ? preflight.jobs : [];
-    const requiredJobs = preflightJobs.filter(job => job.name === "Linux offline scratch fixture validation");
+    const requiredJobs = preflightJobs.filter(job => job?.name === "Linux offline scratch fixture validation");
     if (requiredJobs.length !== 1) {
       failures.push({ code: requiredJobs.length === 0 ? "PREFLIGHT_JOB_MISSING" : "PREFLIGHT_JOB_DUPLICATE",
         detail: `Expected exactly one Linux offline scratch fixture validation job in Preflight run ${preflight.runId || "UNKNOWN"} attempt ${preflight.runAttempt || "UNKNOWN"}; observed ${requiredJobs.length}.` });
@@ -91,7 +91,7 @@ function evaluateAcceptance(input) {
         detail: `Factory Windows E2E run must be completed/success; observed ${factory.status || "UNKNOWN"}/${factory.conclusion || "UNKNOWN"}.` });
     }
     const factoryJobs = Array.isArray(factory.jobs) ? factory.jobs : [];
-    const requiredFactoryJobs = factoryJobs.filter(job => job.name === REQUIRED_FACTORY_JOB);
+    const requiredFactoryJobs = factoryJobs.filter(job => job?.name === REQUIRED_FACTORY_JOB);
     if (requiredFactoryJobs.length !== 1) {
       failures.push({ code: requiredFactoryJobs.length === 0 ? "FACTORY_JOB_MISSING" : "FACTORY_JOB_DUPLICATE",
         detail: `Expected exactly one ${REQUIRED_FACTORY_JOB} job in Factory run ${factory.runId || "UNKNOWN"} attempt ${factory.runAttempt || "UNKNOWN"}; observed ${requiredFactoryJobs.length}.` });
