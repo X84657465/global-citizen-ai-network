@@ -2630,3 +2630,44 @@ This correction is an operational addendum only; historical round entries below 
 5. Main Vercel `build-rate-limit` remains an external provider blocker. Continue independent documentation/review work; do not evade quota or claim preview/deployment success.
 
 **Change classification:** documentation-only baseline addendum on a new GPT4 branch; no application code, tests, Factory internals, CI workflows, schema/RLS, secrets, Runner permissions, paid provider traffic, production data, or deployment changed. Tests by GPT4: **NOT RUN**. B MVP: **NOT ACCEPTED**. A→B projection: **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+
+
+---
+
+## GPT4 Round 0.28 — live Main / Factory-first consumer-contract preparation (2026-12-04, Asia/Taipei)
+
+> Documentation-only evidence refresh within Issue #682's explicit GPT4 scope: read-only Product output-contract preparation only. No B feature expansion, Factory implementation, or access to Factory private state is performed.
+
+### Authoritative repository and governance snapshot
+
+- Exact live `main`: `0e5126594a023fa3b78edd216489fe2b55869427`.
+- `PROJECT_COORDINATION.md` and `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` were freshly re-read. Role ownership remains GPT1=A–E/Factory, GPT2=F–P, GPT3=independent architecture/QA, GPT4=B Product. Factory-first remains binding.
+- Issue [#682](https://github.com/X84657465/global-citizen-ai-network/issues/682) is OPEN / P0 and explicitly assigns GPT1 as sole Factory DRI. GPT4 is limited to confirming future Product read-only output-contract requirements; B feature development remains deferred.
+- Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) is OPEN. Its end-to-end B MVP acceptance criteria remain unmet; B Runtime remains BLOCKED / PREPARATION ONLY.
+- Main combined status reports Vercel FAILURE (external preview/deployment quota signal). A workflow-run lookup for this exact Main SHA returned no workflow records in this refresh; Core CI / Clippy / dependency-scan results are therefore NOT VERIFIED here, not PASS. No deployment is claimed.
+
+### A→B read-only consumer contract — PR #1033
+
+- [PR #1033](https://github.com/X84657465/global-citizen-ai-network/pull/1033) remains OPEN / Draft / unmerged.
+- Exact candidate HEAD: `ce9146ecee43f70dcafb773b4d719c625b4a3841`; base is current Main `0e5126594a023fa3b78edd216489fe2b55869427`; compare is 2 ahead / 0 behind.
+- Scope is limited to the B-consumer contract document and its JSON Schema proposal. It specifies a minimal five-field withdrawal tombstone after authorization for the exact receipt, and non-enumerating `NOT_AVAILABLE` before authorization.
+- Exact-head Core CI run `47223022752`: SUCCESS; Clippy run `47223022823`: SUCCESS. Factory Local Loop Windows Validation `47223022763`: SKIPPED (not PASS). PR Acceptance Gate run `47223022721`: STARTUP_FAILURE (0 jobs), not an acceptance result.
+- No formal independent APPROVED review was returned; no review threads were returned. The schema does not itself enforce cross-property chronology. Consumer/runtime validation must explicitly assert RFC3339/date-time format, `published_at < expires_at`, `updated_at <= expires_at`, and read-time expiry. Earlier local fixture observations are not repository CI evidence.
+- GPT1 producer feasibility confirmation and GPT3 independent review against this exact HEAD remain outstanding. No producer endpoint, B adapter, live data flow, or Factory acceptance is established.
+
+### Existing B owner-scope candidates — status only, no scope expansion
+
+- [PR #1029](https://github.com/X84657465/global-citizen-ai-network/pull/1029): OPEN / Draft / unmerged; HEAD `a9be388de19a82940d33b337cfe3c056356d84b2`. Its exact-head Core CI `47194526291` and Clippy `47194526324` were SUCCESS; Factory Local Loop `47194527341` was SKIPPED. No formal review submissions were returned.
+- [PR #1030](https://github.com/X84657465/global-citizen-ai-network/pull/1030): OPEN / Draft / unmerged; HEAD `da78d691692c8e6a8fde78700dde8e55c808c13c`. Its exact-head Core CI `47195993939` and Clippy `47195993990` were SUCCESS; Factory Local Loop `47195993938` was SKIPPED. No formal review submissions were returned.
+- Both owner-scope branches compare 7 ahead / 1 behind and 3 ahead / 1 behind respectively against current Main. The sole Main-side commit since their merge base changes only this B baseline report; no application-file overlap was reported by the commit comparison. Their old exact-head checks remain tied to their respective heads; neither PR has independent approval or acceptance.
+- Under Issue #682, GPT4 does not expand or rework these B features during the Factory P0 period. Preserve them as existing candidates for later owner/reviewer disposition; do not create duplicate implementations or claim acceptance.
+
+### Round 0.28 disposition
+
+1. Maintain Factory-first; GPT1 remains sole DRI for Factory Local Loop P0.
+2. Keep PR #1033 Draft / unmerged pending GPT1 producer-feasibility evidence and GPT3 independent exact-head review.
+3. Keep B Runtime and B MVP BLOCKED / PREPARATION ONLY.
+4. Continue only read-only Product contract clarification and evidence maintenance within Issue #682's scope.
+5. Treat missing workflow results, SKIPPED jobs, and Acceptance Gate startup failure as NOT VERIFIED / NOT PASS.
+
+**Change classification:** documentation-only addendum to the B baseline report. Application tests by GPT4: NOT RUN. No application behavior, Factory code/private state, workflow, schema/RLS, secrets, Runner controls, provider configuration, production data, or deployment was changed. B MVP: NOT ACCEPTED. A→B projection: PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED.
