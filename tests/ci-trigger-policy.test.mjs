@@ -172,7 +172,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     "hosted read-only quality gates must not reserve the shared durable-state writer lock");
   assert.ok(quality.includes("does not mutate durable Factory state"));
   assert.equal(quality.includes("Verify Windows Runner, Docker and Ollama"), false, "local Docker/Ollama checks belong to the self-hosted integration job, not hosted quality gates");
-  assert.equal(quality.includes("Verify bounded local Ollama inference"), false, "local model inference must remain on the self-hosted integration job");
+  assert.equal(quality.includes("Verify bounded local Ollama inference"), false, "local model inference must remain on the self-hosted integration job, not hosted quality gates");
   assert.equal(quality.includes("shell: bash"), false);
   for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
     assert.ok(quality.includes(command), "Windows quality job must execute " + command);
@@ -787,7 +787,7 @@ test("CI diagnostics use hosted Windows and preserve fallback evidence before ch
   const x = findJobSection(workflow, "ci-diagnostics");
   const section = workflow.slice(x.start, x.end);
   assert.ok(section.includes("runs-on: windows-latest"));
-  assert.equal(/^\s*runs-on:.*self-hosted/im.test(section), false, "read-only diagnostics must not target a self-hosted Runner");
+  assert.equal(/^\\s*runs-on:.*self-hosted/im.test(section), false, "read-only diagnostics must not target a self-hosted Runner");
   assert.equal(section.includes("global-citizen-ai-network-self-hosted-runner"), false, "diagnostics must not join the local Runner queue");
   assert.ok(section.includes("actions: read"));
   assert.ok(section.includes("contents: read"));
