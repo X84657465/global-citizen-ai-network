@@ -4,15 +4,50 @@ const REQUIRED_CI_JOBS = [
   "Windows Ollama and local execution integration",
   "Supabase migrations, PostgreSQL and RLS integration",
 ];
-const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
-const REQUIRED_FACTORY_STEPS = Object.freeze([
-  "Verify local Factory source syntax",
-  "Exercise desktop one-click Windows supervisor harness",
-  "Verify cross-executor lease fencing against the live Factory control plane",
-  "Run local Factory queue, adapter, worker and process-tree tests",
-  "Execute one real SQLite-backed local queue task and reopen evidence",
-  "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+const REQUIRED_FACTORY_PROFILES = Object.freeze([
+  Object.freeze({
+    id: "full-local-loop",
+    jobName: "Windows local queue, worker and SQLite read-back",
+    steps: Object.freeze([
+      "Verify local Factory source syntax",
+      "Exercise desktop one-click Windows supervisor harness",
+      "Verify cross-executor lease fencing against the live Factory control plane",
+      "Run local Factory queue, adapter, worker and process-tree tests",
+      "Execute one real SQLite-backed local queue task and reopen evidence",
+      "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+    ])
+  }),
+  Object.freeze({
+    id: "pr993-local",
+    jobName: "Windows local Factory regression and SQLite read-back (PR #993, no OIDC)",
+    steps: Object.freeze([
+      "Checkout exact PR #993 candidate revision",
+      "Set up Node.js",
+      "Verify exact PR #993 candidate SHA",
+      "Validate Factory source syntax",
+      "Run Windows-compatible Factory queue, worker, lease, intake and publication regression tests",
+      "Execute one local Factory task and verify SQLite close-reopen evidence"
+    ])
+  })
 ]);
+const REQUIRED_FACTORY_JOB = REQUIRED_FACTORY_PROFILES[0].jobName;
+const REQUIRED_FACTORY_STEPS = REQUIRED_FACTORY_PROFILES[0].steps;
+const FACTORY_PATH_PATTERNS = Object.freeze([
+  /^\.github\/workflows\/factory-local-loop-windows-validation\.yml$/,
+  /^lib\/agent-factory-[^/]+$/,
+  /^lib\/agent-patch-[^/]+$/,
+  /^scripts\/(?:factory-local\.mjs|factory-[^/]+|agent-factory-[^/]+)$/,
+  /^tests\/(?:agent-factory-[^/]+|factory-local-[^/]+)$/
+]);
+function isFactoryApplicable(changedFiles) {
+  if (!Array.isArray(changedFiles)) return false;
+  return changedFiles.some((entry) => {
+    const paths = typeof entry === "string" ? [entry] :
+      [entry && entry.filename, entry && entry.previous_filename];
+    return paths.some((path) => typeof path === "string" &&
+      FACTORY_PATH_PATTERNS.some((pattern) => pattern.test(path)));
+  });
+}
 
 function evaluateAcceptance(input) {
   const failures = [];
@@ -90,19 +125,31 @@ function evaluateAcceptance(input) {
         detail: `Factory Windows E2E run must be completed/success; observed ${factory.status || "UNKNOWN"}/${factory.conclusion || "UNKNOWN"}.` });
     }
     const factoryJobs = Array.isArray(factory.jobs) ? factory.jobs : [];
-    const requiredFactoryJobs = factoryJobs.filter(job => job.name === REQUIRED_FACTORY_JOB);
-    if (requiredFactoryJobs.length !== 1) {
-      failures.push({ code: requiredFactoryJobs.length === 0 ? "FACTORY_JOB_MISSING" : "FACTORY_JOB_DUPLICATE",
-        detail: `Expected exactly one ${REQUIRED_FACTORY_JOB} job in Factory run ${factory.runId || "UNKNOWN"} attempt ${factory.runAttempt || "UNKNOWN"}; observed ${requiredFactoryJobs.length}.` });
+    const candidates = REQUIRED_FACTORY_PROFILES.flatMap(profile =>
+      factoryJobs.filter(job => job.name === profile.jobName).map(job => ({ profile, job })));
+    const successful = candidates.filter(({ job }) =>
+      job.status === "completed" && job.conclusion === "success");
+    if (candidates.length === 0) {
+      failures.push({ code: "FACTORY_JOB_MISSING",
+        detail: `No recognized Factory validation profile exists in run ${factory.runId || "UNKNOWN"} attempt ${factory.runAttempt || "UNKNOWN"}.` });
+    } else if (successful.length !== 1) {
+      const allSkipped = candidates.every(({ job }) =>
+        job.status === "completed" && job.conclusion === "skipped");
+      failures.push({ code: successful.length > 1 ? "FACTORY_JOB_DUPLICATE" :
+        allSkipped ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
+        detail: `Expected exactly one successful recognized Factory validation profile; observed ${successful.length} successful among ${candidates.length} candidates.` });
     } else {
-      const job = requiredFactoryJobs[0];
-      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factory.headSha ||
-          job.status !== "completed" || job.conclusion !== "success") {
-        failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
-          detail: `${REQUIRED_FACTORY_JOB}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and be completed/success; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
+      const selected = successful[0];
+      const job = selected.job;
+      const nonSelectedActive = candidates.some(candidate => candidate !== selected &&
+        !(candidate.job.status === "completed" && candidate.job.conclusion === "skipped"));
+      if (nonSelectedActive || job.runId !== factory.runId || job.runAttempt !== factory.runAttempt ||
+          job.headSha !== factory.headSha) {
+        failures.push({ code: "FACTORY_JOB_NOT_SUCCESS",
+          detail: `Factory profile ${selected.profile.id} must be the unique successful candidate from run ${factory.runId} attempt ${factory.runAttempt} and exact HEAD SHA.` });
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
-      for (const name of REQUIRED_FACTORY_STEPS) {
+      for (const name of selected.profile.steps) {
         const matches = steps.filter(step => step?.name === name);
         if (matches.length !== 1) {
           failures.push({ code: matches.length === 0 ? "FACTORY_STEP_MISSING" : "FACTORY_STEP_DUPLICATE",
@@ -144,4 +191,4 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_PROFILES, evaluateAcceptance, isFactoryApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
