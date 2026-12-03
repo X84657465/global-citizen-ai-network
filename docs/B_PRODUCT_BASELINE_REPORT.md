@@ -2329,7 +2329,7 @@ This refresh adds a current B capability map and corrects stale baseline metadat
 
 ---
 
-## 0.20 Live B Product baseline refresh — exact Main `a30c17637cd0b10a47e479aae0746c7b948abef3` (2026-12-03, Asia/Taipei)
+## Historical B Product baseline snapshot — exact Main `a30c17637cd0b10a47e479aae0746c7b948abef3` (2026-12-03, Asia/Taipei)
 
 **Scope:** GPT4 B Product evidence refresh against the current Main SHA. Documentation-only; this is not B Runtime execution, end-user MVP acceptance, or independent QA.
 
@@ -2347,7 +2347,7 @@ For Main `a30c17637cd0b10a47e479aae0746c7b948abef3`:
 - Combined commit status: Vercel FAILURE / `build-rate-limit` (external preview/deployment quota, not source-test evidence).
 - Main disposition: **NOT GREEN / NOT ACCEPTED**. No application or database test execution is claimed by this documentation refresh.
 
-### B-owned candidates — current exact-head observations
+### B-owned candidates at the historical snapshot
 - [PR #978](https://github.com/X84657465/global-citizen-ai-network/pull/978), receipt-contract/schema change, HEAD `a85b14ed8b56e1124a5161c3a98249fbba5fe5a4`: Core CI [46949994748](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46949994748) FAILURE; Clippy [46949994703](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46949994703) SUCCESS; Factory Local Loop validation [46949994986](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46949994986) SKIPPED; metadata-only run [47017181965](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47017181965) SKIPPED. Compared with current Main, this head is diverged (4 commits ahead / 18 behind); changed paths are the B read-contract document and its JSON Schema. Keep unaccepted; reconcile the base and obtain exact-current-head evidence before any readiness change.
 - [PR #965](https://github.com/X84657465/global-citizen-ai-network/pull/965), project API owner-scope candidate, HEAD `7aaf9c74745a3b5546f26a261411c4b12bf2014d`: Core CI [47001105568](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47001105568) SUCCESS and Clippy [47001105351](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47001105351) SUCCESS on that historical exact head; Factory Local Loop validation [47001105478](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47001105478) SKIPPED; Vercel FAILURE / `build-rate-limit`. Compared with current Main, the head is diverged (10 ahead / 7 behind) across six B-owned paths. The presence of `tests/security/two-member-rls.test.mjs` is not, by itself, evidence that disposable two-member PostgreSQL/Supabase RLS integration actually ran. Reconcile Main and re-establish exact-head Core CI plus real two-member RLS execution before acceptance.
 - [PR #972](https://github.com/X84657465/global-citizen-ai-network/pull/972), project API handler/test restoration candidate, HEAD `2415d1cccde7174618c44b3ce0f08f917bfbccae`: exact-head PR workflow lookup returned **0 runs**; combined status reports Vercel failure. Compared with current Main, it is diverged (7 ahead / 20 behind) and includes six paths, including a CI workflow path. It remains a conflict/base-reconciliation item; do not duplicate its implementation or infer test success.
@@ -2357,6 +2357,11 @@ For Main `a30c17637cd0b10a47e479aae0746c7b948abef3`:
 - Canonical consumer contract remains `gcan.factory-projection.v1`: an explicitly published, sanitized, versioned, read-only work receipt. Contract status remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
 - No accepted producer endpoint/publication controls, approved service identity, B consumer adapter, trusted task-to-workspace binding, or live A→B data flow is established.
 - B must not consume Factory private tables, leases, Runner/Sandbox state, patches, raw logs, prompts, secrets, or internal control-plane status.
+
+### Current reconciliation (2026-12-03 04:32 UTC)
+- Exact Main: `bc3b54aa07be69cc3e8168814d314cc0c2fbb546`. [Core 47026061071](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47026061071): Windows quality, PostgreSQL/RLS, and Ollama completed successfully; the candidate-success/system-breaker persistence job was still queued. The whole workflow was not yet successful. [Debricked](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47026060997) failed and is not scan clearance.
+- PR #965 now points to `66ba137b98bc4b82512c7ee7d79198c86919b2ce` (11 ahead / 0 behind exact Main). [Core 47028916878](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916878): Windows quality and Ollama completed successfully; RLS was queued. [PR Acceptance Gate](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916748) reported startup_failure; this is not independent approval or acceptance.
+- PR #978 `a85b14e` is 4 ahead / 20 behind and remains a proposed document/schema, not live receipt validation. PR #972 `2415d1c` is 7 ahead / 22 behind; its exact-head pull_request workflow lookup returned zero runs. Neither draft is accepted.
 
 ### Next ownership handoff
 1. GPT1: complete Factory P0 and producer-side published-receipt controls/implementation; keep Factory-private work within A ownership.
