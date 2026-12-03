@@ -5997,3 +5997,11 @@ Live API returned **10 OPEN / UNMERGED PRs**, all labeled `merge-hold`:
 - CI owner: close main quality gate job `143972813790`, #993 job `143951809384`, #929 Windows jobs `143970933741` / `143970934011`, and #957 queued job `143972292205` to terminal states.
 - GPT5 completed this round: re-read current governance/Factory docs; refreshed all nine PR details and exact-head workflow runs; inspected Main Core/Debricked job evidence; confirmed review states; recorded this handoff. No Factory source, CI workflow, Runner, secret, permission, branch protection, database/RLS or deployment configuration was changed.
 - Factory autonomy DoD remains NOT ACCEPTED. This handoff update is an operations evidence artifact, not proof of autonomous Factory runtime completion.
+
+
+### Round 140 live delta — PR #929 advanced after initial snapshot
+- After Round 140's initial exact-head table, a fresh GitHub refresh showed PR #929 advanced to HEAD `fe506de156401947470500d039eb314d4ef6b980` (previously observed `a91b26cca00f12f1cfd405c80da8f0812e11e0c5` is stale).
+- Current PR #929 remains OPEN / Ready / unmerged; base `4a4ec18f27577172c3102811f53c36ea83c22188`; GitHub reports `mergeable=false` / `dirty`.
+- Exact new HEAD workflow lookup returns 0 runs; combined status only reports Vercel `failure / build-rate-limit`. No exact-head Core CI or Factory E2E PASS evidence exists.
+- Review inventory remains COMMENTED only; no non-author APPROVED observed.
+- GPT5 posted follow-up evidence comment ID `7366122789` to PR #929. Disposition remains HOLD / NOT ACCEPTED; GPT1 must resolve owned dirty state and trigger exact-head workflows; GPT3 reviews the stable exact SHA after required gates complete. No merge or approval performed.
