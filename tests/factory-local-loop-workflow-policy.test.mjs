@@ -150,7 +150,7 @@ test("push branch allowlist scans past YAML comments and blank lines", () => {
 });
 
 test("trusted OIDC control-plane smoke is isolated from both candidate execution jobs", () => {
-  const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
+  const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  resolve-diagnostic-candidate:)/m.exec(workflow);
   const windows = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  linux-ollama-agent-validation:)/m.exec(workflow);  const linux = /^  linux-ollama-agent-validation:\n([\s\S]*)$/m.exec(workflow);
   assert.ok(trusted && windows && linux);
   assert.match(trusted[1], /runs-on: ubuntu-latest/);
@@ -191,7 +191,7 @@ test("trusted OIDC control-plane smoke is isolated from both candidate execution
 });
 
 test("trusted live-fencing dispatch re-fetches and verifies the exact owner PR before requesting OIDC", () => {
-  const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
+  const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  resolve-diagnostic-candidate:)/m.exec(workflow);
   assert.ok(trusted);
   assert.match(trusted[1], /pull-requests: read/);
   const verify = trusted[1].indexOf("- name: Re-fetch exact owner PR and bind candidate HEAD");
@@ -232,7 +232,7 @@ test("Windows E2E admits same-repository owner PRs for Factory changed paths", (
   assert.match(workflow, /github\.event_name == 'pull_request_target'/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
   assert.doesNotMatch(workflow, /github\.event\.pull_request\.number\s*==\s*789/);
-  assert.ok(workflow.includes("ref: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}"));
+  assert.ok(workflow.includes("ref: ${{ needs.resolve-diagnostic-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}"));
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
   assert.doesNotMatch(workflow, /github\.event\.pull_request\.number == 706|github\.event\.pull_request\.number == 710/);
@@ -287,8 +287,9 @@ test("trusted policy is validated before exact candidate checkout in both unpriv
     const verify = job.indexOf("- name: Verify exact checked-out candidate");
     assert.ok(trusted >= 0 && trusted < policy && policy < candidate && candidate < verify, jobName);
     assert.ok(job.slice(trusted, policy).includes("ref: ${{ github.workflow_sha }}"), jobName);
-    assert.ok(job.slice(candidate, verify).includes("ref: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}"), jobName);
-    assert.ok(job.includes("name: Resolve exact owner-controlled PR #789 HEAD"), jobName);
+    assert.ok(job.slice(candidate, verify).includes("ref: ${{ needs.resolve-diagnostic-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}"), jobName);
+    assert.ok(job.includes("needs: [resolve-diagnostic-candidate]"), jobName);
+    assert.doesNotMatch(job, /name: Resolve exact owner-controlled PR #789 HEAD/);
     assert.ok(job.slice(verify).includes("$actual = git rev-parse HEAD"), jobName);
     assert.ok(job.slice(verify).includes("[string]$actual -cne $env:FACTORY_EXPECTED_HEAD"), jobName);
   }
@@ -298,7 +299,7 @@ test("trusted policy is validated before exact candidate checkout in both unpriv
 test("candidate code runs only on hosted unprivileged runners; OIDC exists only in the trusted job", () => {
   const windows = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  linux-ollama-agent-validation:)/m.exec(workflow);
   const linux = /^  linux-ollama-agent-validation:\n([\s\S]*)$/m.exec(workflow);
-  const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
+  const trusted = /^  trusted-live-fencing:\n([\s\S]*?)(?=^  resolve-diagnostic-candidate:)/m.exec(workflow);
   assert.ok(windows && linux && trusted);
   assert.match(windows[1], /runs-on: windows-latest/);
   assert.match(linux[1], /runs-on: ubuntu-latest/);
@@ -457,13 +458,15 @@ test("Factory diagnostic push admits the active #789 branch and relevant runtime
 test("Ollama diagnostic binds the resolved candidate branch and SHA through SQLite reopen", () => {
   const linux = workflowJob("linux-ollama-agent-validation");
   assert.ok(linux);
+  const resolver = /^  resolve-diagnostic-candidate:\\n([\\s\\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
+  assert.ok(resolver);
+  assert.ok(resolver[1].includes("core.setOutput('head_ref', candidate.head.ref);"));
   const start = linux.indexOf("name: Execute one real Ollama-to-sandbox agent task and reopen evidence");
   assert.ok(start >= 0);
-  assert.ok(linux.slice(0, start).includes("core.setOutput('head_ref', candidate.head.ref);"));
   const step = linux.slice(start);
   for (const expected of [
-    "FACTORY_EXPECTED_BRANCH: ${{ steps.resolve-factory-candidate.outputs.head_ref || github.event.pull_request.head.ref || github.ref_name }}",
-    "FACTORY_EXPECTED_HEAD: ${{ steps.resolve-factory-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}",
+    "FACTORY_EXPECTED_BRANCH: ${{ needs.resolve-diagnostic-candidate.outputs.head_ref || github.event.pull_request.head.ref || github.ref_name }}",
+    "FACTORY_EXPECTED_HEAD: ${{ needs.resolve-diagnostic-candidate.outputs.head_sha || github.event.pull_request.head.sha || github.sha }}",
     "$baseBranch = $env:FACTORY_EXPECTED_BRANCH",
     "$added.publication_target.base_branch -cne $baseBranch",
     "$added.publication_target.base_sha -cne $env:FACTORY_EXPECTED_HEAD",
@@ -506,7 +509,7 @@ test("Factory E2E path triggers cover every classifier prefix including non-MJS 
 });
 
 test("push diagnostics resolve the candidate PR once for both platform jobs", () => {
-  const resolver = /^  resolve-diagnostic-candidate:\n([\s\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
+  const resolver = /^  resolve-diagnostic-candidate:\n([\s\S]*?)(?=^  resolve-diagnostic-candidate:)/m.exec(workflow);
   assert.ok(resolver, "one shared diagnostic candidate resolver must exist");
   assert.match(resolver[1], /pull_number: 789/);
   for (const name of ["windows-local-loop-validation", "linux-ollama-agent-validation"]) {
