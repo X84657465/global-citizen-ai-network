@@ -1,5 +1,5 @@
 import { appendFileSync } from "node:fs";
-import { collectGitHubPages } from "../lib/github-pagination.mjs";
+import { collectGitHubPages, collectGitHubHistoryPages } from "../lib/github-pagination.mjs";
 import { hydrateTaskDependencyIssues, taskDependenciesResolved } from "../lib/agent-task-dependencies.mjs";
 import { sortTaskIssues, isMergedTaskPullRequest, isTaskAlreadyPublished } from "../lib/agent-task-queue.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
@@ -42,14 +42,14 @@ const apiGet = async (path) => {
   }
 };
 
-const apiGetAllPages = (path) => collectGitHubPages((page) => {
+const apiGetAllPages = (path, collect = collectGitHubPages) => collect((page) => {
   const separator = path.includes("?") ? "&" : "?";
   return apiGet(path + separator + "page=" + page);
 });
 
 const [issues, pulls] = await Promise.all([
   apiGetAllPages("/issues?state=open&per_page=100&sort=created&direction=asc"),
-  apiGetAllPages("/pulls?state=all&per_page=100"),
+  apiGetAllPages("/pulls?state=all&per_page=100", collectGitHubHistoryPages),
 ]);
 if (!Array.isArray(issues) || !Array.isArray(pulls)) fail("GitHub queue response has an unexpected shape.");
 
