@@ -233,14 +233,7 @@ jobs:
 
   windows-local-loop-validation:
     needs: [resolve-diagnostic-candidate]
-    if: >-
-      always() &&
-      (
-        (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base != null) && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) ||
-        (github.event_name == 'push' && github.actor == github.repository_owner &&
-          ((github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' && needs.resolve-diagnostic-candidate.result == 'success') ||
-           github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1'))
-      )
+    if: always() && ((github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base != null) && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && github.actor == github.repository_owner && ((github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' && needs.resolve-diagnostic-candidate.result == 'success') || github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1')))
     name: Windows local queue, worker and SQLite read-back
     runs-on: windows-latest
     permissions:
@@ -394,14 +387,7 @@ jobs:
 
   linux-ollama-agent-validation:
     needs: [resolve-diagnostic-candidate]
-    if: >-
-      always() &&
-      (
-        (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base != null) && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) ||
-        (github.event_name == 'push' && github.actor == github.repository_owner &&
-          ((github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' && needs.resolve-diagnostic-candidate.result == 'success') ||
-           github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1'))
-      )
+    if: always() && ((github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base != null) && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner) || (github.event_name == 'push' && github.actor == github.repository_owner && ((github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789' && needs.resolve-diagnostic-candidate.result == 'success') || github.ref == 'refs/heads/feat/factory-local-loop-v1' || github.ref == 'refs/heads/codex/factory-global-system-breaker-v1')))
     name: Linux Ollama agent and sandbox read-back
     runs-on: ubuntu-latest
     permissions:
