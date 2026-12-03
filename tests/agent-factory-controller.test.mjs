@@ -612,6 +612,80 @@ test("check mode supersedes retry-ready tasks when their source Issue is closed"
   assert.equal(result.state.tasks["42"].next_attempt_at, null);
 });
 
+test("check mode supersedes a closed candidate retry and preserves failure history", async () => {
+  const evidence = {
+    pull_request_number: 88,
+    head_sha: "b".repeat(40),
+    head_ref: "ai-task/issue-42-abcdef123456",
+    ci_run_id: "candidate-closed-retry",
+    ci_run_attempt: 1,
+  };
+  let state = awaitingCandidate();
+  state = recordCandidateStarted(state, 42, "candidate-start-closed-retry", evidence, 2000).state;
+  state = recordCandidateFailure(
+    state, 42, "candidate-failure-closed-retry",
+    { ...evidence, ci_conclusion: "failure" }, "candidate closed", 3000,
+  ).state;
+  const history = structuredClone(state.tasks["42"].candidate_failure_history);
+  const readyAt = Date.parse(state.tasks["42"].next_attempt_at) + 1;
+  const store = fakeStore(state);
+  const controller = createAgentFactoryController({
+    store, repository: "owner/repo", now: () => readyAt,
+    api: taskIssueApi({ 42: "closed" }),
+  });
+
+  const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(result.state.tasks["42"].status, "superseded");
+  assert.equal(result.state.tasks["42"].candidate_status, undefined);
+  assert.deepEqual(result.state.tasks["42"].candidate_failure_history, history);
+  assert.equal(result.state.tasks["42"].next_attempt_at, null);
+});
+
+test("check mode processes due retries in bounded batches without starving records above 100", async () => {
+  const initial = createInitialFactoryState(100_000);
+  for (let number = 1000; number < 1105; number += 1) {
+    initial.tasks[String(number)] = {
+      status: "retry_wait", attempts: 1, failures: 1, candidate_failures: 0,
+      quarantined: false, next_attempt_at: new Date(100_000).toISOString(),
+      last_error: null, last_success_at: null,
+    };
+  }
+  let lookups = 0;
+  const api = { async request(path) { lookups += 1; return taskIssueApi().request(path); } };
+  const store = fakeStore(initial);
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 400_000, api });
+
+  const first = await controller.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(first.outputs.requeued_tasks, 100);
+  assert.equal(lookups, 100);
+  assert.equal(Object.values(first.state.tasks).filter(task => task.status === "retry_wait").length, 5);
+
+  const second = await controller.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(second.outputs.requeued_tasks, 5);
+  assert.equal(lookups, 105);
+  assert.equal(Object.values(second.state.tasks).filter(task => task.status === "retry_wait").length, 0);
+});
+
+test("roadmap planner blocks when closed source Issues still have durable retry work", async () => {
+  const initial = createInitialFactoryState(1000);
+  initial.tasks["42"] = {
+    status: "retry_wait", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: new Date(100_000).toISOString(),
+    last_error: null, last_success_at: null,
+  };
+  const api = { async request(path) {
+    if (path.includes("/issues?state=open")) return [];
+    if (path.includes("/pulls?state=all")) return [];
+    throw new Error("Planner must stop before creator history when durable retry work exists: " + path);
+  }};
+  const controller = createAgentFactoryController({
+    store: fakeStore(initial), repository: "owner/repo", now: () => 2000, api,
+  });
+  const result = await controller.run({ AGENT_FACTORY_MODE: "plan" });
+  assert.equal(result.outputs.planner_status, "blocked_by_existing_tasks");
+  assert.equal(result.outputs.pending_tasks, 1);
+});
+
 test("check mode waits for candidate CI retry backoff before requeueing", async () => {
   const evidence = {
     pull_request_number: 88,
