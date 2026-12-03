@@ -1316,3 +1316,33 @@ test("republished same-head candidate cannot accept callbacks from the prior CI 
   state = startCandidate(state,42,fresh,62900);
   assert.equal(recordTaskSuccess(state,42,event("fresh-ci-success"),fresh,63000).state.tasks["42"].status,"completed");
 });
+
+test("late CI start cannot overwrite a newer attempt or reopen a completed identical run", () => {
+  let state = reserveTask(createInitialFactoryState(1000), metadata(), 1000);
+  for (const [status, at] of [["preparing",1100],["planning",1200],["patching",1300],["sandbox_testing",1400],["publishing",1500]]) {
+    state = move(state,42,status,{},at);
+  }
+  const evidence = {head_sha:"b".repeat(40),head_ref:"ai-task/issue-42-abcdef123456",
+    pull_request_number:88,ci_run_id:"123456",ci_run_attempt:2,ci_conclusion:"success"};
+  state = move(state,42,"draft_pr_created",{head_sha:evidence.head_sha,pull_request_number:88},1600);
+  state = move(state,42,"awaiting_ci",{},1700);
+  state = recordCandidateStarted(state,42,"ci-start-attempt-2",evidence,2000).state;
+  const late = recordCandidateStarted(state,42,"ci-start-late-1",{...evidence,ci_run_attempt:1},3000);
+  assert.equal(late.ignored,true);
+  assert.equal(late.reason,"stale_ci_attempt");
+  assert.equal(late.state,state);
+  const duplicate = recordCandidateStarted(state,42,"another-event-key",evidence,3000);
+  assert.equal(duplicate.duplicate,true);
+  assert.equal(duplicate.state,state);
+  assert.throws(()=>recordCandidateStarted(state,42,"same-attempt-different-sha",{...evidence,head_sha:"c".repeat(40)},3000),/cannot be rebound/);
+  const completed = recordTaskSuccess(state,42,"ci-success-attempt-2",evidence,4000).state;
+  assert.equal(recordCandidateStarted(completed,42,"late-after-success",{...evidence,ci_run_attempt:1},5000).state,completed);
+  assert.equal(recordCandidateStarted(completed,42,"duplicate-after-success",evidence,5000).state,completed);
+  const newer = recordCandidateStarted(completed,42,"ci-start-attempt-3",{...evidence,ci_run_attempt:3},6000).state;
+  assert.equal(newer.tasks["42"].status,"awaiting_ci");
+  assert.equal(newer.tasks["42"].ci_run_attempt,3);
+  assert.throws(()=>recordTaskSuccess(newer,42,"late-outcome-attempt-2",evidence,7000),/exact candidate SHA/);
+  const changed = recordCandidateStarted(completed,42,"ci-start-new-run",{...evidence,ci_run_id:"123457",ci_run_attempt:1,head_sha:"c".repeat(40)},6000).state;
+  assert.equal(changed.tasks["42"].head_sha,"c".repeat(40));
+  assert.equal(validateFactoryState(changed),true);
+});
