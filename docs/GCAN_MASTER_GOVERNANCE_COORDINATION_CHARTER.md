@@ -2402,3 +2402,19 @@ handoff:
 - [GitHub REST Pull Request Reviews 與實際權限](https://docs.github.com/en/rest/pulls/reviews)
 - [GitHub App 短效安裝權杖](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app)
 - [GitHub Actions 工作流程事件政策](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution)
+
+
+### 25.10 最小實作選擇：先重用，不能把維護工作丟回使用者
+
+**首選：現有 Factory + 現有 PR Acceptance Gate + GitHub 原生 Auto-merge。** 自動合併是平台層的能力；Factory 負責產生真實、獨立、可追溯的結果。2026-12-03 讀取 repository metadata 顯示 GitHub 原生 Auto-merge 已允許；主線 .mergify.yml 則明確停用自動規則。這些是當次觀察，不等於任一候選有核准、該 Gate 已被分支規則強制執行，或新版已完成。不得開兩個會互相競爭的合併器，不必註冊新的 App 才開始影子驗證。
+
+| 順序 | 直接重用 | Factory 自動負責 | 一次性維護者工作 |
+|---|---|---|---|
+| 1. 讀取與影子審查 | 現有 CI、可信 base、PR 差異與 Policy 判定器 | 事件進件，獨立檢查同一版本，輸出 verdict 和必修項，沒有寫入批准 | 確認權限清單與允許的低風險路徑 |
+| 2. 正式 Review 相容性 | 優先查現有、確實獨立且受限的 Reviewer 身分 | 只在允許範圍下，對 exact HEAD 提交平台 Review 或現行規則認可的證據 | 若現有身分不足才核准最小受限身分；獨立 App 是備案，不是前置採購 |
+| 3. 無人按鍵合併 | GitHub 原生 Auto-merge（或既有正式隊列，只選一個） | 只在精確 Gate、Review、checks 及 branch policy 都通過時交給平台，驗證合併回執 | 確保正式 Gate 在 protected branch 真的會阻擋；不提供 bypass |
+| 4. 常態維運 | 現有任務儲存、Audit、alert 及停機流程 | 失敗自動分類、退回正確 owner、受限修正、重審、追蹤、重啟續跑和回寫 | 只處理超界、實際權限調整、事故及政策改版，不逐條 Review／Merge |
+
+**最小試點的操作驗收**：選一個已授權的低風險真實任務，回放三個案例。正例由 Factory 產生 PR、用獨立可驗證身分按 Gate 完成正式審查並自動合併；不合格 Review／阻擋檢查的負例必須無法合併；換 HEAD 或重啟後重送事件要使舊證據失效而不重複操作。記錄是不是平台保護實際擋下測試負例，不可只由 Factory 日誌宣稱擋下。
+
+**使用者不代維護：** 一次性授權後，Factory 自行讀取規則、跟進失敗、通知對應席位及回報結果。安裝 App、重大權限改動或啟用正式環境只在缺口被實測證明、既有原生能力不能承接時，交給指定維護者完成；Factory 必須準備精確設定範圍、影響及回滾資料，不要求使用者逐件操作。沒有經驗證的 Reviewer 身分時，保持 BLOCKED，不把作者按鍵或口頭同意當成自動化成果。
