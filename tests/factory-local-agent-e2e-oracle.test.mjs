@@ -13,11 +13,11 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
 
   const generatedTest = readFileSync("tests/factory-local-agent-e2e-generated.test.mjs", "utf8");
   assert.match(generatedTest, /node:test/, "the generated regression must use Node's test runner");
-  assert.match(generatedTest, /node:assert\/strict/, "the generated regression must use strict assertions");
-  assert.match(generatedTest, /readFileSync\s*\(/, "the generated regression must read the smoke document");
+  assert.match(generatedTest, /node:assert\\/strict/, "the generated regression must use strict assertions");
+  assert.match(generatedTest, /readFileSync\\s*\\(/, "the generated regression must read the smoke document");
   assert.match(
     generatedTest,
-    /new\s+URL\s*\(\s*["']\.\.\/docs\/factory-local-agent-e2e-smoke\.md["']\s*,\s*import\.meta\.url/,
+    /new\\s+URL\\s*\\(\\s*["']\\.\\.\\/docs\\/factory-local-agent-e2e-smoke\\.md["']\\s*,\\s*import\\.meta\\.url/,
     "the generated regression must resolve its smoke document relative to import.meta.url"
   );
 
@@ -48,7 +48,7 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
     assert.equal(positive.error, undefined, positive.error?.message);
     assert.equal(positive.status, 0, positive.stdout + positive.stderr);
 
-    writeFileSync(documentPath, document.replace(marker, "GCAN_FACTORY_AGENT_E2E=REMOVED"), "utf8");
+    writeFileSync(documentPath, document.replaceAll(marker, "GCAN_FACTORY_AGENT_E2E=REMOVED"), "utf8");
     const negative = spawnSync(process.execPath, ["--test", generatedTestPath], {
       cwd: fixtureRoot,
       encoding: "utf8",
