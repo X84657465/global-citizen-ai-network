@@ -20,6 +20,24 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
+test("required CI job names match the current CI workflow job identifiers", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const lines = workflow.split(/\r?\n/);
+  const databaseIndex = lines.findIndex((line) => /^  database:\s*$/.test(line));
+  assert.notEqual(databaseIndex, -1, "CI workflow must define the database job");
+  const databaseLines = [];
+  for (let index = databaseIndex + 1; index < lines.length; index += 1) {
+    if (/^  [A-Za-z0-9_-]+:\s*$/.test(lines[index])) break;
+    databaseLines.push(lines[index]);
+  }
+  const databaseJobName = databaseLines
+    .map((line) => line.match(/^    name:\s*(.+?)\s*$/)?.[1])
+    .find(Boolean);
+  assert.equal(databaseJobName, "Windows Supabase migrations, PostgreSQL and RLS integration");
+  assert.ok(REQUIRED_CI_JOBS.includes(databaseJobName));
+});
+
 const factoryStepNames = [
   "Verify local Factory source syntax",
   "Exercise desktop one-click Windows supervisor harness",
