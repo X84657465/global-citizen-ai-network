@@ -268,29 +268,6 @@ jobs:
           node --test tests/factory-local-loop-workflow-policy.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "Trusted workflow policy regression failed." }
 
-      - name: Resolve exact owner-controlled PR #789 HEAD
-        id: resolve-factory-candidate
-        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const { data: candidate } = await github.rest.pulls.get({
-              owner, repo, pull_number: 789
-            });
-            const expectedRepository = `${owner}/${repo}`;
-            if (candidate.number !== 789 || candidate.state !== 'open' || candidate.merged !== false ||
-                candidate.base?.ref !== 'main' || candidate.base?.repo?.full_name !== expectedRepository ||
-                candidate.head?.repo?.full_name !== expectedRepository ||
-                candidate.user?.login?.toLowerCase() !== owner.toLowerCase() ||
-                !/^[0-9a-f]{40}$/i.test(candidate.head?.sha || '')) {
-              throw new Error('PR #789 is not the open owner-authored same-repository main candidate.');
-            }
-            core.setOutput('head_sha', candidate.head.sha);
-            core.setOutput('head_ref', candidate.head.ref);
-            core.info(`Resolved PR #789 exact candidate HEAD ${candidate.head.sha}.`);
-
       - name: Checkout exact branch revision
         uses: actions/checkout@v5
         with:
@@ -451,29 +428,6 @@ jobs:
           $ErrorActionPreference = "Stop"
           node --test tests/factory-local-loop-workflow-policy.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "Trusted workflow policy regression failed." }
-
-      - name: Resolve exact owner-controlled PR #789 HEAD
-        id: resolve-factory-candidate
-        if: github.event_name == 'push' && github.ref == 'refs/heads/fix/factory-windows-validation-admit-pr-789'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const { data: candidate } = await github.rest.pulls.get({
-              owner, repo, pull_number: 789
-            });
-            const expectedRepository = `${owner}/${repo}`;
-            if (candidate.number !== 789 || candidate.state !== 'open' || candidate.merged !== false ||
-                candidate.base?.ref !== 'main' || candidate.base?.repo?.full_name !== expectedRepository ||
-                candidate.head?.repo?.full_name !== expectedRepository ||
-                candidate.user?.login?.toLowerCase() !== owner.toLowerCase() ||
-                !/^[0-9a-f]{40}$/i.test(candidate.head?.sha || '')) {
-              throw new Error('PR #789 is not the open owner-authored same-repository main candidate.');
-            }
-            core.setOutput('head_sha', candidate.head.sha);
-            core.setOutput('head_ref', candidate.head.ref);
-            core.info(`Resolved PR #789 exact candidate HEAD ${candidate.head.sha}.`);
 
       - name: Checkout exact branch revision
         uses: actions/checkout@v5
