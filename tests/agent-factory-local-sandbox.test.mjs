@@ -119,3 +119,13 @@ test("classifies nested Node TAP failure metadata without exposing generated dia
     assert.equal(summary.includes(privateValue), false);
   }
 });
+
+
+test("sandbox diagnostics redact arbitrary numerical assertion values", () => {
+  const summary = buildSandboxFailureSummary([
+    "not ok 1 - generated", "  ---", "  code: 'ERR_ASSERTION'",
+    "  actual: 347581259683", "  expected: 916352785239",
+    "  operator: 'strictEqual'", "  ...",
+  ].join("\n"), {tests:1, pass:0, fail:1, cancelled:0, skipped:0, todo:0});
+  assert.doesNotMatch(summary, /347581259683|916352785239/);
+});
