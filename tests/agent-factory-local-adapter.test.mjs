@@ -1026,3 +1026,88 @@ test("an explicitly configured but unavailable Ollama model is a system-scoped f
     else process.env.GCAN_OLLAMA_MODEL = originalRequestedModel;
   }
 });
+
+
+test("each patch batch receives bounded source context for every approved file", async () => {
+  const firstPath = "lib/cross-file-first.mjs";
+  const secondPath = "lib/cross-file-second.mjs";
+  const multiTask = task({ allowed_paths: [firstPath, secondPath] });
+  const multiPlan = {
+    schema_version: 1,
+    tasks: [
+      {
+        id: "inspect", title: "Inspect approved modules", role: "planner", action: "inspect",
+        depends_on: [], allowed_paths: [], acceptance_criteria: ["Inspect approved modules."],
+        max_output_bytes: 1024,
+      },
+      {
+        id: "implement", title: "Implement approved modules", role: "implementer", action: "propose_patch",
+        depends_on: ["inspect"], allowed_paths: [firstPath, secondPath],
+        acceptance_criteria: ["Keep cross-file imports and exports consistent."], max_output_bytes: 16384,
+      },
+      {
+        id: "validate", title: "Validate the patch", role: "tester", action: "validate_patch",
+        depends_on: ["implement"], allowed_paths: [], acceptance_criteria: ["Validate the aggregate patch."],
+        max_output_bytes: 512,
+      },
+    ],
+  };
+  const tagsResponse = { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+  const planFetch = async (url) => url.endsWith("/api/tags")
+    ? tagsResponse
+    : { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify(multiPlan)) };
+  const planArtifact = await generateLocalFactoryPlan({ task: multiTask, fetchImpl: planFetch });
+  const root = mkdtempSync(join(tmpdir(), "gcan-cross-file-context-"));
+  try {
+    mkdirSync(join(root, "lib"));
+    const firstSource = 'import { second } from "./cross-file-second.mjs";\nexport const first = second;\n';
+    const secondSource = "export const second = 42;\n";
+    writeFileSync(join(root, firstPath), firstSource);
+    writeFileSync(join(root, secondPath), secondSource);
+    const observedBatches = [];
+    const patchFetch = async (url, options = {}) => {
+      if (url.endsWith("/api/tags")) return tagsResponse;
+      const request = JSON.parse(options.body);
+      const prompt = JSON.parse(request.prompt);
+      observedBatches.push(prompt);
+      assert.deepEqual(
+        prompt.source_files.map((file) => file.path).sort(),
+        [firstPath, secondPath].sort(),
+        "every batch must see all approved source files for cross-file dependency analysis",
+      );
+      assert.equal(prompt.source_files.find((file) => file.path === firstPath).content, firstSource);
+      assert.equal(prompt.source_files.find((file) => file.path === secondPath).content, secondSource);
+      assert.equal(prompt.approved_patch_paths.length, 1,
+        "cross-file context must not expand the current batch's write allowlist");
+      const targetPath = prompt.approved_patch_paths[0];
+      return {
+        ok: true,
+        status: 200,
+        body: ollamaStreamBody(JSON.stringify({
+          schema_version: 1,
+          files: [{
+            path: targetPath,
+            operation: "modify",
+            content: targetPath === firstPath
+              ? 'import { second } from "./cross-file-second.mjs";\nexport const first = second + 1;\n'
+              : "export const second = 43;\n",
+          }],
+        })),
+      };
+    };
+    const generated = await generateLocalFactoryPatch({
+      task: multiTask,
+      plan: planArtifact,
+      repositoryRoot: root,
+      fetchImpl: patchFetch,
+    });
+    assert.equal(generated.status, "VALIDATED_PATCH");
+    assert.equal(observedBatches.length, 2);
+    assert.deepEqual(
+      observedBatches.map((prompt) => prompt.approved_patch_paths[0]),
+      [firstPath, secondPath],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
