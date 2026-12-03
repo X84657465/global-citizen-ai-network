@@ -513,6 +513,8 @@ test("PR acceptance github-script compiles and shares one changed-file snapshot"
   assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", "require", script));
   assert.equal([...script.matchAll(/const changedFiles =/g)].length, 1);
   assert.match(script, /changedFiles\.flatMap\(file => \[file\.filename, file\.previous_filename\]/);
+  assert.match(script, /policy\.selectCandidateAdmissionRun\(admissionRuns/);
+  assert.doesNotMatch(script, /run\.display_title === 'Factory Trusted Candidate Admission/);
 });
 
 
