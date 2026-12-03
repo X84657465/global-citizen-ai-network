@@ -27,10 +27,12 @@ function requestStop() {
 function cleanup() {
   process.off("SIGINT", requestStop);
   process.off("SIGTERM", requestStop);
+  process.off("SIGBREAK", requestStop);
 }
 
 process.on("SIGINT", requestStop);
 process.on("SIGTERM", requestStop);
+process.on("SIGBREAK", requestStop);
 
 supervisor.once("error", (error) => {
   console.error("Factory supervisor launcher failed:", error.message);
