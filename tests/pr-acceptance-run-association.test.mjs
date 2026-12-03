@@ -603,5 +603,6 @@ test("main merge audit has local compatibility fallbacks for newer policy helper
   assert.match(source, /collectCompleteWorkflowRuns: policyCollectCompleteWorkflowRuns/);
   assert.match(source, /const selectLatestPreMergeAttempt = typeof policySelectLatestPreMergeAttempt === 'function'/);
   assert.match(source, /const collectCompleteWorkflowRuns = typeof policyCollectCompleteWorkflowRuns === 'function'/);
-  assert.match(source, /Workflow run history reached the .*result API cap within one second/);
+  assert.match(source, /Workflow run history reached the /);
+  assert.match(source, /-result API cap within one second/);
 });
