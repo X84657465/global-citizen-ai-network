@@ -293,3 +293,58 @@ test("Windows supervisor restarts a crashed worker and preserves completed SQLit
     rmSync(fixture.directory, { recursive: true, force: true });
   }
 });
+
+
+test("supervisor IPC shutdown drains the active task and leaves queued work for the next start", {
+  timeout: 45_000,
+}, async (t) => {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
+  const taskId = addValidQueueTask(fixture.databasePath, "Drain active queue task before IPC shutdown");
+  const child = fork(supervisorPath, [], {
+    cwd: fixture.directory,
+    env: fixture.env,
+    execArgv: [],
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
+    windowsHide: true,
+  });
+  const trace = observe(child);
+  const queue = createLocalFactoryQueue({ databasePath: fixture.databasePath });
+  let queuedId;
+  try {
+    await trace.waitFor(({ event }) => event === "worker_started", 10_000);
+    const deadline = Date.now() + 12_000;
+    let row = queue.get(taskId);
+    while (row?.status === "queued" && Date.now() < deadline) {
+      await delay(10);
+      row = queue.get(taskId);
+    }
+    assert.equal(row?.status, "running", "fixture must observe the active task before stopping");
+    child.send("factory-supervisor:stop");
+    await trace.waitFor(({ event }) => event === "supervisor_shutdown_requested", 6_000);
+    queuedId = queue.add({
+      title: "Remain queued after IPC shutdown",
+      payload: { schema_version: 1, kind: "local-queue-tests" },
+    }).id;
+    await trace.waitFor(({ event }) => event === "supervisor_stopped", 25_000);
+    assert.deepEqual(await trace.exited, { code: 0, signal: null });
+    const stopping = trace.events.findIndex(({ event }) => event === "supervisor_shutdown_requested");
+    const finished = trace.events.findIndex(({ event, task_id, status }) =>
+      event === "task_finished" && task_id === taskId && status === "succeeded");
+    assert.ok(stopping >= 0 && finished > stopping, "the running task must finish after shutdown was requested");
+    assert.ok(!trace.events.some(({ event }) => event === "supervisor_restart_scheduled"));
+  } finally {
+    queue.close();
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await trace.exited;
+  }
+  const reopened = createLocalFactoryQueue({ databasePath: fixture.databasePath });
+  try {
+    const { status, attempts } = reopened.get(taskId);
+    assert.deepEqual({ status, attempts }, { status: "succeeded", attempts: 1 });
+    const pending = reopened.get(queuedId);
+    assert.deepEqual({ status: pending.status, attempts: pending.attempts }, { status: "queued", attempts: 0 });
+  } finally {
+    reopened.close();
+  }
+});
