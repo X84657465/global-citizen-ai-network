@@ -112,7 +112,7 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.ok(workflow.includes("  push:\n    branches: [main]\n"));
   assert.equal(workflow.includes("  push:\n    branches: [main, feat/agent-factory-v2]\n"), false);
   assert.ok(workflow.includes("— ${{ github.event.pull_request.head.sha || github.sha }}"));
-  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, ready_for_review, synchronize]\n"));
+  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, synchronize]\n"));
   assert.ok(workflow.includes("  repository_dispatch:\n    types: [ai-task-ci]\n"));
   const { start: localQualityStart, end: localQualityEnd } = findJobSection(workflow, "quality");
   const localQuality = workflow.slice(localQualityStart, localQualityEnd);
@@ -226,22 +226,18 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   }
 });
 
-test("validates pull requests into main on synchronize as well as ready_for_review", () => {
+test("draft pull requests receive full CI on opened; ready_for_review is not a duplicate CI trigger", () => {
   const trigger = workflow.match(/^  pull_request:\n((?: {4}[^\n]+\n)+)/m)?.[1];
   assert.ok(trigger, "CI must define a pull_request trigger");
   assert.match(trigger, /^    branches: \[main(?:,|\])/m);
+  assert.match(trigger, /^    types: \[.*\bopened\b/m);
   assert.match(trigger, /^    types: \[.*\bsynchronize\b/m);
-  assert.match(trigger, /^    types: \[.*\bready_for_review\b/m);
-});
-
-test("marking a draft PR ready starts the complete pull-request CI path", () => {
-  assert.ok(workflow.includes("types: [opened, edited, reopened, ready_for_review, synchronize]"));
-  const { start, end } = findJobSection(workflow, "resolve-candidate");
-  const resolverJob = workflow.slice(start, end);
-  assert.ok(resolverJob.includes("github.event.action != 'edited'"),
-    "ready_for_review must not be treated as a metadata-only edit");
-  const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
-  assert.ok(workflow.slice(qualityStart, qualityEnd).includes("needs.resolve-candidate.outputs.is_current_head == 'true'"));
+  assert.doesNotMatch(trigger, /\bready_for_review\b/,
+    "opened already fires for draft PRs; a second ready event can replace the same-SHA candidate run");
+  const { start, end } = findJobSection(workflow, "quality");
+  const quality = workflow.slice(start, end);
+  assert.ok(quality.includes("needs.resolve-candidate.outputs.is_current_head == 'true'"),
+    "opened and synchronize events must validate the exact current head");
 });
 
 test("PR title and body edits neither interrupt validation nor take a Windows Runner", () => {
@@ -476,6 +472,10 @@ test("source syntax and CI policy regressions are classified as task-scoped qual
     "circuit breaker must consume the quality job's classified scope");
   assert.ok(scopeExpression.includes("needs.quality.result != 'failure'"),
     "quality result must participate in the task/system failure decision");
+  assert.ok(breaker.includes("needs.quality.outputs.failure_scope == 'task'"),
+    "only task-scoped hosted quality failures may mutate candidate state");
+  assert.ok(breaker.includes("github.event_name != 'pull_request'"),
+    "hosted PR infrastructure failures must be excluded from shared system-breaker writes");
 });
 
 test("full dependency audit is a blocking CI security gate", () => {
