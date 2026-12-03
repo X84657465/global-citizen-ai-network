@@ -1,7 +1,11 @@
+> **Current-state correction (2026-12-03):** Current main is `08c8dc4a9ef5828c9d4aa8ce3e91ee36d06ca287`. PR #251 and #252 are both merged, but neither merge is proof of acceptance. PR #252 exact-head CI had a failed Windows Runner quality gate and skipped Windows/Ollama plus Supabase/PostgreSQL/RLS integration jobs; the review endpoint returned no formal reviews. The historical PR #252 “Draft / waiting” wording in older handover material is superseded. This checklist remains **IN PROGRESS; no F–P track is fully accepted**.
+
+---
+
 # GCAN F–P Acceptance Checklist
 
-**Audited main baseline:** `a1c1b58e4d1852f5a09a0e7c6c5cbeb38e1f9582`  
-**Merged-but-unverified P provider:** PR #251, merge `a1c1b58e4d1852f5a09a0e7c6c5cbeb38e1f9582`  
+**Audited main baseline (current as of 2026-12-03):** `08c8dc4a9ef5828c9d4aa8ce3e91ee36d06ca287`  
+**Merged-but-unverified P provider:** PR #251, merge `a1c1b58e4d1852f5a09a0e7c6c5cbeb38e1f9582`; PR #252 follow-up merged as `75b3ac934157f6a07cdd11db25aafd4cde306cb8`, also unverified  
 **Status:** In progress. No track is marked fully accepted here. PR #251 was merged before its exact-head CI completed; that merge is not acceptance.
 
 ## Global hard gates
@@ -104,5 +108,5 @@
 | Candidate | Exact SHA | CI | Acceptance |
 |---|---|---|---|
 | P permission provider PR #251 | merged as `a1c1b58e4d1852f5a09a0e7c6c5cbeb38e1f9582` | Run [44931646871](https://github.com/X84657465/global-citizen-ai-network/actions/runs/44931646871) was still pending at merge | Merged but unverified |
-| P path-validation and handover follow-up PR #252 | Current head: see PR metadata | Exact-head run: see PR Checks; pending/cancelled attempts are not passes | Not accepted; waiting for Windows runner and independent review |
+| P path-validation and handover follow-up PR #252 | `cd2494af08c847bb16430c6f64e98286a07dd682` | Run [44933718093](https://github.com/X84657465/global-citizen-ai-network/actions/runs/44933718093): 2 success, 1 failure, 4 skipped; Windows quality gate failed | Merged 2026-11-21, but NOT ACCEPTED / UNVERIFIED; no formal review recorded |
 | Main baseline | `a1c1b58e4d1852f5a09a0e7c6c5cbeb38e1f9582` | Mainline CI must be refreshed for this SHA | Not certified by this checklist |
