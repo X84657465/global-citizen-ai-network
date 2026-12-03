@@ -398,3 +398,45 @@ jobs:
           if ($matchingEvents.Count -ne 1) { throw "Persisted task_succeeded event is missing or ambiguous." }
           Write-Host "FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED"
           Write-Host "FACTORY_PR981_WINDOWS_LOCAL_E2E_PASSED"
+
+  windows-supervisor-ipc-pr995:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 995 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
+    name: Windows supervisor IPC shutdown regression (PR #995)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Verify exact candidate SHA and supervisor syntax
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actualSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualSha -cne $env:EXPECTED_SHA) {
+            throw "Candidate checkout SHA mismatch: expected=$($env:EXPECTED_SHA) actual=$actualSha"
+          }
+          node --check scripts/factory-local-supervisor.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Supervisor syntax validation failed." }
+          Write-Host "FACTORY_SUPERVISOR_WINDOWS_EXACT_HEAD=$actualSha"
+
+      - name: Run Windows supervisor IPC and lifecycle regression tests
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/agent-factory-local-supervisor.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Windows supervisor IPC regression suite failed." }
+          Write-Host "FACTORY_SUPERVISOR_WINDOWS_IPC_REGRESSION_PASSED"
