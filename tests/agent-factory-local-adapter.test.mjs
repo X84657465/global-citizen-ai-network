@@ -1085,7 +1085,7 @@ test("each patch batch receives bounded source context for every approved file",
       } else {
         assert.equal(prompt.read_only_context[0].revision, "proposed");
         assert.equal(prompt.read_only_context[0].content,
-          'import { second } from "./cross-file-second.mjs";\\nexport const first = second + 1;\\n');
+          'import { second } from "./cross-file-second.mjs";\nexport const first = second + 1;\n');
       }
       return {
         ok: true,
