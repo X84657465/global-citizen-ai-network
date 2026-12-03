@@ -1153,3 +1153,19 @@ test("acceptance changed-file inventory is bound to immutable base/head SHAs and
   assert.match(source, /!inventoryComplete/);
   assert.doesNotMatch(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
 });
+
+test("incomplete inventory retains candidate policy applicability through final evaluation", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const declaration = source.match(/const candidateAdmissionPolicyApplicable = ([^;\r\n]+);/);
+  assert.ok(declaration);
+  const evaluation = source.match(/const evaluation = evaluateAcceptance\(\{\s*currentHeadSha: headSha,\s*candidateAdmissionPolicyApplicable(?:: ([^\r\n]+?))?,\s*candidateAdmissionApplicable:/);
+  assert.ok(evaluation);
+  const compute = new Function("inventoryComplete", "changedFiles", "isCandidateAdmissionPolicyApplicable",
+    "const changedPaths = changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean));\n" +
+    "const candidateAdmissionPolicyApplicable = " + declaration[1] + ";\nreturn " + (evaluation[1] || "candidateAdmissionPolicyApplicable") + ";");
+  const classify = paths => paths.includes(".github/workflows/factory-candidate-admission.yml");
+  assert.equal(compute(false, [{ filename: "__incomplete_immutable_changed_file_inventory__" }], classify), true);
+  assert.equal(compute(true, [{ filename: "README.md" }], classify), false);
+  assert.equal(compute(true, [{ filename: ".github/workflows/factory-candidate-admission.yml" }], classify), true);
+});
