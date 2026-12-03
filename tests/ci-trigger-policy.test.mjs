@@ -140,6 +140,8 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
     assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, '" + prefix + "')"));
   }
   assert.ok(workflowLevelConcurrency.includes("github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref"));
+  assert.ok(workflowLevelConcurrency.includes("format('pr-{0}-sha-{1}', github.event.pull_request.number, github.event.pull_request.head.sha)"),
+    "ordinary PR runs must use an exact-head-SHA concurrency key so stale commits cannot block current acceptance");
   assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "durable task PR runs must be protected from superseded-run cancellation");
   assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, 'codex/factory-')"),
     "Factory task PR refs in the codex/factory namespace must never be cancelled");
