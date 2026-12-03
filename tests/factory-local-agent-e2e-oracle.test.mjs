@@ -51,9 +51,9 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   assert.ok(documentRead, "the generated regression must bind a named document read to the trusted relative URL");
   const documentVariable = documentRead[1];
   const exactMarkerAssertions = [
-    new RegExp("assert\\\\.ok\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\.includes\\\\(\\\\s*marker\\\\s*\\\\)\\\\s*\\\\)"),
-    new RegExp("assert\\\\.(?:equal|strictEqual)\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\.includes\\\\(\\\\s*marker\\\\s*\\\\)\\\\s*,\\\\s*true\\\\s*\\\\)"),
-    new RegExp("assert\\\\.match\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\s*,\\\\s*\\\\/[^\\\\n]*GCAN_FACTORY_AGENT_E2E=PASS[^\\\\n]*\\\\/\\\\s*\\\\)"),
+    new RegExp("assert\\\\.ok\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\.includes\\\\(\\\\s*(?:marker|[\"']GCAN_FACTORY_AGENT_E2E=PASS[\"'])\\\\s*\\\\)\\\\s*\\\\)"),
+    new RegExp("assert\\\\.(?:equal|strictEqual)\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\.includes\\\\(\\\\s*(?:marker|[\"']GCAN_FACTORY_AGENT_E2E=PASS[\"'])\\\\s*\\\\)\\\\s*,\\\\s*true\\\\s*\\\\)"),
+    new RegExp("assert\\\\.match\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\s*,\\\\s*/[^\\\\n]*GCAN_FACTORY_AGENT_E2E=PASS[^\\\\n]*/\\\\s*\\\\)"),
   ];
   assert.ok(exactMarkerAssertions.some((pattern) => pattern.test(generatedTest)),
     "the generated regression must directly assert the exact marker against the trusted document contents");
