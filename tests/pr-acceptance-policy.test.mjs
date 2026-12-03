@@ -1124,7 +1124,7 @@ test("post-merge audit selects a valid historical admission by exact PR associat
   const historical = {
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
-    run_attempt: 1, head_sha: sha,
+    run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
     display_title: "Factory Trusted Candidate Admission",
     updated_at: "2026-12-02T02:59:00Z",
     pull_requests: [{
@@ -1392,7 +1392,7 @@ test("historical admission survives a later rerun but never uses post-merge or i
   const path = ".github/workflows/factory-candidate-admission.yml", event = "pull_request_target";
   const baseSha = "b".repeat(40);
   const cutoff = Date.parse("2026-12-02T03:00:00Z");
-  const run = { id: 42, head_sha: sha, event, path, run_attempt: 2, updated_at: "2026-12-02T03:30:00Z",
+  const run = { id: 42, head_sha: sha, head_branch: "candidate", event, path, run_attempt: 2, updated_at: "2026-12-02T03:30:00Z",
     display_title: "Factory Trusted Candidate Admission — PR #123 — HEAD " + sha + " — BASE " + baseSha,
     pull_requests: [{ number: 123, head: { sha, ref: "candidate" }, base: { sha: baseSha, ref: "main" } }] };
   let skipStep = false;
