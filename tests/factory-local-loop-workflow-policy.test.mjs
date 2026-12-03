@@ -39,7 +39,9 @@ test("local-only Windows validation has no repository write permissions", () => 
 
 test("Windows E2E artifacts are isolated by run and attempt", () => {
   const databases = workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path"));
-  assert.equal(databases.length, 3);
+  assert.equal(databases.length, 4);
+  assert.ok(databases.some(line => line.includes('"factory-pr789-"')),
+    "PR #789 must use its own run/attempt-scoped SQLite database");
   for (const line of databases) {
     assert.match(line, /\$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.sqlite"/);
   }
@@ -107,4 +109,33 @@ test("PR #981 runs only on a credential-free hosted Windows lane", () => {
   assert.match(hosted, /persist-credentials: false/);
   assert.ok(hosted.includes("ref: ${{ github.event.pull_request.head.sha }}"));
   assert.match(hosted, /FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
+});
+
+test("Windows harness treats missing GitHub CLI authentication as blocked", () => {
+  const script = readFileSync(
+    new URL("../scripts/windows/Test-FactoryWorker.ps1", import.meta.url),
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  const auth = /^\s{2}if \(\$gh\) \{([\s\S]*?)^\s{2}\} else \{/m.exec(script);
+  assert.ok(auth, "GitHub CLI authentication check must remain explicit");
+  assert.match(auth[1], /\$previousErrorActionPreference = \$ErrorActionPreference/);
+  assert.match(auth[1], /\$ErrorActionPreference = "Continue"/);
+  assert.match(auth[1], /& \$gh\.Source auth status \*> \$null/);
+  assert.match(auth[1], /\$ghAuthExitCode = \$LASTEXITCODE/);
+  assert.match(auth[1], /finally\s*\{\s*\$ErrorActionPreference = \$previousErrorActionPreference/);
+  assert.match(auth[1], /Add-Check "GitHub CLI authentication" "BLOCKED" "GitHub CLI is installed but is not authenticated\."/);
+});
+
+
+test("PR #789 receives a dedicated Windows local E2E job without OIDC permissions", () => {
+  const job = /^  windows-local-loop-pr789-validation:\n([\s\S]*)$/m.exec(workflow);
+  assert.ok(job, "PR #789 local-only Windows validation job must exist");
+  assert.match(job[1], /^    if: github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.base\.ref == 'main' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.event\.pull_request\.user\.login == github\.repository_owner$/m);
+  assert.match(job[1], /^    runs-on: windows-latest\n    permissions:\n      contents: read$/m);
+  assert.doesNotMatch(job[1], /^\s*id-token:\s*write\s*$/m, "PR #789 local-only job must not receive OIDC token permission");
+  assert.match(job[1], /persist-credentials: false/);
+  assert.match(job[1], /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(job[1], /node --test[\s\S]*agent-factory-local-queue-multiprocess\.test\.mjs[\s\S]*agent-factory-publication-fencing\.test\.mjs/);
+  assert.match(job[1], /FACTORY_PR789_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
+  assert.doesNotMatch(job[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)|factory-coordinator-smoke-test|secrets\.|self-hosted|live_fencing/);
 });
