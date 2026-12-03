@@ -75,6 +75,10 @@ async function supervise() {
   process.on("SIGTERM", stop);
   process.on("message", stopFromParent);
   process.on("disconnect", stopOnDisconnect);
+  // Database-path validation is asynchronous. The parent may disconnect
+  // before supervise() installs its listeners, so re-check the IPC state
+  // after listener registration before allowing the first Worker spawn.
+  if (process.connected === false) stopOnDisconnect();
   log("supervisor_started", { supervisor_pid: process.pid });
   try {
     while (!shutdown.signal.aborted) {
