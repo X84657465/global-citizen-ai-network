@@ -6,7 +6,6 @@ import { spawnSync } from "node:child_process";
 import test from "node:test";
 
 const marker = "GCAN_FACTORY_AGENT_E2E=PASS";
-const markerAssertionMessage = "the generated smoke document must contain the exact marker";
 
 function executeGeneratedTest(documentContents, generatedTest, label) {
   // Each control receives a fresh fixture root so writes made by the positive
@@ -42,15 +41,15 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   const generatedTest = readFileSync("tests/factory-local-agent-e2e-generated.test.mjs", "utf8");
 
   assert.ok(document.includes(marker), "the generated smoke document must contain the exact marker");
-  assert.match(generatedTest, /node:assert\\/strict/, "the generated regression must use strict assertions");
-  assert.match(generatedTest, /readFileSync\\s*\\(/, "the generated regression must read the smoke document");
+  assert.match(generatedTest, /node:assert\/strict/, "the generated regression must use strict assertions");
+  assert.match(generatedTest, /readFileSync\s*\(/, "the generated regression must read the smoke document");
   assert.match(generatedTest, /node:test/, "the generated regression must use Node's test runner");
   assert.ok(generatedTest.includes(marker), "the generated regression must check the exact marker");
-  assert.match(generatedTest, /assert\\.(?:ok|equal|strictEqual|match)\\s*\\(/,
+  assert.match(generatedTest, /assert\.(?:ok|equal|strictEqual|match)\s*\(/,
     "the generated regression must contain an executable assertion");
   assert.match(
     generatedTest,
-    /new\\s+URL\\s*\\(\\s*["']\\.\\.\\/docs\\/factory-local-agent-e2e-smoke\\.md["']\\s*,\\s*import\\.meta\\.url/,
+    /new\s+URL\s*\(\s*["']\.\.\/docs\/factory-local-agent-e2e-smoke\.md["']\s*,\s*import\.meta\.url/,
     "the generated regression must resolve its smoke document relative to import.meta.url"
   );
 
