@@ -406,33 +406,37 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-async function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, baseSha, baseRef = "main" }, selectAttempt) {
-  if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
-      !/^[0-9a-f]{40}$/i.test(headSha || "") ||
-      typeof headRef !== "string" || !headRef.trim() ||
-      !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
-      typeof baseRef !== "string" || !baseRef.trim() ||
-      typeof selectAttempt !== "function") {
-    throw new TypeError("Complete trusted candidate admission run evidence is required.");
+function candidateAdmissionBindingArtifactName({ runId, runAttempt, prNumber, headSha, baseSha }) {
+  if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(runAttempt) || runAttempt < 1 ||
+      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") || !/^[0-9a-f]{40}$/i.test(baseSha || "")) {
+    throw new TypeError("Complete immutable candidate admission binding identity is required.");
   }
-  const matching = runs.filter(run => {
-    if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
-        run.head_branch !== headRef ||
+  return `factory-admission-binding-run-${runId}-attempt-${runAttempt}-pr-${prNumber}-head-${headSha}-base-${baseSha}`;
+}
+
+async function selectCandidateAdmissionRun(runs, identity, selectAttempt, verifyRunBinding) {
+  const { prNumber, headSha, headRef, baseSha, baseRef = "main" } = identity || {};
+  if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") || typeof headRef !== "string" || !headRef.trim() ||
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof baseRef !== "string" || !baseRef.trim() ||
+      typeof selectAttempt !== "function" || typeof verifyRunBinding !== "function") {
+    throw new TypeError("Complete trusted candidate admission run and immutable binding evidence are required.");
+  }
+  const matching = [];
+  for (const run of runs) {
+    if (run?.event !== "pull_request_target" || run.head_sha !== headSha || run.head_branch !== headRef ||
         normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
         !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
-        !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+        !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) continue;
     const [associatedPull] = run.pull_requests;
-    // The trusted pull_request_target job independently checks out github.sha and
-    // asserts it equals the event's base SHA before checking out candidate code.
-    // Bind the server-side PR association to that same requested base; never infer
-    // the base from display_title, which GitHub's Runs API does not preserve.
-    return associatedPull?.number === prNumber &&
-      associatedPull.head?.sha === headSha &&
-      associatedPull.head?.ref === headRef &&
-      associatedPull.base?.ref === baseRef &&
-      associatedPull.base?.sha === baseSha;
-  });
+    if (associatedPull?.number !== prNumber || associatedPull.head?.sha !== headSha ||
+        associatedPull.head?.ref !== headRef || associatedPull.base?.ref !== baseRef) continue;
+    // The PR association is mutable and identifies only PR/head/ref. The immutable
+    // base binding comes from an artifact uploaded by this trusted workflow run.
+    if (await verifyRunBinding(run, { prNumber, headSha, headRef, baseSha, baseRef })) matching.push(run);
+  }
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { candidateAdmissionBindingArtifactName, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
