@@ -478,6 +478,44 @@ test("source syntax and CI policy regressions are classified as task-scoped qual
     "only task-scoped hosted quality failures may mutate candidate state");
   assert.ok(breaker.includes("github.event_name != 'pull_request'"),
     "hosted PR infrastructure failures must be excluded from shared system-breaker writes");
+
+  const qualityFailureGuard = breaker.match(/\\(github\\.event_name != 'pull_request' \\|\\|[\\s\\S]*?needs\\.database\\.result == 'failure'\\)/)?.[0];
+  assert.ok(qualityFailureGuard, "the PR-only quality failure guard must remain explicit and executable");
+  const evaluateQualityFailureGuard = ({ qualityResult, qualityScope = "", buildResult = "success", databaseResult = "success" }) =>
+    runInNewContext(qualityFailureGuard, {
+      github: { event_name: "pull_request" },
+      needs: {
+        quality: { result: qualityResult, outputs: { failure_scope: qualityScope } },
+        build: { result: buildResult },
+        database: { result: databaseResult },
+      },
+    });
+  const evaluateFailureScope = ({ qualityResult, qualityScope = "", buildResult = "success", buildScope = "", databaseResult = "success", databaseScope = "" }) =>
+    runInNewContext(scopeExpression, {
+      needs: {
+        quality: { result: qualityResult, outputs: { failure_scope: qualityScope } },
+        build: { result: buildResult, outputs: { failure_scope: buildScope } },
+        database: { result: databaseResult, outputs: { failure_scope: databaseScope } },
+      },
+    });
+
+  const hostedSetupFailure = { qualityResult: "failure", qualityScope: "system" };
+  assert.equal(evaluateQualityFailureGuard(hostedSetupFailure), false,
+    "a hosted Windows setup/infrastructure failure must never enter the shared Factory breaker");
+  assert.equal(evaluateFailureScope(hostedSetupFailure), "system",
+    "an unclassified hosted quality failure must remain system-scoped, not be relabeled as a task failure");
+
+  const taskRegressionFailure = { qualityResult: "failure", qualityScope: "task" };
+  assert.equal(evaluateQualityFailureGuard(taskRegressionFailure), true,
+    "an explicitly task-classified quality regression must still reach candidate rejection");
+  assert.equal(evaluateFailureScope(taskRegressionFailure), "task",
+    "a task-classified quality regression must retain task scope");
+
+  const databaseInfrastructureFailure = { qualityResult: "success", buildResult: "success", databaseResult: "failure", databaseScope: "system" };
+  assert.equal(evaluateQualityFailureGuard(databaseInfrastructureFailure), true,
+    "self-hosted database infrastructure failures must remain observable by the breaker");
+  assert.equal(evaluateFailureScope(databaseInfrastructureFailure), "system",
+    "self-hosted integration infrastructure failures must retain system scope");
 });
 
 test("full dependency audit is a blocking CI security gate", () => {
