@@ -1384,3 +1384,23 @@ test("dependency scanning stays blocking with npm audit fallback when Debricked 
   assert.doesNotMatch(scanSection, /continue-on-error:/,
     "neither scanner may be converted into a soft failure");
 });
+
+
+test("real Ollama patch-validation failures expose only bounded allowlisted diagnostics", () => {
+  const { start, end } = findJobSection(workflow, "build");
+  const section = workflow.slice(start, end);
+  for (const required of [
+    '$patchValidationReason = switch -Regex ($safeFailure)',
+    '"manifest_schema"',
+    '"path_or_allowlist_policy"',
+    '"operation_policy"',
+    '"content_policy"',
+    '"duplicate_path"',
+    '"generated_test_contract"',
+    '"required_path_missing"',
+    '"size_limit"',
+    '"PATCH_VALIDATION_REJECTED"',
+    'patch_validation_reason = $patchValidationReason',
+  ]) assert.ok(section.includes(required), "task diagnostics must expose the bounded validator class: " + required);
+  assert.equal(section.includes('last_error='), false, "raw generated failure text must not be persisted");
+});
