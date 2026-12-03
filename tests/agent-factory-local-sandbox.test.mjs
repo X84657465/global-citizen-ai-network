@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   buildSandboxFailureSummary,
@@ -59,19 +61,35 @@ test("stale sandbox reconciliation removes only aged Factory-owned containers", 
   assert.deepEqual(result, { scanned: 4, removed });
 });
 
-test("sandbox execution runs stale-container reconciliation before workspace access", () => {
-  const missingWorkspace = join(process.cwd(), ".factory-missing-workspace-" + Date.now());
-  const expected = Object.assign(new Error("stale-container reconciliation failed"), { scope: "system" });
-  let reconciled = false;
-  assert.throws(() => runLocalFactorySandboxTests({
-    scratchRoot: missingWorkspace,
-    testFiles: ["tests/example.test.mjs"],
-    reconcileStaleContainers: () => {
-      reconciled = true;
-      throw expected;
-    },
-  }), error => error === expected);
-  assert.equal(reconciled, true);
+test("sandbox execution only touches the unique container it creates", () => {
+  const scratchRoot = mkdtempSync(join(tmpdir(), "gcan-sandbox-run-scoped-"));
+  writeFileSync(join(scratchRoot, "example.test.mjs"), "export {};\\n", "utf8");
+  const commands = [];
+  const dockerRunner = (args) => {
+    commands.push([...args]);
+    if (args[0] === "create") return { status: 0, stdout: "", stderr: "" };
+    if (args[0] === "start") return { status: 0, stdout: tap(), stderr: "" };
+    if (args[0] === "inspect" && args[2] === "{{json .State}}") {
+      return { status: 0, stdout: JSON.stringify({ Status: "exited", ExitCode: 0, OOMKilled: false, Dead: false, Error: "" }), stderr: "" };
+    }
+    if (args[0] === "rm") return { status: 0, stdout: "", stderr: "" };
+    assert.fail("Unexpected Docker command: " + args[0]);
+  };
+  try {
+    const result = runLocalFactorySandboxTests({
+      scratchRoot,
+      testFiles: ["tests/example.test.mjs"],
+      dockerRunner,
+    });
+    assert.equal(result.exit_code, 0);
+    assert.deepEqual(commands.map(args => args[0]), ["create", "start", "inspect", "rm"]);
+    assert.equal(commands.some(args => args[0] === "ps"), false);
+    const createdName = commands[0][commands[0].indexOf("--name") + 1];
+    assert.match(createdName, /^gcan-factory-test-[0-9a-f-]{36}$/);
+    assert.equal(commands.at(-1)[2], createdName);
+  } finally {
+    rmSync(scratchRoot, { recursive: true, force: true });
+  }
 });
 
 test("stale sandbox reconciliation refuses a TTL shorter than the runner safety window", () => {

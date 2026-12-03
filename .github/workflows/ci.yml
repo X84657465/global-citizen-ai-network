@@ -582,14 +582,8 @@ jobs:
           if ($matchingEvents.Count -ne 1) { throw "Persisted task_succeeded event is missing or ambiguous." }
           Write-Host "FACTORY_LOCAL_OLLAMA_PLANNER_PATCH_SANDBOX_ORACLE_PASSED"
           Write-Host "FACTORY_LOCAL_AGENT_SQLITE_REOPEN_ACCEPTANCE_PASSED"
-      - name: Classify Windows integration failure
-        id: classify-failure
-        if: (failure()) && steps.head-check.outputs.current == 'true'
-        run: |
-          $scope = if ($env:AGENT_FACTORY_FAILURE_SCOPE -ceq "task") { "task" } else { "system" }
-          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=$scope`n", [System.Text.UTF8Encoding]::new($false))
-          Write-Host "Windows/Docker/Ollama integration failure scope: $scope"
       - name: Reconcile run-scoped Factory sandbox containers and scratch directories
+        id: run-scoped-cleanup
         if: always() && steps.head-check.outputs.current == 'true' && steps.factory-e2e.outcome != 'skipped'
         env:
           FACTORY_RUN_ID: ${{ github.run_id }}
@@ -620,6 +614,22 @@ jobs:
           $remainingScratch = @(Get-ChildItem -LiteralPath $env:TEMP -Directory -Filter $scratchPattern -ErrorAction Stop)
           if ($remainingScratch.Count -gt 0) { throw "Run-scoped Factory scratch cleanup could not be verified." }
           Write-Host "FACTORY_RUN_SCOPED_CLEANUP_PASSED containers_removed=$($containers.Count) scratch_directories_removed=$($scratchDirectories.Count)"
+      - name: Classify Windows integration failure after cleanup
+        id: classify-failure
+        if: (failure()) && steps.head-check.outputs.current == 'true'
+        env:
+          CLEANUP_OUTCOME: ${{ steps.run-scoped-cleanup.outcome }}
+        run: |
+          if ($env:CLEANUP_OUTCOME -eq "failure") {
+            $scope = "system"
+            Write-Host "::error::Run-scoped Factory cleanup failed; override task failure classification."
+          } elseif ($env:AGENT_FACTORY_FAILURE_SCOPE -ceq "task") {
+            $scope = "task"
+          } else {
+            $scope = "system"
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=$scope" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          Write-Host "Windows/Docker/Ollama integration failure scope after cleanup: $scope"
       - name: Upload redacted local-agent failure diagnostics
         if: always() && steps.head-check.outputs.current == 'true'
         uses: actions/upload-artifact@v4
