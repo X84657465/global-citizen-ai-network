@@ -191,6 +191,8 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       (candidate) => candidate.event === event &&
         normalizeWorkflowPath(candidate.path) === ".github/workflows/" + file &&
         !isMetadataOnlyCiRun(candidate, sha) &&
+        !(file === "agent-task-preflight.yml" && event === "pull_request" &&
+          candidate.head_sha === sha && candidate.display_title === "Preflight metadata-only — " + sha) &&
         (pull ? matchesPullRequestRun(candidate, pull, undefined, event)
           : candidate.head_sha === sha && candidate.head_branch === branch),
       pull ? pull.created_at : createdAfter

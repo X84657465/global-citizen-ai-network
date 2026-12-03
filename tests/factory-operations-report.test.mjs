@@ -447,3 +447,38 @@ test("daily report locates an exact main run before the Git commit timestamp", a
   assert.match(report, /CI .*actions\/runs\/101/);
   assert.ok(called.some(({ path }) => path === "/pulls/7"));
 });
+
+test("daily report excludes metadata-only Preflight runs without masking actual failed validation", async () => {
+  for (const outcome of ["success", "failure", "missing"]) {
+    const {api} = fixture();
+    const request = api.request.bind(api);
+    const metadata = {id:107, run_attempt:1, head_sha:head, head_branch:"factory/work",
+      event:"pull_request", path:".github/workflows/agent-task-preflight.yml@factory/work",
+      display_title:"Preflight metadata-only — " + head, status:"completed", conclusion:"skipped",
+      created_at:"2026-11-28T00:30:00Z", head_repository:{id:11,full_name:repository}, repository:{id:22},
+      pull_requests:[{number:7,head:{sha:head,ref:"factory/work",repo:{id:11}},base:{ref:"main",repo:{id:22}}}]};
+    const validation = {...metadata,id:106,display_title:"AI Agent Task Preflight — " + head,
+      created_at:"2026-11-28T00:15:00Z",conclusion:outcome};
+    const requested = [];
+    api.request = async suffix => {
+      const path = new URL("https://api.github.com" + suffix).pathname;
+      if (path.endsWith("/actions/workflows/agent-task-preflight.yml/runs")) return {workflow_runs:
+        outcome === "missing" ? [metadata] : [metadata,validation]};
+      if (path.includes("/actions/runs/107/")) {
+        requested.push(107);
+        return {jobs:[]};
+      }
+      if (path.endsWith("/actions/runs/106/attempts/1/jobs")) {
+        requested.push(106);
+        return {jobs:[{name:"Linux offline scratch fixture validation",run_id:106,run_attempt:1,
+          head_sha:head,status:"completed",conclusion:outcome,steps:[{name:"test"}]}]};
+      }
+      return request(suffix);
+    };
+    const {report,complete} = await buildFactoryOperationsReport({api,repository,now});
+    assert.equal(complete,true,report);
+    assert.ok(report.includes("Preflight " + String.fromCharCode(96) +
+      (outcome === "missing" ? "NO_RUN" : outcome.toUpperCase()) + String.fromCharCode(96)),report);
+    assert.deepEqual(requested,outcome === "missing" ? [] : [106]);
+  }
+});
