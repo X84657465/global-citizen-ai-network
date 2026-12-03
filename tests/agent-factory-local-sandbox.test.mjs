@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildSandboxFailureSummary, classifyTapFailureCause, parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
+import { buildSandboxFailureSummary, classifyTapFailureCause, parseStrictTapSummary, reconcileStaleFactorySandboxContainers } from "../lib/agent-factory-local-sandbox.mjs";
 
 function tap(rootPoint = "ok 1 - accepted", plan = "1..1") {
   return [
@@ -16,6 +16,45 @@ function tap(rootPoint = "ok 1 - accepted", plan = "1..1") {
     "",
   ].join("\n");
 }
+
+test("stale sandbox reconciliation removes only aged Factory-owned containers", () => {
+  const now = Date.UTC(2026, 11, 3, 12, 0, 0);
+  const records = {
+    aaaaaaaaaaaa: {
+      Name: "/gcan-factory-test-stale-1",
+      Created: new Date(now - 72 * 60 * 60 * 1000).toISOString(),
+      Config: { Labels: { "gcan.factory.run_id": "47100000000", "gcan.factory.run_attempt": "1" } },
+    },
+    bbbbbbbbbbbb: {
+      Name: "/gcan-factory-test-fresh-1",
+      Created: new Date(now - 2 * 60 * 60 * 1000).toISOString(),
+      Config: { Labels: { "gcan.factory.run_id": "47100000001", "gcan.factory.run_attempt": "1" } },
+    },
+    cccccccccccc: {
+      Name: "/unrelated-container",
+      Created: new Date(now - 72 * 60 * 60 * 1000).toISOString(),
+      Config: { Labels: { "gcan.factory.run_id": "47100000002", "gcan.factory.run_attempt": "1" } },
+    },
+  };
+  const removed = [];
+  const result = reconcileStaleFactorySandboxContainers({
+    now,
+    listContainers: () => ({ status: 0, stdout: Object.keys(records).join("\n") }),
+    inspectContainer: (id) => ({ status: 0, stdout: JSON.stringify(records[id]) }),
+    removeContainer: (id) => removed.push(id),
+  });
+  assert.deepEqual(removed, ["aaaaaaaaaaaa"]);
+  assert.deepEqual(result, { scanned: 3, removed });
+});
+
+test("stale sandbox reconciliation refuses a TTL shorter than the runner safety window", () => {
+  let enumerations = 0;
+  assert.throws(() => reconcileStaleFactorySandboxContainers({
+    staleAfterMs: 60 * 60 * 1000,
+    listContainers: () => { enumerations += 1; return { status: 0, stdout: "" }; },
+  }), /options are invalid/);
+  assert.equal(enumerations, 0);
+});
 
 test("strict TAP parser accepts one complete root result with nested subtest records", () => {
   const output = [
