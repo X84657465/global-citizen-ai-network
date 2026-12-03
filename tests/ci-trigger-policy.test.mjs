@@ -606,15 +606,15 @@ test("preflight reserves and releases V2 leases and does not overproduce roadmap
 test("Supabase database and RLS integration uses run-isolated resources outside the durable state-writer queue", () => {
   const { start, end } = findJobSection(workflow, "database");
   const database = workflow.slice(start, end);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("runs-on: ubuntu-latest"), "isolated Supabase database validation must run on hosted Linux");
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "isolated database validation must not consume durable Factory state-writer queue slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
     "each CI run must have an isolated Supabase project identity");
   assert.ok(database.includes("$candidate = 20000 + (([int64]$env:GITHUB_RUN_ID + ($attempt * 7)) % 19998)"),
     "each CI run must allocate a separate available port range");
-  assert.ok(database.includes("$env:ComSpec /d /s /c 'supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1'"), "native stderr must be redirected by cmd.exe before PowerShell captures output");
-  assert.equal(database.includes("$startOutput = & supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1 | Out-String"), false, "PowerShell 5.1 must not reinterpret native stderr as NativeCommandError");
+  assert.ok(database.includes("$startOutput = & supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1 | Out-String"), "Supabase startup must use the cross-platform PowerShell Core invocation");
+  assert.equal(database.includes("$env:ComSpec /d /s /c"), false, "hosted Linux database validation must not use Windows cmd.exe");
   assert.ok(database.includes("supabase test db"));
   assert.ok(database.includes("node --test tests/security/two-member-rls.test.mjs"));
   assert.ok(database.includes("SUPABASE_DB_CONTAINER"));
@@ -738,7 +738,8 @@ test("database job discovers isolated PostgreSQL by Supabase DB port and separat
   assert.ok(workflow.includes("- name: Run two-member application RLS integration tests"));
   assert.ok(workflow.includes("SUPABASE_DB_URL"));
   assert.ok(workflow.includes("SUPABASE_DB_CONTAINER"));
-  assert.ok(workflow.includes('Get-Command docker.exe -ErrorAction Stop'));
+  assert.ok(workflow.includes('Get-Command docker -ErrorAction Stop'));
+  assert.equal(workflow.includes('docker.exe'), false, 'hosted Linux database validation must not require the Windows docker.exe shim');
   assert.ok(workflow.includes("$dbPort = ([uri]$dbUrl).Port"));
   assert.ok(workflow.includes('$containerRows = @(& $docker.Source ps --format "{{.ID}}|{{.Names}}|{{.Ports}}")'));
   assert.ok(workflow.includes('$portPattern = ":$dbPort->5432/tcp"'));
