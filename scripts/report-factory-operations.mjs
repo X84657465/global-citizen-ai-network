@@ -5,7 +5,7 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import acceptancePolicy from "./pr-acceptance-policy.cjs";
 
-const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = acceptancePolicy;
+const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, matchesRequiredJobName, normalizeWorkflowPath } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
@@ -38,7 +38,7 @@ function independentApproval(pull, reviews) {
 }
 
 function jobState(run, name) {
-  const matches = run.jobs.filter((job) => job.name === name);
+  const matches = run.jobs.filter((job) => matchesRequiredJobName(name, job?.name));
   if (matches.length !== 1) return matches.length ? "DUPLICATE" : "MISSING";
   const [job] = matches;
   if (!matchesJobIdentity(run, job)) return "WRONG_IDENTITY";
@@ -65,7 +65,7 @@ function presentedJobs(run, names, repository) {
   const linked = new Map();
   if (!run) return linked;
   for (const name of names) {
-    const jobs = run.jobs.filter((job) => job.name === name);
+    const jobs = run.jobs.filter((job) => matchesRequiredJobName(name, job?.name));
     if (jobs.length !== 1) continue;
     const [job] = jobs;
     if (!matchesJobIdentity(run, job) || !Number.isSafeInteger(job.id) || job.id <= 0 ||

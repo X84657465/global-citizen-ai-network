@@ -224,3 +224,25 @@ test("daily report deduplicates the exact Factory job but preserves another Acti
   assert.ok(!report.split("\n").includes(prefix + " `QUEUED`"), report);
   assert.equal(report.split("\n").filter(line => line === prefix + " `FAILURE`").length, 1, report);
 });
+
+test("daily report shares exact Linux quality alias and rejects duplicate logical quality jobs", async () => {
+  const windows = policy.REQUIRED_CI_JOBS[1];
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  for (const [names, expected] of [[[linux], "SUCCESS"], [[linux, windows], "DUPLICATE"], [["Linux untrusted quality"], "MISSING"]]) {
+    const {api} = fixture();
+    const original = api.request.bind(api);
+    api.request = async suffix => {
+      const result = await original(suffix);
+      if (new URL("https://api.github.com" + suffix).pathname.endsWith("/actions/runs/102/attempts/2/jobs")) {
+        const jobs = result.jobs.filter(job => job.name !== windows);
+        jobs.push(...names.map(name => ({name, status:"completed", conclusion:"success",
+          steps:[{name:"test"}], run_id:102, run_attempt:2, head_sha:head})));
+        return {jobs};
+      }
+      return result;
+    };
+    const {report,complete} = await buildFactoryOperationsReport({api,repository,now});
+    assert.equal(complete,true);
+    assert.ok(report.includes(windows + " = " + expected), report);
+  }
+});
