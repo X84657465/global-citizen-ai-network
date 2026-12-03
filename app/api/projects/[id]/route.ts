@@ -54,6 +54,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     .from("projects")
     .update(updates)
     .eq("id", id)
+    .eq("owner_id", auth.user.id)
     .select("id,title,description,archived_at,created_at,updated_at")
     .maybeSingle();
 
@@ -76,6 +77,7 @@ export async function DELETE(_request: NextRequest, context: RouteContext) {
     .from("projects")
     .delete()
     .eq("id", id)
+    .eq("owner_id", auth.user.id)
     .select("id")
     .maybeSingle();
 
