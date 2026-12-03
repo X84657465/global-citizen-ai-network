@@ -60,3 +60,10 @@ test("Windows fallback is limited to hosted runner allocation failure before any
   assert.ok(job.includes('$prs = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get'), "PR API response is assigned without an outer array-subexpression");
   assert.ok(!job.includes('$prs = @(Invoke-RestMethod'), "PR API response must not be wrapped before filtering");
 });
+
+
+test("controller required job names match CI workflow identifiers", () => {
+  const controller = readFileSync(new URL("../lib/agent-factory-controller.mjs", import.meta.url), "utf8");
+  assert.ok(controller.includes("Supabase migrations, PostgreSQL and RLS integration"));
+  assert.equal(controller.includes("Windows Supabase migrations, PostgreSQL and RLS integration"), false);
+});
