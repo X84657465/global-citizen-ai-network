@@ -264,9 +264,10 @@ test("TAP failure classification preserves the exact missing ESM export and modu
 
 test("local patch generation prompt pins canonical Node ESM test imports", () => {
   const source = readFileSync(new URL("../lib/agent-factory-local-adapter.mjs", import.meta.url), "utf8");
-  assert.ok(source.includes('Use exactly `import test from "node:test";`'));
-  assert.ok(source.includes('import assert from "node:assert/strict";'));
-  assert.ok(source.includes('import { readFileSync } from "node:fs";'));
+  assert.ok(source.includes("use exactly these canonical imports"));
+  assert.ok(source.includes('import test from \\"node:test\\";'));
+  assert.ok(source.includes('import assert from \\"node:assert/strict\\";'));
+  assert.ok(source.includes('import { readFileSync } from \\"node:fs\\";'));
   assert.ok(source.includes("Do not import readFileSync from node:fs/promises"));
 });
 
