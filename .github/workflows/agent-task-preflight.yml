@@ -626,6 +626,9 @@ jobs:
       candidate_ready: ${{ steps.candidate-tests.outcome == 'success' }}
       created_issue_number: ${{ steps.create-roadmap-task.outputs.created_issue_number }}
       lease_id: ${{ steps.reserve-task.outputs.lease_id }}
+      recovery_candidate_pr_number: ${{ steps.factory-gate.outputs.recovery_candidate_pr_number }}
+      recovery_candidate_head_sha: ${{ steps.factory-gate.outputs.recovery_candidate_head_sha }}
+      recovery_candidate_head_ref: ${{ steps.factory-gate.outputs.recovery_candidate_head_ref }}
     permissions:
       actions: read
       contents: read
@@ -1286,8 +1289,11 @@ jobs:
 
   dispatch-candidate-ci:
     name: Dispatch exact candidate CI after durable publication
-    needs: [record-publication]
-    if: needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != ''
+    needs: [prepare-task, record-publication]
+    if: >-
+      always() && !cancelled() &&
+      ((needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '') ||
+       (needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_pr_number != ''))
     permissions:
       contents: write
       pull-requests: read
@@ -1297,9 +1303,9 @@ jobs:
       - name: Revalidate and dispatch the recorded candidate
         uses: actions/github-script@v7
         env:
-          CANDIDATE_PR_NUMBER: ${{ needs.record-publication.outputs.candidate_pr_number }}
-          CANDIDATE_HEAD_SHA: ${{ needs.record-publication.outputs.candidate_head_sha }}
-          CANDIDATE_HEAD_REF: ${{ needs.record-publication.outputs.candidate_head_ref }}
+          CANDIDATE_PR_NUMBER: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_pr_number) || needs.prepare-task.outputs.recovery_candidate_pr_number }}
+          CANDIDATE_HEAD_SHA: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_head_sha) || needs.prepare-task.outputs.recovery_candidate_head_sha }}
+          CANDIDATE_HEAD_REF: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_head_ref) || needs.prepare-task.outputs.recovery_candidate_head_ref }}
         with:
           script: |
             const number = Number(process.env.CANDIDATE_PR_NUMBER);

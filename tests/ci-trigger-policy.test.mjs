@@ -1395,7 +1395,11 @@ test("candidate CI dispatch follows durable awaiting_ci recording and is isolate
   const dispatchSection = preflight.slice(dispatch.start, dispatch.end);
   assert.ok(recordSection.includes("candidate_pr_number: ${{ steps.record-publication.outputs.candidate_pr_number }}"));
   assert.ok(recordSection.indexOf("Unable to release the worker lease for candidate CI.") < recordSection.indexOf("candidate_pr_number=$pullNumber"));
-  assert.ok(dispatchSection.includes("needs: [record-publication]"));
+  assert.ok(dispatchSection.includes("needs: [prepare-task, record-publication]"));
+  assert.ok(dispatchSection.includes("needs.prepare-task.outputs.recovery_candidate_pr_number"));
+  assert.ok(dispatchSection.includes("needs.prepare-task.outputs.recovery_candidate_head_sha"));
+  assert.ok(dispatchSection.includes("needs.prepare-task.outputs.recovery_candidate_head_ref"));
+  assert.ok(dispatchSection.includes("always() && !cancelled()"));
   assert.ok(dispatchSection.includes("needs.record-publication.result == 'success'"));
   assert.ok(dispatchSection.includes("needs.record-publication.outputs.candidate_pr_number != ''"));
   assert.ok(dispatchSection.includes("contents: write"));

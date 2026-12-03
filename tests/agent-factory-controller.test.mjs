@@ -2561,3 +2561,39 @@ test("roadmap planner rejects foreign PR task markers as queue evidence", async 
   const controller = createAgentFactoryController({ store: fakeStore(createInitialFactoryState(1000)), api, repository: "owner/repo", now: () => 2000 });
   assert.equal((await controller.run({ AGENT_FACTORY_MODE: "plan" })).outputs.created_issue_number, 901);
 });
+
+test("check schedules a bounded retry only for an unstarted exact candidate with a failed publication dispatch", async () => {
+  const repository = "owner/repo";
+  const store = fakeStore(awaitingCandidate());
+  let clock = 1_000_000;
+  let runStatus = "completed";
+  let jobConclusion = "failure";
+  let currentSha = "b".repeat(40);
+  const calls = [];
+  const api = { async request(path) {
+    calls.push(path);
+    if (path === "/repos/owner/repo/actions/runs/123456") return {id:123456,run_attempt:1,status:runStatus,conclusion:runStatus==="completed"?"failure":null,path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40)};
+    if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",status:"completed",conclusion:jobConclusion,run_id:123456,run_attempt:1}]};
+    if (path === "/repos/owner/repo/pulls/88") return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},base:{ref:"main",repo:{full_name:repository}},head:{ref:"ai-task/issue-42-abcdef123456",sha:currentSha,repo:{full_name:repository}}};
+    throw new Error("unexpected request "+path);
+  }};
+  const controller = createAgentFactoryController({store,api,repository,now:()=>clock});
+  runStatus = "in_progress";
+  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,"");
+  runStatus = "completed";jobConclusion = "success";
+  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,"");
+  jobConclusion = "failure";currentSha = "c".repeat(40);
+  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,"");
+  currentSha = "b".repeat(40);
+  const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(result.outputs.recovery_candidate_pr_number,88);
+  assert.equal(result.outputs.recovery_candidate_head_sha,currentSha);
+  assert.equal(result.outputs.recovery_candidate_head_ref,"ai-task/issue-42-abcdef123456");
+  assert.equal(store.state.tasks["42"].status,"awaiting_ci");
+  assert.equal(store.state.tasks["42"].candidate_dispatch_retry_at,new Date(clock).toISOString());
+  calls.length = 0;
+  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,"");
+  assert.equal(calls.length,0);
+  clock += 900_000;
+  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,88);
+});
