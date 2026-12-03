@@ -348,3 +348,31 @@ test("supervisor IPC shutdown drains the active task and leaves queued work for 
     reopened.close();
   }
 });
+
+
+test("Windows launcher forwards an operator termination signal through supervisor IPC", {
+  timeout: 20_000,
+}, async (t) => {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
+  const launcherPath = join(repositoryRoot, "scripts", "factory-local-supervisor-launcher.mjs");
+  const child = spawn(process.execPath, [launcherPath], {
+    cwd: repositoryRoot,
+    env: fixture.env,
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const trace = observe(child);
+  try {
+    await trace.waitFor(({ event }) => event === "supervisor_worker_started", 10_000);
+    assert.equal(child.kill("SIGTERM"), true, "launcher must accept an operator stop signal");
+    const shutdown = await trace.waitFor(({ event }) => event === "supervisor_shutdown_requested", 6_000);
+    assert.equal(shutdown.signal, "ipc");
+    await trace.waitFor(({ event }) => event === "worker_stopped", 12_000);
+    await trace.waitFor(({ event }) => event === "supervisor_stopped", 12_000);
+    assert.deepEqual(await trace.exited, { code: 0, signal: null });
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await trace.exited;
+  }
+});
