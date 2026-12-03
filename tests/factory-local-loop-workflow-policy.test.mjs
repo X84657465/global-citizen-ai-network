@@ -199,6 +199,7 @@ test("trusted live-fencing dispatch re-fetches and verifies the exact owner PR b
   assert.ok(verify >= 0 && verify < oidc, "candidate identity must be verified before the OIDC token is requested");
   const step = trusted[1].slice(verify, oidc);
   assert.match(step, /uses: actions\/github-script@v7/);
+  assert.doesNotMatch(step, /^\s*(?:if|continue-on-error):/m, "candidate identity verification must not be skipped or allowed to fail");
   assert.match(step, /github\.rest\.pulls\.get/);
   assert.match(step, /candidate\.state !== 'open'/);
   assert.match(step, /candidate\.merged !== false/);
