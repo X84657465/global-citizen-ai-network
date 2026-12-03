@@ -191,3 +191,17 @@ test("sandbox diagnostics redact arbitrary numerical assertion values", () => {
   ].join("\n"), {tests:1, pass:0, fail:1, cancelled:0, skipped:0, todo:0});
   assert.doesNotMatch(summary, /347581259683|916352785239/);
 });
+
+test("stale sandbox reconciliation tolerates a container removed concurrently but rejects an unknown Docker failure", () => {
+  const id = "aaaaaaaaaaaa";
+  const listContainers = () => ({ status: 0, stdout: id });
+  const removeContainer = () => assert.fail("already absent container must not be removed again");
+  assert.deepEqual(reconcileStaleFactorySandboxContainers({
+    listContainers, removeContainer,
+    inspectContainer: () => ({ status: 1, stderr: "Error: No such object: " + id }),
+  }), { scanned: 1, removed: [] });
+  assert.throws(() => reconcileStaleFactorySandboxContainers({
+    listContainers, removeContainer,
+    inspectContainer: () => ({ status: 1, stderr: "Cannot connect to the Docker daemon" }),
+  }), error => error.scope === "system");
+});
