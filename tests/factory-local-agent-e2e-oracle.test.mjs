@@ -41,19 +41,19 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   const generatedTest = readFileSync("tests/factory-local-agent-e2e-generated.test.mjs", "utf8");
 
   assert.ok(document.includes(marker), "the generated smoke document must contain the exact marker");
-  assert.match(generatedTest, /node:assert\\/strict/, "the generated regression must use strict assertions");
-  assert.match(generatedTest, /readFileSync\\s*\\(/, "the generated regression must read the smoke document");
+  assert.match(generatedTest, /node:assert\/strict/, "the generated regression must use strict assertions");
+  assert.match(generatedTest, /readFileSync\s*\(/, "the generated regression must read the smoke document");
   assert.match(generatedTest, /node:test/, "the generated regression must use Node's test runner");
 
   // Bind the negative control to the exact file read and exact marker assertion.
   // Generic assertions, comments, or unrelated failing tests are not Oracle evidence.
-  const documentRead = /const\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*readFileSync\\s*\\(\\s*new URL\\s*\\(\\s*["']\\.\\.\\/docs\\/factory-local-agent-e2e-smoke\\.md["']\\s*,\\s*import\\.meta\\.url\\s*\\)\\s*,\\s*["']utf8["']\\s*\\)/.exec(generatedTest);
+  const documentRead = /const\s+([A-Za-z_$][\w$]*)\s*=\s*readFileSync\s*\(\s*new URL\s*\(\s*["']\.\.\/docs\/factory-local-agent-e2e-smoke\.md["']\s*,\s*import\.meta\.url\s*\)\s*,\s*["']utf8["']\s*\)/.exec(generatedTest);
   assert.ok(documentRead, "the generated regression must bind a named document read to the trusted relative URL");
   const documentVariable = documentRead[1];
   const exactMarkerAssertions = [
-    new RegExp("assert\\\\.ok\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\.includes\\\\(\\\\s*(?:marker|[\"']GCAN_FACTORY_AGENT_E2E=PASS[\"'])\\\\s*\\\\)\\\\s*\\\\)"),
-    new RegExp("assert\\\\.(?:equal|strictEqual)\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\.includes\\\\(\\\\s*(?:marker|[\"']GCAN_FACTORY_AGENT_E2E=PASS[\"'])\\\\s*\\\\)\\\\s*,\\\\s*true\\\\s*\\\\)"),
-    new RegExp("assert\\\\.match\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\s*,\\\\s*/[^\\\\n]*GCAN_FACTORY_AGENT_E2E=PASS[^\\\\n]*/\\\\s*\\\\)"),
+    new RegExp("assert\\.ok\\s*\\(\\s*" + documentVariable + "\\.includes\\(\\s*(?:marker|[\"']GCAN_FACTORY_AGENT_E2E=PASS[\"'])\\s*\\)\\s*\\)"),
+    new RegExp("assert\\.(?:equal|strictEqual)\\s*\\(\\s*" + documentVariable + "\\.includes\\(\\s*(?:marker|[\"']GCAN_FACTORY_AGENT_E2E=PASS[\"'])\\s*\\)\\s*,\\s*true\\s*\\)"),
+    new RegExp("assert\\.match\\s*\\(\\s*" + documentVariable + "\\s*,\\s*/[^\\n]*GCAN_FACTORY_AGENT_E2E=PASS[^\\n]*/\\s*\\)"),
   ];
   assert.ok(exactMarkerAssertions.some((pattern) => pattern.test(generatedTest)),
     "the generated regression must directly assert the exact marker against the trusted document contents");
@@ -83,10 +83,10 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   assert.match(negativeOutput, /^# tests 1$/m, "the negative control must execute exactly one test");
   assert.match(negativeOutput, /^# pass 0$/m, "the negative control must not pass");
   assert.match(negativeOutput, /^# fail 1$/m, "the negative control must report exactly one failure");
-  assert.equal([...negativeOutput.matchAll(/^not ok \\d+/gm)].length, 1,
+  assert.equal([...negativeOutput.matchAll(/^not ok \d+/gm)].length, 1,
     "the negative control must contain exactly one failing TAP point");
 
-  if (/assert\\.match\\s*\\(/.test(generatedTest)) {
+  if (/assert\.match\s*\(/.test(generatedTest)) {
     assert.match(negativeOutput, /operator: 'match'/,
       "assert.match negative control must report the match operator");
     assert.ok(negativeOutput.includes("GCAN_FACTORY_AGENT_E2E=REMOVED"),
