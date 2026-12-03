@@ -79,7 +79,7 @@ test("CI captures Supabase output and fails closed before emitting sanitized dia
   const next = workflow.indexOf("\n      - name:", start + 1);
   const section = workflow.slice(start, next < 0 ? workflow.length : next);
 
-  assert.match(section, /supabase start\\b[^\\r\\n]*2>&1\\s*\\|\\s*Out-String\\b/, "PowerShell must capture stderr into the combined output before redaction");
+  assert.match(section, /supabase start\b[^\r\n]*2>&1\s*\|\s*Out-String\b/, "PowerShell must capture stderr into the combined output before redaction");
   assert.equal(section.includes("cmd.exe"), false, "the hosted PowerShell workflow must not depend on cmd.exe");
   const capture = section.indexOf("2>&1");
   const exitCode = section.indexOf("$startExitCode = $LASTEXITCODE");
