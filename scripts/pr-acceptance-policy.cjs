@@ -425,6 +425,7 @@ async function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, b
         !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
     const [associatedPull] = run.pull_requests;
     return associatedPull?.number === prNumber &&
+      associatedPull.head?.sha === headSha &&
       associatedPull.head?.ref === headRef &&
       associatedPull.base?.ref === baseRef &&
       associatedPull.base?.sha === baseSha;
