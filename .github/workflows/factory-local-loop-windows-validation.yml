@@ -401,7 +401,7 @@ jobs:
 
   windows-local-loop-pr993-validation:
     if: github.event_name == 'pull_request' && github.event.pull_request.number == 993 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
-    name: Windows local Factory regression and SQLite read-back (PR #993, no OIDC)
+    name: "Windows local Factory regression and SQLite read-back (PR #993, no OIDC)"
     runs-on: windows-latest
     permissions:
       contents: read
@@ -410,7 +410,7 @@ jobs:
       run:
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
     steps:
-      - name: Checkout exact PR #993 candidate revision
+      - name: "Checkout exact PR #993 candidate revision"
         uses: actions/checkout@v5
         with:
           persist-credentials: false
@@ -421,7 +421,7 @@ jobs:
         with:
           node-version: "22.13.0"
 
-      - name: Verify exact PR #993 candidate SHA
+      - name: "Verify exact PR #993 candidate SHA"
         env:
           EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
