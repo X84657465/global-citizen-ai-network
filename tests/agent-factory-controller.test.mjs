@@ -125,7 +125,13 @@ function taskIssueApi(states = {}) {
       const match = /\/issues\/([1-9][0-9]*)$/.exec(path);
       assert.ok(match, "retry reconciliation must fetch the exact task Issue");
       const number = Number(match[1]);
-      return { number, state: states[number] ?? "open", state_reason: states[number] === "closed" ? "not_planned" : null };
+      return {
+        number,
+        state: states[number] ?? "open",
+        state_reason: states[number] === "closed" ? "not_planned" : null,
+        title: "[AI Task] Retry reconciliation fixture",
+        user: { login: "owner" },
+      };
     },
   };
 }
