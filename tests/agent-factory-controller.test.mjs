@@ -2597,3 +2597,52 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   clock += 900_000;
   assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,88);
 });
+
+test("check recovers an unstarted dispatch only with exact durable publication evidence", async () => {
+  const repository = "owner/repo";
+  const job = (name, conclusion, extra = {}) => ({
+    name, status: "completed", conclusion, run_id: 123456, run_attempt: 1, ...extra,
+  });
+  const dispatch = conclusion => job("Dispatch exact candidate CI after durable publication", conclusion);
+  const record = (conclusion = "failure", step = "failure", extra = {}) =>
+    job("Record publication state with issue-only write permissions", conclusion, {
+      steps: [{ name: "Record candidate PR state and release worker lease", status: "completed", conclusion: step }],
+      ...extra,
+    });
+  const cases = [
+    [[record(), dispatch("skipped")], true],
+    [[record()], true],
+    [[record("failure", "success"), dispatch("skipped")], true],
+    [[dispatch("failure")], true],
+    [[record(), dispatch("success")], false],
+    [[dispatch("skipped")], false],
+    [[record("skipped", "skipped"), dispatch("skipped")], false],
+    [[record("failure", "skipped")], false],
+    [[record("failure", "failure", {run_attempt: 2})], false],
+    [[record(), dispatch("skipped"), dispatch("skipped")], false],
+    [[record(), dispatch("skipped")], false, "c".repeat(40)],
+  ];
+  for (const [jobs, recover, head = "b".repeat(40)] of cases) {
+    const store = fakeStore(awaitingCandidate());
+    const api = { async request(path) {
+      if (path === "/repos/owner/repo/actions/runs/123456") return {
+        id: 123456, run_attempt: 1, status: "completed", conclusion: "failure",
+        path: ".github/workflows/agent-task-preflight.yml", head_sha: "a".repeat(40),
+      };
+      if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1")
+        return { total_count: jobs.length, jobs };
+      if (path === "/repos/owner/repo/pulls/88") return {
+        number: 88, state: "open", body: "<!-- ai-task:42 -->", user: {login:"owner"},
+        base: {ref:"main", repo:{full_name:repository}},
+        head: {ref:"ai-task/issue-42-abcdef123456", sha:head, repo:{full_name:repository}},
+      };
+      throw new Error("unexpected request " + path);
+    }};
+    const controller = createAgentFactoryController({ store, api, repository, now: () => 1_000_000 });
+    const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+    assert.equal(result.outputs.recovery_candidate_pr_number, recover ? 88 : "", JSON.stringify(jobs));
+    assert.equal(store.writes, recover ? 1 : 0);
+    assert.equal(store.state.tasks["42"].status, "awaiting_ci");
+    assert.equal(store.state.tasks["42"].candidate_dispatch_retry_at, recover ? new Date(1_000_000).toISOString() : undefined);
+  }
+});
