@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { fork, spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -301,7 +301,35 @@ test("supervisor IPC shutdown drains the active task and leaves queued work for 
   const fixture = makeFixture();
   t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
   const taskId = addValidQueueTask(fixture.databasePath, "Drain active queue task before IPC shutdown");
-  const child = fork(supervisorPath, [], {
+  // Run the real launcher path, Worker and SQLite against a bounded,
+  // allowlisted task fixture instead of waiting for a second regression suite.
+  const marker = join(fixture.directory, "task-running");
+  const release = join(fixture.directory, "release-task");
+  const scripts = join(fixture.directory, "scripts");
+  const fixtures = join(fixture.directory, "tests");
+  mkdirSync(scripts);
+  mkdirSync(fixtures);
+  cpSync(join(repositoryRoot, "lib"), join(fixture.directory, "lib"), { recursive: true });
+  for (const name of ["factory-local-supervisor.mjs", "factory-local.mjs"]) {
+    cpSync(join(repositoryRoot, "scripts", name), join(scripts, name));
+  }
+  writeFileSync(join(fixtures, "agent-factory-local-queue.test.mjs"), [
+    "import test from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    "import { existsSync, writeFileSync } from 'node:fs';",
+    "import { setTimeout as delay } from 'node:timers/promises';",
+    "test('controllable allowlisted queue task', async () => {",
+    "  const ready = " + JSON.stringify(marker) + ";",
+    "  const release = " + JSON.stringify(release) + ";",
+    "  writeFileSync(ready, '');",
+    "  const deadline = Date.now() + 15_000;",
+    "  while (!existsSync(release) && Date.now() < deadline) await delay(20);",
+    "  assert.ok(existsSync(release), 'active task was not released');",
+    "});",
+  ].join("\n"));
+  writeFileSync(join(fixtures, "agent-factory-local-queue-regression.test.mjs"),
+    "import test from 'node:test'; test('second allowlisted fixture', () => {});\n");
+  const child = fork(join(scripts, "factory-local-supervisor.mjs"), [], {
     cwd: fixture.directory,
     env: fixture.env,
     execArgv: [],
@@ -314,19 +342,17 @@ test("supervisor IPC shutdown drains the active task and leaves queued work for 
   try {
     await trace.waitFor(({ event }) => event === "worker_started", 10_000);
     const deadline = Date.now() + 12_000;
-    let row = queue.get(taskId);
-    while (row?.status === "queued" && Date.now() < deadline) {
-      await delay(10);
-      row = queue.get(taskId);
-    }
-    assert.equal(row?.status, "running", "fixture must observe the active task before stopping");
+    while (!existsSync(marker) && Date.now() < deadline) await delay(10);
+    assert.ok(existsSync(marker), "the allowlisted task must be active before stopping");
+    assert.equal(queue.get(taskId)?.status, "running");
     child.send("factory-supervisor:stop");
     await trace.waitFor(({ event }) => event === "supervisor_shutdown_requested", 6_000);
     queuedId = queue.add({
       title: "Remain queued after IPC shutdown",
       payload: { schema_version: 1, kind: "local-queue-tests" },
     }).id;
-    await trace.waitFor(({ event }) => event === "supervisor_stopped", 90_000);
+    writeFileSync(release, "");
+    await trace.waitFor(({ event }) => event === "supervisor_stopped", 12_000);
     assert.deepEqual(await trace.exited, { code: 0, signal: null });
     const stopping = trace.events.findIndex(({ event }) => event === "supervisor_shutdown_requested");
     const finished = trace.events.findIndex(({ event, task_id, status }) =>
@@ -334,6 +360,7 @@ test("supervisor IPC shutdown drains the active task and leaves queued work for 
     assert.ok(stopping >= 0 && finished > stopping, "the running task must finish after shutdown was requested");
     assert.ok(!trace.events.some(({ event }) => event === "supervisor_restart_scheduled"));
   } finally {
+    writeFileSync(release, "");
     queue.close();
     if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
     await trace.exited;
