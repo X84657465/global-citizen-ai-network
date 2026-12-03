@@ -8,6 +8,7 @@ const acceptance = readFileSync(new URL("../.github/workflows/pr-acceptance.yml"
 const preflight = readFileSync(new URL("../.github/workflows/agent-task-preflight.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const runnerSmoke = readFileSync(new URL("../.github/workflows/self-hosted-runner-smoke.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const factoryWindows = readFileSync(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+const candidateAdmission = readFileSync(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const publisher = readFileSync(new URL("../scripts/publish-agent-patch.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const nextConfig = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const resolver = readFileSync(new URL("../scripts/resolve-agent-task-pr.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -1454,4 +1455,24 @@ test("post-publication dispatch runs only for exact live candidate identity", as
   ]) await assert.rejects(execute(candidate), /Recorded candidate no longer matches/);
   await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
   assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
+});
+
+
+test("trusted candidate admission allows explicit edited-event recovery without cancelling it", () => {
+  const trigger = /^  pull_request_target:\\n([\\s\\S]*?)(?=^  [a-z_]+:|^permissions:)/m.exec(candidateAdmission);
+  assert.ok(trigger, "trusted admission must declare pull_request_target");
+  assert.match(trigger[1], /types: \\[[^\\]]*\\bedited\\b/);
+
+  const concurrency = /^concurrency:\\n([\\s\\S]*?)^jobs:/m.exec(candidateAdmission);
+  assert.ok(concurrency, "trusted admission must isolate metadata recovery events");
+  assert.ok(concurrency[1].includes("format('factory-admission-metadata-{0}', github.run_id)"));
+  assert.match(concurrency[1], /cancel-in-progress: \\$\\{\\{ github\\.event\\.action != 'edited' \\|\\| github\\.event\\.changes\\.base\\.ref\\.from != '' \\$\\}\\}/);
+
+  const job = /^  windows-candidate-admission:\\n    if: >-\\n([\\s\\S]*?)\\n    name:/m.exec(candidateAdmission);
+  assert.ok(job, "trusted candidate admission job must have an explicit authorization guard");
+  assert.doesNotMatch(job[1], /github\\.event\\.action != 'edited'/,
+    "metadata-only edited events are an intentional recovery trigger and must not be rejected by the job guard");
+  assert.match(job[1], /github\\.event\\.pull_request\\.base\\.ref == 'main'/);
+  assert.match(job[1], /github\\.event\\.pull_request\\.head\\.repo\\.full_name == github\\.repository/);
+  assert.match(job[1], /github\\.event\\.pull_request\\.user\\.login == github\\.repository_owner/);
 });
