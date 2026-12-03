@@ -2,7 +2,7 @@ const REQUIRED_CI_JOBS = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
   "Windows Ollama and local execution integration",
-  "Supabase migrations, PostgreSQL and RLS integration",
+  "Windows Supabase migrations, PostgreSQL and RLS integration",
 ];
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_STEPS = Object.freeze([
