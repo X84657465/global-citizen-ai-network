@@ -14,10 +14,12 @@ test("Factory Windows E2E cancels stale synchronize runs only within the matchin
   assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
   assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"),
     "a synchronize event must supersede the obsolete SHA within that PR's isolated concurrency group");
-  const admission = /^    if: (.+)$/m.exec(workflow);
+  const admission = /^    if: >-\n([\s\S]+?)\n    name: Windows local queue/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
-  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))",
-    "only the two explicitly authorized same-repository owner PRs may acquire the self-hosted worker");
+  const expression = admission[1].replace(/\s+/g, " ");
+  assert.ok(expression.includes("(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))"),
+    "only the two explicitly authorized PR events may acquire the self-hosted worker");
+  assert.ok(expression.includes("github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.pr_number != '' && inputs.expected_head != ''"));
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
@@ -95,11 +97,31 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
   assert.doesNotMatch(sqlite[1], /\bnode\s+-e\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
 });
 
+
+test("Windows harness preserves native GitHub CLI auth exit code and classifies missing auth as BLOCKED", () => {
+  const harness = readFileSync(
+    new URL("../scripts/windows/Test-FactoryWorker.ps1", import.meta.url),
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  const helper = /^function Invoke-FactoryNativeExitCode \{([\s\S]*?)^\}/m.exec(harness);
+  assert.ok(helper, "native exit-code helper must exist");
+  assert.match(helper[1], /\$previousErrorAction = \$ErrorActionPreference/);
+  assert.match(helper[1], /\$ErrorActionPreference = "Continue"\s*\$null = & \$Executable @Arguments 2>\$null\s*\$exitCode = \$LASTEXITCODE/);
+  assert.match(helper[1], /finally\s*\{\s*\$ErrorActionPreference = \$previousErrorAction/);
+  assert.match(harness, /gh-auth-failure\.cmd/);
+  assert.match(harness, /gh-auth-success\.cmd/);
+  assert.match(harness, /Invoke-FactoryNativeExitCode -Executable \$cmd\.Source -Arguments @\("\/c", \$ghAuthFailurePath, "auth", "status"\)/);
+  const auth = /^  if \(\$gh\) \{([\s\S]*?)^  \} else \{/m.exec(harness);
+  assert.ok(auth, "GitHub CLI authentication check must remain explicit");
+  assert.match(auth[1], /Invoke-FactoryNativeExitCode -Executable \$gh\.Source -Arguments @\("auth", "status"\)/);
+  assert.match(auth[1], /Add-Check "GitHub CLI authentication" "BLOCKED" "GitHub CLI is installed but is not authenticated\."/);
+});
+
 test("PR #981 runs only on a credential-free hosted Windows lane", () => {
   const boundary = workflow.indexOf("  windows-local-loop-pr981-validation:");
   assert.ok(boundary > 0);
   const legacy = workflow.slice(0, boundary);
-  const hosted = workflow.slice(boundary);
+  const hosted = workflow.slice(boundary, workflow.indexOf("  windows-local-loop-pr789-validation:", boundary));
   assert.doesNotMatch(legacy, /github\.event\.pull_request\.number == 981/);
   assert.doesNotMatch(legacy.split("jobs:")[0], /id-token: write/);
   assert.match(hosted, /github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 981 && github\.event\.pull_request\.base\.ref == 'main'/);
@@ -111,22 +133,6 @@ test("PR #981 runs only on a credential-free hosted Windows lane", () => {
   assert.match(hosted, /FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
 });
 
-test("Windows harness treats missing GitHub CLI authentication as blocked", () => {
-  const script = readFileSync(
-    new URL("../scripts/windows/Test-FactoryWorker.ps1", import.meta.url),
-    "utf8",
-  ).replace(/\r\n/g, "\n");
-  const auth = /^\s{2}if \(\$gh\) \{([\s\S]*?)^\s{2}\} else \{/m.exec(script);
-  assert.ok(auth, "GitHub CLI authentication check must remain explicit");
-  assert.match(auth[1], /\$previousErrorActionPreference = \$ErrorActionPreference/);
-  assert.match(auth[1], /\$ErrorActionPreference = "Continue"/);
-  assert.match(auth[1], /& \$gh\.Source auth status \*> \$null/);
-  assert.match(auth[1], /\$ghAuthExitCode = \$LASTEXITCODE/);
-  assert.match(auth[1], /finally\s*\{\s*\$ErrorActionPreference = \$previousErrorActionPreference/);
-  assert.match(auth[1], /Add-Check "GitHub CLI authentication" "BLOCKED" "GitHub CLI is installed but is not authenticated\."/);
-});
-
-
 test("PR #789 receives a dedicated Windows local E2E job without OIDC permissions", () => {
   const job = /^  windows-local-loop-pr789-validation:\n([\s\S]*)$/m.exec(workflow);
   assert.ok(job, "PR #789 local-only Windows validation job must exist");
@@ -135,6 +141,8 @@ test("PR #789 receives a dedicated Windows local E2E job without OIDC permission
   assert.doesNotMatch(job[1], /^\s*id-token:\s*write\s*$/m, "PR #789 local-only job must not receive OIDC token permission");
   assert.match(job[1], /persist-credentials: false/);
   assert.match(job[1], /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(job[1], /EXPECTED_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(job[1], /\$actualSha = \(git rev-parse HEAD\)\.Trim\(\)\s*if \(\$LASTEXITCODE -ne 0 -or \$actualSha -cne \$env:EXPECTED_SHA\) \{\s*throw/);
   assert.match(job[1], /node --test[\s\S]*agent-factory-local-queue-multiprocess\.test\.mjs[\s\S]*agent-factory-publication-fencing\.test\.mjs/);
   assert.match(job[1], /FACTORY_PR789_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
   assert.doesNotMatch(job[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)|factory-coordinator-smoke-test|secrets\.|self-hosted|live_fencing/);

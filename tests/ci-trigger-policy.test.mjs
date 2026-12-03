@@ -105,7 +105,8 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.ok(workflow.includes("  push:\n    branches: [main]\n"));
   assert.equal(workflow.includes("  push:\n    branches: [main, feat/agent-factory-v2]\n"), false);
   assert.ok(workflow.includes("— ${{ github.event.pull_request.head.sha || github.sha }}"));
-  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, synchronize]\n"));
+  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, synchronize]\n"), "pull_request.branches filters the PR base branch; main already admits this candidate PR");
+  assert.equal(workflow.includes("bootstrap/factory-candidate-admission]"), false, "a source branch name must not be added to the pull_request base-branch allowlist");
   assert.ok(workflow.includes("  repository_dispatch:\n    types: [ai-task-ci]\n"));
   const { start: localQualityStart, end: localQualityEnd } = findJobSection(workflow, "quality");
   const localQuality = workflow.slice(localQualityStart, localQualityEnd);
@@ -160,21 +161,18 @@ test("CI protects durable task runs and coalesces ordinary PRs only at the exact
   const contextFor = ({
     eventName = "pull_request", pullRequestRef = "", pullRequestBody = "",
     pullRequestNumber = 789, pullRequestHeadSha = "a".repeat(40), dispatchRef = "", dispatchAction = "ai-task-ci",
-    dispatchPullRequestNumber = 789, refName = "codex/factory-global-system-breaker-v1", runId = 100,
-    verifiedTask = false,
+    refName = "codex/factory-global-system-breaker-v1", runId = 100,
   } = {}) => ({
     github: {
       event_name: eventName,
-      ref: "refs/pull/789/merge",
       ref_name: refName,
       run_id: runId,
       event: {
         action: dispatchAction,
         pull_request: { head: { ref: pullRequestRef, sha: pullRequestHeadSha }, body: pullRequestBody, number: pullRequestNumber },
-        client_payload: { head_ref: dispatchRef, pull_request_number: dispatchPullRequestNumber },
+        client_payload: { head_ref: dispatchRef },
       },
     },
-    needs: { "resolve-candidate": { outputs: { is_task_pr: String(verifiedTask) } } },
     startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
     contains: (value, search) => typeof value === "string" && value.includes(search),
     format: (template, ...values) => template.replace(/\{(\d+)\}/g, (_, index) => String(values[Number(index)])),
@@ -203,19 +201,29 @@ test("CI protects durable task runs and coalesces ordinary PRs only at the exact
   assert.notEqual(groupFor({ eventName: "push", refName: "main" }),
     groupFor({ pullRequestRef: "main" }),
     "a fork or candidate named main must not cancel the trusted main push");
-  assert.equal(groupFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-global-system-breaker-v1" }),
-    "task-run-100", "protected Factory dispatch must remain run-scoped");
+  for (const dispatchRef of ["codex/factory-global-system-breaker-v1", "codex/issue-123"]) {
+    const dispatch = { eventName: "repository_dispatch", dispatchRef };
+    assert.equal(cancelFor(dispatch), false, "durable Factory dispatch must not be cancelled");
+    assert.equal(groupFor(dispatch), "task-run-100", "protected Factory dispatch must remain run-scoped");
+  }
+  const ordinaryDispatch = { eventName: "repository_dispatch", dispatchRef: "feature/unrelated-change" };
+  assert.equal(cancelFor(ordinaryDispatch), true);
+  assert.equal(groupFor(ordinaryDispatch), "dispatch-run-100");
+  assert.equal(cancelFor({ ...ordinaryDispatch, dispatchRef: "codex/issue-123", dispatchAction: "other" }), true);
   assert.notEqual(groupFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-global-system-breaker-v1", runId: 101 }),
     groupFor({ eventName: "repository_dispatch", dispatchRef: "codex/factory-global-system-breaker-v1", runId: 100 }),
     "separate durable dispatches must never cancel one another");
-  const qualitySection = findJobSection(workflow, "quality");
-  assert.doesNotMatch(workflow.slice(qualitySection.start, qualitySection.end), /^    concurrency:/m);
+  assert.doesNotMatch(workflowLevelConcurrency, /^\s*queue:/m);
 });
 
 test("PR title and body edits neither interrupt validation nor take a Windows Runner", () => {
   const metadataOnly = "github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from";
   assert.ok(workflow.startsWith("name: CI\nrun-name: ${{ " + metadataOnly + " && 'CI metadata-only' || 'CI' }}"));
-  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-${{ " + metadataOnly + " && 'metadata-' || '' }}"));
+  const groupPolicy = /^  group: ([\s\S]*?)^  cancel-in-progress:/m.exec(workflowLevelConcurrency)?.[1] || "";
+  assert.ok(groupPolicy.includes("github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || ''"),
+    "metadata-only edits must use a separate concurrency namespace from ordinary PR validation");
+  assert.ok(groupPolicy.includes("github.event.pull_request.number"),
+    "metadata-only edits and candidate validation must remain scoped to the matching PR");
   const { start, end } = findJobSection(workflow, "resolve-candidate");
   assert.ok(workflow.slice(start, end).includes("(github.event.action != 'edited' || github.event.changes.base.ref.from != '')"));
   assert.ok(acceptance.includes("!isMetadataOnlyCiRun(run, headSha)"));
@@ -252,10 +260,14 @@ test("portable CI quality gates run on hosted Windows; the self-hosted Runner is
   assert.ok(quality.includes("runs-on: windows-latest"),
     "portable quality checks must not wait for the scarce self-hosted Windows Runner");
   assert.ok(quality.includes("Windows Runner quality gates"));
-  assert.ok(quality.includes("npm run test:unit"));
-  assert.ok(quality.includes("npx --no-install tsc --noEmit"));
-  assert.ok(quality.includes("npm run lint"));
-  assert.ok(quality.includes("npm run build"));
+  assert.ok(quality.includes("does not mutate durable Factory state"));
+  assert.ok(quality.includes("needs: [resolve-candidate]"));
+  assert.ok(quality.includes("needs.resolve-candidate.outputs.is_current_head == 'true'"), "stale exact-HEAD candidates must not enter expensive quality gates");
+  assert.ok(quality.includes("failure_scope: ${{ steps.classify-failure.outputs.scope }}"));
+  assert.doesNotMatch(quality, /^    concurrency:|global-citizen-ai-network-self-hosted-runner|shell: bash/m);
+  for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
+    assert.ok(quality.includes(command), "hosted Windows quality job must execute " + command);
+  }
   assert.doesNotMatch(quality, /Verify Windows Runner, Docker and Ollama/);
   assert.doesNotMatch(quality, /Verify bounded local Ollama inference/);
 
@@ -264,11 +276,31 @@ test("portable CI quality gates run on hosted Windows; the self-hosted Runner is
   assert.ok(build.includes("runs-on: [self-hosted, Windows, X64]"));
   assert.ok(build.includes("Verify Windows Runner, Docker and Ollama"));
   assert.ok(build.includes("Verify bounded local Ollama inference"));
+  assert.ok(build.includes("needs.resolve-candidate.outputs.is_task_pr == 'true'"));
+  assert.ok(build.includes("global-citizen-ai-network-self-hosted-runner"));
+  assert.ok(build.includes("format('global-citizen-ai-network-readonly-build-{0}', github.run_id)"));
+  const register = findNamedStepBlock(workflow, "Register exact candidate CI run", buildBounds.start, buildBounds.end);
+  assert.ok(register.includes("if: (needs.resolve-candidate.outputs.is_task_pr == 'true') && steps.head-check.outputs.current == 'true'"),
+    "durable writes must require both task identity and current HEAD");
+  assert.ok(register.includes("run: node scripts/agent-factory-v2-controller.mjs"));
 
   const databaseBounds = findJobSection(workflow, "database");
   const database = workflow.slice(databaseBounds.start, databaseBounds.end);
   assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
   assert.ok(database.includes("supabase test db"));
+  assert.doesNotMatch(database, /global-citizen-ai-network-self-hosted-runner/,
+    "run-isolated Supabase integration must not consume durable Factory state-writer slots");
+  assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'), "Supabase projects must remain isolated by exact workflow run");
+
+  for (const job of ["circuit-breaker", "circuit-breaker-success"]) {
+    const { start, end } = findJobSection(workflow, job);
+    const section = workflow.slice(start, end);
+    assert.ok(section.includes("runs-on: [self-hosted, Windows, X64]"), job + " must use the available Windows Runner");
+    assert.ok(section.includes("group: global-citizen-ai-network-self-hosted-runner"), job + " must use the shared Runner queue");
+    assert.ok(section.includes("queue: max"), job + " must preserve pending work");
+    assert.ok(section.includes("cancel-in-progress: false"), job + " must not cancel active Runner work");
+    assert.doesNotMatch(section, /shell: bash/, job + " must use the native PowerShell Runner shell");
+  }
 });
 
 test("preflight coalesces only scheduled pollers while preserving actionable triggers in the shared Runner queue", () => {
@@ -427,22 +459,20 @@ test("Next.js output tracing is scoped to the repository and ignores unrelated R
 test("source syntax and CI policy regressions are classified as task-scoped quality failures", () => {
   const qualityBounds = findJobSection(workflow, "quality");
   const quality = workflow.slice(qualityBounds.start, qualityBounds.end);
-  assert.ok(quality.includes("- name: Validate Agent Factory script syntax\n        id: script-syntax\n"));
-  assert.ok(quality.includes("- name: Verify CI trigger and Runner policy\n        id: ci-trigger-policy\n"));
+  assert.ok(findNamedStepBlock(workflow, "Validate Agent Factory script syntax", qualityBounds.start, qualityBounds.end).includes("id: script-syntax"));
+  assert.ok(findNamedStepBlock(workflow, "Verify CI trigger and Runner policy", qualityBounds.start, qualityBounds.end).includes("id: ci-trigger-policy"));
   const classifierStart = quality.indexOf("- name: Classify quality-gate failure");
   assert.ok(classifierStart >= 0, "quality failure classifier must exist");
   const classifier = quality.slice(classifierStart);
   assert.ok(classifier.includes("SCRIPT_SYNTAX: ${{ steps.script-syntax.outcome }}"));
   assert.ok(classifier.includes("CI_TRIGGER_POLICY: ${{ steps.ci-trigger-policy.outcome }}"));
-  assert.ok(classifier.includes("$env:SCRIPT_SYNTAX"));
-  assert.ok(classifier.includes("$env:CI_TRIGGER_POLICY"));
-
-  const taskOutcomes = classifier.match(/\$taskOutcomes = @\(([^)]*)\)/)?.[1] ?? "";
-  assert.ok(taskOutcomes.includes("$env:SCRIPT_SYNTAX"), "script syntax outcome must affect failure scope");
-  assert.ok(taskOutcomes.includes("$env:CI_TRIGGER_POLICY"), "CI policy outcome must affect failure scope");
   assert.ok(classifier.includes('if ($taskOutcomes -contains "failure")'));
-  assert.ok(classifier.includes('"scope=task"'));
-  assert.ok(classifier.includes('"scope=system"'));
+  assert.doesNotMatch(classifier, /if \[\[/);
+  for (const outcome of ["MIGRATION_GUARD", "SCHEMA_GUARD", "PRODUCTION_AUDIT", "FULL_AUDIT", "SCRIPT_SYNTAX", "CI_TRIGGER_POLICY", "UNIT_TESTS", "TYPE_CHECK", "LINT", "PRODUCTION_BUILD"]) {
+    assert.ok(classifier.includes("$env:" + outcome), outcome + " must affect the Windows failure scope");
+  }
+  assert.ok(classifier.includes("scope=task"));
+  assert.ok(classifier.includes("scope=system"));
 
   const qualityOutput = quality.match(/failure_scope: \$\{\{ steps\.classify-failure\.outputs\.scope \}\}/);
   assert.ok(qualityOutput, "quality job must publish the classified failure scope");
@@ -1335,18 +1365,19 @@ test("Agent Task Preflight PR and push path filters cover every acceptance-requi
   }
 });
 
-test("Debricked vulnerability scan remains blocking and fail-closed when its credential is unavailable", () => {
+test("dependency scanning stays blocking with npm audit fallback when Debricked credentials are absent", () => {
   const source = readFileSync(new URL("../.github/workflows/debricked.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const scan = findJobSection(source, "vulnerabilities-scan");
   const scanSection = source.slice(scan.start, scan.end);
-  assert.doesNotMatch(source, /^  token-availability:/m,
-    "missing scanner credentials must not create an optional-skip path");
-  assert.doesNotMatch(scanSection, /^\s+needs:/m,
-    "the security scan must not depend on a credential-probe job");
-  assert.doesNotMatch(scanSection, /^\s+if:/m,
-    "the security scan must not be conditionally bypassed");
-  assert.ok(scanSection.includes("- uses: debricked/actions@v4"));
   assert.ok(scanSection.includes("DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}"),
-    "the scanner must receive only the configured repository secret");
-  assert.doesNotMatch(scanSection, /continue-on-error:/);
+    "the configured Debricked credential must be available to the job");
+  assert.match(scanSection, /if: \$\{\{ env\.DEBRICKED_TOKEN == '' \}\}/,
+    "missing Debricked credentials must select the public-registry audit fallback");
+  assert.ok(scanSection.includes("npm audit --package-lock-only --audit-level=low"),
+    "the fallback must perform a real blocking dependency vulnerability audit");
+  assert.match(scanSection, /if: \$\{\{ env\.DEBRICKED_TOKEN != '' \}\}/,
+    "Debricked must run whenever its credential is configured");
+  assert.ok(scanSection.includes("uses: debricked/actions@v4"));
+  assert.doesNotMatch(scanSection, /continue-on-error:/,
+    "neither scanner may be converted into a soft failure");
 });

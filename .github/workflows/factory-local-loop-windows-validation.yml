@@ -1,4 +1,5 @@
 name: Factory Local Loop Windows Validation
+run-name: "${{ github.event_name == 'workflow_dispatch' && inputs.pr_number != '' && format('Privileged Factory PR #{0} HEAD {1}', inputs.pr_number, inputs.expected_head) || 'Factory Local Loop Windows Validation' }}"
 
 on:
   push:
@@ -23,6 +24,13 @@ on:
       - tests/factory-local-loop-workflow-policy.test.mjs
       - tests/ci-trigger-policy.test.mjs
   workflow_dispatch:
+    inputs:
+      pr_number:
+        description: "Owner authorization: open same-repository main PR number"
+        type: string
+      expected_head:
+        description: "Exact candidate SHA authorized for the privileged runner"
+        type: string
   pull_request:
     branches: [main, codex/factory-p0-local-loop-682]
 
@@ -38,22 +46,61 @@ concurrency:
 
 jobs:
   windows-local-loop-validation:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))
+    if: >-
+      (github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710)) ||
+      (github.event_name == 'workflow_dispatch' && (
+        (inputs.pr_number == '' && inputs.expected_head == '') ||
+        (github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+         github.triggering_actor == github.repository_owner && inputs.pr_number != '' && inputs.expected_head != '')))
     name: Windows local queue, worker and SQLite read-back
     runs-on: [self-hosted, Windows, X64]
     permissions:
       contents: read
       id-token: write
+      pull-requests: read
     timeout-minutes: 25
     defaults:
       run:
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
     steps:
+      - name: Authorize exact privileged Factory PR
+        if: github.event_name == 'workflow_dispatch' && inputs.pr_number != ''
+        id: authorize-pr
+        uses: actions/github-script@v7
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+          EXPECTED_HEAD: ${{ inputs.expected_head }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const number = Number(process.env.PR_NUMBER);
+            const sha = process.env.EXPECTED_HEAD;
+            if (!/^[1-9][0-9]*$/.test(process.env.PR_NUMBER) || !Number.isSafeInteger(number) ||
+                !/^[0-9a-f]{40}$/.test(sha)) throw new Error('A PR number and immutable candidate SHA are required.');
+            const { data: pr } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+            if (pr.state !== 'open' || pr.base.ref !== 'main' || pr.base.sha !== context.sha ||
+                pr.head.repo?.full_name !== owner + '/' + repo || pr.user.login !== owner || pr.head.sha !== sha) {
+              throw new Error('PR identity, trusted main base or authorized candidate SHA has changed.');
+            }
+            core.setOutput('head', sha);
+
       - name: Checkout exact branch revision
         uses: actions/checkout@v5
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ steps.authorize-pr.outputs.head || github.event.pull_request.head.sha || github.sha }}
+
+      - name: Confirm checkout of authorized Factory PR
+        if: steps.authorize-pr.outputs.head != ''
+        env:
+          EXPECTED_HEAD: ${{ steps.authorize-pr.outputs.head }}
+        run: |
+          $actual = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_HEAD) {
+            throw "Checked out revision does not match the authorized Factory PR head."
+          }
 
       - name: Set up Node.js
         uses: actions/setup-node@v5
