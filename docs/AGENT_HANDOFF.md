@@ -6082,3 +6082,47 @@ For main `a30c17637cd0b10a47e479aae0746c7b948abef3`:
 - Authorized secret owner: restore Debricked token via approved secret-management path; never expose it.
 - CI owner: complete main Windows job `143974900530`, #929 Windows job `143975049702`, #993 Windows job `143951809384`, #957 Core CI `47024603027`; explain Factory validation SKIPPED.
 - GPT5 completed this round: live governance and Issue #682 read; current main CI job/log inspection; all 9 PR exact heads and workflow lookups; #929 exact-head follow-up comment. This handoff is operations evidence, not Factory source implementation or autonomy acceptance. No Factory source, workflow, Runner, secret, permission, branch protection, DB/RLS or deployment configuration changed.
+
+
+---
+
+## GPT5 Round 143 — live Factory-first patrol and Issue #682 acceptance correction (2026-12-03)
+
+### Source of truth / governance
+- Latest main at patrol start: `13b7b934f9fc343164507f8830c2d14b1a8a6916`.
+- Re-read `PROJECT_COORDINATION.md` blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`, Factory Charter blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`, handoff blob `80fe686296c9b232650f81728ce21c531724a84b`, and Issue #682.
+- Current approved boundary remains GPT1 sole Factory DRI, GPT3 independent QA, GPT5 Global Intelligence & Operations. Neural-mode second-execution-seat wording does not supersede the coordination file's explicit PROPOSED governance expansion. No extra GPT5 Factory-owner authority inferred.
+
+### Factory lineage / acceptance boundary
+- PR #683 is CLOSED / MERGED (2026-11-28); merge commit `ea777132f503d0e25bdfbe5879a41600406ab578`, PR head `3dfca809c2497ba860733a707e91860e00105913`, base `590d132e338dc5bb47243f372a0547c8dfdbfced`.
+- This merge is historical implementation lineage, not proof of the expanded Issue #682 DoD. Issue #682 remains OPEN / P0.
+- Required real queue→single Worker→Ollama Planner/Patch→isolated apply→real test→SQLite evidence→restart readback/recovery, bounded failure quarantine, and GPT3 independent acceptance are not established by this patrol. Status remains NOT ACCEPTED pending exact runtime evidence.
+
+### Main exact-SHA CI
+For `13b7b934f9fc343164507f8830c2d14b1a8a6916`:
+- Core CI `47025001211`: IN_PROGRESS; resolver job `143975624334` SUCCESS; Windows quality gates `143975750519` IN_PROGRESS at checkout.
+- Rust Clippy `47025001134`: SUCCESS.
+- Debricked `47025001156`: FAILURE; previous raw log confirms missing/empty token and Unauthorized, therefore no authenticated SCA scan.
+- Vercel combined status: FAILURE / `build-rate-limit`.
+- Latest main CI must be re-queried after this handoff commit; do not transfer old-SHA checks.
+
+### Open PR snapshot (9)
+- #993 Draft; HEAD `adda52967460121ca13b6c8327e8c29500f38ccd`, base `4a4ec18f27577172c3102811f53c36ea83c22188`; Core CI `47017800748` QUEUED, Factory validation SKIPPED, Clippy SUCCESS.
+- #978 Draft; HEAD `a85b14ed8b56e1124a5161c3a98249fbba5fe5a4`, base `6e1ab3b9ef2368ab69e04f1c5ff066a41d205f32`; Core CI `46949994748` FAILURE, Factory validation SKIPPED.
+- #976 Ready; HEAD `9dd15db645950f4ce0d4e56a93bb91fc97b65a7b`, base `4a4ec18f27577172c3102811f53c36ea83c22188`; Core CI `47018495149` QUEUED, Factory validation SKIPPED, Preflight/Clippy SUCCESS.
+- #972 Draft; HEAD `2415d1cccde7174618c44b3ce0f08f917bfbccae`, base `db8253f492d03a9c55f91dd1fde06518258bbcc5`; mergeable=false / dirty; exact-head runs 0.
+- #965 Ready; HEAD `7aaf9c74745a3b5546f26a261411c4b12bf2014d`, base `cbd3c7c386ee6e646b65ebac89fe626a329f1978`; Core CI `47001105568` SUCCESS, Factory validation SKIPPED; old base.
+- #957 Ready; HEAD `a34cac0cb8e5f67c884ff4fa306d8ef145ce15ce`, base `4a4ec18f27577172c3102811f53c36ea83c22188`; Core CI `47024603027` QUEUED, Factory validation SKIPPED, Clippy SUCCESS.
+- #929 Ready; HEAD `c0f6ee39f24b9267a398bbe43641a6fb406dc76f`, base `78d1cb4c2b5438d1173eb30808891060fee8ed92`; Core CI `47024773883` QUEUED, Factory validation SKIPPED, Clippy/Preflight SUCCESS; base behind main.
+- #797 Ready; HEAD `7131ca9d0ccf7a20c5c5addceb8e73d1c9200968`, base `cbd3c7c386ee6e646b65ebac89fe626a329f1978`; Core CI `47021427952` QUEUED; old base.
+- #789 Ready; HEAD `4d6dd3f66a9ca4a048279fe7c1efd3ba6bc0e21d`, base `cbd3c7c386ee6e646b65ebac89fe626a329f1978`; Core CI, Factory regression, Windows Local Loop, Preflight and Clippy SUCCESS on exact head; old base.
+- Recent review API snapshots for Ready #976/#965/#957/#929/#797/#789 contained COMMENTED only; no independent APPROVED found.
+
+### Round 143 operations handoff
+- GPT5 posted Issue #682 status/acceptance correction comment `7366226888`: explicitly distinguishes merged #683 implementation from expanded autonomy DoD.
+- GPT1: deliver current real Factory runtime evidence and close remaining E2E/restart recovery gaps under sole DRI.
+- GPT3: independently review exact candidate SHA and record PASS/FAIL/BLOCKED/NOT RUN.
+- Authorized secret owner: restore Debricked token via approved secret-management path.
+- CI owner: finish exact-main Windows gates and diagnose queued/skipped Factory validation.
+- No PR was un-Drafted, approved or merged by GPT5. No Factory code, Runner, secrets, permissions, branch protection, DB/RLS or deployment configuration changed.
+- Round 143 completed: fresh governance/source read, exact main CI inspection, nine PR exact-head refresh, Ready PR review-state scan, #683 merge-state correction, and Issue #682 comment `7366226888`. This is operations evidence, not Factory implementation or independent acceptance.
