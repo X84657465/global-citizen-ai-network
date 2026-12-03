@@ -91,7 +91,7 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
       "assert.match negative control must report the match operator");
     assert.ok(negativeOutput.includes("GCAN_FACTORY_AGENT_E2E=REMOVED"),
       "assert.match negative control must report the mutated document as its actual value");
-    assert.ok(negativeOutput.includes(marker),
+    assert.match(negativeOutput, /expected: \/[^\r\n]*GCAN_FACTORY_AGENT_E2E=PASS[^\r\n]*\//,
       "assert.match negative control must report a regex expectation containing the exact marker");
   } else {
     assert.match(negativeOutput, /actual: false/,
@@ -124,7 +124,7 @@ test("trusted negative control accepts assert.match only when the marker asserti
   assert.match(output, /code: 'ERR_ASSERTION'/);
   assert.match(output, /operator: 'match'/);
   assert.ok(output.includes("GCAN_FACTORY_AGENT_E2E=REMOVED"));
-  assert.ok(output.includes(marker));
+  assert.match(output, /expected: \/[^\r\n]*GCAN_FACTORY_AGENT_E2E=PASS[^\r\n]*\//);
   assert.match(output, /^# tests 1$/m);
   assert.match(output, /^# fail 1$/m);
 });
