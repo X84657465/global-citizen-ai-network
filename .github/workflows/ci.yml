@@ -445,6 +445,41 @@ jobs:
           GCAN_OLLAMA_MODEL: qwen3:8b
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
+      - name: Read previous exact-HEAD Factory task from retained SQLite (PR #993)
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 993 && steps.head-check.outputs.current == 'true'
+        env:
+          PREVIOUS_RUN_ID: "47135990074"
+          PREVIOUS_TASK_ID: "bcc5ed08-678b-4d1b-84e2-df8b410d6bfa"
+        run: |
+          $ErrorActionPreference = "Stop"
+          $previousDb = Join-Path $env:RUNNER_TEMP ("factory-agent-e2e-" + $env:PREVIOUS_RUN_ID + "-1.sqlite")
+          if (-not (Test-Path -LiteralPath $previousDb -PathType Leaf)) {
+            Write-Host "FACTORY_PREVIOUS_TASK_DB=NOT_FOUND"
+            exit 0
+          }
+          $env:GCAN_FACTORY_DB = $previousDb
+          $statusOutput = & node scripts/factory-local.mjs status
+          if ($LASTEXITCODE -ne 0) { throw "Previous Factory task SQLite read-back failed." }
+          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $env:PREVIOUS_TASK_ID })
+          if ($matchingRows.Count -ne 1) {
+            Write-Host "FACTORY_PREVIOUS_TASK_READBACK=NOT_FOUND"
+            exit 0
+          }
+          $previousTask = $matchingRows[0]
+          Write-Host "FACTORY_PREVIOUS_TASK_READBACK=FOUND"
+          Write-Host "FACTORY_PREVIOUS_TASK_STATUS=$($previousTask.status)"
+          $safeFailure = [string]$previousTask.last_error
+          $failureCode = [regex]::Match($safeFailure, 'First failure: (ERR_ASSERTION|ERR_MODULE_NOT_FOUND|ERR_TEST_FAILURE|ERR_INVALID_ARG_TYPE|ERR_INVALID_MODULE_SPECIFIER|ENOENT|SyntaxError|ReferenceError|TypeError|AssertionError|Error)\.')
+          if ($failureCode.Success) { Write-Host "FACTORY_PREVIOUS_TASK_FAILURE_CODE=$($failureCode.Groups[1].Value)" }
+          $assertion = [regex]::Match($safeFailure, 'Assertion details: actual=(true|false|null|string|regexp|number), expected=(true|false|null|string|regexp|number), operator:(==|===|!=|!==|deepEqual|deepStrictEqual|notDeepEqual|notDeepStrictEqual|strictEqual|notStrictEqual|ok|match)\.')
+          if ($assertion.Success) {
+            Write-Host "FACTORY_PREVIOUS_TASK_ASSERTION_ACTUAL=$($assertion.Groups[1].Value)"
+            Write-Host "FACTORY_PREVIOUS_TASK_ASSERTION_EXPECTED=$($assertion.Groups[2].Value)"
+            Write-Host "FACTORY_PREVIOUS_TASK_ASSERTION_OPERATOR=$($assertion.Groups[3].Value)"
+          }
+          $tap = [regex]::Match($safeFailure, 'TAP summary: tests=(\d+|unknown), pass=(\d+|unknown), fail=(\d+|unknown), cancelled=(\d+|unknown), skipped=(\d+|unknown), todo=(\d+|unknown)\.')
+          if ($tap.Success) { Write-Host "FACTORY_PREVIOUS_TASK_TAP_SUMMARY=$($tap.Value)" }
       - name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task (PR #993)
         if: github.event_name == 'pull_request' && github.event.pull_request.number == 993 && steps.head-check.outputs.current == 'true'
         env:
