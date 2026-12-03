@@ -1,9 +1,13 @@
+> **Current-state correction (2026-12-03):** This handover supersedes the historical main baseline and PR #252 Draft/pending descriptions below. Current main is `08c8dc4a9ef5828c9d4aa8ce3e91ee36d06ca287`. PR #251 merged as `a1c1b58e4d1852f5a09a0e7c6c5cbeb38e1f9582`; PR #252 merged as `75b3ac934157f6a07cdd11db25aafd4cde306cb8`. PR #252's exact head `cd2494af08c847bb16430c6f64e98286a07dd682` has 2 successful checks, 1 failed Windows quality gate and 4 skipped checks; no formal review was returned. Both merges remain **merged-but-unverified**, not accepted. The 2026-11-22 local workstation and CI observations below are historical snapshots, not current-state claims.
+
+---
+
 # GCAN F–P Engineering Handover
 
-**Date:** 2026-11-22  
-**Audited main:** `a1c1b58e4d1852f5a09a0e7c6c5cbeb38e1f9582`  
+**Date:** 2026-12-03  
+**Audited main:** `08c8dc4a9ef5828c9d4aa8ce3e91ee36d06ca287` (current main at 2026-12-03)  
 **Merged P provider:** PR #251, merge `a1c1b58e4d1852f5a09a0e7c6c5cbeb38e1f9582`; its exact-head CI did not complete before merge.  
-**Status:** Development in progress; PR #252 exact-head CI is pending before the resolver job has started.
+**Status:** PR #251 and PR #252 are merged, but the P/F–P acceptance record remains unverified. PR #252 exact-head CI had 2 successes, 1 failure and 4 skipped jobs; its Windows quality gate failed and Windows/Ollama plus Supabase integration were skipped. No formal PR review was recorded for #252.
 
 ## 1. What is in place
 
@@ -17,16 +21,16 @@
 - P decision precedence correction merged through PR #250; a verified change request remains blocking despite an unverified approval.
 - New P permission provider in PR #251; it calls the existing authenticated GitHub API client for repository collaborator permission and returns opaque evidence.
 
-## 2. Current candidate PR #252
+## 2. Historical follow-up PR #252 (merged, not accepted)
 
 [Open PR #252](https://github.com/X84657465/global-citizen-ai-network/pull/252)
 
 - Branch: `feat/p-trusted-review-permission-provider-20261122`
-- Exact head: use the current head SHA shown in PR #252 metadata; do not rely on an older run after any branch update.
+- Exact head at merge: `cd2494af08c847bb16430c6f64e98286a07dd682`; merge commit: `75b3ac934157f6a07cdd11db25aafd4cde306cb8`.
 - Changes: stricter Repository validation in both P permission and review-collection entry points; regression tests for traversal and malformed path inputs; five F–P handover documents.
-- CI run: use the latest exact-head run shown in PR #252 Checks.
-- Last observed state before this documentation sync: the self-hosted Windows resolver had not started. New commits supersede earlier runs; pending/cancelled runs are not passes.
-- PR state: Draft; not accepted or merged.
+- Exact-head CI run: [44933718093](https://github.com/X84657465/global-citizen-ai-network/actions/runs/44933718093). Windows Runner quality gates failed; Windows Ollama/local execution and Supabase/PostgreSQL/RLS jobs were skipped. Exact-head check totals: 2 success, 1 failure, 4 skipped.
+- PR #252 merged at `2026-11-21T21:16:58Z`; its review endpoint returned no formal reviews. Merge is not acceptance.
+- PR state: MERGED; acceptance remains NOT ACCEPTED / UNVERIFIED because required exact-head checks failed or were skipped.
 
 PR #251 remains merged-but-unverified. Do not treat its merge as acceptance.
 
@@ -34,7 +38,7 @@ A local isolated smoke test initially found that the permission adapter accepted
 
 ## 3. Immediate continuation procedure
 
-1. Refresh PR #252's current exact head and Checks; resolve the Windows self-hosted runner queue before interpreting any downstream jobs as code evidence.
+1. Do not treat PR #252 as an open candidate. If continuing the missing P path-validation work, create a new follow-up branch from current main and rerun the full exact-head suite.
 2. Inspect resolver output and every downstream job; do not interpret skipped jobs as success.
 3. If a code/test failure exists, fix only the F–P branch and rerun against the new exact head.
 4. When all required CI jobs pass, obtain independent review and resolve comments.
