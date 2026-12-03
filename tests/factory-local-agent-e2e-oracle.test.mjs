@@ -8,7 +8,7 @@ import test from "node:test";
 const marker = "GCAN_FACTORY_AGENT_E2E=PASS";
 const markerAssertionMessage = "the generated smoke document must contain the exact marker";
 
-function executeGeneratedTest(documentContents, label) {
+function executeGeneratedTest(documentContents, generatedTest, label) {
   // Each control receives a fresh fixture root so writes made by the positive
   // child cannot influence the negative child (or vice versa).
   const fixtureRoot = mkdtempSync(join(tmpdir(), "gcan-factory-oracle-" + label + "-"));
@@ -20,7 +20,7 @@ function executeGeneratedTest(documentContents, label) {
     const documentPath = join(docsDir, "factory-local-agent-e2e-smoke.md");
     const generatedTestPath = join(testsDir, "factory-local-agent-e2e-generated.test.mjs");
     writeFileSync(documentPath, documentContents, "utf8");
-    writeFileSync(generatedTestPath, executeGeneratedTest.generatedTest, "utf8");
+    writeFileSync(generatedTestPath, generatedTest, "utf8");
 
     // Node's test runner sets NODE_TEST_CONTEXT. Remove it so the child Node
     // process starts an independent test run instead of skipping recursive tests.
@@ -54,14 +54,13 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
     "the generated regression must resolve its smoke document relative to import.meta.url"
   );
 
-  executeGeneratedTest.generatedTest = generatedTest;
-  const positive = executeGeneratedTest(document, "positive");
+  const positive = executeGeneratedTest(document, generatedTest, "positive");
   assert.equal(positive.error, undefined, positive.error?.message);
   assert.equal(positive.status, 0, positive.stdout + positive.stderr);
 
   const negativeDocument = document.replaceAll(marker, "GCAN_FACTORY_AGENT_E2E=REMOVED");
   assert.ok(!negativeDocument.includes(marker), "the negative fixture must remove every marker occurrence");
-  const negative = executeGeneratedTest(negativeDocument, "negative");
+  const negative = executeGeneratedTest(negativeDocument, generatedTest, "negative");
   assert.equal(negative.error, undefined, negative.error?.message);
   assert.notEqual(negative.status, 0, "the generated regression must fail when the document marker is removed");
 
