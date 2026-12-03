@@ -1086,7 +1086,7 @@ jobs:
     permissions:
       actions: read
       contents: write
-      issues: none
+      issues: read
       pull-requests: write
     concurrency:
       group: global-citizen-ai-network-self-hosted-runner

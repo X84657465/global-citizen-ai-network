@@ -710,7 +710,7 @@ test("preflight separates least-privilege task planning from the isolated publis
   const publisherPermissions = publisherJob.slice(publisherPermissionsStart, publisherPermissionsEnd);
   assert.equal(
     publisherPermissions.trim(),
-    ["permissions:", "      actions: read", "      contents: write", "      issues: none", "      pull-requests: write"].join("\n"),
+    ["permissions:", "      actions: read", "      contents: write", "      issues: read", "      pull-requests: write"].join("\n"),
     "publish-task must retain its exact isolated publisher permission set",
   );
 });
@@ -1174,7 +1174,8 @@ test("Agent Factory isolates candidate generation, PR publication, state writes,
     "the durable publishing transition must complete before the publisher job starts");
   assert.ok(publishSection.includes("contents: write"));
   assert.ok(publishSection.includes("pull-requests: write"));
-  assert.ok(publishSection.includes("issues: none"), "publisher must not receive issue-write permission");
+  assert.ok(publishSection.includes("issues: read"), "publisher must be able to verify the live task source");
+  assert.equal(publishSection.includes("issues: write"), false, "publisher must not receive issue-write permission");
   assert.ok(publishSection.includes("PUBLISH_SKIP_ISSUE_COMMENT: \"true\""));
   assert.ok(publishSection.includes("ai-agent-publication-result-${{ github.run_id }}"));
   assert.ok(publishSection.includes("ref: ${{ github.sha }}"), "publisher must validate against the exact workflow SHA");
