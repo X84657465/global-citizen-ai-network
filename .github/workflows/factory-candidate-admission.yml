@@ -412,4 +412,3 @@ jobs:
           '@
           $tapVerifierSource | node --input-type=module -
           if ($LASTEXITCODE -ne 0) { throw "Isolated trusted TAP verification rejected missing, skipped, cancelled, todo, or incomplete test evidence." }
-
