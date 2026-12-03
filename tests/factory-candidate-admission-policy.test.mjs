@@ -14,8 +14,13 @@ const ciWorkflow = readFileSync(
 ).replace(/\r\n/g, "\n");
 
 const require = createRequire(import.meta.url);
-const { isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable } =
-  require("../scripts/pr-acceptance-policy.cjs");
+const {
+  isFactoryCandidateAdmissionApplicable,
+  isFactoryAcceptanceApplicable,
+  candidateAdmissionBindingArtifactName,
+  matchesCandidateAdmissionBindingManifest,
+  verifyCandidateAdmissionBindingArtifact,
+} = require("../scripts/pr-acceptance-policy.cjs");
 
 const FACTORY_V2_SOURCE_PATHS = [
   "scripts/agent-factory-controller.mjs",
