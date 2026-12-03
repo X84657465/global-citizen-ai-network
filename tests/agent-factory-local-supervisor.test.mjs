@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { fork, spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -358,22 +358,22 @@ test("supervisor IPC shutdown drains the active task and leaves queued work for 
   for (const name of ["factory-local-supervisor.mjs", "factory-local.mjs"]) {
     cpSync(join(repositoryRoot, "scripts", name), join(scripts, name));
   }
-  writeFileSync(join(fixtures, "agent-factory-local-queue.test.mjs"), [
-    "import test from 'node:test';",
-    "import assert from 'node:assert/strict';",
-    "import { existsSync, writeFileSync } from 'node:fs';",
-    "import { setTimeout as delay } from 'node:timers/promises';",
-    "test('controllable allowlisted queue task', async () => {",
-    "  const ready = " + JSON.stringify(marker) + ";",
-    "  const release = " + JSON.stringify(release) + ";",
-    "  writeFileSync(ready, '');",
-    "  const deadline = Date.now() + 15_000;",
-    "  while (!existsSync(release) && Date.now() < deadline) await delay(20);",
-    "  assert.ok(existsSync(release), 'active task was not released');",
-    "});",
-  ].join("\n"));
-  writeFileSync(join(fixtures, "agent-factory-local-queue-regression.test.mjs"),
-    "import test from 'node:test'; test('second allowlisted fixture', () => {});\n");
+  const queueTest = "agent-factory-local-queue.test.mjs";
+  const activationGate = [
+    "import { existsSync as gateExists, writeFileSync as gateWrite } from 'node:fs';",
+    "import { setTimeout as gateDelay } from 'node:timers/promises';",
+    "const gateMarker = " + JSON.stringify(marker) + ";",
+    "const gateRelease = " + JSON.stringify(release) + ";",
+    "gateWrite(gateMarker, '');",
+    "const gateDeadline = Date.now() + 15_000;",
+    "while (!gateExists(gateRelease) && Date.now() < gateDeadline) await gateDelay(20);",
+    "if (!gateExists(gateRelease)) throw new Error('active task fixture was not released');",
+  ].join("\n");
+  // Delay loading the real allowlisted tests without changing their required TAP leaf names.
+  writeFileSync(join(fixtures, queueTest), activationGate + "\n" +
+    readFileSync(join(repositoryRoot, "tests", queueTest), "utf8"));
+  const regressionTest = "agent-factory-local-queue-regression.test.mjs";
+  cpSync(join(repositoryRoot, "tests", regressionTest), join(fixtures, regressionTest));
   const child = fork(join(scripts, "factory-local-supervisor.mjs"), [], {
     cwd: fixture.directory,
     env: fixture.env,
