@@ -147,21 +147,52 @@ test("CI coalesces superseded ordinary PR runs while preserving durable Factory 
     assert.ok(groupPolicy.includes(check), "task-run grouping must recognize " + check);
     assert.ok(cancelPolicy.includes(check), "durable task runs must not be cancelled: " + check);
   }
+  assert.ok(workflowLevelConcurrency.includes("github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.event.client_payload.pull_request_number || github.ref"));
+  assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "durable task PR runs must be protected from superseded-run cancellation");
+  assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, 'codex/factory-')"),
+    "Factory task PR refs in the codex/factory namespace must never be cancelled");
+  assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, 'codex/factory-')"),
+    "Factory task dispatch refs in the codex/factory namespace must never be cancelled");
+
+  const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
+  assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
+  function cancelFor({ pullRequestRef = "", dispatchRef = "" } = {}) {
+    return runInNewContext(cancelExpression[1], {
+      github: {
+        event: {
+          pull_request: { head: { ref: pullRequestRef } },
+          client_payload: { head_ref: dispatchRef },
+        },
+      },
+      startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
+    });
+  }
+  for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/issue-123", "factory/local-task/123"]) {
+    assert.equal(cancelFor({ pullRequestRef: ref }), false, ref + " must not be cancelled");
+  }
+  assert.equal(cancelFor({ dispatchRef: "codex/factory-p0-local-loop-682" }), false,
+    "Factory repository_dispatch work must not be cancelled");
+  assert.equal(cancelFor({ dispatchRef: "codex/issue-123" }), false,
+    "durable issue dispatch work must not be cancelled");
+  assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), true,
+    "ordinary feature PR runs remain cancellable");
+  assert.equal(cancelFor({ dispatchRef: "feature/unrelated-change" }), true,
+    "ordinary dispatch runs remain cancellable");
+  assert.equal(workflowLevelConcurrency.includes("queue: max"), false);
+
+  const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
+  const quality = workflow.slice(qualityStart, qualityEnd);
+  assert.ok(quality.includes("runs-on: windows-latest"), "read-only quality gates must use hosted Windows instead of the scarce local Runner");
+  assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
+    "hosted read-only quality gates must not reserve the shared durable-state writer lock");
+  assert.ok(quality.includes("does not mutate durable Factory state"));
+  assert.equal(quality.includes("Verify Windows Runner, Docker and Ollama"), false, "local Docker/Ollama checks belong to the self-hosted integration job, not hosted quality gates");
+  assert.equal(quality.includes("Verify bounded local Ollama inference"), false, "local model inference must remain on the self-hosted integration job, not hosted quality gates");
+  assert.equal(quality.includes("shell: bash"), false);
   const resolverJob = /^  resolve-candidate:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
   assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}"));
   assert.ok(resolverJob.includes("cancel-in-progress: false"));
-  const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
-  const quality = workflow.slice(qualityStart, qualityEnd);
-  assert.ok(quality.includes("runs-on: ubuntu-latest"), "cross-platform quality gates must run on hosted Linux");
-  assert.ok(quality.includes("defaults:\n      run:\n        shell: bash"), "read-only quality commands must use the Linux shell");
-  assert.ok(quality.includes("Windows Runner quality gates — tests, types, lint, audit and production build"));
   assert.ok(quality.includes("needs.resolve-candidate.outputs.is_current_head == 'true'"), "stale exact-HEAD candidates must not enter expensive quality gates");
-  assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
-    "read-only quality gates must not consume the durable state-writer queue");
-  assert.ok(quality.includes("does not mutate durable Factory state"));
-  assert.ok(quality.includes("shell: pwsh"), "only the exact-head REST recheck needs PowerShell Core on hosted Linux");
-  assert.equal(quality.includes("Verify Windows Runner, Docker and Ollama"), false);
-  assert.equal(quality.includes("Verify bounded local Ollama inference"), false);
   for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
     assert.ok(quality.includes(command), "Linux hosted quality job must execute " + command);
   }
@@ -522,22 +553,26 @@ test("candidate callbacks revalidate the current PR head and check out the exact
   }
 });
 
-test("CI verifies Docker Engine and Ollama API/model availability on the Windows integration Runner", () => {
+test("CI verifies Docker Engine and Ollama API/model availability in the self-hosted integration job", () => {
   const { start, end } = findJobSection(workflow, "build");
-  const section = findNamedStepBlock(workflow, "Verify Windows Runner, Docker and Ollama", start, end);
+  const integration = workflow.slice(start, end);
+  const capabilityStart = integration.indexOf("- name: Verify Windows Runner, Docker and Ollama");
+  const smokeStart = integration.indexOf("- name: Verify bounded local Ollama inference");
+  assert.ok(capabilityStart >= 0 && smokeStart > capabilityStart, "runner capability verification must remain in the self-hosted integration job");
+  const section = integration.slice(capabilityStart, smokeStart);
   assert.ok(section.includes("docker info"), "Docker Engine health must be checked");
   assert.ok(section.includes("OLLAMA_BASE_URL"));
   assert.ok(section.includes("/api/tags"), "Ollama API must be queried");
   assert.ok(section.includes("$models.Count -eq 0"), "an installed model must be required");
 });
 
-test("CI executes a bounded real Ollama inference smoke test on the Windows integration Runner", () => {
+test("CI executes a bounded real Ollama inference smoke test after API/model health checks in the self-hosted integration job", () => {
   const { start, end } = findJobSection(workflow, "build");
-  const build = workflow.slice(start, end);
-  const capability = build.indexOf("- name: Verify Windows Runner, Docker and Ollama");
-  const smoke = build.indexOf("- name: Verify bounded local Ollama inference");
-  assert.ok(capability >= 0 && smoke > capability, "Ollama inference must follow Windows Docker/API/model health checks");
-  const section = findNamedStepBlock(workflow, "Verify bounded local Ollama inference", start, end);
+  const integration = workflow.slice(start, end);
+  const smokeStep = integration.indexOf("- name: Verify bounded local Ollama inference");
+  const classifyFailure = integration.indexOf("- name: Classify Windows integration failure", smokeStep);
+  assert.ok(smokeStep >= 0 && classifyFailure > smokeStep);
+  const section = integration.slice(smokeStep, classifyFailure);
   assert.ok(section.includes('OLLAMA_SMOKE_TIMEOUT_MS: "180000"'));
   assert.ok(section.includes("node scripts/ollama-smoke-test.mjs"));
 });
@@ -775,13 +810,12 @@ test("CI candidate execution is fenced to the exact event head SHA", () => {
   assert.ok(resolver.includes("pull.head?.sha === expectedSha"));
   assert.ok(workflow.includes("github.event.client_payload.head_sha || github.event.pull_request.head.sha"));
 });
-test("CI diagnostics use the verified Windows Runner and preserve fallback evidence before checkout", () => {
+test("CI diagnostics use hosted Windows and preserve fallback evidence before checkout", () => {
   const x = findJobSection(workflow, "ci-diagnostics");
   const section = workflow.slice(x.start, x.end);
-  assert.ok(section.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(section.includes("group: global-citizen-ai-network-self-hosted-runner"));
-  assert.ok(section.includes("queue: max"));
-  assert.ok(section.includes("cancel-in-progress: false"));
+  assert.ok(section.includes("runs-on: windows-latest"));
+  assert.equal(/^\\s*runs-on:.*self-hosted/im.test(section), false, "read-only diagnostics must not target a self-hosted Runner");
+  assert.equal(section.includes("global-citizen-ai-network-self-hosted-runner"), false, "diagnostics must not join the local Runner queue");
   assert.ok(section.includes("actions: read"));
   assert.ok(section.includes("contents: read"));
   assert.ok(section.includes("Invoke-RestMethod"));

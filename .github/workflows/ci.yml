@@ -3,7 +3,7 @@ run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edi
 # Coalesce obsolete ordinary PR runs; never cancel durable Factory task runs.
 
 concurrency:
-  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) && format('task-run-{0}', github.run_id) || github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
+  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) && format('task-run-{0}', github.run_id) || github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.event.client_payload.pull_request_number || github.ref }}
   cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) }}
 
 on:
@@ -108,9 +108,10 @@ jobs:
           retention-days: 90
 
   quality:
-    # Hosted Linux runs cross-platform read-only quality gates; this job does not mutate durable Factory state.
-    # Reserve the scarce Windows Runner for Windows/Ollama and required integration.
-    # Keep the check name recognized by the trusted main policy during bootstrap.
+    # Read-only validation does not mutate durable Factory state. Run it on
+    # hosted Windows so the single local Runner is reserved for Docker/Ollama
+    # integration and durable Factory execution.
+    # Keep the check name stable for acceptance and branch protection.
     name: Windows Runner quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
     permissions:
@@ -136,10 +137,7 @@ jobs:
          github.event.client_payload.head_sha != '' &&
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        shell: bash
+    runs-on: windows-latest
     timeout-minutes: 35
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
@@ -892,8 +890,8 @@ jobs:
           retention-days: 90
 
   ci-diagnostics:
-    # Use the verified Windows self-hosted Runner while hosted Ubuntu
-    # allocation is failing; serialize with other CI jobs.
+    # Diagnostics are read-only and must not wait behind Docker/Ollama
+    # integration on the scarce self-hosted Runner.
     name: Exact-SHA CI failure diagnostics and evidence
     needs: [resolve-candidate, quality, build, database]
     if: >-
@@ -902,11 +900,7 @@ jobs:
        needs.quality.result == 'failure' ||
        needs.build.result == 'failure' ||
        needs.database.result == 'failure')
-    runs-on: [self-hosted, Windows, X64]
-    concurrency:
-      group: global-citizen-ai-network-self-hosted-runner
-      queue: max
-      cancel-in-progress: false
+    runs-on: windows-latest
     timeout-minutes: 10
     permissions:
       actions: read
