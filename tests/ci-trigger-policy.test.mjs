@@ -558,7 +558,8 @@ test("publisher binds scratch evidence, recovers deterministic branches, and avo
 
   const existingBlock = publisher.slice(existingStart, createStart);
   const newPullBlock = publisher.slice(createStart);
-  assert.ok(existingBlock.includes("await dispatchAiTaskCi(existingPull);"));
+  assert.ok(existingBlock.includes("ci_dispatch_deferred_until_state_recorded: true"));
+  assert.equal(publisher.includes("dispatchAiTaskCi("), false);
   assert.equal(newPullBlock.includes("dispatchAiTaskCi("), false);
   assert.ok(newPullBlock.includes("item.head?.sha === commitSha"));
   assert.ok(newPullBlock.includes("pull.head?.sha !== commitSha"));
@@ -644,7 +645,8 @@ test("preflight reserves and releases V2 leases and does not overproduce roadmap
   assert.ok(preflight.includes("AGENT_FACTORY_MODE: reserve"));
   assert.ok(preflight.includes("AGENT_FACTORY_MODE: transition"));
   assert.ok(preflight.includes("scripts/agent-factory-v2-controller.mjs"));
-  assert.ok(preflight.includes("steps.factory-gate.outputs.pending_tasks == '0'"));
+  assert.ok(preflight.includes("steps.select-task.outputs.queue_inventory_verified == 'true'"));
+  assert.ok(preflight.includes("steps.select-task.outcome == 'success'"));
   assert.ok(preflight.includes("steps.select-task.outputs.open_task_prs == '0'"));
   assert.ok(preflight.includes("NEXT_TASK_STATE = \"awaiting_ci\""));
 });
@@ -698,7 +700,7 @@ test("preflight separates least-privilege task planning from the isolated publis
   const preparePermissions = prepareTask.slice(preparePermissionsStart, preparePermissionsEnd);
   assert.equal(
     preparePermissions.trim(),
-    ["permissions:", "      actions: none", "      contents: read", "      issues: write", "      pull-requests: read"].join("\n"),
+    ["permissions:", "      actions: read", "      contents: read", "      issues: write", "      pull-requests: read"].join("\n"),
     "prepare-task must retain its exact least-privilege permission set",
   );
 
@@ -709,7 +711,7 @@ test("preflight separates least-privilege task planning from the isolated publis
   const publisherPermissions = publisherJob.slice(publisherPermissionsStart, publisherPermissionsEnd);
   assert.equal(
     publisherPermissions.trim(),
-    ["permissions:", "      actions: read", "      contents: write", "      issues: none", "      pull-requests: write"].join("\n"),
+    ["permissions:", "      actions: read", "      contents: write", "      issues: read", "      pull-requests: write"].join("\n"),
     "publish-task must retain its exact isolated publisher permission set",
   );
 });
@@ -1173,7 +1175,8 @@ test("Agent Factory isolates candidate generation, PR publication, state writes,
     "the durable publishing transition must complete before the publisher job starts");
   assert.ok(publishSection.includes("contents: write"));
   assert.ok(publishSection.includes("pull-requests: write"));
-  assert.ok(publishSection.includes("issues: none"), "publisher must not receive issue-write permission");
+  assert.ok(publishSection.includes("issues: read"), "publisher must be able to verify the live task source");
+  assert.equal(publishSection.includes("issues: write"), false, "publisher must not receive issue-write permission");
   assert.ok(publishSection.includes("PUBLISH_SKIP_ISSUE_COMMENT: \"true\""));
   assert.ok(publishSection.includes("ai-agent-publication-result-${{ github.run_id }}"));
   assert.ok(publishSection.includes("ref: ${{ github.sha }}"), "publisher must validate against the exact workflow SHA");
@@ -1383,4 +1386,72 @@ test("dependency scanning stays blocking with npm audit fallback when Debricked 
   assert.ok(scanSection.includes("uses: debricked/actions@v4"));
   assert.doesNotMatch(scanSection, /continue-on-error:/,
     "neither scanner may be converted into a soft failure");
+});
+
+test("candidate CI dispatch follows durable awaiting_ci recording and is isolated from publisher writes", () => {
+  const record = findJobSection(preflight, "record-publication");
+  const recordSection = preflight.slice(record.start, record.end);
+  const dispatch = findJobSection(preflight, "dispatch-candidate-ci");
+  const dispatchSection = preflight.slice(dispatch.start, dispatch.end);
+  assert.ok(recordSection.includes("candidate_pr_number: ${{ steps.record-publication.outputs.candidate_pr_number }}"));
+  assert.ok(recordSection.indexOf("Unable to release the worker lease for candidate CI.") < recordSection.indexOf("candidate_pr_number=$pullNumber"));
+  assert.ok(dispatchSection.includes("needs: [prepare-task, record-publication]"));
+  assert.ok(dispatchSection.includes("needs.prepare-task.outputs.recovery_candidate_pr_number"));
+  assert.ok(dispatchSection.includes("needs.prepare-task.outputs.recovery_candidate_head_sha"));
+  assert.ok(dispatchSection.includes("needs.prepare-task.outputs.recovery_candidate_head_ref"));
+  assert.ok(dispatchSection.includes("always() && !cancelled()"));
+  assert.ok(dispatchSection.includes("needs.record-publication.result == 'success'"));
+  assert.ok(dispatchSection.includes("needs.record-publication.outputs.candidate_pr_number != ''"));
+  assert.ok(dispatchSection.includes("contents: write"));
+  assert.ok(dispatchSection.includes("pull-requests: read"));
+  assert.equal(dispatchSection.includes("issues: write"), false);
+  assert.equal(dispatchSection.includes("pull-requests: write"), false);
+  assert.equal(dispatchSection.includes("actions/checkout"), false);
+  assert.ok(dispatchSection.includes("await github.rest.pulls.get("));
+  assert.ok(dispatchSection.includes("event_type: 'ai-task-ci'"));
+  assert.ok(dispatchSection.includes("head_sha: sha, head_ref: ref"));
+  assert.equal(publisher.includes("dispatchAiTaskCi("), false);
+});
+
+test("post-publication dispatch runs only for exact live candidate identity", async () => {
+  const section = findJobSection(preflight, "dispatch-candidate-ci");
+  const job = preflight.slice(section.start, section.end);
+  const script = job.split("          script: |\n")[1];
+  assert.ok(script, "missing executable dispatch script");
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", script);
+  const sha = "a".repeat(40);
+  const ref = "ai-task/issue-42-abcdef123456";
+  const repository = "owner/repo";
+  const pull = {
+    number: 88, state: "open", body: "<!-- ai-task:42 -->",
+    user: { login: "github-actions[bot]" },
+    base: { ref: "main", repo: { full_name: repository } },
+    head: { sha, ref, repo: { full_name: repository } },
+  };
+  const env = { CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
+  const calls = [];
+  const execute = (candidate, overrides = {}) => run({
+    rest: {
+      pulls: { get: async (request) => {
+        assert.deepEqual(request, {owner:"owner", repo:"repo", pull_number:88});
+        return {data:candidate};
+      }},
+      repos: { createDispatchEvent: async request => calls.push(request) },
+    },
+  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}});
+  await execute(pull);
+  assert.deepEqual(calls, [{owner:"owner",repo:"repo",event_type:"ai-task-ci",client_payload:{pull_request_number:88,head_sha:sha,head_ref:ref}}]);
+  calls.length = 0;
+  for (const candidate of [
+    {...pull,number:89},
+    {...pull,state:"closed"},
+    {...pull,user:{login:"outsider"}},
+    {...pull,head:{...pull.head,sha:"b".repeat(40)}},
+    {...pull,head:{...pull.head,repo:{full_name:"outsider/repo"}}},
+    {...pull,base:{...pull.base,ref:"other"}},
+    {...pull,body:"<!-- ai-task:43 -->"},
+    {...pull,body:"<!-- ai-task:42 --><!-- ai-task:42 -->"},
+  ]) await assert.rejects(execute(candidate), /Recorded candidate no longer matches/);
+  await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
+  assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
 });

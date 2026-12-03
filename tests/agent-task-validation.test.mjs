@@ -507,3 +507,19 @@ test("preserves Phase as supplemental task context without weakening fail-closed
     /Unexpected section: Arbitrary execution override/,
   );
 });
+
+test("planner-generated publication requires matching live source and preserves owner-only scope", async () => {
+  const { validatePlannerPublicationSource, isPublicationTaskAuthorAuthorized } = await import("../lib/agent-task-validation.mjs");
+  const repository = "X84657465/global-citizen-ai-network";
+  const live = validIssue({ title: "[AI Task] Planner: safe task", user: {login:"github-actions[bot]"}, body:"<!-- ai-task-generated-by-planner -->\n"+validIssue().body });
+  const task = validateAndBuildTask(live, repository);
+  assert.equal(isPublicationTaskAuthorAuthorized(task, repository), true);
+  assert.equal(validatePlannerPublicationSource(task, live, repository, 123), true);
+  assert.equal(isPublicationTaskAuthorAuthorized({...task,issue:{...task.issue,planner_generated:false}},repository),false);
+  for (const changed of [{...live,state:"closed"}, {...live,number:124}, {...live,html_url:"https://github.com/other/repo/issues/123"}, {...live,body:live.body.replace("<!-- ai-task-generated-by-planner -->","")}, {...live,body:live.body.replace("small, accessible","large, accessible")}]) {
+    assert.throws(()=>validatePlannerPublicationSource(task,changed,repository,123));
+  }
+  assert.throws(()=>validatePlannerPublicationSource({...task,control_plane_authorized:true},live,repository,123));
+  assert.equal(isPublicationTaskAuthorAuthorized({...task,supabase_auth_path_authorized:true},repository),false);
+  assert.equal(isPublicationTaskAuthorAuthorized(validateAndBuildTask(validIssue(),repository),repository),true);
+});
