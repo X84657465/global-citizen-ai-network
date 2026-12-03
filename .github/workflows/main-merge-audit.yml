@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -63,16 +63,17 @@ jobs:
               throw new Error('PR merged_at is missing or invalid; historical acceptance evidence cannot be established.');
             }
             const evidenceCutoff = mergedAt;
-            const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch, requiredJobNames }) => {
-              const response = await github.rest.actions.listWorkflowRuns({
+            const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
+              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha }) => {
+              const runs = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
-              });
-              const runs = response.data.workflow_runs.filter(run =>
+              })).data.workflow_runs.filter(run =>
                 run.head_sha === headSha && run.head_branch === headBranch &&
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
                 matchesPullRequestRun(run, pr) && !isMetadataOnlyCiRun(run, headSha) &&
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
               );
+              const evidenceSha = evidenceBaseSha || headSha;
               const eligible = [];
               let latestObserved = null;
               for (const run of runs) {
@@ -95,35 +96,52 @@ jobs:
                       ': ' + (error && error.message ? error.message : String(error)));
                     continue;
                   }
-                  if (attempt.head_sha !== headSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
-                      attempt.event !== event || attempt.run_attempt !== attemptNumber) continue;
-                  const attemptCompletedAt = Date.parse(attempt.completed_at || '');
+                  if (attempt.head_sha !== evidenceSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
+                      attempt.event !== event || attempt.run_attempt !== attemptNumber ||
+                      (admissionRuns && (attempt.id !== run.id || attempt.display_title !== run.display_title))) continue;
+                  // GitHub attempt responses normally omit completed_at. A terminal attempt's
+                  // updated_at is a conservative observation bound, not an exact completion time.
+                  const attemptCompletionEvidence = attempt.completed_at ?? attempt.updated_at;
+                  const attemptCompletedAt = Date.parse(attemptCompletionEvidence || '');
                   const attemptStartedAt = Date.parse(attempt.run_started_at || attempt.created_at || '');
                   const summary = {
                     runId: run.id, runAttempt: attemptNumber, headSha,
                     status: attempt.status || 'unknown', conclusion: attempt.conclusion || null,
-                    completedAt: attempt.completed_at || null, jobs: []
+                    completedAt: attemptCompletionEvidence || null,
+                    completionEvidenceSource: attempt.completed_at != null ? 'completed_at' : 'updated_at',
+                    jobs: []
                   };
-                  const selectedJobs = requiredJobNames.map(name => {
-                    const matches = jobs.filter(job => job.name === name);
-                    if (matches.length !== 1) return { name, runId: run.id, runAttempt: attemptNumber,
-                      status: 'missing_or_duplicate', conclusion: null, completedAt: null };
-                    const job = matches[0];
-                    return { name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                      status: job.status, conclusion: job.conclusion, completedAt: job.completed_at || null };
-                  });
+                  const selectedJobs = jobs
+                    .filter(job => requiredJobNames.some(name => matchesRequiredJobName(name, job.name)))
+                    .map(job => ({ name: job.name, runId: job.run_id, runAttempt: job.run_attempt, headSha: job.head_sha,
+                      status: job.status, conclusion: job.conclusion, completedAt: job.completed_at || null,
+                      steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                        name: step.name, status: step.status, conclusion: step.conclusion
+                      })) : [] }));
                   summary.jobs = selectedJobs;
                   latestObserved = summary;
                   const attemptBeforeMerge = attempt.status === 'completed' &&
                     attempt.conclusion === 'success' && Number.isFinite(attemptStartedAt) &&
-                    Number.isFinite(attemptCompletedAt) && attemptCompletedAt <= evidenceCutoff;
+                    Number.isFinite(attemptCompletedAt) && attemptStartedAt <= attemptCompletedAt &&
+                    attemptCompletedAt <= evidenceCutoff;
                   const jobsBeforeMerge = selectedJobs.every(job => {
                     const completedAt = Date.parse(job.completedAt || '');
                     return job.runId === run.id && job.runAttempt === attemptNumber &&
+                      (event === 'pull_request' && !evidenceBaseSha && !admissionRuns || job.headSha === evidenceSha) &&
                       job.status === 'completed' && job.conclusion === 'success' &&
-                      Number.isFinite(completedAt) && completedAt <= evidenceCutoff;
+                      Number.isFinite(completedAt) && attemptStartedAt <= completedAt &&
+                      completedAt <= attemptCompletedAt && completedAt <= evidenceCutoff;
                   });
-                  if (attemptBeforeMerge && jobsBeforeMerge) {
+                  const completeJobSet = requiredJobNames.every(name =>
+                    selectedJobs.filter(job => matchesRequiredJobName(name, job.name)).length === 1);
+                  const stepsComplete = requiredSteps.every(required => {
+                    const job = selectedJobs.find(job => job.name === required.name);
+                    return job && required.steps.every(name => {
+                      const steps = job.steps.filter(step => step.name === name);
+                      return steps.length === 1 && steps[0].status === 'completed' && steps[0].conclusion === 'success';
+                    });
+                  });
+                  if (attemptBeforeMerge && jobsBeforeMerge && completeJobSet && stepsComplete) {
                     eligible.push({ summary, completedAt: attemptCompletedAt });
                   }
                 }
@@ -142,6 +160,56 @@ jobs:
             };
             const mergeSha = pr.merge_commit_sha || 'UNKNOWN';
 
+            const resolveMergedBase = async () => {
+              if (!/^[0-9a-f]{40}$/i.test(mergeSha)) return null;
+              const mergedCommit = (await github.rest.repos.getCommit({ owner, repo, ref: mergeSha })).data;
+              if (mergedCommit.sha !== mergeSha || !Array.isArray(mergedCommit.parents)) return null;
+              const firstParent = mergedCommit.parents[0]?.sha;
+              if (!/^[0-9a-f]{40}$/i.test(firstParent || '')) return null;
+              if (mergedCommit.parents.length === 2 && mergedCommit.parents[1].sha === headSha) return firstParent;
+              if (mergedCommit.parents.length !== 1) return null;
+
+              // The closed webhook is an immutable snapshot. The REST PR base can
+              // later move; a multi-commit rebase's final parent is inside the PR.
+              const closed = context.eventName === 'pull_request' ? context.payload.pull_request : null;
+              const snapshot = closed?.merged === true && closed.number === prNumber &&
+                closed.merge_commit_sha === mergeSha && closed.head?.sha === headSha && closed.base?.ref === 'main' &&
+                closed.base?.repo?.full_name === owner + '/' + repo ? closed.base.sha : null;
+              if (snapshot === firstParent || (!snapshot && pr.commits === 1)) return firstParent;
+              if (!/^[0-9a-f]{40}$/i.test(snapshot || '') || !Number.isSafeInteger(pr.commits) || pr.commits < 2) return null;
+              const { data: comparison } = await github.rest.repos.compareCommits({
+                owner, repo, base: snapshot, head: mergeSha, per_page: 1
+              });
+              return comparison.base_commit?.sha === snapshot && comparison.merge_base_commit?.sha === snapshot &&
+                comparison.status === 'ahead' && comparison.ahead_by === pr.commits ? snapshot : null;
+            };
+            let mergedBaseSha = null;
+            let historicalGate = null;
+            let historicalAdmissionDeployed = false;
+            const readTrustedFile = async (file, ref) => {
+              try {
+                const { data } = await github.rest.repos.getContent({ owner, repo, path: file, ref });
+                if (data.type !== 'file' || data.encoding !== 'base64' || typeof data.content !== 'string') {
+                  throw new Error('Invalid trusted file response: ' + file);
+                }
+                return Buffer.from(data.content, 'base64').toString('utf8');
+              } catch (error) {
+                if (error.status === 404) return null;
+                throw error;
+              }
+            };
+            try {
+              mergedBaseSha = await resolveMergedBase();
+              if (mergedBaseSha) {
+                historicalGate = await readTrustedFile('.github/workflows/pr-acceptance.yml', mergedBaseSha);
+                // The deployed gate defines applicability even if its required workflow is missing.
+                historicalAdmissionDeployed = !!historicalGate?.includes('candidateAdmissionApplicable');
+              }
+            } catch {
+              core.warning('Could not retrieve trusted merge base or its deployed policy.');
+              historicalGate = null;
+            }
+
             // Select one exact CI workflow run first; never assemble jobs from Check Runs across runs.
             const workflowResponse = await github.request(
               'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
@@ -151,9 +219,27 @@ jobs:
             if (workflow.path !== '.github/workflows/ci.yml') {
               throw new Error('CI workflow path did not match the required trusted workflow.');
             }
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: prNumber, per_page: 100
+            });
+            const admissionFilesComplete = Number.isSafeInteger(pr.changed_files) &&
+              files.length === pr.changed_files &&
+              files.every(file => typeof file.filename === 'string' && file.filename.trim() &&
+                (file.status !== 'renamed' || typeof file.previous_filename === 'string' && file.previous_filename.trim()));
+            const admissionChangedPaths = files.flatMap(file =>
+              [file.filename, file.previous_filename].filter(Boolean)
+            );
+            const factoryAdmissionApplicable = !admissionFilesComplete ||
+              isFactoryCandidateAdmissionApplicable(admissionChangedPaths);
+            const candidateAdmissionPolicyApplicable =
+              (prNumber === 929 || !!historicalGate?.includes('candidateAdmissionPolicyApplicable')) &&
+              (!admissionFilesComplete || isCandidateAdmissionPolicyApplicable(admissionChangedPaths));
+            const requiredPolicyJobs = candidateAdmissionPolicyApplicable ? REQUIRED_CANDIDATE_ADMISSION_JOBS : [];
             const ciAttempt = await selectPreMergeAttempt({
               workflow, workflowPath: '.github/workflows/ci.yml', event: 'pull_request',
-              headSha, headBranch: pr.head.ref, requiredJobNames: REQUIRED_CI_JOBS
+              headSha, headBranch: pr.head.ref,
+              requiredJobNames: [...REQUIRED_CI_JOBS, ...requiredPolicyJobs.map(job => job.name)],
+              requiredSteps: requiredPolicyJobs
             });
             const ci = {
               workflowId: workflow.id, workflowPath: workflow.path, event: 'pull_request',
@@ -211,9 +297,6 @@ jobs:
               'package.json',
               '.github/workflows/ci.yml'
             ]);
-            const files = await github.paginate(github.rest.pulls.listFiles, {
-              owner, repo, pull_number: prNumber, per_page: 100
-            });
             const preflightApplicable = files.some(file =>
               preflightPaths.has(file.filename) || (file.previous_filename && preflightPaths.has(file.previous_filename))
             );
@@ -242,34 +325,181 @@ jobs:
               completedAt: preflightAttempt.completedAt, jobs: preflightAttempt.jobs
             };
             }
+            // The trusted admission workflow is a separate pull_request_target run.
+            // Bind its PR association to the exact merged candidate HEAD and its trusted
+            // workflow revision to the base SHA observed when the admission event ran.
+            // Full Factory acceptance and admission-policy changes both require this lane.
+            // PR #929 is the sole bootstrap exception because the trusted workflow is not on Main yet.
+            const candidateAdmissionApplicable = historicalAdmissionDeployed && prNumber !== 929 &&
+              (factoryAdmissionApplicable || candidateAdmissionPolicyApplicable);
+            let candidateAdmission = {
+              applicable: candidateAdmissionApplicable,
+              status: candidateAdmissionApplicable ? 'missing' : 'not_applicable'
+            };
+            if (candidateAdmissionApplicable) {
+              const admissionWorkflowResponse = await github.request(
+                'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
+                { owner, repo, workflow_id: 'factory-candidate-admission.yml', headers: { accept: 'application/vnd.github+json' } }
+              );
+              const admissionWorkflow = admissionWorkflowResponse.data;
+              if (admissionWorkflow.path !== '.github/workflows/factory-candidate-admission.yml') {
+                throw new Error('Trusted candidate admission workflow path did not match the required workflow.');
+              }
+              // Page through runs created during the PR's lifetime; later runs cannot be historical evidence.
+              // The merged PR's recorded base is independent of the run's PR association and today's main.
+              const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
+                created: pr.created_at + '..' + pr.merged_at, per_page: 100
+              });
+              const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
+                prNumber, headSha, baseSha: mergedBaseSha
+              }, matchingRuns => selectPreMergeAttempt({
+                workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
+              })) : null;
+              candidateAdmission = {
+                applicable: true, workflowId: admissionWorkflow.id,
+                workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                runId: selectedAdmissionAttempt?.runId ?? null,
+                runAttempt: selectedAdmissionAttempt?.runAttempt ?? null,
+                headSha, baseSha: mergedBaseSha,
+                trustedWorkflowSha: selectedAdmissionAttempt?.runId ? mergedBaseSha : null,
+                status: selectedAdmissionAttempt?.status ?? 'missing',
+                conclusion: selectedAdmissionAttempt?.conclusion ?? null,
+                jobs: selectedAdmissionAttempt?.jobs ?? []
+              };
+            }
+
+            const sameRepoOwner = pr.head.repo?.full_name === owner + '/' + repo && pr.user?.login === owner;
+            const legacyFactoryPR = [706, 710].includes(prNumber);
+            const migrationOnly = historicalGate?.includes('migrationOnlyOwnerPr') &&
+              admissionFilesComplete && sameRepoOwner && !legacyFactoryPR &&
+              admissionChangedPaths.length > 0 &&
+              admissionChangedPaths.every(file => /^supabase\/migrations\/[^/]+\.sql$/.test(file));
+            const factoryApplicable = historicalGate?.includes('isFactoryAcceptanceApplicable')
+              ? (!admissionFilesComplete || (!migrationOnly && isFactoryAcceptanceApplicable(admissionChangedPaths)))
+              : !!historicalGate && legacyFactoryPR;
+            let factory = { applicable: factoryApplicable, status: factoryApplicable ? 'missing' : 'not_applicable' };
+            if (factoryApplicable) {
+              const workflowPath = '.github/workflows/factory-local-loop-windows-validation.yml';
+              const { data: factoryWorkflow } = await github.rest.actions.getWorkflow({ owner, repo,
+                workflow_id: 'factory-local-loop-windows-validation.yml' });
+              if (factoryWorkflow.path !== workflowPath) throw new Error('Unexpected privileged Factory workflow path.');
+              const requiredJobNames = [REQUIRED_FACTORY_JOB];
+              const requiredSteps = [{ name: REQUIRED_FACTORY_JOB, steps: REQUIRED_FACTORY_STEPS }];
+              const candidates = [];
+              if (sameRepoOwner && legacyFactoryPR) {
+                const pullAttempt = await selectPreMergeAttempt({ workflow: factoryWorkflow, workflowPath,
+                  event: 'pull_request', headSha, headBranch: pr.head.ref, evidenceBaseSha: headSha, requiredJobNames, requiredSteps });
+                candidates.push({ ...pullAttempt, event: 'pull_request' });
+              }
+              if (sameRepoOwner && historicalGate.includes('Privileged Factory PR #') &&
+                  (await readTrustedFile(workflowPath, mergedBaseSha))?.includes('Authorize exact privileged Factory PR')) {
+                const event = 'workflow_dispatch';
+                const dispatchRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                  owner, repo, workflow_id: factoryWorkflow.id, branch: 'main', head_sha: mergedBaseSha, event,
+                  created: pr.created_at + '..' + pr.merged_at, per_page: 100
+                });
+                const matching = dispatchRuns.filter(run => run.event === event && run.head_branch === 'main' &&
+                  run.head_sha === mergedBaseSha && normalizeWorkflowPath(run.path) === workflowPath &&
+                  run.actor?.login === owner && run.triggering_actor?.login === owner &&
+                  Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 &&
+                  run.display_title === 'Privileged Factory PR #' + prNumber + ' HEAD ' + headSha);
+                const dispatchAttempt = await selectPreMergeAttempt({ workflow: factoryWorkflow, workflowPath,
+                  event, headSha, requiredJobNames, evidenceBaseSha: mergedBaseSha, admissionRuns: matching,
+                  requiredSteps: [{ name: REQUIRED_FACTORY_JOB, steps: [...REQUIRED_FACTORY_STEPS,
+                    'Authorize exact privileged Factory PR', 'Confirm checkout of authorized Factory PR'] }] });
+                candidates.push({ ...dispatchAttempt, event, trustedBaseSha: mergedBaseSha });
+              }
+              const selected = candidates.filter(attempt => attempt.conclusion === 'success')
+                .sort((a,b) => Date.parse(b.completedAt) - Date.parse(a.completedAt))[0];
+              factory = { ...factory, ...selected, workflowId: factoryWorkflow.id, workflowPath };
+            }
+
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
               owner, repo, pull_number: prNumber, per_page: 100
             });
+            let timeline = [];
+            if (reviews.some(review => review.state === 'DISMISSED')) {
+              try {
+                timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
+                  owner, repo, issue_number: prNumber, per_page: 100
+                });
+              } catch {
+                core.warning('Could not retrieve review dismissal history.');
+              }
+            }
             const latestReviewByUser = new Map();
             const effectiveReviewStates = new Set(['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED']);
-            reviews.sort((a, b) => Date.parse(a.submitted_at || '') - Date.parse(b.submitted_at || ''));
-            for (const review of reviews) {
-              const submittedAt = Date.parse(review.submitted_at || '');
-              if (!review.user || !review.user.login || !effectiveReviewStates.has(review.state) ||
-                  !Number.isFinite(submittedAt) || submittedAt > evidenceCutoff) continue;
-              // DISMISSED reviews are conservatively treated as non-approvals. The Reviews API
-              // exposes submitted_at, not a reliable dismissal timestamp for historical reconstruction.
-              latestReviewByUser.set(review.user.login, review);
+            const dismissalsByReview = new Map();
+            for (const event of timeline) {
+              if (event.event !== 'review_dismissed' || event.dismissed_review?.review_id == null) continue;
+              const id = String(event.dismissed_review.review_id);
+              const dismissals = dismissalsByReview.get(id) || [];
+              dismissals.push(event);
+              dismissalsByReview.set(id, dismissals);
             }
-            const approved = Array.from(latestReviewByUser.values()).some(review =>
-              review.user.login !== pr.user.login &&
-              review.state === 'APPROVED' &&
-              review.commit_id === headSha
+            let reviewHistoryComplete = true;
+            reviews.sort((a, b) => Date.parse(a.submitted_at || '') - Date.parse(b.submitted_at || '') || a.id - b.id);
+            for (const review of reviews) {
+              if (!review.user?.login || review.user.login === pr.user.login ||
+                  !effectiveReviewStates.has(review.state)) continue;
+              const submittedAt = Date.parse(review.submitted_at || '');
+              if (!Number.isFinite(submittedAt)) {
+                reviewHistoryComplete = false;
+                continue;
+              }
+              if (submittedAt > evidenceCutoff) continue;
+              let state = review.state;
+              if (state === 'DISMISSED') {
+                const dismissals = dismissalsByReview.get(String(review.id)) || [];
+                const dismissal = dismissals[0];
+                const dismissedAt = Date.parse(dismissal?.created_at || '');
+                const priorState = dismissal?.dismissed_review.state?.toUpperCase();
+                if (dismissals.length !== 1 || !Number.isFinite(dismissedAt) || dismissedAt < submittedAt ||
+                    !['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED'].includes(priorState)) {
+                  reviewHistoryComplete = false;
+                  continue;
+                }
+                if (priorState === 'COMMENTED') continue;
+                if (dismissedAt > evidenceCutoff) state = priorState;
+              }
+              latestReviewByUser.set(review.user.login, { ...review, state });
+            }
+            const currentIndependentReviews = Array.from(latestReviewByUser.values()).filter(review =>
+              review.user.login !== pr.user.login && review.commit_id === headSha
             );
+            const hasCurrentHeadChangesRequested = currentIndependentReviews.some(review =>
+              review.state === 'CHANGES_REQUESTED'
+            );
+            // Match the live acceptance gate and fail closed even with older policy exports.
+            const approved = reviewHistoryComplete && !hasCurrentHeadChangesRequested &&
+              currentIndependentReviews.some(review => review.state === 'APPROVED');
 
             const evaluation = evaluateAcceptance({
               currentHeadSha: headSha,
+              currentBaseSha: mergedBaseSha,
+              factory,
+              candidateAdmissionPolicyApplicable,
+              candidateAdmissionApplicable,
+              candidateAdmission,
               ci,
               preflight,
               hasCurrentHeadApproval: approved,
+              hasCurrentHeadChangesRequested,
               mergeable: true,
               draft: false
             });
+            if (!mergedBaseSha || historicalGate === null) {
+              evaluation.accepted = false;
+              evaluation.failures.push({ code: 'HISTORICAL_POLICY_UNVERIFIED',
+                detail: 'Could not establish the immutable pre-merge base and its deployed acceptance policy.' });
+            }
+            if (!reviewHistoryComplete) {
+              evaluation.failures.push({ code: 'REVIEW_HISTORY_INSUFFICIENT',
+                detail: 'Review state at merge could not be reconstructed from the timeline.' });
+            }
             const marker = '<!-- merge-acceptance-audit:pr-' + prNumber + ':' + headSha + ' -->';
             const failures = evaluation.failures.map(item => '- **' + item.code + '**: ' + item.detail).join('\n');
             const body = [
@@ -280,6 +510,8 @@ jobs:
               '- Audited PR HEAD SHA: ' + headSha,
               '- Result: **' + (evaluation.accepted ? 'COMPLIANT' : 'ACCEPTANCE BREACH') + '**',
               '- Preflight: ' + evaluation.preflight,
+              '- Privileged Windows E2E: ' + factory.status,
+              '- Trusted candidate admission: ' + (candidateAdmission.applicable ? candidateAdmission.status + '/' + (candidateAdmission.conclusion || 'UNKNOWN') : 'NOT_APPLICABLE'),
               '',
               '### Findings',
               failures || '- No acceptance-policy violation detected.',
