@@ -55,6 +55,8 @@ A receipt may contain only the following allowlisted fields:
 
 No other fields are implicitly allowed. Adding a field requires a versioned contract change, data-classification review, producer approval, GPT3 review, and consumer compatibility tests.
 
+**Withdrawal tombstone rule (normative):** A withdrawn receipt is not a published work receipt and must never return its former summary, outcome, artifact references, publication timestamp, expiry, provenance, or audience. After the caller has successfully passed authorization for that exact receipt, the producer may return only a minimal tombstone containing `contract_version`, `receipt_id`, `producer`, `publication_state: "withdrawn"`, and `updated_at` (the withdrawal time). Before exact-receipt authorization, withdrawn, expired, unknown, absent, and out-of-audience private receipts remain indistinguishable as `NOT_AVAILABLE`. B must immediately purge any cached full receipt when it receives an authorized withdrawal tombstone and must never render the former content. This prevents a response marked `withdrawn` from accidentally carrying still-displayable content.
+
 ### 3.1 Fields expressly excluded
 
 Never expose internal task IDs, GitHub Issue numbers, private branch names, PR drafts, worker/runner IDs, lease/fencing values, model prompts, generated patches, raw evidence, test logs, exact internal failure reasons, internal retry/backoff timing, billing credentials, or private user content.
