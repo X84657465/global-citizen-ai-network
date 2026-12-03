@@ -359,11 +359,13 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
   }, pull), false);
 });
 
-test("required CI job names match the actual workflow job identifiers", async () => {
+test("acceptance policy requires the exact database job name declared by the CI workflow", async () => {
   const { readFile } = await import("node:fs/promises");
   const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  assert.ok(REQUIRED_CI_JOBS.includes("Supabase migrations, PostgreSQL and RLS integration"));
-  assert.ok(!REQUIRED_CI_JOBS.includes("Windows Supabase migrations, PostgreSQL and RLS integration"));
-  assert.match(workflow, /^  database:/m);
-  assert.match(workflow, /name: Supabase migrations, PostgreSQL and RLS integration/);
+  const databaseBlock = workflow.match(/^  database:\\n([\\s\\S]*?)(?=^  [A-Za-z0-9_-]+:\\n|$(?![\\s\\S]))/m)?.[1];
+  assert.ok(databaseBlock, "CI workflow must define the database job");
+  const databaseJobName = databaseBlock.match(/^    name: (.+)$/m)?.[1];
+  assert.equal(databaseJobName, "Windows Supabase migrations, PostgreSQL and RLS integration");
+  assert.ok(REQUIRED_CI_JOBS.includes(databaseJobName),
+    "Acceptance Policy must require the exact CI database job name");
 });
