@@ -96,6 +96,9 @@ test("classifies nested Node TAP failure metadata without exposing generated dia
     "  error: 'PRIVATE_GENERATED_ASSERTION_MESSAGE'",
     "  code: 'ERR_ASSERTION'",
     "  name: 'AssertionError'",
+    "  actual: false",
+    "  expected: true",
+    "  operator: '=='",
     "  stack: 'C:\\\\private\\\\workspace\\\\generated.test.mjs:9:1'",
     "  ...",
     "1..1",
@@ -111,6 +114,7 @@ test("classifies nested Node TAP failure metadata without exposing generated dia
     tests: 1, pass: 0, fail: 1, cancelled: 0, skipped: 0, todo: 0, valid: false,
   });
   assert.match(summary, /^First failure: ERR_ASSERTION\./);
+  assert.ok(summary.includes("Assertion details: actual=false, expected=true, operator==."));
   for (const privateValue of ["PRIVATE_GENERATED_ASSERTION_MESSAGE", "private", "generated.test.mjs"]) {
     assert.equal(summary.includes(privateValue), false);
   }
