@@ -542,14 +542,14 @@ jobs:
       cancel-in-progress: false
     name: Persist candidate or system CI failures
     needs: [resolve-candidate, quality, build, database]
+    # Hosted PR quality failures must not mutate the shared system breaker.
+    # Only an explicitly task-scoped quality failure may enter candidate rejection.
     if: >-
       always() &&
       (needs.resolve-candidate.result == 'failure' ||
        needs.quality.result == 'failure' ||
        needs.build.result == 'failure' ||
        needs.database.result == 'failure') &&
-      # Hosted PR quality failures must not mutate the shared system breaker.
-      # Only an explicitly task-scoped quality failure may enter candidate rejection.
       (github.event_name != 'pull_request' ||
        needs.quality.result != 'failure' ||
        needs.quality.outputs.failure_scope == 'task' ||
