@@ -1145,6 +1145,19 @@ test("post-merge audit selects only admission runs with immutable run-scoped bas
     "factory-admission-binding-run-42-attempt-1-pr-929-head-" + sha + "-base-" + baseSha);
 });
 
+test("candidate admission artifact identity rejects malformed run, PR and SHA fields", () => {
+  const validIdentity = { runId: 42, runAttempt: 1, prNumber: 929, headSha: sha, baseSha: "b".repeat(40) };
+  for (const invalid of [
+    { ...validIdentity, runId: 0 },
+    { ...validIdentity, runAttempt: 0 },
+    { ...validIdentity, prNumber: 0 },
+    { ...validIdentity, headSha: "z".repeat(40) },
+    { ...validIdentity, baseSha: "z".repeat(40) }
+  ]) {
+    assert.throws(() => candidateAdmissionBindingArtifactName(invalid), /immutable candidate admission binding identity/);
+  }
+});
+
 test("trusted admission persists the immutable base binding before candidate code executes", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8");
