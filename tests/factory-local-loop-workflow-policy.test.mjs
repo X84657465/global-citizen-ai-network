@@ -116,9 +116,9 @@ test("PR #993 cleanup regression runs on a credential-free hosted Windows lane",
   const hosted = workflow.slice(boundary);
   assert.match(hosted, /github.event_name == 'pull_request' && github.event.pull_request.number == 993 && github.event.pull_request.base.ref == 'main'/);
   assert.match(hosted, /github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner/);
-  assert.match(hosted, /runs-on: windows-latest\\n    permissions:\\n      contents: read\\n/);
+  assert.ok(hosted.includes("runs-on: windows-latest\\n    permissions:\\n      contents: read\\n"));
   assert.doesNotMatch(hosted, /id-token: write|secrets\\.|self-hosted|live_fencing/);
-  assert.match(hosted, /ref: \\$\\{\\{ github.event.pull_request.head.sha \\}\\}/);
-  assert.match(hosted, /tests\\/agent-factory-local-adapter\\.test\\.mjs/);
-  assert.match(hosted, /FACTORY_PR993_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
+  assert.ok(hosted.includes("ref: ${{ github.event.pull_request.head.sha }}"));
+  assert.ok(hosted.includes("tests/agent-factory-local-adapter.test.mjs"));
+  assert.ok(hosted.includes("FACTORY_PR993_WINDOWS_SQLITE_REOPEN_READBACK_PASSED"));
 });
