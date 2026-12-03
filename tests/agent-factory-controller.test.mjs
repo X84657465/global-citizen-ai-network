@@ -2790,6 +2790,33 @@ test("retry reconciliation rechecks terminal source evidence before durable writ
   }
 });
 
+
+test("retry reconciliation rechecks a closed Issue immediately before superseding it", async () => {
+  const state = createInitialFactoryState(1000);
+  state.tasks["42"] = {
+    status:"retry_wait",attempts:1,failures:1,quarantined:false,
+    next_attempt_at:new Date(1000).toISOString(),
+  };
+  const store = fakeStore(state);
+  let reads = 0;
+  const api = {async request(path) {
+    assert.match(path,/\/issues\/42$/);
+    reads += 1;
+    return {
+      number:42,
+      state:reads < 3 ? "closed" : "open",
+      state_reason:reads < 3 ? "not_planned" : null,
+      title:"[AI Task] reopened during reconciliation",
+      user:{login:"owner"},
+    };
+  }};
+  const controller = createAgentFactoryController({store,api,repository:"owner/repo",now:()=>100_000});
+  const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(reads,3);
+  assert.equal(result.outputs.requeued_tasks,1);
+  assert.equal(result.outputs.superseded_tasks,0);
+  assert.equal(store.state.tasks["42"].status,"queued");
+});
 test("candidate recovery isolates missing run, job and PR evidence without consuming dispatch retries", async () => {
   const fixture = count => {
     const state = createInitialFactoryState(1000);
