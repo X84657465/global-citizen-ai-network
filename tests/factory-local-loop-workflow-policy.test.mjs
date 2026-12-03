@@ -164,6 +164,16 @@ test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle 
   assert.match(step[1], /factory-local\.mjs status/);
   assert.match(step[1], /factory-local\.mjs logs \$taskId/);
   assert.match(step[1], /FACTORY_LOCAL_OLLAMA_PLANNER_PATCH_SANDBOX_ORACLE_PASSED/);
+  const recovery = /- name: Read previous exact-HEAD Factory task from retained SQLite \(PR #993\)\n([\s\S]*?)(?=\n      - name:|$)/.exec(build[1]);
+  assert.ok(recovery, "the next exact-HEAD run must read the prior task from its existing SQLite database");
+  assert.ok(recovery[1].includes("factory-agent-e2e-"));
+  assert.ok(recovery[1].includes("bcc5ed08-678b-4d1b-84e2-df8b410d6bfa"));
+  assert.match(recovery[1], /FACTORY_PREVIOUS_TASK_READBACK=FOUND/);
+  assert.ok(recovery[1].includes("First failure: (ERR_ASSERTION|"));
+  assert.ok(recovery[1].includes("actual=(true|false|null|string|regexp|number)"));
+  assert.ok(recovery[1].includes("ok|match"));
+  assert.doesNotMatch(recovery[1], /Write-Host\s+\$safeFailure|Write-Host.*last_error/,
+    "previous task diagnostics must emit only allowlisted enums and TAP counters");
   assert.match(step[1], /Write-Host "FACTORY_LOCAL_AGENT_FAILURE=task_failed"/,
     "task failure must emit a fixed diagnostic marker");
   assert.doesNotMatch(step[1], /\$runResult\.task\.last_error|\$taskFailureSummary|FACTORY_LOCAL_AGENT_FAILURE=\$/,

@@ -165,6 +165,24 @@ test("classifies nested Node TAP failure metadata without exposing generated dia
 });
 
 
+test("sandbox diagnostics classify string and RegExp assertion metadata without exposing values", () => {
+  const output = [
+    "not ok 1 - generated marker assertion",
+    "  ---",
+    "  code: 'ERR_ASSERTION'",
+    "  actual: 'GCAN_FACTORY_AGENT_E2E=REMOVED'",
+    "  expected: /GCAN_FACTORY_AGENT_E2E=PASS/",
+    "  operator: 'match'",
+    "  error: 'PRIVATE_GENERATED_ASSERTION_MESSAGE'",
+    "  ...",
+  ].join("\n");
+  const summary = buildSandboxFailureSummary(output, {
+    tests: 1, pass: 0, fail: 1, cancelled: 0, skipped: 0, todo: 0, valid: false,
+  });
+  assert.ok(summary.includes("Assertion details: actual=string, expected=regexp, operator:match."));
+  assert.doesNotMatch(summary, /GCAN_FACTORY_AGENT_E2E|PRIVATE_GENERATED_ASSERTION_MESSAGE/);
+});
+
 test("sandbox diagnostics redact arbitrary numerical assertion values", () => {
   const summary = buildSandboxFailureSummary([
     "not ok 1 - generated", "  ---", "  code: 'ERR_ASSERTION'",
