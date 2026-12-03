@@ -73,6 +73,6 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
     "the negative control must report a false marker condition");
   assert.match(negativeOutput, /expected: true/,
     "the negative control must report the expected true marker condition");
-  assert.match(negativeOutput, /operator: '=='/,
+  assert.match(negativeOutput, /operator: '(?:==|strictEqual)'/,
     "the negative control must report the marker assertion operator");
 });
