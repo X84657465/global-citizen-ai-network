@@ -440,6 +440,7 @@ test("Patch Sandbox scratch cleanup stops after the configured retry budget", ()
 
 test("Patch Sandbox cleanup failure preserves the original sandbox error and blocks acceptance", () => {
   const root = mkdtempSync(join(tmpdir(), "gcan-patch-cleanup-failure-"));
+  let retainedScratchRoot;
   try {
     const generatedTest = "tests/patch-cleanup-fixture.test.mjs";
     assert.throws(() => applyLocalFactoryPatchToScratch({
@@ -459,7 +460,8 @@ test("Patch Sandbox cleanup failure preserves the original sandbox error and blo
       sandboxTestRunner: () => {
         throw new Error("simulated sandbox execution failure");
       },
-      scratchCleanup: () => {
+      scratchCleanup: (directory) => {
+        retainedScratchRoot = directory;
         throw Object.assign(new Error("simulated cleanup EBUSY"), { code: "EBUSY" });
       },
     }), (error) => error.scope === "system" &&
@@ -467,7 +469,11 @@ test("Patch Sandbox cleanup failure preserves the original sandbox error and blo
       /simulated cleanup EBUSY/.test(error.message) &&
       /original Patch Sandbox failure: simulated sandbox execution failure/.test(error.message));
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    try {
+      if (retainedScratchRoot) rmSync(retainedScratchRoot, { recursive: true, force: true });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
 });
 
@@ -496,6 +502,7 @@ test("Patch Sandbox cleanup failure preserves a non-Error sandbox failure as the
   const root = mkdtempSync(join(tmpdir(), "gcan-patch-cleanup-non-error-"));
   const originalFailure = { code: "SANDBOX_FAILED", detail: "model-generated test rejected" };
   let wrappedFailure;
+  let retainedScratchRoot;
   try {
     assert.throws(() => applyLocalFactoryPatchToScratch({
       task: task({ allowed_paths: ["tests/patch-cleanup-non-error-fixture.test.mjs"] }),
@@ -512,7 +519,8 @@ test("Patch Sandbox cleanup failure preserves a non-Error sandbox failure as the
         },
       },
       sandboxTestRunner: () => { throw originalFailure; },
-      scratchCleanup: () => {
+      scratchCleanup: (directory) => {
+        retainedScratchRoot = directory;
         throw Object.assign(new Error("simulated cleanup EBUSY"), { code: "EBUSY" });
       },
     }), (error) => {
@@ -524,6 +532,10 @@ test("Patch Sandbox cleanup failure preserves a non-Error sandbox failure as the
     assert.equal(wrappedFailure.cause, originalFailure);
     assert.match(wrappedFailure.message, /SANDBOX_FAILED/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    try {
+      if (retainedScratchRoot) rmSync(retainedScratchRoot, { recursive: true, force: true });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   }
 });
