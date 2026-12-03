@@ -5,7 +5,7 @@ run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edi
 # Durable Factory writers retain their own shared job-level concurrency queue.
 
 concurrency:
-  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) && format('task-run-{0}', github.run_id) || format('pr-run-{0}-{1}', github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref, github.run_id) }}
+  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) && format('task-run-{0}', github.run_id) || github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.event.client_payload.pull_request_number || github.ref }}
   cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) }}
 
 on:
@@ -110,9 +110,10 @@ jobs:
           retention-days: 90
 
   quality:
-    # Read-only quality gates do not need local GPU/Docker resources. Run them
-    # on GitHub's hosted Windows image so a sleeping local Runner cannot block
-    # tests, types, lint, audit or the production build.
+    # Read-only validation does not mutate durable Factory state. Run it on
+    # hosted Windows so the single local Runner is reserved for Docker/Ollama
+    # integration and durable Factory execution.
+    # Keep the check name stable for acceptance and branch protection.
     name: Windows Runner quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
     if: >-
@@ -728,8 +729,8 @@ jobs:
           retention-days: 90
 
   ci-diagnostics:
-    # Use the verified Windows self-hosted Runner while hosted Ubuntu
-    # allocation is failing; serialize with other CI jobs.
+    # Diagnostics are read-only and must not wait behind Docker/Ollama
+    # integration on the scarce self-hosted Runner.
     name: Exact-SHA CI failure diagnostics and evidence
     needs: [resolve-candidate, quality, build, database]
     if: >-
@@ -738,11 +739,7 @@ jobs:
        needs.quality.result == 'failure' ||
        needs.build.result == 'failure' ||
        needs.database.result == 'failure')
-    runs-on: [self-hosted, Windows, X64]
-    concurrency:
-      group: global-citizen-ai-network-self-hosted-runner
-      queue: max
-      cancel-in-progress: false
+    runs-on: windows-latest
     timeout-minutes: 10
     permissions:
       actions: read
