@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, selectCandidateAdmissionRun, candidateAdmissionBindingArtifactName } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -1110,58 +1110,40 @@ test("post-merge audit paginates trusted candidate admission runs before exact i
 });
 
 
-test("post-merge audit selects a valid historical admission by its trusted run identity on page two", async () => {
+test("post-merge audit selects only admission runs with immutable run-scoped base binding artifacts", async () => {
   const baseSha = "c".repeat(40);
   const unrelated = Array.from({ length: 100 }, (_, index) => ({
-    id: 9000 + index, event: "pull_request_target",
-    path: ".github/workflows/factory-candidate-admission.yml",
-    run_attempt: 1, head_sha: "d".repeat(40),
-    display_title: "Factory Trusted Candidate Admission",
-    updated_at: "2026-12-02T03:01:00Z",
-    pull_requests: []
+    id: 9000 + index, event: "pull_request_target", path: ".github/workflows/factory-candidate-admission.yml",
+    run_attempt: 1, head_sha: "d".repeat(40), display_title: "Factory Trusted Candidate Admission", pull_requests: []
   }));
   const historical = {
-    id: 42, event: "pull_request_target",
-    path: ".github/workflows/factory-candidate-admission.yml",
+    id: 42, event: "pull_request_target", path: ".github/workflows/factory-candidate-admission.yml",
     run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
     display_title: "Factory Trusted Candidate Admission",
-    updated_at: "2026-12-02T02:59:00Z",
-    pull_requests: [{
-      number: 929,
-      head: { ref: "factory/candidate", sha },
-      base: { ref: "main", sha: baseSha }
-    }]
+    pull_requests: [{ number: 929, head: { ref: "factory/candidate", sha }, base: { ref: "main", sha: baseSha } }]
   };
-  const allPaginatedRuns = [...unrelated, historical];
-  assert.equal(allPaginatedRuns.slice(0, 100).some(run => run.id === historical.id), false,
-    "the valid historical admission is outside page one");
   const identity = { prNumber: 929, headSha: sha, headRef: "factory/candidate", baseSha };
   const pick = runs => runs[0];
-  assert.equal((await selectCandidateAdmissionRun(allPaginatedRuns, identity, pick))?.id, historical.id);
-  assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick), null);
-  assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick), null);
-  assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [] }], identity, pick), null);
-  assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [{
-    ...historical.pull_requests[0], head: { ...historical.pull_requests[0].head, sha: "e".repeat(40) }
-  }] }], identity, pick), null, "nested PR head SHA mismatch must fail closed");
-  assert.equal((await selectCandidateAdmissionRun([{ ...historical, display_title: undefined }], identity, pick))?.id, historical.id,
-    "the Runs API display_title is not identity evidence and may be absent");
-  assert.equal((await selectCandidateAdmissionRun([{ ...historical, display_title: "Factory Trusted Candidate Admission" }], identity, pick))?.id, historical.id,
-    "the ordinary workflow display title returned by GitHub must remain valid");
+  const verifyArtifact = async (run, requested) => run.id === 42 && requested.baseSha === baseSha;
+  assert.equal((await selectCandidateAdmissionRun([...unrelated, historical], identity, pick, verifyArtifact))?.id, 42);
+  assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick, verifyArtifact), null);
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick, verifyArtifact), null);
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [] }], identity, pick, verifyArtifact), null);
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
+    { ...historical.pull_requests[0], head: { ref: "factory/candidate", sha: "e".repeat(40) } }
+  ] }], identity, pick, verifyArtifact), null);
+  assert.equal((await selectCandidateAdmissionRun([{ ...historical, display_title: undefined }], identity, pick, verifyArtifact))?.id, 42);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
     ...historical.pull_requests, { ...historical.pull_requests[0], number: 930 }
-  ] }], identity, pick), null, "ambiguous PR association must fail closed");
-  const refreshedBaseSha = "e".repeat(40);
-  const refreshedAssociation = { ...historical, pull_requests: [{
-    ...historical.pull_requests[0], base: { ref: "main", sha: refreshedBaseSha }
-  }] };
-  assert.equal(await selectCandidateAdmissionRun([refreshedAssociation], identity, pick), null,
-    "a refreshed association cannot rebind a run to the previous base SHA");
-  assert.equal((await selectCandidateAdmissionRun([refreshedAssociation], { ...identity, baseSha: refreshedBaseSha }, pick))?.id, historical.id,
-    "the run is selected only for the base SHA recorded in its PR association");
-
+  ] }], identity, pick, verifyArtifact), null);
+  const refreshed = { ...historical, pull_requests: [{ ...historical.pull_requests[0], base: { ref: "main", sha: "e".repeat(40) } }] };
+  assert.equal(await selectCandidateAdmissionRun([refreshed], { ...identity, baseSha: "e".repeat(40) }, pick, verifyArtifact), null,
+    "a mutable PR association cannot rebind the old run to a new base");
+  assert.equal(await selectCandidateAdmissionRun([historical], identity, pick, async () => false), null,
+    "missing immutable artifact must fail closed");
+  assert.equal(candidateAdmissionBindingArtifactName({ runId: 42, runAttempt: 1, prNumber: 929, headSha: sha, baseSha }),
+    "factory-admission-binding-run-42-attempt-1-pr-929-head-" + sha + "-base-" + baseSha);
 });
-
 
 test("malformed null CI, Preflight, and Factory jobs fail closed without throwing", () => {
   const ciInput = valid();
