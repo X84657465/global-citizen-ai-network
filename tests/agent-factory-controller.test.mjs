@@ -1240,7 +1240,7 @@ test("V2 plan mode waits while an eligible AI Task Issue is open", async () => {
   const api = {
     async request(path) {
       if (path.includes("/issues?state=open")) {
-        return [{ number: 42, title: "[AI Task] Existing task", state: "open", created_at: "2026-01-01T00:00:00Z" }];
+        return [{ number: 42, title: "[AI Task] Existing task", state: "open", user: { login: "owner" }, created_at: "2026-01-01T00:00:00Z" }];
       }
       if (path.includes("/pulls?state=all")) return [];
       throw new Error("Unexpected GitHub API request: " + path);
@@ -2403,4 +2403,30 @@ test("main-push system-health success rejects stale main SHA and skipped require
     assert.equal(store.state.system.consecutive_failures, 2);
     assert.equal(store.state.system.cooldown_until, new Date(120_000).toISOString());
   }
+});
+
+test("roadmap planner ignores untrusted open task lookalikes and untrusted title collisions", async () => {
+  const title = "[AI Task] Planner: verify Factory roadmap fallback remains Factory-scoped";
+  const open = [
+    { number: 91, title, state: "open", user: { login: "outsider" } },
+    { number: 92, title, state: "open", user: { login: "github-actions[bot]" }, body: "not a planner task" },
+    { number: 93, title, state: "open", user: { login: "owner" }, pull_request: {} },
+  ];
+  const api = { async request(path, options = {}) {
+    if (path.includes("/issues?state=open")) return open;
+    if (path.includes("/pulls?state=all")) return [];
+    if (path.includes("creator=owner")) return [open[2]];
+    if (path.includes("creator=github-actions%5Bbot%5D")) return [open[1]];
+    if (path.endsWith("/issues") && options.method === "POST") {
+      assert.equal(options.body.title, title);
+      return { number: 901 };
+    }
+    throw new Error("Unexpected request: " + path);
+  }};
+  const c = createAgentFactoryController({ store: fakeStore(createInitialFactoryState(1000)), api, repository: "owner/repo", now: () => 2000 });
+  assert.equal((await c.run({ AGENT_FACTORY_MODE: "plan" })).outputs.created_issue_number, 901);
+  open.push({ number: 94, title, state: "open", user: { login: "github-actions[bot]" }, body: "<!-- ai-task-generated-by-planner -->" });
+  const result = await c.run({ AGENT_FACTORY_MODE: "plan" });
+  assert.equal(result.outputs.planner_status, "blocked_by_existing_tasks");
+  assert.equal(result.outputs.pending_tasks, 1);
 });

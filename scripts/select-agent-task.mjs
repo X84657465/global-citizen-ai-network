@@ -1,7 +1,7 @@
 import { appendFileSync } from "node:fs";
 import { collectGitHubPages, collectGitHubHistoryPages } from "../lib/github-pagination.mjs";
 import { hydrateTaskDependencyIssues, taskDependenciesResolved } from "../lib/agent-task-dependencies.mjs";
-import { sortTaskIssues, isMergedTaskPullRequest, isTaskAlreadyPublished } from "../lib/agent-task-queue.mjs";
+import { sortTaskIssues, isMergedTaskPullRequest, isTaskAlreadyPublished, isTrustedTaskIssue } from "../lib/agent-task-queue.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { createFactoryStateStore } from "../lib/agent-factory-state-store.mjs";
 import { persistApiCooldownDeadline } from "../lib/agent-factory-api-cooldown.mjs";
@@ -82,12 +82,7 @@ for (const pull of pulls) {
   if (match && isMergedTaskPullRequest(pull)) mergedTaskIssueNumbers.add(Number(match[1]));
 }
 const ready = issues.filter((issue) =>
-  !issue.pull_request &&
-  issue.state === "open" &&
-  (issue.user?.login?.toLowerCase() === owner ||
-   (issue.user?.login?.toLowerCase() === "github-actions[bot]" &&
-    typeof issue.body === "string" && issue.body.includes("<!-- ai-task-generated-by-planner -->"))) &&
-  typeof issue.title === "string" && issue.title.startsWith("[AI Task]") &&
+  issue.state === "open" && isTrustedTaskIssue(issue, owner) &&
   !isTaskAlreadyPublished(
     issue.number,
     taskStateByIssue[String(issue.number)],
