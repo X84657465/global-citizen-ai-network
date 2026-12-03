@@ -167,12 +167,8 @@ test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle 
   assert.match(step[1], /\$taskFailureSummary = \[string\]\$runResult\.task\.last_error/, "task-scoped failures must expose the bounded SQLite last_error in CI logs");
   assert.match(step[1], /FACTORY_LOCAL_AGENT_FAILURE=/, "the exact local-agent failure must be diagnosable without dumping generated patch contents");
 
-  const { start: buildStart, end: buildEnd } = (() => {
-    const start = coreCi.indexOf("  build:\\n");
-    const next = coreCi.indexOf("  database:\\n", start);
-    assert.ok(start >= 0 && next > start, "Core CI build job must have an explicit boundary");
-    return { start, end: next };
-  })();
+  const buildStart = build.index;
+  const buildEnd = build.index + build[0].length;
   const cleanup = /- name: Reconcile run-scoped Factory sandbox containers and scratch directories\\n([\\s\\S]*?)(?=\\n      - name:|$)/.exec(coreCi.slice(buildStart, buildEnd));
   assert.ok(cleanup, "the persistent Runner must reconcile resources even after task failure or cancellation");
   assert.ok(cleanup[0].includes("if: always() && steps.head-check.outputs.current == 'true'"));
