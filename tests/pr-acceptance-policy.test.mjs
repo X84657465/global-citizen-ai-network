@@ -358,3 +358,12 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
 });
+
+test("required CI job names match the actual workflow job identifiers", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  assert.ok(REQUIRED_CI_JOBS.includes("Supabase migrations, PostgreSQL and RLS integration"));
+  assert.ok(!REQUIRED_CI_JOBS.includes("Windows Supabase migrations, PostgreSQL and RLS integration"));
+  assert.match(workflow, /^  database:\\n/m);
+  assert.match(workflow, /name: Supabase migrations, PostgreSQL and RLS integration/);
+});
