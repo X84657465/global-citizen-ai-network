@@ -1096,7 +1096,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, baseSha: mergedBaseSha/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
   assert.match(policy, /run\.head_sha !== headSha/);
-  assert.match(policy, /run\.display_title !== expectedTitle/);
+  assert.doesNotMatch(policy, /run\.display_title/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
   assert.match(audit, /Trusted candidate admission:/);
 });
@@ -1125,7 +1125,7 @@ test("post-merge audit selects a valid historical admission by exact PR associat
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
     run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
-    display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + baseSha,
+    display_title: "Factory Trusted Candidate Admission",
     updated_at: "2026-12-02T02:59:00Z",
     pull_requests: [{
       number: 929,
@@ -1145,7 +1145,8 @@ test("post-merge audit selects a valid historical admission by exact PR associat
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [{
     ...historical.pull_requests[0], head: { ...historical.pull_requests[0].head, sha: "e".repeat(40) }
   }] }], identity, pick), null, "nested PR head SHA mismatch must fail closed");
-  assert.equal(await selectCandidateAdmissionRun([{ ...historical, display_title: "Factory Trusted Candidate Admission" }], identity, pick), null, "missing immutable run identity must fail closed");
+  assert.equal((await selectCandidateAdmissionRun([{ ...historical, display_title: undefined }], identity, pick))?.id, historical.id,
+    "display_title is not identity evidence and may be absent");
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
     ...historical.pull_requests, { ...historical.pull_requests[0], number: 930 }
   ] }], identity, pick), null, "ambiguous PR association must fail closed");
