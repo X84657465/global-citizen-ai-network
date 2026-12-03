@@ -2871,7 +2871,7 @@ test("candidate recovery checks the exact original attempt and every bounded lat
     [{},true],[{latest:1},true],[{active:true},false],[{success:true},false],
     [{dispatched:2},false],[{dispatched:3},false],[{intermediateSuccess:2},false],
     [{wrongJob:2},false],[{truncated:3},false],[{missing:1},false],
-    [{missing:2},false],[{race:true},false],[{latest:6},false],
+    [{missing:2},false],[{race:true},false],[{latest:1,race:true},false],[{latest:6},false],
   ];
   for (const [opts, recover] of cases) {
     const store = fakeStore(awaitingCandidate());
