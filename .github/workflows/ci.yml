@@ -408,7 +408,7 @@ jobs:
     defaults:
       run:
         shell: pwsh
-    name: Supabase migrations, PostgreSQL and RLS integration
+    name: Windows Supabase migrations, PostgreSQL and RLS integration
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
     if: >-
