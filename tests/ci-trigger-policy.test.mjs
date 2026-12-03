@@ -605,6 +605,9 @@ test("CI executes a bounded real Ollama inference smoke test after API/model hea
   const section = integration.slice(smokeStep, classifyFailure);
   assert.ok(section.includes('OLLAMA_SMOKE_TIMEOUT_MS: "180000"'));
   assert.ok(section.includes("node scripts/ollama-smoke-test.mjs"));
+  const { start: qualityStart, end: qualityEnd } = findJobSection(workflow, "quality");
+  const quality = workflow.slice(qualityStart, qualityEnd);
+  assert.equal(quality.includes("node scripts/ollama-smoke-test.mjs"), false);
 });
 
 test("CI resolves the current task PR and binds candidate outcomes to exact run evidence", () => {
