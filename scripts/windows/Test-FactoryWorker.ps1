@@ -243,6 +243,12 @@ exit /b 1
 '@
     [System.IO.File]::WriteAllText($ghAuthFailurePath, $ghAuthFailure.Trim() + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
     $ghAuthExit = Invoke-FactoryNativeExitCode -Executable $cmd.Source -Arguments @("/c", $ghAuthFailurePath, "auth", "status")
+    if ($ghAuthExit -ne 1) { throw "Native GitHub CLI authentication failure did not preserve exit code 1." }
+
+    $ghAuthSuccessPath = Join-Path $testRoot "gh-auth-success.cmd"
+    [System.IO.File]::WriteAllText($ghAuthSuccessPath, "@echo off`r`nexit /b 0`r`n", [System.Text.Encoding]::ASCII)
+    $ghAuthExit = Invoke-FactoryNativeExitCode -Executable $cmd.Source -Arguments @("/c", $ghAuthSuccessPath, "auth", "status")
+    if ($ghAuthExit -ne 0) { throw "Native GitHub CLI authentication success did not preserve exit code 0." }
   } finally {
     $script:NodeExe = $previousNodeExe
     $script:CliPath = $previousCliPath

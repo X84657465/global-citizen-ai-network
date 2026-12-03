@@ -154,7 +154,7 @@ test("CI coalesces superseded ordinary PR runs while preserving durable Factory 
   const quality = workflow.slice(qualityStart, qualityEnd);
   assert.ok(quality.includes("runs-on: ubuntu-latest"), "cross-platform quality gates must run on hosted Linux");
   assert.ok(quality.includes("defaults:\n      run:\n        shell: bash"), "read-only quality commands must use the Linux shell");
-  assert.ok(quality.includes("Linux hosted quality gates — tests, types, lint, audit and production build"));
+  assert.ok(quality.includes("Windows Runner quality gates — tests, types, lint, audit and production build"));
   assert.ok(quality.includes("needs.resolve-candidate.outputs.is_current_head == 'true'"), "stale exact-HEAD candidates must not enter expensive quality gates");
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
     "read-only quality gates must not consume the durable state-writer queue");

@@ -329,18 +329,23 @@ jobs:
             // Bind changed-file classification to immutable base/head commits. The PR
             // listFiles endpoint is mutable while a PR changes; Compare API identity,
             // terminal commit, authoritative count, and path shape must all agree.
-            const comparisonResponse = await github.request(
-              'GET /repos/{owner}/{repo}/compare/{basehead}',
-              {
-                owner, repo, basehead: pr.base.sha + '...' + headSha,
-                per_page: 100,
-                headers: { accept: 'application/vnd.github+json' }
+            const compareCandidate = async (basehead) => {
+              const requestPage = page => github.request(
+                'GET /repos/{owner}/{repo}/compare/{basehead}',
+                { owner, repo, basehead, page, per_page: 100,
+                  headers: { accept: 'application/vnd.github+json' } }
+              );
+              let page = 1;
+              let response = await requestPage(page);
+              const comparison = response.data;
+              while (/(?:^|[,;]\s*)rel="next"(?:[,;]|$)/.test(response.headers?.link || '')) {
+                response = await requestPage(++page);
               }
-            );
-            const comparison = comparisonResponse.data;
+              const commits = response.data.commits;
+              return { comparison, comparisonHead: Array.isArray(commits) ? commits.at(-1)?.sha : null };
+            };
+            const { comparison, comparisonHead } = await compareCandidate(pr.base.sha + '...' + headSha);
             const comparisonFiles = Array.isArray(comparison.files) ? comparison.files : [];
-            const comparisonHead = Array.isArray(comparison.commits) && comparison.commits.length
-              ? comparison.commits[comparison.commits.length - 1].sha : null;
             const validChangedFile = file => !!file && typeof file === 'object' && !Array.isArray(file) &&
               typeof file.filename === 'string' && file.filename.trim().length > 0 &&
               (file.previous_filename === undefined ||
@@ -466,12 +471,13 @@ jobs:
                 throw new Error('Trusted candidate admission workflow path did not match the required workflow.');
               }
               const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
-                owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', per_page: 100
+                owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha, per_page: 100
               });
               const matchingAdmissionRuns = admissionRuns.filter(run =>
                 run.event === 'pull_request_target' &&
                 normalizeWorkflowPath(run.path) === '.github/workflows/factory-candidate-admission.yml' &&
-                run.head_sha === pr.base.sha &&
+                run.head_sha === headSha &&
+                run.display_title === 'Factory Trusted Candidate Admission — PR #' + prNumber + ' — HEAD ' + headSha + ' — BASE ' + pr.base.sha &&
                 Array.isArray(run.pull_requests) && run.pull_requests.some(candidate =>
                   candidate.number === prNumber &&
                   candidate.head?.sha === headSha &&
@@ -488,7 +494,8 @@ jobs:
                 runId: selectedAdmissionRun ? selectedAdmissionRun.id : null,
                 runAttempt: selectedAdmissionRun ? selectedAdmissionRun.run_attempt : null,
                 headSha, baseSha: pr.base.sha,
-                trustedWorkflowSha: selectedAdmissionRun ? selectedAdmissionRun.head_sha : null,
+                // The trusted job must also prove that its workflow checkout matches the event base.
+                trustedWorkflowSha: selectedAdmissionRun ? pr.base.sha : null,
                 status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
                 jobs: []

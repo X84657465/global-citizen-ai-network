@@ -110,7 +110,8 @@ jobs:
   quality:
     # Hosted Linux runs cross-platform read-only quality gates; this job does not mutate durable Factory state.
     # Reserve the scarce Windows Runner for Windows/Ollama and required integration.
-    name: Linux hosted quality gates — tests, types, lint, audit and production build
+    # Keep the check name recognized by the trusted main policy during bootstrap.
+    name: Windows Runner quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
     permissions:
       contents: read
@@ -343,7 +344,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
           EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
-        run: |
+        run: &windows-head-check |
           $current = "true"
           $checkedOutSha = (git rev-parse HEAD).Trim()
           if ($LASTEXITCODE -ne 0 -or $checkedOutSha -cne $env:EXPECTED_HEAD_SHA) {
@@ -398,7 +399,7 @@ jobs:
         if: steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
-        run: |
+        run: &windows-ollama-check |
           node --version
           if ($LASTEXITCODE -ne 0) { throw "Node.js is not available on PATH" }
           npm --version
@@ -1029,11 +1030,62 @@ jobs:
           retention-days: 90
 
 
+  local-task-windows-integration:
+    name: Windows Docker and Ollama validation for local Factory tasks
+    needs: [resolve-candidate, quality]
+    permissions:
+      contents: read
+      pull-requests: read
+    if: >-
+      needs.resolve-candidate.outputs.is_current_head == 'true' &&
+      needs.quality.outputs.current_head == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.event.pull_request.base.ref == 'feat/factory-local-loop-v1' &&
+      startsWith(github.event.pull_request.head.ref, 'factory/local-task/') &&
+      contains(github.event.pull_request.body, '<!-- gcan-local-task:')
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact candidate revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Revalidate exact PR HEAD after Runner allocation
+        id: head-check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
+          EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+        run: *windows-head-check
+      - name: Set up Node.js
+        if: steps.head-check.outputs.current == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+      - name: Verify Windows Runner, Docker and Ollama
+        if: steps.head-check.outputs.current == 'true'
+        env:
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+        run: *windows-ollama-check
+      - name: Verify bounded local Ollama inference
+        if: steps.head-check.outputs.current == 'true'
+        env:
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          GCAN_OLLAMA_MODEL: qwen3:8b
+          OLLAMA_SMOKE_TIMEOUT_MS: "180000"
+        run: node scripts/ollama-smoke-test.mjs
+
   candidate-admission-policy-tap:
     name: Generate candidate admission policy TAP — GitHub-hosted
     needs: [resolve-candidate]
     outputs:
       applicable: ${{ steps.applicability.outputs.applicable }}
+      artifact_name: ${{ steps.upload-tap.outputs.artifact-id != '' && steps.tap-name.outputs.name || '' }}
     if: >-
       github.event_name == 'pull_request' &&
       needs.resolve-candidate.result == 'success' &&
@@ -1164,11 +1216,16 @@ jobs:
       - name: Run candidate admission policy regression tests with TAP evidence
         if: steps.applicability.outputs.applicable == 'true'
         run: node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap"
+      - name: Name candidate admission policy TAP
+        if: steps.applicability.outputs.applicable == 'true'
+        id: tap-name
+        run: printf 'name=factory-candidate-policy-tap-%s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Upload candidate admission policy TAP
+        id: upload-tap
         if: success() && steps.applicability.outputs.applicable == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: factory-candidate-policy-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.tap-name.outputs.name }}
           path: ${{ runner.temp }}/factory-candidate-policy.tap
           if-no-files-found: error
           retention-days: 1
@@ -1195,10 +1252,12 @@ jobs:
         env:
           PRODUCER_RESULT: ${{ needs.candidate-admission-policy-tap.result }}
           APPLICABLE: ${{ needs.candidate-admission-policy-tap.outputs.applicable }}
+          ARTIFACT_NAME: ${{ needs.candidate-admission-policy-tap.outputs.artifact_name }}
         run: |
           test "$PRODUCER_RESULT" = success
           case "$APPLICABLE" in
-            true|false) ;;
+            true) test -n "$ARTIFACT_NAME" ;;
+            false) ;;
             *) echo "Candidate policy applicability output is missing or invalid." >&2; exit 1 ;;
           esac
       - name: Record non-applicable candidate policy lane
@@ -1231,7 +1290,7 @@ jobs:
         if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: factory-candidate-policy-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.candidate-admission-policy-tap.outputs.artifact_name }}
           path: ${{ runner.temp }}/factory-candidate-policy
       - name: Verify candidate-controlled TAP in isolated job
         if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'

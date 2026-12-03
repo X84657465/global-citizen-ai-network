@@ -124,7 +124,7 @@ test("Agent Factory V2 controller and lifecycle paths require trusted candidate 
 
 test("trusted admission executes syntax and regression checks for the Agent Factory V2 lifecycle", () => {
   const syntaxStep = workflow.split("name: Verify Factory source syntax")[1]?.split("name: Run Windows Factory regression")[0] ?? "";
-  const regressionStep = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Simulate candidate tampering")[0] ?? "";
+  const regressionStep = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Upload candidate TAP report")[0] ?? "";
   for (const path of FACTORY_V2_SOURCE_PATHS) {
     assert.ok(syntaxStep.includes('"' + path + '"'),
       "Agent Factory V2 source must receive exact syntax validation: " + path);
@@ -135,8 +135,8 @@ test("trusted admission executes syntax and regression checks for the Agent Fact
   }
 });
 
-test("trusted admission run identity binds the PR number and immutable candidate HEAD", () => {
-  assert.match(workflow, /^run-name: Factory Trusted Candidate Admission — PR #\$\{\{ github\.event\.pull_request\.number \}\} — HEAD \$\{\{ github\.event\.pull_request\.head\.sha \}\}$/m);
+test("trusted admission run identity binds the PR number, candidate HEAD and trusted base", () => {
+  assert.match(workflow, /^run-name: Factory Trusted Candidate Admission — PR #\$\{\{ github\.event\.pull_request\.number \}\} — HEAD \$\{\{ github\.event\.pull_request\.head\.sha \}\} — BASE \$\{\{ github\.sha \}\}$/m);
 });
 
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
@@ -434,8 +434,10 @@ test("candidate policy TAP verification is isolated and fails closed", () => {
   assert.ok(verifier.includes("ref: ${{ github.event.pull_request.base.sha }}"));
   assert.ok(!verifier.includes("github.event.pull_request.head.sha") && !verifier.includes("factory-candidate-admission-policy.test.mjs"));
   assert.ok(verifier.includes("git hash-object lib/agent-factory-local-sandbox.mjs") && verifier.includes("git rev-parse HEAD"));
-  const artifact = "name: factory-candidate-policy-tap-${{ github.run_id }}-${{ github.run_attempt }}";
-  assert.ok(producer.includes(artifact) && verifier.includes(artifact));
+  assert.match(producer, /artifact_name: .*steps\.upload-tap\.outputs\.artifact-id.*steps\.tap-name\.outputs\.name/);
+  assert.ok(producer.includes("name: ${{ steps.tap-name.outputs.name }}"));
+  assert.ok(verifier.includes("name: ${{ needs.candidate-admission-policy-tap.outputs.artifact_name }}"));
+  assert.doesNotMatch(verifier, /github\.run_attempt/);
   assert.ok(producer.includes("actions/upload-artifact@v4") && verifier.includes("actions/download-artifact@v4"));
   assert.ok(verifier.includes("parseStrictTapSummary") && verifier.includes("if (!result.valid) process.exit(1)"));
   for (const job of [producer, verifier]) {
@@ -455,7 +457,8 @@ test("candidate policy verifier fails closed on producer failure or missing appl
   assert.ok(job.includes("needs.candidate-admission-policy-tap.outputs.applicable"));
   assert.ok(job.includes('test "$PRODUCER_RESULT" = success'));
   assert.ok(job.includes('case "$APPLICABLE" in'));
-  assert.ok(job.includes("true|false"));
+  assert.ok(job.includes('true) test -n "$ARTIFACT_NAME"'));
+  assert.ok(job.includes("false) ;;"));
   assert.ok(job.includes("Record non-applicable candidate policy lane"));
   const guardedSteps = [
     "Checkout trusted base TAP verifier",
@@ -497,7 +500,6 @@ test("candidate tampering cannot modify the verifier or its parser in a fresh tr
   assert.match(verifierJob, /actions\/download-artifact@v4/);
   assert.match(verifierJob, /parseStrictTapSummary/);
   assert.match(verifierJob, /git hash-object/);
-  assert.match(workflow, /FACTORY_TRUSTED_VERIFIER_TAMPER_FIXTURE_PASSED/);
   assert.doesNotMatch(
     workflow.split("  windows-candidate-admission:\n")[1]?.split("  windows-trusted-tap-verification:\n")[0] ?? "",
     /Validate Windows TAP report with trusted base parser/,

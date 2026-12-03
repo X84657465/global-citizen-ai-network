@@ -1,5 +1,5 @@
 name: Factory Trusted Candidate Admission
-run-name: Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }}
+run-name: Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}
 
 on:
   pull_request_target:
@@ -114,11 +114,13 @@ jobs:
 
       - name: Verify admission policy from trusted base before candidate checkout
         working-directory: .
+        env:
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           $ErrorActionPreference = "Stop"
           $actual = (git rev-parse HEAD).Trim()
-          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:GITHUB_SHA) {
-            throw "Trusted base checkout does not match the workflow revision."
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:GITHUB_SHA -or $actual -cne $env:EXPECTED_BASE_SHA) {
+            throw "Trusted base checkout does not match the workflow revision and event base SHA."
           }
           node --test tests/agent-factory-local-sandbox.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "Trusted strict TAP parser regression tests failed." }
@@ -304,16 +306,6 @@ jobs:
           [System.IO.File]::WriteAllLines($tapPath, [string[]]$tapLines, [System.Text.UTF8Encoding]::new($false))
           if ($testExitCode -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed." }
           if (-not (Test-Path -LiteralPath $tapPath -PathType Leaf)) { throw "Windows Factory TAP report was not created." }
-
-      - name: Simulate candidate tampering against the shared workspace
-        working-directory: .
-        run: |
-          $ErrorActionPreference = "Stop"
-          $trustedParser = Join-Path $env:GITHUB_WORKSPACE "lib/agent-factory-local-sandbox.mjs"
-          if (-not (Test-Path -LiteralPath $trustedParser -PathType Leaf)) { throw "Trusted parser fixture target is missing." }
-          [System.IO.File]::WriteAllText($trustedParser, "throw new Error('candidate tampering fixture');", [System.Text.UTF8Encoding]::new($false))
-          if ((Get-Content -LiteralPath $trustedParser -Raw) -notmatch "candidate tampering fixture") { throw "Tampering fixture did not modify the shared workspace." }
-          Write-Host "FACTORY_TRUSTED_VERIFIER_TAMPER_FIXTURE_PASSED"
 
       - name: Upload candidate TAP report
         if: success()

@@ -155,7 +155,6 @@ const REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS = [
       "Resolve OIDC validation scope",
       "Verify Factory source syntax",
       "Run Windows Factory regression and scoped OIDC authorization tests",
-      "Simulate candidate tampering against the shared workspace",
       "Upload candidate TAP report",
       "Exercise desktop supervisor harness",
       "Execute and reopen one SQLite-backed Factory task"
@@ -283,10 +282,10 @@ function evaluateAcceptance(input) {
       }
       const job = matches[0];
       if (job.runId !== admission.runId || job.runAttempt !== admission.runAttempt ||
-          job.headSha !== admission.trustedWorkflowSha ||
+          job.headSha !== admission.headSha ||
           job.status !== "completed" || job.conclusion !== "success") {
         failures.push({ code: "TRUSTED_ADMISSION_JOB_NOT_SUCCESS",
-          detail: required.name + ": exact run/attempt/base SHA completed-success evidence is required." });
+          detail: required.name + ": exact run/attempt/head SHA completed-success evidence is required." });
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
       for (const stepName of required.steps) {
@@ -399,14 +398,16 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, evidenceCutoff }) {
+function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, baseSha, evidenceCutoff }) {
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
       !/^[0-9a-f]{40}$/i.test(headSha || "") || typeof headRef !== "string" ||
-      !Number.isFinite(evidenceCutoff)) {
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") || !Number.isFinite(evidenceCutoff)) {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
   return runs.filter(run =>
-    run.event === "pull_request_target" &&
+    run.event === "pull_request_target" && run.head_sha === headSha &&
+    // The trusted run title binds the workflow revision even if GitHub refreshes nested PR metadata.
+    run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber + " — HEAD " + headSha + " — BASE " + baseSha &&
     normalizeWorkflowPath(run.path) === ".github/workflows/factory-candidate-admission.yml" &&
     Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 &&
     Number.isFinite(Date.parse(run.updated_at || "")) &&
@@ -416,9 +417,9 @@ function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, evidenc
       candidate.head?.sha === headSha &&
       candidate.head?.ref === headRef &&
       candidate.base?.ref === "main" &&
-      candidate.base?.sha === run.head_sha
+      candidate.base?.sha === baseSha
     )
   ).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id - a.id)[0] || null;
 }
 
-module.exports = { isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };

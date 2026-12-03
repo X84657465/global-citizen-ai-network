@@ -401,7 +401,7 @@ test("merge audit fails closed when timestamps are missing or reviews were submi
   assert.match(source, /Number\.isFinite\(attemptCompletedAt\)/);
   assert.match(source, /Number\.isFinite\(completedAt\)/);
   assert.match(source, /Number\.isFinite\(submittedAt\)/);
-  assert.match(source, /DISMISSED reviews are conservatively treated as non-approvals/);
+  assert.match(source, /REVIEW_HISTORY_INSUFFICIENT/);
 });
 
 test("acceptance HOLD does not automatically convert a Ready PR to Draft", async () => {
@@ -483,7 +483,7 @@ test("trusted PR acceptance uses one immutable base/head changed-file inventory"
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
-  assert.match(source, /basehead: pr\.base\.sha \+ '\.\.\.' \+ headSha/);
+  assert.match(source, /compareCandidate\(pr\.base\.sha \+ '\.\.\.' \+ headSha\)/);
   assert.match(source, /comparison\.base_commit\?\.sha === pr\.base\.sha/);
   assert.match(source, /comparisonHead === headSha/);
   assert.match(source, /pr\.changed_files <= 300/);
@@ -549,7 +549,7 @@ test("acceptance only trusts complete immutable changed-file snapshots", async (
   const begin = source.indexOf("            const comparisonFiles = ");
   const end = source.indexOf("            const preflightApplicable = ", begin);
   assert.ok(begin >= 0 && end > begin);
-  const validate = new Function("pr", "headSha", "comparison",
+  const validate = new Function("pr", "headSha", "comparison", "comparisonHead",
     source.slice(begin, end) + "return { inventoryComplete, changedFiles };");
   const base = "a".repeat(40);
   const exact = { base_commit: { sha: base }, commits: [{ sha }] };
@@ -567,7 +567,8 @@ test("acceptance only trusts complete immutable changed-file snapshots", async (
     ["missing files at zero count", 0, undefined, {}, false],
     ["explicit empty list", 0, [], {}, true],
   ]) {
-    const result = validate({ base: { sha: base }, changed_files: changedCount }, sha, { ...exact, files, ...overrides });
+    const comparison = { ...exact, files, ...overrides };
+    const result = validate({ base: { sha: base }, changed_files: changedCount }, sha, comparison, comparison.commits.at(-1)?.sha);
     assert.equal(result.inventoryComplete, expected, name);
     if (expected) assert.deepEqual(result.changedFiles, files, name);
     else assert.equal(result.changedFiles[0].filename, "__incomplete_immutable_changed_file_inventory__", name);
@@ -955,27 +956,40 @@ test("merge audit rejects conflicting effective exact-head reviews at the merge 
   const start = source.indexOf("const latestReviewByUser = new Map();");
   const end = source.indexOf("const evaluation = evaluateAcceptance", start);
   assert.ok(start >= 0 && end > start);
-  const reduce = new Function("reviews", "pr", "headSha", "evidenceCutoff",
-    source.slice(start, end) + "return { approved, hasCurrentHeadChangesRequested };");
+  const reduce = new Function("reviews", "timeline", "pr", "headSha", "evidenceCutoff",
+    source.slice(start, end) + "return { approved, hasCurrentHeadChangesRequested, reviewHistoryComplete };");
   const review = (login, state, commit_id = sha, submitted_at = "2026-12-01T00:00:00Z") =>
-    ({ user: { login }, state, commit_id, submitted_at });
+    ({ id: login === "qa" ? 1 : 2, user: { login }, state, commit_id, submitted_at });
   const approval = review("qa", "APPROVED");
   const block = review("security", "CHANGES_REQUESTED");
   const later = "2026-12-01T01:00:00Z";
+  const dismissal = (review_id, state, created_at = later) => ({
+    event: "review_dismissed", created_at, dismissed_review: { review_id, state }
+  });
+  const dismissedBlock = { ...block, state: "DISMISSED" };
+  const dismissedApproval = { ...approval, state: "DISMISSED" };
   const cases = [
     ["approval only", [approval], true, false],
     ["conflicting reviewers", [approval, block], false, true],
     ["later approval supersedes block", [approval, block, review("security", "APPROVED", sha, later)], true, false],
-    ["dismissed block", [approval, block, review("security", "DISMISSED", sha, later)], true, false],
+    ["block dismissed before merge", [approval, dismissedBlock], true, false, [dismissal("2", "changes_requested")]],
+    ["block dismissed after merge", [approval, dismissedBlock], false, true,
+      [dismissal("2", "changes_requested", "2026-12-03T00:00:00Z")]],
+    ["approval dismissed after merge", [dismissedApproval], true, false,
+      [dismissal(1, "approved", "2026-12-03T00:00:00Z")]],
+    ["approval dismissed before merge", [dismissedApproval], false, false, [dismissal(1, "approved")]],
+    ["unrelated dismissal is insufficient", [approval, dismissedBlock], false, false, [dismissal(1, "approved")], false],
+    ["missing dismissal time is insufficient", [approval, dismissedBlock], false, false,
+      [dismissal(2, "changes_requested", "invalid")], false],
     ["comment does not clear block", [approval, block, review("security", "COMMENTED", sha, later)], false, true],
     ["author block excluded", [approval, review("author", "CHANGES_REQUESTED")], true, false],
     ["stale head block excluded", [approval, review("security", "CHANGES_REQUESTED", "b".repeat(40))], true, false],
     ["post-merge block excluded", [approval, review("security", "CHANGES_REQUESTED", sha, "2026-12-03T00:00:00Z")], true, false],
     ["author approval insufficient", [review("author", "APPROVED")], false, false],
   ];
-  for (const [name, reviews, approved, hasCurrentHeadChangesRequested] of cases) {
-    const result = reduce([...reviews], { user: { login: "author" } }, sha, Date.parse("2026-12-02"));
-    assert.deepEqual(result, { approved, hasCurrentHeadChangesRequested }, name);
+  for (const [name, reviews, approved, hasCurrentHeadChangesRequested, timeline = [], reviewHistoryComplete = true] of cases) {
+    const result = reduce([...reviews], timeline, { user: { login: "author" } }, sha, Date.parse("2026-12-02"));
+    assert.deepEqual(result, { approved, hasCurrentHeadChangesRequested, reviewHistoryComplete }, name);
     assert.equal(evaluateAcceptance(valid({
       hasCurrentHeadApproval: result.approved,
       hasCurrentHeadChangesRequested: result.hasCurrentHeadChangesRequested,
@@ -990,7 +1004,7 @@ test("merge audit uses terminal attempt updated_at only as a conservative histor
   const start = source.indexOf("const attemptCompletionEvidence =");
   const end = source.indexOf("const summary =", start);
   const gateStart = source.indexOf("const attemptBeforeMerge =", end);
-  const gateEnd = source.indexOf("if (attemptBeforeMerge && jobsBeforeMerge)", gateStart);
+  const gateEnd = source.indexOf("const completeJobSet", gateStart);
   assert.ok(start >= 0 && end > start && gateStart > end && gateEnd > gateStart);
   const evaluate = new Function("attempt", "selectedJobs", "run", "attemptNumber", "evidenceCutoff",
     source.slice(start, end) + source.slice(gateStart, gateEnd) + "return attemptBeforeMerge && jobsBeforeMerge;");
@@ -1028,7 +1042,7 @@ test("trusted candidate admission is required as an exact base-bound run for app
     event: "pull_request_target", runId, runAttempt, headSha: sha, baseSha,
     trustedWorkflowSha: baseSha, status: "completed", conclusion: "success",
     jobs: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(required => ({
-      name: required.name, runId, runAttempt, headSha: baseSha,
+      name: required.name, runId, runAttempt, headSha: sha,
       status: "completed", conclusion: "success",
       steps: required.steps.map(name => ({ name, status: "completed", conclusion: "success" }))
     }))
@@ -1070,10 +1084,10 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
   assert.match(acceptance, /factoryCandidateApplicable \|\| candidateAdmissionPolicyApplicable/);
-  assert.match(audit, /factoryAdmissionApplicable \|\| candidatePolicyAdmissionApplicable/);
+  assert.match(audit, /factoryAdmissionApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
-  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, evidenceCutoff/);
+  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, baseSha: pr\.base\.sha, evidenceCutoff/);
   assert.match(policy, /Date\.parse\(run\.updated_at\) <= evidenceCutoff/);
   assert.match(policy, /candidate\.head\?\.sha === headSha/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
@@ -1103,7 +1117,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const historical = {
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
-    run_attempt: 1, head_sha: baseSha,
+    run_attempt: 1, head_sha: sha,
+    display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + baseSha,
     updated_at: "2026-12-02T02:59:00Z",
     pull_requests: [{
       number: 929,
@@ -1114,9 +1129,14 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const allPaginatedRuns = [...unrelated, historical];
   assert.equal(allPaginatedRuns.slice(0, 100).some(run => run.id === historical.id), false,
     "the valid historical admission is outside page one");
-  assert.equal(selectCandidateAdmissionRun(allPaginatedRuns, {
-    prNumber: 929, headSha: sha, headRef: "factory/candidate", evidenceCutoff
-  })?.id, historical.id);
+  const identity = { prNumber: 929, headSha: sha, headRef: "factory/candidate", baseSha, evidenceCutoff };
+  assert.equal(selectCandidateAdmissionRun(allPaginatedRuns, identity)?.id, historical.id);
+  assert.equal(selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }), null);
+  assert.equal(selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity), null);
+  const staleBase = { ...historical, display_title: historical.display_title.replace(baseSha, "e".repeat(40)) };
+  assert.equal(selectCandidateAdmissionRun([staleBase], identity), null,
+    "refreshed nested PR metadata cannot rebind a run created on an older main");
+
 });
 
 
@@ -1145,7 +1165,7 @@ test("acceptance changed-file inventory is bound to immutable base/head SHAs and
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /GET \/repos\/\{owner\}\/\{repo\}\/compare\/\{basehead\}/);
-  assert.match(source, /basehead: pr\.base\.sha \+ '\.\.\.' \+ headSha/);
+  assert.match(source, /compareCandidate\(pr\.base\.sha \+ '\.\.\.' \+ headSha\)/);
   assert.match(source, /comparison\.base_commit\?\.sha === pr\.base\.sha/);
   assert.match(source, /comparisonHead === headSha/);
   assert.match(source, /pr\.changed_files <= 300/);
@@ -1168,4 +1188,84 @@ test("incomplete inventory retains candidate policy applicability through final 
   assert.equal(compute(false, [{ filename: "__incomplete_immutable_changed_file_inventory__" }], classify), true);
   assert.equal(compute(true, [{ filename: "README.md" }], classify), false);
   assert.equal(compute(true, [{ filename: ".github/workflows/factory-candidate-admission.yml" }], classify), true);
+});
+
+test("acceptance follows all Compare pages with the same SHAs and uses only the first page's files", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const compareCandidate =");
+  const end = source.indexOf("const validChangedFile =", start);
+  assert.ok(start >= 0 && end > start);
+  const compare = new Function("github", "owner", "repo", "pr", "headSha",
+    `return (async () => { ${source.slice(start, end)} return { comparisonFiles, comparisonHead }; })();`);
+  const base = "b".repeat(40);
+  const files = [{ filename: "first-page.txt" }];
+  const pages = [
+    { headers: { link: '<https://example.invalid/?page=2>; rel="next", <https://example.invalid/?page=3>; rel="last"' },
+      data: { files, commits: [{ sha: "1".repeat(40) }] } },
+    { headers: { link: '<https://example.invalid/?page=3>; rel="next"' },
+      data: { files: [{ filename: "ignore.txt" }], commits: [{ sha: "2".repeat(40) }] } },
+    { headers: { link: '<https://example.invalid/?page=2>; rel="prev"' }, data: { commits: [{ sha }] } },
+  ];
+  let calls = 0;
+  const github = { request: async (route, { basehead, page }) => {
+    assert.equal(route, "GET /repos/{owner}/{repo}/compare/{basehead}");
+    assert.equal(basehead, base + "..." + sha);
+    assert.equal(page, ++calls);
+    return pages[page - 1];
+  } };
+  assert.deepEqual(await compare(github, "owner", "repo", { base: { sha: base } }, sha),
+    { comparisonFiles: files, comparisonHead: sha });
+  assert.equal(calls, 3);
+});
+
+test("merge audit selects one historical attempt with the Linux quality alias and both TAP jobs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const selectPreMergeAttempt =");
+  const end = source.indexOf("const mergeSha =", start);
+  assert.ok(start >= 0 && end > start);
+  const { REQUIRED_CANDIDATE_ADMISSION_JOBS, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
+  const workflowPath = ".github/workflows/ci.yml";
+  const run = { id: 42, head_sha: sha, head_branch: "candidate", event: "pull_request", path: workflowPath,
+    run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main" } }] };
+  const pr = { number: 1000, head: { sha, ref: "candidate" }, base: { ref: "main" } };
+  const quality = REQUIRED_CI_JOBS[1];
+  const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
+  const requiredSteps = REQUIRED_CANDIDATE_ADMISSION_JOBS;
+  const started = "2026-12-02T02:00:00Z";
+  const cutoff = Date.parse("2026-12-02T04:00:00Z");
+  const job = (attempt, name, steps = []) => ({ name, run_id: run.id, run_attempt: attempt, status: "completed",
+    conclusion: "success", completed_at: "2026-12-02T02:10:00Z",
+    steps: steps.map(step => ({ name: step, status: "completed", conclusion: "success" })) });
+  const jobs = (attempt, includeVerifier) => [
+    job(attempt, linux),
+    ...requiredSteps.map(({ name, steps }, index) => job(attempt, name, index === 1 && !includeVerifier ? [] : steps)),
+  ];
+  let firstAttemptJobs = jobs(1, true);
+  const github = {
+    request: async (_, { attempt_number }) => ({ data: { ...run, run_attempt: attempt_number, status: "completed",
+      conclusion: "success", run_started_at: started, updated_at: `2026-12-02T0${attempt_number + 1}:30:00Z` } }),
+    rest: { actions: {
+      listWorkflowRuns: async () => ({ data: { workflow_runs: [run] } }),
+      listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
+        jobs: attempt_number === 1 ? firstAttemptJobs : jobs(2, false)
+      } }),
+    } },
+  };
+  const select = new Function("github", "owner", "repo", "pr", "evidenceCutoff", "matchesRequiredJobName",
+    "matchesPullRequestRun", "isMetadataOnlyCiRun", "normalizeWorkflowPath",
+    source.slice(start, end) + "return selectPreMergeAttempt;")(
+    github, "owner", "repo", pr, cutoff, matchesRequiredJobName, matchesPullRequestRun,
+    () => false, path => path);
+  const input = { workflow: { id: 7 }, workflowPath, event: "pull_request", headSha: sha, headBranch: "candidate",
+    requiredJobNames: [quality, ...requiredSteps.map(required => required.name)], requiredSteps };
+  const result = await select(input);
+  assert.equal(result.runAttempt, 1);
+  assert.equal(result.jobs[0].name, linux);
+  assert.deepEqual(result.jobs[2].steps.map(step => step.name), requiredSteps[1].steps);
+
+  firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
+  const duplicateResult = await select(input);
+  assert.notEqual(duplicateResult.conclusion, "success", "two names for the same gate must not be accepted");
 });
