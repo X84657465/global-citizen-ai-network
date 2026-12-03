@@ -154,7 +154,7 @@ Before any integration can be enabled, tests must use disposable non-production 
 2. User A cannot read User B's private receipt by direct ID, list query, pagination, cache hit, or timing side channel.
 3. Workspace member removal and grant revocation prevent subsequent reads.
 4. A caller cannot override owner, tenant, workspace, audience, or role using request parameters or headers.
-5. Expired and withdrawn receipts are not served, including through caches; every v1 receipt must have a non-null, finite `expires_at`; any null or missing expiry is rejected.
+5. Expired and withdrawn receipts are not served, including through caches; every v1 receipt must have a non-null, finite `expires_at`; any null or missing expiry is rejected. For an expired receipt already present in the consumer's local cache, the read/validation path must delete the matching cache entry (not merely refuse to render the response); a regression test must assert that the entry is absent after validation and that a subsequent read cannot resurrect or serve the stale cached copy. Test natural expiry separately from withdrawal and authorization revocation, and assert each invalidation path independently.
 6. Missing, malformed, expired, revoked, wrong-audience, and insufficient-scope credentials fail closed.
 7. Unknown fields, unknown major versions, malformed timestamps, oversized payloads, and invalid provenance are rejected.
 8. Producer outage, timeout, rate limiting, and malformed responses do not cause fallback to private Factory data or stale authorization.
