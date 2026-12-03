@@ -34,10 +34,16 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
     const generatedTestPath = join(testsDir, "factory-local-agent-e2e-generated.test.mjs");
     writeFileSync(generatedTestPath, generatedTest, "utf8");
 
+    // Node's test runner sets NODE_TEST_CONTEXT. Remove it so the child Node
+    // process starts an independent test run instead of skipping recursive tests.
+    const generatedTestEnv = { ...process.env };
+    delete generatedTestEnv.NODE_TEST_CONTEXT;
+
     writeFileSync(documentPath, document, "utf8");
     const positive = spawnSync(process.execPath, ["--test", generatedTestPath], {
       cwd: fixtureRoot,
-      encoding: "utf8"
+      encoding: "utf8",
+      env: generatedTestEnv
     });
     assert.equal(positive.error, undefined, positive.error?.message);
     assert.equal(positive.status, 0, positive.stdout + positive.stderr);
@@ -45,7 +51,8 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
     writeFileSync(documentPath, document.replace(marker, "GCAN_FACTORY_AGENT_E2E=REMOVED"), "utf8");
     const negative = spawnSync(process.execPath, ["--test", generatedTestPath], {
       cwd: fixtureRoot,
-      encoding: "utf8"
+      encoding: "utf8",
+      env: generatedTestEnv
     });
     assert.equal(negative.error, undefined, negative.error?.message);
     assert.notEqual(
