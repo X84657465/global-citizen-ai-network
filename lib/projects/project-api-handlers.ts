@@ -1,6 +1,21 @@
+type ProjectQueryResult = { data: unknown; error: unknown };
+
+type ProjectQuery = PromiseLike<ProjectQueryResult> & {
+  select: (columns: string) => ProjectQuery;
+  eq: (column: string, value: string) => ProjectQuery;
+  order: (column: string, options: { ascending: boolean }) => ProjectQuery;
+  limit: (count: number) => ProjectQuery;
+  is: (column: string, value: null) => ProjectQuery;
+  insert: (values: Record<string, unknown>) => ProjectQuery;
+  update: (values: Record<string, unknown>) => ProjectQuery;
+  delete: () => ProjectQuery;
+  maybeSingle: () => Promise<ProjectQueryResult>;
+  single: () => Promise<ProjectQueryResult>;
+};
+
 type ProjectAuth = {
   supabase: {
-    from: (table: string) => any;
+    from: (table: "projects") => ProjectQuery;
   };
   user: { id: string };
 };
