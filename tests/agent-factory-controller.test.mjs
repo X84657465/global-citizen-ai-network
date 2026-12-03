@@ -2865,3 +2865,44 @@ test("candidate recovery isolates missing run, job and PR evidence without consu
   assert.equal(reopened.state.system.candidate_dispatch_scan_cursor,11);
   assert.ok(Object.values(reopened.state.tasks).slice(0,10).every(task=>task.candidate_dispatch_retry_at===undefined));
 });
+
+test("candidate recovery checks the exact original attempt and every bounded later rerun", async () => {
+  const cases = [
+    [{},true],[{latest:1},true],[{active:true},false],[{success:true},false],
+    [{dispatched:2},false],[{dispatched:3},false],[{intermediateSuccess:2},false],
+    [{wrongJob:2},false],[{truncated:3},false],[{missing:1},false],
+    [{missing:2},false],[{race:true},false],[{latest:6},false],
+  ];
+  for (const [opts, recover] of cases) {
+    const store = fakeStore(awaitingCandidate());
+    let reads=0;
+    const run=(attempt,status="completed",conclusion="failure")=>({id:123456,run_attempt:attempt,
+      path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40),status,conclusion});
+    const api={async request(path) {
+      if(path.endsWith("/runs/123456")){
+        reads++;
+        return run(opts.latest??3,opts.active||opts.race&&reads>1?"in_progress":"completed",opts.success?"success":"failure");
+      }
+      const match=/\/attempts\/(\d+)(\/jobs\?.*)?$/.exec(path);
+      if(match){
+        const attempt=Number(match[1]);
+        if(opts.missing===attempt)throw Object.assign(Error("missing"),{status:404});
+        if(!match[2])return run(attempt,"completed",opts.intermediateSuccess===attempt?"success":"failure");
+        return {total_count:opts.truncated===attempt?2:1,jobs:[{
+          name:"Dispatch exact candidate CI after durable publication",run_id:123456,
+          run_attempt:opts.wrongJob===attempt?attempt+1:attempt,status:"completed",
+          conclusion:opts.dispatched===attempt?"success":attempt===1?"failure":"skipped",
+        }]};
+      }
+      if(path.endsWith("/pulls/88"))return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},
+        base:{ref:"main",repo:{full_name:"owner/repo"}},
+        head:{ref:"ai-task/issue-42-abcdef123456",sha:"b".repeat(40),repo:{full_name:"owner/repo"}}};
+      throw Error("unexpected request "+path);
+    }};
+    const controller=createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
+    const result=await controller.run({AGENT_FACTORY_MODE:"check"});
+    assert.equal(result.outputs.recovery_candidate_pr_number,recover?88:"",JSON.stringify(opts));
+    assert.equal(store.writes,Number(recover));
+    assert.equal(Boolean(store.state.tasks["42"].candidate_dispatch_retry_at),recover);
+  }
+});
