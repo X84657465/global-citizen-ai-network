@@ -1,5 +1,5 @@
 name: Factory Trusted Candidate Admission
-run-name: Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}
+run-name: "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}"
 
 on:
   pull_request_target:
@@ -167,22 +167,49 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_BASE: ${{ github.sha }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           $ErrorActionPreference = "Stop"
-          if ($env:EXPECTED_BASE -notmatch '^[0-9a-f]{40}$' -or $env:EXPECTED_HEAD -notmatch '^[0-9a-f]{40}$') {
-            throw "OIDC scope requires immutable base and candidate SHAs."
+          if ($env:EXPECTED_BASE -notmatch '^[0-9a-f]{40}$' -or $env:EXPECTED_HEAD -notmatch '^[0-9a-f]{40}$' -or $env:PR_NUMBER -notmatch '^[1-9][0-9]*$') {
+            throw "OIDC scope requires immutable base and candidate SHAs and a PR number."
           }
           $apiBase = $env:GITHUB_API_URL
           if ([string]::IsNullOrWhiteSpace($apiBase)) { $apiBase = "https://api.github.com" }
-          $uri = "$($apiBase.TrimEnd('/'))/repos/$env:GITHUB_REPOSITORY/compare/$($env:EXPECTED_BASE)...$($env:EXPECTED_HEAD)?per_page=1"
+          $repoUri = "$($apiBase.TrimEnd('/'))/repos/$env:GITHUB_REPOSITORY"
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
-          $comparison = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get
-          if ($comparison.base_commit.sha -cne $env:EXPECTED_BASE -or $null -eq $comparison.files) {
+          $pr = Invoke-RestMethod -Uri "$repoUri/pulls/$env:PR_NUMBER" -Headers $headers -Method Get
+          if ($pr.number -ne [long]$env:PR_NUMBER -or $pr.base.sha -cne $env:EXPECTED_BASE -or
+              $pr.head.sha -cne $env:EXPECTED_HEAD -or ($pr.changed_files -isnot [int] -and $pr.changed_files -isnot [long]) -or
+              $pr.changed_files -lt 0 -or $pr.changed_files -gt 300) {
+            throw "OIDC scope requires a trusted file count for the same immutable comparison."
+          }
+          $uri = "$repoUri/compare/$($env:EXPECTED_BASE)...$($env:EXPECTED_HEAD)?per_page=100"
+          $page = 1
+          $response = Invoke-WebRequest -UseBasicParsing -Uri "$uri&page=$page" -Headers $headers -Method Get
+          $comparison = $response.Content | ConvertFrom-Json
+          if ($comparison.base_commit.sha -cne $env:EXPECTED_BASE -or $comparison.files -isnot [array]) {
             throw "Immutable comparison does not contain the expected base and file evidence."
           }
           $changedFiles = @($comparison.files)
-          # The Compare API includes at most 300 changed files, on its first page.
-          if ($changedFiles.Count -ge 300) { throw "OIDC comparison may be truncated; refusing an incomplete scope decision." }
+          $lastPage = $comparison
+          while ([string]($response.Headers["Link"] -join ",") -match 'rel="next"') {
+            $page++
+            $response = Invoke-WebRequest -UseBasicParsing -Uri "$uri&page=$page" -Headers $headers -Method Get
+            $lastPage = $response.Content | ConvertFrom-Json
+          }
+          if ($lastPage.commits.Count -eq 0 -or $lastPage.commits[-1].sha -cne $env:EXPECTED_HEAD -or
+              $changedFiles.Count -ne $pr.changed_files) {
+            throw "OIDC comparison head or file count could not be confirmed."
+          }
+          $seen = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+          foreach ($file in $changedFiles) {
+            if ($null -eq $file -or $file.filename -isnot [string] -or [string]::IsNullOrWhiteSpace($file.filename) -or
+                -not $seen.Add($file.filename) -or
+                (($file.PSObject.Properties["previous_filename"] -or $file.status -eq "renamed") -and
+                  ($file.previous_filename -isnot [string] -or [string]::IsNullOrWhiteSpace($file.previous_filename)))) {
+              throw "OIDC comparison contains malformed or duplicate paths."
+            }
+          }
           $oidcSource = "lib/agent-factory-coordinator-oidc-identity.mjs"
           $oidcTest = "tests/agent-factory-coordinator-oidc-identity.test.mjs"
           $oidcPaths = @($oidcSource, $oidcTest, "scripts/factory-coordinator-smoke-test.mjs")

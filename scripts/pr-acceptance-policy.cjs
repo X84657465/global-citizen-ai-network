@@ -329,14 +329,17 @@ function evaluateAcceptance(input) {
   }
   const factory = input.factory || { applicable: false, status: "not_applicable" };
   if (factory.applicable) {
+    const trustedDispatch = factory.event === "workflow_dispatch" &&
+      /^[0-9a-f]{40}$/i.test(input.currentBaseSha || "") && factory.trustedBaseSha === input.currentBaseSha;
+    const factoryJobSha = trustedDispatch ? factory.trustedBaseSha : factory.headSha;
     if (factory.headSha !== input.currentHeadSha ||
         !Number.isSafeInteger(factory.workflowId) || factory.workflowId < 1 ||
         factory.workflowPath !== ".github/workflows/factory-local-loop-windows-validation.yml" ||
-        factory.event !== "pull_request" ||
+        (factory.event !== "pull_request" && !trustedDispatch) ||
         !Number.isSafeInteger(factory.runId) || factory.runId < 1 ||
         !Number.isSafeInteger(factory.runAttempt) || factory.runAttempt < 1) {
       failures.push({ code: "FACTORY_RUN_IDENTITY_INVALID",
-        detail: "Applicable Factory E2E requires the exact trusted workflow path, pull_request event, current HEAD SHA, run ID, and attempt." });
+        detail: "Applicable Factory E2E requires the exact trusted workflow path, authorized event, current HEAD SHA, run ID, and attempt." });
     }
     if (factory.status !== "completed" || factory.conclusion !== "success") {
       failures.push({ code: "FACTORY_NOT_SUCCESS",
@@ -349,13 +352,16 @@ function evaluateAcceptance(input) {
         detail: `Expected exactly one ${REQUIRED_FACTORY_JOB} job in Factory run ${factory.runId || "UNKNOWN"} attempt ${factory.runAttempt || "UNKNOWN"}; observed ${requiredFactoryJobs.length}.` });
     } else {
       const job = requiredFactoryJobs[0];
-      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factory.headSha ||
+      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factoryJobSha ||
           job.status !== "completed" || job.conclusion !== "success") {
         failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
           detail: `${REQUIRED_FACTORY_JOB}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and be completed/success; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
-      for (const name of REQUIRED_FACTORY_STEPS) {
+      const requiredSteps = trustedDispatch
+        ? [...REQUIRED_FACTORY_STEPS, "Authorize exact privileged Factory PR", "Confirm checkout of authorized Factory PR"]
+        : REQUIRED_FACTORY_STEPS;
+      for (const name of requiredSteps) {
         const matches = steps.filter(step => step?.name === name);
         if (matches.length !== 1) {
           failures.push({ code: matches.length === 0 ? "FACTORY_STEP_MISSING" : "FACTORY_STEP_DUPLICATE",
@@ -398,20 +404,18 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, baseSha, evidenceCutoff }) {
+async function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, baseSha }, selectAttempt) {
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
       !/^[0-9a-f]{40}$/i.test(headSha || "") || typeof headRef !== "string" ||
-      !/^[0-9a-f]{40}$/i.test(baseSha || "") || !Number.isFinite(evidenceCutoff)) {
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
-  return runs.filter(run =>
+  const matching = runs.filter(run =>
     run.event === "pull_request_target" && run.head_sha === headSha &&
     // The trusted run title binds the workflow revision even if GitHub refreshes nested PR metadata.
     run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber + " — HEAD " + headSha + " — BASE " + baseSha &&
     normalizeWorkflowPath(run.path) === ".github/workflows/factory-candidate-admission.yml" &&
     Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 &&
-    Number.isFinite(Date.parse(run.updated_at || "")) &&
-    Date.parse(run.updated_at) <= evidenceCutoff &&
     Array.isArray(run.pull_requests) && run.pull_requests.some(candidate =>
       candidate.number === prNumber &&
       candidate.head?.sha === headSha &&
@@ -419,7 +423,8 @@ function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, baseSha
       candidate.base?.ref === "main" &&
       candidate.base?.sha === baseSha
     )
-  ).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.id - a.id)[0] || null;
+  );
+  return matching.length ? selectAttempt(matching) : null;
 }
 
 module.exports = { REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };

@@ -14,10 +14,12 @@ test("Factory Windows E2E cancels stale synchronize runs only within the matchin
   assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
   assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"),
     "a synchronize event must supersede the obsolete SHA within that PR's isolated concurrency group");
-  const admission = /^    if: (.+)$/m.exec(workflow);
+  const admission = /^    if: >-\n([\s\S]+?)\n    name: Windows local queue/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
-  assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))",
-    "only the two explicitly authorized same-repository owner PRs may acquire the self-hosted worker");
+  const expression = admission[1].replace(/\s+/g, " ");
+  assert.ok(expression.includes("(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))"),
+    "only the two explicitly authorized PR events may acquire the self-hosted worker");
+  assert.ok(expression.includes("github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.pr_number != '' && inputs.expected_head != ''"));
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
   assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);

@@ -45,9 +45,15 @@ jobs:
             } else if (context.eventName === 'workflow_run') {
               const run = context.payload.workflow_run;
               eventSha = run?.head_sha;
+              const dispatch = run?.event === 'workflow_dispatch' && run.head_branch === 'main' &&
+                /^\.github\/workflows\/factory-local-loop-windows-validation\.yml(?:@.*)?$/.test(run.path || '') &&
+                /^Privileged Factory PR #([1-9][0-9]*) HEAD ([0-9a-f]{40})$/.exec(run.display_title || '');
               const payloadPrs = run?.pull_requests;
               prNumber = undefined;
-              if (Array.isArray(payloadPrs) && payloadPrs.length === 1 && validNumber(payloadPrs[0]?.number)) {
+              if (dispatch && validNumber(Number(dispatch[1]))) {
+                prNumber = Number(dispatch[1]);
+                eventSha = dispatch[2];
+              } else if (Array.isArray(payloadPrs) && payloadPrs.length === 1 && validNumber(payloadPrs[0]?.number)) {
                 prNumber = payloadPrs[0].number;
               } else if (typeof eventSha === 'string' && /^[0-9a-f]{40}$/i.test(eventSha) &&
                          typeof run?.head_branch === 'string' && run.head_branch.length > 0) {
@@ -115,6 +121,53 @@ jobs:
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
             const policy = require(policyPath);
             const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
+            // Bridge a newer trusted workflow to the older bootstrap policy on main.
+            // Preserve all legacy checks and make the added TAP evidence mandatory.
+            const evaluateWithBootstrapCompatibility = input => {
+              if (Array.isArray(policy.REQUIRED_CANDIDATE_ADMISSION_JOBS)) return evaluateAcceptance(input);
+              const legacy = 'Windows Runner quality gates — tests, types, lint, audit and production build';
+              const linux = 'Linux hosted quality gates — tests, types, lint, audit and production build';
+              const ci = input.ci;
+              const evaluation = evaluateAcceptance({ ...input, ci: { ...ci,
+                jobs: ci.jobs.map(job => job.name === linux ? { ...job, name: legacy } : job)
+              } });
+              if (input.candidateAdmissionPolicyApplicable) {
+                const requiredJobs = [
+                  ['Generate candidate admission policy TAP — GitHub-hosted', [
+                    'Resolve candidate policy-lane applicability against stable PR identity',
+                    'Run candidate admission policy regression tests with TAP evidence',
+                    'Upload candidate admission policy TAP'
+                  ]],
+                  ['Candidate admission policy regression — GitHub-hosted', [
+                    'Require successful candidate TAP producer and explicit applicability',
+                    'Checkout trusted base TAP verifier',
+                    'Verify immutable trusted parser',
+                    'Verify candidate-controlled TAP in isolated job'
+                  ]]
+                ];
+                const succeeded = item => item.status === 'completed' && item.conclusion === 'success';
+                for (const [name, steps] of requiredJobs) {
+                  const jobs = ci.jobs.filter(job => job.name === name);
+                  const job = jobs[0];
+                  if (jobs.length !== 1 || !succeeded(job) || job.runId !== ci.runId || job.runAttempt !== ci.runAttempt) {
+                    evaluation.failures.push({ code: 'CANDIDATE_POLICY_JOB_NOT_SUCCESS', detail: name + ': exact-attempt success required.' });
+                    continue;
+                  }
+                  for (const nameOfStep of steps) {
+                    const matches = (job.steps || []).filter(step => step.name === nameOfStep);
+                    if (matches.length !== 1 || !succeeded(matches[0])) {
+                      evaluation.failures.push({ code: 'CANDIDATE_POLICY_STEP_NOT_SUCCESS',
+                        detail: name + ': ' + nameOfStep + ': exactly one successful step required.' });
+                    }
+                  }
+                }
+              }
+              if (input.candidateAdmissionApplicable) {
+                evaluation.failures.push({ code: 'TRUSTED_ADMISSION_EVALUATOR_MISSING',
+                  detail: 'Trusted main policy does not yet support candidate admission.' });
+              }
+              return { ...evaluation, accepted: evaluation.accepted && evaluation.failures.length === 0 };
+            };
             // The workflow intentionally checks out the trusted default-branch policy.
             // During bootstrap, that policy may predate newly added classifier exports.
             // Keep these compatibility classifiers in the trusted workflow itself;
@@ -409,7 +462,14 @@ jobs:
             // self-hosted Windows + OIDC lane; never widen that runner's PR allowlist.
             const changedPaths = changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean));
             const factoryCandidateApplicable = !inventoryComplete || isFactoryCandidateAdmissionApplicable(changedPaths);
-            const factoryApplicable = !inventoryComplete || isFactoryAcceptanceApplicable(changedPaths);
+            // Migration-only owner PRs still require database CI and hosted admission. The
+            // privileged live Coordinator lane remains required for other classified changes.
+            const migrationOnlyOwnerPr = inventoryComplete && changedPaths.length > 0 &&
+              prNumber !== 706 && prNumber !== 710 &&
+              pr.head.repo?.full_name === owner + '/' + repo &&
+              pr.user?.login === owner && changedPaths.every(file => /^supabase\/migrations\/[^/]+\.sql$/.test(file));
+            const factoryApplicable = !inventoryComplete ||
+              (!migrationOnlyOwnerPr && isFactoryAcceptanceApplicable(changedPaths));
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
@@ -428,10 +488,25 @@ jobs:
                 .filter(run => matchesPullRequestRun(run, pr) &&
                   normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml')
                 .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              const selectedFactoryRun = matchingFactoryRuns[0] || null;
+              let selectedFactoryRun = matchingFactoryRuns[0] || null;
+              if (pr.base.ref === 'main' && pr.head.repo?.full_name === owner + '/' + repo && pr.user?.login === owner) {
+                const dispatchRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                  owner, repo, workflow_id: factoryWorkflow.id, head_sha: pr.base.sha,
+                  event: 'workflow_dispatch', branch: 'main', per_page: 100
+                });
+                const matchingDispatchRuns = dispatchRuns.filter(run =>
+                  run.event === 'workflow_dispatch' && run.head_branch === 'main' && run.head_sha === pr.base.sha &&
+                  normalizeWorkflowPath(run.path) === factoryWorkflow.path &&
+                  run.actor?.login === owner && run.triggering_actor?.login === owner &&
+                  run.display_title === 'Privileged Factory PR #' + prNumber + ' HEAD ' + headSha
+                );
+                selectedFactoryRun = [selectedFactoryRun, ...matchingDispatchRuns].filter(Boolean)
+                  .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)[0] || null;
+              }
               factory = {
                 applicable: true, workflowId: factoryWorkflow.id,
-                workflowPath: factoryWorkflow.path, event: 'pull_request',
+                workflowPath: factoryWorkflow.path, event: selectedFactoryRun?.event || 'pull_request',
+                trustedBaseSha: selectedFactoryRun?.event === 'workflow_dispatch' ? selectedFactoryRun.head_sha : null,
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
                 headSha, status: selectedFactoryRun ? selectedFactoryRun.status : 'missing',
@@ -547,8 +622,9 @@ jobs:
               })))
               .filter(signal => /vercel|circleci/i.test(signal.name));
 
-            const evaluation = evaluateAcceptance({
+            const evaluation = evaluateWithBootstrapCompatibility({
               currentHeadSha: headSha,
+              currentBaseSha: pr.base.sha,
               candidateAdmissionPolicyApplicable,
               candidateAdmissionApplicable: candidateAdmission.applicable,
               candidateAdmission,

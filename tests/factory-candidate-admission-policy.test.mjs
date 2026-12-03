@@ -136,7 +136,11 @@ test("trusted admission executes syntax and regression checks for the Agent Fact
 });
 
 test("trusted admission run identity binds the PR number, candidate HEAD and trusted base", () => {
-  assert.match(workflow, /^run-name: Factory Trusted Candidate Admission — PR #\$\{\{ github\.event\.pull_request\.number \}\} — HEAD \$\{\{ github\.event\.pull_request\.head\.sha \}\} — BASE \$\{\{ github\.sha \}\}$/m);
+  const scalar = workflow.split("\n").find(line => line.startsWith("run-name: "))?.slice("run-name: ".length);
+  // JSON string syntax is the YAML double-quoted scalar subset used here. This
+  // test also runs in a TAP job without npm dependencies.
+  assert.equal(JSON.parse(scalar),
+    "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}");
 });
 
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
@@ -398,8 +402,10 @@ test("OIDC admission is candidate-scoped and fails closed when a changed contrac
   assert.doesNotMatch(scopeStep, /pulls\/\$env:PR_NUMBER\/files/);
   assert.match(scopeStep, /EXPECTED_BASE: \$\{\{ github.sha \}\}/);
   assert.match(scopeStep, /EXPECTED_HEAD: \$\{\{ github.event.pull_request.head.sha \}\}/);
-  assert.match(scopeStep, /\$changedFiles.Count -ge 300/);
-  assert.match(scopeStep, /\$_\.previous_filename/);
+  assert.match(scopeStep, /\$pr.changed_files -gt 300/);
+  assert.match(scopeStep, /\$changedFiles.Count -ne \$pr.changed_files/);
+  assert.match(scopeStep, /\$lastPage.commits\[-1\].sha -cne \$env:EXPECTED_HEAD/);
+  assert.match(scopeStep, /previous_filename/);
   assert.match(scopeStep, /\$comparison.base_commit.sha -cne \$env:EXPECTED_BASE/);
   assert.match(scopeStep, /GH_TOKEN/);
   assert.match(scopeStep, /lib\/agent-factory-coordinator-oidc-identity\.mjs/);

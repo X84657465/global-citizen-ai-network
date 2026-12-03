@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -63,11 +63,11 @@ jobs:
               throw new Error('PR merged_at is missing or invalid; historical acceptance evidence cannot be established.');
             }
             const evidenceCutoff = mergedAt;
-            const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch, requiredJobNames, requiredSteps = [] }) => {
-              const response = await github.rest.actions.listWorkflowRuns({
+            const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
+              requiredJobNames, requiredSteps = [], admissionRuns }) => {
+              const runs = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
-              });
-              const runs = response.data.workflow_runs.filter(run =>
+              })).data.workflow_runs.filter(run =>
                 run.head_sha === headSha && run.head_branch === headBranch &&
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
                 matchesPullRequestRun(run, pr) && !isMetadataOnlyCiRun(run, headSha) &&
@@ -96,7 +96,8 @@ jobs:
                     continue;
                   }
                   if (attempt.head_sha !== headSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
-                      attempt.event !== event || attempt.run_attempt !== attemptNumber) continue;
+                      attempt.event !== event || attempt.run_attempt !== attemptNumber ||
+                      (admissionRuns && (attempt.id !== run.id || attempt.display_title !== run.display_title))) continue;
                   // GitHub attempt responses normally omit completed_at. A terminal attempt's
                   // updated_at is a conservative observation bound, not an exact completion time.
                   const attemptCompletionEvidence = attempt.completed_at ?? attempt.updated_at;
@@ -111,7 +112,7 @@ jobs:
                   };
                   const selectedJobs = jobs
                     .filter(job => requiredJobNames.some(name => matchesRequiredJobName(name, job.name)))
-                    .map(job => ({ name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                    .map(job => ({ name: job.name, runId: job.run_id, runAttempt: job.run_attempt, headSha: job.head_sha,
                       status: job.status, conclusion: job.conclusion, completedAt: job.completed_at || null,
                       steps: Array.isArray(job.steps) ? job.steps.map(step => ({
                         name: step.name, status: step.status, conclusion: step.conclusion
@@ -125,6 +126,7 @@ jobs:
                   const jobsBeforeMerge = selectedJobs.every(job => {
                     const completedAt = Date.parse(job.completedAt || '');
                     return job.runId === run.id && job.runAttempt === attemptNumber &&
+                      (!admissionRuns || job.headSha === headSha) &&
                       job.status === 'completed' && job.conclusion === 'success' &&
                       Number.isFinite(completedAt) && attemptStartedAt <= completedAt &&
                       completedAt <= attemptCompletedAt && completedAt <= evidenceCutoff;
@@ -315,33 +317,24 @@ jobs:
                   core.warning('Actual merge parent could not be established; admission remains missing.');
                 }
               }
-              const selectedAdmissionRun = mergedBaseSha ? selectCandidateAdmissionRun(admissionRuns, {
-                prNumber, headSha, headRef: pr.head.ref, baseSha: mergedBaseSha, evidenceCutoff
-              }) : null;
+              const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
+                prNumber, headSha, headRef: pr.head.ref, baseSha: mergedBaseSha
+              }, matchingRuns => selectPreMergeAttempt({
+                workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
+              })) : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
-                runId: selectedAdmissionRun ? selectedAdmissionRun.id : null,
-                runAttempt: selectedAdmissionRun ? selectedAdmissionRun.run_attempt : null,
+                runId: selectedAdmissionAttempt?.runId ?? null,
+                runAttempt: selectedAdmissionAttempt?.runAttempt ?? null,
                 headSha, baseSha: mergedBaseSha,
-                trustedWorkflowSha: selectedAdmissionRun ? mergedBaseSha : null,
-                status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
-                conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
-                jobs: []
+                trustedWorkflowSha: selectedAdmissionAttempt?.runId ? mergedBaseSha : null,
+                status: selectedAdmissionAttempt?.status ?? 'missing',
+                conclusion: selectedAdmissionAttempt?.conclusion ?? null,
+                jobs: selectedAdmissionAttempt?.jobs ?? []
               };
-              if (selectedAdmissionRun) {
-                const admissionJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: selectedAdmissionRun.id,
-                  attempt_number: selectedAdmissionRun.run_attempt, per_page: 100
-                });
-                candidateAdmission.jobs = admissionJobsResponse.data.jobs.map(job => ({
-                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
-                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
-                    name: step.name, status: step.status, conclusion: step.conclusion
-                  })) : []
-                }));
-              }
             }
 
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
