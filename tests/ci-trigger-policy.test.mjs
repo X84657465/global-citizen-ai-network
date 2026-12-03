@@ -526,22 +526,26 @@ test("candidate callbacks revalidate the current PR head and check out the exact
   }
 });
 
-test("CI verifies Docker Engine and Ollama API/model availability on the Windows Runner", () => {
-  const start = workflow.indexOf("- name: Verify Windows Runner, Docker and Ollama");
-  const end = workflow.indexOf("- name: Migration filename safety guard", start);
-  assert.ok(start >= 0 && end > start, "runner capability verification step must exist");
-  const section = workflow.slice(start, end);
+test("CI verifies Docker Engine and Ollama API/model availability in the self-hosted integration job", () => {
+  const { start, end } = findJobSection(workflow, "build");
+  const integration = workflow.slice(start, end);
+  const capabilityStart = integration.indexOf("- name: Verify Windows Runner, Docker and Ollama");
+  const smokeStart = integration.indexOf("- name: Verify bounded local Ollama inference");
+  assert.ok(capabilityStart >= 0 && smokeStart > capabilityStart, "runner capability verification must remain in the self-hosted integration job");
+  const section = integration.slice(capabilityStart, smokeStart);
   assert.ok(section.includes("docker info"), "Docker Engine health must be checked");
   assert.ok(section.includes("OLLAMA_BASE_URL"));
   assert.ok(section.includes("/api/tags"), "Ollama API must be queried");
   assert.ok(section.includes("$models.Count -eq 0"), "an installed model must be required");
 });
 
-test("CI executes a bounded real Ollama inference smoke test after API/model health checks", () => {
-  const smokeStep = workflow.indexOf("- name: Verify bounded local Ollama inference");
-  const migrationGuard = workflow.indexOf("- name: Migration filename safety guard", smokeStep);
-  assert.ok(smokeStep >= 0 && migrationGuard > smokeStep);
-  const section = workflow.slice(smokeStep, migrationGuard);
+test("CI executes a bounded real Ollama inference smoke test after API/model health checks in the self-hosted integration job", () => {
+  const { start, end } = findJobSection(workflow, "build");
+  const integration = workflow.slice(start, end);
+  const smokeStep = integration.indexOf("- name: Verify bounded local Ollama inference");
+  const classifyFailure = integration.indexOf("- name: Classify Windows integration failure", smokeStep);
+  assert.ok(smokeStep >= 0 && classifyFailure > smokeStep);
+  const section = integration.slice(smokeStep, classifyFailure);
   assert.ok(section.includes('OLLAMA_SMOKE_TIMEOUT_MS: "180000"'));
   assert.ok(section.includes("node scripts/ollama-smoke-test.mjs"));
 });
