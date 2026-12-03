@@ -105,7 +105,8 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.ok(workflow.includes("  push:\n    branches: [main]\n"));
   assert.equal(workflow.includes("  push:\n    branches: [main, feat/agent-factory-v2]\n"), false);
   assert.ok(workflow.includes("— ${{ github.event.pull_request.head.sha || github.sha }}"));
-  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, synchronize]\n"));
+  assert.ok(workflow.includes("  pull_request:\n    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]\n    types: [opened, edited, reopened, synchronize]\n"), "pull_request.branches filters the PR base branch; main already admits this candidate PR");
+  assert.equal(workflow.includes("bootstrap/factory-candidate-admission]"), false, "a source branch name must not be added to the pull_request base-branch allowlist");
   assert.ok(workflow.includes("  repository_dispatch:\n    types: [ai-task-ci]\n"));
   const { start: localQualityStart, end: localQualityEnd } = findJobSection(workflow, "quality");
   const localQuality = workflow.slice(localQualityStart, localQualityEnd);
@@ -124,47 +125,56 @@ test("full CI runs on main pushes and pull-request lifecycle events without dupl
   assert.equal(workflow.includes('branches: [main, "codex/**"]'), false);
 });
 
-test("CI reserves the shared Runner queue for durable state writers, not read-only quality gates", () => {
-  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-"));
-  assert.ok(workflowLevelConcurrency.includes("format('task-run-{0}', github.run_id)"),
-    "protected durable task runs must not queue the entire workflow behind an older run for the same PR");
-  for (const prefix of ["ai-task/issue-", "codex/issue-", "factory/local-task/"]) {
-    assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, '" + prefix + "')"));
-    assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, '" + prefix + "')"));
+test("CI groups ordinary PR runs by exact HEAD while preserving durable Factory task runs", () => {
+  const groupPolicy = /^  group: (.+)$/m.exec(workflowLevelConcurrency)?.[1] || "";
+  const cancelPolicy = /^  cancel-in-progress: (.+)$/m.exec(workflowLevelConcurrency)?.[1] || "";
+  assert.ok(groupPolicy.startsWith("global-citizen-ai-network-ci-"), "CI runs must use the repository CI concurrency namespace");
+  assert.ok(groupPolicy.includes("format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha)"),
+    "ordinary PR validation must keep distinct candidate SHAs in distinct groups");
+  assert.ok(groupPolicy.includes("github.event.client_payload.pull_request_number"), "repository-dispatch PR validation must coalesce by PR number");
+  assert.ok(groupPolicy.includes("format('task-run-{0}', github.run_id)"), "durable Factory task runs must retain unique run groups");
+  assert.ok(cancelPolicy.startsWith("\${{ !("), "only durable Factory task runs may opt out of superseded-run cancellation");
+  const durableTaskRefChecks = [
+    "startsWith(github.event.pull_request.head.ref, 'ai-task/issue-')",
+    "startsWith(github.event.pull_request.head.ref, 'codex/issue-')",
+    "startsWith(github.event.pull_request.head.ref, 'factory/local-task/')",
+    "startsWith(github.event.pull_request.head.ref, 'codex/factory-')",
+    "startsWith(github.event.client_payload.head_ref, 'ai-task/issue-')",
+    "startsWith(github.event.client_payload.head_ref, 'codex/issue-')",
+    "startsWith(github.event.client_payload.head_ref, 'factory/local-task/')",
+    "startsWith(github.event.client_payload.head_ref, 'codex/factory-')",
+  ];
+  for (const check of durableTaskRefChecks) {
+    assert.ok(groupPolicy.includes(check), "task-run grouping must recognize " + check);
+    assert.ok(cancelPolicy.includes(check), "durable task runs must not be cancelled: " + check);
   }
-  assert.ok(workflowLevelConcurrency.includes("github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref"));
+  assert.ok(workflowLevelConcurrency.includes("github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.event.client_payload.pull_request_number || github.ref"));
   assert.ok(workflowLevelConcurrency.includes("cancel-in-progress:") && workflowLevelConcurrency.includes("ai-task/issue-") && workflowLevelConcurrency.includes("codex/issue-") && workflowLevelConcurrency.includes("factory/local-task/"), "durable task PR runs must be protected from superseded-run cancellation");
-  assert.ok(workflowLevelConcurrency.includes("contains(github.event.pull_request.body, '<!-- ai-task:')"),
-    "codex/factory tasks require the explicit durable marker");
-  assert.equal(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, 'codex/factory-')"), false,
-    "a codex/factory dispatch ref alone must not exempt an ordinary run from superseded-run cancellation");
+  assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.pull_request.head.ref, 'codex/factory-')"),
+    "Factory task PR refs in the codex/factory namespace must never be cancelled");
+  assert.ok(workflowLevelConcurrency.includes("startsWith(github.event.client_payload.head_ref, 'codex/factory-')"),
+    "Factory task dispatch refs in the codex/factory namespace must never be cancelled");
 
   const cancelExpression = /cancel-in-progress:\s*\$\{\{\s*([\s\S]*?)\s*\}\}/.exec(workflowLevelConcurrency);
   assert.ok(cancelExpression, "CI must expose one executable cancel-in-progress expression");
-  function cancelFor({ pullRequestRef = "", pullRequestBody = "", dispatchRef = "", eventName = "pull_request" } = {}) {
+  function cancelFor({ pullRequestRef = "", dispatchRef = "" } = {}) {
     return runInNewContext(cancelExpression[1], {
       github: {
-        event_name: eventName,
         event: {
-          pull_request: { head: { ref: pullRequestRef }, body: pullRequestBody },
+          pull_request: { head: { ref: pullRequestRef } },
           client_payload: { head_ref: dispatchRef },
         },
       },
       startsWith: (value, prefix) => typeof value === "string" && value.startsWith(prefix),
-      contains: (value, search) => typeof value === "string" && value.includes(search),
     });
   }
-  for (const ref of ["ai-task/issue-682-abcdef123456", "codex/issue-123", "factory/local-task/123"]) {
+  for (const ref of ["codex/factory-p0-local-loop-682", "codex/factory-next-task", "codex/issue-123", "factory/local-task/123"]) {
     assert.equal(cancelFor({ pullRequestRef: ref }), false, ref + " must not be cancelled");
   }
+  assert.equal(cancelFor({ dispatchRef: "codex/factory-p0-local-loop-682" }), false,
+    "Factory repository_dispatch work must not be cancelled");
   assert.equal(cancelFor({ dispatchRef: "codex/issue-123" }), false,
     "durable issue dispatch work must not be cancelled");
-  assert.equal(cancelFor({ pullRequestRef: "codex/factory-patch-scratch-cleanup-recovery-current" }), true,
-    "an ordinary codex/factory PR without the durable-task marker must replace obsolete queued CI");
-  assert.equal(cancelFor({ pullRequestRef: "codex/factory-work-item", pullRequestBody: "<!-- ai-task: 682 -->" }), false,
-    "a marked durable codex/factory task must not be cancelled");
-  assert.equal(cancelFor({ dispatchRef: "codex/factory-patch-scratch-cleanup-recovery-current", eventName: "repository_dispatch" }), true,
-    "a codex/factory dispatch ref without the durable-task marker must remain cancellable");
   assert.equal(cancelFor({ pullRequestRef: "feature/unrelated-change" }), true,
     "ordinary feature PR runs remain cancellable");
   assert.equal(cancelFor({ dispatchRef: "feature/unrelated-change" }), true,
@@ -180,32 +190,46 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.equal(quality.includes("Verify Windows Runner, Docker and Ollama"), false, "local Docker/Ollama checks belong to the self-hosted integration job, not hosted quality gates");
   assert.equal(quality.includes("Verify bounded local Ollama inference"), false, "local model inference must remain on the self-hosted integration job, not hosted quality gates");
   assert.equal(quality.includes("shell: bash"), false);
+  const resolverJob = /^  resolve-candidate:\n([\s\S]*?)(?=^  [a-zA-Z0-9_-]+:\n|(?![\s\S]))/m.exec(workflow)?.[0] || "";
+  assert.ok(resolverJob.includes("group: global-citizen-ai-network-ci-resolver-${{ github.run_id }}"));
+  assert.ok(resolverJob.includes("cancel-in-progress: false"));
+  assert.ok(quality.includes("needs.resolve-candidate.outputs.is_current_head == 'true'"), "stale exact-HEAD candidates must not enter expensive quality gates");
   for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
-    assert.ok(quality.includes(command), "Windows quality job must execute " + command);
+    assert.ok(quality.includes(command), "hosted quality job must execute " + command);
   }
   assert.ok(quality.includes("needs: [resolve-candidate]"));
   assert.ok(quality.includes("failure_scope: ${{ steps.classify-failure.outputs.scope }}"));
 
   const { start: buildStart, end: buildEnd } = findJobSection(workflow, "build");
   const build = workflow.slice(buildStart, buildEnd);
+  assert.ok(build.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(build.includes("Verify Windows Runner, Docker and Ollama"));
+  assert.ok(build.includes("Verify bounded local Ollama inference"));
   assert.ok(build.includes("needs.resolve-candidate.outputs.is_task_pr == 'true'"));
   assert.ok(build.includes("global-citizen-ai-network-self-hosted-runner"));
   assert.ok(build.includes("global-citizen-ai-network-readonly-build-"));
   assert.ok(build.includes("format('global-citizen-ai-network-readonly-build-{0}', github.run_id)"));
-  assert.ok(build.includes("if: needs.resolve-candidate.outputs.is_task_pr == 'true'"));
+  const register = findNamedStepBlock(workflow, "Register exact candidate CI run", buildStart, buildEnd);
+  assert.ok(register.includes("if: (needs.resolve-candidate.outputs.is_task_pr == 'true') && steps.head-check.outputs.current == 'true'"), "durable writes must require both task identity and current HEAD");
   assert.ok(build.includes("run: node scripts/agent-factory-v2-controller.mjs"),
     "candidate-state mutation must stay within the authorized task-PR path");
+  const ollama = findNamedStepBlock(workflow, "Execute real local Ollama Planner-Patch-Sandbox-Oracle task (PR #993)", buildStart, buildEnd);
+  assert.ok(ollama.includes("if: github.event_name == 'pull_request' && github.event.pull_request.number == 993 && steps.head-check.outputs.current == 'true'"),
+    "the real Ollama task must run only for PR #993 after post-allocation HEAD revalidation");
 
   const { start: databaseStart, end: databaseEnd } = findJobSection(workflow, "database");
   const database = workflow.slice(databaseStart, databaseEnd);
   assert.ok(database.includes("runs-on: ubuntu-latest"), "disposable Supabase/PostgreSQL integration must use hosted Linux Docker capacity, not the scarce local Runner");
   assert.ok(database.includes("shell: pwsh"), "the cross-platform database job must explicitly use PowerShell Core");
-  assert.ok(database.includes("uses: supabase/setup-cli@v1"));
-  assert.ok(database.includes("version: 3.2.0"), "the Supabase CLI must remain version-pinned");
+  const cli = findNamedStepBlock(workflow, "Install verified Supabase CLI without symlink privileges", databaseStart, databaseEnd);
+  assert.ok(cli.includes("if: steps.head-check.outputs.current == 'true'"));
+  assert.ok(cli.includes('$version = "3.2.0"'), "the Supabase CLI must remain version-pinned");
+  assert.ok(cli.includes("Get-FileHash -LiteralPath $archive -Algorithm SHA256"));
+  const verified = cli.indexOf('if ("sha256:$actualSha256" -cne $asset[0].digest) { throw');
+  assert.ok(verified >= 0 && verified < cli.indexOf("& tar -xzf"), "verify the archive digest before extracting it");
   assert.ok(database.includes("& supabase start"), "Supabase startup must use a platform-neutral CLI invocation");
   assert.ok(database.includes("Get-Command docker"), "Docker must be resolved portably on hosted Linux");
-  assert.doesNotMatch(database, /docker\\.exe/, "hosted Linux must not invoke a Windows-only Docker executable");
-  assert.doesNotMatch(database, /self-hosted|Windows|ComSpec|supabase\\.exe/);
+  assert.doesNotMatch(database, /self-hosted|Windows|ComSpec|(?:docker|supabase)\.exe/);
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "run-isolated Supabase integration must not consume durable Factory state-writer slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
@@ -226,7 +250,13 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 test("PR title and body edits neither interrupt validation nor take a Windows Runner", () => {
   const metadataOnly = "github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from";
   assert.ok(workflow.startsWith("name: CI\nrun-name: ${{ " + metadataOnly + " && 'CI metadata-only' || 'CI' }}"));
-  assert.ok(workflowLevelConcurrency.includes("group: global-citizen-ai-network-ci-${{ " + metadataOnly + " && 'metadata-' || '' }}"));
+  const groupPolicy = /^  group: (.+)$/m.exec(workflowLevelConcurrency)?.[1] || "";
+  assert.ok(groupPolicy.includes("github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || ''"),
+    "metadata-only edits must use a separate concurrency namespace from ordinary PR validation");
+  assert.ok(groupPolicy.includes("github.event.pull_request.number"),
+    "ordinary validation remains coalesced by PR number without metadata-only edits cancelling it");
+  assert.ok(groupPolicy.includes("format('task-run-{0}', github.run_id)"),
+    "durable Factory task runs retain independent concurrency groups");
   const { start, end } = findJobSection(workflow, "resolve-candidate");
   assert.ok(workflow.slice(start, end).includes("(github.event.action != 'edited' || github.event.changes.base.ref.from != '')"));
   assert.ok(acceptance.includes("!isMetadataOnlyCiRun(run, headSha)"));
@@ -413,22 +443,20 @@ test("Next.js output tracing is scoped to the repository and ignores unrelated R
 test("source syntax and CI policy regressions are classified as task-scoped quality failures", () => {
   const qualityBounds = findJobSection(workflow, "quality");
   const quality = workflow.slice(qualityBounds.start, qualityBounds.end);
-  assert.ok(quality.includes("- name: Validate Agent Factory script syntax\n        id: script-syntax\n"));
-  assert.ok(quality.includes("- name: Verify CI trigger and Runner policy\n        id: ci-trigger-policy\n"));
+  assert.ok(findNamedStepBlock(workflow, "Validate Agent Factory script syntax", qualityBounds.start, qualityBounds.end).includes("id: script-syntax"));
+  assert.ok(findNamedStepBlock(workflow, "Verify CI trigger and Runner policy", qualityBounds.start, qualityBounds.end).includes("id: ci-trigger-policy"));
   const classifierStart = quality.indexOf("- name: Classify quality-gate failure");
   assert.ok(classifierStart >= 0, "quality failure classifier must exist");
   const classifier = quality.slice(classifierStart);
   assert.ok(classifier.includes("SCRIPT_SYNTAX: ${{ steps.script-syntax.outcome }}"));
   assert.ok(classifier.includes("CI_TRIGGER_POLICY: ${{ steps.ci-trigger-policy.outcome }}"));
-  assert.ok(classifier.includes("$env:SCRIPT_SYNTAX"));
-  assert.ok(classifier.includes("$env:CI_TRIGGER_POLICY"));
-
-  const taskOutcomes = classifier.match(/\$taskOutcomes = @\(([^)]*)\)/)?.[1] ?? "";
-  assert.ok(taskOutcomes.includes("$env:SCRIPT_SYNTAX"), "script syntax outcome must affect failure scope");
-  assert.ok(taskOutcomes.includes("$env:CI_TRIGGER_POLICY"), "CI policy outcome must affect failure scope");
   assert.ok(classifier.includes('if ($taskOutcomes -contains "failure")'));
-  assert.ok(classifier.includes('"scope=task"'));
-  assert.ok(classifier.includes('"scope=system"'));
+  assert.doesNotMatch(classifier, /if \[\[/);
+  for (const outcome of ["MIGRATION_GUARD", "SCHEMA_GUARD", "PRODUCTION_AUDIT", "FULL_AUDIT", "SCRIPT_SYNTAX", "CI_TRIGGER_POLICY", "UNIT_TESTS", "TYPE_CHECK", "LINT", "PRODUCTION_BUILD"]) {
+    assert.ok(classifier.includes("$env:" + outcome), outcome + " must affect the Windows failure scope");
+  }
+  assert.ok(classifier.includes("scope=task"));
+  assert.ok(classifier.includes("scope=system"));
 
   const qualityOutput = quality.match(/failure_scope: \$\{\{ steps\.classify-failure\.outputs\.scope \}\}/);
   assert.ok(qualityOutput, "quality job must publish the classified failure scope");
@@ -1322,18 +1350,19 @@ test("Agent Task Preflight PR and push path filters cover every acceptance-requi
   }
 });
 
-test("Debricked vulnerability scan remains blocking and fail-closed when its credential is unavailable", () => {
+test("dependency scanning stays blocking with npm audit fallback when Debricked credentials are absent", () => {
   const source = readFileSync(new URL("../.github/workflows/debricked.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const scan = findJobSection(source, "vulnerabilities-scan");
   const scanSection = source.slice(scan.start, scan.end);
-  assert.doesNotMatch(source, /^  token-availability:/m,
-    "missing scanner credentials must not create an optional-skip path");
-  assert.doesNotMatch(scanSection, /^\s+needs:/m,
-    "the security scan must not depend on a credential-probe job");
-  assert.doesNotMatch(scanSection, /^\s+if:/m,
-    "the security scan must not be conditionally bypassed");
-  assert.ok(scanSection.includes("- uses: debricked/actions@v4"));
   assert.ok(scanSection.includes("DEBRICKED_TOKEN: ${{ secrets.DEBRICKED_TOKEN }}"),
-    "the scanner must receive only the configured repository secret");
-  assert.doesNotMatch(scanSection, /continue-on-error:/);
+    "the configured Debricked credential must be available to the job");
+  assert.match(scanSection, /if: \$\{\{ env\.DEBRICKED_TOKEN == '' \}\}/,
+    "missing Debricked credentials must select the public-registry audit fallback");
+  assert.ok(scanSection.includes("npm audit --package-lock-only --audit-level=low"),
+    "the fallback must perform a real blocking dependency vulnerability audit");
+  assert.match(scanSection, /if: \$\{\{ env\.DEBRICKED_TOKEN != '' \}\}/,
+    "Debricked must run whenever its credential is configured");
+  assert.ok(scanSection.includes("uses: debricked/actions@v4"));
+  assert.doesNotMatch(scanSection, /continue-on-error:/,
+    "neither scanner may be converted into a soft failure");
 });

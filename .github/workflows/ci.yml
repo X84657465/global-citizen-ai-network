@@ -1,11 +1,10 @@
 name: CI
 run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'CI metadata-only' || 'CI' }} — ${{ github.event.pull_request.head.sha || github.sha }}
-# Superseded main/non-task PR runs are safe to cancel: only the newest exact SHA matters.
-# Never cancel task PR or task-dispatch runs because their CI jobs can write durable Factory state.
+# Coalesce obsolete ordinary PR runs; never cancel durable Factory task runs.
 
 concurrency:
-  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'codex/factory-') && contains(github.event.pull_request.body, '<!-- ai-task:')) || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/')) && format('task-run-{0}', github.run_id) || github.event.pull_request.number || github.event.client_payload.pull_request_number || github.ref }}
-  cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'codex/factory-') && contains(github.event.pull_request.body, '<!-- ai-task:')) || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/')) }}
+  group: global-citizen-ai-network-ci-${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'metadata-' || '' }}${{ (startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) && format('task-run-{0}', github.run_id) || github.event_name == 'pull_request' && format('pr-{0}-{1}', github.event.pull_request.number, github.event.pull_request.head.sha) || github.event.client_payload.pull_request_number || github.ref }}
+  cancel-in-progress: ${{ !(startsWith(github.event.pull_request.head.ref, 'ai-task/issue-') || startsWith(github.event.pull_request.head.ref, 'codex/issue-') || startsWith(github.event.pull_request.head.ref, 'factory/local-task/') || startsWith(github.event.pull_request.head.ref, 'codex/factory-') || startsWith(github.event.client_payload.head_ref, 'ai-task/issue-') || startsWith(github.event.client_payload.head_ref, 'codex/issue-') || startsWith(github.event.client_payload.head_ref, 'factory/local-task/') || startsWith(github.event.client_payload.head_ref, 'codex/factory-')) }}
 
 on:
   push:
@@ -115,6 +114,9 @@ jobs:
     # Keep the check name stable for acceptance and branch protection.
     name: Windows Runner quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
+    permissions:
+      contents: read
+      pull-requests: read
     if: >-
       needs.resolve-candidate.result == 'success' &&
       needs.resolve-candidate.outputs.is_current_head == 'true' &&
@@ -139,26 +141,73 @@ jobs:
     timeout-minutes: 35
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
+      current_head: ${{ steps.head-check.outputs.current }}
     steps:
       - name: Checkout exact candidate revision
         uses: actions/checkout@v5
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Revalidate exact PR HEAD after Runner allocation
+        id: head-check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
+          EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+        shell: pwsh
+        run: |
+          $current = "true"
+          $checkedOutSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $checkedOutSha -cne $env:EXPECTED_HEAD_SHA) {
+            throw "Checked-out revision does not match the immutable candidate HEAD; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Pull request identity is missing after Runner allocation; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "repository_dispatch" -and $env:GITHUB_EVENT_ACTION -eq "ai-task-ci" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Task dispatch PR identity is missing after Runner allocation; failing closed."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            if ($env:EXPECTED_HEAD_SHA -notmatch '^[0-9a-f]{40}$' -or [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) {
+              throw "Expected candidate HEAD or read-only GitHub token is invalid."
+            }
+            $apiBase = if ([string]::IsNullOrWhiteSpace($env:GH_API_URL)) { "https://api.github.com" } else { $env:GH_API_URL.TrimEnd('/') }
+            $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+            $uri = "$apiBase/repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER"
+            try {
+              $pr = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get -TimeoutSec 15 -ErrorAction Stop
+            } catch {
+              throw "Unable to revalidate candidate PR HEAD after Runner allocation; failing closed."
+            }
+            if ($pr.state -ne "open" -or $pr.head.sha -cne $env:EXPECTED_HEAD_SHA -or
+                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_HEAD_REF) -and $pr.head.ref -cne $env:EXPECTED_HEAD_REF)) {
+              $current = "false"
+              Write-Host "::notice::STALE_CANDIDATE: queued run no longer matches the open PR HEAD; skipping all expensive validation and state writes."
+            }
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "current=$current" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          if ($current -eq "true") { Write-Host "EXACT_CANDIDATE_HEAD_CONFIRMED" }
       - name: Set up Node.js
+        if: steps.head-check.outputs.current == 'true'
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
           cache: npm
       - name: Install locked dependencies
+        if: steps.head-check.outputs.current == 'true'
         run: npm ci --no-audit --no-fund
       - name: Migration filename safety guard
+        if: steps.head-check.outputs.current == 'true'
         id: migration-guard
         run: node scripts/check-migration-versions.mjs
       - name: Schema safety guard
+        if: steps.head-check.outputs.current == 'true'
         id: schema-guard
         run: node scripts/check-schema.mjs
       - name: Production dependency security audit
+        if: steps.head-check.outputs.current == 'true'
         id: production-audit
         timeout-minutes: 6
         env:
@@ -168,6 +217,7 @@ jobs:
           npm_config_fetch_retry_maxtimeout: "5000"
         run: npm audit --omit=dev --audit-level=high
       - name: Full dependency security audit
+        if: steps.head-check.outputs.current == 'true'
         id: full-audit
         timeout-minutes: 6
         env:
@@ -177,6 +227,7 @@ jobs:
           npm_config_fetch_retry_maxtimeout: "5000"
         run: npm audit --audit-level=high
       - name: Validate Agent Factory script syntax
+        if: steps.head-check.outputs.current == 'true'
         id: script-syntax
         run: |
           node --check scripts/generate-agent-patch.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -185,25 +236,30 @@ jobs:
           node --check lib/agent-factory-controller.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check lib/agent-factory-state-machine.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check lib/agent-factory-state-store.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node --check lib/agent-factory-policy.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check lib/agent-factory-policy.mjs
       - name: Verify CI trigger and Runner policy
+        if: steps.head-check.outputs.current == 'true'
         id: ci-trigger-policy
         run: node --test tests/ci-trigger-policy.test.mjs
       - name: Unit tests
+        if: steps.head-check.outputs.current == 'true'
         id: unit-tests
         run: npm run test:unit
       - name: Type check
+        if: steps.head-check.outputs.current == 'true'
         id: type-check
         run: npx --no-install tsc --noEmit
       - name: Lint
+        if: steps.head-check.outputs.current == 'true'
         id: lint
         run: npm run lint
       - name: Production build
+        if: steps.head-check.outputs.current == 'true'
         id: production-build
         run: npm run build
       - name: Classify quality-gate failure
         id: classify-failure
-        if: failure()
+        if: (failure()) && steps.head-check.outputs.current == 'true'
         env:
           MIGRATION_GUARD: ${{ steps.migration-guard.outcome }}
           SCHEMA_GUARD: ${{ steps.schema-guard.outcome }}
@@ -241,11 +297,13 @@ jobs:
     name: Windows Ollama and local execution integration
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
+      current_head: ${{ steps.head-check.outputs.current }}
       candidate_start_ignored: ${{ steps.register-candidate.outputs.ignored || 'false' }}
       api_cooldown_until: ${{ steps.register-candidate.outputs.api_cooldown_until }}
     if: >-
       needs.resolve-candidate.result == 'success' &&
       needs.quality.result == 'success' &&
+        needs.quality.outputs.current_head == 'true' &&
       needs.resolve-candidate.outputs.is_current_head == 'true' &&
       (
         (github.event_name == 'push' && (github.actor == github.repository_owner || github.actor == 'mergify[bot]')) ||
@@ -268,13 +326,55 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Revalidate exact PR HEAD after Runner allocation
+        id: head-check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
+          EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+        run: &windows-head-check |
+          $current = "true"
+          $checkedOutSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $checkedOutSha -cne $env:EXPECTED_HEAD_SHA) {
+            throw "Checked-out revision does not match the immutable candidate HEAD; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Pull request identity is missing after Runner allocation; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "repository_dispatch" -and $env:GITHUB_EVENT_ACTION -eq "ai-task-ci" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Task dispatch PR identity is missing after Runner allocation; failing closed."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            if ($env:EXPECTED_HEAD_SHA -notmatch '^[0-9a-f]{40}$' -or [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) {
+              throw "Expected candidate HEAD or read-only GitHub token is invalid."
+            }
+            $apiBase = if ([string]::IsNullOrWhiteSpace($env:GH_API_URL)) { "https://api.github.com" } else { $env:GH_API_URL.TrimEnd('/') }
+            $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+            $uri = "$apiBase/repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER"
+            try {
+              $pr = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get -TimeoutSec 15 -ErrorAction Stop
+            } catch {
+              throw "Unable to revalidate candidate PR HEAD after Runner allocation; failing closed."
+            }
+            if ($pr.state -ne "open" -or $pr.head.sha -cne $env:EXPECTED_HEAD_SHA -or
+                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_HEAD_REF) -and $pr.head.ref -cne $env:EXPECTED_HEAD_REF) -or
+                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_LOCAL_TASK_BASE) -and $pr.base.ref -cne $env:EXPECTED_LOCAL_TASK_BASE)) {
+              $current = "false"
+              Write-Host "::notice::STALE_CANDIDATE: queued run no longer matches the open PR HEAD; skipping all expensive validation and state writes."
+            }
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "current=$current" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          if ($current -eq "true") { Write-Host "EXACT_CANDIDATE_HEAD_CONFIRMED" }
       - name: Set up Node.js
+        if: steps.head-check.outputs.current == 'true'
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
       - name: Register exact candidate CI run
         id: register-candidate
-        if: needs.resolve-candidate.outputs.is_task_pr == 'true'
+        if: (needs.resolve-candidate.outputs.is_task_pr == 'true') && steps.head-check.outputs.current == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
@@ -287,9 +387,10 @@ jobs:
           CI_RUN_ATTEMPT: ${{ github.run_attempt }}
         run: node scripts/agent-factory-v2-controller.mjs
       - name: Verify Windows Runner, Docker and Ollama
+        if: steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
-        run: |
+        run: &windows-ollama-check |
           node --version
           if ($LASTEXITCODE -ne 0) { throw "Node.js is not available on PATH" }
           npm --version
@@ -309,13 +410,14 @@ jobs:
             Write-Host "Ollama model available: $($model.name)"
           }
       - name: Verify bounded local Ollama inference
+        if: steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
       - name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task (PR #993)
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 993
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 993 && steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
@@ -389,7 +491,7 @@ jobs:
           Write-Host "FACTORY_LOCAL_AGENT_SQLITE_REOPEN_ACCEPTANCE_PASSED"
       - name: Classify Windows integration failure
         id: classify-failure
-        if: failure()
+        if: (failure()) && steps.head-check.outputs.current == 'true'
         run: |
           $scope = if ($env:AGENT_FACTORY_FAILURE_SCOPE -ceq "task") { "task" } else { "system" }
           [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=$scope`n", [System.Text.UTF8Encoding]::new($false))
@@ -411,9 +513,11 @@ jobs:
     name: Supabase migrations, PostgreSQL and RLS integration
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
+      current_head: ${{ steps.head-check.outputs.current }}
     if: >-
       needs.resolve-candidate.result == 'success' &&
       needs.quality.result == 'success' &&
+        needs.quality.outputs.current_head == 'true' &&
       needs.resolve-candidate.outputs.is_current_head == 'true' &&
       (
         (github.event_name == 'push' && (github.actor == github.repository_owner || github.actor == 'mergify[bot]')) ||
@@ -436,21 +540,80 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Revalidate exact PR HEAD after Runner allocation
+        id: head-check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
+          EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+        run: |
+          $current = "true"
+          $checkedOutSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $checkedOutSha -cne $env:EXPECTED_HEAD_SHA) {
+            throw "Checked-out revision does not match the immutable candidate HEAD; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "pull_request" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Pull request identity is missing after Runner allocation; failing closed."
+          }
+          if ($env:GITHUB_EVENT_NAME -eq "repository_dispatch" -and $env:GITHUB_EVENT_ACTION -eq "ai-task-ci" -and [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            throw "Task dispatch PR identity is missing after Runner allocation; failing closed."
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:PR_NUMBER)) {
+            if ($env:EXPECTED_HEAD_SHA -notmatch '^[0-9a-f]{40}$' -or [string]::IsNullOrWhiteSpace($env:GITHUB_TOKEN)) {
+              throw "Expected candidate HEAD or read-only GitHub token is invalid."
+            }
+            $apiBase = if ([string]::IsNullOrWhiteSpace($env:GH_API_URL)) { "https://api.github.com" } else { $env:GH_API_URL.TrimEnd('/') }
+            $headers = @{ Authorization = "Bearer $env:GITHUB_TOKEN"; Accept = "application/vnd.github+json"; "X-GitHub-Api-Version" = "2022-11-28" }
+            $uri = "$apiBase/repos/$env:GITHUB_REPOSITORY/pulls/$env:PR_NUMBER"
+            try {
+              $pr = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get -TimeoutSec 15 -ErrorAction Stop
+            } catch {
+              throw "Unable to revalidate candidate PR HEAD after Runner allocation; failing closed."
+            }
+            if ($pr.state -ne "open" -or $pr.head.sha -cne $env:EXPECTED_HEAD_SHA -or
+                (-not [string]::IsNullOrWhiteSpace($env:EXPECTED_HEAD_REF) -and $pr.head.ref -cne $env:EXPECTED_HEAD_REF)) {
+              $current = "false"
+              Write-Host "::notice::STALE_CANDIDATE: queued run no longer matches the open PR HEAD; skipping all expensive validation and state writes."
+            }
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "current=$current" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          if ($current -eq "true") { Write-Host "EXACT_CANDIDATE_HEAD_CONFIRMED" }
       - name: Set up Node.js
+        if: steps.head-check.outputs.current == 'true'
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
           cache: npm
       - name: Install locked dependencies
+        if: steps.head-check.outputs.current == 'true'
         run: |
           npm ci --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
-      - name: Install pinned Supabase CLI
+      - name: Install verified Supabase CLI without symlink privileges
+        if: steps.head-check.outputs.current == 'true'
         id: supabase-cli
-        uses: supabase/setup-cli@v1
-        with:
-          version: 3.2.0
+        run: |
+          $version = "3.2.0"
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/supabase/cli/releases/tags/v$version" -TimeoutSec 30 -ErrorAction Stop
+          $asset = @($release.assets | Where-Object { $_.name -cin @("supabase_linux_amd64.tar.gz", "supabase_$($version)_linux_amd64.tar.gz") })
+          if ($release.tag_name -cne "v$version" -or $asset.Count -ne 1 -or $asset[0].digest -cnotmatch '^sha256:[0-9a-f]{64}$') {
+            throw "The pinned Supabase CLI release does not provide a unique Linux x64 archive SHA-256 digest."
+          }
+          $installRoot = Join-Path $env:RUNNER_TEMP "supabase-cli-$version-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Path $installRoot -Force | Out-Null
+          $archive = Join-Path $installRoot $asset[0].name
+          Invoke-WebRequest -Uri "https://github.com/supabase/cli/releases/download/v$version/$($asset[0].name)" -OutFile $archive -TimeoutSec 60 -ErrorAction Stop
+          $actualSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ("sha256:$actualSha256" -cne $asset[0].digest) { throw "Supabase CLI archive SHA-256 verification failed." }
+          & tar -xzf $archive -C $installRoot supabase
+          if ($LASTEXITCODE -ne 0) { throw "Verified Supabase CLI archive extraction failed." }
+          $installedVersion = & (Join-Path $installRoot "supabase") --version
+          if ($LASTEXITCODE -ne 0 -or $installedVersion -cne $version) { throw "Supabase CLI version verification failed." }
+          [System.IO.File]::AppendAllText($env:GITHUB_PATH, $installRoot + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
       - name: Initialize isolated local Supabase project
+        if: steps.head-check.outputs.current == 'true'
         run: |
           if (-not (Test-Path "supabase/config.toml")) {
             supabase init
@@ -496,6 +659,7 @@ jobs:
           Write-Host "Isolated Supabase project: $projectId"
           Write-Host "Allocated API/DB/shadow ports: $basePort / $($basePort + 1) / $($basePort + 2)"
       - name: Start isolated Supabase and apply migrations
+        if: steps.head-check.outputs.current == 'true'
         id: supabase-start
         run: |
           $startOutput = & supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1 | Out-String
@@ -506,11 +670,13 @@ jobs:
           if ($redactedOutput) { Write-Output ($redactedOutput -join [Environment]::NewLine) }
           if ($startExitCode -ne 0) { throw "Supabase startup or migration application failed." }
       - name: Run PostgreSQL and RLS pgTAP tests
+        if: steps.head-check.outputs.current == 'true'
         id: database-tests
         run: |
           supabase test db
           if ($LASTEXITCODE -ne 0) { throw "PostgreSQL or RLS pgTAP tests failed." }
       - name: Run two-member application RLS integration tests
+        if: steps.head-check.outputs.current == 'true'
         id: application-rls-tests
         run: |
           $projectId = "gcan-ci-" + $env:GITHUB_RUN_ID
@@ -545,12 +711,12 @@ jobs:
           node --test tests/security/two-member-rls.test.mjs
           if ($LASTEXITCODE -ne 0) { throw "Two-member application RLS integration tests failed." }
       - name: Stop Supabase services
-        if: always() && steps.supabase-start.outcome != 'skipped'
+        if: (always() && steps.supabase-start.outcome != 'skipped') && steps.head-check.outputs.current == 'true'
         continue-on-error: true
         run: supabase stop --no-backup
       - name: Classify database failure scope
         id: classify-failure
-        if: failure()
+        if: (failure()) && steps.head-check.outputs.current == 'true'
         env:
           CLI_INSTALL: ${{ steps.supabase-cli.outcome }}
           SUPABASE_START: ${{ steps.supabase-start.outcome }}
@@ -699,9 +865,12 @@ jobs:
       needs.resolve-candidate.result == 'success' &&
       needs.resolve-candidate.outputs.is_current_head == 'true' &&
       needs.quality.result == 'success' &&
+      needs.quality.outputs.current_head == 'true' &&
       needs.build.result == 'success' &&
+      needs.build.outputs.current_head == 'true' &&
       needs.build.outputs.candidate_start_ignored != 'true' &&
       needs.database.result == 'success' &&
+      needs.database.outputs.current_head == 'true' &&
       (
         (github.event_name == 'push' &&
          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/codex/issue-'))) ||
@@ -919,3 +1088,275 @@ jobs:
           path: ${{ runner.temp }}/ci-failure-diagnostics.json
           if-no-files-found: error
           retention-days: 90
+
+
+  local-task-windows-integration:
+    name: Windows Docker and Ollama validation for local Factory tasks
+    needs: [resolve-candidate, quality]
+    permissions:
+      contents: read
+      pull-requests: read
+    if: >-
+      needs.resolve-candidate.outputs.is_current_head == 'true' &&
+      needs.quality.outputs.current_head == 'true' &&
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'github-actions[bot]' &&
+      github.event.pull_request.base.ref == 'feat/factory-local-loop-v1' &&
+      startsWith(github.event.pull_request.head.ref, 'factory/local-task/') &&
+      contains(github.event.pull_request.body, '<!-- gcan-local-task:')
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact candidate revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+      - name: Revalidate exact PR HEAD after Runner allocation
+        id: head-check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          PR_NUMBER: ${{ github.event.pull_request.number || github.event.client_payload.pull_request_number || needs.resolve-candidate.outputs.pull_request_number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.client_payload.head_sha || needs.resolve-candidate.outputs.head_sha || github.sha }}
+          EXPECTED_HEAD_REF: ${{ github.event.pull_request.head.ref || github.event.client_payload.head_ref || needs.resolve-candidate.outputs.head_ref }}
+          EXPECTED_LOCAL_TASK_BASE: feat/factory-local-loop-v1
+        run: *windows-head-check
+      - name: Set up Node.js
+        if: steps.head-check.outputs.current == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+      - name: Verify Windows Runner, Docker and Ollama
+        if: steps.head-check.outputs.current == 'true'
+        env:
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+        run: *windows-ollama-check
+      - name: Verify bounded local Ollama inference
+        if: steps.head-check.outputs.current == 'true'
+        env:
+          OLLAMA_BASE_URL: http://127.0.0.1:11434
+          GCAN_OLLAMA_MODEL: qwen3:8b
+          OLLAMA_SMOKE_TIMEOUT_MS: "180000"
+        run: node scripts/ollama-smoke-test.mjs
+
+  candidate-admission-policy-tap:
+    name: Generate candidate admission policy TAP — GitHub-hosted
+    needs: [resolve-candidate]
+    outputs:
+      applicable: ${{ steps.applicability.outputs.applicable }}
+      artifact_name: ${{ steps.upload-tap.outputs.artifact-id != '' && steps.tap-name.outputs.name || '' }}
+    if: >-
+      github.event_name == 'pull_request' &&
+      needs.resolve-candidate.result == 'success' &&
+      needs.resolve-candidate.outputs.is_current_head == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout exact candidate revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+          package-manager-cache: false
+      - name: Resolve candidate policy-lane applicability against stable PR identity
+        id: applicability
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_API_URL: ${{ github.api_url }}
+          GH_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, existsSync } from "node:fs";
+          const token = process.env.GH_TOKEN;
+          const repository = process.env.GH_REPOSITORY;
+          const prNumber = Number(process.env.PR_NUMBER);
+          const baseSha = process.env.EXPECTED_BASE_SHA;
+          const headSha = process.env.EXPECTED_HEAD_SHA;
+          const apiUrlRaw = process.env.GH_API_URL || "https://api.github.com";
+          const apiUrl = apiUrlRaw.endsWith("/") ? apiUrlRaw.slice(0, -1) : apiUrlRaw;
+          const repoParts = typeof repository === "string" ? repository.split("/") : [];
+          if (!token || repoParts.length !== 2 ||
+              repoParts.some((part) => !/^[A-Za-z0-9_.-]+$/.test(part)) ||
+              !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+              !/^[0-9a-f]{40}$/.test(baseSha || "") ||
+              !/^[0-9a-f]{40}$/.test(headSha || "")) {
+            throw new Error("Stable candidate policy applicability inputs are invalid.");
+          }
+          const [owner, name] = repoParts;
+          const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json",
+            "X-GitHub-Api-Version": "2022-11-28" };
+          const api = apiUrl + "/repos/" + owner + "/" + name;
+          const readIdentity = async () => {
+            const response = await fetch(api + "/pulls/" + prNumber, { headers });
+            if (!response.ok) throw new Error("Unable to resolve PR identity: HTTP " + response.status);
+            const pr = await response.json();
+            if (pr.base?.sha !== baseSha || pr.head?.sha !== headSha) {
+              throw new Error("PR identity changed from the immutable workflow event SHAs.");
+            }
+            if (!Number.isSafeInteger(pr.changed_files) || pr.changed_files < 0) {
+              throw new Error("PR changed-file count is invalid.");
+            }
+            return pr.changed_files;
+          };
+          const expectedCount = await readIdentity();
+          const changedFiles = [];
+          let complete = false;
+          for (let page = 1; page <= 31; page += 1) {
+            const response = await fetch(
+              api + "/pulls/" + prNumber + "/files?per_page=100&page=" + page,
+              { headers }
+            );
+            if (!response.ok) throw new Error("Unable to resolve PR changed files: HTTP " + response.status);
+            const files = await response.json();
+            if (!Array.isArray(files)) throw new Error("PR changed-files response is invalid.");
+            changedFiles.push(...files);
+            if (files.length < 100) {
+              complete = true;
+              break;
+            }
+          }
+          if (!complete) throw new Error("PR changed-file pagination exceeded the safety limit.");
+          const finalCount = await readIdentity();
+          if (finalCount !== expectedCount || changedFiles.length !== expectedCount ||
+              new Set(changedFiles.map(file => file?.filename)).size !== changedFiles.length ||
+              changedFiles.some(file => typeof file?.filename !== "string" || !file.filename.trim() ||
+                (file.status === "renamed" && (typeof file.previous_filename !== "string" || !file.previous_filename.trim())) ||
+                (file.previous_filename != null && (typeof file.previous_filename !== "string" || !file.previous_filename.trim())))) {
+            throw new Error("Incomplete or invalid candidate policy changed-file evidence.");
+          }
+          const policyPaths = new Set([
+            ".github/workflows/ci.yml",
+            ".github/workflows/factory-candidate-admission.yml",
+            ".github/workflows/agent-task-preflight.yml",
+            ".github/workflows/factory-exact-head-linux-regression.yml",
+            ".github/workflows/main-merge-audit.yml",
+            "lib/agent-factory-publication-fencing.mjs",
+            "tests/factory-candidate-admission-policy.test.mjs",
+            "scripts/factory-candidate-policy-applicability.mjs",
+            "scripts/pr-acceptance-policy.cjs",
+            ".github/workflows/pr-acceptance.yml",
+            "tests/pr-acceptance-policy.test.mjs",
+          ]);
+          const touchesPolicy = changedFiles.some((file) =>
+            policyPaths.has(file.filename) || policyPaths.has(file.previous_filename)
+          );
+          const candidateTestExists = existsSync("tests/factory-candidate-admission-policy.test.mjs");
+          if (touchesPolicy && !candidateTestExists) {
+            throw new Error("Applicable candidate changes Factory admission policy but omits its required regression test.");
+          }
+          const result = {
+            applicable: touchesPolicy || candidateTestExists,
+            touches_policy: touchesPolicy,
+            candidate_test_present: candidateTestExists,
+            base_sha: baseSha,
+            head_sha: headSha,
+            changed_file_count: changedFiles.length,
+          };
+          appendFileSync(process.env.GITHUB_OUTPUT, "applicable=" + String(result.applicable) + String.fromCharCode(10));
+          console.log("CANDIDATE_ADMISSION_POLICY_APPLICABILITY=" + JSON.stringify(result));
+          NODE
+
+      - name: Run candidate admission policy regression tests with TAP evidence
+        if: steps.applicability.outputs.applicable == 'true'
+        run: node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap"
+      - name: Name candidate admission policy TAP
+        if: steps.applicability.outputs.applicable == 'true'
+        id: tap-name
+        run: printf 'name=factory-candidate-policy-tap-%s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Upload candidate admission policy TAP
+        id: upload-tap
+        if: success() && steps.applicability.outputs.applicable == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.tap-name.outputs.name }}
+          path: ${{ runner.temp }}/factory-candidate-policy.tap
+          if-no-files-found: error
+          retention-days: 1
+
+  candidate-admission-policy-regression:
+    name: Candidate admission policy regression — GitHub-hosted
+    needs: [resolve-candidate, candidate-admission-policy-tap]
+    if: >-
+      always() &&
+      github.event_name == 'pull_request' &&
+      needs.resolve-candidate.result == 'success' &&
+      needs.resolve-candidate.outputs.is_current_head == 'true' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Require successful candidate TAP producer and explicit applicability
+        env:
+          PRODUCER_RESULT: ${{ needs.candidate-admission-policy-tap.result }}
+          APPLICABLE: ${{ needs.candidate-admission-policy-tap.outputs.applicable }}
+          ARTIFACT_NAME: ${{ needs.candidate-admission-policy-tap.outputs.artifact_name }}
+        run: |
+          test "$PRODUCER_RESULT" = success
+          case "$APPLICABLE" in
+            true) test -n "$ARTIFACT_NAME" ;;
+            false) ;;
+            *) echo "Candidate policy applicability output is missing or invalid." >&2; exit 1 ;;
+          esac
+      - name: Record non-applicable candidate policy lane
+        if: needs.candidate-admission-policy-tap.outputs.applicable != 'true'
+        run: echo "CANDIDATE_ADMISSION_POLICY_NOT_APPLICABLE"
+      - name: Checkout trusted base TAP verifier
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up Node.js
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+          package-manager-cache: false
+      - name: Verify immutable trusted parser
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        env:
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_BASE_SHA"
+          test "$(git hash-object lib/agent-factory-local-sandbox.mjs)" = "$(git rev-parse "$EXPECTED_BASE_SHA:lib/agent-factory-local-sandbox.mjs")"
+      - name: Verify trusted TAP parser fixtures
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        run: node --test tests/agent-factory-local-sandbox.test.mjs
+      - name: Download candidate admission policy TAP
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.candidate-admission-policy-tap.outputs.artifact_name }}
+          path: ${{ runner.temp }}/factory-candidate-policy
+      - name: Verify candidate-controlled TAP in isolated job
+        if: needs.candidate-admission-policy-tap.outputs.applicable == 'true'
+        run: |
+          report="$RUNNER_TEMP/factory-candidate-policy/factory-candidate-policy.tap"
+          test -f "$report"
+          test ! -L "$report"
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; import { parseStrictTapSummary } from "./lib/agent-factory-local-sandbox.mjs"; const result = parseStrictTapSummary(readFileSync(process.argv[1], "utf8")); console.log(JSON.stringify(result)); if (!result.valid) process.exit(1);' "$report"

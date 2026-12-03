@@ -208,6 +208,10 @@ function systemHealthJobs(runId, runAttempt, headSha, overrides = {}) {
     head_sha: headSha,
     status: "completed",
     conclusion: "success",
+    ...(name === "Windows Ollama and local execution integration" ? {
+      steps: ["Verify Windows Runner, Docker and Ollama", "Verify bounded local Ollama inference"]
+        .map(step => ({ name: step, status: "completed", conclusion: "success" }))
+    } : {}),
     ...overrides[name],
   }));
   return {
@@ -1571,6 +1575,7 @@ test("system-health success requires verified exact-head CI evidence and resets 
   const sha = "d".repeat(40);
   const pullRequestHeadSha = "e".repeat(40);
   const requests = [];
+  let skipInference = true;
   const store = fakeStore(initial);
   const controller = createAgentFactoryController({
     store,
@@ -1580,7 +1585,9 @@ test("system-health success requires verified exact-head CI evidence and resets 
       async request(path) {
         requests.push(path);
         if (path === "/repos/owner/repo/actions/runs/555009/attempts/2/jobs?per_page=100") {
-          return systemHealthJobs(555009, 2, sha);
+          const result = systemHealthJobs(555009, 2, sha);
+          if (skipInference) result.jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]).steps[1].conclusion = "skipped";
+          return result;
         }
         if (path === "/repos/owner/repo/actions/runs/555009") {
           return {
@@ -1624,6 +1631,10 @@ test("system-health success requires verified exact-head CI evidence and resets 
     SYSTEM_HEALTH_PR_HEAD_SHA: pullRequestHeadSha,
   };
 
+  await assert.rejects(controller.run(env), /completed successful Windows integration step/);
+  assert.equal((await store.read()).state.system.consecutive_failures, initial.system.consecutive_failures);
+  skipInference = false;
+  requests.length = 0;
   const first = await controller.run(env);
   const replay = await controller.run(env);
 
