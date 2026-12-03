@@ -142,7 +142,9 @@ jobs:
                     });
                   });
                   if (attemptBeforeMerge && jobsBeforeMerge && completeJobSet && stepsComplete) {
-                    if (admissionRuns && (typeof verifyAttemptBinding !== 'function' ||
+                    if (event === 'pull_request_target' &&
+                        normalizeWorkflowPath(workflowPath) === '.github/workflows/factory-candidate-admission.yml' &&
+                        (typeof verifyAttemptBinding !== 'function' ||
                         !await verifyAttemptBinding(run, attemptNumber, attemptStartedAt, attemptCompletedAt))) continue;
                     eligible.push({ summary, completedAt: attemptCompletedAt });
                   }

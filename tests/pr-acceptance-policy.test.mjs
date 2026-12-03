@@ -1604,3 +1604,32 @@ test("historical admission binding belongs to the selected attempt and existed b
     if(accepted)assert.equal(result.runAttempt,1);
   }
 });
+
+test("historical trusted admission binding does not reject separately authorized Factory dispatch evidence", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { matchesRequiredJobName, normalizeWorkflowPath } = require("../scripts/pr-acceptance-policy.cjs");
+  const source=await readFile(new URL("../.github/workflows/main-merge-audit.yml",import.meta.url),"utf8");
+  const start=source.indexOf("const selectPreMergeAttempt ="),end=source.indexOf("const mergeSha =",start);
+  assert.ok(start>=0&&end>start);
+  const base="b".repeat(40),cutoff=Date.parse("2026-12-02T03:00:00Z");
+  const cases=[[{},true],[{trusted:true},false],[{trusted:true,bind:false},false],[{trusted:true,bind:true},true],
+    [{skip:true},false],[{wrongSha:true},false],[{wrongBranch:true},false]];
+  for(const [opts,accepted] of cases){
+    const path=opts.trusted?".github/workflows/factory-candidate-admission.yml":".github/workflows/factory-local-loop-windows-validation.yml";
+    const event=opts.trusted?"pull_request_target":"workflow_dispatch",head=opts.trusted?sha:base;
+    const run={id:42,head_sha:head,head_branch:"main",path,event,run_attempt:1};
+    const github={request:async()=>({data:{...run,head_branch:opts.wrongBranch?"other":"main",status:"completed",
+      conclusion:"success",run_started_at:"2026-12-02T02:00:00Z",updated_at:"2026-12-02T02:30:00Z"}}),
+      rest:{actions:{listJobsForWorkflowRunAttempt:async()=>({data:{jobs:[{
+        name:"Required Factory job",head_sha:opts.wrongSha?"c".repeat(40):head,run_id:42,run_attempt:1,
+        status:"completed",conclusion:"success",completed_at:"2026-12-02T02:20:00Z",
+        steps:[{name:"Required step",status:"completed",conclusion:opts.skip?"skipped":"success"}],
+      }]}})}}};
+    const select=new Function("github","owner","repo","evidenceCutoff","matchesRequiredJobName","normalizeWorkflowPath","core",
+      source.slice(start,end)+"return selectPreMergeAttempt;")(github,"owner","repo",cutoff,matchesRequiredJobName,normalizeWorkflowPath,{warning(){}});
+    const result=await select({workflowPath:path,event,headSha:sha,evidenceBaseSha:opts.trusted?undefined:base,
+      requiredJobNames:["Required Factory job"],requiredSteps:[{name:"Required Factory job",steps:["Required step"]}],
+      admissionRuns:[run],verifyAttemptBinding:opts.bind===undefined?undefined:async()=>opts.bind});
+    assert.equal(result.conclusion==="success",accepted,JSON.stringify(opts));
+  }
+});
