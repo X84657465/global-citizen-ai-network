@@ -87,8 +87,10 @@ concurrency:
 
 jobs:
   windows-candidate-admission:
+    # Metadata-only `edited` events are an intentional bootstrap trigger: run the
+    # trusted-base admission against the immutable PR head/base instead of
+    # silently creating a workflow with no admission job.
     if: >-
-      (github.event.action != 'edited' || github.event.changes.base.ref.from != '') &&
       github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
     name: Trusted-base Windows candidate validation
     runs-on: windows-latest
