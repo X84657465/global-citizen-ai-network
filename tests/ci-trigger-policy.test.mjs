@@ -174,7 +174,7 @@ test("CI runs read-only quality gates on hosted Windows and reserves the local R
     "local Docker/Ollama checks belong to the self-hosted integration job");
   assert.equal(quality.includes("Verify bounded local Ollama inference"), false,
     "local model inference must not gate hosted code-quality checks");
-  assert.ok(quality.includes("does not need local GPU/Docker resources"));
+  assert.ok(quality.includes("do not need local GPU/Docker resources"));
   assert.equal(quality.includes("shell: bash"), false);
   for (const command of ["npm ci --no-audit --no-fund", "npm run test:unit", "npx --no-install tsc --noEmit", "npm run lint", "npm run build", "npm audit --audit-level=high", "node --test tests/ci-trigger-policy.test.mjs"]) {
     assert.ok(quality.includes(command), "Windows quality job must execute " + command);
