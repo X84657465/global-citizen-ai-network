@@ -204,6 +204,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.ok(database.includes("version: 3.2.0"), "the Supabase CLI must remain version-pinned");
   assert.ok(database.includes("& supabase start"), "Supabase startup must use a platform-neutral CLI invocation");
   assert.ok(database.includes("Get-Command docker"), "Docker must be resolved portably on hosted Linux");
+  assert.doesNotMatch(database, /docker\\.exe/, "hosted Linux must not invoke a Windows-only Docker executable");
   assert.doesNotMatch(database, /self-hosted|Windows|ComSpec|supabase\\.exe/);
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "run-isolated Supabase integration must not consume durable Factory state-writer slots");
