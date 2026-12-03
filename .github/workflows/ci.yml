@@ -509,6 +509,17 @@ jobs:
               '^Local Ollama API is unavailable\.' { "ollama_api"; break }
               default { "unclassified" }
             }
+            $patchValidationReason = switch -Regex ($safeFailure) {
+              '^Patch batch \d+ failed independent validation: Patch manifest' { "manifest_schema"; break }
+              '^Patch batch \d+ failed independent validation: (?:Patch path|Absolute paths|Path traversal|Registered control-plane script paths|A patch batch cannot)' { "path_or_allowlist_policy"; break }
+              '^Patch batch \d+ failed independent validation: (?:Only add and modify|An add operation|A modify operation|Registered control-plane scripts)' { "operation_policy"; break }
+              '^Patch batch \d+ failed independent validation: (?:Patch content|Binary or NUL|Patch content contains)' { "content_policy"; break }
+              '^Patch batch \d+ failed independent validation: Duplicate patch path' { "duplicate_path"; break }
+              '^Patch batch \d+ failed independent validation: .*test contract' { "generated_test_contract"; break }
+              '^Patch batch \d+ failed independent validation: Patch is missing a required output path' { "required_path_missing"; break }
+              '^Patch batch \d+ failed independent validation: (?:A patch file exceeds|The complete patch exceeds)' { "size_limit"; break }
+              default { "unclassified" }
+            }
             $failureCode = [regex]::Match($safeFailure, 'First failure: (ERR_ASSERTION|ERR_MODULE_NOT_FOUND|ERR_TEST_FAILURE|ERR_INVALID_ARG_TYPE|ERR_INVALID_MODULE_SPECIFIER|ENOENT|SyntaxError|ReferenceError|TypeError|AssertionError|Error)\.')
             $assertion = [regex]::Match($safeFailure, 'Assertion details: actual=(true|false|null|string|regexp|number), expected=(true|false|null|string|regexp|number), operator:(==|===|!=|!==|deepEqual|deepStrictEqual|notDeepEqual|notDeepStrictEqual|strictEqual|notStrictEqual|ok|match)\.')
             $tap = [regex]::Match($safeFailure, 'TAP summary: tests=(\d+|unknown), pass=(\d+|unknown), fail=(\d+|unknown), cancelled=(\d+|unknown), skipped=(\d+|unknown), todo=(\d+|unknown)\.')
@@ -516,7 +527,7 @@ jobs:
             if ($failureScope -notin @("task", "system")) { $failureScope = "unknown" }
             $taskStatus = [string]$runResult.task.status
             if ($taskStatus -notin @("queued", "running", "retry_wait", "failed", "quarantined", "succeeded")) { $taskStatus = "unknown" }
-            $failureCodeValue = if ($failureCode.Success) { $failureCode.Groups[1].Value } else { "unknown" }
+            $failureCodeValue = if ($failureCode.Success) { $failureCode.Groups[1].Value } elseif ($failureStage -eq "patch_validation") { "PATCH_VALIDATION_REJECTED" } else { "unknown" }
             $actualType = if ($assertion.Success) { $assertion.Groups[1].Value } else { "unknown" }
             $expectedType = if ($assertion.Success) { $assertion.Groups[2].Value } else { "unknown" }
             $operator = if ($assertion.Success) { $assertion.Groups[3].Value } else { "unknown" }
@@ -531,6 +542,7 @@ jobs:
               task_status = $taskStatus
               failure_code = $failureCodeValue
               failure_stage = $failureStage
+              patch_validation_reason = $patchValidationReason
               assertion_actual_type = $actualType
               assertion_expected_type = $expectedType
               assertion_operator = $operator
