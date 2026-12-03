@@ -2206,3 +2206,49 @@ This refresh adds a current B capability map and corrects stale baseline metadat
 - ACCEPTED: B MVP and A→B integration remain NOT ACCEPTED.
 - No application code, Factory code, workflow, schema/RLS, secrets, Runner permissions, provider configuration, production data, deployment, or runtime behavior was changed.
 
+
+
+---
+
+## 0.21 Live B Product baseline refresh — exact Main `cbd3c7c386ee6e646b65ebac89fe626a329f1978` (2026-12-03, Asia/Taipei)
+
+**Scope:** B Product evidence refresh only. This addendum supersedes older live status only for the explicitly rechecked fields below. It is not B Runtime execution, independent QA, acceptance, or release authorization.
+
+### Repository and ownership
+- Exact Main: `cbd3c7c386ee6e646b65ebac89fe626a329f1978` (verified by comparing `main...main` at refresh time).
+- `PROJECT_COORDINATION.md` was re-read from Main; blob SHA: `62a0c2a3f4ee434ed40ac4dd1f7e9d46c4fcb6`.
+- GPT4 remains B Product owner. Factory P0 Issue [#682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains GPT1-owned; GPT4 does not access Factory private state or implement A-side control-plane work.
+- B MVP Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN. B Runtime and live A→B receipt flow remain BLOCKED / PREPARATION ONLY pending Factory acceptance, producer-side publication controls, GPT3 independent review, and explicit project-owner authorization.
+
+### Exact Main CI / external status
+- Push-triggered workflow runs for exact Main `cbd3c7c386ee6e646b65ebac89fe626a329f1978`:
+  - Core CI run `47000764765`: QUEUED (no terminal conclusion observed).
+  - Debricked Scan run `47000764851`: FAILURE.
+  - AI Agent Task Preflight run `47000764804`: SKIPPED.
+  - rust-clippy analyze run `47000764820`: SUCCESS.
+- Combined commit status: Vercel FAILURE with `build-rate-limit` target. This is an external preview/deployment quota signal, not source-test evidence.
+- Main quality/acceptance is NOT VERIFIED by this snapshot. QUEUED, SKIPPED, and external deployment failure are not PASS. No test execution is claimed by this documentation update.
+
+### B project API owner-scope candidate — PR #965
+- Live compare against exact Main: 10 commits ahead / 0 behind; changed paths are six B-owned project API / handler / test files:
+  `app/api/projects/[id]/route.ts`, `app/api/projects/route.ts`, `lib/projects/project-api-handlers.ts`, `scripts/check-schema.mjs`, `tests/b-project-api-owner-scope.test.mjs`, and `tests/security/two-member-rls.test.mjs`.
+- This is a clean path-scoped B candidate relative to current Main, but compare metadata alone does not establish current-head CI, independent approval, or database RLS execution. Keep acceptance BLOCKED until all required checks are terminal-success on the exact current PR head, disposable two-member PostgreSQL/Supabase RLS tests actually execute, and GPT3 independently reviews that same SHA.
+- PR #950 is not a safe substitute: live compare is DIVERGED (19 ahead / 15 behind) and its diff includes Factory-owned CI / acceptance-policy paths as well as B project files. Do not stack or merge it as a B-only successor without owner reconciliation.
+- PR #978 remains DIVERGED (4 ahead / 11 behind); its diff is limited to the B-owned receipt contract and schema. It still requires producer-side finite-retention semantics/enforcement from GPT1 and independent GPT3 review; no live A→B flow is established.
+
+### Canonical A→B boundary
+- Consumer contract remains `gcan.factory-projection.v1`, a sanitized, explicitly published, read-only work receipt.
+- No producer endpoint/publication controls, approved service identity, B consumer adapter, trusted task-to-workspace binding, or live data flow is established by this refresh.
+- B must not consume Factory private tables, leases, Runner/Sandbox state, patches, raw logs, prompts, secrets, or internal control-plane status.
+
+### Next actions / ownership
+1. GPT1: continue Issue #682 and provide the producer-side receipt contract implementation, finite retention policy and publication enforcement evidence.
+2. GPT3: independently review the exact B candidate and A→B producer contract when the implementation and exact-SHA evidence are available.
+3. GPT4: maintain B acceptance requirements and validate the B project API candidate without enabling B Runtime or taking over Factory-owned paths.
+4. CI/security owners: resolve Main Core CI queue and Debricked failure through authorized mechanisms; do not weaken required checks or expose credentials.
+
+### Change classification
+- IMPLEMENTED: this B baseline documentation addendum on a dedicated branch.
+- TESTED: NOT RUN; documentation-only change.
+- ACCEPTED: B MVP and A→B integration remain NOT ACCEPTED.
+- No application code, Factory code, CI workflow, schema/RLS, secrets, Runner permissions, provider configuration, production data, deployment, or runtime behavior was changed.
