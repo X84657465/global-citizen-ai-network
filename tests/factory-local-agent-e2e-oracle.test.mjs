@@ -41,12 +41,23 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   const generatedTest = readFileSync("tests/factory-local-agent-e2e-generated.test.mjs", "utf8");
 
   assert.ok(document.includes(marker), "the generated smoke document must contain the exact marker");
-  assert.match(generatedTest, /node:assert\/strict/, "the generated regression must use strict assertions");
-  assert.match(generatedTest, /readFileSync\s*\(/, "the generated regression must read the smoke document");
+  assert.match(generatedTest, /node:assert\\/strict/, "the generated regression must use strict assertions");
+  assert.match(generatedTest, /readFileSync\\s*\\(/, "the generated regression must read the smoke document");
   assert.match(generatedTest, /node:test/, "the generated regression must use Node's test runner");
-  assert.ok(generatedTest.includes(marker), "the generated regression must check the exact marker");
-  assert.match(generatedTest, /assert\.(?:ok|equal|strictEqual|match)\s*\(/,
-    "the generated regression must contain an executable assertion");
+
+  // Bind the negative control to the exact file read and exact marker assertion.
+  // Generic assertions, comments, or unrelated failing tests are not Oracle evidence.
+  const documentRead = /const\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*readFileSync\\s*\\(\\s*new URL\\s*\\(\\s*["']\\.\\.\\/docs\\/factory-local-agent-e2e-smoke\\.md["']\\s*,\\s*import\\.meta\\.url\\s*\\)\\s*,\\s*["']utf8["']\\s*\\)/.exec(generatedTest);
+  assert.ok(documentRead, "the generated regression must bind a named document read to the trusted relative URL");
+  const documentVariable = documentRead[1];
+  const exactMarkerAssertions = [
+    new RegExp("assert\\\\.ok\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\.includes\\\\(\\\\s*marker\\\\s*\\\\)\\\\s*\\\\)"),
+    new RegExp("assert\\\\.(?:equal|strictEqual)\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\.includes\\\\(\\\\s*marker\\\\s*\\\\)\\\\s*,\\\\s*true\\\\s*\\\\)"),
+    new RegExp("assert\\\\.match\\\\s*\\\\(\\\\s*" + documentVariable + "\\\\s*,\\\\s*\\\\/[^\\\\n]*GCAN_FACTORY_AGENT_E2E=PASS[^\\\\n]*\\\\/\\\\s*\\\\)"),
+  ];
+  assert.ok(exactMarkerAssertions.some((pattern) => pattern.test(generatedTest)),
+    "the generated regression must directly assert the exact marker against the trusted document contents");
+
   assert.match(
     generatedTest,
     /new\s+URL\s*\(\s*["']\.\.\/docs\/factory-local-agent-e2e-smoke\.md["']\s*,\s*import\.meta\.url/,
@@ -63,16 +74,31 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   assert.equal(negative.error, undefined, negative.error?.message);
   assert.notEqual(negative.status, 0, "the generated regression must fail when the document marker is removed");
 
-  // A generic nonzero exit (syntax error, missing module, timeout, etc.) is
-  // not proof that the marker assertion works. Require Node's actual
-  // AssertionError payload for the false marker condition.
+  // Require exactly one failing Node test and bind its AssertionError to the
+  // marker assertion above. Syntax errors, unrelated failures, and extra tests
+  // cannot be accepted as negative-control evidence.
   const negativeOutput = String(negative.stdout ?? "") + String(negative.stderr ?? "");
   assert.match(negativeOutput, /code: 'ERR_ASSERTION'/,
     "the negative control must fail through a Node assertion, not an unrelated error");
-  assert.match(negativeOutput, /actual: false/,
-    "the negative control must report a false marker condition");
-  assert.match(negativeOutput, /expected: true/,
-    "the negative control must report the expected true marker condition");
-  assert.match(negativeOutput, /operator: '(?:==|strictEqual)'/,
-    "the negative control must report the marker assertion operator");
+  assert.match(negativeOutput, /^# tests 1$/m, "the negative control must execute exactly one test");
+  assert.match(negativeOutput, /^# pass 0$/m, "the negative control must not pass");
+  assert.match(negativeOutput, /^# fail 1$/m, "the negative control must report exactly one failure");
+  assert.equal([...negativeOutput.matchAll(/^not ok \\d+/gm)].length, 1,
+    "the negative control must contain exactly one failing TAP point");
+
+  if (/assert\\.match\\s*\\(/.test(generatedTest)) {
+    assert.match(negativeOutput, /operator: 'match'/,
+      "assert.match negative control must report the match operator");
+    assert.ok(negativeOutput.includes("GCAN_FACTORY_AGENT_E2E=REMOVED"),
+      "assert.match negative control must report the mutated document as its actual value");
+    assert.ok(negativeOutput.includes(marker),
+      "assert.match negative control must report a regex expectation containing the exact marker");
+  } else {
+    assert.match(negativeOutput, /actual: false/,
+      "boolean marker assertions must report a false actual value");
+    assert.match(negativeOutput, /expected: true/,
+      "boolean marker assertions must report the expected true value");
+    assert.match(negativeOutput, /operator: '(?:==|strictEqual)'/,
+      "boolean marker assertions must report their comparison operator");
+  }
 });
