@@ -13,6 +13,7 @@ import {
   generateLocalFactoryPlan,
   applyLocalFactoryPatchToScratch,
   removeLocalFactoryPatchScratchDirectory,
+  removeStaleLocalFactoryPatchScratchDirectories,
 } from "../lib/agent-factory-local-adapter.mjs";
 
 function task(overrides = {}) {
@@ -417,6 +418,49 @@ test("Patch Sandbox cleanup refuses paths outside its owned temp-directory names
     );
   }
   assert.equal(removals, 0, "invalid cleanup targets must never reach recursive removal");
+});
+
+test("stale Patch Sandbox reconciliation removes only aged owned temp directories", () => {
+  const now = Date.UTC(2026, 11, 3, 12, 0, 0);
+  const entries = [
+    { name: "gcan-factory-patch-47100000000-1-old123", isDirectory: () => true },
+    { name: "gcan-factory-patch-47100000001-1-fresh1", isDirectory: () => true },
+    { name: "gcan-factory-patch-47100000002-1-link01", isDirectory: () => true },
+    { name: "unrelated-directory", isDirectory: () => true },
+    { name: "gcan-factory-patch-47100000003-1-file01", isDirectory: () => false },
+  ];
+  const removed = [];
+  const result = removeStaleLocalFactoryPatchScratchDirectories({
+    now,
+    readDirectory: (_parent, options) => {
+      assert.deepEqual(options, { withFileTypes: true });
+      return entries;
+    },
+    stat: (path) => {
+      const name = path.split(/[\\/]/).pop();
+      if (name.includes("link01")) {
+        return { isSymbolicLink: () => true, isDirectory: () => false, mtimeMs: now - 72 * 60 * 60 * 1000 };
+      }
+      return {
+        isSymbolicLink: () => false,
+        isDirectory: () => true,
+        mtimeMs: now - (name.includes("old123") ? 72 : 2) * 60 * 60 * 1000,
+      };
+    },
+    remove: (path) => removed.push(path.split(/[\\/]/).pop()),
+  });
+  assert.deepEqual(removed, ["gcan-factory-patch-47100000000-1-old123"]);
+  assert.deepEqual(result, { scanned: entries.length, removed });
+});
+
+test("stale Patch Sandbox reconciliation cannot use a TTL shorter than the runner safety window", () => {
+  let removals = 0;
+  assert.throws(() => removeStaleLocalFactoryPatchScratchDirectories({
+    staleAfterMs: 60 * 60 * 1000,
+    readDirectory: () => [],
+    remove: () => { removals += 1; },
+  }), /options are invalid/);
+  assert.equal(removals, 0);
 });
 
 test("Patch Sandbox scratch cleanup retries transient Windows locks within a bounded budget", () => {
