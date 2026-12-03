@@ -2646,3 +2646,53 @@ test("check recovers an unstarted dispatch only with exact durable publication e
     assert.equal(store.state.tasks["42"].candidate_dispatch_retry_at, recover ? new Date(1_000_000).toISOString() : undefined);
   }
 });
+
+test("bounded candidate recovery scan survives restart and advances past ten stale candidates", async () => {
+  const initial = createInitialFactoryState(1000);
+  for (let issue = 1; issue <= 11; issue++) {
+    initial.tasks[String(issue)] = {
+      status: "awaiting_ci", candidate_status: "pending", quarantined: false,
+      attempts: 1, failures: 0, candidate_created_at: new Date(1000).toISOString(),
+      workflow_run_id: String(100 + issue), run_attempt: 1, pull_request_number: 200 + issue,
+      head_sha: "b".repeat(40), base_sha: "a".repeat(40),
+    };
+  }
+  const visited = [];
+  const api = { async request(path) {
+    const match = /\/actions\/runs\/(\d+)/.exec(path);
+    if (match) {
+      const id = Number(match[1]);
+      if (path.includes("/jobs?")) return { total_count: 1, jobs: [{
+        name: "Dispatch exact candidate CI after durable publication", run_id: id,
+        run_attempt: 1, status: "completed", conclusion: "failure",
+      }] };
+      visited.push(id);
+      return { id, run_attempt: 1, path: ".github/workflows/agent-task-preflight.yml",
+        head_sha: "a".repeat(40), status: "completed", conclusion: "failure" };
+    }
+    const number = Number(path.split("/").at(-1));
+    const issue = number - 200;
+    return { number, state: issue === 11 ? "open" : "closed",
+      body: "<!-- ai-task:" + issue + " -->", user: { login: "owner" },
+      base: {ref:"main", repo:{full_name:"owner/repo"}},
+      head: {ref:"ai-task/issue-" + issue + "-abcdef123456",sha:"b".repeat(40),repo:{full_name:"owner/repo"}},
+    };
+  }};
+  const firstStore = fakeStore(initial);
+  const controller = store => createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
+  const first = await controller(firstStore).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(first.outputs.recovery_candidate_pr_number, "");
+  assert.deepEqual(visited, Array.from({length:10},(_,i)=>101+i));
+  assert.equal(firstStore.state.system.candidate_dispatch_scan_cursor, 10);
+  assert.equal(firstStore.writes, 1);
+  assert.ok(Object.values(firstStore.state.tasks).every(task=>task.candidate_dispatch_retry_at === undefined));
+  const reopened = fakeStore(JSON.parse(JSON.stringify(firstStore.state)));
+  visited.length = 0;
+  const second = await controller(reopened).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(second.outputs.recovery_candidate_pr_number, 211);
+  assert.deepEqual(visited,[111]);
+  assert.equal(reopened.state.system.candidate_dispatch_scan_cursor, 11);
+  assert.equal(reopened.writes, 1);
+  assert.equal(reopened.state.tasks["11"].candidate_dispatch_retry_at,new Date(1_000_000).toISOString());
+  assert.ok(Object.values(reopened.state.tasks).slice(0,10).every(task=>task.candidate_dispatch_retry_at === undefined));
+});
