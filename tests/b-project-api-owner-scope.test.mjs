@@ -5,6 +5,8 @@ import test from "node:test";
 
 const routePath = fileURLToPath(new URL("../app/api/projects/route.ts", import.meta.url));
 const routeSource = readFileSync(routePath, "utf8");
+const itemRoutePath = fileURLToPath(new URL("../app/api/projects/[id]/route.ts", import.meta.url));
+const itemRouteSource = readFileSync(itemRoutePath, "utf8");
 
 test("projects GET requires configured Supabase and an authenticated user", () => {
   assert.match(routeSource, /export async function GET\(request: NextRequest\)/);
@@ -32,4 +34,18 @@ test("projects POST bounds and validates JSON input before inserting", () => {
   assert.match(routeSource, /title\.length < 1 \|\| title\.length > 160/);
   assert.match(routeSource, /description\.length > 4000/);
   assert.match(routeSource, /status: 201/);
+});
+
+
+test("projects GET explicitly scopes the query to the authenticated owner", () => {
+  assert.match(routeSource, /\.from\("projects"\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)/);
+});
+
+test("projects POST rejects a supplied description with a non-string, non-null type", () => {
+  assert.match(routeSource, /input\.description !== undefined && input\.description !== null && typeof input\.description !== "string"[\s\S]*?status: 400/);
+});
+
+test("project item PATCH and DELETE explicitly scope writes to the authenticated owner", () => {
+  assert.match(itemRouteSource, /\.update\(updates\)[\s\S]*?\.eq\("id", id\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)/);
+  assert.match(itemRouteSource, /\.delete\(\)[\s\S]*?\.eq\("id", id\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)/);
 });
