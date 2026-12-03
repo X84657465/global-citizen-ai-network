@@ -362,16 +362,16 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
 test("acceptance policy requires the exact database job name declared by the CI workflow", async () => {
   const { readFile } = await import("node:fs/promises");
   const workflow = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  const lines = workflow.split(/\\r?\\n/);
-  const databaseIndex = lines.findIndex((line) => /^  database:\\s*$/.test(line));
+  const lines = workflow.split(/\r?\n/);
+  const databaseIndex = lines.findIndex((line) => /^  database:\s*$/.test(line));
   assert.notEqual(databaseIndex, -1, "CI workflow must define the database job");
   const databaseLines = [];
   for (let index = databaseIndex + 1; index < lines.length; index += 1) {
-    if (/^  [A-Za-z0-9_-]+:\\s*$/.test(lines[index])) break;
+    if (/^  [A-Za-z0-9_-]+:\s*$/.test(lines[index])) break;
     databaseLines.push(lines[index]);
   }
   const databaseJobName = databaseLines
-    .map((line) => line.match(/^    name:\\s*(.+?)\\s*$/)?.[1])
+    .map((line) => line.match(/^    name:\s*(.+?)\s*$/)?.[1])
     .find(Boolean);
   assert.equal(databaseJobName, "Supabase migrations, PostgreSQL and RLS integration");
   assert.ok(REQUIRED_CI_JOBS.includes(databaseJobName),
