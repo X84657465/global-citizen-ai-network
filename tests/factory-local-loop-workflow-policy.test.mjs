@@ -109,7 +109,8 @@ test("local-only Windows validation has no repository write permissions", () => 
 
 test("Windows E2E artifacts are isolated by run and attempt", () => {
   const databases = workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path"));
-  assert.equal(databases.length, 2);
+  assert.equal(databases.length, 3);
+  assert.ok(databases.some(line => line.includes('"factory-pr981-"')));
   for (const line of databases) {
     assert.match(line, /\$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.sqlite"/);
   }
@@ -468,4 +469,20 @@ test("Ollama diagnostic binds the resolved candidate branch and SHA through SQLi
     assert.ok(step.includes(expected), expected);
   }
   assert.doesNotMatch(step, /\$baseBranch = if \(\$env:GITHUB_HEAD_REF\)/);
+});
+
+test("PR #981 runs only on a credential-free hosted Windows lane", () => {
+  const boundary = workflow.indexOf("  windows-local-loop-pr981-validation:");
+  assert.ok(boundary > 0);
+  const legacy = workflow.slice(0, boundary);
+  const hosted = workflow.slice(boundary);
+  assert.doesNotMatch(legacy, /github\.event\.pull_request\.number == 981/);
+  assert.doesNotMatch(legacy.split("jobs:")[0], /id-token: write/);
+  assert.match(hosted, /github\.event_name == 'pull_request_target' && github\.event\.pull_request\.number == 981 && github\.event\.pull_request\.base\.ref == 'main'/);
+  assert.match(hosted, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.event\.pull_request\.user\.login == github\.repository_owner/);
+  assert.match(hosted, /runs-on: windows-latest\n    permissions:\n      contents: read\n/);
+  assert.doesNotMatch(hosted, /id-token: write|secrets\.|self-hosted|live_fencing/);
+  assert.match(hosted, /persist-credentials: false/);
+  assert.ok(hosted.includes("ref: ${{ github.event.pull_request.head.sha }}"));
+  assert.match(hosted, /FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
 });
