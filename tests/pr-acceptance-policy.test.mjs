@@ -513,7 +513,7 @@ test("PR acceptance github-script compiles and shares one changed-file snapshot"
   assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", "require", script));
   assert.equal([...script.matchAll(/const changedFiles =/g)].length, 1);
   assert.match(script, /changedFiles\.flatMap\(file => \[file\.filename, file\.previous_filename\]/);
-  assert.match(script, /policy\.selectCandidateAdmissionRun\(admissionRuns/);
+  assert.match(script, /policy\.selectCandidateAdmissionRun\(\s*admissionRuns/);
   assert.doesNotMatch(script, /run\.display_title === 'Factory Trusted Candidate Admission/);
 });
 
@@ -1085,8 +1085,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(acceptance, /Factory Trusted Candidate Admission/);
   assert.match(acceptance, /event: 'pull_request_target'/);
-  assert.match(acceptance, /run\.head_sha === headSha/);
-  assert.match(acceptance, /' — BASE ' \+ pr\.base\.sha/);
+  assert.match(acceptance, /policy\.selectCandidateAdmissionRun\(\s*admissionRuns/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
@@ -1094,9 +1093,10 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /factoryAdmissionApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
-  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, baseSha: mergedBaseSha/);
+  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, baseSha: mergedBaseSha/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
-  assert.match(policy, /run\.head_sha === headSha/);
+  assert.match(policy, /run\.head_sha !== headSha/);
+  assert.match(policy, /run\.display_title !== expectedTitle/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
   assert.match(audit, /Trusted candidate admission:/);
 });
@@ -1125,7 +1125,7 @@ test("post-merge audit selects a valid historical admission by exact PR associat
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
     run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
-    display_title: "Factory Trusted Candidate Admission",
+    display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + baseSha,
     updated_at: "2026-12-02T02:59:00Z",
     pull_requests: [{
       number: 929,
@@ -1142,6 +1142,7 @@ test("post-merge audit selects a valid historical admission by exact PR associat
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [] }], identity, pick), null);
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, display_title: "Factory Trusted Candidate Admission" }], identity, pick), null, "missing immutable run identity must fail closed");
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
     ...historical.pull_requests, { ...historical.pull_requests[0], number: 930 }
   ] }], identity, pick), null, "ambiguous PR association must fail closed");

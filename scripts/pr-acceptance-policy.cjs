@@ -415,8 +415,10 @@ async function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, b
       typeof selectAttempt !== "function") {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
+  const expectedTitle = "Factory Trusted Candidate Admission — PR #" + prNumber + " — HEAD " + headSha + " — BASE " + baseSha;
   const matching = runs.filter(run => {
     if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+        run.display_title !== expectedTitle ||
         run.head_branch !== headRef ||
         normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
         !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
