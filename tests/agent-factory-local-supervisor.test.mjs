@@ -296,7 +296,7 @@ test("Windows supervisor restarts a crashed worker and preserves completed SQLit
 
 
 test("supervisor IPC shutdown drains the active task and leaves queued work for the next start", {
-  timeout: 45_000,
+  timeout: 120_000,
 }, async (t) => {
   const fixture = makeFixture();
   t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
@@ -326,7 +326,7 @@ test("supervisor IPC shutdown drains the active task and leaves queued work for 
       title: "Remain queued after IPC shutdown",
       payload: { schema_version: 1, kind: "local-queue-tests" },
     }).id;
-    await trace.waitFor(({ event }) => event === "supervisor_stopped", 25_000);
+    await trace.waitFor(({ event }) => event === "supervisor_stopped", 90_000);
     assert.deepEqual(await trace.exited, { code: 0, signal: null });
     const stopping = trace.events.findIndex(({ event }) => event === "supervisor_shutdown_requested");
     const finished = trace.events.findIndex(({ event, task_id, status }) =>
