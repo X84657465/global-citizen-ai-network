@@ -12,4 +12,8 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   assert.match(generatedTest, /node:test/, "the generated regression must use Node's test runner");
   assert.match(generatedTest, /node:assert\/strict/, "the generated regression must use strict assertions");
   assert.ok(generatedTest.includes(marker), "the generated regression must assert the exact marker");
+  assert.ok(generatedTest.includes("new URL(") &&
+    generatedTest.includes("../docs/factory-local-agent-e2e-smoke.md") &&
+    generatedTest.includes("import.meta.url"),
+  "the generated regression must resolve its smoke document relative to import.meta.url");
 });
