@@ -1,6 +1,6 @@
 name: CI
 run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'CI metadata-only' || 'CI' }} — ${{ github.event.pull_request.head.sha || github.sha }}
-# Coalesce ordinary PR retries at the same SHA; older runs cannot block newer candidates.
+# Superseded main/non-task PR runs are safe to cancel: only the newest exact SHA matters.
 # Never cancel task PR or task-dispatch runs because their CI jobs can write durable Factory state.
 
 concurrency:
