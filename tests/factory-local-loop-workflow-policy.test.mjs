@@ -194,7 +194,7 @@ test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle 
   const sandboxSource = readFileSync(new URL("../lib/agent-factory-local-sandbox.mjs", import.meta.url), "utf8");
   assert.ok(sandboxSource.includes('"--label", "gcan.factory.run_id=" + runId'));
   assert.ok(sandboxSource.includes('"--label", "gcan.factory.run_attempt=" + runAttempt'));
-  assert.ok(sandboxSource.includes("removeSandboxContainer(name)"));
+  assert.ok(sandboxSource.includes("removeSandboxContainer(name, dockerRunner)"), "the sandbox must remove only its own container through the injected Docker runner");
   const adapterSource = readFileSync(new URL("../lib/agent-factory-local-adapter.mjs", import.meta.url), "utf8");
   assert.ok(adapterSource.includes('"gcan-factory-patch-" + runId + "-" + runAttempt + "-"'));
   assert.match(step[1], /runResult\.failure_scope -ceq "task"/,
