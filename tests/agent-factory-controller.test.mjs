@@ -118,6 +118,18 @@ function currentCandidatePullApi({ headSha = "b".repeat(40), headShaAfterFirstRe
   };
 }
 
+
+function taskIssueApi(states = {}) {
+  return {
+    async request(path) {
+      const match = /\/issues\/([1-9][0-9]*)$/.exec(path);
+      assert.ok(match, "retry reconciliation must fetch the exact task Issue");
+      const number = Number(match[1]);
+      return { number, state: states[number] ?? "open", state_reason: states[number] === "closed" ? "not_planned" : null };
+    },
+  };
+}
+
 function awaitingCandidate(now = 1000) {
   const leaseId = "lease-candidate-42";
   let state = reserveTask(createInitialFactoryState(now), {
@@ -567,10 +579,31 @@ test("check mode requeues retry-wait tasks only after their backoff expires", as
   state = recordTaskFailure(state, 42, "lease-retry", "workflow-run-123456-attempt-1-failure", "PATCH_INVALID", "bad patch", 2000).state;
   const readyAt = Date.parse(state.tasks["42"].next_attempt_at) + 1;
   const store = fakeStore(state);
-  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => readyAt });
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => readyAt, api: taskIssueApi() });
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(result.outputs.requeued_tasks, 1);
   assert.equal(result.state.tasks["42"].status, "queued");
+});
+
+
+test("check mode supersedes retry-ready tasks when their source Issue is closed", async () => {
+  let state = reserveTask(createInitialFactoryState(1000), {
+    issue_number: 42, lease_id: "lease-closed-retry", lease_owner: "runner",
+    workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  }, 1000);
+  state = recordTaskFailure(state, 42, "lease-closed-retry", "workflow-run-123456-attempt-1-closed", "PATCH_INVALID", "task closed", 2000).state;
+  const readyAt = Date.parse(state.tasks["42"].next_attempt_at) + 1;
+  const store = fakeStore(state);
+  const controller = createAgentFactoryController({
+    store, repository: "owner/repo", now: () => readyAt, api: taskIssueApi({ 42: "closed" }),
+  });
+
+  const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
+
+  assert.equal(result.outputs.requeued_tasks, 0);
+  assert.equal(result.outputs.superseded_tasks, 1);
+  assert.equal(result.state.tasks["42"].status, "superseded");
+  assert.equal(result.state.tasks["42"].next_attempt_at, null);
 });
 
 test("check mode waits for candidate CI retry backoff before requeueing", async () => {
@@ -596,7 +629,7 @@ test("check mode waits for candidate CI retry backoff before requeueing", async 
 
   let now = 3000;
   const store = fakeStore(state);
-  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => now });
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => now, api: taskIssueApi() });
   const early = await controller.run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(early.outputs.requeued_tasks, 0);
   assert.equal(early.state.tasks["42"].status, "candidate_rejected");
@@ -629,7 +662,7 @@ test("check mode safely requeues legacy candidate rejections after a fallback de
 
   let now = 62_999;
   const store = fakeStore(state);
-  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => now });
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => now, api: taskIssueApi() });
   const early = await controller.run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(early.outputs.requeued_tasks, 0);
   assert.equal(early.state.tasks["42"].status, "candidate_rejected");
@@ -1464,7 +1497,7 @@ test("check mode requeues migrated retry tasks using one immutable state timesta
   };
   const store = fakeStore(initial);
   const controller = createAgentFactoryController({
-    store, repository: "owner/repo", now: () => 400_000,
+    store, repository: "owner/repo", now: () => 400_000, api: taskIssueApi(),
   });
 
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
