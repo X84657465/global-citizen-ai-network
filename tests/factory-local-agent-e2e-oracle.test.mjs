@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { assertTrustedGeneratedTestSource } from "../lib/agent-factory-trusted-oracle.mjs";
 
 const marker = "GCAN_FACTORY_AGENT_E2E=PASS";
 
@@ -41,28 +42,7 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   const generatedTest = readFileSync("tests/factory-local-agent-e2e-generated.test.mjs", "utf8");
 
   assert.ok(document.includes(marker), "the generated smoke document must contain the exact marker");
-  assert.match(generatedTest, /node:assert\/strict/, "the generated regression must use strict assertions");
-  assert.match(generatedTest, /readFileSync\s*\(/, "the generated regression must read the smoke document");
-  assert.match(generatedTest, /node:test/, "the generated regression must use Node's test runner");
-
-  // Bind the negative control to the exact file read and exact marker assertion.
-  // Generic assertions, comments, or unrelated failing tests are not Oracle evidence.
-  const documentRead = /const\s+([A-Za-z_$][\w$]*)\s*=\s*readFileSync\s*\(\s*new URL\s*\(\s*["']\.\.\/docs\/factory-local-agent-e2e-smoke\.md["']\s*,\s*import\.meta\.url\s*\)\s*,\s*["']utf8["']\s*\)/.exec(generatedTest);
-  assert.ok(documentRead, "the generated regression must bind a named document read to the trusted relative URL");
-  const documentVariable = documentRead[1];
-  const exactMarkerAssertions = [
-    new RegExp("assert\\.ok\\s*\\(\\s*" + documentVariable + "\\.includes\\(\\s*(?:marker|[\"']GCAN_FACTORY_AGENT_E2E=PASS[\"'])\\s*\\)\\s*\\)"),
-    new RegExp("assert\\.(?:equal|strictEqual)\\s*\\(\\s*" + documentVariable + "\\.includes\\(\\s*(?:marker|[\"']GCAN_FACTORY_AGENT_E2E=PASS[\"'])\\s*\\)\\s*,\\s*true\\s*\\)"),
-    new RegExp("assert\\.match\\s*\\(\\s*" + documentVariable + "\\s*,\\s*/[^\\n]*GCAN_FACTORY_AGENT_E2E=PASS[^\\n]*/\\s*\\)"),
-  ];
-  assert.ok(exactMarkerAssertions.some((pattern) => pattern.test(generatedTest)),
-    "the generated regression must directly assert the exact marker against the trusted document contents");
-
-  assert.match(
-    generatedTest,
-    /new\s+URL\s*\(\s*["']\.\.\/docs\/factory-local-agent-e2e-smoke\.md["']\s*,\s*import\.meta\.url/,
-    "the generated regression must resolve its smoke document relative to import.meta.url"
-  );
+  assertTrustedGeneratedTestSource(generatedTest);
 
   const positive = executeGeneratedTest(document, generatedTest, "positive");
   assert.equal(positive.error, undefined, positive.error?.message);
@@ -72,7 +52,8 @@ test("local Ollama agent patch satisfies the independent trusted smoke contract"
   assert.ok(!negativeDocument.includes(marker), "the negative fixture must remove every marker occurrence");
   const negative = executeGeneratedTest(negativeDocument, generatedTest, "negative");
   assert.equal(negative.error, undefined, negative.error?.message);
-  assert.notEqual(negative.status, 0, "the generated regression must fail when the document marker is removed");
+  assert.equal(negative.status, 1, "the only permitted negative-control exit is a Node assertion failure");
+  assert.equal(negative.signal, null, "the negative control must not be terminated by a signal");
 
   // Require exactly one failing Node test and bind its AssertionError to the
   // marker assertion above. Syntax errors, unrelated failures, and extra tests
@@ -113,6 +94,7 @@ test("trusted negative control accepts assert.match only when the marker asserti
     '  assert.match(document, /GCAN_FACTORY_AGENT_E2E=PASS/);',
     '});',
   ].join("\n");
+  assertTrustedGeneratedTestSource(generatedTest);
   const positive = executeGeneratedTest(marker, generatedTest, "match-positive");
   assert.equal(positive.error, undefined, positive.error?.message);
   assert.equal(positive.status, 0, positive.stdout + positive.stderr);

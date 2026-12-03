@@ -178,8 +178,17 @@ test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle 
     "previous task diagnostics must emit only allowlisted enums and TAP counters");
   assert.match(step[1], /Write-Host "FACTORY_LOCAL_AGENT_FAILURE=task_failed"/,
     "task failure must emit a fixed diagnostic marker");
-  assert.doesNotMatch(step[1], /\$runResult\.task\.last_error|\$taskFailureSummary|FACTORY_LOCAL_AGENT_FAILURE=\$/,
-    "CI must never echo raw task errors or model-controlled values");
+  assert.match(step[1], /\$safeFailure = \[string\]\$runResult\.task\.last_error/,
+    "failure diagnostics may inspect persisted errors only for allowlisted fields");
+  assert.match(step[1], /assertion_actual_type = \$actualType/);
+  assert.match(step[1], /tap_summary = \$tapSummary/);
+  assert.doesNotMatch(step[1], /Write-Host\s+\$safeFailure|Write-Host.*\$runResult\.task\.last_error|task_error\s*=/,
+    "CI must never echo or persist raw task errors or model-controlled values");
+  const failureArtifact = /- name: Upload redacted local-agent failure diagnostics\n([\s\S]*?)(?=\n      - name:|$)/.exec(build[1]);
+  assert.ok(failureArtifact, "task failure diagnostics must survive log retention as a redacted artifact");
+  assert.match(failureArtifact[1], /actions\/upload-artifact@v4/);
+  assert.match(failureArtifact[1], /factory-local-agent-failure-diagnostics\.json/);
+  assert.match(failureArtifact[1], /if-no-files-found: ignore/);
 
   const cleanup = /- name: Reconcile run-scoped Factory sandbox containers and scratch directories\n([\s\S]*?)(?=\n      - name:|$)/.exec(build[1]);
   assert.ok(cleanup, "the persistent Runner must reconcile resources even after task failure or cancellation");

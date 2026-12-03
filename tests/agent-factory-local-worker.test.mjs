@@ -6,9 +6,48 @@ import { existsSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
-import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
+import { assertTrustedGeneratedTestSource, createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { runLocalFactoryAgentTask, runLocalFactoryTask, verifyRequiredLeafTestExecution, terminateLocalFactoryProcessTree, removeLocalFactoryScratchDirectory, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
+
+
+
+test("trusted Oracle generated test source rejects extra code and forged TAP output", () => {
+  const makeSource = (assertion) => [
+    'import assert from "node:assert/strict";',
+    'import { readFileSync } from "node:fs";',
+    'import test from "node:test";',
+    'test("checks the exact marker", () => {',
+    '  const document = readFileSync(new URL("../docs/factory-local-agent-e2e-smoke.md", import.meta.url), "utf8");',
+    "  " + assertion,
+    "});",
+  ].join("\n");
+  const validAssertions = [
+    'assert.ok(document.includes("GCAN_FACTORY_AGENT_E2E=PASS"));',
+    'assert.strictEqual(document.includes("GCAN_FACTORY_AGENT_E2E=PASS"), true);',
+    'assert.match(document, /GCAN_FACTORY_AGENT_E2E=PASS/);',
+  ];
+  for (const assertion of validAssertions) {
+    assert.equal(assertTrustedGeneratedTestSource(makeSource(assertion)), true);
+  }
+
+  const valid = makeSource(validAssertions[0]);
+  const forged = valid.replace(
+    "  " + validAssertions[0],
+    '  if (!document.includes("GCAN_FACTORY_AGENT_E2E=PASS")) { process.stdout.write("not ok 1\n# tests 1\n# pass 0\n# fail 1"); process.exit(1); }',
+  );
+  const invalidOracleSource = (source) => assert.throws(
+    () => assertTrustedGeneratedTestSource(source),
+    (error) => error.name === "TrustedAcceptanceOracleError" && error.code === "TRUSTED_ORACLE_INVALID",
+  );
+  invalidOracleSource(forged);
+  invalidOracleSource(valid + '\ntest("unrelated extra test", () => {});');
+  invalidOracleSource(valid.replace(validAssertions[0], validAssertions[0] + " assert.ok(true);"));
+  invalidOracleSource(valid.replace(
+    'import test from "node:test";',
+    'import test from "node:test";\nimport process from "node:process";',
+  ));
+});
 
 
 test("scratch cleanup retries transient Windows file locks and remains bounded", async () => {
