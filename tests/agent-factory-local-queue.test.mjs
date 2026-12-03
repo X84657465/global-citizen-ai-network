@@ -51,7 +51,7 @@ async function startSQLiteWriteLock(databasePath, durationMs, releaseMarkerPath)
     'process.stdout.write("READY\\n");',
     'setTimeout(() => { db.exec("COMMIT;"); db.close(); if (process.argv[4]) writeFileSync(process.argv[4], "released"); }, Number(process.argv[3]));',
   ].join("\n"));
-  const child = spawn(process.execPath, [scriptPath, databasePath, String(durationMs), releaseMarkerPath], {
+  const child = spawn(process.execPath, [scriptPath, databasePath, String(durationMs), releaseMarkerPath ?? ""], {
     stdio: ["ignore", "pipe", "inherit"],
     windowsHide: true,
   });
