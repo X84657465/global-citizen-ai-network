@@ -373,7 +373,7 @@ test("acceptance policy requires the exact database job name declared by the CI 
   const databaseJobName = databaseLines
     .map((line) => line.match(/^    name:\s*(.+?)\s*$/)?.[1])
     .find(Boolean);
-  assert.equal(databaseJobName, "Supabase migrations, PostgreSQL and RLS integration");
+  assert.equal(databaseJobName, "Windows Supabase migrations, PostgreSQL and RLS integration");
   assert.ok(REQUIRED_CI_JOBS.includes(databaseJobName),
     "Acceptance Policy must require the exact CI database job name");
 });
