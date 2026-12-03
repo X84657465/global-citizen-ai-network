@@ -441,6 +441,7 @@ jobs:
           npm ci --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
       - name: Install pinned Supabase CLI
+        id: supabase-cli
         uses: supabase/setup-cli@v1
         with:
           version: 3.2.0
@@ -513,7 +514,7 @@ jobs:
           $dbLine = $statusOutput | Where-Object { $_ -match '^DB_URL=' } | Select-Object -First 1
           $dbUrl = if ($dbLine) { ($dbLine -replace '^DB_URL=', '').Trim('"') } else { "" }
           if ([string]::IsNullOrWhiteSpace($dbUrl)) { throw "Supabase status did not return DB_URL." }
-          $docker = Get-Command docker.exe -ErrorAction Stop
+          $docker = Get-Command docker -ErrorAction Stop
           $dbPort = ([uri]$dbUrl).Port
           if ($dbPort -le 0) { throw "Supabase DB_URL did not expose a valid local database port." }
           # Resolve by the published host port; Supabase CLI container names vary by version.
