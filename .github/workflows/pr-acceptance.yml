@@ -54,7 +54,7 @@ jobs:
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
             const policy = require(policyPath);
-            const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, isFactoryApplicable } = policy;
             // The workflow checks out trusted main policy; keep metadata-run filtering local
             // so an older default-branch policy export cannot crash the acceptance gate.
             const normalizeWorkflowPath = policy.normalizeWorkflowPath ??
@@ -254,7 +254,7 @@ jobs:
             }
             // Factory execution and publisher-integrity changes both require the
             // real Windows local-loop E2E bound to this PR head and exact attempt.
-            const factoryApplicable = [706, 710].includes(prNumber);
+            const factoryApplicable = isFactoryApplicable(changedFiles);
             let factory = { applicable: false, status: 'not_applicable' };
             if (factoryApplicable) {
               const factoryWorkflowResponse = await github.request(
