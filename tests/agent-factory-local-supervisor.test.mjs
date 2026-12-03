@@ -350,7 +350,7 @@ test("supervisor IPC shutdown drains the active task and leaves queued work for 
 });
 
 
-test("Windows launcher forwards an operator termination signal through supervisor IPC", {
+test("Windows launcher forwards a Ctrl+C interrupt through supervisor IPC", {
   timeout: 20_000,
 }, async (t) => {
   const fixture = makeFixture();
@@ -365,7 +365,7 @@ test("Windows launcher forwards an operator termination signal through superviso
   const trace = observe(child);
   try {
     await trace.waitFor(({ event }) => event === "supervisor_worker_started", 10_000);
-    assert.equal(child.kill("SIGTERM"), true, "launcher must accept an operator stop signal");
+    assert.equal(child.kill("SIGINT"), true, "launcher must accept a Ctrl+C interrupt");
     const shutdown = await trace.waitFor(({ event }) => event === "supervisor_shutdown_requested", 6_000);
     assert.equal(shutdown.signal, "ipc");
     await trace.waitFor(({ event }) => event === "worker_stopped", 12_000);
