@@ -30,6 +30,24 @@ test("scratch cleanup retries transient Windows file locks and remains bounded",
   assert.deepEqual(delays, [25, 25]);
 });
 
+test("scratch cleanup retries transient Windows EACCES locks", async () => {
+  let attempts = 0;
+  const delays = [];
+  const result = await removeLocalFactoryScratchDirectory("scratch", {
+    retries: 2,
+    retryDelayMs: 15,
+    sleep: async (milliseconds) => { delays.push(milliseconds); },
+    remove: async () => {
+      attempts += 1;
+      if (attempts === 1) throw Object.assign(new Error("sharing violation"), { code: "EACCES" });
+    },
+  });
+  assert.deepEqual(result, { attempts: 2, removed: true });
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [15]);
+});
+
+
 test("scratch cleanup does not retry permanent errors or hide exhaustion", async () => {
   let attempts = 0;
   await assert.rejects(removeLocalFactoryScratchDirectory("scratch", {
@@ -37,9 +55,9 @@ test("scratch cleanup does not retry permanent errors or hide exhaustion", async
     sleep: async () => assert.fail("permanent errors must not sleep"),
     remove: async () => {
       attempts += 1;
-      throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+      throw Object.assign(new Error("invalid path"), { code: "EINVAL" });
     },
-  }), (error) => error.code === "EACCES");
+  }), (error) => error.code === "EINVAL");
   assert.equal(attempts, 1);
 
   attempts = 0;
