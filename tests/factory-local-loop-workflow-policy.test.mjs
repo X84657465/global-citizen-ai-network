@@ -39,7 +39,7 @@ test("local-only Windows validation has no repository write permissions", () => 
 
 test("Windows E2E artifacts are isolated by run and attempt", () => {
   const databases = workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path"));
-  assert.equal(databases.length, 3);
+  assert.equal(databases.length, 4);
   for (const line of databases) {
     assert.match(line, /\$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.sqlite"/);
   }
@@ -107,4 +107,24 @@ test("PR #981 runs only on a credential-free hosted Windows lane", () => {
   assert.match(hosted, /persist-credentials: false/);
   assert.ok(hosted.includes("ref: ${{ github.event.pull_request.head.sha }}"));
   assert.match(hosted, /FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
+});
+
+
+test("PR #993 cleanup regression runs on a credential-free hosted Windows lane", () => {
+  const boundary = workflow.indexOf("  windows-local-loop-pr993-validation:");
+  assert.ok(boundary > 0);
+  const hosted = workflow.slice(boundary);
+  assert.match(hosted, /github.event_name == 'pull_request' && github.event.pull_request.number == 993 && github.event.pull_request.base.ref == 'main'/);
+  assert.match(hosted, /github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner/);
+  assert.ok(hosted.includes(`runs-on: windows-latest
+    permissions:
+      contents: read
+`));
+  assert.equal(hosted.includes("id-token: write"), false);
+  assert.equal(hosted.includes("secrets."), false);
+  assert.equal(hosted.includes("self-hosted"), false);
+  assert.equal(hosted.includes("live_fencing"), false);
+  assert.ok(hosted.includes("ref: ${{ github.event.pull_request.head.sha }}"));
+  assert.ok(hosted.includes("tests/agent-factory-local-adapter.test.mjs"));
+  assert.ok(hosted.includes("FACTORY_PR993_WINDOWS_SQLITE_REOPEN_READBACK_PASSED"));
 });
