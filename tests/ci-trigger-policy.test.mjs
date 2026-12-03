@@ -1433,16 +1433,26 @@ test("post-publication dispatch runs only for exact live candidate identity", as
   const execute = (candidate, overrides = {}) => run({
     rest: {
       pulls: { get: async (request) => {
-        assert.deepEqual(request, {owner:"owner", repo:"repo", pull_number:88});
+        const {request: options, ...identity} = request;
+        assert.ok(options.signal instanceof AbortSignal);
+        assert.deepEqual(identity, {owner:"owner", repo:"repo", pull_number:88});
         return {data:candidate};
       }},
-      repos: { createDispatchEvent: async request => calls.push(request) },
+      repos: { createDispatchEvent: async ({request: options, ...request}) => {
+        assert.ok(options.signal instanceof AbortSignal);
+        calls.push(request);
+      } },
     },
   }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}});
   await execute(pull);
   assert.deepEqual(calls, [{owner:"owner",repo:"repo",event_type:"ai-task-ci",client_payload:{pull_request_number:88,head_sha:sha,head_ref:ref}}]);
   calls.length = 0;
+  await execute({...pull,body:"<!-- ai-task:042 -->"});
+  assert.equal(calls.length,1);
+  calls.length = 0;
   for (const candidate of [
+    {...pull,body:"<!-- ai-task:0 -->"},
+    {...pull,body:"<!-- ai-task:9007199254740993 -->"},
     {...pull,number:89},
     {...pull,state:"closed"},
     {...pull,user:{login:"outsider"}},
@@ -1491,4 +1501,36 @@ test("publication and recovery candidates both dispatch without duplication or m
   assert.deepEqual(calls,[]);
   await execute({CANDIDATE_PR_NUMBER:"",CANDIDATE_HEAD_SHA:"",CANDIDATE_HEAD_REF:""});
   assert.deepEqual(calls,[89]);
+});
+
+test("candidate dispatch gives each API request a separate bounded abort signal", async () => {
+  const section = findJobSection(preflight,"dispatch-candidate-ci");
+  const script = preflight.slice(section.start,section.end).split("          script: |\n")[1];
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","AbortSignal",script);
+  const sha="a".repeat(40),ref="ai-task/issue-42-abcdef123456",recoveryRef="ai-task/issue-43-abcdef123456";
+  for (const timeoutStage of ["get","dispatch"]) {
+    const signals=[],calls=[];
+    const signalFactory={timeout(ms){assert.equal(ms,30000);const signal={index:signals.length};signals.push(signal);return signal}};
+    const check=(request,number,stage)=>{
+      assert.ok(signals.includes(request.signal));
+      if(number===88&&stage===timeoutStage)throw Error("simulated timeout");
+    };
+    await assert.rejects(run({rest:{
+      pulls:{get:async({pull_number,request})=>{
+        check(request,pull_number,"get");
+        return {data:{number:pull_number,state:"open",body:"<!-- ai-task:"+(pull_number===88?42:43)+" -->",
+          user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
+          head:{sha,ref:pull_number===88?ref:recoveryRef,repo:{full_name:"owner/repo"}}}};
+      }},
+      repos:{createDispatchEvent:async({client_payload,request})=>{
+        check(request,client_payload.pull_request_number,"dispatch");calls.push(client_payload.pull_request_number);
+      }},
+    }},{repo:{owner:"owner",repo:"repo"}},{env:{
+      CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+      RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:recoveryRef,
+    }},signalFactory),/simulated timeout/);
+    assert.deepEqual(calls,[89]);
+    assert.equal(signals.length,timeoutStage==="get"?3:4);
+    assert.equal(new Set(signals).size,signals.length);
+  }
 });
