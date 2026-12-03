@@ -34,6 +34,19 @@ process.on("SIGINT", requestStop);
 process.on("SIGTERM", requestStop);
 process.on("SIGBREAK", requestStop);
 
+ // A line-oriented stdin command gives Windows wrappers a deterministic stop path.
+process.stdin.setEncoding("utf8");
+let stdinBuffer = "";
+process.stdin.on("data", (chunk) => {
+  stdinBuffer += chunk;
+  let newline;
+  while ((newline = stdinBuffer.indexOf("\n")) !== -1) {
+    const command = stdinBuffer.slice(0, newline).trim();
+    stdinBuffer = stdinBuffer.slice(newline + 1);
+    if (command === "factory-supervisor:stop") requestStop();
+  }
+});
+
 supervisor.once("error", (error) => {
   console.error("Factory supervisor launcher failed:", error.message);
   process.exitCode = 1;
