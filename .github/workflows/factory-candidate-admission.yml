@@ -4,7 +4,7 @@ run-name: "Factory Trusted Candidate Admission — PR #${{ github.event.pull_req
 on:
   pull_request_target:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
     paths:
       - .github/workflows/factory-local-loop-windows-validation.yml
       - .github/workflows/agent-task-preflight.yml
@@ -82,14 +82,18 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: factory-trusted-candidate-admission-pr-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: ${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('factory-admission-metadata-{0}', github.run_id) || format('factory-trusted-candidate-admission-pr-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from != '' }}
 
 jobs:
   windows-candidate-admission:
-    if: github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
+    if: >-
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != '') &&
+      github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
     name: Trusted-base Windows candidate validation
     runs-on: windows-latest
+    outputs:
+      artifact_name: ${{ steps.upload-tap.outputs.artifact-id != '' && steps.tap-name.outputs.name || '' }}
     permissions:
       contents: read
       pull-requests: read
@@ -334,11 +338,17 @@ jobs:
           if ($testExitCode -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed." }
           if (-not (Test-Path -LiteralPath $tapPath -PathType Leaf)) { throw "Windows Factory TAP report was not created." }
 
+      - name: Name candidate TAP report
+        id: tap-name
+        run: '"name=factory-admission-tap-${env:GITHUB_RUN_ID}-${env:GITHUB_RUN_ATTEMPT}" >> $env:GITHUB_OUTPUT'
+        shell: pwsh
+
       - name: Upload candidate TAP report
+        id: upload-tap
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: factory-admission-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ steps.tap-name.outputs.name }}
           path: ${{ runner.temp }}/factory-admission-tests.tap
           if-no-files-found: error
           retention-days: 1
@@ -415,10 +425,16 @@ jobs:
           $actual = (git hash-object lib/agent-factory-local-sandbox.mjs).Trim()
           if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw "Trusted parser differs from immutable base blob." }
 
+      - name: Require uploaded candidate TAP identity
+        env:
+          ARTIFACT_NAME: ${{ needs.windows-candidate-admission.outputs.artifact_name }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:ARTIFACT_NAME)) { throw "Candidate TAP artifact identity is missing." }
+
       - name: Download candidate TAP report
         uses: actions/download-artifact@v4
         with:
-          name: factory-admission-tap-${{ github.run_id }}-${{ github.run_attempt }}
+          name: ${{ needs.windows-candidate-admission.outputs.artifact_name }}
           path: ${{ runner.temp }}/factory-admission
 
       - name: Validate candidate TAP using isolated trusted parser

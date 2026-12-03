@@ -404,9 +404,9 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
-async function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, baseSha }, selectAttempt) {
+async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha }, selectAttempt) {
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
-      !/^[0-9a-f]{40}$/i.test(headSha || "") || typeof headRef !== "string" ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") ||
       !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
@@ -415,16 +415,9 @@ async function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, b
     // The trusted run title binds the workflow revision even if GitHub refreshes nested PR metadata.
     run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber + " — HEAD " + headSha + " — BASE " + baseSha &&
     normalizeWorkflowPath(run.path) === ".github/workflows/factory-candidate-admission.yml" &&
-    Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 &&
-    Array.isArray(run.pull_requests) && run.pull_requests.some(candidate =>
-      candidate.number === prNumber &&
-      candidate.head?.sha === headSha &&
-      candidate.head?.ref === headRef &&
-      candidate.base?.ref === "main" &&
-      candidate.base?.sha === baseSha
-    )
+    Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
   );
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };

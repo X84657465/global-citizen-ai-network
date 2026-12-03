@@ -146,7 +146,7 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
   assert.match(workflow, /^on:\n  pull_request_target:\n/m);
   assert.match(workflow, /branches: \[main\]/);
-  assert.match(workflow, /types: \[opened, synchronize, reopened, ready_for_review\]/);
+  assert.match(workflow, /types: \[opened, synchronize, reopened, ready_for_review, edited\]/);
   assert.match(workflow, /factory-local-loop-windows-validation\.yml/);
   assert.match(workflow, /factory-candidate-admission\.yml/);
 });
@@ -163,10 +163,27 @@ test("every protected candidate-admission policy path triggers the trusted workf
 });
 
 test("candidate admission is read-only and never receives OIDC or repository secrets", () => {
-  assert.match(workflow, /^permissions:\n  contents: read\n  pull-requests: read$/m);
-  assert.match(workflow, /^    permissions:\n      contents: read\n      pull-requests: read$/m);
-  assert.doesNotMatch(workflow, /^\s*(?:contents|pull-requests): write\s*$/m);
-  assert.doesNotMatch(workflow, /id-token:\s*write/);
+  const permissions = [...workflow.matchAll(/^( *)['"]?permissions['"]? *:([^\n]*)\n((?:^[ ]+[^\n]+\n)+)/gm)]
+    .map(([, indent, inline, block]) => {
+      assert.equal(inline.trim(), "");
+      // Stop at the next sibling key; require every child to be an approved
+      // scalar permission so unexpected scopes and inline maps fail the test.
+      const lines = block.trimEnd().split("\n").filter(line => line.length > 0);
+      const children = [];
+      for (const line of lines) {
+        const depth = line.length - line.trimStart().length;
+        if (depth <= indent.length) break;
+        assert.equal(depth, indent.length + 2);
+        children.push(line.trim());
+      }
+      return children;
+    });
+  assert.equal([...workflow.matchAll(/^ *['"]?permissions['"]? *:/gm)].length, permissions.length);
+  assert.deepEqual(permissions, [
+    ["contents: read", "pull-requests: read"],
+    ["contents: read", "pull-requests: read"],
+    ["contents: read"],
+  ]);
   assert.doesNotMatch(workflow, /secrets\./i);
   assert.doesNotMatch(workflow, /runs-on:\s*\[?self-hosted/i);
   assert.match(workflow, /runs-on: windows-latest/);
@@ -813,4 +830,19 @@ test("candidate admission rejects whitespace-only changed path metadata regardle
 test("candidate admission preserves valid filenames containing spaces and exact policy paths", () => {
   assert.equal(resolveCandidateAdmissionPolicyApplicability({ changedFiles: ["docs/a file.md"], candidateTestExists: false }).applicable, false);
   assert.equal(resolveCandidateAdmissionPolicyApplicability({ changedFiles: [".github/workflows/ci.yml"], candidateTestExists: true }).applicable, true);
+});
+
+test("retarget events can validate without letting metadata edits cancel admission", () => {
+  const producer = workflow.split("\n  windows-candidate-admission:\n")[1]?.split("\n  windows-trusted-tap-verification:\n")[0] ?? "";
+  assert.match(producer, /github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''/);
+  assert.match(workflow, /group: .*github\.event\.action == 'edited'.*github\.run_id.*github\.event\.pull_request\.number/);
+  assert.match(workflow, /cancel-in-progress: .*github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''/);
+});
+
+test("trusted admission verifier uses the name from the successful producer upload", () => {
+  const [producer, verifier] = workflow.split("\n  windows-trusted-tap-verification:\n");
+  assert.match(producer, /artifact_name: .*steps\.upload-tap\.outputs\.artifact-id.*steps\.tap-name\.outputs\.name/);
+  assert.match(producer, /name: \$\{\{ steps\.tap-name\.outputs\.name \}\}/);
+  assert.match(verifier, /name: \$\{\{ needs\.windows-candidate-admission\.outputs\.artifact_name \}\}/);
+  assert.doesNotMatch(verifier, /github\.run_attempt/);
 });
