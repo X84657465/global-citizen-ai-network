@@ -169,14 +169,17 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.match(source, /headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,\s*steps: Array\.isArray\(job\.steps\)/);
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
   for (const name of factoryStepNames) assert.ok(localWorkflow.includes("- name: " + name), name);
+  assert.ok(localWorkflow.includes('name: "Windows local Factory regression and SQLite read-back (PR #993, no OIDC)"'));
+  assert.ok(localWorkflow.includes('- name: "Checkout exact PR #993 candidate revision"'));
+  assert.ok(localWorkflow.includes('- name: "Verify exact PR #993 candidate SHA"'));
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
 });
 
 test("PR Acceptance Gate derives Factory applicability from changed paths and removes PR-number pinning", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(source, /const factoryApplicable = isFactoryApplicable\\(changedFiles\\)/);
-  assert.doesNotMatch(source, /\\[706, 710\\]\\.includes\\(prNumber\\)/);
+  assert.match(source, /const factoryApplicable = isFactoryApplicable\(changedFiles\)/);
+  assert.doesNotMatch(source, /\[706, 710\]\.includes\(prNumber\)/);
   assert.ok(REQUIRED_FACTORY_PROFILES.some(profile => profile.id === "pr993-local"));
 });
 test("rejects a required job with SKIPPED", () => {
