@@ -1124,7 +1124,7 @@ test("post-merge audit selects a valid historical admission by its trusted run i
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
     run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
-    display_title: `Factory Trusted Candidate Admission — PR #929 — HEAD ${sha} — BASE ${baseSha}`,
+    display_title: "Factory Trusted Candidate Admission",
     updated_at: "2026-12-02T02:59:00Z",
     pull_requests: [{
       number: 929,
@@ -1144,10 +1144,10 @@ test("post-merge audit selects a valid historical admission by its trusted run i
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [{
     ...historical.pull_requests[0], head: { ...historical.pull_requests[0].head, sha: "e".repeat(40) }
   }] }], identity, pick), null, "nested PR head SHA mismatch must fail closed");
-  assert.equal(await selectCandidateAdmissionRun([{ ...historical, display_title: undefined }], identity, pick), null,
-    "a matching PR association cannot substitute for missing run-level base evidence");
-  assert.equal(await selectCandidateAdmissionRun([{ ...historical, display_title: historical.display_title.replace("#929", "#930") }], identity, pick), null,
-    "the trusted run title must bind the same PR number");
+  assert.equal((await selectCandidateAdmissionRun([{ ...historical, display_title: undefined }], identity, pick))?.id, historical.id,
+    "the Runs API display_title is not identity evidence and may be absent");
+  assert.equal((await selectCandidateAdmissionRun([{ ...historical, display_title: "Factory Trusted Candidate Admission" }], identity, pick))?.id, historical.id,
+    "the ordinary workflow display title returned by GitHub must remain valid");
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
     ...historical.pull_requests, { ...historical.pull_requests[0], number: 930 }
   ] }], identity, pick), null, "ambiguous PR association must fail closed");
@@ -1155,10 +1155,10 @@ test("post-merge audit selects a valid historical admission by its trusted run i
   const refreshedAssociation = { ...historical, pull_requests: [{
     ...historical.pull_requests[0], base: { ref: "main", sha: refreshedBaseSha }
   }] };
-  assert.equal((await selectCandidateAdmissionRun([refreshedAssociation], identity, pick))?.id, historical.id,
-    "refreshing the nested PR base SHA does not invalidate the historical run");
-  assert.equal(await selectCandidateAdmissionRun([refreshedAssociation], { ...identity, baseSha: refreshedBaseSha }, pick), null,
-    "refreshing the nested PR base SHA cannot rebind the run to that base");
+  assert.equal(await selectCandidateAdmissionRun([refreshedAssociation], identity, pick), null,
+    "a refreshed association cannot rebind a run to the previous base SHA");
+  assert.equal((await selectCandidateAdmissionRun([refreshedAssociation], { ...identity, baseSha: refreshedBaseSha }, pick))?.id, historical.id,
+    "the run is selected only for the base SHA recorded in its PR association");
 
 });
 

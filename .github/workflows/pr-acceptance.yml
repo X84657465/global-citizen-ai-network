@@ -617,7 +617,7 @@ jobs:
                 runAttempt: selectedAdmissionRun ? selectedAdmissionRun.run_attempt : null,
                 headSha, baseSha: pr.base.sha,
                 // The trusted job must also prove that its workflow checkout matches the event base.
-                trustedWorkflowSha: selectedAdmissionRun ? pr.base.sha : null,
+                trustedWorkflowSha: selectedAdmissionRun ? selectedAdmissionRun.pull_requests[0].base.sha : null,
                 status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
                 jobs: []

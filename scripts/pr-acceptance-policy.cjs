@@ -418,17 +418,19 @@ async function selectCandidateAdmissionRun(runs, { prNumber, headSha, headRef, b
   const matching = runs.filter(run => {
     if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
         run.head_branch !== headRef ||
-        // The trusted workflow records its execution SHA (github.sha) in the run name.
-        // GitHub can refresh the nested PR base SHA independently of the run.
-        run.display_title !== `Factory Trusted Candidate Admission — PR #${prNumber} — HEAD ${headSha} — BASE ${baseSha}` ||
         normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
         !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
         !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
     const [associatedPull] = run.pull_requests;
+    // The trusted pull_request_target job independently checks out github.sha and
+    // asserts it equals the event's base SHA before checking out candidate code.
+    // Bind the server-side PR association to that same requested base; never infer
+    // the base from display_title, which GitHub's Runs API does not preserve.
     return associatedPull?.number === prNumber &&
       associatedPull.head?.sha === headSha &&
       associatedPull.head?.ref === headRef &&
-      associatedPull.base?.ref === baseRef;
+      associatedPull.base?.ref === baseRef &&
+      associatedPull.base?.sha === baseSha;
   });
   return matching.length ? selectAttempt(matching) : null;
 }
