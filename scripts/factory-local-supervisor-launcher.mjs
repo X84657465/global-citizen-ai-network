@@ -15,6 +15,7 @@ let stopRequested = false;
 function requestStop() {
   if (stopRequested) return;
   stopRequested = true;
+  process.stdin.pause();
   if (supervisor.connected) {
     supervisor.send("factory-supervisor:stop", (error) => {
       if (error && supervisor.connected) supervisor.disconnect();
