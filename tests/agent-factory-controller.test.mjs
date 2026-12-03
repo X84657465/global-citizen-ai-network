@@ -2696,3 +2696,52 @@ test("bounded candidate recovery scan survives restart and advances past ten sta
   assert.equal(reopened.state.tasks["11"].candidate_dispatch_retry_at,new Date(1_000_000).toISOString());
   assert.ok(Object.values(reopened.state.tasks).slice(0,10).every(task=>task.candidate_dispatch_retry_at === undefined));
 });
+
+test("retry reconciliation isolates 404 and 410 without weakening global failure fencing", async () => {
+  const fixture = count => {
+    const state = createInitialFactoryState(1000);
+    for (let issue = 1; issue <= count; issue++) state.tasks[String(issue)] = {
+      status: "retry_wait", attempts: 1, failures: 1, quarantined: false,
+      next_attempt_at: new Date(1000).toISOString(),
+    };
+    return state;
+  };
+  const build = (store, errors, visited = []) => createAgentFactoryController({
+    store, repository: "owner/repo", now: () => 100_000,
+    api: {async request(path) {
+      const number = Number(path.split("/").at(-1));
+      visited.push(number);
+      if (errors[number]) throw Object.assign(new Error("HTTP " + errors[number]), {status:errors[number]});
+      return {number,state:"open",title:"[AI Task] fixture",user:{login:"owner"}};
+    }},
+  });
+  const store = fakeStore(fixture(3));
+  const first = await build(store,{1:404,2:410}).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(first.outputs.requeued_tasks,1);
+  assert.equal(first.outputs.retry_lookup_blocked_issues,"1,2");
+  assert.equal(store.state.tasks["1"].status,"retry_wait");
+  assert.equal(store.state.tasks["2"].status,"retry_wait");
+  assert.equal(store.state.tasks["3"].status,"queued");
+  assert.equal(store.writes,1);
+  for (const status of [401,403,429,500]) {
+    const blocked = fakeStore(fixture(3));
+    await assert.rejects(build(blocked,{2:status}).run({AGENT_FACTORY_MODE:"check"}),new RegExp("HTTP " + status));
+    assert.equal(blocked.writes,0);
+    assert.equal(blocked.state.tasks["1"].status,"retry_wait");
+  }
+  const backlog = fakeStore(fixture(101));
+  const errors = Object.fromEntries(Array.from({length:100},(_,i)=>[i+1,404]));
+  const visited = [];
+  const passOne = await build(backlog,errors,visited).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(passOne.outputs.requeued_tasks,0);
+  assert.equal(visited.length,100);
+  assert.equal(backlog.state.system.retry_reconciliation_cursor,100);
+  const reopened = fakeStore(JSON.parse(JSON.stringify(backlog.state)));
+  visited.length=0;
+  const passTwo = await build(reopened,errors,visited).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(passTwo.outputs.requeued_tasks,1);
+  assert.equal(visited[0],101);
+  assert.equal(visited.length,100);
+  assert.equal(reopened.state.tasks["101"].status,"queued");
+  assert.ok(Object.values(reopened.state.tasks).slice(0,100).every(task=>task.status==="retry_wait"));
+});
