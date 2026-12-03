@@ -513,6 +513,8 @@ test("PR acceptance github-script compiles and shares one changed-file snapshot"
   assert.doesNotThrow(() => new AsyncFunction("github", "context", "core", "require", script));
   assert.equal([...script.matchAll(/const changedFiles =/g)].length, 1);
   assert.match(script, /changedFiles\.flatMap\(file => \[file\.filename, file\.previous_filename\]/);
+  assert.match(script, /policy\.selectCandidateAdmissionRun\(\s*admissionRuns/);
+  assert.doesNotMatch(script, /run\.display_title === 'Factory Trusted Candidate Admission/);
 });
 
 
@@ -1083,8 +1085,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(acceptance, /Factory Trusted Candidate Admission/);
   assert.match(acceptance, /event: 'pull_request_target'/);
-  assert.match(acceptance, /run\.head_sha === headSha/);
-  assert.match(acceptance, /' — BASE ' \+ pr\.base\.sha/);
+  assert.match(acceptance, /policy\.selectCandidateAdmissionRun\(\s*admissionRuns/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
@@ -1092,9 +1093,14 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /factoryAdmissionApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
-  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, baseSha: mergedBaseSha/);
+  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, headRef: pr\.head\.ref, baseSha: mergedBaseSha/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
-  assert.match(policy, /run\.head_sha === headSha/);
+  assert.match(policy, /run\.head_sha !== headSha/);
+  const admissionSelector = policy.slice(
+    policy.indexOf("async function selectCandidateAdmissionRun"),
+    policy.indexOf("module.exports")
+  );
+  assert.doesNotMatch(admissionSelector, /run[.]display_title/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
   assert.match(audit, /Trusted candidate admission:/);
 });
@@ -1109,22 +1115,27 @@ test("post-merge audit paginates trusted candidate admission runs before exact i
 });
 
 
-test("post-merge audit selects a valid historical admission on page two after 100 newer unrelated runs", async () => {
+test("post-merge audit selects a valid historical admission by exact PR association on page two", async () => {
   const baseSha = "c".repeat(40);
   const unrelated = Array.from({ length: 100 }, (_, index) => ({
     id: 9000 + index, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
     run_attempt: 1, head_sha: "d".repeat(40),
+    display_title: "Factory Trusted Candidate Admission",
     updated_at: "2026-12-02T03:01:00Z",
     pull_requests: []
   }));
   const historical = {
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
-    run_attempt: 1, head_sha: sha,
-    display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + baseSha,
+    run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
+    display_title: "Factory Trusted Candidate Admission",
     updated_at: "2026-12-02T02:59:00Z",
-    pull_requests: []
+    pull_requests: [{
+      number: 929,
+      head: { ref: "factory/candidate", sha },
+      base: { ref: "main", sha: baseSha }
+    }]
   };
   const allPaginatedRuns = [...unrelated, historical];
   assert.equal(allPaginatedRuns.slice(0, 100).some(run => run.id === historical.id), false,
@@ -1134,9 +1145,20 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.equal((await selectCandidateAdmissionRun(allPaginatedRuns, identity, pick))?.id, historical.id);
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick), null);
-  const staleBase = { ...historical, display_title: historical.display_title.replace(baseSha, "e".repeat(40)) };
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [] }], identity, pick), null);
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [{
+    ...historical.pull_requests[0], head: { ...historical.pull_requests[0].head, sha: "e".repeat(40) }
+  }] }], identity, pick), null, "nested PR head SHA mismatch must fail closed");
+  assert.equal((await selectCandidateAdmissionRun([{ ...historical, display_title: undefined }], identity, pick))?.id, historical.id,
+    "display_title is not identity evidence and may be absent");
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
+    ...historical.pull_requests, { ...historical.pull_requests[0], number: 930 }
+  ] }], identity, pick), null, "ambiguous PR association must fail closed");
+  const staleBase = { ...historical, pull_requests: [{
+    ...historical.pull_requests[0], base: { ref: "main", sha: "e".repeat(40) }
+  }] };
   assert.equal(await selectCandidateAdmissionRun([staleBase], identity, pick), null,
-    "refreshed nested PR metadata cannot rebind a run created on an older main");
+    "a run from a different base SHA cannot be rebound to the current PR");
 
 });
 
@@ -1379,7 +1401,7 @@ test("historical admission survives a later rerun but never uses post-merge or i
   const path = ".github/workflows/factory-candidate-admission.yml", event = "pull_request_target";
   const baseSha = "b".repeat(40);
   const cutoff = Date.parse("2026-12-02T03:00:00Z");
-  const run = { id: 42, head_sha: sha, event, path, run_attempt: 2, updated_at: "2026-12-02T03:30:00Z",
+  const run = { id: 42, head_sha: sha, head_branch: "candidate", event, path, run_attempt: 2, updated_at: "2026-12-02T03:30:00Z",
     display_title: "Factory Trusted Candidate Admission — PR #123 — HEAD " + sha + " — BASE " + baseSha,
     pull_requests: [{ number: 123, head: { sha, ref: "candidate" }, base: { sha: baseSha, ref: "main" } }] };
   let skipStep = false;
