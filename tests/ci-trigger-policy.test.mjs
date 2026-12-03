@@ -198,7 +198,13 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
 
   const { start: databaseStart, end: databaseEnd } = findJobSection(workflow, "database");
   const database = workflow.slice(databaseStart, databaseEnd);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("runs-on: ubuntu-latest"), "disposable Supabase/PostgreSQL integration must use hosted Linux Docker capacity, not the scarce local Runner");
+  assert.ok(database.includes("shell: pwsh"), "the cross-platform database job must explicitly use PowerShell Core");
+  assert.ok(database.includes("uses: supabase/setup-cli@v1"));
+  assert.ok(database.includes("version: 3.2.0"), "the Supabase CLI must remain version-pinned");
+  assert.ok(database.includes("& supabase start"), "Supabase startup must use a platform-neutral CLI invocation");
+  assert.ok(database.includes("Get-Command docker"), "Docker must be resolved portably on hosted Linux");
+  assert.doesNotMatch(database, /self-hosted|Windows|ComSpec|supabase\\.exe/);
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "run-isolated Supabase integration must not consume durable Factory state-writer slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
