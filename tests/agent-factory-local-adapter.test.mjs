@@ -1070,22 +1070,26 @@ test("each patch batch receives bounded source context for every approved file",
       const request = JSON.parse(options.body);
       const prompt = JSON.parse(request.prompt);
       observedBatches.push(prompt);
-      const targetPath = prompt.approved_patch_paths[0];
-      const siblingPath = targetPath === firstPath ? secondPath : firstPath;
-      assert.deepEqual(prompt.source_files.map((file) => file.path), [targetPath],
-        "only the current batch's source may be presented as writable source input");
-      assert.equal(prompt.approved_patch_paths.length, 1,
-        "cross-file context must not expand the current batch's write allowlist");
-      assert.equal(prompt.read_only_context.length, 1,
-        "each batch must receive its approved sibling as read-only context");
-      assert.equal(prompt.read_only_context[0].path, siblingPath);
-      if (targetPath === firstPath) {
-        assert.equal(prompt.read_only_context[0].revision, "original");
-        assert.equal(prompt.read_only_context[0].content, secondSource);
-      } else {
-        assert.equal(prompt.read_only_context[0].revision, "proposed");
-        assert.equal(prompt.read_only_context[0].content,
-          'import { second } from "./cross-file-second.mjs";\nexport const first = second + 1;\n');
+      try {
+        const targetPath = prompt.approved_patch_paths[0];
+        const siblingPath = targetPath === firstPath ? secondPath : firstPath;
+        assert.deepEqual(prompt.source_files.map((file) => file.path), [targetPath],
+          "only the current batch's source may be presented as writable source input");
+        assert.equal(prompt.approved_patch_paths.length, 1,
+          "cross-file context must not expand the current batch's write allowlist");
+        assert.equal(prompt.read_only_context.length, 1,
+          "each batch must receive its approved sibling as read-only context");
+        assert.equal(prompt.read_only_context[0].path, siblingPath);
+        if (targetPath === firstPath) {
+          assert.equal(prompt.read_only_context[0].revision, "original");
+          assert.equal(prompt.read_only_context[0].content, secondSource);
+        } else {
+          assert.equal(prompt.read_only_context[0].revision, "proposed");
+          assert.equal(prompt.read_only_context[0].content,
+            'import { second } from "./cross-file-second.mjs";\nexport const first = second + 1;\n');
+        }
+      } catch (error) {
+        observedBatches.push({ assertion_error: error.message, stack: error.stack });
       }
       return {
         ok: true,
@@ -1109,9 +1113,11 @@ test("each patch batch receives bounded source context for every approved file",
       fetchImpl: patchFetch,
     });
     assert.equal(generated.status, "VALIDATED_PATCH");
-    assert.equal(observedBatches.length, 2);
+    assert.equal(observedBatches.filter((prompt) => !prompt.assertion_error).length, 2);
+    assert.deepEqual(observedBatches.filter((prompt) => prompt.assertion_error), [],
+      "cross-file prompt contract must hold for every batch");
     assert.deepEqual(
-      observedBatches.map((prompt) => prompt.approved_patch_paths[0]),
+      observedBatches.filter((prompt) => !prompt.assertion_error).map((prompt) => prompt.approved_patch_paths[0]),
       [firstPath, secondPath],
     );
   } finally {
