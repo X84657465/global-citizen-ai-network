@@ -49,7 +49,7 @@ A receipt may contain only the following allowlisted fields:
 | `artifact_refs` | array | Optional opaque references to separately authorized, sanitized product artifacts; no direct Factory storage URLs. |
 | `published_at` | RFC 3339 timestamp | Time the receipt was published, not task execution telemetry. |
 | `updated_at` | RFC 3339 timestamp | Time the public receipt representation last changed. |
-| `expires_at` | RFC 3339 timestamp or null | Explicit expiry; expired receipts are not served. `null` is permitted only when a separately documented, policy-approved retention class defines a finite maximum lifetime; it never means indefinite retention. |
+| `expires_at` | RFC 3339 timestamp (required, non-null) | Every receipt has an explicit finite expiry. It must be later than `published_at`; `updated_at` must not exceed it. Expired receipts are not served. v1 does not support indefinite or policy-inferred retention. |
 | `provenance` | object | Producer release identifier and exact source commit SHA, if approved for disclosure. |
 | `audience` | enum | `member`, `workspace`, or `public`; audience is enforced server-side, never trusted from caller input. |
 
@@ -97,7 +97,7 @@ Requirements:
 ## 6. Freshness, expiry, withdrawal, and caching
 
 - A receipt is visible only after an explicit publication event; execution completion alone does not publish it.
-- Every receipt has a bounded expiry or an explicit policy-approved retention class with a documented finite maximum lifetime. A null `expires_at` is valid only for the latter; the producer must enforce the maximum server-side and must not interpret null as indefinite retention.
+- Every receipt has an explicit, non-null `expires_at`; v1 does not support indefinite retention or retention inferred from an external class. The producer must set `expires_at` later than `published_at`, keep `updated_at` at or before `expires_at`, and enforce expiry server-side on every read.
 - Withdrawal and revocation must invalidate subsequent reads immediately or within a documented, tested maximum propagation interval.
 - B must treat timeout, producer unavailability, invalid schema, stale version, unknown status, expired receipt, and authorization uncertainty as unavailable; it must not reuse stale private data as if current.
 - If caching is later approved, private cache entries must be audience-bound, short-lived, purgeable, and tested against cross-tenant leakage.
@@ -154,12 +154,13 @@ Before any integration can be enabled, tests must use disposable non-production 
 2. User A cannot read User B's private receipt by direct ID, list query, pagination, cache hit, or timing side channel.
 3. Workspace member removal and grant revocation prevent subsequent reads.
 4. A caller cannot override owner, tenant, workspace, audience, or role using request parameters or headers.
-5. Expired and withdrawn receipts are not served, including through caches; a null `expires_at` receipt is rejected if its policy-approved retention class is missing, expired, or has no finite maximum lifetime.
+5. Expired and withdrawn receipts are not served, including through caches; every v1 receipt must have a non-null, finite `expires_at`; any null or missing expiry is rejected. For an expired receipt already present in the consumer's local cache, the read/validation path must delete the matching cache entry (not merely refuse to render the response); a regression test must assert that the entry is absent after validation and that a subsequent read cannot resurrect or serve the stale cached copy. Test natural expiry separately from withdrawal and authorization revocation, and assert each invalidation path independently.
 6. Missing, malformed, expired, revoked, wrong-audience, and insufficient-scope credentials fail closed.
 7. Unknown fields, unknown major versions, malformed timestamps, oversized payloads, and invalid provenance are rejected.
 8. Producer outage, timeout, rate limiting, and malformed responses do not cause fallback to private Factory data or stale authorization.
 9. No write method, generic query, internal URL, raw artifact, or private control-plane field is reachable.
 10. Audit records contain only the approved minimal fields and no credentials or raw internal evidence.
+11. The consumer validator asserts JSON Schema `format: date-time` (not annotation-only), rejects null `expires_at`, and enforces `published_at < expires_at`, `updated_at <= expires_at`, and current time before expiry at read time. The acceptance suite must exercise the deployed validator configuration: reject an impossible date such as `2026-02-30T00:00:00Z` and a timestamp without a UTC offset, and accept a valid timestamp with an explicit offset. A configured format-checking switch alone is not evidence that the date-time checker is registered.
 
 Tests must record exact producer and consumer commit SHAs, schema digest, test command, environment class, and terminal result. Mocks and source-text assertions are useful unit coverage but do not replace authorization integration tests.
 

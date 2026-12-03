@@ -233,6 +233,51 @@ function killWindowsProcessTree(pid) {
   assert.equal(result.status, 0, result.stderr || result.stdout);
 }
 
+test("Windows supervisor recovers a terminated worker and preserves quarantine records", {
+  skip: process.platform !== "win32" ? "Windows-only process-tree recovery test" : false,
+  timeout: 45_000,
+}, async () => {
+  const fixture = makeFixture();
+  const firstTask = addTask(fixture.databasePath, "Before Windows process-tree termination");
+  const child = spawn(process.execPath, [supervisorPath], {
+    cwd: repositoryRoot,
+    env: fixture.env,
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const trace = observe(child);
+  try {
+    const firstWorker = await trace.waitFor(({ event }) => event === "supervisor_worker_started", 10_000);
+    await trace.waitFor(({ event, task_id }) => event === "task_finished" && task_id === firstTask, 10_000);
+    killWindowsProcessTree(firstWorker.worker_pid);
+    await trace.waitFor(({ event, worker_pid }) =>
+      event === "supervisor_worker_exited" && worker_pid === firstWorker.worker_pid, 10_000);
+    const restart = await trace.waitFor(({ event }) => event === "supervisor_restart_scheduled", 10_000);
+    assert.equal(restart.delay_ms, 1_000);
+    const secondTask = addTask(fixture.databasePath, "After Windows process-tree termination");
+    const secondWorker = await trace.waitFor(({ event, worker_pid }) =>
+      event === "supervisor_worker_started" && worker_pid !== firstWorker.worker_pid, 10_000);
+    assert.notEqual(secondWorker.worker_pid, firstWorker.worker_pid);
+    await trace.waitFor(({ event, task_id }) => event === "task_finished" && task_id === secondTask, 10_000);
+    killWindowsProcessTree(child.pid);
+    await trace.exited;
+    const queue = createLocalFactoryQueue({ databasePath: fixture.databasePath });
+    try {
+      const records = new Map(queue.list().map(({ id, status, attempts }) => [id, { status, attempts }]));
+      assert.deepEqual(records.get(firstTask), { status: "quarantined", attempts: 1 });
+      assert.deepEqual(records.get(secondTask), { status: "quarantined", attempts: 1 });
+    } finally {
+      queue.close();
+    }
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      try { killWindowsProcessTree(child.pid); } catch { /* supervisor may already have exited */ }
+    }
+    await trace.exited;
+    rmSync(fixture.directory, { recursive: true, force: true });
+  }
+});
+
 test("Windows supervisor restarts a crashed worker and preserves completed SQLite tasks", {
   skip: process.platform !== "win32" ? "Windows-only process-tree recovery test" : false,
   // Each real allowlisted queue task has a 300-second execution budget.
