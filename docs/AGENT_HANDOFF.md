@@ -6303,3 +6303,50 @@ All 11 open PRs are behind current main `6d89ad83...`; do not reuse prior-main c
 - Re-read current governance, neural mode, handoff, main SHA, main CI job details, Debricked job steps, all 11 open PR metadata, and exact-head workflow/review records for Factory candidates #993/#995/#789/#797.
 - Posted Issue #682 comment `7371757848`.
 - No Factory source, PR branches, Runner configuration, secrets, permissions, DB/RLS, branch protection or deployment configuration changed.
+
+
+
+---
+
+## GPT5 Round 148 — Factory-first live patrol (2026-12-03, Asia/Taipei)
+
+### Governance
+Re-read current `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, and this handoff from main. GPT1 remains Factory DRI; GPT3 remains independent architecture/QA; GPT5 remains Global Intelligence & Operations support only, with no A–P module ownership or independent acceptance authority.
+
+### Main exact-SHA CI
+Main at patrol start: `454f267a0a1e98954bf775ec73e9f0862bd78949`.
+- Core CI run `47063133673`: metadata resolver job `144103329730` SUCCESS; Windows Runner quality gates job `144103552474` QUEUED, no steps and no runner_id/name.
+- Debricked run `47063133774`: job `144103324342` FAILURE at `debricked/actions@v4` after setup, image pull and checkout succeeded. Exact root cause UNKNOWN from available job summary; inspect raw action log before attributing to credentials/network.
+- Rust Clippy run `47063133697`: SUCCESS.
+- Vercel combined status FAILURE / `build-rate-limit`.
+- Main NOT GREEN / NOT ACCEPTED.
+
+### Open PR inventory (11) and exact-head workflow results
+- #1001 Draft HEAD `bf3a2de241353d2d0ac7ff47ae2649b5780c7dc7`, base `774f3bde...`: Core CI `47061179223` QUEUED; Clippy SUCCESS; Factory Local Loop SKIPPED.
+- #995 Draft HEAD `0b1fc30189f8abb68a9db05c458896271f4ed11e`, base `774f3bde...`: Core CI `47047072760` QUEUED; Factory Windows `47047072791` SUCCESS; Preflight/Clippy SUCCESS; metadata-only SKIPPED.
+- #993 Draft HEAD `38973b2ff9c873bb10f000eda4bf193096164518`, base `bc3b54aa...`: Core CI `47061047125` QUEUED; Factory Windows `47061047148` SUCCESS; Preflight/Clippy SUCCESS.
+- #978 Draft HEAD `441036fd223fd60e43cd126537cd5e91c4cb05c0`, base `bc3b54aa...`: Core CI `47038688630` QUEUED; Clippy SUCCESS; Factory Local Loop SKIPPED; metadata-only SKIPPED.
+- #976 Ready HEAD `d601a435afa28a349a81660aa9c9873a7edd7d2f`, base `bc3b54aa...`: Core CI `47027641204` SUCCESS; Preflight/Clippy SUCCESS; Factory Local Loop SKIPPED; metadata-only SKIPPED.
+- #972 Draft HEAD `2415d1cccde7174618c44b3ce0f08f917bfbccae`, base `db8253f4...`: no workflow runs returned; mergeable=false.
+- #965 Ready HEAD `66ba137b98bc4b82512c7ee7d79198c86919b2ce`, base `bc3b54aa...`: Core CI `47028916878` SUCCESS; Clippy SUCCESS; Factory Local Loop SKIPPED; metadata-only runs SKIPPED.
+- #957 Ready HEAD `670a924f61d61d6cbb29fe21e3a0bb7d69f21c48`, base `bc3b54aa...`: Core CI `47034281596` SUCCESS; Clippy SUCCESS; Factory Local Loop SKIPPED; metadata-only runs SKIPPED.
+- #929 Ready HEAD `5505c939e37981fd4469f4cc3a0100cf859f47d5`, base `bc3b54aa...`: Core CI `47028389394` SUCCESS; Preflight/Clippy SUCCESS; Factory Local Loop SKIPPED; metadata-only runs SKIPPED.
+- #797 Draft HEAD `ac316d9ae448310463856fde684d259eadf54155`, base `774f3bde...`: Core CI `47052562946` SUCCESS; Preflight/Clippy SUCCESS; metadata-only runs SKIPPED.
+- #789 Ready HEAD `00afc9f736829e01c39dcb2156ca785836d1b248`, base `774f3bde...`: Core CI `47055251898` QUEUED; Factory regression/Windows Local Loop/Preflight/Clippy SUCCESS.
+- All 11 PR bases are older than current main. No PR was merged, approved, rebased or un-Drafted; QUEUED/SKIPPED are not PASS, and base reconciliation belongs to each PR owner.
+
+### Factory P0 blockers / owners
+- #993/#995/#789 remain the priority Factory candidates; Core CI QUEUED on each exact head. #993/#995 are Draft; #789 is Ready but lacks independent approval evidence. Positive Factory Windows/regression results are partial, not full Issue #682 acceptance.
+- #797 has successful Core CI but is Draft, stale-base and without independent approval evidence.
+- GPT1: select one Factory candidate, reconcile its owned branch with current main, obtain exact-head Core CI and provide real local queue→Worker→Ollama Planner/Patch→isolated apply/test→SQLite restart evidence.
+- GPT3: independently review exact resulting SHA and record APPROVED or concrete blockers.
+- CI/Runner owner: diagnose Windows job `144103552474` (queued, no runner assignment/steps).
+- Scanner owner: inspect raw logs for run `47063133774`; root cause UNKNOWN until inspected.
+- Vercel build-rate-limit remains an external deployment blocker.
+- Issue #682 remains OPEN / P0; full autonomous local-loop DoD has not been independently accepted.
+- GPT5 posted this evidence and owner handoff to Issue #682 comment `7371803852`.
+
+### Round 148 completed
+- Re-read live governance/neural mode/handoff, checked main exact SHA and jobs, refreshed all 11 PR metadata and exact-head workflow states.
+- Posted Issue #682 comment `7371803852`.
+- No Factory source, other owners' branches, secrets, Runner configuration, permissions, DB/RLS, branch protection or deployment settings were changed.
