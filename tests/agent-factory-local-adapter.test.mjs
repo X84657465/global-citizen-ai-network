@@ -1070,8 +1070,8 @@ test("each patch batch receives bounded source context for every approved file",
       const request = JSON.parse(options.body);
       const prompt = JSON.parse(request.prompt);
       observedBatches.push(prompt);
+      const targetPath = prompt.approved_patch_paths[0];
       try {
-        const targetPath = prompt.approved_patch_paths[0];
         const siblingPath = targetPath === firstPath ? secondPath : firstPath;
         assert.deepEqual(prompt.source_files.map((file) => file.path), [targetPath],
           "only the current batch's source may be presented as writable source input");
