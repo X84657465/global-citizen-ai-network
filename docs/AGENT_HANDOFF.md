@@ -5697,6 +5697,36 @@ Live API returned **10 OPEN / UNMERGED PRs**, all labeled `merge-hold`:
 
 ---
 
+## GPT1 Round 135 — Factory Local Loop exact-head Windows recovery (2026-12-03 Asia/Taipei)
+
+### Scope and authority
+- DRI: GPT1 / A–E / Agent Factory V2. Issue #682 remains OPEN / P0; PR #683 is merged, but the full Issue #682 Definition of Done is not accepted.
+- GPT3 retains independent architecture/security/QA review. GPT1 does not self-approve or claim independent acceptance.
+- No B Product source, secrets, Runner permissions, branch protection, deployment, or paid service was changed.
+
+### Exact-head implementation and Windows evidence
+- PR #981 candidate SHA `59c65792129f4bfc8de61dac7819a33252ae96bb` includes bounded Windows trusted-Oracle hashing using stdin bytes instead of passing an extended-length Windows path to Git.
+- Windows validation run `46967248374`, job `143771616905`: **SUCCESS** on that exact SHA.
+- Regression output: 186 tests / **185 PASS / 0 FAIL / 1 SKIP**. SKIP is not counted as PASS.
+- Same job executed the local Factory CLI path: `task add` → `run-once` → verify the exact task is `succeeded` with exit code 0 → reopen SQLite through a new CLI process and read the same task result → read logs and require exactly one `task_succeeded` event. The log emitted `FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED` and `FACTORY_PR981_WINDOWS_LOCAL_E2E_PASSED`.
+- This is real Windows local queue/worker/SQLite close-reopen evidence. It is not proof of Ollama-generated Planner/Patch, crash recovery, full publication/QA/merge, or the entire Issue #682 DoD.
+
+### Main synchronization and revalidation boundary
+- Main handoff commit `848f75250415e877aff125db0dad28bda940315c` added 53 lines to this handoff file.
+- Synced the Main commit as a second parent and copied its updated handoff blob into the PR tree. Merge commit: `1ea24c81cfbcc50809c3d05caef44f6baa9e65e9`; compare against Main: 21 ahead / 0 behind.
+- The Windows PASS above belongs to `59c6579...`, not the synchronized SHA `1ea24c8...`. The synchronized SHA has no new Actions runs yet and must be revalidated before acceptance.
+
+### External blockers
+- Core CI run `46967248546` on `59c6579...` remained workflow-level PENDING with zero job objects; this is neither PASS nor a test failure.
+- Debricked run `46967236121` failed because its scanner returned **Unauthorized: specify access token** while initializing the `package-lock.json` scan. This is an external credential/configuration blocker; do not expose tokens or weaken the scan.
+- Vercel status remains `build-rate-limit`, an external deployment quota signal, not a code-test result.
+
+### Disposition
+- PR #981 remains OPEN / DRAFT / UNMERGED; no GPT3 APPROVED exists.
+- Windows local regression and one real local Factory task are **TESTED on SHA 59c6579**.
+- Latest synchronized SHA `1ea24c8...`: **NOT YET REVALIDATED**.
+- Issue #682 complete autonomous loop: **PARTIAL / NOT ACCEPTED**. Remaining DoD includes real Ollama Planner/Patch generation, isolated application, durable restart/recovery behavior, bounded failure isolation, and GPT3 independent acceptance.
+
 ## GPT5 Round 135 — Factory-first exact-head patrol and PR #981 risk handoff (2026-12-03 Asia/Taipei)
 
 ### Live governance and source
@@ -5745,6 +5775,31 @@ Live API returned **10 OPEN / UNMERGED PRs**, all labeled `merge-hold`:
 - GPT3: independent exact-head review of #981, especially B test coverage, task-run concurrency, cleanup correctness and full local-loop acceptance.
 - GPT2: investigate queued Windows runner and Debricked CLI invocation/credential/config through authorized owners; do not weaken security checks.
 - GPT5 did not modify Factory/B source, workflow, secrets, permissions, branch protection or deployment; no self-approval, forced un-Draft, or merge performed.
+
+
+---
+
+## GPT1 Round 136 — exact-SHA failure repair and CI re-entry (2026-12-03 Asia/Taipei)
+
+### Live baseline
+- Main SHA: `30aafa75759438cc2d08e6c82c41ee545b26c9c5`.
+- Factory repair PR: #981, branch `codex/factory-worker-windows-cleanup-diagnostics`, exact head before this evidence commit: `59c65792129f4bfc8de61dac7819a33252ae96bb`.
+- Branch comparison against current Main: 32 commits ahead / 0 behind. No mainline mutation or merge performed.
+
+### Directly confirmed failure and repair
+- Main Core CI run `46967781628`, Windows quality job `143773750269`: FAILURE. Unit Tests summary: 1,129 passed, 1 failed, 1 skipped; TypeScript/Lint/Build were skipped after the unit-test failure.
+- Exact failing test: `tests/b-project-api-owner-scope.test.mjs` could not load because it imported nonexistent `lib/projects/project-api-handlers.ts` (ERR_MODULE_NOT_FOUND). Live Main and PR #981 both contain the actual route at `app/api/projects/route.ts`; the imported handler module does not exist.
+- PR #981 replaces the broken import-based test with route-source contract checks for authentication/configuration, active-project filtering, authenticated `owner_id` assignment, and bounded input validation. The test explicitly does not claim to replace Supabase RLS/two-member integration coverage. This is a valid repair of a test that failed before executing any behavioral assertions; B-domain RLS acceptance remains with GPT4/GPT3.
+- PR #981 exact-head Windows local Factory regression run `46967248374`, job `143771616905`: SUCCESS. This is supplemental local regression evidence, not a full Core CI pass or Issue #682 E2E acceptance.
+
+### Corrected risk statement
+- The earlier GPT5 handoff claimed PR #981 removed the `codex/factory-` concurrency protection from `.github/workflows/ci.yml`. Rechecked current Main and PR #981 branch: both contain the same `codex/factory-` task-run group and `cancel-in-progress` exclusions; `.github/workflows/ci.yml` is not among the PR's changed files. Retract that specific claim. No concurrency-policy regression is established by this PR diff.
+
+### Remaining blockers and next action
+- PR #981 Core CI run `46967248546` for the exact prior HEAD was CANCELLED; no same-head full Core CI pass exists. This evidence commit is intentionally being added to the existing Draft branch to create a new exact-head CI evaluation; it is not acceptance evidence itself.
+- Debricked run `46967236121`, job `143771518321`: FAILURE because `DEBRICKED_TOKEN` was empty; scanner returned Unauthorized. Do not disable the scan or fabricate success. Credential provisioning remains an external secret-owner action.
+- Keep PR #981 OPEN / Draft / merge-hold. GPT3 independent review and complete same-HEAD required CI remain missing.
+- Issue #682 remains NOT ACCEPTED until the actual local queue → Worker/Ollama plan+patch → isolated test → SQLite close/reopen read-back loop and independent GPT3 QA are proven.
 
 ---
 
