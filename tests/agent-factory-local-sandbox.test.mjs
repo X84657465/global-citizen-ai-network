@@ -84,3 +84,32 @@ test("sandbox failure summaries never echo generated TAP text or stack paths", (
   assert.match(summary, /TAP summary: tests=1, pass=0, fail=1, cancelled=0, skipped=0, todo=0\.$/);
   assert.doesNotMatch(summary, /PRIVATE_GENERATED_SYMBOL|injected test output|private\\workspace|PRIVATE_TOKEN_SHAPED_VALUE|not ok|at C:/);
 });
+
+test("classifies nested Node TAP failure metadata without exposing generated diagnostics", () => {
+  const output = [
+    "TAP version 13",
+    "not ok 1 - generated test",
+    "  ---",
+    "  duration_ms: 1",
+    "  type: 'test'",
+    "  failureType: 'testCodeFailure'",
+    "  error: 'PRIVATE_GENERATED_ASSERTION_MESSAGE'",
+    "  code: 'ERR_ASSERTION'",
+    "  name: 'AssertionError'",
+    "  stack: 'C:\\\\private\\\\workspace\\\\generated.test.mjs:9:1'",
+    "  ...",
+    "1..1",
+    "# tests 1",
+    "# pass 0",
+    "# fail 1",
+    "# cancelled 0",
+    "# skipped 0",
+    "# todo 0",
+  ].join("\n");
+  assert.equal(classifyTapFailureCause(output), "ERR_ASSERTION");
+  const summary = buildSandboxFailureSummary(output, {
+    tests: 1, pass: 0, fail: 1, cancelled: 0, skipped: 0, todo: 0, valid: false,
+  });
+  assert.match(summary, /^First failure: ERR_ASSERTION\\./);
+  assert.doesNotMatch(summary, /PRIVATE_GENERATED_ASSERTION_MESSAGE|private\\\\workspace|generated\\.test\\.mjs/);
+});
