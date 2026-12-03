@@ -2745,3 +2745,47 @@ test("retry reconciliation isolates 404 and 410 without weakening global failure
   assert.equal(reopened.state.tasks["101"].status,"queued");
   assert.ok(Object.values(reopened.state.tasks).slice(0,100).every(task=>task.status==="retry_wait"));
 });
+
+test("retry reconciliation rechecks terminal source evidence before durable writes", async () => {
+  const cases = [
+    ["open","queued",2], ["closed","superseded",2],
+    ["untrusted","retry_wait",1], [404,"retry_wait",1], [410,"retry_wait",1],
+    [403,"retry_wait",0], [429,"retry_wait",0], ["wrong","retry_wait",0],
+  ];
+  for (const [latest, expected, writes] of cases) {
+    const state = createInitialFactoryState(1000);
+    for (let issue=1; issue<=2; issue++) state.tasks[String(issue)] = {
+      status:"retry_wait",attempts:1,failures:1,quarantined:false,
+      next_attempt_at:new Date(1000).toISOString(),
+    };
+    const store = fakeStore(state);
+    let reads = 0;
+    const api = {async request(path) {
+      const number = Number(path.split("/").at(-1));
+      let state = "open", login = "owner";
+      if (number === 1) {
+        reads++;
+        if (reads === 1) state = "closed";
+        else if (typeof latest === "number")
+          throw Object.assign(new Error("HTTP " + latest), {status:latest});
+        else if (latest === "wrong") return {number:99,state:"closed"};
+        else if (latest === "untrusted") login = "outsider";
+        else state = latest;
+      }
+      return {number,state,title:"[AI Task] fixture",user:{login}};
+    }};
+    const controller = createAgentFactoryController({store,api,repository:"owner/repo",now:()=>100_000});
+    if (writes === 0) {
+      await assert.rejects(controller.run({AGENT_FACTORY_MODE:"check"}), /HTTP|mismatched Issue evidence/);
+      assert.equal(store.state.tasks["2"].status,"retry_wait");
+    } else {
+      const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+      assert.equal(store.state.tasks["2"].status,"queued");
+      assert.equal(result.outputs.retry_lookup_blocked_issues, writes === 1 ? "1" : "");
+      assert.equal(result.outputs.superseded_tasks, expected === "superseded" ? 1 : 0);
+    }
+    assert.equal(reads,2);
+    assert.equal(store.writes,writes);
+    assert.equal(store.state.tasks["1"].status,expected);
+  }
+});
