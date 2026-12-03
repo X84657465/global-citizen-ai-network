@@ -403,10 +403,26 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
 });
 
 
+test("Patch Sandbox cleanup refuses paths outside its owned temp-directory namespace", () => {
+  let removals = 0;
+  const remove = () => { removals += 1; };
+  for (const path of [
+    tmpdir(),
+    join(tmpdir(), "unrelated-directory"),
+    join(tmpdir(), "gcan-factory-patch-parent", "nested"),
+  ]) {
+    assert.throws(
+      () => removeLocalFactoryPatchScratchDirectory(path, { remove }),
+      /only a direct gcan-factory-patch-\* child/,
+    );
+  }
+  assert.equal(removals, 0, "invalid cleanup targets must never reach recursive removal");
+});
+
 test("Patch Sandbox scratch cleanup retries transient Windows locks within a bounded budget", () => {
   let attempts = 0;
   const delays = [];
-  const result = removeLocalFactoryPatchScratchDirectory("C:\\scratch\\factory", {
+  const result = removeLocalFactoryPatchScratchDirectory(join(tmpdir(), "gcan-factory-patch-fixture"), {
     maxAttempts: 3,
     retryDelayMs: 25,
     sleep: (milliseconds) => delays.push(milliseconds),
@@ -428,7 +444,7 @@ test("Patch Sandbox scratch cleanup retries transient Windows locks within a bou
 test("Patch Sandbox scratch cleanup never exceeds eight outer attempts by default", () => {
   let attempts = 0;
   const delays = [];
-  assert.throws(() => removeLocalFactoryPatchScratchDirectory("C:\\\\scratch\\\\factory", {
+  assert.throws(() => removeLocalFactoryPatchScratchDirectory(join(tmpdir(), "gcan-factory-patch-fixture"), {
     sleep: (milliseconds) => delays.push(milliseconds),
     remove: () => {
       attempts += 1;
@@ -442,7 +458,7 @@ test("Patch Sandbox scratch cleanup never exceeds eight outer attempts by defaul
 test("Patch Sandbox scratch cleanup stops after the configured retry budget", () => {
   let attempts = 0;
   const delays = [];
-  assert.throws(() => removeLocalFactoryPatchScratchDirectory("C:\\scratch\\factory", {
+  assert.throws(() => removeLocalFactoryPatchScratchDirectory(join(tmpdir(), "gcan-factory-patch-fixture"), {
     maxAttempts: 3,
     retryDelayMs: 10,
     sleep: (milliseconds) => delays.push(milliseconds),
@@ -498,7 +514,7 @@ test("Patch Sandbox cleanup failure preserves the original sandbox error and blo
 test("Patch Sandbox scratch cleanup retries transient Windows EACCES locks", () => {
   let attempts = 0;
   const delays = [];
-  const result = removeLocalFactoryPatchScratchDirectory("C:\\\\scratch\\\\factory", {
+  const result = removeLocalFactoryPatchScratchDirectory(join(tmpdir(), "gcan-factory-patch-fixture"), {
     maxAttempts: 2,
     retryDelayMs: 15,
     sleep: (milliseconds) => delays.push(milliseconds),
