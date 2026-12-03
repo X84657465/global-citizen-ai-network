@@ -487,3 +487,30 @@ test("PR #981 runs only on a credential-free hosted Windows lane", () => {
   assert.ok(hosted.includes("ref: ${{ github.event.pull_request.head.sha }}"));
   assert.match(hosted, /FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
 });
+
+
+test("title-only edited events cannot replace a queued Factory candidate validation", () => {
+  const match = /^concurrency:\\n([\\s\\S]*?)^jobs:\\n/m.exec(workflow);
+  assert.ok(match);
+  assert.match(match[1], /github\.event\.action == 'edited' && github\.event\.changes\.base == null/);
+  assert.match(match[1], /factory-local-loop-windows-validation-noncandidate-\{0\}.*github\.run_id/);
+});
+
+test("Factory E2E path triggers cover every classifier prefix including non-MJS files", () => {
+  const trigger = /^  pull_request_target:\\n([\\s\\S]*?)(?=^permissions:)/m.exec(workflow);
+  assert.ok(trigger);
+  assert.ok(trigger[1].split("\\n").includes("      - lib/agent-factory-*"));
+  assert.ok(trigger[1].split("\\n").includes("      - scripts/agent-factory-*"));
+});
+
+test("push diagnostics resolve the candidate PR once for both platform jobs", () => {
+  const resolver = /^  resolve-diagnostic-candidate:\\n([\\s\\S]*?)(?=^  windows-local-loop-validation:)/m.exec(workflow);
+  assert.ok(resolver, "one shared diagnostic candidate resolver must exist");
+  assert.match(resolver[1], /pull_number: 789/);
+  for (const name of ["windows-local-loop-validation", "linux-ollama-agent-validation"]) {
+    const job = workflowJob(name);
+    assert.match(job, /needs: \\[resolve-diagnostic-candidate\\]/);
+    assert.doesNotMatch(job, /name: Resolve exact owner-controlled PR #789 HEAD/);
+    assert.match(job, /needs\.resolve-diagnostic-candidate\.outputs\.head_sha/);
+  }
+});
