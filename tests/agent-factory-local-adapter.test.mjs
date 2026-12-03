@@ -490,3 +490,40 @@ test("Patch Sandbox scratch cleanup retries transient Windows EACCES locks", () 
   assert.equal(attempts, 2);
   assert.deepEqual(delays, [15]);
 });
+
+
+test("Patch Sandbox cleanup failure preserves a non-Error sandbox failure as the original cause", () => {
+  const root = mkdtempSync(join(tmpdir(), "gcan-patch-cleanup-non-error-"));
+  const originalFailure = { code: "SANDBOX_FAILED", detail: "model-generated test rejected" };
+  let wrappedFailure;
+  try {
+    assert.throws(() => applyLocalFactoryPatchToScratch({
+      task: task({ allowed_paths: ["tests/patch-cleanup-non-error-fixture.test.mjs"] }),
+      repositoryRoot: root,
+      patchArtifact: {
+        status: "VALIDATED_PATCH",
+        patch: {
+          schema_version: 1,
+          files: [{
+            path: "tests/patch-cleanup-non-error-fixture.test.mjs",
+            operation: "add",
+            content: "import test from 'node:test';\\ntest('fixture', () => {});\\n",
+          }],
+        },
+      },
+      sandboxTestRunner: () => { throw originalFailure; },
+      scratchCleanup: () => {
+        throw Object.assign(new Error("simulated cleanup EBUSY"), { code: "EBUSY" });
+      },
+    }), (error) => {
+      wrappedFailure = error;
+      return error.scope === "system" &&
+        /Patch Sandbox scratch cleanup failed/.test(error.message) &&
+        /original Patch Sandbox failure/.test(error.message);
+    });
+    assert.equal(wrappedFailure.cause, originalFailure);
+    assert.match(wrappedFailure.message, /SANDBOX_FAILED/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
