@@ -10,21 +10,24 @@ import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const queueModuleUrl = pathToFileURL(join(repositoryRoot, "lib", "agent-factory-local-queue.mjs")).href;
 
-function runWorker(databasePath, workerId) {
-  const source = `
-    import { createLocalFactoryQueue } from ${JSON.stringify(queueModuleUrl)};
-    const queue = createLocalFactoryQueue({ databasePath: process.env.GCAN_FACTORY_DB, leaseMs: 1000 });
-    try {
-      const task = queue.claim(process.env.GCAN_WORKER_ID);
-      process.stdout.write(JSON.stringify(task ? { id: task.id, lease_token: task.lease_token } : null));
-    } finally {
-      queue.close();
-    }
-  `;
+function runWorker(databasePath, workerId, nowMs) {
+  const source = [
+    "import { createLocalFactoryQueue } from " + JSON.stringify(queueModuleUrl) + ";",
+    "const queue = createLocalFactoryQueue({ databasePath: process.env.GCAN_FACTORY_DB, leaseMs: 1000, now: () => Number(process.env.GCAN_NOW_MS) });",
+    "try {",
+    "  const task = queue.claim(process.env.GCAN_WORKER_ID);",
+    "  process.stdout.write(JSON.stringify(task ? { id: task.id, lease_token: task.lease_token } : null));",
+    "} finally { queue.close(); }",
+  ].join("\n");
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ["--input-type=module", "-e", source], {
       cwd: repositoryRoot,
-      env: { ...process.env, GCAN_FACTORY_DB: databasePath, GCAN_WORKER_ID: workerId },
+      env: {
+        ...process.env,
+        GCAN_FACTORY_DB: databasePath,
+        GCAN_WORKER_ID: workerId,
+        GCAN_NOW_MS: String(nowMs),
+      },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -42,7 +45,8 @@ function runWorker(databasePath, workerId) {
 test("independent Node processes share SQLite claim fencing and recover a crashed worker lease", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "gcan-multiprocess-queue-"));
   const databasePath = join(directory, "shared-factory.sqlite");
-  const queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000 });
+  let current = Date.now();
+  const queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000, now: () => current });
   t.after(() => {
     queue.close();
     rmSync(directory, { recursive: true, force: true });
@@ -51,9 +55,11 @@ test("independent Node processes share SQLite claim fencing and recover a crashe
   const firstTask = queue.add({ id: "issue-101", title: "Issue 101", payload: {} });
   queue.add({ id: "issue-102", title: "Issue 102", payload: {} });
 
+  // Every process uses the same injected clock. Process startup and SQLite
+  // contention therefore cannot consume a real-time one-second lease.
   const [workerA, workerB] = await Promise.all([
-    runWorker(databasePath, "process-a"),
-    runWorker(databasePath, "process-b"),
+    runWorker(databasePath, "process-a", current),
+    runWorker(databasePath, "process-b", current),
   ]);
   const claims = [workerA, workerB].filter(Boolean);
   assert.equal(claims.length, 1, "only one independent process may claim while the shared lease is active");
@@ -61,8 +67,8 @@ test("independent Node processes share SQLite claim fencing and recover a crashe
   assert.equal(queue.list({ status: "running" }).length, 1, "the shared database must never expose two running tasks");
 
   // The claiming process has exited without completing the task: model a crashed Worker.
-  await new Promise((resolve) => setTimeout(resolve, 1100));
-  const recovered = await runWorker(databasePath, "process-c");
+  current += 1100;
+  const recovered = await runWorker(databasePath, "process-c", current);
   assert.equal(recovered?.id, firstTask.id, "a new process must recover and reclaim the expired lease");
   assert.notEqual(recovered.lease_token, claims[0].lease_token, "recovery must issue a fresh fencing token");
   assert.throws(
@@ -77,16 +83,15 @@ test("independent Node processes share SQLite claim fencing and recover a crashe
   assert.equal(queue.claim("verification-worker")?.id, "issue-102", "the next Issue becomes claimable only after the first lease is completed");
 });
 
-
 function spawnHeldWorker(databasePath, workerId, nowMs) {
-  const source = `
-    import { createLocalFactoryQueue } from ${JSON.stringify(queueModuleUrl)};
-    const queue = createLocalFactoryQueue({ databasePath: process.env.GCAN_FACTORY_DB, leaseMs: 1000, now: () => Number(process.env.GCAN_NOW_MS) });
-    const task = queue.claim(process.env.GCAN_WORKER_ID);
-    if (!task) process.exit(3);
-    process.stdout.write(JSON.stringify({ id: task.id, lease_token: task.lease_token }) + "\\n");
-    setInterval(() => {}, 1000);
-  `;
+  const source = [
+    "import { createLocalFactoryQueue } from " + JSON.stringify(queueModuleUrl) + ";",
+    "const queue = createLocalFactoryQueue({ databasePath: process.env.GCAN_FACTORY_DB, leaseMs: 1000, now: () => Number(process.env.GCAN_NOW_MS) });",
+    "const task = queue.claim(process.env.GCAN_WORKER_ID);",
+    "if (!task) process.exit(3);",
+    "process.stdout.write(JSON.stringify({ id: task.id, lease_token: task.lease_token }) + " + JSON.stringify("\n") + ");",
+    "setInterval(() => {}, 1000);",
+  ].join("\n");
   const child = spawn(process.execPath, ["--input-type=module", "-e", source], {
     cwd: repositoryRoot,
     env: { ...process.env, GCAN_FACTORY_DB: databasePath, GCAN_WORKER_ID: workerId, GCAN_NOW_MS: String(nowMs) },
@@ -101,21 +106,13 @@ function spawnHeldWorker(databasePath, workerId, nowMs) {
       const newline = stdout.indexOf("\n");
       if (newline < 0 || settled) return;
       settled = true;
-      try {
-        resolve({ child, claim: JSON.parse(stdout.slice(0, newline)) });
-      } catch (error) {
-        reject(error);
-      }
+      try { resolve({ child, claim: JSON.parse(stdout.slice(0, newline)) }); }
+      catch (error) { reject(error); }
     });
     child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
-    child.once("error", (error) => {
-      if (!settled) reject(error);
-    });
+    child.once("error", (error) => { if (!settled) reject(error); });
     child.once("close", (code) => {
       if (!settled) reject(new Error(stderr || "Held Worker exited before publishing its lease."));
-      else if (code !== null && code !== 0) {
-        // The caller intentionally terminates this process after observing its lease.
-      }
     });
   });
 }
