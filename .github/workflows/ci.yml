@@ -391,8 +391,8 @@ jobs:
           Write-Host "Windows/Docker/Ollama integration failure scope: $scope"
   database:
     # Supabase uses a run-scoped project ID and isolated ports. It does not
-    # mutate durable Factory state; the one self-hosted Runner serializes it
-    # with other local Docker workloads without consuming the state-writer queue.
+    # mutate durable Factory state; hosted Linux provides disposable Docker
+    # capacity and leaves the single local Runner available for Ollama execution.
     needs: [resolve-candidate, quality]
     permissions:
       contents: read
@@ -400,7 +400,10 @@ jobs:
       pull-requests: read
     env:
       AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
-    name: Windows Supabase migrations, PostgreSQL and RLS integration
+    defaults:
+      run:
+        shell: pwsh
+    name: Supabase migrations, PostgreSQL and RLS integration
     outputs:
       failure_scope: ${{ steps.classify-failure.outputs.scope }}
     if: >-
@@ -420,7 +423,7 @@ jobs:
          github.event.client_payload.head_sha != '' &&
          needs.resolve-candidate.outputs.is_task_pr == 'true')
       )
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout exact candidate revision
@@ -437,30 +440,10 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
-      - name: Install verified Supabase CLI without symlink privileges
-        id: supabase-cli
-        run: |
-          $version = "3.2.0"
-          $expectedSha256 = "1ca731039b1537ee4cceb9ea757ebcccee109f5eddc39228001a853c1fbe8122"
-          $cacheRoot = Join-Path $env:RUNNER_TOOL_CACHE "supabase-cli/$version/x64"
-          $exe = Join-Path $cacheRoot "supabase.exe"
-          if (-not (Test-Path $exe)) {
-            $archive = Join-Path $env:RUNNER_TEMP "supabase-$version-windows-amd64.zip"
-            $extract = Join-Path $env:RUNNER_TEMP "supabase-$version-extract"
-            Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/supabase/cli/releases/download/v$version/supabase_$($version)_windows_amd64.zip" -OutFile $archive
-            $actualSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($actualSha256 -ne $expectedSha256) { throw "Supabase CLI archive SHA-256 verification failed." }
-            if (Test-Path $extract) { Remove-Item $extract -Recurse -Force }
-            New-Item -ItemType Directory -Path $extract -Force | Out-Null
-            Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
-            $candidate = Get-ChildItem -LiteralPath $extract -Filter "supabase.exe" -Recurse | Select-Object -First 1
-            if (-not $candidate) { throw "Verified Supabase CLI executable was not found." }
-            New-Item -ItemType Directory -Path $cacheRoot -Force | Out-Null
-            Copy-Item -LiteralPath $candidate.FullName -Destination $exe -Force
-          }
-          [System.IO.File]::AppendAllText($env:GITHUB_PATH, $cacheRoot + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
-          & $exe --version
-          if ($LASTEXITCODE -ne 0) { throw "Supabase CLI version verification failed." }
+      - name: Install pinned Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.2.0
       - name: Initialize isolated local Supabase project
         run: |
           if (-not (Test-Path "supabase/config.toml")) {
@@ -509,7 +492,7 @@ jobs:
       - name: Start isolated Supabase and apply migrations
         id: supabase-start
         run: |
-          $startOutput = & $env:ComSpec /d /s /c 'supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1' | Out-String
+          $startOutput = & supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1 | Out-String
           $startExitCode = $LASTEXITCODE
           $redactedOutput = $startOutput | node scripts/redact-supabase-start-output.mjs
           $redactionExitCode = $LASTEXITCODE
