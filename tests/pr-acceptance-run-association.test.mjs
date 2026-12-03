@@ -578,3 +578,20 @@ test("live Factory candidate selects the latest started attempt instead of newes
   assert.equal(await invoke(true), null);
   assert.equal(await invoke(false, true), null);
 });
+
+
+test("merge audit refreshes review-dismissal issue events after reading reviews", () => {
+  const source = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /dismissalEvents = await github\.paginate\(github\.rest\.issues\.listEvents/);
+  assert.doesNotMatch(source, /fallbackEvidence\?\.issueEvents\s*\|\|/);
+});
+
+test("merge audit ignores dismissed COMMENTED reviews instead of overwriting prior objections", () => {
+  const source = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /else if \(original === 'COMMENTED'\)\s*\{\s*state = 'COMMENTED';\s*\}/);
+});
+
+test("merge audit excludes approvals submitted in the same second as merge", () => {
+  const source = readFileSync(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /state === 'APPROVED' && submittedAt >= evidenceCutoff/);
+});
