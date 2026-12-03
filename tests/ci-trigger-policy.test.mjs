@@ -476,14 +476,14 @@ test("source syntax and CI policy regressions are classified as task-scoped qual
     "quality result must participate in the task/system failure decision");
   assert.ok(breaker.includes("needs.quality.outputs.failure_scope == 'task'"),
     "only task-scoped hosted quality failures may mutate candidate state");
-  assert.ok(breaker.includes("github.event_name != 'pull_request'"),
-    "hosted PR infrastructure failures must be excluded from shared system-breaker writes");
+  assert.ok(breaker.includes("github.event_name != 'pull_request' && github.event_name != 'repository_dispatch'"),
+    "hosted PR and repository_dispatch quality infrastructure failures must be excluded from shared system-breaker writes");
 
-  const qualityFailureGuard = breaker.match(/\(github\.event_name != 'pull_request' \|\|[\s\S]*?needs\.database\.result == 'failure'\)/)?.[0];
-  assert.ok(qualityFailureGuard, "the PR-only quality failure guard must remain explicit and executable");
-  const evaluateQualityFailureGuard = ({ qualityResult, qualityScope = "", buildResult = "success", databaseResult = "success" }) =>
+  const qualityFailureGuard = breaker.match(/\(needs\.quality\.result != 'failure' \|\|[\s\S]*?needs\.database\.result == 'failure'\)/)?.[0];
+  assert.ok(qualityFailureGuard, "the hosted quality failure guard must remain explicit and executable");
+  const evaluateQualityFailureGuard = ({ eventName = "pull_request", qualityResult, qualityScope = "", buildResult = "success", databaseResult = "success" }) =>
     runInNewContext(qualityFailureGuard, {
-      github: { event_name: "pull_request" },
+      github: { event_name: eventName },
       needs: {
         quality: { result: qualityResult, outputs: { failure_scope: qualityScope } },
         build: { result: buildResult },
@@ -504,6 +504,18 @@ test("source syntax and CI policy regressions are classified as task-scoped qual
     "a hosted Windows setup/infrastructure failure must never enter the shared Factory breaker");
   assert.equal(evaluateFailureScope(hostedSetupFailure), "system",
     "an unclassified hosted quality failure must remain system-scoped, not be relabeled as a task failure");
+  assert.equal(evaluateQualityFailureGuard({ ...hostedSetupFailure, eventName: "repository_dispatch" }), false,
+    "a repository_dispatch hosted setup failure must not mutate the shared Factory breaker");
+  assert.equal(evaluateQualityFailureGuard({ ...hostedSetupFailure, eventName: "push" }), true,
+    "trusted main push quality infrastructure failures must remain observable by the breaker");
+
+  const dispatchTaskRegressionFailure = { ...hostedSetupFailure, eventName: "repository_dispatch", qualityScope: "task" };
+  assert.equal(evaluateQualityFailureGuard(dispatchTaskRegressionFailure), true,
+    "a repository_dispatch quality regression explicitly classified as task must still reject the candidate");
+
+  const dispatchDatabaseFailure = { eventName: "repository_dispatch", qualityResult: "success", databaseResult: "failure" };
+  assert.equal(evaluateQualityFailureGuard(dispatchDatabaseFailure), true,
+    "repository_dispatch self-hosted integration failures must remain observable by the breaker");
 
   const taskRegressionFailure = { qualityResult: "failure", qualityScope: "task" };
   assert.equal(evaluateQualityFailureGuard(taskRegressionFailure), true,
