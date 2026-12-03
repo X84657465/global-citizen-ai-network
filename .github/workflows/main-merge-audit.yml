@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, candidateAdmissionBindingArtifactName } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, candidateAdmissionBindingArtifactName, verifyCandidateAdmissionBindingArtifact } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -355,6 +355,10 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
+              // Retrospective audits deliberately fail closed on pre-binding
+              // admission evidence: a legacy title or mutable PR association
+              // cannot establish an immutable base. Missing/expired evidence
+              // means unverified acceptance, not proof of intentional bypass.
               const historicalAdmissionArtifacts = new Map();
               const historicalBinding = (run, attemptNumber, identity, startedAt, completedAt) => {
                 const expectedName = candidateAdmissionBindingArtifactName({
@@ -375,8 +379,13 @@ jobs:
                 workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
                 headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
                 requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns,
-                verifyAttemptBinding: (run, attemptNumber, startedAt, completedAt) => historicalBinding(
-                  run, attemptNumber, { prNumber, headSha, baseSha: mergedBaseSha }, startedAt, completedAt)
+                verifyAttemptBinding: async (run, attemptNumber, startedAt, completedAt) => {
+                  const identity = { runId: run.id, runAttempt: attemptNumber, prNumber, headSha, baseSha: mergedBaseSha };
+                  if (!historicalBinding(run, attemptNumber, identity, startedAt, completedAt)) return false;
+                  const expectedName = candidateAdmissionBindingArtifactName(identity);
+                  const artifact = historicalAdmissionArtifacts.get(run.id).find(item => item.name === expectedName);
+                  return verifyCandidateAdmissionBindingArtifact(github, owner, repo, artifact, identity);
+                }
               }), async (run, identity) => {
                 const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
                   owner, repo, run_id: run.id, per_page: 100

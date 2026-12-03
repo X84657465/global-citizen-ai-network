@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, selectCandidateAdmissionRun, candidateAdmissionBindingArtifactName } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, selectCandidateAdmissionRun, candidateAdmissionBindingArtifactName, matchesCandidateAdmissionBindingManifest, verifyCandidateAdmissionBindingArtifact } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -1582,7 +1582,7 @@ test("historical admission binding belongs to the selected attempt and existed b
   ];
   const AsyncFunction=Object.getPrototypeOf(async function(){}).constructor;
   const execute=new AsyncFunction("github","owner","repo","evidenceCutoff","matchesRequiredJobName","normalizeWorkflowPath",
-    "core","selectCandidateAdmissionRun","candidateAdmissionBindingArtifactName","REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS",
+    "core","selectCandidateAdmissionRun","candidateAdmissionBindingArtifactName","verifyCandidateAdmissionBindingArtifact","REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS",
     "admissionRuns","mergedBaseSha","prNumber","headSha","pr","admissionWorkflow",
     source.slice(start,end)+source.slice(bindingStart,bindingEnd)+"return selectedAdmissionAttempt;");
   for(const [artifacts,accepted,skipStep] of cases){
@@ -1598,7 +1598,7 @@ test("historical admission binding belongs to the selected attempt and existed b
       }})}},paginate:async()=>artifacts,
     };
     const result=await execute(github,"owner","repo",cutoff,matchesRequiredJobName,normalizeWorkflowPath,{warning:()=>{}},
-      selectCandidateAdmissionRun,candidateAdmissionBindingArtifactName,REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS,
+      selectCandidateAdmissionRun,candidateAdmissionBindingArtifactName,async()=>true,REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS,
       [run],baseSha,123,sha,{head:{ref:headRef},base:{ref:"main"}},{id:1,path});
     assert.equal(result?.conclusion==="success",accepted);
     if(accepted)assert.equal(result.runAttempt,1);
@@ -1632,4 +1632,35 @@ test("historical trusted admission binding does not reject separately authorized
       admissionRuns:[run],verifyAttemptBinding:opts.bind===undefined?undefined:async()=>opts.bind});
     assert.equal(result.conclusion==="success",accepted,JSON.stringify(opts));
   }
+});
+
+test("immutable admission binding verifies manifest content, not just artifact name", async () => {
+  const identity={runId:42,runAttempt:1,prNumber:123,headSha:sha,baseSha:"b".repeat(40)};
+  const manifest={schema:"gcan.trusted-candidate-admission-binding.v1",repository:"owner/repo",
+    workflow_path:".github/workflows/factory-candidate-admission.yml",event:"pull_request_target",
+    run_id:42,run_attempt:1,pr_number:123,head_sha:sha,base_sha:identity.baseSha};
+  const artifact={id:7,name:candidateAdmissionBindingArtifactName(identity),expired:false,size_in_bytes:500};
+  assert.equal(matchesCandidateAdmissionBindingManifest(JSON.stringify(manifest),"owner/repo",identity),true);
+  for(const invalid of [
+    {...manifest,head_sha:"c".repeat(40)},{...manifest,base_sha:"c".repeat(40)},
+    {...manifest,run_attempt:2},{...manifest,run_id:43},{...manifest,pr_number:124},
+    {...manifest,repository:"fork/repo"},{...manifest,event:"pull_request"},
+    {...manifest,workflow_path:".github/workflows/ci.yml"},{...manifest,unexpected:true},
+    {...manifest,run_id:"42"},null,[],
+  ])assert.equal(matchesCandidateAdmissionBindingManifest(JSON.stringify(invalid),"owner/repo",identity),false);
+  let body=JSON.stringify(manifest),reads=0;
+  const github={rest:{actions:{downloadArtifact:async({owner,repo,artifact_id,archive_format,request})=>{
+    assert.deepEqual([owner,repo,artifact_id,archive_format],["owner","repo",7,"zip"]);
+    assert.ok(request.signal instanceof AbortSignal); reads++; return {data:body};
+  }}}};
+  const verify=(candidate=artifact,read=data=>data)=>verifyCandidateAdmissionBindingArtifact(github,"owner","repo",candidate,identity,read);
+  assert.equal(await verify(),true);
+  body=JSON.stringify({...manifest,head_sha:"c".repeat(40)});
+  assert.equal(await verify(),false);
+  body="not JSON";
+  assert.equal(await verify(),false);
+  assert.equal(await verify(artifact,()=>{throw Error("invalid zip")}),false);
+  assert.equal(await verify({...artifact,expired:true}),false);
+  assert.equal(await verify({...artifact,size_in_bytes:65537}),false);
+  assert.equal(reads,4);
 });

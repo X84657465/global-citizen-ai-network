@@ -617,8 +617,11 @@ jobs:
                   const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
                     owner, repo, run_id: run.id, per_page: 100
                   });
-                  return artifacts.some(artifact => artifact.name === expectedName && artifact.expired === false &&
-                    Number.isSafeInteger(artifact.size_in_bytes) && artifact.size_in_bytes > 0);
+                  const matches = artifacts.filter(artifact => artifact.name === expectedName);
+                  return matches.length === 1 && await policy.verifyCandidateAdmissionBindingArtifact(github, owner, repo, matches[0], {
+                    runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
+                    headSha: identity.headSha, baseSha: identity.baseSha
+                  });
                 }
               );
               candidateAdmission = {
