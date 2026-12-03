@@ -1142,6 +1142,9 @@ test("post-merge audit selects a valid historical admission by exact PR associat
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [] }], identity, pick), null);
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [{
+    ...historical.pull_requests[0], head: { ...historical.pull_requests[0].head, sha: "e".repeat(40) }
+  }] }], identity, pick), null, "nested PR head SHA mismatch must fail closed");
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, display_title: "Factory Trusted Candidate Admission" }], identity, pick), null, "missing immutable run identity must fail closed");
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
     ...historical.pull_requests, { ...historical.pull_requests[0], number: 930 }
