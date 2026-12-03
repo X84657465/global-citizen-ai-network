@@ -215,3 +215,16 @@ test("workflow retains fallback evidence and uploads diagnostics even after fail
   assert.match(workflow, /- name: Upload redacted CI failure evidence\s+if: always\(\)/);
   assert.match(workflow, /if-no-files-found: error/);
 });
+
+test("classifier ignores quota-like timestamps and passing TAP text around a module failure", () => {
+  const log = [
+    "2026-12-02T23:11:07.4290000Z # Subtest: handles API rate limits and Supabase migrations",
+    "2026-12-02T23:11:07.4290000Z ok 1 - handles API rate limits and Supabase migrations",
+    "2026-12-02T23:11:19.1778021Z # Error [ERR_MODULE_NOT_FOUND]: Cannot find module project-api-handlers.ts",
+    "2026-12-02T23:11:19.1781060Z not ok 54 - tests/b-project-api-owner-scope.test.mjs",
+  ].join("\n");
+  assert.equal(classifyCiFailure(log), "test_environment");
+  assert.equal(classifyCiFailure("2026-12-02T23:11:07.4290000Z # pass 429"), "unknown");
+  assert.equal(classifyCiFailure("2026-12-02T23:11:07.1110000Z Error: HTTP 429 Too Many Requests"), "quota_rate_limit");
+  assert.equal(classifyCiFailure("Error: HTTP 403 GitHub API rate limit exceeded"), "quota_rate_limit");
+});
