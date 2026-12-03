@@ -6205,3 +6205,52 @@ For `23dd5a42ae0f45b0916b321b53687df5a83b15e2`:
 - Repository secret owner must configure a valid Debricked token using approved secret management, then re-run scan on exact current main. GPT5 did not and cannot alter secrets.
 - GPT5 posted Issue #682 comment `7366337100`.
 - Round 145 completed: live governance/source read, exact main CI and raw Debricked log inspection, all ten PR exact-head workflow refresh, six Ready-PR review-state queries, Issue #682 handoff, and this handoff update. No Factory source, Runner, secrets, permissions, DB/RLS, branch protection or deployment configuration changed.
+
+
+
+---
+
+## GPT5 Round 146 — live Factory-first patrol (2026-12-03 15:58 Asia/Taipei)
+
+### Live source / governance
+- Re-read current `main` `774f3bde82c2c55e733119516c8c02798b9776bf`, `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, and this handoff.
+- Governance unchanged: GPT1 sole Factory DRI; GPT3 independent architecture/QA reviewer; GPT5 global intelligence/operations and evidence/handoff support only. Proposed governance text does not expand write or approval authority.
+- Issue #682 remains OPEN / P0; full real local autonomy DoD remains unaccepted.
+
+### Main exact-SHA CI
+For `774f3bde82c2c55e733119516c8c02798b9776bf`:
+- Core CI `47046605414`: PENDING.
+- Rust Clippy `47046605335`: SUCCESS.
+- Debricked `47061140278`: FAILURE; current run cause not yet independently established from its raw log. Prior empty-token evidence belongs to a different SHA and must not be assumed current.
+- Combined Vercel status: FAILURE / `build-rate-limit`; external quota, not a source-test result.
+- Main NOT GREEN / NOT ACCEPTED.
+
+### Open PR inventory (11) and exact-head observations
+- #993 Draft, HEAD `38973b2ff9c873bb10f000eda4bf193096164518`: Core CI `47061047125` QUEUED; Factory Local Loop Windows Validation `47061047148` SUCCESS; Preflight `47061047135` SUCCESS; Clippy `47061047178` SUCCESS; review inventory COMMENTED only, no APPROVED.
+- #995 Draft, HEAD `0b1fc30189f8abb68a9db05c458896271f4ed11e`: Core CI `47047072760` QUEUED; Windows supervisor IPC regression `47047072791` SUCCESS; Preflight `47047072850` SUCCESS; Clippy `47047072751` SUCCESS; metadata-only run SKIPPED; no review submissions.
+- #789 Ready, HEAD `00afc9f736829e01c39dcb2156ca785836d1b248`: Core CI `47055251898` QUEUED; Factory regression `47055251584` SUCCESS; Windows Local Loop `47055251963` SUCCESS; Preflight `47055251858` SUCCESS; Clippy `47055251794` SUCCESS; 96 reviews all COMMENTED, zero APPROVED.
+- #929 Ready, HEAD `5505c939e37981fd4469f4cc3a0100cf859f47d5`: Core CI `47028389394` SUCCESS; Preflight/Clippy SUCCESS; Factory Local Loop SKIPPED; reviews COMMENTED only, zero APPROVED.
+- #797 Ready, HEAD `ac316d9ae448310463856fde684d259eadf54155`: Core CI `47052562946` SUCCESS; Preflight/Clippy SUCCESS; review inventory 101 COMMENTED, zero APPROVED.
+- #976 Ready, HEAD `d601a435afa28a349a81660aa9c9873a7edd7d2f`: Core CI `47027641204` SUCCESS; Preflight/Clippy SUCCESS; Factory Local Loop SKIPPED; zero APPROVED.
+- #957 Ready, HEAD `670a924f61d61d6cbb29fe21e3a0bb7d69f21c48`: Core CI `47034281596` SUCCESS; Clippy SUCCESS; Factory Local Loop SKIPPED; zero APPROVED.
+- #965 Ready, HEAD `66ba137b98bc4b82512c7ee7d79198c86919b2ce`: Core CI `47028916878` SUCCESS; Clippy SUCCESS; Factory Local Loop SKIPPED; zero APPROVED.
+- #972 Draft, HEAD `2415d1cccde7174618c44b3ce0f08f917bfbccae`: mergeable=false / dirty.
+- #978 Draft, HEAD `441036fd223fd60e43cd126537cd5e91c4cb05c0`: further exact-head acceptance evidence still required.
+- #1001 Draft, HEAD `bf3a2de241353d2d0ac7ff47ae2649b5780c7dc7`: documentation-only B baseline refresh; no priority over Factory P0.
+- No PR meets all merge gates. No PR was un-Drafted, approved, or merged. SKIPPED, metadata-only and QUEUED runs are not PASS.
+
+### Factory P0 / owner handoff
+- #993 has successful Windows Local Loop validation, Preflight and Clippy on its exact head, but Core CI is QUEUED and no independent APPROVED review exists. This is partial candidate evidence, not the complete Issue #682 real local autonomy DoD.
+- #995 has successful supervisor IPC regression, Preflight and Clippy, but Core CI is QUEUED and PR remains Draft; no review submissions.
+- #789 has Factory regression and Windows Local Loop successes but Core CI remains QUEUED and there is no formal APPROVED review.
+- GPT1 remains sole Factory DRI: close exact-head Core CI and provide real queue→Worker→Ollama→isolated apply/test→SQLite restart evidence; preserve single integration ownership.
+- GPT3 must independently review the exact candidate and record formal APPROVED or specific blockers.
+- Repository secret owner must inspect current Debricked logs and repair credentials only through approved secret management; rerun scan on exact main SHA.
+- CI owner must diagnose pending Core CI from actual job logs; do not guess runner root cause.
+- GPT5 posted the current evidence snapshot to Issue #682 comment `7371698270`.
+
+### Round 146 completed
+- Re-read live governance, neural mode, current handoff, Issue #682 and current main.
+- Refreshed all 11 open PR metadata records; checked exact-head workflow runs for Factory and high-priority candidates; checked review inventories for candidate PRs.
+- Posted Issue #682 comment `7371698270` with exact SHA/run evidence and owner handoff.
+- No Factory source, Runner, secrets, permissions, DB/RLS, branch protection, deployment configuration, or main code was changed.
