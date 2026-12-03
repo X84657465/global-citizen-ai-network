@@ -627,7 +627,7 @@ jobs:
       created_issue_number: ${{ steps.create-roadmap-task.outputs.created_issue_number }}
       lease_id: ${{ steps.reserve-task.outputs.lease_id }}
     permissions:
-      actions: none
+      actions: read
       contents: read
       issues: write
       pull-requests: read

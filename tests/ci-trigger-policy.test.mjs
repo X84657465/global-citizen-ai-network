@@ -700,7 +700,7 @@ test("preflight separates least-privilege task planning from the isolated publis
   const preparePermissions = prepareTask.slice(preparePermissionsStart, preparePermissionsEnd);
   assert.equal(
     preparePermissions.trim(),
-    ["permissions:", "      actions: none", "      contents: read", "      issues: write", "      pull-requests: read"].join("\n"),
+    ["permissions:", "      actions: read", "      contents: read", "      issues: write", "      pull-requests: read"].join("\n"),
     "prepare-task must retain its exact least-privilege permission set",
   );
 
