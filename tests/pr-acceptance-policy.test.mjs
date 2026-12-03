@@ -1098,9 +1098,9 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(policy, /run\.head_sha !== headSha/);
   const admissionSelector = policy.slice(
     policy.indexOf("async function selectCandidateAdmissionRun"),
-    policy.indexOf("\\nmodule.exports")
+    policy.indexOf("module.exports")
   );
-  assert.doesNotMatch(admissionSelector, /run\\.display_title/);
+  assert.doesNotMatch(admissionSelector, /run[.]display_title/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
   assert.match(audit, /Trusted candidate admission:/);
 });
