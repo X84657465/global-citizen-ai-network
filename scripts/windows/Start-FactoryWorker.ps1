@@ -46,14 +46,14 @@ try {
     exit 0
   }
 
-  $supervisorPath = Join-Path $repoRoot "scripts\factory-local-supervisor.mjs"
-  if (-not (Test-Path -LiteralPath $supervisorPath -PathType Leaf)) {
-    throw "Factory supervisor script was not found."
+  $launcherPath = Join-Path $repoRoot "scripts\factory-local-supervisor-launcher.mjs"
+  if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {
+    throw "Factory supervisor launcher was not found."
   }
 
   $logPath = Join-Path $logRoot "worker-supervisor.log"
   Add-Content -LiteralPath $logPath -Value ([Environment]::NewLine + "[" + (Get-Date -Format o) + "] Factory Worker supervisor starting.")
-  & $node.Source $supervisorPath >> $logPath 2>&1
+  & $node.Source $launcherPath >> $logPath 2>&1
   exit $LASTEXITCODE
 }
 finally {
