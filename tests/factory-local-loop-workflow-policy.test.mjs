@@ -41,7 +41,9 @@ test("local-only Windows validation has no repository write permissions", () => 
 
 test("Windows E2E artifacts are isolated by run and attempt", () => {
   const databases = workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path"));
-  assert.equal(databases.length, 4);
+  assert.equal(databases.length, 5);
+  assert.ok(databases.some(line => line.includes('"factory-pr993-"')), "PR #993 must use its own scoped SQLite database");
+  assert.ok(databases.some(line => line.includes('"factory-pr789-"')), "PR #789 must use its own scoped SQLite database");
   for (const line of databases) {
     assert.match(line, /\$env:GITHUB_RUN_ID \+ "-" \+ \$env:GITHUB_RUN_ATTEMPT \+ "\.sqlite"/);
   }
@@ -200,4 +202,19 @@ test("real local-agent Oracle is excluded from generic units but remains explici
   assert.ok(runner.includes("!e2eOnlyOracleTests.has(path)"));
   const ci = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   assert.ok(ci.includes("--oracle-file " + oracle + " "));
+});
+
+test("PR #789 receives a dedicated Windows local E2E job without OIDC permissions", () => {
+  const job = /^  windows-local-loop-pr789-validation:\n([\s\S]*)$/m.exec(workflow);
+  assert.ok(job, "PR #789 local-only Windows validation job must exist");
+  assert.match(job[1], /^    if: github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.base\.ref == 'main' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.event\.pull_request\.user\.login == github\.repository_owner$/m);
+  assert.match(job[1], /^    runs-on: windows-latest\n    permissions:\n      contents: read$/m);
+  assert.doesNotMatch(job[1], /^\s*id-token:\s*write\s*$/m, "PR #789 local-only job must not receive OIDC token permission");
+  assert.match(job[1], /persist-credentials: false/);
+  assert.match(job[1], /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(job[1], /EXPECTED_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+  assert.match(job[1], /\$actualSha = \(git rev-parse HEAD\)\.Trim\(\)\s*if \(\$LASTEXITCODE -ne 0 -or \$actualSha -cne \$env:EXPECTED_SHA\) \{\s*throw/);
+  assert.match(job[1], /node --test[\s\S]*agent-factory-local-queue-multiprocess\.test\.mjs[\s\S]*agent-factory-publication-fencing\.test\.mjs/);
+  assert.match(job[1], /FACTORY_PR789_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
+  assert.doesNotMatch(job[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)|factory-coordinator-smoke-test|secrets\.|self-hosted|live_fencing/);
 });

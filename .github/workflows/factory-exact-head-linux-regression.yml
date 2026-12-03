@@ -1,0 +1,163 @@
+name: Factory Exact-Head Linux Regression
+
+run-name: "Factory regression ${{ github.event.pull_request.number || github.ref_name }} @ ${{ github.event.pull_request.head.sha || github.sha }}"
+
+on:
+  push:
+    branches: [codex/factory-global-system-breaker-v1]
+    paths:
+      - ".github/workflows/factory-exact-head-linux-regression.yml"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/debricked.yml"
+      - "tests/ci-trigger-policy.test.mjs"
+      - "lib/agent-factory-local-*.mjs"
+      - "lib/agent-factory-cross-executor-coordinator.mjs"
+      - "lib/agent-factory-trusted-oracle.mjs"
+      - "lib/agent-patch-validation.mjs"
+      - "lib/ollama-generate-stream.mjs"
+      - "lib/ollama-patch-batches.mjs"
+      - "scripts/factory-local.mjs"
+      - "scripts/windows/Test-FactoryWorker.ps1"
+      - "tests/agent-factory-local-*.test.mjs"
+      - "tests/agent-factory-issue-intake-reservation.test.mjs"
+      - "tests/agent-factory-cross-executor-coordinator.test.mjs"
+      - "tests/agent-factory-publication-fencing.test.mjs"
+      - "tests/agent-patch-validation.test.mjs"
+      - "tests/ollama-generate-stream.test.mjs"
+      - "tests/ollama-patch-batches.test.mjs"
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - ".github/workflows/factory-exact-head-linux-regression.yml"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/debricked.yml"
+      - "tests/ci-trigger-policy.test.mjs"
+      - "lib/agent-factory-local-*.mjs"
+      - "lib/agent-factory-cross-executor-coordinator.mjs"
+      - "lib/agent-factory-trusted-oracle.mjs"
+      - "lib/agent-patch-validation.mjs"
+      - "lib/ollama-generate-stream.mjs"
+      - "lib/ollama-patch-batches.mjs"
+      - "scripts/factory-local.mjs"
+      - "scripts/windows/Test-FactoryWorker.ps1"
+      - "tests/agent-factory-local-*.test.mjs"
+      - "tests/agent-factory-issue-intake-reservation.test.mjs"
+      - "tests/agent-factory-cross-executor-coordinator.test.mjs"
+      - "tests/agent-factory-publication-fencing.test.mjs"
+      - "tests/agent-patch-validation.test.mjs"
+      - "tests/ollama-generate-stream.test.mjs"
+      - "tests/ollama-patch-batches.test.mjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-exact-head-linux-regression-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  factory-regression:
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.actor == github.repository_owner)
+    name: Exact-head Factory regression tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact candidate HEAD
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify exact candidate SHA
+        id: identity
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          actual_sha="$(git rev-parse HEAD)"
+          [[ "$actual_sha" == "$EXPECTED_SHA" ]] || {
+            echo "Candidate checkout SHA mismatch: expected=$EXPECTED_SHA actual=$actual_sha"
+            exit 1
+          }
+          {
+            echo "run_id=$GITHUB_RUN_ID"
+            echo "run_attempt=$GITHUB_RUN_ATTEMPT"
+            echo "expected_sha=$EXPECTED_SHA"
+            echo "actual_sha=$actual_sha"
+          } | tee "$RUNNER_TEMP/factory-regression-identity.txt"
+
+      - name: Run Factory runtime, lease, publication, intake and Ollama regression suite
+        shell: bash
+        run: |
+          set -o pipefail
+          node --test \
+            tests/agent-factory-local-adapter.test.mjs \
+            tests/agent-factory-local-cli.test.mjs \
+            tests/agent-factory-local-queue.test.mjs \
+            tests/agent-factory-local-worker.test.mjs \
+            tests/agent-factory-local-queue-regression.test.mjs \
+            tests/agent-factory-local-queue-multiprocess.test.mjs \
+            tests/agent-factory-local-publisher.test.mjs \
+            tests/agent-factory-publication-fencing.test.mjs \
+            tests/agent-factory-local-issue-intake.test.mjs \
+            tests/agent-factory-issue-intake-reservation.test.mjs \
+            tests/agent-factory-cross-executor-coordinator.test.mjs \
+            tests/agent-patch-validation.test.mjs \
+            tests/ollama-generate-stream.test.mjs \
+            tests/ollama-patch-batches.test.mjs \
+            2>&1 | tee "$RUNNER_TEMP/factory-regression-test.log"
+
+      - name: Run CI trigger and security policy regression test
+        shell: bash
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap tests/ci-trigger-policy.test.mjs 2>&1 | tee "$RUNNER_TEMP/factory-ci-policy-test.log"
+
+      - name: Publish exact-head test summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "## Factory exact-head Linux regression"
+            echo
+            cat "$RUNNER_TEMP/factory-regression-identity.txt" 2>/dev/null || true
+            echo
+            if [[ -f "$RUNNER_TEMP/factory-regression-test.log" ]]; then
+              cat "$RUNNER_TEMP/factory-regression-test.log"
+            else
+              echo "Test log was not produced."
+            fi
+            echo
+            echo "## CI trigger and security policy regression"
+            echo
+            if [[ -f "$RUNNER_TEMP/factory-ci-policy-test.log" ]]; then
+              cat "$RUNNER_TEMP/factory-ci-policy-test.log"
+            else
+              echo "CI policy test log was not produced."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload exact-head regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-regression-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/factory-regression-identity.txt
+            ${{ runner.temp }}/factory-regression-test.log
+            ${{ runner.temp }}/factory-ci-policy-test.log
+          if-no-files-found: warn
+          retention-days: 14
