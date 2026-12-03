@@ -390,7 +390,7 @@ test("Patch Sandbox scratch cleanup retries transient Windows locks within a bou
   let attempts = 0;
   const delays = [];
   const result = removeLocalFactoryPatchScratchDirectory("C:\\scratch\\factory", {
-    retries: 3,
+    maxAttempts: 3,
     retryDelayMs: 25,
     sleep: (milliseconds) => delays.push(milliseconds),
     remove: (_directory, options) => {
@@ -426,7 +426,7 @@ test("Patch Sandbox scratch cleanup stops after the configured retry budget", ()
   let attempts = 0;
   const delays = [];
   assert.throws(() => removeLocalFactoryPatchScratchDirectory("C:\\scratch\\factory", {
-    retries: 2,
+    maxAttempts: 3,
     retryDelayMs: 10,
     sleep: (milliseconds) => delays.push(milliseconds),
     remove: () => {
