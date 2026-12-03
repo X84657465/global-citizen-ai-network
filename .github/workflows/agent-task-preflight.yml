@@ -1331,18 +1331,23 @@ jobs:
               }
               const {owner, repo} = context.repo;
               const repository = owner + '/' + repo;
-              const {data: pull} = await github.rest.pulls.get({owner, repo, pull_number: number});
+              const {data: pull} = await github.rest.pulls.get({
+                owner, repo, pull_number: number, request: {signal: AbortSignal.timeout(30000)}
+              });
               const markers = [...String(pull.body || '').matchAll(/<!--\s*ai-task:(\d+)\s*-->/g)];
+              const issueNumber = markers.length === 1 ? Number(markers[0][1]) : NaN;
               if (pull.number !== number || pull.state !== 'open' ||
                   pull.base?.ref !== 'main' || pull.base?.repo?.full_name !== repository ||
                   pull.head?.repo?.full_name !== repository || pull.head?.sha !== sha ||
                   pull.head?.ref !== ref ||
                   ![owner.toLowerCase(), 'github-actions[bot]'].includes(String(pull.user?.login || '').toLowerCase()) ||
-                  markers.length !== 1 || !ref.startsWith('ai-task/issue-' + markers[0][1] + '-')) {
+                  !Number.isSafeInteger(issueNumber) || issueNumber < 1 ||
+                  !ref.startsWith('ai-task/issue-' + issueNumber + '-')) {
                 throw new Error('Recorded candidate no longer matches the trusted PR');
               }
               await github.rest.repos.createDispatchEvent({
                 owner, repo, event_type: 'ai-task-ci',
+                request: {signal: AbortSignal.timeout(30000)},
                 client_payload: {pull_request_number: number, head_sha: sha, head_ref: ref}
               });
             };
