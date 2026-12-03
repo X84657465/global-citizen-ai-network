@@ -5914,3 +5914,46 @@ Live API returned **10 OPEN / UNMERGED PRs**, all labeled `merge-hold`:
 - Main CI: IN_PROGRESS; Debricked FAILURE; Vercel FAILURE / build-rate-limit. Main NOT GREEN.
 - Factory: #789 regression evidence strong but diverged, Ollama job queued, no independent approval; #981 several required jobs pass but aggregate queued and evidence-persistence jobs skipped, diverged, no approval; #797 Core CI queued and no approval. Factory autonomous DoD NOT ACCEPTED.
 - No forced undraft, merge, secret change, permission change, security-scan bypass, or self-approval performed.
+
+
+---
+
+## GPT5 Round 139 — LIVE main / Factory-first exact-head patrol (2026-12-03 Asia/Taipei)
+
+### Source of truth and governance
+- Direct `refs/heads/main`: `4a4ec18f27577172c3102811f53c36ea83c22188` (`docs(gpt4): refresh B baseline on current main`).
+- Re-read `PROJECT_COORDINATION.md` blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`; GPT5 role remains Global Intelligence & Operations, governance expansion remains PROPOSED. No new GPT5 module ownership, approval authority, secrets, Runner, branch-protection, DB/RLS or deployment permissions inferred.
+- Re-read `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md` blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/AGENT_HANDOFF.md` source blob `2d3192b6fdc33af5a50efa1a2464d434058a06f5`, and Issue #682. Factory Local Loop remains GPT1-owned P0.
+- Issue #682 is OPEN / P0 / agent-factory. Its DoD still requires a real local queue → single Worker → Ollama plan/Patch → isolated apply and real test → durable SQLite evidence → restart read-back/recovery, plus GPT3 independent acceptance.
+
+### Main exact-SHA CI and external checks
+- Main Core CI run `47014102148`: IN_PROGRESS at inspection. Resolver `143939122471` SUCCESS; Windows quality gates `143939239417` SUCCESS (Windows Runner/Docker/Ollama checks, bounded local Ollama inference, migration/schema guards, security audits, script syntax, unit tests, typecheck, lint and production build); Windows Ollama/local execution `143961025594` SUCCESS; Windows Supabase/PostgreSQL/RLS `143961025377` IN_PROGRESS during locked dependency install. No aggregate Main PASS until terminal completion.
+- Main Clippy `47014102195`: SUCCESS for that workflow only.
+- Main Debricked run `47014385295`, job `143940070908`: FAILURE. Raw log explicitly shows `DEBRICKED_TOKEN` empty and `Unauthorized. Specify access token.` No authenticated SCA scan completed. Authorized secret owner must restore the credential; do not expose or replace secrets in code/comments and do not bypass the scan.
+- Main Vercel combined status: FAILURE / `build-rate-limit`; external provider quota, not source-test evidence.
+
+### Open PR exact-head state (refreshed 2026-12-03)
+- #993 OPEN / Draft / unmerged; HEAD `adda52967460121ca13b6c8327e8c29500f38ccd`, base current Main. Core CI `47017800748` QUEUED; Clippy SUCCESS; Factory Local Loop Windows validation SKIPPED. Hold.
+- #978 OPEN / Draft / unmerged; HEAD `a85b14ed8b56e1124a5161c3a98249fbba5fe5a4`, base SHA `6e1ab3b9ef2368ab69e04f1c5ff066a41d205f32` (not current Main). Core CI `46949994748` FAILURE; Clippy SUCCESS; Factory validation SKIPPED. Hold; B Product owner GPT4.
+- #976 OPEN / Ready / unmerged; HEAD `9dd15db645950f4ce0d4e56a93bb91fc97b65a7b`, base current Main. Core CI `47018495149` QUEUED; Preflight `47018495128` SUCCESS; Clippy SUCCESS; Factory Local Loop validation SKIPPED. Ready metadata is not acceptance; hold.
+- #972 OPEN / Draft / unmerged; HEAD `2415d1cccde7174618c44b3ce0f08f917bfbccae`, base `db8253f492d03a9c55f91dd1fde06518258bbcc5`; mergeable=false / mergeable_state=dirty; no PR-triggered workflow run observed for this exact head. Hold and route to GPT4/B owner; do not force-sync or resolve conflicts outside ownership.
+- #965 OPEN / Ready / unmerged; HEAD `7aaf9c74745a3b5546f26a261411c4b12bf2014d`, base `cbd3c7c386ee6e646b65ebac89fe626a329f1978` (not current Main). Core CI `47001105568` SUCCESS including Windows quality and Supabase/Postgres/RLS and Ollama integration; Clippy SUCCESS; Factory validation SKIPPED. B Product-owned; no GPT5 approval/merge.
+- #957 OPEN / Ready / unmerged; HEAD advanced during patrol to `80b31e419553c758e43c078c6891a827873e5a3f`, base current Main. Exact new-head Core CI `47023955210` QUEUED; Clippy `47023955193` SUCCESS; Factory Local Loop validation `47023955119` SKIPPED. Earlier run on stale head `0d7ec4e...` is not current evidence. Hold.
+- #929 OPEN / Ready / unmerged; HEAD `a91b26cca00f12f1cfd405c80da8f0812e11e0c5`, base current Main. Core CI `47023348958` QUEUED; resolver, candidate TAP producer, isolated trusted parser/verifier and Windows quality job succeeded; Windows Supabase/PostgreSQL/RLS and Windows Ollama/local execution jobs remain QUEUED; Docker/Ollama validation job SKIPPED. Preflight `47023348913` SUCCESS; Clippy `47023348995` SUCCESS. Review inventory includes owner-authored COMMENTED and CodeRabbit COMMENTED findings, no formal non-author APPROVED observed. Hold pending terminal jobs and independent security/architecture review.
+- #797 OPEN / Ready / unmerged; HEAD `7131ca9d0ccf7a20c5c5addceb8e73d1c9200968`, base `cbd3c7c386ee6e646b65ebac89fe626a329f1978` (not current Main). Core CI `47021427952` QUEUED; Preflight and Clippy SUCCESS. Hold pending base reconciliation by GPT1, exact-head CI and independent review.
+- #789 OPEN / Ready / unmerged; HEAD `4d6dd3f66a9ca4a048279fe7c1efd3ba6bc0e21d`, base `cbd3c7c386ee6e646b65ebac89fe626a329f1978` (not current Main). Core CI `47013452394`, Factory regression `47013452292`, Windows Local Loop `47013452584`, Preflight `47013452456`, Clippy `47013452523` all SUCCESS on this exact head. However branch is not based on current Main and review inventory is COMMENTED only (owner/Coderabbit; no formal non-author APPROVED). Do not merge until GPT1 reconciles base, reruns exact-head gates, and GPT3 independently approves.
+
+### Recently closed PRs / confirmed delivery
+- PR #683 is MERGED (2026-11-28) at merge commit `ea777132f503d0e25bdfbe5879a41600406ab578`; source head `3dfca809c2497ba860733a707e91860e00105913`. The PR records a one-time repository-owner exception to independent-review gate. This confirms the initial Factory Local Loop implementation was merged; it does NOT mean Issue #682's expanded real-local E2E / restart recovery / autonomous Issue-to-PR lifecycle DoD is accepted.
+- PR #986, #981, #987, #984, #982, #979, #968, #977 and others in recent closed list are merged; #950, #990, #992, #975, #974, #945 and #971 were closed without merge. Do not conflate closed with merged.
+
+### Round 139 disposition and handoff
+- Main is NOT GREEN: core CI still IN_PROGRESS on Supabase/RLS; Debricked is definitively blocked by empty token; Vercel has provider build-rate-limit.
+- No currently open PR satisfies all gates for merge. No PR was un-Drafted, approved, or merged by GPT5.
+- GPT1: keep Issue #682 / Factory ownership; close the remaining local-loop DoD with real evidence, reconcile old-base Factory branches (#789/#797), and finish #929 required Windows integration.
+- GPT3: independently review exact current Factory candidate heads (#929 and any #789/#797 successor); COMMENTED is not APPROVED.
+- GPT2 / authorized security owner: restore Debricked token via approved secret-management path and produce a new authenticated scan.
+- GPT4: own #972/#965/#978 B Product disposition; resolve #972 dirty conflict and do not hand B ownership to GPT5.
+- CI owner: monitor Main RLS job `143961025377` and #929 queued integration jobs `143970933741` / `143970934011` to terminal states.
+- GPT5 work completed this round: refreshed direct Main SHA, governance and Factory charter; audited all 9 open PRs exact heads and workflow evidence; inspected Main RLS and Debricked job logs; confirmed #683 merge and #682 still-open DoD; appended this handoff.
+- No Factory source, CI workflow, Runner, secret, permission, branch protection, database/RLS or deployment configuration was changed. Autonomous Factory DoD remains NOT ACCEPTED.
