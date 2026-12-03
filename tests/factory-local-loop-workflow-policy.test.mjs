@@ -7,13 +7,13 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
-test("Factory Windows E2E supersedes stale PR synchronize runs only", () => {
+test("Factory Windows E2E cancels stale synchronize runs only within the matching PR group", () => {
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
   assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.number == 706 && github.event.action == 'synchronize' }}"),
-    "only PR #706 synchronize may supersede an in-flight primary E2E run");
+  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"),
+    "a synchronize event must supersede the obsolete SHA within that PR's isolated concurrency group");
   const admission = /^    if: (.+)$/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
   assert.equal(admission[1], "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))",
@@ -39,7 +39,7 @@ test("local-only Windows validation has no repository write permissions", () => 
 
 test("Windows E2E artifacts are isolated by run and attempt", () => {
   const databases = workflow.split("\n").filter(line => line.includes("$env:GCAN_FACTORY_DB = Join-Path"));
-  assert.equal(databases.length, 3);
+  assert.equal(databases.length, 4);
   assert.ok(databases.some(line => line.includes('"factory-pr789-"')),
     "PR #789 must use its own run/attempt-scoped SQLite database");
   for (const line of databases) {
@@ -64,8 +64,9 @@ test("live fencing remains a hard gate while independent local evidence can stil
   assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
 });
 
-test("Windows E2E validates both the Factory loop PR and its stacked publisher recovery PR", () => {
+test("Windows E2E admission is pinned to the exact Factory PR identities", () => {
   assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710/);
+  assert.doesNotMatch(workflow, /github\.event\.pull_request\.head\.ref == 'codex\/factory-worker-windows-cleanup-diagnostics'/, "branch-name reuse must not grant privileged Runner admission");
   assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
 });
@@ -94,6 +95,22 @@ test("SQLite E2E binds execution, unique readback and success event to the same 
   assert.doesNotMatch(sqlite[1], /\bnode\s+-e\b/, "do not pass JSON through native process arguments on Windows PowerShell 5.1");
 });
 
+test("PR #981 runs only on a credential-free hosted Windows lane", () => {
+  const boundary = workflow.indexOf("  windows-local-loop-pr981-validation:");
+  assert.ok(boundary > 0);
+  const legacy = workflow.slice(0, boundary);
+  const hosted = workflow.slice(boundary);
+  assert.doesNotMatch(legacy, /github\.event\.pull_request\.number == 981/);
+  assert.doesNotMatch(legacy.split("jobs:")[0], /id-token: write/);
+  assert.match(hosted, /github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 981 && github\.event\.pull_request\.base\.ref == 'main'/);
+  assert.match(hosted, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.event\.pull_request\.user\.login == github\.repository_owner/);
+  assert.match(hosted, /runs-on: windows-latest\n    permissions:\n      contents: read\n/);
+  assert.doesNotMatch(hosted, /id-token: write|secrets\.|self-hosted|live_fencing/);
+  assert.match(hosted, /persist-credentials: false/);
+  assert.ok(hosted.includes("ref: ${{ github.event.pull_request.head.sha }}"));
+  assert.match(hosted, /FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
+});
+
 test("Windows harness treats missing GitHub CLI authentication as blocked", () => {
   const script = readFileSync(
     new URL("../scripts/windows/Test-FactoryWorker.ps1", import.meta.url),
@@ -113,12 +130,12 @@ test("Windows harness treats missing GitHub CLI authentication as blocked", () =
 test("PR #789 receives a dedicated Windows local E2E job without OIDC permissions", () => {
   const job = /^  windows-local-loop-pr789-validation:\n([\s\S]*)$/m.exec(workflow);
   assert.ok(job, "PR #789 local-only Windows validation job must exist");
-  assert.match(job[1], /^    if: github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.event\.pull_request\.user\.login == github\.repository_owner$/m);
-  assert.match(job[1], /^    permissions:\n      contents: read$/m);
+  assert.match(job[1], /^    if: github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 789 && github\.event\.pull_request\.base\.ref == 'main' && github\.event\.pull_request\.head\.repo\.full_name == github\.repository && github\.event\.pull_request\.user\.login == github\.repository_owner$/m);
+  assert.match(job[1], /^    runs-on: windows-latest\n    permissions:\n      contents: read$/m);
   assert.doesNotMatch(job[1], /^\s*id-token:\s*write\s*$/m, "PR #789 local-only job must not receive OIDC token permission");
   assert.match(job[1], /persist-credentials: false/);
   assert.match(job[1], /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
   assert.match(job[1], /node --test[\s\S]*agent-factory-local-queue-multiprocess\.test\.mjs[\s\S]*agent-factory-publication-fencing\.test\.mjs/);
   assert.match(job[1], /FACTORY_PR789_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
-  assert.doesNotMatch(job[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)|factory-coordinator-smoke-test/);
+  assert.doesNotMatch(job[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)|factory-coordinator-smoke-test|secrets\.|self-hosted|live_fencing/);
 });

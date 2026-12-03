@@ -100,4 +100,3 @@ test("rejects invalid Ollama context budget inputs", () => {
   assert.throws(() => calculateOllamaContextBudget("x", 24577), /requestedOutputTokens/);
   assert.throws(() => calculateOllamaContextBudget("x", 2048, { minimumOutputTokens: 4096 }), /minimumOutputTokens/);
 });
-
