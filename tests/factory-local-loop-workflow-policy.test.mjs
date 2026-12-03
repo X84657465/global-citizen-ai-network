@@ -199,8 +199,8 @@ test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle 
   assert.ok(adapterSource.includes('"gcan-factory-patch-" + runId + "-" + runAttempt + "-"'));
   assert.match(step[1], /runResult\.failure_scope -ceq "task"/,
     "a real model/patch rejection must retain task-scoped failure classification");
-  assert.match(build[1], /\$scope = if \(\$env:AGENT_FACTORY_FAILURE_SCOPE -ceq "task"\) \{ "task" \} else \{ "system" \}/,
-    "Runner/Docker/Ollama infrastructure failures must remain system-scoped");
+  assert.match(build[1], /if \(\$env:CLEANUP_OUTCOME -eq "failure"\) \{\s*\$scope = "system"[\s\S]*?\} elseif \(\$env:AGENT_FACTORY_FAILURE_SCOPE -ceq "task"\) \{\s*\$scope = "task"\s*\} else \{\s*\$scope = "system"\s*\}/,
+    "cleanup failures and Runner/Docker/Ollama infrastructure failures must remain system-scoped; only classified task failures may be task-scoped");
   assert.doesNotMatch(step[1], /GITHUB_TOKEN|secrets\.|id-token: write/,
     "the local-only smoke task must not receive publication credentials or OIDC");
 });
