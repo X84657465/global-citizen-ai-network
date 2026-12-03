@@ -122,7 +122,7 @@ if (orderedTasks.length) {
     // An incomplete dependency read blocks dispatch but is not a system
     // failure: do not trigger the global Factory cooldown or skip to a lower
     // priority task. The next preflight can retry this exact top candidate.
-    appendFileSync(output, "queue_inventory_verified=false\\nissue_number=\\nblocked_by_dependencies=1\\nopen_task_prs=" + openTaskPrs + "\\n", "utf8");
+    appendFileSync(output, "queue_inventory_verified=false\nissue_number=\nblocked_by_dependencies=1\nopen_task_prs=" + openTaskPrs + "\n", "utf8");
     console.error("Queue blocked: highest-priority task dependency evidence is incomplete; no task was dispatched.");
     process.exit(0);
   }
@@ -137,5 +137,5 @@ if (!selectedTask) {
     : "Queue empty: no eligible open owner-authored [AI Task] issue remains without an open task PR.");
 } else {
   appendFileSync(output, "issue_number=" + selectedTask.number + "\nblocked_by_dependencies=" + blockedByDependencies + "\nopen_task_prs=" + openTaskPrs + "\n", "utf8");
-  console.log("Selected one queued task: issue #" + selected.number + ". Existing task PRs are excluded; later cycles will pick the next task.");
+  console.log("Selected one queued task: issue #" + selectedTask.number + ". Existing task PRs are excluded; later cycles will pick the next task.");
 }
