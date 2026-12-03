@@ -1145,6 +1145,20 @@ test("post-merge audit selects only admission runs with immutable run-scoped bas
     "factory-admission-binding-run-42-attempt-1-pr-929-head-" + sha + "-base-" + baseSha);
 });
 
+test("trusted admission persists the immutable base binding before candidate code executes", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8");
+  const binding = source.indexOf("Write immutable trusted admission base binding");
+  const upload = source.indexOf("Upload immutable trusted admission base binding");
+  const candidate = source.indexOf("Checkout exact admitted candidate without persisted credentials");
+  assert.ok(binding >= 0 && upload > binding && candidate > upload,
+    "trusted binding must be written and uploaded before untrusted candidate checkout");
+  assert.match(source, /ACTUAL_BASE_SHA: \\$\\{\\{ github\\.sha \\}\\}/);
+  assert.match(source, /PR_BASE_SHA: \\$\\{\\{ github\\.event\\.pull_request\\.base\\.sha \\}\\}/);
+  assert.match(source, /base_sha = \\$env:ACTUAL_BASE_SHA/);
+  assert.match(source, /retention-days: 90/);
+});
+
 test("malformed null CI, Preflight, and Factory jobs fail closed without throwing", () => {
   const ciInput = valid();
   ciInput.ci.jobs = [null];
