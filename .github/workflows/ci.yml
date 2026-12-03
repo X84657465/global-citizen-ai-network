@@ -109,10 +109,10 @@ jobs:
           retention-days: 90
 
   quality:
-    # Read-only validation does not mutate durable Factory state. Let the
-    # single self-hosted Runner's native queue serialize it instead of placing
-    # quality checks behind the shared state-writer concurrency queue.
-    name: Windows Runner quality gates — tests, types, lint, audit and production build
+    # Read-only validation does not mutate durable Factory state. Run it on
+    # hosted Windows so the single local Runner is reserved for Docker/Ollama
+    # integration and durable Factory execution.
+    name: Windows hosted quality gates — tests, types, lint, audit and production build
     needs: [resolve-candidate]
     if: >-
       needs.resolve-candidate.result == 'success' &&
