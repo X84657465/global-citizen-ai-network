@@ -208,15 +208,6 @@ const githubApi = createGitHubApiClient({
 const api = (path, method = "GET", payload = undefined) =>
   githubApi.request(path, { method, body: payload });
  
-const dispatchAiTaskCi = async (pull) => {
-  await api("/repos/" + repository + "/dispatches", "POST", {
-    event_type: "ai-task-ci",
-    client_payload: {
-      pull_request_number: pull.number,
-      head_sha: pull.head.sha,
-    },
-  });
-};
 
 try {
   if (task.issue.author.toLowerCase() === "github-actions[bot]") {
@@ -297,7 +288,6 @@ try {
     if (existingPull.head?.sha !== commitSha) {
       fail("Existing task PR head SHA does not match the exact deterministic candidate branch.");
     }
-    await dispatchAiTaskCi(existingPull);
     saveResult({
       schema_version: 1,
       state: "existing_open_pr",
@@ -308,7 +298,7 @@ try {
       branch,
       commit_sha: commitSha,
       no_duplicate_created: true,
-      ci_dispatch_requested: true,
+      ci_dispatch_deferred_until_state_recorded: true,
       merge_policy: "human_approval_required",
       automatic_merge: false,
       production_deployment: false,

@@ -558,9 +558,8 @@ test("publisher binds scratch evidence, recovers deterministic branches, and avo
 
   const existingBlock = publisher.slice(existingStart, createStart);
   const newPullBlock = publisher.slice(createStart);
-  assert.ok(existingBlock.includes("await dispatchAiTaskCi(existingPull);"));
-  assert.ok(publisher.includes('await api("/repos/" + repository + "/dispatches", "POST", {'), "retry dispatch must target the repository-scoped GitHub endpoint");
-  assert.equal(publisher.includes('await api("/dispatches", "POST"'), false);
+  assert.ok(existingBlock.includes("ci_dispatch_deferred_until_state_recorded: true"));
+  assert.equal(publisher.includes("dispatchAiTaskCi("), false);
   assert.equal(newPullBlock.includes("dispatchAiTaskCi("), false);
   assert.ok(newPullBlock.includes("item.head?.sha === commitSha"));
   assert.ok(newPullBlock.includes("pull.head?.sha !== commitSha"));
@@ -1387,4 +1386,25 @@ test("dependency scanning stays blocking with npm audit fallback when Debricked 
   assert.ok(scanSection.includes("uses: debricked/actions@v4"));
   assert.doesNotMatch(scanSection, /continue-on-error:/,
     "neither scanner may be converted into a soft failure");
+});
+
+test("candidate CI dispatch follows durable awaiting_ci recording and is isolated from publisher writes", () => {
+  const record = findJobSection(preflight, "record-publication");
+  const recordSection = preflight.slice(record.start, record.end);
+  const dispatch = findJobSection(preflight, "dispatch-candidate-ci");
+  const dispatchSection = preflight.slice(dispatch.start, dispatch.end);
+  assert.ok(recordSection.includes("candidate_pr_number: ${{ steps.record-publication.outputs.candidate_pr_number }}"));
+  assert.ok(recordSection.indexOf("Unable to release the worker lease for candidate CI.") < recordSection.indexOf("candidate_pr_number=$pullNumber"));
+  assert.ok(dispatchSection.includes("needs: [record-publication]"));
+  assert.ok(dispatchSection.includes("needs.record-publication.result == 'success'"));
+  assert.ok(dispatchSection.includes("needs.record-publication.outputs.candidate_pr_number != ''"));
+  assert.ok(dispatchSection.includes("contents: write"));
+  assert.ok(dispatchSection.includes("pull-requests: read"));
+  assert.equal(dispatchSection.includes("issues: write"), false);
+  assert.equal(dispatchSection.includes("pull-requests: write"), false);
+  assert.equal(dispatchSection.includes("actions/checkout"), false);
+  assert.ok(dispatchSection.includes("await github.rest.pulls.get("));
+  assert.ok(dispatchSection.includes("event_type: 'ai-task-ci'"));
+  assert.ok(dispatchSection.includes("head_sha: sha, head_ref: ref"));
+  assert.equal(publisher.includes("dispatchAiTaskCi("), false);
 });
