@@ -605,14 +605,11 @@ jobs:
               const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha, per_page: 100
               });
-              const matchingAdmissionRuns = admissionRuns.filter(run =>
-                run.event === 'pull_request_target' &&
-                normalizeWorkflowPath(run.path) === '.github/workflows/factory-candidate-admission.yml' &&
-                run.head_sha === headSha &&
-                run.display_title === 'Factory Trusted Candidate Admission — PR #' + prNumber + ' — HEAD ' + headSha + ' — BASE ' + pr.base.sha &&
-                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
-              ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
+              const selectedAdmissionRun = await policy.selectCandidateAdmissionRun(
+                admissionRuns,
+                { prNumber, headSha, headRef: pr.head.ref, baseSha: pr.base.sha, baseRef: pr.base.ref },
+                runs => runs.sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)[0]
+              );
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
