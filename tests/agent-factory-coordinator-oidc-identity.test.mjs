@@ -104,3 +104,13 @@ test("rejects missing or malformed candidate PR/SHA binding", () => {
   assert.throws(() => validateFactoryCoordinatorOidcIdentity(claims, { ...env, FACTORY_CANDIDATE_HEAD_SHA: "not-a-sha" }), /candidate HEAD SHA/);
   assert.throws(() => validateFactoryCoordinatorOidcIdentity(null, env), /claims are required/);
 });
+
+test("rejects zero and noncanonical OIDC execution identifiers before fencing", () => {
+  for (const value of ["0", "00", "01", "9007199254740992"]) {
+    assert.throws(() => validateFactoryCoordinatorOidcIdentity({...claims,run_id:value}, {...env,GITHUB_RUN_ID:value}), /run ID/);
+    assert.throws(() => validateFactoryCoordinatorOidcIdentity({...claims,run_attempt:value}, {...env,GITHUB_RUN_ATTEMPT:value}), /run attempt/);
+  }
+  for (const value of [" 789", "7.89e2", "0x315", "0789", "789.0"]) {
+    assert.throws(() => validateFactoryCoordinatorOidcIdentity(claims, {...env,FACTORY_CANDIDATE_PR_NUMBER:value}), /candidate PR number/);
+  }
+});
