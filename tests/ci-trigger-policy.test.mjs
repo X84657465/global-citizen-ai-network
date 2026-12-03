@@ -225,7 +225,10 @@ test("CI groups ordinary PR runs by exact HEAD while preserving durable Factory 
   assert.ok(cli.includes("if: steps.head-check.outputs.current == 'true'"));
   assert.ok(cli.includes('$version = "3.2.0"'), "the Supabase CLI must remain version-pinned");
   assert.ok(cli.includes("Get-FileHash -LiteralPath $archive -Algorithm SHA256"));
-  const verified = cli.indexOf('if ("sha256:$actualSha256" -cne $asset[0].digest) { throw');
+  assert.ok(cli.includes('$archiveName = "supabase_$($version)_linux_amd64.tar.gz"'));
+  assert.ok(cli.includes('$expectedSha256 = "fb88b175a817563505be02c60872060bcb8d5c869a1aa5656eaeb085d4a2f1e4"'));
+  assert.doesNotMatch(cli, /Invoke-RestMethod|\$asset\[/, "do not infer the archive from release aliases");
+  const verified = cli.indexOf("if ($actualSha256 -cne $expectedSha256) { throw");
   assert.ok(verified >= 0 && verified < cli.indexOf("& tar -xzf"), "verify the archive digest before extracting it");
   assert.ok(database.includes("& supabase start"), "Supabase startup must use a platform-neutral CLI invocation");
   assert.ok(database.includes("Get-Command docker"), "Docker must be resolved portably on hosted Linux");

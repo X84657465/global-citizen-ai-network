@@ -596,17 +596,14 @@ jobs:
         id: supabase-cli
         run: |
           $version = "3.2.0"
-          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/supabase/cli/releases/tags/v$version" -TimeoutSec 30 -ErrorAction Stop
-          $asset = @($release.assets | Where-Object { $_.name -cin @("supabase_linux_amd64.tar.gz", "supabase_$($version)_linux_amd64.tar.gz") })
-          if ($release.tag_name -cne "v$version" -or $asset.Count -ne 1 -or $asset[0].digest -cnotmatch '^sha256:[0-9a-f]{64}$') {
-            throw "The pinned Supabase CLI release does not provide a unique Linux x64 archive SHA-256 digest."
-          }
+          $archiveName = "supabase_$($version)_linux_amd64.tar.gz"
+          $expectedSha256 = "fb88b175a817563505be02c60872060bcb8d5c869a1aa5656eaeb085d4a2f1e4"
           $installRoot = Join-Path $env:RUNNER_TEMP "supabase-cli-$version-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory -Path $installRoot -Force | Out-Null
-          $archive = Join-Path $installRoot $asset[0].name
-          Invoke-WebRequest -Uri "https://github.com/supabase/cli/releases/download/v$version/$($asset[0].name)" -OutFile $archive -TimeoutSec 60 -ErrorAction Stop
+          $archive = Join-Path $installRoot $archiveName
+          Invoke-WebRequest -Uri "https://github.com/supabase/cli/releases/download/v$version/$archiveName" -OutFile $archive -TimeoutSec 60 -ErrorAction Stop
           $actualSha256 = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ("sha256:$actualSha256" -cne $asset[0].digest) { throw "Supabase CLI archive SHA-256 verification failed." }
+          if ($actualSha256 -cne $expectedSha256) { throw "Supabase CLI archive SHA-256 verification failed." }
           & tar -xzf $archive -C $installRoot supabase
           if ($LASTEXITCODE -ne 0) { throw "Verified Supabase CLI archive extraction failed." }
           $installedVersion = & (Join-Path $installRoot "supabase") --version
