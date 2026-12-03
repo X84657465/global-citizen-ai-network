@@ -1131,9 +1131,10 @@ test("post-merge audit selects only admission runs with immutable run-scoped bas
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick, verifyArtifact), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick, verifyArtifact), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [] }], identity, pick, verifyArtifact), null);
-  assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
+  assert.equal((await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
     { ...historical.pull_requests[0], head: { ref: "factory/candidate", sha: "e".repeat(40) } }
-  ] }], identity, pick, verifyArtifact), null);
+  ] }], identity, pick, verifyArtifact))?.id, 42,
+    "top-level exact run SHA plus immutable run artifact remains authoritative when the nested PR SHA is stale");
   assert.equal((await selectCandidateAdmissionRun([{ ...historical, display_title: undefined }], identity, pick, verifyArtifact))?.id, 42);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, pull_requests: [
     ...historical.pull_requests, { ...historical.pull_requests[0], number: 930 }

@@ -493,7 +493,7 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt, verify
         !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
         !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) continue;
     const [associatedPull] = run.pull_requests;
-    if (associatedPull?.number !== prNumber || associatedPull.head?.sha !== headSha ||
+    if (associatedPull?.number !== prNumber ||
         associatedPull.head?.ref !== headRef || associatedPull.base?.ref !== baseRef) continue;
     // The PR association is mutable and identifies only PR/head/ref. The immutable
     // base binding comes from an artifact uploaded by this trusted workflow run.
