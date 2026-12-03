@@ -551,9 +551,9 @@ jobs:
        needs.quality.result == 'failure' ||
        needs.build.result == 'failure' ||
        needs.database.result == 'failure') &&
-      (github.event_name != 'pull_request' ||
-       needs.quality.result != 'failure' ||
+      (needs.quality.result != 'failure' ||
        needs.quality.outputs.failure_scope == 'task' ||
+       (github.event_name != 'pull_request' && github.event_name != 'repository_dispatch') ||
        needs.build.result == 'failure' ||
        needs.database.result == 'failure') &&
       (
