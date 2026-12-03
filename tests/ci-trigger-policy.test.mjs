@@ -436,10 +436,10 @@ test("source syntax and CI policy regressions are classified as task-scoped qual
   const classifier = quality.slice(classifierStart);
   assert.ok(classifier.includes("SCRIPT_SYNTAX: ${{ steps.script-syntax.outcome }}"));
   assert.ok(classifier.includes("CI_TRIGGER_POLICY: ${{ steps.ci-trigger-policy.outcome }}"));
-  assert.ok(classifier.includes('if [[ "$MIGRATION_GUARD" == "failure"'));
-  assert.ok(classifier.includes('"$CI_TRIGGER_POLICY" == "failure"'));
+  assert.ok(classifier.includes('if ($taskOutcomes -contains "failure")'));
+  assert.doesNotMatch(classifier, /if \[\[/);
   for (const outcome of ["MIGRATION_GUARD", "SCHEMA_GUARD", "PRODUCTION_AUDIT", "FULL_AUDIT", "SCRIPT_SYNTAX", "CI_TRIGGER_POLICY", "UNIT_TESTS", "TYPE_CHECK", "LINT", "PRODUCTION_BUILD"]) {
-    assert.ok(classifier.includes('"' + '$' + outcome + '" == "failure"'), outcome + " must affect the Linux failure scope");
+    assert.ok(classifier.includes("$env:" + outcome), outcome + " must affect the Windows failure scope");
   }
   assert.ok(classifier.includes("scope=task"));
   assert.ok(classifier.includes("scope=system"));

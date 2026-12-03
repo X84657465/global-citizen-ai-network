@@ -230,13 +230,12 @@ jobs:
         if: steps.head-check.outputs.current == 'true'
         id: script-syntax
         run: |
-          set -euo pipefail
-          node --check scripts/generate-agent-patch.mjs
-          node --check scripts/agent-factory-v2-controller.mjs
-          node --check scripts/resolve-agent-task-pr.mjs
-          node --check lib/agent-factory-controller.mjs
-          node --check lib/agent-factory-state-machine.mjs
-          node --check lib/agent-factory-state-store.mjs
+          node --check scripts/generate-agent-patch.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check scripts/agent-factory-v2-controller.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check scripts/resolve-agent-task-pr.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check lib/agent-factory-controller.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check lib/agent-factory-state-machine.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node --check lib/agent-factory-state-store.mjs; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node --check lib/agent-factory-policy.mjs
       - name: Verify CI trigger and Runner policy
         if: steps.head-check.outputs.current == 'true'
@@ -273,19 +272,12 @@ jobs:
           LINT: ${{ steps.lint.outcome }}
           PRODUCTION_BUILD: ${{ steps.production-build.outcome }}
         run: |
-          if [[ "$MIGRATION_GUARD" == "failure" ||
-                "$SCHEMA_GUARD" == "failure" ||
-                "$PRODUCTION_AUDIT" == "failure" ||
-                "$FULL_AUDIT" == "failure" ||
-                "$SCRIPT_SYNTAX" == "failure" ||
-                "$CI_TRIGGER_POLICY" == "failure" ||
-                "$UNIT_TESTS" == "failure" ||
-                "$TYPE_CHECK" == "failure" ||
-                "$LINT" == "failure" ||
-                "$PRODUCTION_BUILD" == "failure" ]]; then
-            printf 'scope=task\n' >> "$GITHUB_OUTPUT"
-          else
-            printf 'scope=system\n' >> "$GITHUB_OUTPUT"
+          $taskOutcomes = @($env:MIGRATION_GUARD, $env:SCHEMA_GUARD, $env:PRODUCTION_AUDIT, $env:FULL_AUDIT, $env:SCRIPT_SYNTAX, $env:CI_TRIGGER_POLICY, $env:UNIT_TESTS, $env:TYPE_CHECK, $env:LINT, $env:PRODUCTION_BUILD)
+          if ($taskOutcomes -contains "failure") {
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=task" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          } else {
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=system" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+          }
           fi
   build:
     needs: [resolve-candidate, quality]
