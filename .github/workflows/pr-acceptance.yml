@@ -605,21 +605,22 @@ jobs:
               const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha, per_page: 100
               });
-              const selectedAdmissionRun = await policy.selectCandidateAdmissionRun(
-                admissionRuns,
-                { prNumber, headSha, headRef: pr.head.ref, baseSha: pr.base.sha, baseRef: pr.base.ref },
-                runs => runs.sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)[0],
-                async (run, identity) => {
-                  const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
-                    owner, repo, run_id: run.id, per_page: 100
-                  });
-                  const expectedName = policy.candidateAdmissionBindingArtifactName({
-                    runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
-                    headSha: identity.headSha, baseSha: identity.baseSha
-                  });
-                  return artifacts.some(artifact => artifact.name === expectedName && artifact.expired === false &&
-                    Number.isSafeInteger(artifact.size_in_bytes) && artifact.size_in_bytes > 0);
+              const boundAdmissionRuns = [];
+              for (const run of admissionRuns) {
+                const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                  owner, repo, run_id: run.id, per_page: 100
+                });
+                const expectedName = 'factory-admission-binding-run-' + run.id + '-attempt-' + run.run_attempt +
+                  '-pr-' + prNumber + '-head-' + headSha + '-base-' + pr.base.sha;
+                if (artifacts.some(artifact => artifact.name === expectedName && artifact.expired === false &&
+                    Number.isSafeInteger(artifact.size_in_bytes) && artifact.size_in_bytes > 0)) {
+                  boundAdmissionRuns.push(run);
                 }
+              }
+              const selectedAdmissionRun = await policy.selectCandidateAdmissionRun(
+                boundAdmissionRuns,
+                { prNumber, headSha, headRef: pr.head.ref, baseSha: pr.base.sha, baseRef: pr.base.ref },
+                runs => runs.sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)[0]
               );
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
