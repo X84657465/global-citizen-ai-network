@@ -28,6 +28,10 @@ The projection must never expose or provide indirect access to:
 
 B must not import Factory packages, connect to Factory databases, read its filesystem, or subscribe to private internal event streams.
 
+### 3.0 Draft machine-readable schema (not accepted)
+
+A companion JSON Schema proposal is stored at [\`schemas/gcan.factory-projection.v1.schema.json\`](schemas/gcan.factory-projection.v1.schema.json). It mirrors the allowlist below and uses `additionalProperties: false`. The 2,000-character summary cap, 20-item artifact reference cap, and opaque-reference character set are **proposed bounds only**; GPT1 must confirm producer feasibility and GPT3 must independently review them before adoption. This schema is not evidence of a producer endpoint, consumer adapter, or live data flow. Any disagreement between this draft and the normative contract text must be resolved before implementation; do not silently treat this draft as accepted.
+
 ## 3. Proposed consumer-visible resource
 
 The only proposed resource is a **published work receipt**. It represents an outcome intentionally released by Factory for a specific audience and purpose. It is not a mirror of the underlying Factory task.

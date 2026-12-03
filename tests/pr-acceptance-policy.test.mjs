@@ -482,8 +482,10 @@ test("Factory E2E concurrency preserves the primary PR queue and cancellation bo
   const cancel = source.match(/^  cancel-in-progress: (.+)$/m)?.[1] ?? "";
   assert.match(group, /pull_request\.number\s*!=\s*706/);
   assert.match(group, /factory-local-loop-windows-validation-excluded-pr/);
-  assert.match(cancel, /pull_request\.number\s*==\s*706/);
-  assert.match(cancel, /github\.event\.action\s*==\s*'synchronize'/);
+  // Main isolates non-primary PRs in their own PR-number group, so a
+  // synchronize may replace only the obsolete revision within that group.
+  assert.match(group, /format\('factory-local-loop-windows-validation-excluded-pr-\{0\}', github\.event\.pull_request\.number\)/);
+  assert.equal(cancel, "${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}");
 });;
 
 test("acceptance changed-file inventory is bound to immutable base/head SHAs and fails closed when capped", async () => {
