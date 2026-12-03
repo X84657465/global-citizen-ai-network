@@ -9,7 +9,7 @@ const main = "a".repeat(40);
 const head = "b".repeat(40);
 const created = "2026-11-28T00:00:00Z";
 
-function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false } = {}) {
+function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false, prCiStatus = "completed" } = {}) {
   const called = [];
   const api = { async request(suffix) {
     const url = new URL("https://api.github.com" + suffix);
@@ -24,6 +24,8 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
         head_branch: isMain ? "main" : "factory/work", event: query.get("event"),
         path: isMain ? ".github/workflows/ci.yml" : ".github/workflows/ci.yml@factory/work", status: "completed", conclusion: "success", created_at: created };
       if (!isMain) {
+        run.status = prCiStatus;
+        run.conclusion = prCiStatus === "completed" ? "success" : null;
         run.pull_requests = [{ number: 7, head: { ref: "factory/work", sha: head }, base: { ref: "main" } }];
       }
       return { workflow_runs: [
@@ -244,5 +246,18 @@ test("daily report shares exact Linux quality alias and rejects duplicate logica
     const {report,complete} = await buildFactoryOperationsReport({api,repository,now});
     assert.equal(complete,true);
     assert.ok(report.includes(windows + " = " + expected), report);
+  }
+});
+
+
+test("daily report distinguishes unpublished in-flight jobs from terminal missing jobs", async () => {
+  for (const status of ["queued", "pending", "in_progress", "waiting", "requested", "completed", "unknown"]) {
+    const { api } = fixture({ missingRequiredJob: true, prCiStatus: status });
+    const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.equal(complete, true);
+    const line = report.split("\n").find(value => value.includes("/actions/runs/102)"));
+    const state = status === "completed" || status === "unknown" ? "MISSING" : "NOT_YET_REPORTED";
+    assert.ok(line?.includes(policy.REQUIRED_CI_JOBS[3] + " = " + state), line);
+    assert.ok(!line?.startsWith("- CI `SUCCESS`"), line);
   }
 });
