@@ -350,7 +350,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.match(source, /trustedLiveFencing =/);
   assert.match(source, /display_title === trustedDisplayTitle/);
   assert.match(source, /trustedLiveFencing,\s*expectedTrustedWorkflowId,[\s\S]*?hasCurrentHeadApproval/);
-  assert.match(source, /id: job\.id, name: job\.name, runId: job\.run_id, runAttempt: job\.run_attempt,[\s\S]*?headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,[\s\S]*?steps: Array\.isArray\(job\.steps\)/);
+  assert.match(source, /id: job\.id, name: job\.name, runId: job\.run_id, runAttempt: job\.run_attempt === undefined \? selectedFactoryRun\.run_attempt : job\.run_attempt,[\s\S]*?headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,[\s\S]*?steps: Array\.isArray\(job\.steps\)/);
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
   for (const name of factoryStepNames) assert.ok(localWorkflow.includes("- name: " + name), name);
 });
@@ -1226,4 +1226,25 @@ test("merge audit supports the pre-compatibility base policy when the head-filte
   assert.ok(source.includes("const resolvePullRequestHeadFilter = typeof policyGetPullRequestHeadFilter === 'function'"));
   assert.ok(source.includes("resolvePullRequestHeadFilter(auditedPr)"));
   assert.ok(!source.includes("const headFilter = getPullRequestHeadFilter(auditedPr)"));
+});
+
+test("attempt-scoped job mappings preserve explicit invalid attempts and fill only omitted attempts", async () => {
+  const { readFile } = await import("node:fs/promises");
+  for (const [file, expected] of [["pr-acceptance.yml", 4], ["main-merge-audit.yml", 2]]) {
+    const source = await readFile(new URL("../.github/workflows/" + file, import.meta.url), "utf8");
+    const mappings = [...source.matchAll(/runId: job\.run_id, runAttempt: ([^,\r\n]+),/g)];
+    assert.equal(mappings.length, expected, file);
+    for (const [, expression] of mappings) {
+      const map = new Function("job", "selectedRun", "selectedPreflightRun", "selectedFactoryRun", "selected", "attemptNumber",
+        "return { runId: job.run_id, runAttempt: " + expression + " };");
+      const run = { run_attempt: 3 };
+      const selected = { runAttempt: 3, attemptNumber: 3 };
+      for (const [job, attempt] of [
+        [{run_id: 101}, 3], [{run_id: 101, run_attempt: 3}, 3],
+        [{run_id: 101, run_attempt: null}, null], [{run_id: 999, run_attempt: 2}, 2],
+      ]) {
+        assert.deepEqual(map(job, run, run, run, selected, 3), {runId: job.run_id, runAttempt: attempt}, file);
+      }
+    }
+  }
 });
