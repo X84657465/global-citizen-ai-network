@@ -156,3 +156,14 @@ test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle 
   assert.doesNotMatch(step[1], /GITHUB_TOKEN|secrets\.|id-token: write/,
     "the local-only smoke task must not receive publication credentials or OIDC");
 });
+
+test("real local-agent Oracle is excluded from generic units but remains explicitly selected by CI", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const runner = await readFile(new URL("../scripts/run-unit-tests.mjs", import.meta.url), "utf8");
+  const scope = runner.match(/const e2eOnlyOracleTests = new Set\(\[([\s\S]*?)\]\)/)?.[1] ?? "";
+  const oracle = "tests/factory-local-agent-e2e-oracle.test.mjs";
+  assert.ok(scope.includes(JSON.stringify(oracle)));
+  assert.ok(runner.includes("!e2eOnlyOracleTests.has(path)"));
+  const ci = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  assert.ok(ci.includes("--oracle-file " + oracle + " "));
+});

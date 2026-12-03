@@ -13,7 +13,11 @@ function collectTestFiles(directory) {
 }
 
 const databaseIntegrationTests = new Set(["tests/security/two-member-rls.test.mjs"]);
-const e2eOnlyOracleTests = new Set(["tests/factory-local-loop-e2e-oracle.test.mjs"]);
+// These independent Oracles require generated task output and run in the real E2E job.
+const e2eOnlyOracleTests = new Set([
+  "tests/factory-local-loop-e2e-oracle.test.mjs",
+  "tests/factory-local-agent-e2e-oracle.test.mjs",
+]);
 const discoveredTestFiles = collectTestFiles("tests").map((path) => path.split(String.fromCharCode(92)).join("/")).sort();
 const testFiles = discoveredTestFiles.filter((path) =>
   !databaseIntegrationTests.has(path) && !e2eOnlyOracleTests.has(path)
