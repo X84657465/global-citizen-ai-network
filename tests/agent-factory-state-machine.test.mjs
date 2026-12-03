@@ -1346,3 +1346,33 @@ test("late CI start cannot overwrite a newer attempt or reopen a completed ident
   assert.equal(changed.tasks["42"].head_sha,"c".repeat(40));
   assert.equal(validateFactoryState(changed),true);
 });
+
+
+test("late CI start from an older workflow run cannot overwrite a newer run", () => {
+  let state = reserveTask(createInitialFactoryState(1000), metadata(), 1000);
+  for (const [status, at] of [["preparing",1100],["planning",1200],["patching",1300],["sandbox_testing",1400],["publishing",1500]]) {
+    state = move(state,42,status,{},at);
+  }
+  const newer = {head_sha:"b".repeat(40),head_ref:"ai-task/issue-42-abcdef123456",
+    pull_request_number:88,ci_run_id:"9002",ci_run_attempt:1,ci_conclusion:"success"};
+  state = move(state,42,"draft_pr_created",{head_sha:newer.head_sha,pull_request_number:88},1600);
+  state = move(state,42,"awaiting_ci",{},1700);
+  state = recordCandidateStarted(state,42,"newer-run-start",newer,2000).state;
+
+  const delayedOlderRun = recordCandidateStarted(state,42,"older-run-start",{
+    ...newer,ci_run_id:"9001",ci_run_attempt:99,
+  },3000);
+  assert.equal(delayedOlderRun.ignored,true);
+  assert.equal(delayedOlderRun.reason,"stale_ci_run");
+  assert.equal(delayedOlderRun.state,state);
+  assert.equal(state.tasks["42"].ci_run_id,"9002");
+  assert.equal(state.tasks["42"].ci_run_attempt,1);
+
+  const completed = recordTaskSuccess(state,42,"newer-run-success",newer,4000).state;
+  const lateAfterSuccess = recordCandidateStarted(completed,42,"older-run-after-success",{
+    ...newer,ci_run_id:"9001",ci_run_attempt:99,
+  },5000);
+  assert.equal(lateAfterSuccess.ignored,true);
+  assert.equal(lateAfterSuccess.reason,"stale_ci_run");
+  assert.equal(lateAfterSuccess.state,completed);
+});
