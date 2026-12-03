@@ -405,6 +405,37 @@ test("Windows launcher forwards its stdin stop command through supervisor IPC", 
 });
 
 
+
+test("Windows Scheduled Task stop control file requests graceful supervisor shutdown", {
+  timeout: 20_000,
+}, async (t) => {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
+  const launcherPath = join(repositoryRoot, "scripts", "factory-local-supervisor-launcher.mjs");
+  const stopFile = join(fixture.directory, "worker-supervisor.stop");
+  const child = spawn(process.execPath, [launcherPath], {
+    cwd: repositoryRoot,
+    env: { ...fixture.env, GCAN_FACTORY_STOP_FILE: stopFile },
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const trace = observe(child);
+  try {
+    await trace.waitFor(({ event }) => event === "supervisor_worker_started", 10_000);
+    writeFileSync(stopFile, "operator-stop\\n");
+    const shutdown = await trace.waitFor(({ event }) => event === "supervisor_shutdown_requested", 6_000);
+    assert.equal(shutdown.signal, "ipc");
+    await trace.waitFor(({ event }) => event === "worker_stopped", 12_000);
+    await trace.waitFor(({ event }) => event === "supervisor_stopped", 12_000);
+    assert.deepEqual(await trace.exited, { code: 0, signal: null });
+    assert.equal(existsSync(stopFile), false, "launcher must consume the stop request");
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await trace.exited;
+  }
+});
+
+
 test("launcher exits when its supervisor fails even if the caller leaves stdin open", {
   timeout: 12_000,
 }, async () => {

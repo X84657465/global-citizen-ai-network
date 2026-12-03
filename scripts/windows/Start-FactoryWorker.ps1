@@ -20,6 +20,8 @@ if (-not $node) { $node = Get-Command node -ErrorAction SilentlyContinue }
 if (-not $node) { throw "Node.js 22 or later is required." }
 
 $env:GCAN_FACTORY_DB = Join-Path $localRoot "factory-local.sqlite"
+$stopFilePath = Join-Path $localRoot "worker-supervisor.stop"
+$env:GCAN_FACTORY_STOP_FILE = $stopFilePath
 $env:GCAN_FACTORY_REPOSITORY = "X84657465/global-citizen-ai-network"
 $env:GCAN_FACTORY_BASE_BRANCH = $branch
 $env:GCAN_FACTORY_SPOOL_DIR = $spoolRoot
@@ -45,6 +47,9 @@ try {
     Write-Output "GCAN Factory Worker supervisor is already running."
     exit 0
   }
+
+  # Remove a stale request only after this process owns the singleton mutex.
+  Remove-Item -LiteralPath $stopFilePath -Force -ErrorAction SilentlyContinue
 
   $launcherPath = Join-Path $repoRoot "scripts\factory-local-supervisor-launcher.mjs"
   if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {

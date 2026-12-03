@@ -1,4 +1,5 @@
 import { fork } from "node:child_process";
+import { access, unlink } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
@@ -11,6 +12,22 @@ const supervisor = fork(supervisorPath, [], {
 });
 
 let stopRequested = false;
+let stopFilePollBusy = false;
+const stopFilePath = process.env.GCAN_FACTORY_STOP_FILE;
+
+async function pollStopFile() {
+  if (!stopFilePath || stopRequested || stopFilePollBusy) return;
+  stopFilePollBusy = true;
+  try {
+    await access(stopFilePath);
+    await unlink(stopFilePath);
+    requestStop();
+  } catch (error) {
+    if (error.code !== "ENOENT") console.error("Factory stop control file failed:", error.message);
+  } finally {
+    stopFilePollBusy = false;
+  }
+}
 
 function requestStop() {
   if (stopRequested) return;
@@ -26,6 +43,7 @@ function requestStop() {
 }
 
 function cleanup() {
+  if (stopFilePoll) clearInterval(stopFilePoll);
   process.stdin.destroy();
   process.off("SIGINT", requestStop);
   process.off("SIGTERM", requestStop);
@@ -36,7 +54,12 @@ process.on("SIGINT", requestStop);
 process.on("SIGTERM", requestStop);
 process.on("SIGBREAK", requestStop);
 
- // A line-oriented stdin command gives Windows wrappers a deterministic stop path.
+// Scheduled Tasks have no interactive stdin. Poll a per-user control file so
+// Stop-FactoryWorker.ps1 can request the same graceful IPC shutdown path.
+const stopFilePoll = stopFilePath ? setInterval(pollStopFile, 250) : null;
+stopFilePoll?.unref();
+
+// A line-oriented stdin command gives Windows wrappers a deterministic stop path.
 process.stdin.setEncoding("utf8");
 let stdinBuffer = "";
 process.stdin.on("data", (chunk) => {
