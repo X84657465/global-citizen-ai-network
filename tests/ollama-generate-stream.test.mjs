@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ReadableStream } from "node:stream/web";
-import { collectOllamaGenerateStream, collectOllamaGenerateStreamWithRetry } from "../lib/ollama-generate-stream.mjs";
+import { OllamaResponseLimitError, collectOllamaGenerateStream, collectOllamaGenerateStreamWithRetry } from "../lib/ollama-generate-stream.mjs";
 
 function streamOf(chunks) {
   return new ReadableStream({
@@ -214,4 +214,38 @@ test("validates the Ollama stream retry budget", async () => {
     ),
     /between 1 and 2/,
   );
+});
+
+test("uses a typed error for the bounded response-size limit", async () => {
+  const body = streamOf(['{"response":"1234","done":true}\n']);
+  await assert.rejects(
+    collectOllamaGenerateStream(body, () => {}, { maxResponseBytes: 3 }),
+    (error) => error instanceof OllamaResponseLimitError && error.code === "OLLAMA_RESPONSE_LIMIT",
+  );
+});
+
+test("surfaces stream errors without waiting for a stalled cancellation", async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode("not-json\n")); },
+    cancel() { cancelled = true; return new Promise(() => {}); },
+  });
+  let timer;
+  try {
+    await assert.rejects(Promise.race([
+      collectOllamaGenerateStream(body),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("cancellation stalled")), 200); }),
+    ]), /invalid NDJSON/);
+    assert.equal(cancelled, true);
+    assert.equal(body.locked, false);
+  } finally { clearTimeout(timer); }
+});
+
+test("preserves typed response-limit errors if cancellation rejects", async () => {
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new TextEncoder().encode('{"response":"1234","done":true}\n')); },
+    cancel() { return Promise.reject(new Error("cleanup failed")); },
+  });
+  await assert.rejects(collectOllamaGenerateStream(body, () => {}, { maxResponseBytes: 3 }), OllamaResponseLimitError);
+  assert.equal(body.locked, false);
 });
