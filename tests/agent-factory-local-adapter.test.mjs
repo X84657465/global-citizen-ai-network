@@ -12,6 +12,7 @@ import {
   restoreFactoryExecutionTask,
   generateLocalFactoryPlan,
   applyLocalFactoryPatchToScratch,
+  removeLocalFactoryPatchScratchDirectory,
 } from "../lib/agent-factory-local-adapter.mjs";
 
 function task(overrides = {}) {
@@ -382,4 +383,159 @@ test("Ollama planner provider boundary validates generated JSON, budgets, depend
     task: task(), timeoutMs: 1, fetchImpl: timeoutFetch,
   }), (error) => error.scope === "system" && /failed or timed out/.test(error.message));
   assert.equal(generateCalls, 1);
+});
+
+
+test("Patch Sandbox scratch cleanup retries transient Windows locks within a bounded budget", () => {
+  let attempts = 0;
+  const delays = [];
+  const result = removeLocalFactoryPatchScratchDirectory("C:\\scratch\\factory", {
+    maxAttempts: 3,
+    retryDelayMs: 25,
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: (_directory, options) => {
+      attempts += 1;
+      assert.deepEqual(options, {
+        recursive: true, force: true, maxRetries: 2, retryDelay: 100,
+      });
+      if (attempts < 3) {
+        throw Object.assign(new Error("sharing violation"), { code: "EBUSY" });
+      }
+    },
+  });
+  assert.deepEqual(result, { attempts: 3, removed: true });
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [25, 25]);
+});
+
+test("Patch Sandbox scratch cleanup never exceeds eight outer attempts by default", () => {
+  let attempts = 0;
+  const delays = [];
+  assert.throws(() => removeLocalFactoryPatchScratchDirectory("C:\\\\scratch\\\\factory", {
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: () => {
+      attempts += 1;
+      throw Object.assign(new Error("persistent sharing violation"), { code: "EBUSY" });
+    },
+  }), /persistent sharing violation/);
+  assert.equal(attempts, 8);
+  assert.equal(delays.length, 7);
+});
+
+test("Patch Sandbox scratch cleanup stops after the configured retry budget", () => {
+  let attempts = 0;
+  const delays = [];
+  assert.throws(() => removeLocalFactoryPatchScratchDirectory("C:\\scratch\\factory", {
+    maxAttempts: 3,
+    retryDelayMs: 10,
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: () => {
+      attempts += 1;
+      throw Object.assign(new Error("persistent sharing violation"), { code: "EBUSY" });
+    },
+  }), /persistent sharing violation/);
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [10, 10]);
+});
+
+test("Patch Sandbox cleanup failure preserves the original sandbox error and blocks acceptance", () => {
+  const root = mkdtempSync(join(tmpdir(), "gcan-patch-cleanup-failure-"));
+  let retainedScratchRoot;
+  try {
+    const generatedTest = "tests/patch-cleanup-fixture.test.mjs";
+    assert.throws(() => applyLocalFactoryPatchToScratch({
+      task: task({ allowed_paths: [generatedTest] }),
+      repositoryRoot: root,
+      patchArtifact: {
+        status: "VALIDATED_PATCH",
+        patch: {
+          schema_version: 1,
+          files: [{
+            path: generatedTest,
+            operation: "add",
+            content: "import test from 'node:test';\\ntest('fixture', () => {});\\n",
+          }],
+        },
+      },
+      sandboxTestRunner: () => {
+        throw new Error("simulated sandbox execution failure");
+      },
+      scratchCleanup: (directory) => {
+        retainedScratchRoot = directory;
+        throw Object.assign(new Error("simulated cleanup EBUSY"), { code: "EBUSY" });
+      },
+    }), (error) => error.scope === "system" &&
+      /Patch Sandbox scratch cleanup failed/.test(error.message) &&
+      /simulated cleanup EBUSY/.test(error.message) &&
+      /original Patch Sandbox failure: simulated sandbox execution failure/.test(error.message));
+  } finally {
+    try {
+      if (retainedScratchRoot) rmSync(retainedScratchRoot, { recursive: true, force: true });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
+
+test("Patch Sandbox scratch cleanup retries transient Windows EACCES locks", () => {
+  let attempts = 0;
+  const delays = [];
+  const result = removeLocalFactoryPatchScratchDirectory("C:\\\\scratch\\\\factory", {
+    maxAttempts: 2,
+    retryDelayMs: 15,
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: () => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw Object.assign(new Error("access denied while releasing Windows file handle"), { code: "EACCES" });
+      }
+    },
+  });
+  assert.deepEqual(result, { attempts: 2, removed: true });
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [15]);
+});
+
+
+test("Patch Sandbox cleanup failure preserves a non-Error sandbox failure as the original cause", () => {
+  const root = mkdtempSync(join(tmpdir(), "gcan-patch-cleanup-non-error-"));
+  const originalFailure = { code: "SANDBOX_FAILED", detail: "model-generated test rejected" };
+  let wrappedFailure;
+  let retainedScratchRoot;
+  try {
+    assert.throws(() => applyLocalFactoryPatchToScratch({
+      task: task({ allowed_paths: ["tests/patch-cleanup-non-error-fixture.test.mjs"] }),
+      repositoryRoot: root,
+      patchArtifact: {
+        status: "VALIDATED_PATCH",
+        patch: {
+          schema_version: 1,
+          files: [{
+            path: "tests/patch-cleanup-non-error-fixture.test.mjs",
+            operation: "add",
+            content: "import test from 'node:test';\\ntest('fixture', () => {});\\n",
+          }],
+        },
+      },
+      sandboxTestRunner: () => { throw originalFailure; },
+      scratchCleanup: (directory) => {
+        retainedScratchRoot = directory;
+        throw Object.assign(new Error("simulated cleanup EBUSY"), { code: "EBUSY" });
+      },
+    }), (error) => {
+      wrappedFailure = error;
+      return error.scope === "system" &&
+        /Patch Sandbox scratch cleanup failed/.test(error.message) &&
+        /original Patch Sandbox failure/.test(error.message);
+    });
+    assert.equal(wrappedFailure.cause, originalFailure);
+    assert.match(wrappedFailure.message, /SANDBOX_FAILED/);
+  } finally {
+    try {
+      if (retainedScratchRoot) rmSync(retainedScratchRoot, { recursive: true, force: true });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 });
