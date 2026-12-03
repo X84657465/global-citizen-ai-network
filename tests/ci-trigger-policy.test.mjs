@@ -1455,3 +1455,40 @@ test("post-publication dispatch runs only for exact live candidate identity", as
   await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
   assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
 });
+
+test("publication and recovery candidates both dispatch without duplication or mutual failure masking", async () => {
+  const section = findJobSection(preflight, "dispatch-candidate-ci");
+  const script = preflight.slice(section.start, section.end).split("          script: |\n")[1];
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", script);
+  const sha = "a".repeat(40), recoverySha = "b".repeat(40);
+  const ref = "ai-task/issue-42-abcdef123456", recoveryRef = "ai-task/issue-43-abcdef123456";
+  const makePull = (number, issue, headSha, headRef) => ({
+    number, state:"open", body:"<!-- ai-task:"+issue+" -->", user:{login:"owner"},
+    base:{ref:"main",repo:{full_name:"owner/repo"}},
+    head:{sha:headSha,ref:headRef,repo:{full_name:"owner/repo"}},
+  });
+  const pulls = {88:makePull(88,42,sha,ref),89:makePull(89,43,recoverySha,recoveryRef)};
+  const calls = [];
+  const env = {CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+    RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:recoverySha,RECOVERY_HEAD_REF:recoveryRef};
+  const execute = (overrides = {}, failNumber = null) => run({rest:{
+    pulls:{get:async ({pull_number})=>({data:pulls[pull_number]})},
+    repos:{createDispatchEvent:async ({client_payload})=>{
+      if(client_payload.pull_request_number===failNumber) throw Error("injected dispatch failure");
+      calls.push(client_payload.pull_request_number);
+    }},
+  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}});
+  await execute();
+  assert.deepEqual(calls.sort(),[88,89]);
+  calls.length=0;
+  await assert.rejects(execute({},88),/injected dispatch failure/);
+  assert.deepEqual(calls,[89]);
+  calls.length=0;
+  await execute({RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
+  assert.deepEqual(calls,[88]);
+  calls.length=0;
+  await assert.rejects(execute({RECOVERY_PR_NUMBER:"88"}),/Conflicting candidate identity/);
+  assert.deepEqual(calls,[]);
+  await execute({CANDIDATE_PR_NUMBER:"",CANDIDATE_HEAD_SHA:"",CANDIDATE_HEAD_REF:""});
+  assert.deepEqual(calls,[89]);
+});
