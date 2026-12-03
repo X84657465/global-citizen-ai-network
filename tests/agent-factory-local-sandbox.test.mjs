@@ -59,3 +59,7 @@ test("classifies leading Node loader errors without echoing untrusted details", 
   assert.equal(classifyTapFailureCause("# ReferenceError: private_value"), "ReferenceError");
   assert.equal(classifyTapFailureCause("# at ModuleJob.run"), "");
 });
+
+test("does not expose sandbox-controlled module paths or symbols", () => {
+  assert.equal(classifyTapFailureCause("# SyntaxError: The requested module '/workspace/private-path' does not provide an export named 'private_symbol'"), "SyntaxError (missing named export: unknown export from unknown module)");
+});
