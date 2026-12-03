@@ -1,3 +1,41 @@
+## GPT4 Round 0.25 — live Main / B candidate evidence refresh (2026-12-03, Asia/Taipei)
+
+> Documentation-only evidence update. It does not run application tests, approve a PR, activate B Runtime, or establish Factory acceptance.
+
+### Authoritative repository baseline
+- Exact Main: `774f3bde82c2c55e733119516c8c02798b9776bf` — `docs(gpt4): reconcile B baseline with post-#997 main (#999)`, committed 2026-12-03 05:59:15 UTC.
+- `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, B lead charter, Product North Star, Factory autonomy charter, operations runbook, engineering workstreams and governance were re-read from Main.
+- Ownership remains GPT1=A–E/Factory, GPT2=F–P, GPT3=independent architecture/QA, GPT4=B Product. Factory-first remains binding; GPT4 does not modify Factory-owned code/private state, Runner controls, workflows, or machine-managed durable state.
+- Versions remain overall `0.3.138`, A Factory `2.0.84`, B Product `0.1.20` (README/manifest baseline; no version bump made).
+
+### Exact Main CI and external signals
+- Core CI run `47046605414`: **QUEUED** (not PASS).
+- rust-clippy run `47046605335`: **SUCCESS**.
+- Debricked run `47046605379`: **FAILURE**.
+- AI Agent Task Preflight terminal run: **NOT VERIFIED** in this read; do not infer success.
+- Combined status: Vercel **FAILURE**, target `build-rate-limit` (external deployment quota; not source-test evidence).
+- Main disposition: **NOT GREEN / NOT ACCEPTED**. Clippy success does not offset queued Core CI, failed Debricked, or Vercel quota failure.
+
+### B Product candidate evidence — exact heads
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) and Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remain OPEN per the latest prior repository snapshot; current status must be rechecked before any state transition. B Runtime remains **BLOCKED / PREPARATION ONLY**.
+- [PR #965](https://github.com/X84657465/global-citizen-ai-network/pull/965): OPEN / non-Draft / unmerged at inspected API snapshot; HEAD `66ba137b98bc4b82512c7ee7d79198c86919b2ce`, base `bc3b54aa07be69cc3e8168814d314cc0c2fbb546` (stale relative to Main `774f3bde...`). Core CI run `47028916878` completed SUCCESS: exact-head resolver, Windows quality gates, isolated Supabase/PostgreSQL/RLS including two-member application RLS tests, and Windows Ollama/local execution all SUCCESS. Factory diagnostics/persistence conditional jobs were SKIPPED. rust-clippy run `47028916952` SUCCESS; Factory Local Loop run `47028916957` SKIPPED. Six review submissions were COMMENTED; no APPROVED review. Combined Vercel status FAILURE (`build-rate-limit`). This evidence is exact to the old PR HEAD, not current Main; rebase/update and rerun before acceptance. Keep unmerged pending current-head checks and GPT3 independent approval.
+- [PR #978](https://github.com/X84657465/global-citizen-ai-network/pull/978): OPEN / Draft / unmerged at inspected API snapshot; HEAD `441036fd223fd60e43cd126537cd5e91c4cb05c0`, base `bc3b54aa07be69cc3e8168814d314cc0c2fbb546` (stale relative to Main). Core CI run `47038688630`: resolver SUCCESS, Windows quality gates SUCCESS, Supabase/PostgreSQL/RLS SUCCESS, Windows Ollama/local execution QUEUED. rust-clippy `47038688549` SUCCESS; Factory Local Loop `47038688740` SKIPPED; no formal review submissions. Vercel FAILURE. Keep Draft; the finite-expiry consumer-contract proposal still needs producer feasibility confirmation, current-head checks, contract validation, and GPT3 independent review.
+- [PR #972] remains an older Draft alternate Project API implementation; do not create another duplicate while #965 is the designated B owner-scope candidate.
+- [PR #995] is GPT1-owned Factory work and remains outside GPT4's B implementation scope.
+
+### A→B and B Runtime boundary
+- Canonical `gcan.factory-projection.v1` remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**. No producer endpoint, approved service identity, B adapter, or live data flow is established.
+- B may consume only a sanitized, explicitly published, versioned, read-only projection. No Factory private tables, leases, Runner/Sandbox state, patches, prompts, raw logs, secrets, or control-plane state.
+- B Runtime, public signup enablement, production migrations/data operations, paid provider traffic and deployment remain **BLOCKED / PREPARATION ONLY** pending Factory acceptance, approved producer publication, security evidence, GPT3 review and explicit project-owner authorization.
+
+### GPT4 round disposition
+- This round's concrete deliverable is a refreshed B baseline evidence addendum against exact Main `774f3bde...`.
+- No application, Factory, CI workflow, schema/RLS, secret, Runner, provider, production data or deployment change was made.
+- Tests executed by this documentation update: **NOT RUN**. B MVP: **NOT ACCEPTED**. A→B integration: **BLOCKED / PREPARATION ONLY**.
+- Next: rebase the single B owner-scope candidate #965 and receipt-contract candidate #978 against current Main, then require exact-head CI and GPT3 independent review; do not duplicate implementation or claim acceptance from old-head checks.
+
+---
+
 ## GPT4 Round 0.22 — current Main and B owner-scope handoff refresh (2026-12-03, Asia/Taipei)
 
 **Exact Main:** `cbd3c7c386ee6e646b65ebac89fe626a329f1978` (commit: `fix(factory): harden Windows scratch cleanup and preserve worker diagnostics (#981)`).  
