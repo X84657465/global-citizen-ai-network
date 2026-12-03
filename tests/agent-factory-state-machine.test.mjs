@@ -1291,3 +1291,28 @@ test("quarantine recovery rejects a task that still owns an active lease", () =>
     /Active task lease is invalid/,
   );
 });
+
+test("republished same-head candidate cannot accept callbacks from the prior CI run before a new start", () => {
+  let state = reserveTask(createInitialFactoryState(1000), metadata(), 1000);
+  const evidence = { head_sha: "f".repeat(40), pull_request_number: 78, ci_run_id: "ci-old", ci_run_attempt: 1, ci_conclusion: "failure" };
+  const publish = (s, at) => {
+    for (const [status, offset] of [["preparing",100],["planning",200],["patching",300],["sandbox_testing",400],["publishing",500]]) s = move(s,42,status,{},at+offset);
+    s = move(s,42,"draft_pr_created",{head_sha:evidence.head_sha,pull_request_number:78},at+600);
+    return move(s,42,"awaiting_ci",{},at+700);
+  };
+  state = publish(state,1000);
+  state = startCandidate(state,42,evidence,1750);
+  state = recordCandidateFailure(state,42,event("old-ci-failed"),evidence,"old run failed",1800).state;
+  state = requeueTask(state,42,61800);
+  state = reserveTask(state,metadata({lease_id:"lease-republish",workflow_run_id:"run-republish",run_attempt:2}),62000);
+  state = publish(state,62000);
+  assert.throws(()=>recordCandidateFailure(state,42,event("late-old-ci-failure"),evidence,"late callback",62800),/exact candidate SHA/);
+  assert.throws(()=>recordTaskSuccess(state,42,event("late-old-ci-success"),{...evidence,ci_conclusion:"success"},62800),/exact candidate SHA/);
+  assert.equal(state.tasks["42"].ci_run_id,undefined);
+  assert.equal(state.tasks["42"].ci_run_attempt,undefined);
+  assert.equal(state.tasks["42"].candidate_started_at,undefined);
+  assert.equal(state.tasks["42"].candidate_failure_history[0].ci_run_id,"ci-old");
+  const fresh = {...evidence,ci_run_id:"ci-fresh",ci_conclusion:"success"};
+  state = startCandidate(state,42,fresh,62900);
+  assert.equal(recordTaskSuccess(state,42,event("fresh-ci-success"),fresh,63000).state.tasks["42"].status,"completed");
+});
