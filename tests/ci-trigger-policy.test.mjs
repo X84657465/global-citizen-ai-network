@@ -1408,3 +1408,46 @@ test("candidate CI dispatch follows durable awaiting_ci recording and is isolate
   assert.ok(dispatchSection.includes("head_sha: sha, head_ref: ref"));
   assert.equal(publisher.includes("dispatchAiTaskCi("), false);
 });
+
+test("post-publication dispatch runs only for exact live candidate identity", async () => {
+  const section = findJobSection(preflight, "dispatch-candidate-ci");
+  const job = preflight.slice(section.start, section.end);
+  const script = job.split("          script: |\n")[1];
+  assert.ok(script, "missing executable dispatch script");
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", script);
+  const sha = "a".repeat(40);
+  const ref = "ai-task/issue-42-abcdef123456";
+  const repository = "owner/repo";
+  const pull = {
+    number: 88, state: "open", body: "<!-- ai-task:42 -->",
+    user: { login: "github-actions[bot]" },
+    base: { ref: "main", repo: { full_name: repository } },
+    head: { sha, ref, repo: { full_name: repository } },
+  };
+  const env = { CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
+  const calls = [];
+  const execute = (candidate, overrides = {}) => run({
+    rest: {
+      pulls: { get: async (request) => {
+        assert.deepEqual(request, {owner:"owner", repo:"repo", pull_number:88});
+        return {data:candidate};
+      }},
+      repos: { createDispatchEvent: async request => calls.push(request) },
+    },
+  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}});
+  await execute(pull);
+  assert.deepEqual(calls, [{owner:"owner",repo:"repo",event_type:"ai-task-ci",client_payload:{pull_request_number:88,head_sha:sha,head_ref:ref}}]);
+  calls.length = 0;
+  for (const candidate of [
+    {...pull,number:89},
+    {...pull,state:"closed"},
+    {...pull,user:{login:"outsider"}},
+    {...pull,head:{...pull.head,sha:"b".repeat(40)}},
+    {...pull,head:{...pull.head,repo:{full_name:"outsider/repo"}}},
+    {...pull,base:{...pull.base,ref:"other"}},
+    {...pull,body:"<!-- ai-task:43 -->"},
+    {...pull,body:"<!-- ai-task:42 --><!-- ai-task:42 -->"},
+  ]) await assert.rejects(execute(candidate), /Recorded candidate no longer matches/);
+  await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
+  assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
+});
