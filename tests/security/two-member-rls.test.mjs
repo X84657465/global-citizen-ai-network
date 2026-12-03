@@ -176,7 +176,7 @@ test("cross-member reads and mutations cannot expose or alter another member's r
     `)}
     rollback;
   `);
-  assert.match(output, /0\\n0\\n0,0,0,0$/, "cross-member update/delete/read must affect and reveal zero rows");
+  assert.match(output, /0\n0\n0,0,0,0$/, "cross-member update/delete/read must affect and reveal zero rows");
 });
 
 test("member cannot attach a conversation to another member's project", () => {
