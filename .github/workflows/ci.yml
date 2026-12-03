@@ -307,7 +307,6 @@ jobs:
           } else {
             [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "scope=system" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
           }
-          fi
   build:
     needs: [resolve-candidate, quality]
     permissions:
