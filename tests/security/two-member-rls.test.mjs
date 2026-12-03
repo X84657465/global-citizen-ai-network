@@ -161,9 +161,13 @@ test("cross-member reads and mutations cannot expose or alter another member's r
       with changed as (
         update public.projects set title = 'tampered'
         where id = '${f.projectB}' returning id
+      ), deleted as (
+        delete from public.projects
+        where id = '${f.projectB}' returning id
       )
       select
         (select count(*) from changed) || ',' ||
+        (select count(*) from deleted) || ',' ||
         (select count(*) from public.projects where id = '${f.projectB}') || ',' ||
         (select count(*) from public.messages where id = '${f.messageB}') || ',' ||
         (select count(*) from public.contribution_ledger where id = '${f.contributionB}') || ',' ||
@@ -171,7 +175,7 @@ test("cross-member reads and mutations cannot expose or alter another member's r
     `)}
     rollback;
   `);
-  assert.match(output, /0,0,0,0,0$/, "cross-member update/read must affect and reveal zero rows");
+  assert.match(output, /0,0,0,0,0,0$/, "cross-member update/delete/read must affect and reveal zero rows");
 });
 
 test("member cannot attach a conversation to another member's project", () => {
