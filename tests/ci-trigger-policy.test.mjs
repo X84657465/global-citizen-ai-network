@@ -170,7 +170,7 @@ test("CI reserves the shared Runner queue for durable state writers, not read-on
   assert.ok(quality.includes("runs-on: windows-latest"), "read-only quality gates must use hosted Windows instead of the scarce local Runner");
   assert.doesNotMatch(quality, /runs-on: \\[self-hosted, Windows, X64\\]/);
   assert.equal(quality.includes("group: global-citizen-ai-network-self-hosted-runner"), false,
-    "read-only quality gates must use the Runner's native queue, not the shared durable-state writer lock");
+    "hosted read-only quality gates must not reserve the shared durable-state writer lock");
   assert.ok(quality.includes("does not mutate durable Factory state"));
   assert.equal(quality.includes("Verify Windows Runner, Docker and Ollama"), false, "local Docker/Ollama checks belong to the self-hosted integration job, not hosted quality gates");
   assert.equal(quality.includes("Verify bounded local Ollama inference"), false, "local model inference must remain on the self-hosted integration job");
