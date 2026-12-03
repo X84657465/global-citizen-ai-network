@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
+import { classifyTapFailureCause, parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
 import { validatePlannerGenerationContract } from "../lib/agent-factory-policy.mjs";
 import {
   validateLocalFactoryTask,
@@ -252,6 +252,22 @@ test("strict Trusted Oracle mode rejects a missing generated candidate", (t) => 
   assert.notEqual(result.status, 0,
     "strict acceptance must fail when the candidate is absent; stdout: " + result.stdout + "; stderr: " + result.stderr);
   assert.match(result.stdout + result.stderr, /candidate is required in strict acceptance mode/);
+});
+
+test("TAP failure classification preserves the exact missing ESM export and module", () => {
+  const output = "# SyntaxError: The requested module 'node:fs/promises' does not provide an export named 'readFileSync'";
+  assert.equal(
+    classifyTapFailureCause(output),
+    "SyntaxError (missing named export: readFileSync from node:fs/promises)",
+  );
+});
+
+test("local patch generation prompt pins canonical Node ESM test imports", () => {
+  const source = readFileSync(new URL("../lib/agent-factory-local-adapter.mjs", import.meta.url), "utf8");
+  assert.match(source, /Use exactly .*import test from \\"node:test\\"/);
+  assert.match(source, /import assert from \\"node:assert\/strict\\"/);
+  assert.match(source, /import \\{ readFileSync \\} from \\"node:fs\\"/);
+  assert.match(source, /Do not import readFileSync from node:fs\/promises/);
 });
 
 test("strict TAP evidence rejects missing, failed, skipped, todo and empty test summaries", () => {
