@@ -211,6 +211,30 @@ for (const [label, reason, requestStop] of [
   });
 }
 
+test("supervisor exits without starting a worker when its parent disconnects during database validation", {
+  timeout: 15_000,
+}, async (t) => {
+  const fixture = makeFixture();
+  t.after(() => rmSync(fixture.directory, { recursive: true, force: true }));
+  const child = fork(supervisorPath, [], {
+    cwd: fixture.directory,
+    env: fixture.env,
+    execArgv: [],
+    stdio: ["ignore", "pipe", "pipe", "ipc"],
+    windowsHide: true,
+  });
+  const trace = observe(child);
+  // Disconnect immediately after fork, while the supervisor's asynchronous
+  // database-path validation is still pending.
+  child.disconnect();
+  assert.deepEqual(await trace.exited, { code: 0, signal: null });
+  assert.ok(trace.events.some(({ event, signal }) =>
+    event === "supervisor_shutdown_requested" && signal === "ipc_disconnect"));
+  assert.ok(!trace.events.some(({ event }) => event === "supervisor_worker_started"),
+    "a supervisor with no parent must never start a worker");
+  assert.equal(trace.events.at(-1).event, "supervisor_stopped");
+});
+
 function addValidQueueTask(databasePath, title) {
   const queue = createLocalFactoryQueue({ databasePath });
   try {
