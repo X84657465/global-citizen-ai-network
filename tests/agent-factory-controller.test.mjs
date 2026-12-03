@@ -1382,7 +1382,7 @@ test("V2 plan mode waits while an AI Task PR is open", async () => {
 
 
 
-test("roadmap plan reads scoped trusted history, ignores obsolete queue records, and honors active lease", async () => {
+test("roadmap plan reads scoped trusted history and honors durable backlog and active lease", async () => {
   const reserved = reserveTask(createInitialFactoryState(1000), {
     issue_number: 77, lease_id: "lease-old-77", lease_owner: "runner",
     workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
@@ -1407,7 +1407,10 @@ test("roadmap plan reads scoped trusted history, ignores obsolete queue records,
     }
     throw new Error("Unexpected request: " + path);
   }};
-  const c = createAgentFactoryController({ store: fakeStore(init), api, repository: "owner/repo", now: () => readyAt + 1 });
+  const pending = createAgentFactoryController({ store: fakeStore(init), api, repository: "owner/repo", now: () => readyAt + 1 });
+  assert.equal((await pending.run({ AGENT_FACTORY_MODE:"plan" })).outputs.planner_status, "blocked_by_existing_tasks");
+  assert.ok(seen.every(path => !path.includes("creator=")));
+  const c = createAgentFactoryController({ store: fakeStore(createInitialFactoryState(1000)), api, repository: "owner/repo", now: () => readyAt + 1 });
   assert.equal((await c.run({ AGENT_FACTORY_MODE:"plan" })).outputs.created_issue_number, 901);
   assert.ok(seen.every(path => !path.includes("/issues?state=all") || path.includes("&creator=")));
   const busy = createAgentFactoryController({ store:fakeStore(reserved), api:{request(){throw new Error("must not query while leased");}}, repository:"owner/repo", now:() => 2000 });
