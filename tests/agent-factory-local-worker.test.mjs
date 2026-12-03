@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
-import { runLocalFactoryAgentTask, runLocalFactoryTask, terminateLocalFactoryProcessTree, removeLocalFactoryScratchDirectory, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
+import { runLocalFactoryAgentTask, runLocalFactoryTask, verifyRequiredLeafTestExecution, terminateLocalFactoryProcessTree, removeLocalFactoryScratchDirectory, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
 
 
 test("scratch cleanup retries transient Windows file locks and remains bounded", async () => {
@@ -104,11 +104,59 @@ test("local worker executes only the allowlisted queue regression suite and retu
   assert.equal(result.command_id, "node-test-local-queue");
   assert.equal(result.exit_code, 0);
   assert.equal(result.platform, process.platform);
+  assert.equal(result.passed_tests, 9);
+  assert.equal(result.passed_test_names.length, 9);
   assert.deepEqual(result.test_files, [
     "tests/agent-factory-local-queue.test.mjs",
     "tests/agent-factory-local-queue-regression.test.mjs",
   ]);
+  assert.match(result.test_name_pattern, /local queue persists a task/);
+  assert.match(result.test_name_pattern, /stale lease token is rejected/);
+  assert.doesNotMatch(result.test_name_pattern, /publication retry lane|pending publication retries rotate|pending publication selection/);
   assert.match(result.stdout, /tests/);
+});
+
+test("TAP acceptance rejects an outer file-wrapper pass with zero selected leaf tests", () => {
+  const output = [
+    "TAP version 13",
+    "# Subtest: tests/agent-factory-local-queue.test.mjs",
+    "    TAP version 13",
+    "    1..0",
+    "ok 1 - tests/agent-factory-local-queue.test.mjs",
+    "1..1",
+  ].join("\n");
+  assert.throws(
+    () => verifyRequiredLeafTestExecution(output, ["local queue persists a task"]),
+    (error) => error instanceof LocalFactoryWorkerError &&
+      error.scope === "task" && /missing=local queue persists a task/.test(error.message),
+  );
+});
+
+test("TAP acceptance rejects incomplete, skipped and ambiguous required leaf evidence", () => {
+  const required = ["queue persists", "breaker recovers"];
+  assert.throws(() => verifyRequiredLeafTestExecution("ok 1 - queue persists\n", required), /missing=breaker recovers/);
+  assert.throws(() => verifyRequiredLeafTestExecution("ok 1 - queue persists\nok 2 - breaker recovers # SKIP filtered\n", required), /skipped=breaker recovers/);
+  assert.throws(() => verifyRequiredLeafTestExecution("ok 1 - queue persists\nok 2 - queue persists\nok 3 - breaker recovers\n", required), /duplicate_or_ambiguous=queue persists/);
+});
+
+test("TAP acceptance accepts exactly one passing result for every required leaf test", () => {
+  const required = ["queue persists", "breaker recovers"];
+  const evidence = verifyRequiredLeafTestExecution("TAP version 13\n    ok 1 - queue persists\n    ok 2 - breaker recovers\n1..2\n", required);
+  assert.deepEqual(evidence, { passed_tests: 2, passed_test_names: required });
+});
+test("local worker classifies an unavailable Node executable as a system failure", async () => {
+  const originalExecPath = process.execPath;
+  // This test file runs sequentially. Restore the process property even on failure.
+  try {
+    process.execPath = join(originalExecPath, "unavailable-node");
+    await assert.rejects(
+      runLocalFactoryTask({ payload: { schema_version: 1, kind: "local-queue-tests" }, repositoryRoot: process.cwd() }),
+      (error) => error instanceof LocalFactoryWorkerError &&
+        error.scope === "system" && /Unable to start allowlisted Node tests/.test(error.message),
+    );
+  } finally {
+    process.execPath = originalExecPath;
+  }
 });
 
 test("local worker rejects arbitrary task kinds before starting a process", async () => {
@@ -185,8 +233,23 @@ test("local agent worker accepts only after separate generated and trusted Oracl
     }
     assert.ok(url.endsWith("/api/generate"));
     const request = JSON.parse(options.body);
-    const response = request.format.properties.tasks ? plan : patch;
-    return Response.json({ response: JSON.stringify(response) });
+    assert.equal(request.stream, true);
+    let response = plan;
+    if (!request.format.properties.tasks) {
+      const prompt = JSON.parse(request.prompt);
+      const approvedPaths = prompt.patch_batch.approved_paths;
+      response = {
+        schema_version: 1,
+        files: patch.files.filter((file) => approvedPaths.includes(file.path)),
+      };
+    }
+    return new Response(JSON.stringify({
+      response: JSON.stringify(response),
+      done: true,
+      done_reason: "stop",
+    }) + "\n", {
+      headers: { "Content-Type": "application/x-ndjson" },
+    });
   });
 
   const calls = [];

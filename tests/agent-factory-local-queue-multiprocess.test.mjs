@@ -10,16 +10,10 @@ import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 const repositoryRoot = fileURLToPath(new URL("../", import.meta.url));
 const queueModuleUrl = pathToFileURL(join(repositoryRoot, "lib", "agent-factory-local-queue.mjs")).href;
 
-const leaseMs = 1000;
-
-function runWorker(databasePath, workerId, now) {
+function runWorker(databasePath, workerId, nowMs) {
   const source = `
     import { createLocalFactoryQueue } from ${JSON.stringify(queueModuleUrl)};
-    const queue = createLocalFactoryQueue({
-      databasePath: process.env.GCAN_FACTORY_DB,
-      leaseMs: ${leaseMs},
-      now: () => ${now},
-    });
+    const queue = createLocalFactoryQueue({ databasePath: process.env.GCAN_FACTORY_DB, leaseMs: 1000, now: () => Number(process.env.GCAN_FACTORY_TEST_NOW_MS) });
     try {
       const task = queue.claim(process.env.GCAN_WORKER_ID);
       process.stdout.write(JSON.stringify(task ? { id: task.id, lease_token: task.lease_token } : null));
@@ -30,7 +24,7 @@ function runWorker(databasePath, workerId, now) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, ["--input-type=module", "-e", source], {
       cwd: repositoryRoot,
-      env: { ...process.env, GCAN_FACTORY_DB: databasePath, GCAN_WORKER_ID: workerId },
+      env: { ...process.env, GCAN_FACTORY_DB: databasePath, GCAN_WORKER_ID: workerId, GCAN_FACTORY_TEST_NOW_MS: String(nowMs) },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";
@@ -48,8 +42,9 @@ function runWorker(databasePath, workerId, now) {
 test("independent Node processes share SQLite claim fencing and recover a crashed worker lease", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "gcan-multiprocess-queue-"));
   const databasePath = join(directory, "shared-factory.sqlite");
-  let now = Date.now();
-  const queue = createLocalFactoryQueue({ databasePath, leaseMs, now: () => now });
+  // All processes observe the same controlled clock; OS scheduling must not consume the test lease.
+  let nowMs = Date.parse("2026-01-01T00:00:00.000Z");
+  const queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000, now: () => nowMs });
   t.after(() => {
     queue.close();
     rmSync(directory, { recursive: true, force: true });
@@ -59,21 +54,24 @@ test("independent Node processes share SQLite claim fencing and recover a crashe
   queue.add({ id: "issue-102", title: "Issue 102", payload: {} });
 
   const [workerA, workerB] = await Promise.all([
-    runWorker(databasePath, "process-a", now),
-    runWorker(databasePath, "process-b", now),
+    runWorker(databasePath, "process-a", nowMs),
+    runWorker(databasePath, "process-b", nowMs),
   ]);
   const claims = [workerA, workerB].filter(Boolean);
   assert.equal(claims.length, 1, "only one independent process may claim while the shared lease is active");
   assert.equal(claims[0].id, firstTask.id, "oldest ready task is claimed first");
   assert.equal(queue.list({ status: "running" }).length, 1, "the shared database must never expose two running tasks");
 
-  // Advance the shared test clock after the claiming process exits.
-  now += leaseMs + 1;
-  const recovered = await runWorker(databasePath, "process-c", now);
+  const oldOwner = workerA ? "process-a" : "process-b";
+  // The claiming process exited without completing. Prove both sides of the expiry boundary.
+  nowMs += 999;
+  assert.equal(await runWorker(databasePath, "early-recovery", nowMs), null, "a live lease cannot be reclaimed early");
+  nowMs += 1;
+  const recovered = await runWorker(databasePath, "process-c", nowMs);
   assert.equal(recovered?.id, firstTask.id, "a new process must recover and reclaim the expired lease");
   assert.notEqual(recovered.lease_token, claims[0].lease_token, "recovery must issue a fresh fencing token");
   assert.throws(
-    () => queue.complete(firstTask.id, workerA ? "process-a" : "process-b", claims[0].lease_token, { stale: true }),
+    () => queue.complete(firstTask.id, oldOwner, claims[0].lease_token, { stale: true }),
     /lease is not owned/,
     "the old process token must not complete a recovered task",
   );
