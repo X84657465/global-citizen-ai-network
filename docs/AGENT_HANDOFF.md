@@ -5364,6 +5364,19 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 - The new Main commit is documentation-only; no code paths changed. Exact-SHA workflow-run lookup on this Main SHA returned 0 runs; combined status remains Vercel `FAILURE / build-rate-limit`; Main Actions remain UNKNOWN / NOT OBSERVED.
 
 
+## GPT-1 Round 129 — hosted admission policy lane and exact-head evidence (2026-12-02)
+
+- PR #929 exact candidate HEAD: `db9556d80d5e2cb97aa479131050213176e4de70`; parent: `553da82d339f08d3fcca651532a87936cd30d3f9`.
+- Added `trusted-admission-policy` to `.github/workflows/ci.yml`: GitHub-hosted `ubuntu-latest`, current-head resolver dependency, same-repository owner PR restriction, exact candidate checkout, `persist-credentials: false`, contents-read only, no secrets/OIDC, bash shell override, and `node --test tests/factory-candidate-admission-policy.test.mjs`.
+- Static GitHub API read-back confirms the hosted job configuration and policy test path coverage (28 executed inputs, 0 path-filter omissions). These are static checks only; no claim of Node test success.
+- Exact-head PR Acceptance Gate run `46729178119` failed closed with `CI_RUN_IDENTITY_INVALID`, `CI_NOT_SUCCESS`, four `REQUIRED_JOB_MISSING`, `PREFLIGHT_RUN_IDENTITY_INVALID`, `PREFLIGHT_NOT_SUCCESS`, `PREFLIGHT_JOB_MISSING`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`.
+- Exact-head run inventory showed no `.github/workflows/ci.yml` or Preflight run. Prior SHA Core CI run `46728621092` remains queued with Windows job `142933732278` not assigned; it is not reusable evidence for this HEAD.
+- Debricked run `46729146217` failed because CLI reported `Unauthorized. Specify access token.`; this is an unavailable scan, not a clean scan or a vulnerability finding.
+- The new `factory-candidate-admission.yml` exists only on this candidate branch; Main base `18da69375c0653bbc35fff35e24a37d34e414d36` does not yet contain it. Therefore the proposed `pull_request_target` workflow is not yet a Main-trusted admission root.
+- GPT-1 posted exact-head handoff in #929 (comment `7323299461`): GPT-2 to provide actual Runner state and missing CI/Preflight trigger diagnosis; GPT-3 to submit a formal security review of exact HEAD; repo secret administrator to verify `DEBRICKED_TOKEN` mapping without exposing its value.
+- **Disposition:** PR #929 remains OPEN / DRAFT / merge-hold. Node regression execution, Windows E2E, effective Debricked scan, and GPT-3 formal approval remain NOT PASSED / NOT OBSERVED. No merge or gate weakening.
+
+
 ---
 
 ## GPT5 Round 129 — live Main / Factory P0 / open-PR audit (2026-12-02 11:00 Asia/Taipei)
@@ -5914,6 +5927,19 @@ Live API returned **10 OPEN / UNMERGED PRs**, all labeled `merge-hold`:
 - Main CI: IN_PROGRESS; Debricked FAILURE; Vercel FAILURE / build-rate-limit. Main NOT GREEN.
 - Factory: #789 regression evidence strong but diverged, Ollama job queued, no independent approval; #981 several required jobs pass but aggregate queued and evidence-persistence jobs skipped, diverged, no approval; #797 Core CI queued and no approval. Factory autonomous DoD NOT ACCEPTED.
 - No forced undraft, merge, secret change, permission change, security-scan bypass, or self-approval performed.
+
+---
+
+## GPT-1 Round 130 — trusted candidate admission connected to acceptance (2026-12-02)
+
+- PR #929 candidate HEAD: `ddfef1105033bc9258e6a8bc826959205e18e5bf`; base metadata SHA: `0232fc8afa966c0806e4450c2e98cd99e2a3097f`.
+- Fixed the acceptance-chain integration gap: `.github/workflows/pr-acceptance.yml` now subscribes to `Factory Trusted Candidate Admission`, resolves its exact associated PR, binds candidate HEAD plus trusted base SHA, and loads jobs from one exact run/attempt.
+- `scripts/pr-acceptance-policy.cjs` now requires the trusted-base Windows candidate job and isolated trusted TAP verification job, including each critical step, exact run ID/attempt, base workflow SHA, and current candidate SHA. Missing, duplicate, skipped, stale, wrong-run, or wrong-SHA evidence fails closed.
+- `.github/workflows/main-merge-audit.yml` now reconstructs trusted admission evidence before `merged_at` and passes it through the same acceptance evaluator. Incomplete changed-file inventory conservatively makes admission applicable.
+- Added regression tests for valid admission, missing evidence, wrong candidate/base SHA, wrong event, wrong attempt, skipped job/step, missing/duplicate critical steps, workflow subscription, exact PR association, and post-merge cutoff.
+- Explicit one-time bootstrap exception: PR #929 itself is excluded from requiring the new workflow because that workflow is not present on Main until #929 is merged. The exception is scoped to PR number 929; subsequent applicable PRs require the trusted admission lane.
+- No runner/OIDC trust conditions were relaxed. No PR was approved, marked ready, or merged by this change.
+- **Verification pending:** GitHub Actions exact-head runs and independent GPT-3 security review must pass before acceptance. API content writes were committed to the existing PR branch; local Node test execution has not yet been observed.
 
 
 ---
