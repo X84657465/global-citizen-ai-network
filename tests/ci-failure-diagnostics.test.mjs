@@ -287,7 +287,6 @@ test("diagnostics CLI preserves minimal evidence for null captures and rejects a
     assert.equal(report.capture_sources[key].status, "UNAVAILABLE", key);
   }
   assert.deepEqual(report.failed_steps, []);
-  rmSync(output);
   writeFileSync(files.CI_RUN_JSON, JSON.stringify(run({ id: 202, run_attempt: 2, head_sha: [sha] })));
   const malformed = execute();
   assert.equal(malformed.status, 0, malformed.stderr);
