@@ -866,6 +866,7 @@ test("metadata-only edits cannot cancel or replace a required candidate Admissio
     "only required Admission events may cancel an in-flight candidate run");
   const requiredAdmission = workflow.split("jobs:\n  windows-candidate-admission:\n")[1]
     ?.split("\n  windows-trusted-tap-verification:\n")[0] ?? "";
-  assert.ok(requiredAdmission.includes("if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''"),
-    "metadata-only edits must not execute candidate Admission jobs");
+  assert.ok(requiredAdmission.includes("(github.event.action != 'edited' || github.event.changes.base.ref.from != '')") &&
+    requiredAdmission.includes("github.event.pull_request.base.ref == 'main'"),
+    "metadata-only edits must be excluded while required PR identity checks remain");
 });
