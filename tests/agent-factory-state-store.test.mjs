@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createFactoryStateStore, FACTORY_STATE_ISSUE_TITLE, MAX_STATE_ISSUE_BODY_CHARS, inspectFactoryStateCapacity } from "../lib/agent-factory-state-store.mjs";
 import { createInitialFactoryState, recordSystemFailure, recordSystemSuccess } from "../lib/agent-factory-state-machine.mjs";
+import { GitHubApiError } from "../lib/github-api-client.mjs";
 
 function fakeApi(initialIssues = []) {
   const issues = structuredClone(initialIssues); let nextNumber = 100;
@@ -383,6 +384,37 @@ test("preserves attempted gzip encoding when ambiguous PATCH recovery read tempo
   assert.deepEqual(recovered.state, next);
   assert.equal(fake.issues.length, 1);
 });
+
+for (const method of ["POST", "PATCH"]) {
+  test(`preserves the rate limit and attempted encoding when ${method} read-back fails`, async () => {
+    const fake = fakeApi();
+    const initial = createInitialFactoryState(1000);
+    const compressed = method === "PATCH";
+    if (compressed) {
+      const payload = gzipSync(Buffer.from(JSON.stringify(initial))).toString("base64");
+      fake.issues.push({ number: 100, title: FACTORY_STATE_ISSUE_TITLE, body: "<!-- agent-factory-state-gzip:" + payload + " -->" });
+    }
+    const rateLimit = new GitHubApiError("read-back rate limited", {
+      status: 429, rateLimited: true, retryAfter: "60",
+    });
+    const request = fake.client.request;
+    let writeAttempted = false;
+    fake.client.request = async (path, options = {}) => {
+      if (options.method === method) {
+        writeAttempted = true;
+        throw new Error("write response lost");
+      }
+      if (writeAttempted) throw rateLimit;
+      return request(path, options);
+    };
+    const store = createFactoryStateStore(fake.client, { repository: "owner/repo", allowCompressedWrites: true });
+
+    await assert.rejects(
+      store.write(0, { ...initial, state_version: 1 }),
+      error => error === rateLimit && error.retryAfter === "60" && error.expectedCompressed === compressed,
+    );
+  });
+}
 
 test("rejects non-canonical base64 state payloads instead of accepting Buffer's permissive decoding", async () => {
   const nonCanonicalPayload = Buffer.from(JSON.stringify(createInitialFactoryState())).toString("base64") + "===";
