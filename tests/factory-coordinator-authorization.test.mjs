@@ -1,6 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EXPECTED_REPOSITORY, factoryWorkflowRole, factoryActionAuthorized } from "../supabase/functions/factory-coordinator/authorization.ts";
+import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+
+// Keep this regression executable by the trusted Node 22.13 Admission runner,
+// which does not enable the CLI TypeScript loader. The functions are still
+// compiled from the exact production authorization.ts source, not a duplicate.
+const authorizationSource = readFileSync(
+  new URL("../supabase/functions/factory-coordinator/authorization.ts", import.meta.url),
+  "utf8",
+);
+const executableAuthorization = stripTypeScriptTypes(authorizationSource, { mode: "strip" });
+const authorizationModuleUrl = "data:text/javascript;base64," +
+  Buffer.from(executableAuthorization, "utf8").toString("base64");
+const {
+  EXPECTED_REPOSITORY,
+  factoryWorkflowRole,
+  factoryActionAuthorized,
+} = await import(authorizationModuleUrl);
 
 const repo = EXPECTED_REPOSITORY;
 const workerScope = "repo/" + repo + "/factory-worker";
