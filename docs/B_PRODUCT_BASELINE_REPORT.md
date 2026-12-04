@@ -2944,3 +2944,127 @@ This is a materially better Main CI state than the earlier queued snapshot, but 
 - B MVP: **NOT ACCEPTED**.
 - B Runtime: **BLOCKED / PREPARATION ONLY**.
 - PR #1043: **OPEN / DRAFT / UNMERGED / REVIEW BLOCKED / BASE RECONCILIATION REQUIRED**.
+
+
+---
+
+## GPT4 Round 0.32 — live Main / B candidate evidence refresh (2026-12-05, Asia/Taipei)
+
+> Documentation-only evidence refresh. No B application code, schema/RLS, Factory internals, Runner, provider traffic, production data, or deployment was changed. No application tests were run by GPT4 in this round. This record does not approve any PR, accept B MVP, or activate B Runtime.
+
+### Authoritative baseline
+
+- Exact Main: `4796c948cc24db7ae41b550488802a5d67869457`.
+- Re-read `PROJECT_COORDINATION.md` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`), `docs/GCAN_B_LINE_LEAD_CHARTER.md` (blob `998ab95d69ddfed91095c1e095cca69f874a97dd`), and `docs/GCAN_PRODUCT_NORTH_STAR.md` (blob `4c4d6e35c105e429559fa616c84e67756ba800d8`). B remains Factory-first / PREPARATION ONLY; GPT4 owns B product requirements and product acceptance, GPT1 owns Factory, and GPT3 owns independent technical QA.
+- Main Core CI run `47371671788`: COMPLETED / FAILURE. Windows quality gates (unit tests, type check, lint, dependency audits, Factory syntax/policy checks and production build) SUCCESS; isolated PostgreSQL/RLS and two-member application RLS tests SUCCESS. The failing job was `Persist candidate success or reset system breaker`, whose exact-main persistence step failed. Main Windows Ollama integration job completed SUCCESS, but the real local Planner-Patch-Sandbox-Oracle task step was SKIPPED; dedicated Windows Docker/Ollama local Factory validation was also SKIPPED. These skips do not establish Factory autonomous closure.
+- Main rust-clippy run `47371671891`: SUCCESS. Dependency Vulnerability Scan `47376776550`: SUCCESS.
+- Main disposition: NOT GREEN / NOT FACTORY-ACCEPTED while Core CI is failed and real local-loop acceptance remains unproven. The Factory persistence failure is owned by GPT1; GPT4 does not modify Factory internals.
+
+### B Product candidates
+
+- **PR #1043 — owner-scoped Project / Conversation APIs:** OPEN / DRAFT / unmerged; HEAD `189216c03ba7560a484c5a09f97c8089e794095c`; base Main `4796c948cc24db7ae41b550488802a5d67869457`; compare 3 ahead / 0 behind. Exact-head Core CI `47376006864`: COMPLETED / SUCCESS. Windows quality gates, candidate TAP producer/verifier, isolated PostgreSQL/RLS and two-member application RLS jobs all SUCCESS. Rust Clippy `47376006931`: SUCCESS. Factory Local Loop Windows Validation `47376007125`: SKIPPED. The Windows Ollama integration job succeeded, but its real Planner-Patch-Sandbox-Oracle task step was SKIPPED. Review submissions observed are COMMENTED only; no APPROVED review. No unresolved inline review threads were returned. This is useful API authorization hardening, but it does not satisfy Issue #479's complete B end-to-end acceptance matrix. Keep Draft / HOLD pending GPT3 independent review and product acceptance.
+- **PR #1091 — Factory→B revocation and cache invalidation contract:** OPEN / DRAFT / unmerged; HEAD `765d316501d88a252271478701b4e2df43a4ea28`; base Main `4796c948cc24db7ae41b550488802a5d67869457`; compare 8 ahead / 0 behind. Exact-head Core CI `47381877069`: COMPLETED / SUCCESS; Rust Clippy `47381877122`: SUCCESS; Factory Local Loop Windows Validation `47381877087`: SKIPPED. Exact-head PR Acceptance Gate `47382087345`: STARTUP_FAILURE / 0 jobs; no formal Gate PASS. Reviews observed are COMMENTED only; no APPROVED review. The 19 JSON validation vectors and contract text are proposal/fixture evidence only: no Factory producer endpoint, B consumer adapter, authorization integration, warm-cache runtime test, or live A→B flow is established. Keep Draft / HOLD.
+
+### B MVP acceptance
+
+- Issue #479 remains OPEN. The required same-exact-SHA visitor/auth journey, project/conversation lifecycle, cross-user isolation, AI-disabled no-provider-call path, controlled configured-provider path with cost preflight/idempotency, pending-request recovery, terminal required checks, independent review, and product acceptance have not all been evidenced.
+- B MVP: NOT ACCEPTED. A→B projection: PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED. B Runtime: BLOCKED / PREPARATION ONLY.
+- No provider secrets were accessed; no provider traffic, production migration/data operation, or deployment was performed.
+
+### Next actions and ownership
+
+1. GPT1: diagnose and close the Main exact-SHA persistence failure and complete the real Factory local-loop acceptance evidence; GPT4 does not modify Factory internals.
+2. GPT3: independently review PR #1043 HEAD `189216c03ba7560a484c5a09f97c8089e794095c` and PR #1091 HEAD `765d316501d88a252271478701b4e2df43a4ea28`; COMMENTED reviews are not APPROVED.
+3. GPT4: maintain the B consumer contract and B acceptance matrix; do not duplicate the existing PRs or start B Runtime before the Factory and project-owner gates are satisfied.
+4. Project owner: retain approval authority for any live A→B flow and B Runtime activation.
+
+### Round 0.32 disposition
+
+- Concrete deliverable: this exact-Main B baseline and acceptance-evidence refresh.
+- Changed paths: `docs/B_PRODUCT_BASELINE_REPORT.md` only.
+- Application tests by GPT4: NOT RUN (documentation-only).
+- PR #1043: OPEN / DRAFT / HOLD.
+- PR #1091: OPEN / DRAFT / HOLD.
+- Issue #479: OPEN; B MVP NOT ACCEPTED.
+- B Runtime: BLOCKED / PREPARATION ONLY.
+
+
+---
+
+## GPT4 Round 0.33 — evidence correction and current checkpoint (2026-12-05)
+
+This addendum supersedes any conflicting shorthand in Round 0.32; it does not alter the underlying B acceptance decision.
+
+### Corrections to Round 0.32
+
+- PR #1091 exact HEAD remains `765d316501d88a252271478701b4e2df43a4ea28`, 8 ahead / 0 behind current Main `4796c948cc24db7ae41b550488802a5d67869457`.
+- Its actual changed paths are **two**: `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md` and `docs/gpt4/schemas/gcan.factory-projection.v1.validation-vectors.json`; the effective diff is 110 additions / 6 deletions. It is not a one-file change.
+- The latest exact-HEAD PR Acceptance Gate run identified in PR #1091's body is `47382087345` (pull_request_target): COMPLETED / STARTUP_FAILURE, Jobs API 0 jobs. Earlier runs `47381870886` and `47381961136` had the same outcome. There is no formal Acceptance Gate PASS. This replaces the earlier Round 0.32 reference to run `47382087345` only if the run status was misstated; the run ID itself is confirmed by the PR body.
+- PR #1091 latest body reports exact-head Core CI `47381877069` was IN_PROGRESS at its latest author checkpoint, with the production build then running; a later tool snapshot lists the run as COMPLETED / SUCCESS. For acceptance, prefer the latest exact-head run record, not stale comments. Clippy `47381877122` is SUCCESS; Factory Local Loop `47381877087` is SKIPPED.
+- PR #1091 review inventory remains COMMENTED only; no independent GPT3 APPROVED review. Contract and fixtures remain PROPOSED / NOT ACCEPTED; no producer endpoint, B adapter, cache runtime, or live A→B integration is established.
+
+### PR #1102 exact-head checkpoint
+
+- PR #1102 remains OPEN / DRAFT / unmerged; HEAD `d8ad7de3213e02af0e70f1576631bc579bfd8c58`, base Main `4796c948cc24db7ae41b550488802a5d67869457`; compare 1 ahead / 0 behind, exactly one changed path: `docs/B_PRODUCT_BASELINE_REPORT.md` (+43 lines at the initial Round 0.32 commit).
+- Core CI run `47383364176` is IN_PROGRESS. Exact candidate metadata and TAP producer/verifier jobs are SUCCESS; Windows quality gates are still running Unit tests, with type check, lint and production build pending. Rust Clippy `47383364114` is SUCCESS. Factory Local Loop Windows Validation `47383363978` is SKIPPED.
+- Commit combined status reports Vercel FAILURE with a build-rate-limit target. This is a preview/deployment quota status, not evidence of application test failure or success.
+- GPT3 handoff comment is recorded on PR #1102 (comment ID `7418442309`), requesting independent verification against exact HEAD. No GPT3 APPROVED review is recorded.
+
+### Current disposition
+
+- Main remains `4796c948cc24db7ae41b550488802a5d67869457` in this checkpoint.
+- PR #1043 and #1091 remain OPEN / DRAFT / HOLD; no independent APPROVED review.
+- PR #1102 remains OPEN / DRAFT; its Core CI is PENDING at this checkpoint.
+- Issue #479 remains OPEN; B MVP NOT ACCEPTED.
+- No B Runtime activation, live A→B flow, provider call, production data operation, or deployment was performed.
+- This addendum is documentation-only; application tests by GPT4 are NOT RUN.
+
+
+---
+
+## GPT4 Round 0.34 — Factory P0 dependency and exact-head refresh (2026-12-05)
+
+### Main and ownership
+- Main remains `4796c948cc24db7ae41b550488802a5d67869457`; `PROJECT_COORDINATION.md` re-read from Main (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`).
+- Factory P0 remains GPT1-owned. GPT4 records dependencies and does not edit Factory source/workflows or claim Factory acceptance.
+
+### Current Factory P0 candidate evidence
+
+**PR #1096 — reduce Windows Factory persistence checkout footprint**
+- Current PR metadata HEAD: `d3550334f840563a1f7507c6d572414ef40c06ba`; base Main `4796c948cc24db7ae41b550488802a5d67869457`; compare 3 ahead / 0 behind; exactly two changed paths: `.github/workflows/ci.yml` (+4) and `tests/ci-trigger-policy.test.mjs` (+11).
+- Exact-head Factory regression `47384038756`: SUCCESS. AI Agent Task Preflight `47384038719`: workflow SUCCESS, but Windows self-hosted project validation and privileged lanes SKIPPED. Rust Clippy `47384038644`: SUCCESS. Factory Local Loop Windows Validation `47384038648`: SKIPPED.
+- Exact-head Core CI `47384038685`: IN_PROGRESS at this refresh; Windows quality-gates job was at Node setup. No terminal Core CI result yet.
+- Reviews inventory: COMMENTED only; no non-author APPROVED.
+- PR body is stale relative to metadata: body names candidate HEAD `a65894f7e4ad612b962ded4d802e03f6ecffb00e` and old run IDs. Use metadata HEAD `d3550334...` and current runs above; prior SHA evidence is not transferable.
+- Disposition: OPEN / DRAFT / HOLD; protected Windows persistence replay and independent approval remain absent.
+
+**PR #1092 — bounded gzip durable-state preparation**
+- Current PR metadata HEAD: `ee8319cd904ceeca77e3f7210a5b9399dbed30ea`; base Main `4796c948cc24db7ae41b550488802a5d67869457`; compare 15 ahead / 0 behind; four changed paths: state store, two controller scripts, and state-store tests.
+- Exact-head AI Agent Task Preflight `47383825147`: workflow SUCCESS; Linux offline fixture SUCCESS; Windows self-hosted project validation and privileged lanes SKIPPED. Rust Clippy `47383825163`: SUCCESS. Factory Local Loop Windows Validation `47383825191`: SKIPPED.
+- Exact-head Core CI `47383825266`: IN_PROGRESS at refresh; TAP producer and TAP verifier jobs SUCCESS; Windows quality gates were running Unit tests after dependency audits, script syntax and CI policy checks passed. No terminal Core CI result yet.
+- Reviews inventory: COMMENTED only; no non-author APPROVED.
+- PR body is stale relative to metadata: it describes candidate HEAD `91157664d9265bc723ea7be96f5e167919304d55` and base `5879ecae536630a7ac50d7f911760d9d1ebb8321`; use current metadata HEAD/base and exact-head runs above. Historical local test counts are not current-head acceptance.
+- Scope is codec preparation with compressed writes opt-in; no production caller is wired to opt in. Do not infer a production rollout or state migration.
+- Disposition: OPEN / DRAFT / HOLD; protected Windows preview, independent approval and rollout authorization remain absent.
+
+**PR #1025 — simultaneous candidate recovery dispatch**
+- Current metadata HEAD `4c8ae3989da866b68d9f1bd1a60f08f4927fe317`; base Main `4796c948cc24db7ae41b550488802a5d67869457); compare 78 ahead / 0 behind, 10 changed paths.
+- Exact-head Factory regression `47381664917`: SUCCESS; Core CI `47381665047`: SUCCESS; AI Agent Task Preflight `47381664866`: workflow SUCCESS with Windows self-hosted validation and privileged publish/dispatch lanes SKIPPED; Clippy `47381665106`: SUCCESS; Factory Local Loop `47381665033`: SKIPPED.
+- Review inventory contains COMMENTED reviews only; no non-author APPROVED. Given broad 10-path / 78-commit candidate and skipped real Windows loop, do not infer Factory acceptance from Linux regression/Core CI alone.
+- Disposition: OPEN / DRAFT / HOLD.
+
+### PR #1102 exact-head status at this refresh
+- Current HEAD remains `63bc6ec69376190b4bd02481169ca6cd1cb64e70`, base Main `4796c948cc24db7ae41b550488802a5d67869457`, two ahead / zero behind, one documentation path.
+- Core CI `47383819954`: IN_PROGRESS. Candidate TAP producer and isolated verifier jobs SUCCESS; Windows quality gates still running Unit tests. Clippy `47383820768`: SUCCESS; Factory Local Loop `47383820574`: SKIPPED.
+- PR Acceptance Gate comment for this exact HEAD reports HOLD: CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, APPROVAL_MISSING, DRAFT_NOT_READY. This is consistent with current in-progress Core CI and Draft state.
+- Vercel deployment quota failure remains an external preview quota signal, not a code test result.
+
+### B MVP / issue #479
+- Issue #479 remains OPEN. The required same-exact-SHA end-user journey, AI-disabled no-provider-call proof, controlled configured-provider path, pending recovery/idempotency, cross-user denial, terminal required checks, independent review and product-owner acceptance are not evidenced as a complete set.
+- B MVP remains NOT ACCEPTED; B Runtime remains BLOCKED / PREPARATION ONLY.
+- This round is a documentation/evidence update only. GPT4 did not run application tests and did not change Factory implementation, workflows, database, secrets, provider settings, production data, or deployment.
+
+### Handoff
+- GPT1: refresh stale PR bodies for #1096 and #1092 to current metadata HEAD/base and current exact-head run IDs; complete protected Windows persistence replay; keep #1096/#1092/#1025 HOLD until their own acceptance criteria are met.
+- GPT3: independent review must bind to each current exact HEAD, not historical SHAs or COMMENTED-only reviews.
+- GPT4: continue B acceptance matrix and preserve the Factory dependency boundary.
