@@ -1294,6 +1294,12 @@ test("post-merge audit selects a valid historical admission on page two after 10
   };
   assert.equal(filterLive([associated, laterExecutionFailure], associatedIdentity, livePolicy)[0]?.id, laterExecutionFailure.id,
     "an actual executed FAILURE remains the newest eligible run and must shadow older success");
+  const laterCancelled = {
+    ...associated, id: 46, conclusion: "cancelled",
+    created_at: "2026-12-05T00:03:00Z"
+  };
+  assert.equal(filterLive([associated, laterCancelled], associatedIdentity, livePolicy)[0]?.id, laterCancelled.id,
+    "a cancelled candidate run remains eligible and must block fallback to older success");
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
