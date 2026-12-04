@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GCAN Factory projection v1 consumer validation vectors",
   "status": "PROPOSED_FIXTURES_NOT_EXECUTED",
-  "description": "Deterministic input catalog for future B consumer validator tests. These fixtures are not implementation or CI evidence. Temporal comparisons use parsed instants. Authorization and cache expectations require consumer integration tests. V-15 confirms provenance is optional and omission is valid when disclosure is not approved.",
+  "description": "Deterministic input catalog for future B consumer validator tests. These fixtures are not implementation or CI evidence. Temporal comparisons use parsed instants. Authorization and cache expectations require consumer integration tests. V-15 confirms provenance is optional and omission is valid when disclosure is not approved. V-16 requires fail-closed validator initialization when strict date-time format checking is not actually registered.",
   "clock_policy": "Inject the clock; do not sleep or depend on wall-clock time.",
   "expected_results": [
     "ACCEPT",
@@ -322,6 +322,16 @@
       },
       "clock": "2026-12-04T12:00:00Z",
       "expected": "ACCEPT"
+    },
+    {
+      "id": "V-16",
+      "scope": "validator-configuration",
+      "description": "Consumer validator is configured to assert date-time format but no registered strict date-time checker is present",
+      "consumer_configuration": {
+        "format_validation_mode": "assert",
+        "date_time_format_checker_registered": false
+      },
+      "expected": "REJECT"
     }
   ]
 }
