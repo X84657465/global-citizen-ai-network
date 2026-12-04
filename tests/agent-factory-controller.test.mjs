@@ -2488,6 +2488,7 @@ test("main-push system-health success resets the breaker only for the exact curr
     "/repos/owner/repo/git/ref/heads/main",
     "/repos/owner/repo/actions/runs/555100/attempts/1/jobs?per_page=100",
     "/repos/owner/repo/actions/jobs/3",
+    "/repos/owner/repo/git/ref/heads/main",
     "/repos/owner/repo/actions/runs/555100",
     "/repos/owner/repo/git/ref/heads/main",
     "/repos/owner/repo/actions/runs/555100/attempts/1/jobs?per_page=100",
@@ -2496,12 +2497,13 @@ test("main-push system-health success resets the breaker only for the exact curr
 });
 
 test("main-push system-health success rejects stale main SHA and skipped required jobs", async () => {
-  for (const scenario of ["stale-main", "skipped-job", "completed-workflow", "explicit-negative-step-with-missing-sibling", "mismatched-detail-identity", "failed-detail"]) {
+  for (const scenario of ["stale-main", "main-advances-during-evidence", "skipped-job", "completed-workflow", "explicit-negative-step-with-missing-sibling", "mismatched-detail-identity", "failed-detail"]) {
     const initial = createInitialFactoryState(1000);
     initial.system.consecutive_failures = 2;
     initial.system.cooldown_until = new Date(120_000).toISOString();
     const sha = "d".repeat(40);
     const store = fakeStore(initial);
+    let mainRefReads = 0;
     const controller = createAgentFactoryController({
       store, repository: "owner/repo", now: () => 3000,
       api: { async request(path) {
@@ -2513,9 +2515,12 @@ test("main-push system-health success rejects stale main SHA and skipped require
           path: ".github/workflows/ci.yml", event: "push", head_branch: "main",
           head_repository: { full_name: "owner/repo" },
         };
-        if (path === "/repos/owner/repo/git/ref/heads/main") return {
-          object: { sha: scenario === "stale-main" ? "e".repeat(40) : sha },
-        };
+        if (path === "/repos/owner/repo/git/ref/heads/main") {
+          mainRefReads += 1;
+          return { object: { sha:
+            scenario === "stale-main" || (scenario === "main-advances-during-evidence" && mainRefReads > 1)
+              ? "e".repeat(40) : sha } };
+        }
         if (path === "/repos/owner/repo/actions/runs/555101/attempts/1/jobs?per_page=100") {
           const result = systemHealthJobs(555101, 1, sha, scenario === "skipped-job"
             ? { "Windows Supabase migrations, PostgreSQL and RLS integration": { conclusion: "skipped" } }
@@ -2554,6 +2559,7 @@ test("main-push system-health success rejects stale main SHA and skipped require
       SYSTEM_HEALTH_RUN_ATTEMPT: "1",
       SYSTEM_HEALTH_HEAD_SHA: sha,
     }), scenario === "stale-main" ? /main has advanced beyond/ :
+      scenario === "main-advances-during-evidence" ? /main advanced during evidence collection/ :
       scenario === "completed-workflow" ? /active exact-SHA CI push/ :
       scenario === "explicit-negative-step-with-missing-sibling" ? /explicitly failed or skipped Windows integration step/ :
       ["mismatched-detail-identity", "failed-detail"].includes(scenario) ? /mismatched Windows integration job details/ :
