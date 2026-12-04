@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -1099,6 +1099,51 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /Trusted candidate admission:/);
 });
 
+
+test("trusted Candidate Admission identity uses structured PR metadata and exact SHAs, never display_title", () => {
+  const baseSha = "b".repeat(40);
+  const run = {
+    event: "pull_request_target",
+    path: ".github/workflows/factory-candidate-admission.yml",
+    run_attempt: 1,
+    head_sha: sha,
+    head_branch: "candidate",
+    display_title: "Factory Trusted Candidate Admission",
+    pull_requests: [{
+      number: 1045,
+      head: { sha, ref: "candidate", repo: { id: 1460944830 } },
+      base: { sha: baseSha, ref: "main", repo: { id: 1460944830 } },
+    }],
+  };
+  const identity = { prNumber: 1045, headSha: sha, baseSha, headRef: "candidate", baseRef: "main" };
+  assert.equal(matchesTrustedCandidateAdmissionRun(run, identity), true);
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, display_title: "arbitrary presentation title" }, identity), true);
+  for (const changed of [
+    { head_sha: "c".repeat(40) },
+    { head_branch: "other" },
+    { path: ".github/workflows/other.yml" },
+    { event: "pull_request" },
+    { run_attempt: 0 },
+    { pull_requests: [] },
+    { pull_requests: [ { ...run.pull_requests[0], number: 999 } ] },
+    { pull_requests: [ { ...run.pull_requests[0], head: { ...run.pull_requests[0].head, sha: "c".repeat(40) } } ] },
+    { pull_requests: [ { ...run.pull_requests[0], base: { ...run.pull_requests[0].base, sha: "c".repeat(40) } } ] },
+    { pull_requests: [ { ...run.pull_requests[0], base: { ...run.pull_requests[0].base, ref: "release" } } ] },
+    { pull_requests: [ { ...run.pull_requests[0], head: { ...run.pull_requests[0].head, repo: { id: 1 } } } ] },
+  ]) {
+    assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, ...changed }, identity), false);
+  }
+  assert.equal(matchesTrustedCandidateAdmissionRun(run, { ...identity, baseSha: "c".repeat(40) }), false);
+  assert.equal(matchesTrustedCandidateAdmissionRun(run, { ...identity, prNumber: 0 }), false);
+});
+
+test("live PR Acceptance Gate uses the structured Candidate Admission identity matcher", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /matchesTrustedCandidateAdmissionRun\(run,\s*\{/);
+  assert.match(source, /baseSha: pr\.base\.sha/);
+  assert.doesNotMatch(source, /run\.display_title === 'Factory Trusted Candidate Admission/);
+});
 
 test("post-merge audit paginates trusted candidate admission runs before exact identity filtering", async () => {
   const { readFile } = await import("node:fs/promises");
