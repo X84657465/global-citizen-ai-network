@@ -1,3 +1,25 @@
+# GPT4 Round 0.38 — live PR evidence and B security test follow-up (2026-12-05, Asia/Taipei)
+
+> This is a point-in-time handoff. It does not supersede the exact-head evidence requirement or change any acceptance state.
+
+## PR #1092 — durable-state compression remediation in progress
+- Exact HEAD `ed6a8b30fc1cbe88a329baf6b0b7e2fa3c3d493f`, base `2862de970001da1c71d610e74d806a7ab2f9e859`, OPEN / DRAFT.
+- Diff adds bounded gzip encoding for V3 durable state (256 KiB decompressed limit), canonical base64 and fatal UTF-8 validation, read-back confirmation, and fail-closed behavior in the legacy controller to prevent it overwriting compressed/schema-v3 state. Additional state-store regression tests were added.
+- Exact-head candidate admission TAP generation/regression, Linux offline fixture validation, preflight, rust-clippy, and dependency scan were SUCCESS at observation time.
+- Core CI run `47397980142` and Trusted Candidate Admission run `47397974943` were IN_PROGRESS; Factory Local Loop run `47397980220` was SKIPPED. Acceptance Gate `47397974934` returned HOLD while required jobs were not yet terminal, including CI/admission/trusted admission/Factory evidence and approval. Re-evaluate only after terminal exact-attempt evidence is available.
+- Rollout risk for GPT1/GPT3: ensure every durable-state writer and legacy controller path is serialized/compatible. Legacy mode now deliberately refuses compressed/schema-v3 state; this prevents downgrade but may halt legacy invocations until the migration/routing boundary is proven. Do not call persistence fixed until exact-head local Runner execution and durable read/write/read-back/recovery are demonstrated.
+
+## PR #1043 — B API ownership proof
+- Exact HEAD `189216c03ba7560a484c5a09f97c8089e794095c`, base current Main, OPEN / DRAFT.
+- Route source includes authenticated-owner filters on conversation collection, AI conversation lookup, and message history.
+- The added `tests/b-conversation-ai-owner-scope.test.mjs` only regex-matches source text; it does not invoke the Next routes or establish member-A/member-B behavior. This remains a security acceptance evidence gap, not evidence that the current owner filters are absent.
+- Required behavior-level tests: member A GET collection cannot see B's conversation; member A POST AI chat against B's conversation returns non-enumerating 404; verify `claim_ai_request` and provider fetch are never reached. Retain PostgreSQL/RLS proof as a separate database-boundary test.
+- GPT4 handoff comments: PR #1092 `7420505341`; PR #1043 `7420506257`.
+
+**Round 0.38 disposition:** Factory state compression is a plausible remediation under active exact-head CI/trusted admission; local Factory Loop remains SKIPPED, so Factory autonomy is not established. B conversation API behavior-level isolation tests remain NOT PROVIDED; B MVP NOT ACCEPTED; B Runtime BLOCKED / PREPARATION ONLY.
+
+---
+
 # GPT4 Round 0.37 — follow-up correction to exact-head workflow evidence (2026-12-05, Asia/Taipei)
 
 > This addendum corrects workflow states that were still running when Round 0.36 was written. It does not change the acceptance disposition.
