@@ -1502,8 +1502,8 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
       const pr = { head: { repo: { full_name: 'owner/repo' } }, user: { login: 'owner' } };
       const factoryAdmissionApplicable = isFactoryCandidateAdmissionApplicable(admissionChangedPaths);
       ${source.slice(start, end)}${source.slice(admissionStart, admissionEnd)}${source.slice(factoryStart, factoryEnd)}
-      return { candidateAdmissionPolicyApplicable, candidateAdmissionApplicable, factoryApplicable };`);
-  const check = (number, gate, deployed, paths) => classify(gate, null, deployed, number, paths,
+      return { candidateAdmissionPolicyApplicable, candidateAdmissionApplicable, factoryApplicable, requiredPolicyJobs };`);
+  const check = (number, gate, deployed, paths, policy = null) => classify(gate, policy, deployed, number, paths,
     isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable);
   const audit = [".github/workflows/main-merge-audit.yml"];
   assert.deepEqual(check(998, "legacy", false, audit), {
@@ -1512,9 +1512,13 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
   assert.deepEqual(check(929, "legacy", false, audit), {
     candidateAdmissionPolicyApplicable: true, candidateAdmissionApplicable: false, factoryApplicable: false,
   });
-  assert.deepEqual(check(998, "candidateAdmissionPolicyApplicable", true, audit), {
+  const policy = require("../scripts/pr-acceptance-policy.cjs");
+  assert.deepEqual(check(998, "candidateAdmissionPolicyApplicable", true, audit, policy), {
     candidateAdmissionPolicyApplicable: true, candidateAdmissionApplicable: true, factoryApplicable: false,
+    requiredPolicyJobs: policy.REQUIRED_CANDIDATE_ADMISSION_JOBS,
   });
+  assert.throws(() => check(998, "candidateAdmissionPolicyApplicable", true, audit),
+    /Historical candidate admission requirements are unavailable/);
   const migration = ["supabase/migrations/1.sql"];
   assert.equal(check(706, "legacy", false, migration).factoryApplicable, true);
   assert.equal(check(998, "isFactoryAcceptanceApplicable", true, migration).factoryApplicable, true);
