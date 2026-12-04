@@ -1890,3 +1890,43 @@ test("live Admission checks the latest exact identity and does not borrow an old
   assert.equal(await choose(verify), null);
   assert.equal(await choose({ ...verify, verifyCandidateAdmissionBindingArtifact: undefined }), null);
 });
+
+test("historical policy read failure preserves verified Gate scope and still blocks the audit", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("let mergedBaseSha = null;");
+  const end = source.indexOf("// Select one exact CI workflow run", start);
+  assert.ok(start >= 0 && end > start);
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const verification = source.match(/if \(!mergedBaseSha[^\n]+\) \{\n\s+evaluation\.accepted = false;\n\s+evaluation\.failures\.push\(\{ code: 'HISTORICAL_POLICY_UNVERIFIED',[\s\S]*?\}\);\n\s*\}/)?.[0];
+  assert.ok(verification);
+  const loadPolicy = new AsyncFunction("github", "owner", "repo", "core", "resolveMergedBase", "Buffer",
+    source.slice(start, end) + "const evaluation = { accepted: true, failures: [] };\n" + verification +
+    "\nreturn { mergedBaseSha, historicalGate, historicalAdmissionPolicy, historicalAdmissionDeployed, evaluation };");
+  const base = "e".repeat(40);
+  const gate = "candidateAdmissionPolicyApplicable candidateAdmissionApplicable";
+  const expectedPolicy = 'const TRUSTED_ADMISSION_IDENTITY_CONTRACT = "strict-v1";';
+  for (const fault of ["policy", "gate", null]) {
+    const warnings = [];
+    const paths = [];
+    const github = { rest: { repos: { getContent: async ({ path, ref }) => {
+      assert.equal(ref, base);
+      paths.push(path);
+      const isGate = path === ".github/workflows/pr-acceptance.yml";
+      if (fault === (isGate ? "gate" : "policy")) {
+        throw Object.assign(new Error("fixture provider denial"), {status: 403});
+      }
+      return { data: { type: "file", encoding: "base64",
+        content: Buffer.from(isGate ? gate : expectedPolicy).toString("base64") } };
+    } } } };
+    const result = await loadPolicy(github, "owner", "repo", {warning: w => warnings.push(w)}, async () => base, Buffer);
+    assert.equal(result.mergedBaseSha, base);
+    assert.equal(result.historicalGate, fault === "gate" ? null : gate);
+    assert.equal(result.historicalAdmissionDeployed, fault !== "gate");
+    assert.equal(result.historicalAdmissionPolicy, fault ? null : expectedPolicy);
+    assert.equal(result.evaluation.accepted, !fault);
+    assert.deepEqual(result.evaluation.failures.map(x => x.code), fault ? ["HISTORICAL_POLICY_UNVERIFIED"] : []);
+    assert.equal(warnings.length, fault ? 1 : 0);
+    assert.equal(paths.length, fault === "gate" ? 1 : 2);
+  }
+});

@@ -215,6 +215,7 @@ jobs:
             let mergedBaseSha = null;
             let historicalGate = null;
             let historicalAdmissionPolicy = null;
+            let historicalPolicyReadFailed = false;
             let historicalAdmissionDeployed = false;
             const readTrustedFile = async (file, ref) => {
               try {
@@ -232,11 +233,16 @@ jobs:
               mergedBaseSha = await resolveMergedBase();
               if (mergedBaseSha) {
                 historicalGate = await readTrustedFile('.github/workflows/pr-acceptance.yml', mergedBaseSha);
-                historicalAdmissionPolicy = await readTrustedFile('scripts/pr-acceptance-policy.cjs', mergedBaseSha);
-                // The deployed gate defines applicability even if its required workflow is missing.
+                // The deployed gate defines applicability even if another historical read fails.
                 // The immutable policy source selects the identity contract that existed at merge time;
                 // never apply today's stricter matcher retroactively to a legacy admission run.
                 historicalAdmissionDeployed = !!historicalGate?.includes('candidateAdmissionApplicable');
+                try {
+                  historicalAdmissionPolicy = await readTrustedFile('scripts/pr-acceptance-policy.cjs', mergedBaseSha);
+                } catch {
+                  historicalPolicyReadFailed = true;
+                  core.warning('Could not retrieve the immutable historical admission policy; keeping verified Gate scope.');
+                }
               }
             } catch {
               core.warning('Could not retrieve trusted merge base or its deployed policy.');
@@ -560,7 +566,7 @@ jobs:
               mergeable: true,
               draft: false
             });
-            if (!mergedBaseSha || historicalGate === null) {
+            if (!mergedBaseSha || historicalGate === null || historicalPolicyReadFailed) {
               evaluation.accepted = false;
               evaluation.failures.push({ code: 'HISTORICAL_POLICY_UNVERIFIED',
                 detail: 'Could not establish the immutable pre-merge base and its deployed acceptance policy.' });
