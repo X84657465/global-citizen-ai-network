@@ -2562,6 +2562,11 @@ test("roadmap planner rejects foreign PR task markers as queue evidence", async 
   assert.equal((await controller.run({ AGENT_FACTORY_MODE: "plan" })).outputs.created_issue_number, 901);
 });
 
+const recoveryCheck = (runId = "900001") => ({
+  AGENT_FACTORY_MODE: "check", AGENT_FACTORY_RECOVERY_DISPATCH_CAPABLE: "true",
+  GITHUB_RUN_ID: runId, GITHUB_RUN_ATTEMPT: "1", GITHUB_SHA: "a".repeat(40)
+});
+
 test("check schedules a bounded retry only for an unstarted exact candidate with a failed publication dispatch", async () => {
   const repository = "owner/repo";
   const store = fakeStore(awaitingCandidate());
@@ -2569,9 +2574,13 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   let runStatus = "completed";
   let jobConclusion = "failure";
   let currentSha = "b".repeat(40);
+  let recoveryReceipt = "p88-h" + currentSha + "-i42-abcdef123456";
   const calls = [];
   const api = { async request(path) {
     calls.push(path);
+    if (path === "/repos/owner/repo/actions/runs/900001") return {id:900001,run_attempt:1,status:"completed",conclusion:"failure",path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40)};
+    if (path.includes("/runs/900001/attempts/1/jobs?")) return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",status:"completed",conclusion:"failure",run_id:900001,run_attempt:1,steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}]}]};
+    if (path.includes("/runs/900001/artifacts?")) return {total_count:1,artifacts:[{name:"factory-dispatch-v1-r900001-a1-"+recoveryReceipt,expired:false,size_in_bytes:1}]};
     if (path === "/repos/owner/repo/actions/runs/123456") return {id:123456,run_attempt:1,status:runStatus,conclusion:runStatus==="completed"?"failure":null,path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40)};
     if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",status:"completed",conclusion:jobConclusion,run_id:123456,run_attempt:1,steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}]}]};
     if (path.includes("/artifacts?")) return {total_count:1,artifacts:[{name:"factory-dispatch-v1-r123456-a1-p77-h"+"c".repeat(40)+"-i41-abcdef123456",expired:false,size_in_bytes:1}]};
@@ -2580,23 +2589,30 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   }};
   const controller = createAgentFactoryController({store,api,repository,now:()=>clock});
   runStatus = "in_progress";
-  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,"");
+  assert.equal((await controller.run(recoveryCheck())).outputs.recovery_candidate_pr_number,"");
   runStatus = "completed";jobConclusion = "success";
-  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,"");
+  assert.equal((await controller.run(recoveryCheck())).outputs.recovery_candidate_pr_number,"");
   jobConclusion = "failure";currentSha = "c".repeat(40);
-  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,"");
+  assert.equal((await controller.run(recoveryCheck())).outputs.recovery_candidate_pr_number,"");
   currentSha = "b".repeat(40);
-  const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+  const result = await controller.run(recoveryCheck());
   assert.equal(result.outputs.recovery_candidate_pr_number,88);
   assert.equal(result.outputs.recovery_candidate_head_sha,currentSha);
   assert.equal(result.outputs.recovery_candidate_head_ref,"ai-task/issue-42-abcdef123456");
   assert.equal(store.state.tasks["42"].status,"awaiting_ci");
   assert.equal(store.state.tasks["42"].candidate_dispatch_retry_at,new Date(clock).toISOString());
   calls.length = 0;
-  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,"");
+  assert.equal((await controller.run(recoveryCheck())).outputs.recovery_candidate_pr_number,"");
   assert.equal(calls.length,0);
+  assert.deepEqual(store.state.tasks["42"].candidate_dispatch_retry_run,
+    {run_id:"900001",run_attempt:1,base_sha:"a".repeat(40)});
   clock += 900_000;
-  assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,88);
+  assert.equal((await controller.run(recoveryCheck("900002"))).outputs.recovery_candidate_pr_number,"", "accepted recovery delivery must not be repeated");
+  recoveryReceipt = "u88-h" + currentSha + "-i42-abcdef123456";
+  assert.equal((await controller.run(recoveryCheck("900002"))).outputs.recovery_candidate_pr_number,"", "unknown recovery delivery must not be repeated");
+  recoveryReceipt = "";
+  assert.equal((await controller.run(recoveryCheck("900002"))).outputs.recovery_candidate_pr_number,88, "explicitly rejected recovery can be retried");
+  assert.equal(store.state.tasks["42"].candidate_dispatch_retry_run.run_id,"900002");
 });
 
 test("check recovers an unstarted dispatch only with exact durable publication evidence", async () => {
@@ -2643,7 +2659,7 @@ test("check recovers an unstarted dispatch only with exact durable publication e
       throw new Error("unexpected request " + path);
     }};
     const controller = createAgentFactoryController({ store, api, repository, now: () => 1_000_000 });
-    const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+    const result = await controller.run(recoveryCheck());
     assert.equal(result.outputs.recovery_candidate_pr_number, recover ? 88 : "", JSON.stringify(jobs));
     assert.equal(store.writes, recover ? 1 : 0);
     assert.equal(store.state.tasks["42"].status, "awaiting_ci");
@@ -2692,7 +2708,7 @@ test("bounded candidate recovery scan survives restart and advances past ten sta
   }};
   const firstStore = fakeStore(initial);
   const controller = store => createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
-  const first = await controller(firstStore).run({AGENT_FACTORY_MODE:"check"});
+  const first = await controller(firstStore).run(recoveryCheck());
   assert.equal(first.outputs.recovery_candidate_pr_number, "");
   assert.deepEqual(visited, Array.from({length:10},(_,i)=>101+i));
   assert.equal(firstStore.state.system.candidate_dispatch_scan_cursor, 10);
@@ -2700,7 +2716,7 @@ test("bounded candidate recovery scan survives restart and advances past ten sta
   assert.ok(Object.values(firstStore.state.tasks).every(task=>task.candidate_dispatch_retry_at === undefined));
   const reopened = fakeStore(JSON.parse(JSON.stringify(firstStore.state)));
   visited.length = 0;
-  const second = await controller(reopened).run({AGENT_FACTORY_MODE:"check"});
+  const second = await controller(reopened).run(recoveryCheck());
   assert.equal(second.outputs.recovery_candidate_pr_number, 211);
   assert.deepEqual(visited,[111,111], "the recovered run must be revalidated before the retry is persisted");
   assert.equal(reopened.state.system.candidate_dispatch_scan_cursor, 11);
@@ -2728,7 +2744,7 @@ test("retry reconciliation isolates 404 and 410 without weakening global failure
     }},
   });
   const store = fakeStore(fixture(3));
-  const first = await build(store,{1:404,2:410}).run({AGENT_FACTORY_MODE:"check"});
+  const first = await build(store,{1:404,2:410}).run(recoveryCheck());
   assert.equal(first.outputs.requeued_tasks,1);
   assert.equal(first.outputs.retry_lookup_blocked_issues,"1,2");
   assert.equal(store.state.tasks["1"].status,"retry_wait");
@@ -2737,7 +2753,7 @@ test("retry reconciliation isolates 404 and 410 without weakening global failure
   assert.equal(store.writes,1);
   for (const status of [401,403,429,500]) {
     const blocked = fakeStore(fixture(3));
-    await assert.rejects(build(blocked,{2:status}).run({AGENT_FACTORY_MODE:"check"}),new RegExp("HTTP " + status));
+    await assert.rejects(build(blocked,{2:status}).run(recoveryCheck()),new RegExp("HTTP " + status));
     assert.equal(blocked.writes,0);
     assert.equal(blocked.state.tasks["1"].status,"retry_wait");
   }
@@ -2747,13 +2763,13 @@ test("retry reconciliation isolates 404 and 410 without weakening global failure
   const backlog = fakeStore(backlogState);
   const errors = Object.fromEntries(Array.from({length:100},(_,i)=>[i+1,404]));
   const visited = [];
-  const passOne = await build(backlog,errors,visited).run({AGENT_FACTORY_MODE:"check"});
+  const passOne = await build(backlog,errors,visited).run(recoveryCheck());
   assert.equal(passOne.outputs.requeued_tasks,0);
   assert.equal(visited.length,100);
   assert.equal(backlog.state.system.retry_reconciliation_cursor,100);
   const reopened = fakeStore(JSON.parse(JSON.stringify(backlog.state)));
   visited.length=0;
-  const passTwo = await build(reopened,errors,visited).run({AGENT_FACTORY_MODE:"check"});
+  const passTwo = await build(reopened,errors,visited).run(recoveryCheck());
   assert.equal(passTwo.outputs.requeued_tasks,1);
   assert.equal(visited[0],101);
   assert.equal(visited.length,100);
@@ -2791,10 +2807,10 @@ test("retry reconciliation rechecks terminal source evidence before durable writ
     }};
     const controller = createAgentFactoryController({store,api,repository:"owner/repo",now:()=>100_000});
     if (writes === 0) {
-      await assert.rejects(controller.run({AGENT_FACTORY_MODE:"check"}), /HTTP|mismatched Issue evidence/);
+      await assert.rejects(controller.run(recoveryCheck()), /HTTP|mismatched Issue evidence/);
       assert.equal(store.state.tasks["2"].status,"retry_wait");
     } else {
-      const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+      const result = await controller.run(recoveryCheck());
       assert.equal(store.state.tasks["2"].status,"queued");
       assert.equal(result.outputs.retry_lookup_blocked_issues, ["untrusted",404,410].includes(latest) ? "1" : "");
       assert.equal(result.outputs.superseded_tasks, expected === "superseded" ? 1 : 0);
@@ -2828,7 +2844,7 @@ test("retry reconciliation performs no durable writes when a later final Issue r
     };
   }};
   const controller = createAgentFactoryController({store,api,repository:"owner/repo",now:()=>100_000});
-  await assert.rejects(controller.run({AGENT_FACTORY_MODE:"check"}),/HTTP 503 on final source recheck/);
+  await assert.rejects(controller.run(recoveryCheck()),/HTTP 503 on final source recheck/);
   assert.equal(reads.get(41),3);
   assert.equal(reads.get(42),3);
   assert.equal(store.writes,0,"a later provider failure must not leave earlier tasks partially superseded");
@@ -2856,7 +2872,7 @@ test("retry reconciliation rechecks a closed Issue immediately before supersedin
     };
   }};
   const controller = createAgentFactoryController({store,api,repository:"owner/repo",now:()=>100_000});
-  const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+  const result = await controller.run(recoveryCheck());
   assert.equal(reads,3);
   assert.equal(result.outputs.requeued_tasks,1);
   assert.equal(result.outputs.superseded_tasks,0);
@@ -2889,7 +2905,7 @@ test("candidate recovery isolates missing run, job and PR evidence without consu
     }},
   });
   const store = fakeStore(fixture(4));
-  const first = await build(store,{1:{kind:"run",status:404},2:{kind:"jobs",status:410},3:{kind:"pull",status:404}}).run({AGENT_FACTORY_MODE:"check"});
+  const first = await build(store,{1:{kind:"run",status:404},2:{kind:"jobs",status:410},3:{kind:"pull",status:404}}).run(recoveryCheck());
   assert.equal(first.outputs.recovery_candidate_pr_number,204);
   assert.equal(first.outputs.recovery_lookup_blocked_issues,"1,2,3");
   assert.equal(store.writes,1);
@@ -2897,16 +2913,16 @@ test("candidate recovery isolates missing run, job and PR evidence without consu
   assert.equal(store.state.tasks["4"].candidate_dispatch_retry_at,new Date(1_000_000).toISOString());
   for (const failure of [{status:401},{status:403},{status:429},{status:500},{status:404,rateLimited:true}]) {
     const global = fakeStore(fixture(2));
-    await assert.rejects(build(global,{1:{kind:"run",...failure}}).run({AGENT_FACTORY_MODE:"check"}),/HTTP/);
+    await assert.rejects(build(global,{1:{kind:"run",...failure}}).run(recoveryCheck()),/HTTP/);
     assert.equal(global.writes,0);
   }
   const backlog = fakeStore(fixture(11));
   const blocked = Object.fromEntries(Array.from({length:10},(_,i)=>[i+1,{kind:"run",status:404}]));
-  const passOne = await build(backlog,blocked).run({AGENT_FACTORY_MODE:"check"});
+  const passOne = await build(backlog,blocked).run(recoveryCheck());
   assert.equal(passOne.outputs.recovery_candidate_pr_number,"");
   assert.equal(backlog.state.system.candidate_dispatch_scan_cursor,10);
   const reopened = fakeStore(JSON.parse(JSON.stringify(backlog.state)));
-  const passTwo = await build(reopened,blocked).run({AGENT_FACTORY_MODE:"check"});
+  const passTwo = await build(reopened,blocked).run(recoveryCheck());
   assert.equal(passTwo.outputs.recovery_candidate_pr_number,211);
   assert.equal(reopened.state.system.candidate_dispatch_scan_cursor,11);
   assert.ok(Object.values(reopened.state.tasks).slice(0,10).every(task=>task.candidate_dispatch_retry_at===undefined));
@@ -2952,7 +2968,7 @@ test("candidate recovery checks the exact original attempt and every bounded lat
       throw Error("unexpected request "+path);
     }};
     const controller=createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
-    const result=await controller.run({AGENT_FACTORY_MODE:"check"});
+    const result=await controller.run(recoveryCheck());
     assert.equal(result.outputs.recovery_candidate_pr_number,recover?88:"",JSON.stringify(opts));
     assert.equal(store.writes,Number(recover));
     assert.equal(Boolean(store.state.tasks["42"].candidate_dispatch_retry_at),recover);
@@ -2998,7 +3014,7 @@ test("candidate recovery distinguishes a successful rerun for another exact cand
       throw Error("unexpected "+path);
     }};
     const controller=createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
-    const result=await controller.run({AGENT_FACTORY_MODE:"check"});
+    const result=await controller.run(recoveryCheck());
     assert.equal(result.outputs.recovery_candidate_pr_number,recover?88:"",JSON.stringify(opts));
     assert.equal(store.writes,Number(recover));
   }
@@ -3036,7 +3052,7 @@ test("candidate recovery fences partial dispatch receipts on the original attemp
       throw Error("unexpected " + path);
     }};
     const controller=createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
-    const result=await controller.run({AGENT_FACTORY_MODE:"check"});
+    const result=await controller.run(recoveryCheck());
     assert.equal(result.outputs.recovery_candidate_pr_number,recover?88:"",receiptIdentity);
     assert.equal(store.writes,Number(recover));
   }
