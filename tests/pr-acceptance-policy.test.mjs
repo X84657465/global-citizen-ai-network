@@ -1244,14 +1244,15 @@ test("merge audit selects one historical attempt with the Linux quality alias an
     job(attempt, linux),
     ...requiredSteps.map(({ name, steps }, index) => job(attempt, name, index === 1 && !includeVerifier ? [] : steps)),
   ];
-  let firstAttemptJobs = jobs(1, true);
+  const firstAttemptJobs = jobs(1, true);
+  let secondAttemptJobs = jobs(2, false);
   const github = {
     request: async (_, { attempt_number }) => ({ data: { ...run, run_attempt: attempt_number, status: "completed",
       conclusion: "success", run_started_at: started, updated_at: `2026-12-02T0${attempt_number + 1}:30:00Z` } }),
     rest: { actions: {
       listWorkflowRuns: async () => ({ data: { workflow_runs: [run] } }),
       listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
-        jobs: attempt_number === 1 ? firstAttemptJobs : jobs(2, false)
+        jobs: attempt_number === 1 ? firstAttemptJobs : secondAttemptJobs
       } }),
     } },
   };
@@ -1267,7 +1268,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   assert.equal(result.jobs[0].name, linux);
   assert.deepEqual(result.jobs[2].steps, [], "the isolated verifier job conclusion is authoritative when the Jobs API omits step projections");
 
-  firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
+  secondAttemptJobs = [...secondAttemptJobs, job(2, quality)];
   const duplicateResult = await select(input);
   assert.notEqual(duplicateResult.conclusion, "success", "two names for the same gate must not be accepted");
 });
@@ -1346,7 +1347,7 @@ test("bootstrap bridge accepts a unique Linux quality job but rejects missing TA
   ci.jobs.push({ ...ci.jobs[1], name: REQUIRED_CI_JOBS[1] });
   assert.equal(bridge(input).accepted, false);
   ci.jobs.pop();
-  ci.jobs.at(-1).steps.at(-1).conclusion = "skipped";
+  ci.jobs.at(-1).conclusion = "skipped";
   assert.equal(bridge(input).accepted, false);
 });
 
