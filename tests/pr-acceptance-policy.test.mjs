@@ -1761,7 +1761,9 @@ test("trusted admission metadata-only marker distinguishes PR metadata edits fro
   const source = await readFile(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8");
   const runName = source.split("\n").find(line => line.startsWith("run-name:"));
   assert.ok(runName, "trusted admission must define an explicit run name");
-  assert.ok(runName.includes("github.event.action == 'edited'"));
+  assert.match(runName,
+    /github\.event\.action == 'edited' && !github\.event\.changes\.base\.ref\.from && 'METADATA-ONLY/,
+    "only edited events without a base-ref change may receive the metadata-only marker");
   assert.ok(runName.includes("github.event.changes.base.ref.from"),
     "base-ref edits must not receive the metadata-only marker");
 
