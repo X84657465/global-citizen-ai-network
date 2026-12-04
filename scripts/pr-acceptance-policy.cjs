@@ -428,7 +428,7 @@ function matchesTrustedCandidateAdmissionRun(run, identity) {
       run.head_branch !== headRef ||
       normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
       !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
-      (run.repository != null && run.repository.id !== baseRepoId)) return false;
+      !Number.isSafeInteger(run.repository?.id) || run.repository.id !== baseRepoId) return false;
 
   const nestedAssociations = Array.isArray(run.pull_requests) ? run.pull_requests : [];
   if (nestedAssociations.length > 0) {
