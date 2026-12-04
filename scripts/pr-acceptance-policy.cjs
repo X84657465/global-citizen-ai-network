@@ -269,6 +269,19 @@ function evaluateAcceptance(input) {
         failures.push({ code: "CANDIDATE_POLICY_JOB_NOT_SUCCESS", detail: required.name + ": exact-run successful evidence required." });
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
+      // The Jobs API may omit or lag step projections for a successful job.
+      // An explicitly unsuccessful or duplicate critical step is not missing
+      // evidence: it contradicts the job summary and must keep the Gate closed.
+      const criticalSteps = REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS
+        .find(previous => previous.name === required.name)?.steps ?? [];
+      for (const name of criticalSteps) {
+        const projected = steps.filter(step => step?.name === name);
+        if (projected.length > 1 || projected.some(step =>
+          typeof step.conclusion === "string" && step.conclusion !== "" && step.conclusion !== "success")) {
+          failures.push({ code: "CANDIDATE_POLICY_STEP_NOT_SUCCESS",
+            detail: required.name + ": " + name + ": projected evidence contradicts the successful job." });
+        }
+      }
       for (const name of required.steps) {
         const matches = steps.filter(step => step?.name === name);
         if (matches.length !== 1 || matches[0].status !== "completed" || matches[0].conclusion !== "success") {

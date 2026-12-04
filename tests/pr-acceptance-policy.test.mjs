@@ -699,7 +699,7 @@ test("candidate admission policy trusts exact-run producer and isolated verifier
   const cases = [
     "missing", "valid", "producer-skipped", "verifier-skipped", "wrong-attempt",
     "duplicate-producer", "duplicate-verifier", "empty-step-projections",
-    "pending-null-step-projections", "unrelated"
+    "pending-null-step-projections", "verifier-step-failed", "producer-step-skipped", "duplicate-verifier-step", "unrelated"
   ];
   for (const name of cases) {
     const input = valid({ candidateAdmissionPolicyApplicable: name !== "unrelated" });
@@ -722,6 +722,16 @@ test("candidate admission policy trusts exact-run producer and isolated verifier
     if (name === "pending-null-step-projections") {
       producer.steps = [{ name: "Upload candidate admission policy TAP", status: "pending", conclusion: null }];
       verifier.steps = [{ name: "Verify candidate-controlled TAP in isolated job", status: "in_progress", conclusion: null }];
+    }
+    if (name === "verifier-step-failed") {
+      verifier.steps = [{ name: "Verify candidate-controlled TAP in isolated job", status: "completed", conclusion: "failure" }];
+    }
+    if (name === "producer-step-skipped") {
+      producer.steps = [{ name: "Upload candidate admission policy TAP", status: "completed", conclusion: "skipped" }];
+    }
+    if (name === "duplicate-verifier-step") {
+      verifier.steps = Array.from({ length: 2 }, () =>
+        ({ name: "Verify candidate-controlled TAP in isolated job", status: "completed", conclusion: "success" }));
     }
     const accepted = evaluateAcceptance(input).accepted;
     assert.equal(accepted, name === "valid" || name === "empty-step-projections" ||
