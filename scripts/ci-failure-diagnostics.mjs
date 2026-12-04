@@ -35,17 +35,19 @@ const trusted = {
   workflow_id: 0,
   head_branch: env.GITHUB_REF_NAME,
 };
-const metadataValid = isObject(metadata) && Number.isSafeInteger(metadata.id) && metadata.id > 0 &&
-  Number.isSafeInteger(metadata.run_attempt) && metadata.run_attempt > 0 &&
-  typeof metadata.status === "string" && metadata.status !== "" && /^[a-f0-9]{40}$/i.test(metadata.head_sha ?? "");
+const metadataHasSha = typeof metadata?.head_sha === "string" && /^[a-f0-9]{40}$/i.test(metadata.head_sha);
+const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
+const metadataValid = isObject(metadata) && positiveInteger(metadata.id) &&
+  positiveInteger(metadata.run_attempt) && metadataHasSha &&
+  typeof metadata.status === "string" && metadata.status !== "";
 if (!metadataValid) unavailable("run_metadata", metadata === undefined ? "UnreadablePayload" : "MalformedPayload");
 // An explicit conflicting SHA is not "unavailable," even when other fields are malformed.
-if (/^[a-f0-9]{40}$/i.test(metadata?.head_sha ?? "") &&
+if (metadataHasSha &&
     metadata.head_sha.toLowerCase() !== trusted.head_sha?.toLowerCase()) {
   throw new Error("Stale CI evidence rejected: run SHA differs from expected head SHA.");
 }
-if (metadataValid && ((env.GITHUB_RUN_ID && metadata.id !== trusted.id) ||
-    (env.GITHUB_RUN_ATTEMPT && metadata.run_attempt !== trusted.run_attempt))) {
+if ((env.GITHUB_RUN_ID && positiveInteger(metadata?.id) && metadata.id !== trusted.id) ||
+    (env.GITHUB_RUN_ATTEMPT && positiveInteger(metadata?.run_attempt) && metadata.run_attempt !== trusted.run_attempt)) {
   throw new Error("Stale CI evidence rejected: run ID or attempt differs from the workflow context.");
 }
 const metadataVerified = metadataValid && capture.run_metadata?.status !== "UNAVAILABLE";

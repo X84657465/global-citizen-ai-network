@@ -276,6 +276,19 @@ test("diagnostics CLI preserves minimal evidence for null captures and rejects a
   }
   assert.deepEqual(report.failed_steps, []);
   rmSync(output);
+  writeFileSync(files.CI_RUN_JSON, JSON.stringify(run({ id: 202, run_attempt: 2, head_sha: [sha] })));
+  const malformed = execute();
+  assert.equal(malformed.status, 0, malformed.stderr);
+  const malformedReport = JSON.parse(readFileSync(output, "utf8"));
+  assert.equal(malformedReport.capture_sources.run_metadata.error_class, "MalformedPayload");
+  assert.equal(malformedReport.exact_sha_match, false);
+  assert.equal(malformedReport.complete_ci_pass, false);
+  rmSync(output);
+  writeFileSync(files.CI_RUN_JSON, JSON.stringify(run({ id: 202, run_attempt: 1, status: null })));
+  const wrongAttempt = execute();
+  assert.notEqual(wrongAttempt.status, 0);
+  assert.match(wrongAttempt.stderr, /run ID or attempt differs/);
+  assert.equal(existsSync(output), false, "must not publish a report for an explicitly wrong attempt");
   writeFileSync(files.CI_RUN_JSON, JSON.stringify(run({ head_sha: "b".repeat(40) })));
   assert.notEqual(execute().status, 0);
   assert.equal(existsSync(output), false, "must not publish a report for a stale run");
