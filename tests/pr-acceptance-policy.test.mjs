@@ -1765,3 +1765,18 @@ test("merge audit selects the identity matcher from the immutable merged-base po
   assert.match(source, /historicalAdmissionIdentityContract \? selectCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun/);
   assert.match(source, /pr\.base\?\.ref !== 'main'/);
 });
+
+test("merge audit refuses unknown or malformed explicit admission identity contracts", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const historicalAdmissionIdentityContract =");
+  const end = source.indexOf("const selectedAdmissionAttempt =", start);
+  assert.ok(start >= 0 && end > start);
+  const strict = () => "strict", legacy = () => "legacy";
+  const choose = new Function("historicalAdmissionPolicy", "selectCandidateAdmissionRun", "selectHistoricalCandidateAdmissionRun", source.slice(start, end) + "return selectAdmissionRun;");
+  assert.equal(choose("legacy policy source", strict, legacy), legacy);
+  assert.equal(choose('const TRUSTED_ADMISSION_IDENTITY_CONTRACT = "strict-v1";', strict, legacy), strict);
+  assert.equal(choose(null, strict, legacy), null);
+  assert.equal(choose('const TRUSTED_ADMISSION_IDENTITY_CONTRACT = "strict-v2";', strict, legacy), null);
+  assert.equal(choose('const TRUSTED_ADMISSION_IDENTITY_CONTRACT = null;', strict, legacy), null);
+});

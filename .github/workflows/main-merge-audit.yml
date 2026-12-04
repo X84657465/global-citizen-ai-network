@@ -380,8 +380,10 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
-              const historicalAdmissionIdentityContract = historicalAdmissionPolicy?.includes('TRUSTED_ADMISSION_IDENTITY_CONTRACT = "strict-v1"');
-              const selectAdmissionRun = historicalAdmissionPolicy
+              const historicalAdmissionIdentityContract = /(?:^|\n)\s*const TRUSTED_ADMISSION_IDENTITY_CONTRACT\s*=\s*"strict-v1"\s*;/.test(historicalAdmissionPolicy || '');
+              const hasExplicitAdmissionIdentityContract = historicalAdmissionPolicy?.includes('TRUSTED_ADMISSION_IDENTITY_CONTRACT');
+              const selectAdmissionRun = historicalAdmissionPolicy &&
+                (!hasExplicitAdmissionIdentityContract || historicalAdmissionIdentityContract)
                 ? (historicalAdmissionIdentityContract ? selectCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun)
                 : null;
               const selectedAdmissionAttempt = mergedBaseSha && selectAdmissionRun ? await selectAdmissionRun(admissionRuns, {
