@@ -42,7 +42,11 @@ function fakeStore(initialState, options = {}) {
       state = nextState;
       if (options.writeThenThrowAt === writes) {
         if (typeof options.compressedAfterWrite === "boolean") compressed = options.compressedAfterWrite;
-        throw new Error("injected ambiguous state write failure");
+        const error = new Error("injected ambiguous state write failure");
+        error.expectedCompressed = typeof options.expectedCompressedOnWrite === "boolean"
+          ? options.expectedCompressedOnWrite
+          : compressed;
+        throw error;
       }
       return { state, ...encoding() };
     },
@@ -2390,19 +2394,18 @@ test("operator recovery reconciles an ambiguous write only after exact durable r
   assert.equal(store.writes, 1);
 });
 
-test("operator recovery does not accept matching JSON after an ambiguous write with a different persisted encoding", async () => {
+test("operator recovery accepts exact ambiguous raw-to-gzip persistence using the attempted encoding", async () => {
   const store = fakeStore(quarantinedTaskState(), {
     writeThenThrowAt: 1,
     initialCompressed: false,
     compressedAfterWrite: true,
+    expectedCompressedOnWrite: true,
   });
   const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 2000 });
 
-  await assert.rejects(
-    controller.run(operatorRecoveryEnv()),
-    /injected ambiguous state write failure/,
-  );
-  assert.equal(store.state.state_version, 1, "the fixture simulates a state payload that was persisted");
+  const result = await controller.run(operatorRecoveryEnv());
+  assert.equal(result.outputs.recovered, true);
+  assert.equal(result.state.state_version, 1);
   assert.equal(store.writes, 1);
 });
 
