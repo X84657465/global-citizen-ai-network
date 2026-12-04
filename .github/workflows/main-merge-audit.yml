@@ -42,7 +42,7 @@ jobs:
           script: |
             const path = require('path');
             const vm = require('node:vm');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -248,13 +248,18 @@ jobs:
               (prNumber === 929 || !!historicalGate?.includes('candidateAdmissionPolicyApplicable')) &&
               (!admissionFilesComplete || isCandidateAdmissionPolicyApplicable(admissionChangedPaths));
             const historicalCandidateAdmissionJobs = historicalPolicy?.REQUIRED_CANDIDATE_ADMISSION_JOBS;
+            // PR #929 bootstrapped this lane before the policy module exported historical
+            // requirements. Preserve its exact original contract as an explicit frozen exception.
+            const requiredCandidateAdmissionJobs = prNumber === 929
+              ? REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS
+              : historicalCandidateAdmissionJobs;
             const historicalCandidateAdmissionPolicyAvailable =
-              Array.isArray(historicalCandidateAdmissionJobs) && historicalCandidateAdmissionJobs.length > 0;
+              Array.isArray(requiredCandidateAdmissionJobs) && requiredCandidateAdmissionJobs.length > 0;
             if (candidateAdmissionPolicyApplicable && !historicalCandidateAdmissionPolicyAvailable) {
               throw new Error('Historical candidate admission requirements are unavailable; refusing to substitute current policy.');
             }
             const requiredPolicyJobs = candidateAdmissionPolicyApplicable
-              ? historicalCandidateAdmissionJobs
+              ? requiredCandidateAdmissionJobs
               : [];
             const ciAttempt = await selectPreMergeAttempt({
               workflow, workflowPath: '.github/workflows/ci.yml', event: 'pull_request',
