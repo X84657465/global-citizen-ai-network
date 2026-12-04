@@ -1285,7 +1285,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.ok(liveFilterStart >= 0 && liveFilterEnd > liveFilterStart);
   const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
     liveWorkflow.slice(liveFilterStart, liveFilterEnd) + "return matchingAdmissionRuns;");
-  const livePolicy = { matchesTrustedCandidateAdmissionRun };
+  const livePolicy = { matchesTrustedCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun };
   const titleOnly = { ...historical, pull_requests: [] };
   assert.deepEqual(filterLive([titleOnly], identity, livePolicy), [],
     "live Gate must not use the historical title-only compatibility path");
@@ -1295,7 +1295,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const newerMetadataOnlyLive = { ...associated, id: associated.id + 1, conclusion: "skipped",
     display_title: "METADATA-ONLY — Factory Trusted Candidate Admission — PR #929",
     created_at: "2026-12-05T20:00:00Z" };
-  const livePolicyWithMarker = { ...livePolicy, isMetadataOnlyTrustedCandidateAdmissionRun };
+  const livePolicyWithMarker = livePolicy;
   assert.deepEqual(filterLive([newerMetadataOnlyLive, associated], associatedIdentity, livePolicyWithMarker), [associated],
     "live Acceptance Gate must ignore only explicitly marked metadata-only runs");
   assert.deepEqual(filterLive([newerMetadataOnlyLive], associatedIdentity, livePolicyWithMarker), [],
