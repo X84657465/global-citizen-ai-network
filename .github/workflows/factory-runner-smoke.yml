@@ -7,6 +7,11 @@ on:
     paths:
       - .github/workflows/factory-runner-smoke.yml
   workflow_dispatch:
+    inputs:
+      expected_state_version:
+        description: "Optional: exact #100 version for a read-only cutover preview"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -18,6 +23,7 @@ concurrency:
 jobs:
   windows-runner-smoke:
     name: Windows self-hosted runner smoke
+    if: github.event_name != 'workflow_dispatch' || inputs.expected_state_version == ''
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 5
     steps:
@@ -33,3 +39,68 @@ jobs:
           node --version
           git --version
           Write-Host "RUNNER_SMOKE_PASSED: $env:GITHUB_SHA"
+
+  state-cutover-preview:
+    name: Read-only Factory state cutover preview
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'X84657465/global-citizen-ai-network' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      inputs.expected_state_version != ''
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    concurrency:
+      group: global-citizen-ai-network-self-hosted-runner
+      queue: max
+      cancel-in-progress: false
+    steps:
+      - name: Verify exact-main sparse controller checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            lib
+      - name: Check the state preview without persisting
+        uses: actions/github-script@v7
+        env:
+          EXPECTED_STATE_VERSION: ${{ inputs.expected_state_version }}
+        with:
+          script: |
+            const { gzipSync, gunzipSync } = require('node:zlib');
+            const { execFileSync } = require('node:child_process');
+            const version = Number(process.env.EXPECTED_STATE_VERSION);
+            if (!/^[1-9][0-9]*$/.test(process.env.EXPECTED_STATE_VERSION ?? '') || !Number.isSafeInteger(version)) {
+              throw new Error('Expected state version must be a positive integer.');
+            }
+            const local = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+            const { data: branch } = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
+            if (local !== context.sha || branch.commit?.sha !== context.sha) throw new Error('Checkout or main is stale.');
+            const { data: issue } = await github.rest.issues.get({ ...context.repo, issue_number: 100 });
+            if (issue.number !== 100 || issue.state !== 'open' || issue.pull_request ||
+                issue.title !== '[AI Factory State] Durable scheduler and circuit-breaker state') {
+              throw new Error('Expected the existing Factory state Issue.');
+            }
+            const body = issue.body;
+            const marker = typeof body === 'string' ? /^([\s\S]*?)<!-- agent-factory-state:([A-Za-z0-9+/=]+) -->$/.exec(body) : null;
+            if (!marker || body.length > 60000 || marker[1].includes('<!-- agent-factory-state')) throw new Error('Expected one bounded original state marker.');
+            const raw = Buffer.from(marker[2], 'base64');
+            if (raw.toString('base64') !== marker[2]) throw new Error('Invalid state encoding.');
+            const state = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw));
+            if (state.schema_version !== 3 || state.state_version !== version || state.active_task !== null ||
+                !Array.isArray(state.processed_events) || state.processed_events.length >= 500 ||
+                state.processed_events.some(x => typeof x !== 'string') ||
+                new Set(state.processed_events).size !== state.processed_events.length) {
+              throw new Error('State is stale, invalid, already full, or has active work.');
+            }
+            const zipped = gzipSync(raw);
+            if (!gunzipSync(zipped, { maxOutputLength: 262144 }).equals(raw)) throw new Error('Preview is not lossless.');
+            const projected = (marker[1] + '<!-- agent-factory-state-gzip:' + zipped.toString('base64') + ' -->').length;
+            if (projected >= body.length || projected > 60000) throw new Error('Preview does not free capacity.');
+            core.info(JSON.stringify({ version, originalChars: body.length, projectedChars: projected, replayKeys: state.processed_events.length, writes: 0 }));
