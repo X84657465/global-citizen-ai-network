@@ -250,10 +250,11 @@ jobs:
             const historicalCandidateAdmissionJobs = historicalPolicy?.REQUIRED_CANDIDATE_ADMISSION_JOBS;
             const historicalCandidateAdmissionPolicyAvailable =
               Array.isArray(historicalCandidateAdmissionJobs) && historicalCandidateAdmissionJobs.length > 0;
+            if (candidateAdmissionPolicyApplicable && !historicalCandidateAdmissionPolicyAvailable) {
+              throw new Error('Historical candidate admission requirements are unavailable; refusing to substitute current policy.');
+            }
             const requiredPolicyJobs = candidateAdmissionPolicyApplicable
-              ? (historicalCandidateAdmissionPolicyAvailable
-                ? historicalCandidateAdmissionJobs
-                : REQUIRED_CANDIDATE_ADMISSION_JOBS)
+              ? historicalCandidateAdmissionJobs
               : [];
             const ciAttempt = await selectPreMergeAttempt({
               workflow, workflowPath: '.github/workflows/ci.yml', event: 'pull_request',
