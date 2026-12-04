@@ -2448,7 +2448,11 @@ test("main-push system-health success resets the breaker only for the exact curr
         if (path === "/repos/owner/repo/git/ref/heads/main") return { object: { sha } };
         if (path === "/repos/owner/repo/actions/runs/555100/attempts/1/jobs?per_page=100") {
           const result = systemHealthJobs(555100, 1, sha);
-          delete result.jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]).steps;
+          result.jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]).steps = [{
+            name: "Verify Windows Runner, Docker and Ollama",
+            status: "completed",
+            conclusion: null,
+          }];
           return result;
         }
         if (path === "/repos/owner/repo/actions/jobs/3") {
