@@ -805,8 +805,10 @@ test("queue selection and candidate resolution agree for raw and gzip without ne
 
 test("production compressed V2 writes remain behind the shared serialized Runner queue", () => {
   const controller = readFileSync(new URL("../scripts/agent-factory-v2-controller.mjs", import.meta.url), "utf8");
-  assert.match(controller, /allowCompressedWrites:\s*true/,
-    "the V2 production controller must opt in to bounded compressed writes");
+  assert.match(controller, /allowCompressedWrites:\s*process\.env\.AGENT_FACTORY_ALLOW_COMPRESSED_WRITES\s*===\s*"true"/,
+    "the V2 production controller must require an explicit compressed-writer rollout flag");
+  assert.doesNotMatch(controller, /allowCompressedWrites:\s*true\s*[,}]/,
+    "the production controller must not enable compressed writes unconditionally");
 
   const workflowDirectory = fileURLToPath(new URL("../.github/workflows/", import.meta.url));
   const workflowFiles = readdirSync(workflowDirectory).filter(name => name.endsWith(".yml"));
