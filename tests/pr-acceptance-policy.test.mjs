@@ -1280,6 +1280,20 @@ test("post-merge audit selects a valid historical admission on page two after 10
     "a later workflow-level SKIPPED run from an edited event cannot shadow successful exact-identity admission evidence");
   assert.deepEqual(filterLive([laterSkipped], associatedIdentity, livePolicy), [],
     "SKIPPED alone is never treated as trusted admission evidence");
+  const laterStartupFailure = {
+    ...associated, id: 44, conclusion: "startup_failure",
+    created_at: "2026-12-05T00:01:00Z"
+  };
+  assert.deepEqual(filterLive([associated, laterStartupFailure], associatedIdentity, livePolicy), [associated],
+    "a later workflow-level STARTUP_FAILURE without candidate jobs cannot shadow successful exact-identity admission evidence");
+  assert.deepEqual(filterLive([laterStartupFailure], associatedIdentity, livePolicy), [],
+    "STARTUP_FAILURE alone is never treated as trusted admission evidence");
+  const laterExecutionFailure = {
+    ...associated, id: 45, conclusion: "failure",
+    created_at: "2026-12-05T00:02:00Z"
+  };
+  assert.deepEqual(filterLive([associated, laterExecutionFailure], associatedIdentity, livePolicy), [laterExecutionFailure],
+    "an actual executed FAILURE remains eligible and must shadow older success");
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
