@@ -459,7 +459,9 @@ test("daily report retains the latest exact-head Preflight result even when an e
     id: 107, run_attempt: 2, head_sha: head, head_branch: "factory/work",
     event: "pull_request", path: ".github/workflows/agent-task-preflight.yml@factory/work",
     status: "completed", conclusion: "failure", created_at: "2026-11-28T00:30:00Z",
-    pull_requests: [{ number: 7, head: { ref: "factory/work" }, base: { ref: "main" } }],
+    pull_requests: [{ number: 7,
+      head: { ref: "factory/work", repo: { id: 11 } },
+      base: { ref: "main", repo: { id: 22 } } }],
   };
   const older = { ...newer, id: 106, conclusion: "success", created_at: "2026-11-28T00:15:00Z" };
   api.request = async (suffix) => {
