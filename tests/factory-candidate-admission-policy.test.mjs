@@ -140,7 +140,7 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
   // JSON string syntax is the YAML double-quoted scalar subset used here. This
   // test also runs in a TAP job without npm dependencies.
   assert.equal(JSON.parse(scalar),
-    "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}");
+    "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.event.pull_request.base.sha }}");
 });
 
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
@@ -249,7 +249,7 @@ test("Factory publication contract receives explicit syntax validation and path-
 });
 
 test("trusted admission policy is checked from base before candidate checkout", () => {
-  assert.match(workflow, /name: Checkout trusted base policy\n[\s\S]*?ref: \$\{\{ github.sha \}\}/);
+  assert.match(workflow, /name: Checkout trusted base policy\n[\s\S]*?ref: \$\{\{ github.event.pull_request.base.sha \}\}/);
   assert.match(workflow, /working-directory: candidate/);
   assert.match(workflow, /name: Verify admission policy from trusted base before candidate checkout\n        working-directory: \./);
   assert.ok(workflow.indexOf("Verify admission policy from trusted base before candidate checkout") < workflow.indexOf("Checkout exact admitted candidate"));
@@ -417,7 +417,7 @@ test("OIDC admission is candidate-scoped and fails closed when a changed contrac
   assert.ok(scopeStep, "OIDC scope must be resolved before validation");
   assert.match(scopeStep, /compare\/\$\(\$env:EXPECTED_BASE\)\.\.\.\$\(\$env:EXPECTED_HEAD\)/);
   assert.doesNotMatch(scopeStep, /pulls\/\$env:PR_NUMBER\/files/);
-  assert.match(scopeStep, /EXPECTED_BASE: \$\{\{ github.sha \}\}/);
+  assert.match(scopeStep, /EXPECTED_BASE: \$\{\{ github.event.pull_request.base.sha \}\}/);
   assert.match(scopeStep, /EXPECTED_HEAD: \$\{\{ github.event.pull_request.head.sha \}\}/);
   assert.match(scopeStep, /\$pr.changed_files -gt 300/);
   assert.match(scopeStep, /\$changedFiles.Count -ne \$pr.changed_files/);
