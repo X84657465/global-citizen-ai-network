@@ -207,16 +207,19 @@ jobs:
                 // The gate's immutable revision determines whether this PR uses the candidate TAP lane.
                 // Do not load/evaluate an unrelated historical policy module for PRs outside that lane.
                 if (prNumber === 929 || historicalGate?.includes('candidateAdmissionPolicyApplicable')) {
-                  const historicalPolicySource = await readTrustedFile('scripts/pr-acceptance-policy.cjs', mergedBaseSha);
-                  if (historicalPolicySource) {
-                    // Historical evidence must be evaluated against the policy that existed at merge base,
-                    // not today's policy module. Run only the trusted immutable-main source in an isolated VM.
-                    const historicalPolicyModule = { exports: {} };
-                    vm.runInNewContext(historicalPolicySource, {
-                      module: historicalPolicyModule,
-                      exports: historicalPolicyModule.exports
-                    });
-                    historicalPolicy = historicalPolicyModule.exports;
+                  try {
+                    const historicalPolicySource = await readTrustedFile('scripts/pr-acceptance-policy.cjs', mergedBaseSha);
+                    if (historicalPolicySource) {
+                      // Evaluate only the trusted immutable-main revision, with a bounded synchronous budget.
+                      const historicalPolicyModule = { exports: {} };
+                      vm.runInNewContext(historicalPolicySource, {
+                        module: historicalPolicyModule,
+                        exports: historicalPolicyModule.exports
+                      }, { timeout: 1000 });
+                      historicalPolicy = historicalPolicyModule.exports;
+                    }
+                  } catch {
+                    core.warning('Could not load historical TAP requirements from the trusted revision.');
                   }
                 }
                 // The deployed gate defines applicability even if its required workflow is missing.

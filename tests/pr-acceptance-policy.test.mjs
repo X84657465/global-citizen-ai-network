@@ -1221,6 +1221,42 @@ test("acceptance follows all Compare pages with the same SHAs and uses only the 
   assert.equal(calls, 3);
 });
 
+test("unavailable historical TAP policy keeps the verified Gate and Admission scope", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const vm = await import("node:vm");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("let mergedBaseSha = null;");
+  const end = source.indexOf("// Select one exact CI workflow run", start);
+  assert.ok(start >= 0 && end > start);
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const loadPolicy = new AsyncFunction("github", "owner", "repo", "core", "resolveMergedBase", "prNumber", "vm", "Buffer",
+    source.slice(start, end) + "return { mergedBaseSha, historicalGate, historicalPolicy, historicalAdmissionDeployed };");
+  const base = "e".repeat(40);
+  const gate = "candidateAdmissionPolicyApplicable candidateAdmissionApplicable";
+  for (const policy of ["module.exports = { REQUIRED_CANDIDATE_ADMISSION_JOBS: [] };", "module.exports = ;", null]) {
+    const warnings = [];
+    const github = { rest: { repos: { getContent: async ({ path, ref }) => {
+      assert.equal(ref, base);
+      if (path === "scripts/pr-acceptance-policy.cjs" && policy === null) {
+        throw Object.assign(new Error("fixture provider denial"), {status:403});
+      }
+      const value = path === ".github/workflows/pr-acceptance.yml" ? gate : policy;
+      return {data:{type:"file",encoding:"base64",content:Buffer.from(value).toString("base64")}};
+    } } } };
+    const result = await loadPolicy(github, "owner", "repo", {warning: w => warnings.push(w)}, async () => base, 1040, vm, Buffer);
+    assert.equal(result.mergedBaseSha, base);
+    assert.equal(result.historicalGate, gate, "verified Gate metadata survives a TAP policy error");
+    assert.equal(result.historicalAdmissionDeployed, true, "other Admission evidence remains required");
+    if (policy?.includes("JOBS")) {
+      assert.ok(Array.isArray(result.historicalPolicy.REQUIRED_CANDIDATE_ADMISSION_JOBS));
+      assert.deepEqual(warnings, []);
+    } else {
+      assert.equal(result.historicalPolicy, null);
+      assert.match(warnings[0], /Could not load historical TAP requirements/);
+    }
+  }
+});
+
 test("merge audit binds candidate TAP evidence to the immutable pre-merge policy revision", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
