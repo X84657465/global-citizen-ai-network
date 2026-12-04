@@ -1178,6 +1178,42 @@ test("trusted PR Acceptance workflow retains a fail-closed matcher while main po
   assert.match(source, /matches\.length !== 1/);
 });
 
+test("live admission bootstrap and deployed matcher agree on structured run identity", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const matchesTrustedCandidateAdmissionRun = typeof policy.");
+  const end = source.indexOf("// Bridge a newer trusted workflow", start);
+  assert.ok(start >= 0 && end > start);
+  const chooseMatcher = new Function("policy", source.slice(start, end) + "return matchesTrustedCandidateAdmissionRun;");
+  const legacy = chooseMatcher({});
+  const deployed = chooseMatcher({ matchesTrustedCandidateAdmissionRun });
+  assert.equal(deployed, matchesTrustedCandidateAdmissionRun);
+  const repositoryId = 1460944830;
+  const baseSha = "b".repeat(40);
+  const identity = { prNumber: 1047, headSha: sha, baseSha, headRef: "candidate", baseRef: "main", repositoryId };
+  const target = { number: identity.prNumber, head: { sha, ref: identity.headRef, repo: { id: repositoryId } },
+    base: { sha: baseSha, ref: identity.baseRef, repo: { id: repositoryId } } };
+  const run = { event: "pull_request_target", path: ".github/workflows/factory-candidate-admission.yml@refs/heads/main",
+    run_attempt: 1, head_sha: sha, head_branch: identity.headRef, repository: { id: repositoryId },
+    display_title: "Untrusted presentation title", pull_requests: [target] };
+  const replaceTarget = update => ({...run,pull_requests:[{...target,...update}]});
+  for (const [name, data, wanted, expected] of [
+    ["exact structured association", run, identity, true],
+    ["unrelated PR row", {...run,pull_requests:[{...target,number:1050},target]}, identity, true],
+    ["missing association", {...run,pull_requests:[]}, identity, false],
+    ["duplicated target", {...run,pull_requests:[target,target]}, identity, false],
+    ["wrong base commit", replaceTarget({base:{...target.base,sha:"c".repeat(40)}}), identity, false],
+    ["wrong nested head commit", replaceTarget({head:{...target.head,sha:"c".repeat(40)}}), identity, false],
+    ["wrong repository", {...run,repository:{id:2}}, identity, false],
+    ["missing repository identity", run, {...identity,repositoryId:undefined}, false],
+    ["wrong run attempt", {...run,run_attempt:0}, identity, false],
+    ["wrong head branch", {...run,head_branch:"different"}, identity, false],
+  ]) {
+    assert.equal(legacy(data, wanted), expected, "bootstrap: " + name);
+    assert.equal(deployed(data, wanted), expected, "deployed: " + name);
+  }
+});
+
 test("post-merge audit paginates trusted candidate admission runs before exact identity filtering", async () => {
   const { readFile } = await import("node:fs/promises");
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
