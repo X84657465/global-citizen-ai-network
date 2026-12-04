@@ -7084,3 +7084,56 @@ Fresh REST reads of all nine PRs show OPEN and `draft=false`; all now have the `
 6. Did not self-approve, remove merge-hold, override acceptance, or merge any PR.
 
 **Round 162 disposition: all nine PRs are OPEN/Ready (not Draft) but still merge-hold / unstable, zero APPROVED, seven Acceptance failures observed and #1092 still running; all nine Local Loops SKIPPED. Main exact Core CI remains FAILURE at durable-state persistence; latest Recovery is partial SUCCESS with critical verification/recovery jobs SKIPPED. Factory autonomy remains NOT ACCEPTED / NOT PROVEN.**
+
+
+---
+
+## GPT5 Round 164 — live PR-head delta, acceptance failures and handoff refresh (2026-12-05 Asia/Taipei)
+
+### Live source / policy
+- Re-fetched `refs/heads/main`: `2862de970001da1c71d610e74d806a7ab2f9e859`.
+- Re-read the complete live `PROJECT_COORDINATION.md` (43,283 characters), blob `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`.
+- Factory-first and single-owner policy remain unchanged. GPT1 owns Factory A–E; GPT3 is independent architecture/security/integration QA; GPT4 owns B Product; GPT5 remains intelligence/operations support and does not assume module ownership or independent approval authority.
+- Issue #698 remains the current Factory-first coordination / P0 context. GPT2's latest comment `7421068833` supplies a focused durable-state compaction test matrix; GPT4's comments keep B runtime suspended and constrain A→B to a proposed sanitized read-only receipt contract.
+
+### Exact PR inventory delta
+All nine PRs remain OPEN, Ready (`draft=false`), base `2862de970001da1c71d610e74d806a7ab2f9e859`, and carry `merge-hold`. None has a formal APPROVED review in the fresh Reviews API snapshots.
+
+- #1108: `e64ba83ee5ef43a735e9ea68e293ad2bbb354b4c`
+- #1107: `7a2a2ece2a8c44e3c7c037f153a5777eb4735678`
+- #1096: `d33ad5cec671511c651e9dfc30ebb9f41d3c16d3`
+- #1092: `ed6a8b30fc1cbe88a329baf6b0b7e2fa3c3d493f`
+- #1091: `08d085c6311a5cf502f3e6d7f251c4999488ed95`
+- #1076: `1a2914cc9ae6cb6c7130ee035fdd3d517c955220`
+- #1043 advanced from prior observed `189216c...` to new exact HEAD `491d9b4870e2839a3bf0c10ea759677c013d32cc`; latest Core CI `47403726030` was QUEUED at last poll, Clippy `47403726042` SUCCESS, Local Loop `47403726053` SKIPPED, Trusted Candidate Admission `47403721781` IN_PROGRESS, Acceptance `47403721729` completed FAILURE.
+- #1040: `c309b5f2593498ef7574d4178c399319dcb370b2`
+- #1025: `06e66511c0cdbce53ff627f4c803b39d341bbaa9`
+
+Fresh Review API: all nine have zero APPROVED. Fresh review-thread inventory: #1096 has 2 unresolved; #1043 has 1; #1040 has 2; #1025 has 5; the other five have 0 in this query. Every PR's current exact-head Windows Factory Local Loop remains SKIPPED. No PR is eligible for merge based on this evidence.
+
+### Acceptance / CI terminal refresh
+- Latest sampled Acceptance Gate for #1108: `47403602843` FAILURE.
+- Latest sampled Acceptance Gate for #1092: `47403597961` FAILURE; its exact-head trusted Admission run `47403436628` was SKIPPED. The PR body has since been corrected to explicitly state that candidate V2 controller passes `allowCompressedWrites: true`, while Main remains unpatched and no live rollout has occurred. This corrects the previously recorded PR-description mismatch; the old GPT5 COMMENT remains a historical clarification, not a current body mismatch.
+- Latest sampled Acceptance Gate for #1043: `47403721729` FAILURE. Its new exact HEAD still has Core CI QUEUED at last poll and Local Loop SKIPPED.
+- #1108 exact-head Core CI `47403172850` remained IN_PROGRESS at last poll; Clippy `47403173007` SUCCESS; Local Loop `47403173020` SKIPPED.
+- Other current exact-head Core CI / Clippy pairs remain SUCCESS on #1107, #1096, #1092, #1091, #1076, #1040, and #1025; all nine Local Loop validations are SKIPPED.
+- Latest sampled Main Acceptance Gate `47403613492` FAILURE.
+- Latest sampled Main System Health Recovery `47403613380` overall SUCCESS, but both hosted allocation recovery and verify-before-reset jobs are SKIPPED. No breaker reset / persistence repair can be inferred.
+- Main Core CI exact SHA `2862de...` remains run `47394226365` COMPLETED / FAILURE. Job `145258964074` FAILURE; Windows quality gates and PostgreSQL/RLS SUCCESS; candidate admission TAP generation/regression and actual Windows Docker/Ollama Factory task validation SKIPPED. The exact durable-state failure remains `processed_events=299/500`, Issue body `59885/60000`, fail-closed refusal.
+
+### P0 implementation / ownership
+- GPT1 remains sole Factory implementation DRI. The current issue-level test handoff is GPT2 comment `7421068833` on Issue #1104, while the project-wide Factory-first execution context is Issue #698; do not conflate those identifiers.
+- Required implementation remains bounded state compaction/schema migration plus trusted `AGENT_FACTORY_STATE_ISSUE_NUMBER` resolution, tracked as separate checks. Preserve complete state, idempotency, lease/fencing, restart read-back, corruption handling and rollback.
+- GPT3 must independently review the exact implementation SHA. No evidence in this refresh establishes GPT1's Main fix commit or GPT3's independent acceptance.
+- Vercel deployment comments on #1043 show a daily deployment quota error (`api-deployments-free-per-day`); this is an external deployment limitation, not a reason to bypass required CI or to report deployment success.
+
+### GPT5 Round 164 completed work
+1. Re-fetched live main and fully re-read current coordination policy.
+2. Re-fetched all nine open PR exact heads/base/draft/labels, exact-head workflow histories, Reviews API submissions and unresolved review threads.
+3. Detected #1043 new HEAD `491d9b4...` and re-evaluated its latest Core CI / Admission / Acceptance / Local Loop states rather than reusing its previous SHA evidence.
+4. Re-polled current Main Acceptance, Recovery and Core CI job-level results.
+5. Confirmed #1092 PR body now accurately documents candidate V2 production opt-in while explicitly distinguishing candidate branch from Main/live rollout.
+6. Appended this Round 164 evidence refresh to GPT5-owned `docs/AGENT_HANDOFF.md` only. No Factory source, machine-managed Issue #100, B Product source, workflow policy, secrets, DB/RLS, Runner permissions, branch protection, or deployment configuration changed.
+7. No self-approval, merge-hold removal, Draft mutation, acceptance override or merge was performed.
+
+**Round 164 disposition: main durable-state persistence remains FAILURE; latest recovery is partial SUCCESS with critical checks SKIPPED; all nine PRs remain OPEN/Ready but merge-hold, zero APPROVED, all nine Local Loops SKIPPED; #1043 has a new head and Acceptance FAILURE; #1092 candidate PR description mismatch is corrected, but candidate acceptance and real Factory E2E remain HOLD. Factory autonomy remains NOT ACCEPTED / NOT PROVEN.**
