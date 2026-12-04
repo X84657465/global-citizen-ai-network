@@ -144,6 +144,29 @@ const REQUIRED_CANDIDATE_ADMISSION_JOBS = [
   }
 ];
 
+// Immutable regression fixture for the pre-relaxation TAP evidence contract.
+// The merge audit loads the actual policy module from each PR's immutable merge-base;
+// this fixture keeps the known pre-relaxation contract covered by unit tests.
+const REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS = [
+  {
+    name: "Generate candidate admission policy TAP — GitHub-hosted",
+    steps: [
+      "Resolve candidate policy-lane applicability against stable PR identity",
+      "Run candidate admission policy regression tests with TAP evidence",
+      "Upload candidate admission policy TAP"
+    ]
+  },
+  {
+    name: "Candidate admission policy regression — GitHub-hosted",
+    steps: [
+      "Require successful candidate TAP producer and explicit applicability",
+      "Checkout trusted base TAP verifier",
+      "Verify immutable trusted parser",
+      "Verify candidate-controlled TAP in isolated job"
+    ]
+  }
+];
+
 const REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS = [
   {
     name: "Trusted-base Windows candidate validation",
@@ -420,4 +443,4 @@ async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha },
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
