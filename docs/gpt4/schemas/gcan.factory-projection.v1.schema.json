@@ -110,7 +110,6 @@
           "summary",
           "published_at",
           "expires_at",
-          "provenance",
           "audience"
         ]
       }
