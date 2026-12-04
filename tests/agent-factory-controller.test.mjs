@@ -2653,6 +2653,9 @@ test("check recovers an unstarted dispatch only with exact durable publication e
 
 test("bounded candidate recovery scan survives restart and advances past ten stale candidates", async () => {
   const initial = createInitialFactoryState(1000);
+  // A persisted cursor may be ahead of every currently eligible Issue.
+  // The next bounded scan must wrap and persist forward progress.
+  initial.system.candidate_dispatch_scan_cursor = 1000;
   for (let issue = 1; issue <= 11; issue++) {
     initial.tasks[String(issue)] = {
       status: "awaiting_ci", candidate_status: "pending", quarantined: false,
@@ -2738,7 +2741,10 @@ test("retry reconciliation isolates 404 and 410 without weakening global failure
     assert.equal(blocked.writes,0);
     assert.equal(blocked.state.tasks["1"].status,"retry_wait");
   }
-  const backlog = fakeStore(fixture(101));
+  const backlogState = fixture(101);
+  // Exercise wrap-around when the persisted cursor exceeds all due Issue IDs.
+  backlogState.system.retry_reconciliation_cursor = 1000;
+  const backlog = fakeStore(backlogState);
   const errors = Object.fromEntries(Array.from({length:100},(_,i)=>[i+1,404]));
   const visited = [];
   const passOne = await build(backlog,errors,visited).run({AGENT_FACTORY_MODE:"check"});
