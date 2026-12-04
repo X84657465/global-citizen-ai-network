@@ -146,7 +146,7 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
   assert.match(workflow, /^on:\n  pull_request_target:\n/m);
   assert.match(workflow, /branches: \[main\]/);
-  assert.match(workflow, /types: \[opened, synchronize, reopened, ready_for_review, edited\]/);
+  assert.match(workflow, /types: \[opened, synchronize, reopened, ready_for_review\]/);
   assert.match(workflow, /factory-local-loop-windows-validation\.yml/);
   assert.match(workflow, /factory-candidate-admission\.yml/);
 });
@@ -857,11 +857,12 @@ test("candidate admission preserves valid filenames containing spaces and exact 
   assert.equal(resolveCandidateAdmissionPolicyApplicability({ changedFiles: [".github/workflows/ci.yml"], candidateTestExists: true }).applicable, true);
 });
 
-test("retarget events can validate without letting metadata edits cancel admission", () => {
-  const producer = workflow.split("\n  windows-candidate-admission:\n")[1]?.split("\n  windows-trusted-tap-verification:\n")[0] ?? "";
-  assert.match(producer, /github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''/);
-  assert.match(workflow, /group: .*github\.event\.action == 'edited'.*github\.run_id.*github\.event\.pull_request\.number/);
-  assert.match(workflow, /cancel-in-progress: .*github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''/);
+test("PR metadata edits do not create an admission run that shadows exact-head evidence", () => {
+  const declaration = workflow.match(/^    types: \[([^\]]+)\]/m);
+  assert.deepEqual(declaration?.[1].split(", "), ["opened", "synchronize", "reopened", "ready_for_review"]);
+  assert.match(workflow, /group: factory-trusted-candidate-admission-pr-\$\{\{ github\.event\.pull_request\.number \}\}/);
+  assert.match(workflow, /cancel-in-progress: true/);
+  assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
 });
 
 test("trusted admission verifier uses the name from the successful producer upload", () => {

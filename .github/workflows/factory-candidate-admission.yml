@@ -4,7 +4,9 @@ run-name: "Factory Trusted Candidate Admission — PR #${{ github.event.pull_req
 on:
   pull_request_target:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    # GitHub cannot filter edited events to base changes at trigger time.
+    # Retargeting stays fail-closed until a supported event tests the exact new base.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - .github/workflows/factory-local-loop-windows-validation.yml
       - .github/workflows/agent-task-preflight.yml
@@ -82,13 +84,12 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('factory-admission-metadata-{0}', github.run_id) || format('factory-trusted-candidate-admission-pr-{0}', github.event.pull_request.number) }}
-  cancel-in-progress: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from != '' }}
+  group: factory-trusted-candidate-admission-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   windows-candidate-admission:
     if: >-
-      (github.event.action != 'edited' || github.event.changes.base.ref.from != '') &&
       github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
     name: Trusted-base Windows candidate validation
     runs-on: windows-latest
