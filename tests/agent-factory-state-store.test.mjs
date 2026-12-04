@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
 import { createFactoryStateStore, FACTORY_STATE_ISSUE_TITLE, MAX_STATE_ISSUE_BODY_CHARS, inspectFactoryStateCapacity } from "../lib/agent-factory-state-store.mjs";
 import { createInitialFactoryState, recordSystemFailure, recordSystemSuccess } from "../lib/agent-factory-state-machine.mjs";
 
@@ -594,4 +595,42 @@ test("migrates V2 active breakers conservatively and rejects pre-boundary succes
     Date.parse("2026-11-24T18:03:00.000Z"), Date.parse("2026-11-24T18:02:00.000Z"));
   assert.equal(fresh.stale, undefined);
   assert.equal(fresh.state.system.consecutive_failures, 0);
+});
+
+test("reads a versioned compressed fixture without losing event keys or enabling writes", async () => {
+  let initial = createInitialFactoryState(1000);
+  initial = recordSystemFailure(initial, "existing-event-0001", "TEST", "離線", 2000).state;
+  const issue = {
+    number: 100, title: FACTORY_STATE_ISSUE_TITLE,
+    body: "<!-- agent-factory-state-gzip:" + gzipSync(JSON.stringify(initial)).toString("base64") + " -->",
+  };
+  const fake = fakeApi([issue]);
+  const store = createFactoryStateStore(fake.client, { repository: "owner/repo", issueNumber: 100 });
+  const read = await store.read();
+  assert.deepEqual(read.state, initial);
+  assert.equal(read.migrated, false);
+  const step = recordSystemSuccess(read.state, "synthetic-event-0002", 3000).state;
+  await assert.rejects(store.write(initial.state_version, step), /compressed factory state is read-only/i);
+  assert.equal(fake.issues[0].body, issue.body);
+});
+
+test("rejects malformed, oversized, and ambiguous compressed state without fallback", async () => {
+  const raw = Buffer.from(JSON.stringify(createInitialFactoryState(1000))).toString("base64");
+  const gzipMarker = payload => "<!-- agent-factory-state-gzip:" + payload + " -->";
+  const oversized = createInitialFactoryState(1000);
+  oversized.system.last_error = "x".repeat(262145); // Valid state, but too large to decompress.
+  const bodies = [
+    [gzipMarker(gzipSync(JSON.stringify({ schema_version: 4 })).toString("base64")), /must use schema version 3/i],
+    [gzipMarker(Buffer.from("not gzip").toString("base64")), /invalid compressed/i],
+    [gzipMarker(gzipSync(JSON.stringify(oversized)).toString("base64")), /invalid compressed/i],
+    [gzipMarker("!!!!"), /marker is missing/i],
+    [gzipMarker(raw) + "<!-- agent-factory-state:" + raw + " -->", /multiple state markers/i],
+    [gzipMarker("!!!!") + "<!-- agent-factory-state:" + raw + " -->", /multiple state markers/i],
+  ];
+  for (const [body, error] of bodies) {
+    const fake = fakeApi([{ number: 100, title: FACTORY_STATE_ISSUE_TITLE, body }]);
+    const store = createFactoryStateStore(fake.client, { repository: "owner/repo", issueNumber: 100 });
+    await assert.rejects(store.read(), error);
+    assert.equal(fake.issues[0].body, body);
+  }
 });
