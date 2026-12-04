@@ -1443,7 +1443,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
         calls.push(request);
       } },
     },
-  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}}, {setOutput(){}});
+  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}}, {setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
   await execute(pull);
   assert.deepEqual(calls, [{owner:"owner",repo:"repo",event_type:"ai-task-ci",client_payload:{pull_request_number:88,head_sha:sha,head_ref:ref}}]);
   calls.length = 0;
@@ -1461,7 +1461,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
     {...pull,base:{...pull.base,ref:"other"}},
     {...pull,body:"<!-- ai-task:43 -->"},
     {...pull,body:"<!-- ai-task:42 --><!-- ai-task:42 -->"},
-  ]) await assert.rejects(execute(candidate), /Recorded candidate no longer matches/);
+  ]) await assert.rejects(execute(candidate), /1 candidate dispatch/);
   await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
   assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
 });
@@ -1487,11 +1487,11 @@ test("publication and recovery candidates both dispatch without duplication or m
       if(client_payload.pull_request_number===failNumber) throw Error("injected dispatch failure");
       calls.push(client_payload.pull_request_number);
     }},
-  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},{setOutput(){}});
+  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},{setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
   await execute();
   assert.deepEqual(calls.sort(),[88,89]);
   calls.length=0;
-  await assert.rejects(execute({},88),/injected dispatch failure/);
+  await assert.rejects(execute({},88),/1 candidate dispatch/);
   assert.deepEqual(calls,[89]);
   calls.length=0;
   await execute({RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
@@ -1506,10 +1506,10 @@ test("publication and recovery candidates both dispatch without duplication or m
 test("candidate dispatch gives each API request a separate bounded abort signal", async () => {
   const section = findJobSection(preflight,"dispatch-candidate-ci");
   const script = preflight.slice(section.start,section.end).split("          script: |\n")[1].split("\n      - name:")[0];
-  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","AbortSignal",script);
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","AbortSignal","core",script);
   const sha="a".repeat(40),ref="ai-task/issue-42-abcdef123456",recoveryRef="ai-task/issue-43-abcdef123456";
   for (const timeoutStage of ["get","dispatch"]) {
-    const signals=[],calls=[];
+    const signals=[],calls=[],warnings=[];
     const signalFactory={timeout(ms){assert.equal(ms,30000);const signal={index:signals.length};signals.push(signal);return signal}};
     const check=(request,number,stage)=>{
       assert.ok(signals.includes(request.signal));
@@ -1528,7 +1528,8 @@ test("candidate dispatch gives each API request a separate bounded abort signal"
     }},{repo:{owner:"owner",repo:"repo"}},{env:{
       GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
       RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:recoveryRef,
-    }},signalFactory,{setOutput(){}}),/simulated timeout/);
+    }},signalFactory,{setOutput(){},warning(message){warnings.push(message)},setFailed(message){throw new Error(message)}}),/1 candidate dispatch/);
+    assert.ok(warnings.some(message=>message.includes("simulated timeout")));
     assert.deepEqual(calls,[89]);
     assert.equal(signals.length,timeoutStage==="get"?3:4);
     assert.equal(new Set(signals).size,signals.length);
