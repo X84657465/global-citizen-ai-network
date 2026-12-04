@@ -1270,7 +1270,8 @@ test("merge audit selects one historical attempt with the Linux quality alias an
 
   secondAttemptJobs = [...secondAttemptJobs, job(2, quality)];
   const duplicateResult = await select(input);
-  assert.notEqual(duplicateResult.conclusion, "success", "two names for the same gate must not be accepted");
+  assert.equal(duplicateResult.runAttempt, 1,
+    "a duplicate in the latest attempt is rejected while the earlier complete exact-run attempt remains eligible");
 });
 
 test("historical base distinguishes merge, squash, and single or multi-commit rebase", async () => {
