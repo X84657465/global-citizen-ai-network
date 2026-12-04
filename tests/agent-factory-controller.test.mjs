@@ -2447,7 +2447,12 @@ test("main-push system-health success resets the breaker only for the exact curr
         }
         if (path === "/repos/owner/repo/git/ref/heads/main") return { object: { sha } };
         if (path === "/repos/owner/repo/actions/runs/555100/attempts/1/jobs?per_page=100") {
-          return systemHealthJobs(555100, 1, sha);
+          const result = systemHealthJobs(555100, 1, sha);
+          delete result.jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]).steps;
+          return result;
+        }
+        if (path === "/repos/owner/repo/actions/jobs/3") {
+          return systemHealthJobs(555100, 1, sha).jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]);
         }
         throw new Error("Unexpected API request: " + path);
       },
@@ -2474,9 +2479,11 @@ test("main-push system-health success resets the breaker only for the exact curr
     "/repos/owner/repo/actions/runs/555100",
     "/repos/owner/repo/git/ref/heads/main",
     "/repos/owner/repo/actions/runs/555100/attempts/1/jobs?per_page=100",
+    "/repos/owner/repo/actions/jobs/3",
     "/repos/owner/repo/actions/runs/555100",
     "/repos/owner/repo/git/ref/heads/main",
     "/repos/owner/repo/actions/runs/555100/attempts/1/jobs?per_page=100",
+    "/repos/owner/repo/actions/jobs/3",
   ]);
 });
 
