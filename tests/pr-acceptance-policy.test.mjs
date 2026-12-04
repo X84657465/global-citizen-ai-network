@@ -1893,7 +1893,7 @@ test("live Admission checks the latest exact identity and does not borrow an old
 
 test("historical policy read failure preserves verified Gate scope and still blocks the audit", async () => {
   const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const source = (await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
   const start = source.indexOf("let mergedBaseSha = null;");
   const end = source.indexOf("// Select one exact CI workflow run", start);
   assert.ok(start >= 0 && end > start);
