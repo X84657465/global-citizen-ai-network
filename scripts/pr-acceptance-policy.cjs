@@ -432,20 +432,19 @@ function matchesTrustedCandidateAdmissionRun(run, identity) {
   if (nestedAssociations.length > 0) {
     // Prefer GitHub's structured PR association. The top-level run head SHA is authoritative;
     // nested head.sha may be stale, so bind PR number/refs/base SHA and both repository IDs.
-    return Number.isSafeInteger(prNumber) && prNumber > 0 &&
-      /^[0-9a-f]{40}$/i.test(baseSha || "") &&
-      typeof headRef === "string" && headRef.length > 0 &&
-      typeof baseRef === "string" && baseRef.length > 0 &&
-      Number.isSafeInteger(headRepoId) && Number.isSafeInteger(baseRepoId) &&
-      headRepoId === baseRepoId &&
-      nestedAssociations.some(candidate =>
-        candidate.number === prNumber &&
-        candidate.head?.ref === headRef &&
-        candidate.base?.ref === baseRef &&
-        candidate.base?.sha === baseSha &&
-        candidate.head?.repo?.id === headRepoId &&
-        candidate.base?.repo?.id === baseRepoId
-      );
+    if (!Number.isSafeInteger(prNumber) || prNumber < 1 ||
+        !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+        typeof headRef !== "string" || headRef.length === 0 ||
+        typeof baseRef !== "string" || baseRef.length === 0 ||
+        !Number.isSafeInteger(headRepoId) || !Number.isSafeInteger(baseRepoId) ||
+        headRepoId !== baseRepoId) return false;
+    const samePull = nestedAssociations.filter(candidate => candidate?.number === prNumber);
+    return samePull.length === 1 &&
+      samePull[0].head?.ref === headRef &&
+      samePull[0].base?.ref === baseRef &&
+      samePull[0].base?.sha === baseSha &&
+      samePull[0].head?.repo?.id === headRepoId &&
+      samePull[0].base?.repo?.id === baseRepoId;
   }
 
   // Older GitHub run payloads may omit nested PR associations; retain the exact
