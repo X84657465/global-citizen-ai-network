@@ -64,6 +64,8 @@ function jobState(run, matches) {
 
 function renderRun(label, run, names, repoUrl) {
   if (!run) return "- " + label + " `NO_RUN`";
+  if (!run.jobsValid) return "- " + label + " `INVALID_JOB_INVENTORY` · attempt " +
+    run.run_attempt + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
   const states = names.map((name) => {
     const matches = run.jobs.filter(job => matchesRequiredJobName(name, job.name));
     return [matches.length === 1 ? matches[0].name : name, jobState(run, matches)];
@@ -81,7 +83,7 @@ function renderRun(label, run, names, repoUrl) {
 
 function presentedJobs(run, names, repository) {
   const linked = new Map();
-  if (!run) return linked;
+  if (!run?.jobsValid) return linked;
   for (const name of names) {
     const jobs = run.jobs.filter((job) => matchesRequiredJobName(name, job.name));
     if (jobs.length !== 1) continue;
@@ -160,6 +162,7 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
   };
   const lines = ["# 工廠每日巡檢", "", "- 採樣時間 " + timestamp(now), ""];
 
+  let complete = true;
   async function exactRun(file, sha, branch, event, pull = null, createdAfter = null) {
     const query = new URLSearchParams({ head_sha: sha, branch, event });
     const run = await latestMatchingRun(
@@ -177,7 +180,12 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       throw new Error("Exact workflow run is missing an attempt identity.");
     }
     const jobs = await pages("/actions/runs/" + run.id + "/attempts/" + run.run_attempt + "/jobs", "jobs");
-    return { ...run, jobs };
+    // A partial or malformed list must not count as successful evidence or
+    // hide independent check failures. Still report other runs and PRs.
+    const jobsValid = jobs.every(job => job !== null && typeof job === "object" &&
+      !Array.isArray(job) && typeof job.name === "string" && job.name.trim().length > 0);
+    if (!jobsValid) complete = false;
+    return { ...run, jobs, jobsValid };
   }
 
   try {
@@ -252,7 +260,7 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       lines.push("- `" + markdown(pull.merge_commit_sha) + "` → `" + markdown(pull.base?.ref) + "`，" +
         timestamp(Date.parse(pull.merged_at)) + " [#" + pull.number + "](" + repoUrl + "/pull/" + pull.number + ")");
     }
-    return { report: lines.join("\n") + "\n", complete: true };
+    return { report: lines.join("\n") + "\n", complete };
   } catch (error) {
     const status = error?.rateLimited ? "RATE_LIMIT" : "INCOMPLETE";
     lines.push("", "## 資料收集未完成", "", "- `" + status + "` · " + markdown(error?.message));

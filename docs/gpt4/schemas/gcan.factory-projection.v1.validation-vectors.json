@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GCAN Factory projection v1 consumer validation vectors",
   "status": "PROPOSED_FIXTURES_NOT_EXECUTED",
-  "description": "Deterministic input catalog for future B consumer validator tests. These fixtures are not implementation or CI evidence. Temporal comparisons use parsed instants. Authorization and cache expectations require consumer integration tests. V-15 confirms provenance is optional and omission is valid when disclosure is not approved. V-16 requires fail-closed validator initialization when strict date-time format checking is not actually registered.",
+  "description": "Deterministic input catalog for future B consumer validator tests. These fixtures are not implementation or CI evidence. Temporal comparisons use parsed instants. Authorization and cache expectations require consumer integration tests. V-15 confirms provenance is optional and omission is valid when disclosure is not approved. V-16 requires fail-closed validator initialization when strict date-time format checking is not actually registered. V-09 explicitly asserts expiry cache purge and non-resurrection; V-13 uses workspace audience and trusted server-side grant revocation.",
   "clock_policy": "Inject the clock; do not sleep or depend on wall-clock time.",
   "expected_results": [
     "ACCEPT",
@@ -211,7 +211,13 @@
         "audience": "member"
       },
       "clock": "2026-12-05T10:00:00Z",
-      "expected": "EXPIRED"
+      "expected": "EXPIRED",
+      "cache": "full_receipt_present",
+      "postconditions": [
+        "rendering_blocked",
+        "matching_full_receipt_cache_entry_absent_after_validation",
+        "subsequent_read_returns_not_available_without_resurrection"
+      ]
     },
     {
       "id": "V-10",
@@ -275,11 +281,21 @@
           "producer_release": "fixture-1",
           "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
         },
-        "audience": "member"
+        "audience": "workspace"
       },
       "authorization": "revoked",
       "cache": "full_receipt_present",
-      "expected": "NOT_AVAILABLE_AND_PURGE"
+      "expected": "NOT_AVAILABLE_AND_PURGE",
+      "authorization_context": {
+        "scope": "workspace",
+        "grant_state": "revoked",
+        "membership_source": "trusted_server_side_grant"
+      },
+      "postconditions": [
+        "rendering_blocked",
+        "matching_full_receipt_cache_entry_absent_after_revocation",
+        "subsequent_read_returns_not_available_without_resurrection"
+      ]
     },
     {
       "id": "V-14",
