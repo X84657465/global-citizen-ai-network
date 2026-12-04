@@ -602,7 +602,7 @@ test("migrates V2 active breakers conservatively and rejects pre-boundary succes
   assert.equal(fresh.state.system.consecutive_failures, 0);
 });
 
-test("reads a versioned compressed fixture without losing event keys or enabling writes", async () => {
+test("reads a versioned compressed fixture and preserves its state through a subsequent write", async () => {
   let initial = createInitialFactoryState(1000);
   initial = recordSystemFailure(initial, "existing-event-0001", "TEST", "離線", 2000).state;
   const issue = {
@@ -614,9 +614,10 @@ test("reads a versioned compressed fixture without losing event keys or enabling
   const read = await store.read();
   assert.deepEqual(read.state, initial);
   assert.equal(read.migrated, false);
-  const step = recordSystemSuccess(read.state, "synthetic-event-0002", 3000).state;
-  await assert.rejects(store.write(initial.state_version, step), /compressed factory state is read-only/i);
-  assert.equal(fake.issues[0].body, issue.body);
+  const next = recordSystemSuccess(read.state, "synthetic-event-0002", 3000).state;
+  await store.write(initial.state_version, next);
+  assert.deepEqual((await store.read()).state, next);
+  assert.equal(fake.issues[0].body.includes("<!-- agent-factory-state:"), true);
 });
 
 test("rejects malformed, oversized, and ambiguous compressed state without fallback", async () => {
