@@ -1273,6 +1273,14 @@ test("post-merge audit selects a valid historical admission on page two after 10
     "an older trusted policy without a matcher stays on HOLD");
   assert.deepEqual(filterLive([associated], associatedIdentity, livePolicy), [associated]);
 
+  const matcherOnlyPolicy = { matchesTrustedCandidateAdmissionRun };
+  const metadataOnly = { ...associated, id: associated.id + 1, conclusion: "skipped",
+    display_title: "METADATA-ONLY — Factory Trusted Candidate Admission — PR #929" };
+  assert.deepEqual(filterLive([metadataOnly, associated], associatedIdentity, matcherOnlyPolicy), [associated],
+    "trusted workflow must ignore metadata-only runs even when the checked-out main policy has only the legacy matcher");
+  assert.deepEqual(filterLive([metadataOnly], associatedIdentity, matcherOnlyPolicy), [],
+    "metadata-only runs alone must remain missing under an older trusted policy");
+
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
     ["wrong head ref", value => { value.pull_requests[0].head.ref = "other"; }],
