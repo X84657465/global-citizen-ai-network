@@ -1266,7 +1266,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const workflowPath = ".github/workflows/ci.yml";
   const run = { id: 42, head_sha: sha, head_branch: "candidate", event: "pull_request", path: workflowPath,
     run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main" } }] };
-  const pr = { number: 1000, head: { sha, ref: "candidate" }, base: { ref: "main" } };
+  const pr = { number: 1000, head: { sha, ref: "candidate" }, base: { ref: "main", repo: { full_name: "owner/repo" } } };
   const quality = REQUIRED_CI_JOBS[1];
   const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
   const requiredSteps = REQUIRED_CANDIDATE_ADMISSION_JOBS;
@@ -1280,15 +1280,28 @@ test("merge audit selects one historical attempt with the Linux quality alias an
     ...requiredSteps.map(({ name, steps }, index) => job(attempt, name, index === 1 && !includeVerifier ? [] : steps)),
   ];
   let firstAttemptJobs = jobs(1, true);
+  let associationLookups = 0;
+  const listAssociatedPulls = async () => ({ data: [{
+    number: pr.number, state: "closed", head: { ref: pr.head.ref },
+    base: { ref: pr.base.ref, repo: { full_name: pr.base.repo.full_name } }
+  }] });
   const github = {
+    paginate: async (method) => {
+      assert.equal(method, listAssociatedPulls);
+      associationLookups++;
+      return (await method()).data;
+    },
     request: async (_, { attempt_number }) => ({ data: { ...run, run_attempt: attempt_number, status: "completed",
       conclusion: "success", run_started_at: started, updated_at: `2026-12-02T0${attempt_number + 1}:30:00Z` } }),
-    rest: { actions: {
-      listWorkflowRuns: async () => ({ data: { workflow_runs: [run] } }),
-      listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
-        jobs: attempt_number === 1 ? firstAttemptJobs : jobs(2, false)
-      } }),
-    } },
+    rest: {
+      repos: { listPullRequestsAssociatedWithCommit: listAssociatedPulls },
+      actions: {
+        listWorkflowRuns: async () => ({ data: { workflow_runs: [run] } }),
+        listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
+          jobs: attempt_number === 1 ? firstAttemptJobs : jobs(2, false)
+        } }),
+      }
+    },
   };
   const select = new Function("github", "owner", "repo", "pr", "evidenceCutoff", "matchesRequiredJobName",
     "matchesPullRequestRun", "isMetadataOnlyCiRun", "normalizeWorkflowPath",
@@ -1301,6 +1314,13 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   assert.equal(result.runAttempt, 1);
   assert.equal(result.jobs[0].name, linux);
   assert.deepEqual(result.jobs[2].steps.map(step => step.name), requiredSteps[1].steps);
+  assert.equal(associationLookups, 0, "existing nested PR identity must not call the fallback API");
+
+  run.pull_requests = [];
+  const fallbackResult = await select(input);
+  assert.equal(fallbackResult.runAttempt, 1);
+  assert.equal(associationLookups, 1, "empty nested PR identity must resolve via commit association");
+  run.pull_requests = [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main" } }];
 
   firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
   const duplicateResult = await select(input);
