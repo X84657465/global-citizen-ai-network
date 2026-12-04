@@ -398,26 +398,25 @@ function isMetadataOnlyCiRun(run, headSha) {
 function matchesPullRequestRun(run, pull, associatedPulls) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
       run.head_branch !== pull.head.ref) return false;
+  const baseRepositoryId = pull.base?.repo?.id;
+  if (!Number.isSafeInteger(baseRepositoryId) || baseRepositoryId < 1) return false;
   const matchesIdentity = candidate =>
     candidate?.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
-    candidate.base?.ref === pull.base.ref;
-  // GitHub may retain stale nested PR SHAs. The run's top-level SHA is authoritative.
+    candidate.base?.ref === pull.base.ref &&
+    candidate.base?.repo?.id === baseRepositoryId;
+  // GitHub may retain stale nested PR SHAs. The run's top-level SHA is authoritative,
+  // but every nested association for this PR must still be unique and exact.
   if (Array.isArray(run.pull_requests) && run.pull_requests.length > 0) {
-    return run.pull_requests.some(matchesIdentity);
+    const samePull = run.pull_requests.filter(candidate => candidate?.number === pull.number);
+    return samePull.length === 1 && matchesIdentity(samePull[0]);
   }
   // Some completed/merged PR runs are returned with pull_requests: [].
-  // Recover the association from GitHub's commit-to-PR endpoint, requiring one
-  // exact PR/branch/base-repository match; never infer identity from title text.
-  const baseRepositoryId = pull.base?.repo?.id;
-  if (!Number.isSafeInteger(baseRepositoryId) || baseRepositoryId < 1 ||
-      !Array.isArray(associatedPulls)) return false;
+  // Recover the association from GitHub's commit-to-PR endpoint; never infer
+  // identity from title text or accept duplicate/conflicting target-PR entries.
+  if (!Array.isArray(associatedPulls)) return false;
   const samePull = associatedPulls.filter(candidate => candidate?.number === pull.number);
-  // A single valid match is insufficient if another association for this PR
-  // contradicts it; reject every duplicate target-PR association.
-  return samePull.length === 1 &&
-    matchesIdentity(samePull[0]) &&
-    samePull[0].base?.repo?.id === baseRepositoryId;
+  return samePull.length === 1 && matchesIdentity(samePull[0]);
 }
 
 async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha }, selectAttempt) {
