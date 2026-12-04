@@ -384,7 +384,7 @@ function hasV2ControllerInvocation(source) {
     !/^\s*#/.test(line) &&
     !/^\s*(?:env\s+(?:[A-Za-z_][A-Za-z0-9_]*=[^\s]+\s+)*)?node\s+--check\s+/m.test(line)
   );
-  return /^\s*(?:env\s+(?:[A-Za-z_][A-Za-z0-9_]*=[^\s]+\s+)*)?node(?:\s+(?:--[^\s]+|-r\s+\S+))*\s+(?:\.\/)?scripts\/agent-factory-v2-controller\.mjs\b/m
+  return /^\s*(?:env\s+(?:[A-Za-z_][A-Za-z0-9_]*=[^\s]+\s+)*)?node(?:\s+(?:--[^\s]+|-r\s+\S+))*\s+(?:(?:\.\/)?scripts|\.factory-controller\/scripts)\/agent-factory-v2-controller\.mjs\b/m
     .test(executableLines.join("\n"));
 }
 
@@ -401,6 +401,10 @@ test("every V2 state-writer workflow is serialized by the shared Runner queue", 
     const jobsMarker = source.indexOf("\njobs:");
     assert.ok(jobsMarker >= 0, fileName + " must declare jobs");
     const workflowHeader = source.slice(0, jobsMarker);
+    assert.ok(
+      workflowHeader.includes('AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: "true"'),
+      fileName + " must enable bounded GZIP writes only through its trusted mainline V2 controller",
+    );
     const workflowWideQueue =
       workflowHeader.includes("group: global-citizen-ai-network-self-hosted-runner") &&
       workflowHeader.includes("cancel-in-progress: false");
@@ -443,6 +447,31 @@ test("every V2 state-writer workflow is serialized by the shared Runner queue", 
   }
 
   assert.ok(writerWorkflowCount > 0, "expected at least one V2 state-writer workflow");
+});
+
+test("durable state mutation workflows execute trusted mainline controller code", () => {
+  const build = findJobSection(workflow, "build");
+  const buildSection = workflow.slice(build.start, build.end);
+  const buildControllerCheckout = findNamedStepBlock(buildSection, "Checkout trusted mainline Factory controller");
+  assert.ok(buildControllerCheckout.includes("ref: main"));
+  assert.ok(buildControllerCheckout.includes("path: .factory-controller"));
+  const candidateRegistration = findNamedStepBlock(buildSection, "Register exact candidate CI run");
+  assert.ok(candidateRegistration.includes("node .factory-controller/scripts/agent-factory-v2-controller.mjs"));
+
+  for (const jobName of ["circuit-breaker", "circuit-breaker-success"]) {
+    const job = findJobSection(workflow, jobName);
+    const section = workflow.slice(job.start, job.end);
+    const checkout = findNamedStepBlock(section, "Checkout trusted mainline Factory controller");
+    assert.ok(checkout.includes("ref: main"), jobName + " must not execute a candidate-controlled state writer");
+  }
+
+  const prepare = findJobSection(preflight, "prepare-task");
+  const prepareSection = preflight.slice(prepare.start, prepare.end);
+  assert.ok(findNamedStepBlock(prepareSection, "Checkout trusted mainline Factory controller").includes("ref: main"));
+
+  const publish = findJobSection(preflight, "publish-task");
+  const publishSection = preflight.slice(publish.start, publish.end);
+  assert.ok(findNamedStepBlock(publishSection, "Checkout trusted mainline publisher/controller").includes("ref: main"));
 });
 
 test("controller invocation detection includes Node options and ./ prefixes but ignores comments", () => {
