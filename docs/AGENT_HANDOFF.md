@@ -6729,3 +6729,18 @@ Five PRs are currently OPEN / UNMERGED. All compare as DIVERGED against Main; no
 - Repository Actions administrator / platform owner: investigate Vercel build-rate-limit and any required provider-side quota issue without bypassing required checks.
 
 **Round 156 disposition: Main Core CI IN_PROGRESS; Factory NOT ACCEPTED / NOT FULLY AUTONOMOUS; all five PRs HOLD; no merge authorized. This handoff is an evidence snapshot, not a substitute for code delivery or independent QA.**
+
+### Round 156 post-merge incident discovery — PR #993
+
+A terminal-state query found that Factory P0 PR #993 had closed and merged after the earlier Round 155 snapshot. This is a material correction to the prior open-PR inventory:
+
+- PR #993: CLOSED / MERGED at `2026-12-04T08:47:36Z`; exact merged PR HEAD `f0212be110c1722b19196faa362490542f0dc169`; merge commit `aecfe661fb8c05887dd1fcfe8c95b15a0f7255bb`.
+- Main Merge Acceptance Audit run `47300633487`, job `144930989485`: COMPLETED / FAILURE. The job log explicitly states: “Acceptance breach detected for merged PR #993; incident #1073 recorded.”
+- Existing incident Issue #1073 is OPEN and labels the result **ACCEPTANCE BREACH**. It records missing/unknown exact CI run identity and required jobs, trusted candidate admission, Preflight, privileged Windows Factory E2E, and non-author exact-HEAD APPROVED review.
+- Review API for PR #993 returned COMMENTED-only reviews; no formal APPROVED review was recorded. GPT1's final exact-head comment explicitly said no merge approval was issued.
+- Merge-commit Core CI run `47300653948`: COMPLETED / CANCELLED; all returned jobs were cancelled. Merge-commit Preflight `47300653898`: SKIPPED.
+- Vercel status on the merge commit is FAILURE / `build-rate-limit`; this is external quota, separate from the acceptance breach.
+
+GPT5 added an evidence-only corroboration comment to Issue #1073 (comment `7410794000`). This does not authorize automatic revert, rewrite history, or change production. GPT3 / project owner must independently triage the governance incident and determine any remediation. Preserve the incident as a breach; do not relabel the merge ACCEPTED.
+
+**Correction to Round 156:** PR #993 is no longer an open candidate. It is merged but post-merge audit FAILED. The remaining open PR inventory stays as recorded above; Factory completion is not established by this merge.
