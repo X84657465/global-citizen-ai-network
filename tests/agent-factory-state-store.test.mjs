@@ -386,6 +386,40 @@ test("preserves attempted gzip encoding when ambiguous PATCH recovery read tempo
 });
 
 for (const method of ["POST", "PATCH"]) {
+  test(`does not issue another GitHub request when the ${method} write itself is rate-limited`, async () => {
+    const initial = createInitialFactoryState(1000);
+    const initialIssues = method === "PATCH" ? [{
+      number: 100,
+      title: FACTORY_STATE_ISSUE_TITLE,
+      body: "Machine-managed V3 factory state. <!-- agent-factory-state:" +
+        Buffer.from(JSON.stringify(initial)).toString("base64") + " -->",
+    }] : [];
+    const fake = fakeApi(initialIssues);
+    const rateLimit = new GitHubApiError("write rate limited", {
+      status: 429, rateLimited: true, retryAfter: "60",
+    });
+    const calls = [];
+    const request = fake.client.request;
+    fake.client.request = async (path, options = {}) => {
+      const methodUsed = options.method ?? "GET";
+      calls.push({ path, method: methodUsed });
+      if (methodUsed === method) throw rateLimit;
+      return request(path, options);
+    };
+    const store = createFactoryStateStore(fake.client, {
+      repository: "owner/repo", issueNumber: method === "PATCH" ? 100 : undefined,
+      allowCompressedWrites: true,
+    });
+    await assert.rejects(
+      store.write(0, { ...initial, state_version: 1 }),
+      error => error === rateLimit && error.retryAfter === "60" && error.expectedCompressed === false,
+    );
+    assert.equal(calls.at(-1).method, method);
+    assert.equal(calls.length, 2, "only the initial read and rate-limited write are allowed");
+  });
+}
+
+for (const method of ["POST", "PATCH"]) {
   test(`preserves the rate limit and attempted encoding when ${method} read-back fails`, async () => {
     const fake = fakeApi();
     const initial = createInitialFactoryState(1000);
