@@ -241,6 +241,7 @@ test("Docker port allocation failures are not reported as migration or RLS failu
   assert.equal(classifyCiFailure([registry, bind, summary].join("\n"), steps), "runner_dependency");
   assert.equal(classifyCiFailure([registry, summary].join("\n"), steps), "quota_rate_limit");
   assert.equal(classifyCiFailure([bind, "ERROR: migration failed (SQLSTATE 42P01)", summary].join("\n"), steps), "database_migration_rls");
+  assert.equal(classifyCiFailure([bind, "pgTAP tests failed: expected row count 2, received 1", summary].join("\n"), steps), "database_migration_rls");
   assert.equal(classifyCiFailure(['Write-Host "' + bind + '"', summary].join("\n"), steps), "database_migration_rls");
 });
 
@@ -271,6 +272,15 @@ test("diagnostics CLI preserves minimal evidence for null captures and rejects a
   assert.equal(report.complete_ci_pass, false);
   assert.equal(report.blocker, "run_metadata_unavailable");
   assert.equal(report.exact_sha_match, false, "expected context is not observed metadata");
+  writeFileSync(files.CI_JOBS_JSON, JSON.stringify({ jobs: [{ name: "bad labels", labels: ["self-hosted", 7] }] }));
+  rmSync(output);
+  const malformedLabels = execute();
+  assert.equal(malformedLabels.status, 0, malformedLabels.stderr);
+  const malformedLabelsReport = JSON.parse(readFileSync(output, "utf8"));
+  assert.equal(malformedLabelsReport.capture_sources.jobs.error_class, "MalformedPayload");
+  assert.equal(malformedLabelsReport.complete_ci_pass, false);
+  writeFileSync(files.CI_JOBS_JSON, "null");
+  rmSync(output);
   for (const key of ["run_metadata", "jobs", "sibling_runs", "logs"]) {
     assert.equal(report.capture_sources[key].status, "UNAVAILABLE", key);
   }
