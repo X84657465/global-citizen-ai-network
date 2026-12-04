@@ -1239,6 +1239,12 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const identity = { prNumber: 929, headSha: sha, headRef: "factory/candidate", baseSha, headRepoId: 1460944830, baseRepoId: 1460944830 };
   const pick = runs => runs[0];
   assert.equal((await selectCandidateAdmissionRun(allPaginatedRuns, identity, pick))?.id, historical.id);
+  const newerMetadataOnly = { ...historical, id: historical.id + 1, conclusion: "skipped",
+    created_at: "2026-12-05T20:00:00Z" };
+  assert.equal((await selectCandidateAdmissionRun([newerMetadataOnly, historical], identity, pick))?.id, historical.id,
+    "a newer metadata-only skipped run must not shadow valid exact-identity evidence");
+  assert.equal(await selectCandidateAdmissionRun([newerMetadataOnly], identity, pick), null,
+    "skipped-only candidate evidence remains missing and cannot satisfy acceptance");
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick), null);
   const staleBase = { ...historical, display_title: historical.display_title.replace(baseSha, "e".repeat(40)) };
@@ -1272,6 +1278,12 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.deepEqual(filterLive([associated], associatedIdentity, {}), [],
     "an older trusted policy without a matcher stays on HOLD");
   assert.deepEqual(filterLive([associated], associatedIdentity, livePolicy), [associated]);
+  const newerSkipped = { ...associated, id: associated.id + 1, conclusion: "skipped",
+    created_at: "2026-12-05T20:00:00Z" };
+  assert.deepEqual(filterLive([newerSkipped, associated], associatedIdentity, livePolicy), [associated],
+    "live Acceptance Gate must ignore newer metadata-only skipped admission runs");
+  assert.deepEqual(filterLive([newerSkipped], associatedIdentity, livePolicy), [],
+    "live Acceptance Gate must stay on HOLD when only skipped admission runs exist");
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
