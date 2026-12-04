@@ -417,17 +417,20 @@ function matchesTrustedCandidateAdmissionRun(run, identity = {}) {
       !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
       typeof headRef !== "string" || !headRef ||
       typeof baseRef !== "string" || !baseRef ||
-      !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
-  // Bind the run to GitHub's structured PR association and immutable SHA tuple.
+      !Array.isArray(run.pull_requests) || run.pull_requests.length === 0) return false;
+  // Bind the run to exactly one matching GitHub PR association and immutable SHA tuple.
+  // A commit may be associated with other PRs; unrelated associations are not ambiguous.
   // display_title is presentation metadata and is not an identity field.
-  const candidate = run.pull_requests[0];
-  return candidate?.number === prNumber &&
+  const matches = run.pull_requests.filter(candidate =>
+    candidate?.number === prNumber &&
     candidate.head?.sha === headSha &&
     candidate.head?.ref === headRef &&
     candidate.base?.sha === baseSha &&
     candidate.base?.ref === baseRef &&
     Number.isSafeInteger(candidate.head?.repo?.id) &&
-    candidate.head.repo.id === candidate.base?.repo?.id;
+    candidate.head.repo.id === candidate.base?.repo?.id
+  );
+  return matches.length === 1;
 }
 
 async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha }, selectAttempt) {
