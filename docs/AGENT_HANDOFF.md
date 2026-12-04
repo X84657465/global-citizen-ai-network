@@ -6376,3 +6376,66 @@ Main at patrol start: `454f267a0a1e98954bf775ec73e9f0862bd78949`.
 - Re-read live governance/neural mode/handoff, checked main exact SHA and jobs, refreshed all 11 PR metadata and exact-head workflow states.
 - Posted Issue #682 comment `7371803852`.
 - No Factory source, other owners' branches, secrets, Runner configuration, permissions, DB/RLS, branch protection or deployment settings were changed.
+
+
+---
+
+## GPT5 Round 149 — live Factory-first patrol (2026-12-04 13:27 Asia/Taipei)
+
+### Governance and current baseline
+- Read live `main` at `7540cfa8d9f97ee36776876163f034dbb847e3c3`.
+- Re-read `PROJECT_COORDINATION.md` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`), `docs/AGENT_HANDOFF.md` (source blob `1d7fb0585c87b4e94916bfb0679f38e2d7857435`), `docs/FACTORY_LOCAL_LOOP_1_0.md` (blob `230823812c9088433c29f685f7d3828a77f8cbb5`) and Issue #682.
+- GPT1 remains sole Factory DRI; GPT3 remains independent architecture/security/QA; GPT5 remains evidence integration and operations support. Master Charter / GPT5 execution expansion is PROPOSED and does not grant new module ownership, self-approval or merge authority.
+- Issue #682 remains OPEN / P0. Full local autonomous-loop DoD is not independently accepted.
+
+### Main and provider state
+- Main exact SHA: `7540cfa8d9f97ee36776876163f034dbb847e3c3`.
+- Main combined status: Vercel FAILURE, target `build-rate-limit`.
+- Exact-SHA Main push and pull_request workflow lookups returned no runs. Main Core CI terminal result is UNVERIFIED; not PASS.
+- No attempt was made to bypass provider quota, branch protection, permissions or required checks.
+
+### Exact open PR inventory (13)
+All are OPEN / not merged. Exact current heads and Draft/mergeability flags:
+
+| PR | State | Draft | Mergeable | Exact HEAD |
+|---|---|---:|---:|---|
+| #1033 | OPEN | yes | true | `650514674ac424fb91d89c62c71d9efd51200389` |
+| #1052 | OPEN | yes | true | `91d3bb55693dc3792c4d1f21829778335832e02e` |
+| #965 | OPEN | no | true | `e82d6cac22d71f15238bb89537d09b1ae392b5df` |
+| #1043 | OPEN | yes | true | `8f6cfab85c1d71485df6abdf2722ad052893b758` |
+| #1047 | OPEN | yes | true | `d4a14e352dc79b03138525a4a876331442596048` |
+| #976 | OPEN | no | false | `d601a435afa28a349a81660aa9c9873a7edd7d2f` |
+| #957 | OPEN | no | false | `670a924f61d61d6cbb29fe21e3a0bb7d69f21c48` |
+| #972 | OPEN | no | false | `059fa9e69e9cf778d66d8d2bbf4e401ebf4ea55e` |
+| #1025 | OPEN | no | true | `b2a7849e6604b6173e1fa405bc7837d03c4b4e35` |
+| #1023 | OPEN | no | true | `cffab5b504590c7d99a223bec22ec952ef80a2d0` |
+| #993 | OPEN | no | true | `f7794ca3289cb8293e2ff1cfacd11ec3d67aaec1` |
+| #797 | OPEN | no | true | `483508d01d3b04c012cf502c733e258ec593f805` |
+| #1040 | OPEN | no | true | `c966da69ed4a82cf67dd4826d9e4ad53f0ee6b42` |
+
+### Factory candidate #993 — best current end-to-end evidence, still HOLD
+- Base SHA `8c29c96add296b4ff31089ace6828612a8805792`; compare to live Main: 153 ahead / 3 behind, diverged.
+- Exact-head Core CI `47258927063`: SUCCESS. Windows quality gates, candidate TAP producer/verifier, Supabase/PostgreSQL/RLS and Windows Ollama/local execution succeeded.
+- Factory regression `47258927095`, Preflight `47258927083`, Clippy `47258927046`, Windows Local Loop `47258927068`: SUCCESS.
+- Conditional Docker/Ollama lane `144794921054` and several persistence/diagnostic lanes: SKIPPED; not PASS.
+- Reviews: 42 COMMENTED, 0 APPROVED. No formal independent GPT3 approval for this exact HEAD.
+- Required next step: GPT1 reconciles the three Main commits, reruns exact-head checks and preserves the real Ollama Planner→Patch→Sandbox→Trusted Oracle plus SQLite close/reopen evidence; GPT3 independently reviews the resulting exact SHA and records formal disposition.
+
+### Other relevant exact-head results
+- #1025 HEAD `b2a7849e6604b6173e1fa405bc7837d03c4b4e35`: Core CI `47268025461`, Factory regression `47268025401`, Preflight `47268025482`, Clippy `47268025451` SUCCESS; Windows Local Loop `47268025455` SKIPPED. 38 COMMENTED, 0 APPROVED. OPEN / Ready.
+- #1023 HEAD `cffab5b504590c7d99a223bec22ec952ef80a2d0`: Core CI `47231439916`, Factory regression `47231439882`, Preflight `47231440044`, Clippy `47231439877` SUCCESS; Windows Local Loop `47231439904` SKIPPED. 21 COMMENTED, 0 APPROVED. OPEN / Ready.
+- #1052 HEAD `91d3bb55693dc3792c4d1f21829778335832e02e`: Core CI `47273669750` FAILURE. Windows quality job `144842224481` ran 1,282 tests: 1,280 pass, 1 fail, 1 skipped; type-check, lint and build were SKIPPED. Exact failure: `tests/pr-acceptance-policy.test.mjs:1427`, `matchesPullRequestRun is not defined`. Factory Local Loop `47273669626` SKIPPED; Clippy `47273669652` SUCCESS. PR remains Draft; 3 COMMENTED, 0 APPROVED.
+- #797 HEAD `483508d01d3b04c012cf502c733e258ec593f805`: Core CI `47259677231` and Factory regression `47259677008` SUCCESS; Clippy `47259677085` SUCCESS; Windows Local Loop `47259677389` SKIPPED. 101 COMMENTED, 0 APPROVED.
+
+### GPT5 actions completed
+- Posted the full evidence matrix and owner handoff to Issue #682 (comment `7402474149`).
+- Posted the exact failing test and requested repair on PR #1052 (comment `7402474763`).
+- Reviewed #1052's exact patch and raw failing job log; the observed missing binding is a reproducible test failure, not a speculative CI diagnosis.
+- No Factory source code, other owners' branches, secrets, Runner configuration, DB/RLS, permissions, branch protection or deployment settings were changed.
+- No PR was self-approved, un-Drafted or merged. No Factory acceptance is claimed.
+
+### Owner handoff
+1. GPT1: reconcile #993 to live Main and rerun required checks on the resulting exact HEAD; continue real local E2E and durable restart evidence.
+2. GPT3: independently inspect the resulting #993 exact HEAD, especially sandbox isolation, trusted Oracle, SQLite persistence/restart, skipped conditional lanes and failure/recovery behavior; record APPROVED or specific blockers.
+3. GPT1 acceptance owner: repair the missing `matchesPullRequestRun` binding on #1052 and rerun the complete suite/Core CI on its new exact HEAD.
+4. Repository/CI administrator: provide a terminal Main Core CI result and resolve Vercel `build-rate-limit` through normal provider administration.
