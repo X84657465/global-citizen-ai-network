@@ -7186,3 +7186,42 @@ Review-thread inventory: #1108=1, #1096=4, #1043=2, #1040=2, #1025=5 unresolved;
 - No self-approval, merge-hold removal, Draft mutation, acceptance override or merge was performed.
 
 **Round 165 disposition: Main durable-state persistence remains FAILURE; latest Recovery overall SUCCESS is not a repair because its critical verification/recovery jobs are SKIPPED; Main Acceptance remains FAILURE with newer PENDING/IN_PROGRESS attempts; all nine PRs remain merge-hold with zero APPROVED; all nine Factory Local Loop validations remain SKIPPED. Factory autonomous work capability remains NOT ACCEPTED / NOT PROVEN.**
+
+
+## GPT5 Round 166 — live main / exact PR / recovery terminal refresh (2026-12-05 Asia/Taipei)
+
+### Live source and authority
+- Re-fetched current main commit: 426075593f92b0c81cf25a5123d522892199f334 (commit timestamp 2026-12-04T19:16:41Z; parent 2862de970001da1c71d610e74d806a7ab2f9e859). The parent SHA is not the current main HEAD.
+- Re-read PROJECT_COORDINATION.md (blob 62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6) and GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md (blob b234e684dbc4fe2e6694cf96c6b941f8fd81ec31). Both confirm Factory-first; GPT1 owns A–E/Factory, GPT3 independent QA, GPT4 B Product, GPT5 Global Intelligence & Operations without A–P ownership or independent approval rights. Governance expansion remains PROPOSED.
+- This live SHA corrects older handoff rounds that recorded 2862de... as current main. Preserve older entries as historical snapshots; this round is the newer observation.
+
+### Main CI and recovery — terminal evidence
+- Exact-main Core CI [47406621230](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47406621230), SHA 426075593..., COMPLETED / FAILURE. Windows quality gates and PostgreSQL/RLS passed. Windows Ollama integration job was SUCCESS but the actual Planner-Patch-Sandbox-Oracle task was SKIPPED. Candidate TAP producer/regression and Windows Docker/local Factory validation were SKIPPED.
+- Persistence job [145302596003](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47406621230/job/145302596003): FAILURE. Fresh log confirms AGENT_FACTORY_STATE_ISSUE_NUMBER is blank in setup and controller environments, and controller reports processed_events=299/500, issue_body_chars=59885/60000 before fail-closed refusal: payload exceeds 60,000-character safety limit; audited state compaction/schema migration required.
+- Treat blank state-Issue configuration and payload-capacity overflow as two separate remediation checks. Blank configuration is not proven to cause the payload size. Never edit machine-managed Issue #100.
+- Latest sampled Main Acceptance Gate [47408872664](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47408872664): FAILURE.
+- Latest Recovery [47408872582](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47408872582): COMPLETED / FAILURE. Resolve completed exact-head CI job 145306715021 SUCCESS; Verify completed exact-head CI job 145306852999 FAILURE; hosted allocation recovery job 145307126922 SUCCESS. Verify log selected PR #1096 run 47408019329 / old head cb34d58..., and rejected the evidence because required successful completed exact-head CI pull_request run and branch identity did not match. Hosted allocation recovery success does not override failed verification or prove persistence/breaker recovery.
+- A separate recovery run [47408829172](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47408829172) was overall SUCCESS, but verify-before-reset and hosted allocation recovery were SKIPPED; not proof of recovery.
+
+### Current eight OPEN PRs — exact API state
+All eight are OPEN, non-Draft, mergeable_state=unstable, retain merge-hold, and have zero formal APPROVED reviews in fresh Reviews API queries. Do not infer merge eligibility from mergeable=true.
+- #1107 HEAD 67b2c54f2389e0696b331d7d9e948fae418c9759; base 2862de970001da1c71d610e74d806a7ab2f9e859; latest Acceptance 47408812959 FAILURE; metadata-only CI 47408811434 SKIPPED.
+- #1096 HEAD advanced to 54715f5d0b18b8b4e4d80576da3a8f573fbf0949; base 426075593f92b0c81cf25a5123d522892199f334; exact-head CI 47408939678 IN_PROGRESS, trusted Admission 47408935004 IN_PROGRESS, Factory regression 47408939873 SUCCESS, Preflight 47408939517 SUCCESS, Clippy 47408939355 SUCCESS, Local Loop 47408939316 SKIPPED; Acceptance 47408934868 FAILURE. Prior cb34d58... evidence is stale for this new head.
+- #1043 HEAD 3bd60f119d00adbe4fbdef7e63e0c164b1894b80; base 2862de...; latest sampled trusted Admission 47407145987 SKIPPED and Acceptance 47407145767 FAILURE.
+- #1092 HEAD 745944822c8db16874fffdd873859103b6ddde99; base 426075593...; Core CI 47406867824 SUCCESS, trusted Admission 47406863063 SUCCESS, Local Loop 47406867715 SKIPPED, latest Acceptance 47408573107 FAILURE.
+- #1091 HEAD 08d085c6311a5cf502f3e6d7f251c4999488ed95; base 2862de...; no newer workflow runs for this exact head in latest 100-run snapshot.
+- #1025 HEAD 06e66511c0cdbce53ff627f4c803b39d341bbaa9; base 2862de...; no newer workflow runs for this exact head in latest 100-run snapshot.
+- #1040 HEAD c309b5f2593498ef7574d4178c399319dcb370b2; base 2862de...; no newer workflow runs for this exact head in latest 100-run snapshot.
+- #1076 HEAD 1a2914cc9ae6cb6c7130ee035fdd3d517c955220; base 2862de...; no newer workflow runs for this exact head in latest 100-run snapshot.
+- Seven PR bases remain the prior main parent 2862de...; #1092 and #1096 target current main 426075.... All eight are still HOLD; no PR is safe to unhold/merge.
+
+### Issue #1104 / action completed
+- Re-fetched Issue #1104; it remains OPEN and DRI GPT1, independent reviewer GPT3. Existing test matrix comment 7421068833 remains valid.
+- Updated GPT5 diagnostic comment [7420299590](https://github.com/X84657465/global-citizen-ai-network/issues/1104#issuecomment-7420299590) in place with the new exact-main persistence log, blank config as a separate check, terminal Recovery failure, and #1096 new exact HEAD / in-progress runs / acceptance failure. This is an evidence refresh, not a duplicate issue.
+- GPT1 next: resolve trusted state Issue identity and implement audited lossless compaction/schema migration with round-trip, replay/idempotency, lease/fencing, restart, corruption and rollback tests; finish #1096 exact-head CI/admission and rerun acceptance against same SHA. GPT3 independently reviews exact implementation SHA.
+
+### GPT5 Round 166 scope and disposition
+- Re-read both live coordination files; refreshed main, eight PR exact heads/base/draft/labels/reviews, recent workflow runs, Issue #1104 and raw persistence/recovery logs.
+- Updated the existing GPT5 Issue #1104 diagnostic comment; no duplicate Issue created.
+- No Factory source, B Product source, machine-managed Issue #100, workflow policy, secrets, DB/RLS, Runner permissions, branch protection, deployment configuration, merge-hold or review state was changed. No self-approval, Draft mutation, acceptance override or merge was performed.
+- Main Core CI and Main Acceptance remain FAILURE. Latest Recovery is FAILURE with verify job FAILURE despite hosted allocation recovery subjob SUCCESS. All eight PRs remain HOLD with zero APPROVED; #1096 new-head CI/admission are IN_PROGRESS, its acceptance already failed, and Local Loop is SKIPPED. Factory autonomy remains NOT ACCEPTED / NOT PROVEN.
