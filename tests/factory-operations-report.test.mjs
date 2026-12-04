@@ -194,6 +194,26 @@ test("daily report rejects mismatched or explicitly null job attempts but accept
   }
 });
 
+test("malformed CI inventories do not stop the report or suppress visible check failures", async () => {
+  for (const malformed of [null, false, {}, { name: " " }]) {
+    const { api } = fixture({ collision: true });
+    const request = api.request.bind(api);
+    api.request = async suffix => {
+      const result = await request(suffix);
+      return suffix.includes("/actions/runs/102/attempts/2/jobs")
+        ? { jobs: [...result.jobs, malformed] }
+        : result;
+    };
+    const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.equal(complete, false, report);
+    assert.match(report, /CI `INVALID_JOB_INVENTORY`/);
+    assert.match(report, /Factory E2E `QUEUED`/);
+    assert.match(report, /過去 24 小時交付/);
+    const check = "  - " + policy.REQUIRED_CI_JOBS[0] + " `FAILURE`";
+    assert.equal(report.split("\n").filter(line => line === check).length, 2, report);
+  }
+});
+
 test("daily report suppresses only the linked check and retains another Actions suite's same-name failure", async () => {
   const { api } = fixture({ collision: true, jobHeadSha: head });
   const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
