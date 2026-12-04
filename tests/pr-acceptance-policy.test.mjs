@@ -1272,6 +1272,14 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.deepEqual(filterLive([associated], associatedIdentity, {}), [],
     "an older trusted policy without a matcher stays on HOLD");
   assert.deepEqual(filterLive([associated], associatedIdentity, livePolicy), [associated]);
+  const laterSkipped = {
+    ...associated, id: 43, conclusion: "skipped",
+    created_at: "2026-12-05T00:00:00Z"
+  };
+  assert.deepEqual(filterLive([associated, laterSkipped], associatedIdentity, livePolicy), [associated],
+    "a later workflow-level SKIPPED run from an edited event cannot shadow successful exact-identity admission evidence");
+  assert.deepEqual(filterLive([laterSkipped], associatedIdentity, livePolicy), [],
+    "SKIPPED alone is never treated as trusted admission evidence");
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
