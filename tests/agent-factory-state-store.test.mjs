@@ -130,7 +130,8 @@ test("creates and then updates one machine-managed Issue", async () => {
 test("writes compressed V1 state payloads and round-trips them without changing durable state", async () => {
   const fake = fakeApi();
   const store = createFactoryStateStore(fake.client, { repository: "owner/repo" });
-  const state = recordSystemFailure(createInitialFactoryState(1000), "run-compressed-state-123", "ERR", "repeatable payload ".repeat(2000), 2000).state;
+  const state = recordSystemFailure(createInitialFactoryState(1000), "run-compressed-state-123", "ERR", "initial", 2000).state;
+  state.system.last_error = "repeatable payload ".repeat(2000);
   const written = await store.write(0, state);
   assert.match(written.issue.body, /<!-- agent-factory-state:z1:[A-Za-z0-9+/=]+ -->/);
   assert.ok(written.issue.body.length < Buffer.byteLength(JSON.stringify(state)) * 0.5);
