@@ -455,6 +455,46 @@ function matchesTrustedCandidateAdmissionRun(run, identity) {
     " — HEAD " + headSha + " — BASE " + baseSha;
 }
 
+// Frozen compatibility matcher for post-merge audits. Historical runs must be
+// evaluated under the identity contract that existed before top-level branch/repository
+// fields became mandatory. This does not authorize new candidate admissions.
+function matchesHistoricalTrustedCandidateAdmissionRun(run, identity) {
+  const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
+  if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return false;
+
+  const nestedAssociations = Array.isArray(run.pull_requests) ? run.pull_requests : [];
+  if (nestedAssociations.length > 0) {
+    if (!Number.isSafeInteger(prNumber) || prNumber < 1 ||
+        !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+        typeof headRef !== "string" || headRef.length === 0 ||
+        typeof baseRef !== "string" || baseRef.length === 0 ||
+        !Number.isSafeInteger(headRepoId) || !Number.isSafeInteger(baseRepoId) ||
+        headRepoId !== baseRepoId) return false;
+    const samePull = nestedAssociations.filter(candidate => candidate?.number === prNumber);
+    return samePull.length === 1 &&
+      samePull[0].head?.ref === headRef &&
+      samePull[0].base?.ref === baseRef &&
+      samePull[0].base?.sha === baseSha &&
+      samePull[0].head?.repo?.id === headRepoId &&
+      samePull[0].base?.repo?.id === baseRepoId;
+  }
+  return run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber +
+    " — HEAD " + headSha + " — BASE " + baseSha;
+}
+
+async function selectHistoricalCandidateAdmissionRun(runs, identity, selectAttempt) {
+  const { prNumber, headSha, baseSha } = identity || {};
+  if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") ||
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
+    throw new TypeError("Complete historical candidate admission evidence is required.");
+  }
+  const matching = runs.filter(run => matchesHistoricalTrustedCandidateAdmissionRun(run, identity));
+  return matching.length ? selectAttempt(matching) : null;
+}
+
 async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
   const { prNumber, headSha, baseSha } = identity || {};
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
@@ -466,4 +506,4 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun };
