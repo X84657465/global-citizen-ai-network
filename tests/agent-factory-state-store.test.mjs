@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -795,8 +795,46 @@ test("queue selection and candidate resolution agree for raw and gzip without ne
   }
 });
 
-test("production V2 controller enables bounded compressed state writes", () => {
+test("production compressed V2 writes remain behind the shared serialized Runner queue", () => {
   const controller = readFileSync(new URL("../scripts/agent-factory-v2-controller.mjs", import.meta.url), "utf8");
   assert.match(controller, /allowCompressedWrites:\s*true/,
     "the V2 production controller must opt in to bounded compressed writes");
+
+  const workflowDirectory = fileURLToPath(new URL("../.github/workflows/", import.meta.url));
+  const workflowFiles = readdirSync(workflowDirectory).filter(name => name.endsWith(".yml"));
+  const hasSharedRunnerQueue = (block, indent) => {
+    const lines = block.split(/\r?\n/);
+    const prefix = " ".repeat(indent);
+    const start = lines.findIndex(line => line === prefix + "concurrency:");
+    if (start < 0) return false;
+    const settings = [];
+    for (const line of lines.slice(start + 1)) {
+      const indentation = line.match(/^ */)[0].length;
+      if (line.trim() && indentation <= indent) break;
+      if (line.trim()) settings.push(line.trim());
+    }
+    const settingsText = settings.join("\n");
+    return settingsText.includes("global-citizen-ai-network-self-hosted-runner") &&
+      /queue:\s*max/.test(settingsText) &&
+      /cancel-in-progress:\s*false/.test(settingsText);
+  };
+
+  let writerJobs = 0;
+  for (const filename of workflowFiles) {
+    const source = readFileSync(new URL("../.github/workflows/" + filename, import.meta.url), "utf8");
+    const lines = source.split(/\r?\n/);
+    const starts = [];
+    for (let index = 0; index < lines.length; index += 1) {
+      if (/^  [A-Za-z0-9_-]+:\s*$/.test(lines[index])) starts.push(index);
+    }
+    const workflowQueue = hasSharedRunnerQueue(source, 0);
+    for (let index = 0; index < starts.length; index += 1) {
+      const section = lines.slice(starts[index], starts[index + 1] ?? lines.length).join("\n");
+      if (!section.includes("node scripts/agent-factory-v2-controller.mjs")) continue;
+      writerJobs += 1;
+      assert.ok(hasSharedRunnerQueue(section, 4) || workflowQueue,
+        filename + ": every V2 state writer must use the shared serialized Runner queue");
+    }
+  }
+  assert.ok(writerJobs > 0, "the regression must discover production V2 state writers");
 });
