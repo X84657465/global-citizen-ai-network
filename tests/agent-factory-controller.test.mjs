@@ -2573,7 +2573,8 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   const api = { async request(path) {
     calls.push(path);
     if (path === "/repos/owner/repo/actions/runs/123456") return {id:123456,run_attempt:1,status:runStatus,conclusion:runStatus==="completed"?"failure":null,path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40)};
-    if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",status:"completed",conclusion:jobConclusion,run_id:123456,run_attempt:1}]};
+    if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",status:"completed",conclusion:jobConclusion,run_id:123456,run_attempt:1,steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}]}]};
+    if (path.includes("/artifacts?")) return {total_count:0,artifacts:[]};
     if (path === "/repos/owner/repo/pulls/88") return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},base:{ref:"main",repo:{full_name:repository}},head:{ref:"ai-task/issue-42-abcdef123456",sha:currentSha,repo:{full_name:repository}}};
     throw new Error("unexpected request "+path);
   }};
@@ -2603,7 +2604,9 @@ test("check recovers an unstarted dispatch only with exact durable publication e
   const job = (name, conclusion, extra = {}) => ({
     name, status: "completed", conclusion, run_id: 123456, run_attempt: 1, ...extra,
   });
-  const dispatch = conclusion => job("Dispatch exact candidate CI after durable publication", conclusion);
+  const dispatch = conclusion => job("Dispatch exact candidate CI after durable publication", conclusion, {
+    steps: [{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}],
+  });
   const record = (conclusion = "failure", step = "failure", extra = {}) =>
     job("Record publication state with issue-only write permissions", conclusion, {
       steps: [{ name: "Record candidate PR state and release worker lease", status: "completed", conclusion: step }],
@@ -2631,6 +2634,7 @@ test("check recovers an unstarted dispatch only with exact durable publication e
       };
       if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1")
         return { total_count: jobs.length, jobs };
+      if (path.includes("/artifacts?")) return {total_count:0,artifacts:[]};
       if (path === "/repos/owner/repo/pulls/88") return {
         number: 88, state: "open", body: "<!-- ai-task:42 -->", user: {login:"owner"},
         base: {ref:"main", repo:{full_name:repository}},
@@ -2662,10 +2666,15 @@ test("bounded candidate recovery scan survives restart and advances past ten sta
     const match = /\/actions\/runs\/(\d+)/.exec(path);
     if (match) {
       const id = Number(match[1]);
-      if (path.includes("/jobs?")) return { total_count: 1, jobs: [{
-        name: "Dispatch exact candidate CI after durable publication", run_id: id,
-        run_attempt: 1, status: "completed", conclusion: "failure",
-      }] };
+      if (path.includes("/artifacts?")) return {total_count:0,artifacts:[]};
+      if (path.includes("/jobs?")) {
+        const job = {
+          name: "Dispatch exact candidate CI after durable publication", run_id: id,
+          run_attempt: 1, status: "completed", conclusion: "failure",
+        };
+        if (id === 111) job.steps = [{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}];
+        return {total_count:1,jobs:[job]};
+      }
       visited.push(id);
       return { id, run_attempt: 1, path: ".github/workflows/agent-task-preflight.yml",
         head_sha: "a".repeat(40), status: "completed", conclusion: "failure" };
@@ -2781,7 +2790,7 @@ test("retry reconciliation rechecks terminal source evidence before durable writ
     } else {
       const result = await controller.run({AGENT_FACTORY_MODE:"check"});
       assert.equal(store.state.tasks["2"].status,"queued");
-      assert.equal(result.outputs.retry_lookup_blocked_issues, writes === 1 ? "1" : "");
+      assert.equal(result.outputs.retry_lookup_blocked_issues, ["untrusted",404,410].includes(latest) ? "1" : "");
       assert.equal(result.outputs.superseded_tasks, expected === "superseded" ? 1 : 0);
     }
     assert.equal(reads, latest === "closed" ? 3 : 2);
@@ -2862,11 +2871,12 @@ test("candidate recovery isolates missing run, job and PR evidence without consu
     api:{async request(path) {
       const match = /\/actions\/runs\/(\d+)/.exec(path);
       const issue = match ? Number(match[1])-100 : Number(path.split("/").at(-1))-200;
-      const kind = match ? (path.includes("/jobs?")?"jobs":"run") : "pull";
+      const kind = match ? (path.includes("/jobs?")?"jobs":path.includes("/artifacts?")?"artifacts":"run") : "pull";
       const failure = blocked[issue];
       if (failure?.kind===kind) throw Object.assign(new Error("HTTP "+failure.status),{status:failure.status,rateLimited:failure.rateLimited});
       if (kind==="run") return {id:100+issue,run_attempt:1,path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40),status:"completed",conclusion:"failure"};
-      if (kind==="jobs") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",run_id:100+issue,run_attempt:1,status:"completed",conclusion:"failure"}]};
+      if (kind==="jobs") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",run_id:100+issue,run_attempt:1,status:"completed",conclusion:"failure",steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}]}]};
+      if (kind==="artifacts") return {total_count:0,artifacts:[]};
       return {number:200+issue,state:"open",body:"<!-- ai-task:"+issue+" -->",user:{login:"owner"},
         base:{ref:"main",repo:{full_name:"owner/repo"}},
         head:{ref:"ai-task/issue-"+issue+"-abcdef123456",sha:"b".repeat(40),repo:{full_name:"owner/repo"}}};
@@ -2922,7 +2932,13 @@ test("candidate recovery checks the exact original attempt and every bounded lat
           name:"Dispatch exact candidate CI after durable publication",run_id:123456,
           run_attempt:opts.wrongJob===attempt?attempt+1:attempt,status:"completed",
           conclusion:opts.dispatched===attempt?"success":attempt===1?"failure":"skipped",
+          steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}],
         }]};
+      }
+      if(path.includes("/artifacts?")){
+        const artifacts=[{name:"factory-dispatch-v1-r123456-a1-",expired:false,size_in_bytes:1}];
+        if(Number.isSafeInteger(opts.dispatched)) artifacts.push({name:"factory-dispatch-v1-r123456-a"+opts.dispatched+"-p88-h"+"b".repeat(40)+"-i42-abcdef123456",expired:false,size_in_bytes:1});
+        return {total_count:artifacts.length,artifacts};
       }
       if(path.endsWith("/pulls/88"))return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},
         base:{ref:"main",repo:{full_name:"owner/repo"}},
@@ -2968,7 +2984,7 @@ test("candidate recovery distinguishes a successful rerun for another exact cand
           steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:opts.stepFailure?"failure":"success"}]}]};
       }
       if(path.includes("/artifacts?")){
-        const artifacts=opts.artifacts??[artifact(other)];
+        const artifacts=[{name:"factory-dispatch-v1-r123456-a1-",expired:false,size_in_bytes:100},...(opts.artifacts??[artifact(other)])];
         return {total_count:opts.truncated?artifacts.length+1:artifacts.length,artifacts};
       }
       if(path.endsWith("/pulls/88"))return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},
