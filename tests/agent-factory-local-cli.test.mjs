@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -36,23 +36,31 @@ function openFixture(t) {
 }
 
 test("intake-next fails closed before GitHub reads or SQLite writes until V2 cross-executor reservation lifecycle exists", (t) => {
-  const { databasePath } = openFixture(t);
-  const result = spawnSync(process.execPath, [cli, "intake-next"], {
+  const { directory } = openFixture(t);
+  const dbDirectory = join(directory, "not-created");
+  const databasePath = join(dbDirectory, "factory.sqlite");
+  for (const args of [["intake-next"], ["intake-next", "--unknown"]]) {
+    const result = spawnSync(process.execPath, [cli, ...args], {
+      cwd: repositoryRoot,
+      env: { ...process.env, GCAN_FACTORY_DB: databasePath },
+      encoding: "utf8",
+      timeout: 30_000,
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, /intake-next is disabled until the V2 state-machine reservation/);
+    assert.equal(existsSync(dbDirectory), false, "disabled intake must not initialize SQLite or its parent");
+  }
+  const help = spawnSync(process.execPath, [cli, "--help"], {
     cwd: repositoryRoot,
     env: { ...process.env, GCAN_FACTORY_DB: databasePath },
     encoding: "utf8",
     timeout: 30_000,
   });
-  assert.ifError(result.error);
-  assert.equal(result.status, 1, result.stdout);
-  assert.match(result.stderr, /intake-next is disabled until the V2 state-machine reservation and terminal transition\/release lifecycle is shared and tested across executors/);
-  const queue = createLocalFactoryQueue({ databasePath });
-  try {
-    assert.equal(queue.get("github-issue-42"), null);
-    assert.deepEqual(queue.listPendingCoordinatorStates(), []);
-  } finally {
-    queue.close();
-  }
+  assert.ifError(help.error);
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /intake-next\s+\(disabled pending/);
+  assert.equal(existsSync(dbDirectory), false);
 });
 
 test("publication retry outcomes count only confirmed Draft PR creation as recovered", () => {

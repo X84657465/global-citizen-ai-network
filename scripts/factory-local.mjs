@@ -23,7 +23,7 @@ function usage() {
     "Factory Local — single-worker, local-only task runner",
     "  node scripts/factory-local.mjs task add --title \"Queue regression tests\"",
     "  node scripts/factory-local.mjs task add-agent --file <local-task.json> --oracle-file <tracked-tests/*.test.mjs> [--repository <owner/name>] [--base-branch <branch>]",
-    "  node scripts/factory-local.mjs intake-next  (requires authenticated GitHub Actions OIDC and a current shared Factory lease)",
+    "  node scripts/factory-local.mjs intake-next  (disabled pending the shared V2 reservation and release lifecycle)",
     "  node scripts/factory-local.mjs run-once",
     "  node scripts/factory-local.mjs run-until-idle [--max-tasks <1-100>]",
     "  node scripts/factory-local.mjs serve  (optional operator intake via GCAN_FACTORY_SPOOL_DIR)",
@@ -483,6 +483,11 @@ if (!command || command === "--help" || command === "help") {
   process.exit(0);
 }
 
+if (command === "intake-next") {
+  console.error("intake-next is disabled until the V2 state-machine reservation and terminal transition/release lifecycle is shared and tested across executors");
+  process.exit(1);
+}
+
 mkdirSync(dirname(databasePath), { recursive: true });
 const queue = createLocalFactoryQueue({ databasePath });
 try {
@@ -509,8 +514,6 @@ try {
       publication_target: payload.publication_target,
       task,
     });
-  } else if (command === "intake-next" && args.length === 1) {
-    throw new Error("intake-next is disabled until the V2 state-machine reservation and terminal transition/release lifecycle is shared and tested across executors; no GitHub Issue was read and no SQLite task was written.");
   } else if (command === "publish") {
     const taskId = args[1];
     const dryRun = args.length === 3 && args[2] === "--dry-run";
