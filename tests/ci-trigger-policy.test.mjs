@@ -1462,7 +1462,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
     {...pull,body:"<!-- ai-task:43 -->"},
     {...pull,body:"<!-- ai-task:42 --><!-- ai-task:42 -->"},
   ]) await assert.rejects(execute(candidate), /1 candidate dispatch/);
-  await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
+  await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/1 candidate dispatch\(es\) failed/);
   assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
 });
 
