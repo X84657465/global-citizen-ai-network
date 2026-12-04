@@ -15,6 +15,7 @@ const {
   normalizeWorkflowPath,
 } = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
+const ACTIVE_RUN_STATES = new Set(["queued", "pending", "in_progress", "waiting", "requested"]);
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
 function matchesJobIdentity(run, job) {
@@ -50,7 +51,8 @@ function independentApproval(pull, reviews) {
 }
 
 function jobState(run, matches) {
-  if (matches.length !== 1) return matches.length ? "DUPLICATE" : "MISSING";
+  if (matches.length === 0) return ACTIVE_RUN_STATES.has(run.status) ? "NOT_YET_REPORTED" : "MISSING";
+  if (matches.length > 1) return "DUPLICATE";
   const [job] = matches;
   if (!matchesJobIdentity(run, job)) return "WRONG_IDENTITY";
   if (job.status === "completed") {

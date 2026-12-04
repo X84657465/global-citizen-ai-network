@@ -9,7 +9,7 @@ const main = "a".repeat(40);
 const head = "b".repeat(40);
 const created = "2026-11-28T00:00:00Z";
 
-function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false } = {}) {
+function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = "completed", jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false } = {}) {
   const called = [];
   const api = { async request(suffix) {
     const url = new URL("https://api.github.com" + suffix);
@@ -23,7 +23,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
       assert.equal(query.get("event"), isMain ? "push" : "pull_request");
       const run = { id: isMain ? 101 : 102, run_attempt: 2, head_sha: isMain ? main : head,
         head_branch: isMain ? "main" : "factory/work", event: query.get("event"),
-        path: isMain ? ".github/workflows/ci.yml" : ".github/workflows/ci.yml@factory/work", status: "completed", conclusion: "success", created_at: created };
+        path: isMain ? ".github/workflows/ci.yml" : ".github/workflows/ci.yml@factory/work", status: isMain ? "completed" : prRunStatus, conclusion: isMain || prRunStatus === "completed" ? "success" : null, created_at: created };
       if (!isMain) {
         run.head_repository = { id: 11, full_name: repository };
         run.repository = { id: 22 };
@@ -114,6 +114,15 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
   } };
   return { api, called };
 }
+
+test("required job not yet reported on queued CI is distinct from missing after completion", async () => {
+  const name = policy.REQUIRED_CI_JOBS[3];
+  for (const [prRunStatus, expected] of [["queued", "NOT_YET_REPORTED"], ["in_progress", "NOT_YET_REPORTED"], ["completed", "MISSING"]]) {
+    const { api } = fixture({ missingRequiredJob: true, prRunStatus });
+    const { report } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.ok(report.includes(name + " = " + expected), report);
+  }
+});
 
 test("daily report marks zero, skipped, stale and explicitly null attempts without counting self-review", async () => {
   const { api, called } = fixture();
