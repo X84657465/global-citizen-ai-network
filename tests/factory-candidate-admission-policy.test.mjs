@@ -139,8 +139,16 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
   const scalar = workflow.split("\n").find(line => line.startsWith("run-name: "))?.slice("run-name: ".length);
   // JSON string syntax is the YAML double-quoted scalar subset used here. This
   // test also runs in a TAP job without npm dependencies.
+  const marker = "${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'METADATA-ONLY — ' || '' }}";
   assert.equal(JSON.parse(scalar),
-    "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}");
+    marker + "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}");
+  assert.match(workflow, /github\\.event\\.action == 'edited' && !github\\.event\\.changes\\.base\\.ref\\.from && 'METADATA-ONLY/);
+  const isMetadataOnlyEdit = event =>
+    event.action === "edited" && !event.changes?.base?.ref?.from;
+  assert.equal(isMetadataOnlyEdit({ action: "edited", changes: { title: { from: "old" } } }), true);
+  assert.equal(isMetadataOnlyEdit({ action: "edited", changes: { body: { from: "old" } } }), true);
+  assert.equal(isMetadataOnlyEdit({ action: "edited", changes: { base: { ref: { from: "main" } } } }), false);
+  assert.equal(isMetadataOnlyEdit({ action: "synchronize", changes: {} }), false);
 });
 
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
