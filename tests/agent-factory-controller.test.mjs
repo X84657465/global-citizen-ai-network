@@ -673,8 +673,13 @@ test("roadmap planner blocks when closed source Issues still have durable retry 
     quarantined: false, next_attempt_at: new Date(100_000).toISOString(),
     last_error: null, last_success_at: null,
   };
+  initial.tasks["43"] = { ...initial.tasks["42"], status: "queued", next_attempt_at: null };
+  initial.tasks["44"] = { ...initial.tasks["43"] };
   const api = { async request(path) {
-    if (path.includes("/issues?state=open")) return [];
+    if (path.includes("/issues?state=open")) return [
+      { number: 43, state: "open", title: "Not an AI Task", user: { login: "owner" } },
+      { number: 44, state: "open", title: "[AI Task] A current task", user: { login: "owner" } },
+    ];
     if (path.includes("/pulls?state=all")) return [];
     throw new Error("Planner must stop before creator history when durable retry work exists: " + path);
   }};
@@ -683,7 +688,12 @@ test("roadmap planner blocks when closed source Issues still have durable retry 
   });
   const result = await controller.run({ AGENT_FACTORY_MODE: "plan" });
   assert.equal(result.outputs.planner_status, "blocked_by_existing_tasks");
-  assert.equal(result.outputs.pending_tasks, 1);
+  assert.equal(result.outputs.pending_tasks, 3);
+  assert.equal(result.outputs.planner_open_pending_tasks, 1);
+  assert.equal(result.outputs.planner_durable_not_in_open_inventory, 1);
+  assert.equal(result.outputs.planner_durable_open_not_pending, 1);
+  assert.equal(result.outputs.created_issue_number, "");
+  assert.deepEqual(result.state, initial);
 });
 
 test("check mode waits for candidate CI retry backoff before requeueing", async () => {

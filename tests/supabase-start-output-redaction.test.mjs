@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { readCiPortConfig, startIsolatedSupabase } from "../scripts/start-ci-supabase.mjs";
 import { redactSupabaseStartOutput } from "../scripts/redact-supabase-start-output.mjs";
 
 const workflow = readFileSync(".github/workflows/ci.yml", "utf8");
@@ -73,23 +74,60 @@ test("redaction is idempotent", () => {
   assert.equal(redactSupabaseStartOutput(once), once);
 });
 
-test("CI captures Supabase output and fails closed before emitting sanitized diagnostics", () => {
+test("CI invokes the isolated Supabase start wrapper and stops on a nonzero exit", () => {
   const start = workflow.indexOf("      - name: Start isolated Supabase and apply migrations");
-  assert.ok(start >= 0, "Supabase startup step must exist");
+  assert.ok(start >= 0);
   const next = workflow.indexOf("\n      - name:", start + 1);
-  const section = workflow.slice(start, next < 0 ? workflow.length : next);
+  const section = workflow.slice(start, next);
+  assert.match(section, /node scripts\/start-ci-supabase\.mjs/);
+  assert.match(section, /if \(\$LASTEXITCODE -ne 0\) \{ throw /);
+});
 
-  assert.match(section, /supabase start\b[^\r\n]*2>&1\s*\|\s*Out-String\b/, "PowerShell must capture stderr into the combined output before redaction");
-  assert.equal(section.includes("cmd.exe"), false, "the hosted PowerShell workflow must not depend on cmd.exe");
-  const capture = section.indexOf("2>&1");
-  const exitCode = section.indexOf("$startExitCode = $LASTEXITCODE");
-  const redact = section.indexOf("$redactedOutput = $startOutput | node scripts/redact-supabase-start-output.mjs");
-  const redactionExit = section.indexOf("$redactionExitCode = $LASTEXITCODE");
-  assert.ok(capture >= 0 && exitCode > capture && redact > exitCode && redactionExit > redact, "capture the CLI exit code before redaction changes LASTEXITCODE");
-  assert.ok(section.includes("node scripts/redact-supabase-start-output.mjs"));
-  assert.ok(section.includes("$redactionExitCode -ne 0"), "redaction failure must fail closed");
-  assert.ok(section.includes("refusing to emit unredacted output"));
-  assert.ok(section.includes("Write-Output ($redactedOutput -join [Environment]::NewLine)"));
-  assert.equal(section.includes("Write-Output $startOutput"), false);
-  assert.equal(section.includes("Write-Host $startOutput"), false);
+const config = 'project_id = "gcan-ci-47332564434"\n\n[api]\nport = 38162\n\n[db]\nport = 38163\nshadow_port = 38164\n';
+const collision = "failed to start docker container: driver failed programming external connectivity: failed to bind host port 0.0.0.0:38162/tcp: address already in use";
+const success = { status: 0, output: "ready" };
+const fail = output => ({ status: 1, output });
+async function simulate({ starts, stop = success, source = config, replacement = [27002, 27003, 27004] }, outcomes) {
+  return startIsolatedSupabase({
+    config: source, runId: "47332564434",
+    run: args => { outcomes.calls.push(args); return args[0] === "stop" ? stop : starts.shift(); },
+    pickPorts: async () => replacement,
+    saveConfig: async updated => { outcomes.configs.push(updated); },
+    report: message => outcomes.logs.push(message),
+  });
+}
+const observations = () => ({ calls: [], configs: [], logs: [] });
+
+test("exact allocated bind collision cleans only the run project and retries once with a fresh block", async () => {
+  const observed = observations();
+  await simulate({ starts: [fail("Publishable key: sb_publishable_testtoken\nerror from registry: Rate exceeded\n" + collision), success] }, observed);
+  assert.deepEqual(observed.calls.map(args => args[0]), ["start", "stop", "start"]);
+  assert.deepEqual(observed.calls[1], ["stop", "--no-backup", "--project-id", "gcan-ci-47332564434"]);
+  assert.deepEqual(readCiPortConfig(observed.configs[0], "47332564434").ports, [27002, 27003, 27004]);
+  assert.doesNotMatch(observed.logs.join("\n"), /sb_publishable_testtoken/);
+  assert.match(observed.logs.join("\n"), /\[REDACTED\]/);
+});
+
+test("registry, migration, and unrelated port failures are never retried", async () => {
+  for (const error of ["error from registry: Rate exceeded", "migration failed: SQLSTATE 42P01",
+    collision.replace("38162", "38169"), collision + "\nmigration failed: SQLSTATE 42P01",
+    "could not bind because permission denied", collision + "\n" + collision]) {
+    const observed = observations();
+    await assert.rejects(simulate({ starts: [fail(error)] }, observed), /startup or migration application failed/);
+    assert.equal(observed.calls.length, 1);
+    assert.equal(observed.configs.length, 0);
+  }
+});
+
+test("failed cleanup, repeated collisions, and unowned config fail closed", async () => {
+  const cleanup = observations();
+  await assert.rejects(simulate({ starts: [fail(collision)], stop: fail("stop failed") }, cleanup), /cleanup failed/);
+  assert.equal(cleanup.calls.length, 2);
+  assert.equal(cleanup.configs.length, 0);
+  const again = observations();
+  await assert.rejects(simulate({ starts: [fail(collision), fail(collision.replace("38162", "27002"))] }, again), /after port reselection/);
+  assert.equal(again.calls.length, 3);
+  const foreign = observations();
+  await assert.rejects(simulate({ starts: [], source: config.replace("47332564434", "123") }, foreign), /outside this CI run/);
+  assert.equal(foreign.calls.length, 0);
 });
