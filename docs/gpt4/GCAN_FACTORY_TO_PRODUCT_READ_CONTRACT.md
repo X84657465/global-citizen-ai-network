@@ -50,7 +50,7 @@ A receipt may contain only the following allowlisted fields:
 | `published_at` | RFC 3339 timestamp | Time the receipt was published, not task execution telemetry. |
 | `updated_at` | RFC 3339 timestamp | Time the public receipt representation last changed. |
 | `expires_at` | RFC 3339 timestamp (required, non-null) | Every receipt has an explicit finite expiry. It must be later than `published_at`; `updated_at` must not exceed it. Expired receipts are not served. v1 does not support indefinite or policy-inferred retention. |
-| `provenance` | object | Producer release identifier and exact source commit SHA, if approved for disclosure. |
+| `provenance` | optional object | Producer release identifier and exact source commit SHA, only when each member is explicitly approved for disclosure. Omission is valid and must not be interpreted as missing publication or execution evidence. |
 | `audience` | enum | `member`, `workspace`, or `public`; audience is enforced server-side, never trusted from caller input. |
 
 No other fields are implicitly allowed. Adding a field requires a versioned contract change, data-classification review, producer approval, GPT3 review, and consumer compatibility tests.
