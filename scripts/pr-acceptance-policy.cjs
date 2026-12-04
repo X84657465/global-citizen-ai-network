@@ -129,18 +129,13 @@ function isCandidateAdmissionPolicyApplicable(changedFiles) {
 const REQUIRED_CANDIDATE_ADMISSION_JOBS = [
   {
     "name": "Generate candidate admission policy TAP — GitHub-hosted",
-    // Require exact-run producer success. The isolated verifier job below
-    // independently requires the producer result/artifact name, downloads the
-    // artifact, and validates the TAP contents. GitHub's Jobs API may omit step
-    // projections for completed successful jobs, so step arrays are not evidence.
     "steps": []
   },
   {
     "name": "Candidate admission policy regression — GitHub-hosted",
-    // This trusted job succeeds only after producer/artifact gating, trusted
-    // parser fixture tests, artifact download, and strict TAP validation.
-    // Require its exact-run job conclusion rather than incomplete step projections.
-    "steps": []
+    // The job can succeed without validating TAP when the producer reports
+    // that the lane is not applicable. Require the verification step itself.
+    "steps": ["Verify candidate-controlled TAP in isolated job"]
   }
 ];
 
@@ -273,7 +268,8 @@ function evaluateAcceptance(input) {
       // An explicitly unsuccessful or duplicate critical step is not missing
       // evidence: it contradicts the job summary and must keep the Gate closed.
       const criticalSteps = REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS
-        .find(previous => previous.name === required.name)?.steps ?? [];
+        .find(previous => previous.name === required.name)?.steps
+        .filter(name => !required.steps.includes(name)) ?? [];
       for (const name of criticalSteps) {
         const projected = steps.filter(step => step?.name === name);
         if (projected.length > 1 || projected.some(step =>

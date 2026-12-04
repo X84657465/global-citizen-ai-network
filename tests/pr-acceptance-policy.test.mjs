@@ -692,14 +692,16 @@ test("candidate admission policy trusts exact-run producer and isolated verifier
   for (const path of paths) assert.equal(isCandidateAdmissionPolicyApplicable([path]), true);
   assert.equal(isCandidateAdmissionPolicyApplicable(["docs/a.md"]), false);
   assert.equal(isCandidateAdmissionPolicyApplicable(["lib/agent-factory-local-worker.mjs"]), false);
+  const verifyStep = { name: "Verify candidate-controlled TAP in isolated job", status: "completed", conclusion: "success" };
   const required = [
     { name: "Generate candidate admission policy TAP — GitHub-hosted", steps: [] },
-    { name: "Candidate admission policy regression — GitHub-hosted", steps: [] }
+    { name: "Candidate admission policy regression — GitHub-hosted", steps: [verifyStep] }
   ];
   const cases = [
     "missing", "valid", "producer-skipped", "verifier-skipped", "wrong-attempt",
     "duplicate-producer", "duplicate-verifier", "empty-step-projections",
-    "pending-null-step-projections", "verifier-step-failed", "producer-step-skipped", "duplicate-verifier-step", "unrelated"
+    "pending-producer-step", "pending-verifier-step", "verifier-step-failed", "producer-step-skipped",
+    "not-applicable-successful-jobs", "duplicate-verifier-step", "unrelated"
   ];
   for (const name of cases) {
     const input = valid({ candidateAdmissionPolicyApplicable: name !== "unrelated" });
@@ -719,9 +721,14 @@ test("candidate admission policy trusts exact-run producer and isolated verifier
       producer.steps = [];
       verifier.steps = [];
     }
-    if (name === "pending-null-step-projections") {
+    if (name === "pending-producer-step") {
       producer.steps = [{ name: "Upload candidate admission policy TAP", status: "pending", conclusion: null }];
-      verifier.steps = [{ name: "Verify candidate-controlled TAP in isolated job", status: "in_progress", conclusion: null }];
+    }
+    if (name === "pending-verifier-step") {
+      verifier.steps = [{ ...verifyStep, status: "in_progress", conclusion: null }];
+    }
+    if (name === "not-applicable-successful-jobs") {
+      verifier.steps = [{ ...verifyStep, conclusion: "skipped" }];
     }
     if (name === "verifier-step-failed") {
       verifier.steps = [{ name: "Verify candidate-controlled TAP in isolated job", status: "completed", conclusion: "failure" }];
@@ -734,8 +741,7 @@ test("candidate admission policy trusts exact-run producer and isolated verifier
         ({ name: "Verify candidate-controlled TAP in isolated job", status: "completed", conclusion: "success" }));
     }
     const accepted = evaluateAcceptance(input).accepted;
-    assert.equal(accepted, name === "valid" || name === "empty-step-projections" ||
-      name === "pending-null-step-projections" || name === "unrelated", name);
+    assert.equal(accepted, name === "valid" || name === "pending-producer-step" || name === "unrelated", name);
   }
 });
 
@@ -1436,8 +1442,8 @@ test("merge audit binds candidate TAP evidence to the immutable pre-merge policy
   assert.doesNotMatch(source, /throw new Error\('Historical candidate admission requirements are unavailable/);
   const { REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS } =
     require("../scripts/pr-acceptance-policy.cjs");
-  assert.ok(REQUIRED_CANDIDATE_ADMISSION_JOBS.every(job => job.steps.length === 0),
-    "live CI must use exact successful job conclusions when GitHub omits step projections");
+  assert.deepEqual(REQUIRED_CANDIDATE_ADMISSION_JOBS.map(job => job.steps),
+    [[], ["Verify candidate-controlled TAP in isolated job"]]);
   assert.ok(REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS.every(job => job.steps.length > 0),
     "the known pre-relaxation historical contract remains explicitly covered");
 });
@@ -1609,6 +1615,9 @@ test("bootstrap bridge accepts a unique Linux quality job but rejects missing TA
   ci.jobs.push({ ...ci.jobs[1], name: REQUIRED_CI_JOBS[1] });
   assert.equal(bridge(input).accepted, false);
   ci.jobs.pop();
+  ci.jobs.at(-1).steps[0].conclusion = "skipped";
+  assert.equal(bridge(input).accepted, false);
+  ci.jobs.at(-1).steps[0].conclusion = "success";
   ci.jobs.at(-1).conclusion = "skipped";
   assert.equal(bridge(input).accepted, false);
 });
