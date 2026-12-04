@@ -9,7 +9,7 @@
 
 ### Main exact-SHA CI
 - Core CI run `47356411578`: COMPLETED / FAILURE. Windows quality gates (unit tests, type check, lint, production build) SUCCESS; isolated Supabase/PostgreSQL/RLS and two-member application RLS tests SUCCESS.
-- The failing job is `Persist candidate success or reset system breaker`; step `Persist exact-main CI success and reset system breaker` FAILED. This is an evidence-persistence/control-plane failure after the listed quality/RLS jobs succeeded; GPT4 has not diagnosed its root cause and does not own the Factory implementation.
+- The failing job is `Persist candidate success or reset system breaker`; the [exact-main persistence step](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47356411578/job/145126145544) FAILED because it refused a write that would exceed Issue #100’s 60,000-character safety limit. The existing body remained 59,885 characters. This is a Factory persistence failure after Windows quality and RLS succeeded, separate from checkout OOM and trusted-admission startup failures.
 - The same Core CI run reports candidate-admission TAP jobs SKIPPED, the real local Ollama Planner-Patch-Sandbox-Oracle task step SKIPPED, and the Windows Docker/Ollama Factory task lane SKIPPED. These are NOT PASS and do not establish Factory autonomous closure.
 - rust-clippy run `47356411449`: SUCCESS. Dependency Vulnerability Scan `47356411371`: SUCCESS.
 - Main disposition: NOT GREEN / NOT FACTORY-ACCEPTED because Core CI failed and Factory real local-loop / trusted-admission evidence remains skipped.
