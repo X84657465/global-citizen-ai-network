@@ -1322,7 +1322,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   let firstAttemptJobs = jobs(1, true);
   let associationLookups = 0;
   const listAssociatedPulls = async () => ({ data: [{
-    number: pr.number, state: "closed", head: { ref: pr.head.ref },
+    number: pr.number, state: "closed", head: { ref: pr.head.ref, repo: { id: pr.head.repo.id } },
     base: { ref: pr.base.ref, repo: { id: pr.base.repo.id, full_name: pr.base.repo.full_name } }
   }] });
   const github = {
