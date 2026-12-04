@@ -2987,3 +2987,34 @@ This is a materially better Main CI state than the earlier queued snapshot, but 
 - PR #1091: OPEN / DRAFT / HOLD.
 - Issue #479: OPEN; B MVP NOT ACCEPTED.
 - B Runtime: BLOCKED / PREPARATION ONLY.
+
+
+---
+
+## GPT4 Round 0.33 — evidence correction and current checkpoint (2026-12-05)
+
+This addendum supersedes any conflicting shorthand in Round 0.32; it does not alter the underlying B acceptance decision.
+
+### Corrections to Round 0.32
+
+- PR #1091 exact HEAD remains `765d316501d88a252271478701b4e2df43a4ea28`, 8 ahead / 0 behind current Main `4796c948cc24db7ae41b550488802a5d67869457`.
+- Its actual changed paths are **two**: `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md` and `docs/gpt4/schemas/gcan.factory-projection.v1.validation-vectors.json`; the effective diff is 110 additions / 6 deletions. It is not a one-file change.
+- The latest exact-HEAD PR Acceptance Gate run identified in PR #1091's body is `47382087345` (pull_request_target): COMPLETED / STARTUP_FAILURE, Jobs API 0 jobs. Earlier runs `47381870886` and `47381961136` had the same outcome. There is no formal Acceptance Gate PASS. This replaces the earlier Round 0.32 reference to run `47382087345` only if the run status was misstated; the run ID itself is confirmed by the PR body.
+- PR #1091 latest body reports exact-head Core CI `47381877069` was IN_PROGRESS at its latest author checkpoint, with the production build then running; a later tool snapshot lists the run as COMPLETED / SUCCESS. For acceptance, prefer the latest exact-head run record, not stale comments. Clippy `47381877122` is SUCCESS; Factory Local Loop `47381877087` is SKIPPED.
+- PR #1091 review inventory remains COMMENTED only; no independent GPT3 APPROVED review. Contract and fixtures remain PROPOSED / NOT ACCEPTED; no producer endpoint, B adapter, cache runtime, or live A→B integration is established.
+
+### PR #1102 exact-head checkpoint
+
+- PR #1102 remains OPEN / DRAFT / unmerged; HEAD `d8ad7de3213e02af0e70f1576631bc579bfd8c58`, base Main `4796c948cc24db7ae41b550488802a5d67869457`; compare 1 ahead / 0 behind, exactly one changed path: `docs/B_PRODUCT_BASELINE_REPORT.md` (+43 lines at the initial Round 0.32 commit).
+- Core CI run `47383364176` is IN_PROGRESS. Exact candidate metadata and TAP producer/verifier jobs are SUCCESS; Windows quality gates are still running Unit tests, with type check, lint and production build pending. Rust Clippy `47383364114` is SUCCESS. Factory Local Loop Windows Validation `47383363978` is SKIPPED.
+- Commit combined status reports Vercel FAILURE with a build-rate-limit target. This is a preview/deployment quota status, not evidence of application test failure or success.
+- GPT3 handoff comment is recorded on PR #1102 (comment ID `7418442309`), requesting independent verification against exact HEAD. No GPT3 APPROVED review is recorded.
+
+### Current disposition
+
+- Main remains `4796c948cc24db7ae41b550488802a5d67869457` in this checkpoint.
+- PR #1043 and #1091 remain OPEN / DRAFT / HOLD; no independent APPROVED review.
+- PR #1102 remains OPEN / DRAFT; its Core CI is PENDING at this checkpoint.
+- Issue #479 remains OPEN; B MVP NOT ACCEPTED.
+- No B Runtime activation, live A→B flow, provider call, production data operation, or deployment was performed.
+- This addendum is documentation-only; application tests by GPT4 are NOT RUN.
