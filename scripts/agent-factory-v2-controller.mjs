@@ -93,6 +93,13 @@ async function main() {
   }
   console.log("State version: " + result.state.state_version);
   console.log("Active task: " + (result.state.active_task?.issue_number ?? "none"));
+  if (result.outputs?.planner_status === "blocked_by_existing_tasks") {
+    console.log("Roadmap planning blocked: " + result.outputs.pending_tasks + " pending; " +
+      result.outputs.planner_open_pending_tasks + " eligible open, " +
+      result.outputs.planner_durable_not_in_open_inventory + " durable absent from open inventory, " +
+      result.outputs.planner_durable_open_not_pending + " durable open but not pending; " +
+      "open task PR=" + result.outputs.active_task_pr + ".");
+  }
   if (result.outputs?.cooldown_active) {
     console.log("System circuit breaker active until " + result.outputs.cooldown_until);
   }
