@@ -609,13 +609,42 @@ jobs:
                 prNumber, headSha, baseSha: pr.base.sha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
-              const matchingAdmissionRuns = admissionRuns.filter(run =>
+              // The trusted workflow checks out main, which can temporarily predate the
+          // strict matcher export while its bootstrap PR is still under review. Keep
+          // the fallback local and fail-closed; never load candidate-controlled policy.
+          const matchesTrustedAdmission = typeof policy.matchesTrustedCandidateAdmissionRun === 'function'
+            ? policy.matchesTrustedCandidateAdmissionRun
+            : (run, identity) => {
+                const { prNumber, headSha, baseSha, headRef, baseRef = 'main', headRepoId, baseRepoId } = identity || {};
+                if (run?.event !== 'pull_request_target' || run.head_sha !== headSha ||
+                    run.head_branch !== headRef ||
+                    normalizeWorkflowPath(run.path) !== '.github/workflows/factory-candidate-admission.yml' ||
+                    !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
+                    !Number.isSafeInteger(run.repository?.id) || run.repository.id !== baseRepoId ||
+                    !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+                    !/^[0-9a-f]{40}$/i.test(headSha || '') || !/^[0-9a-f]{40}$/i.test(baseSha || '') ||
+                    typeof headRef !== 'string' || !headRef ||
+                    typeof baseRef !== 'string' || !baseRef ||
+                    !Number.isSafeInteger(headRepoId) || headRepoId < 1 ||
+                    !Number.isSafeInteger(baseRepoId) || baseRepoId < 1 || headRepoId !== baseRepoId) return false;
+                const associations = Array.isArray(run.pull_requests) ? run.pull_requests : [];
+                if (associations.length > 0) {
+                  const samePull = associations.filter(candidate => candidate?.number === prNumber);
+                  return samePull.length === 1 &&
+                    samePull[0].head?.ref === headRef &&
+                    samePull[0].base?.ref === baseRef &&
+                    samePull[0].base?.sha === baseSha &&
+                    samePull[0].head?.repo?.id === headRepoId &&
+                    samePull[0].base?.repo?.id === baseRepoId;
+                }
+                return run.display_title === 'Factory Trusted Candidate Admission — PR #' + prNumber +
+                  ' — HEAD ' + headSha + ' — BASE ' + baseSha;
+              };
+          const matchingAdmissionRuns = admissionRuns.filter(run =>
                 // PR edited events can create workflow-level SKIPPED runs for the same exact identity.
                 // They are not execution evidence and must never shadow a completed trusted admission.
                 run.conclusion !== 'skipped' &&
-                Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
-                typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
-                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
+                matchesTrustedAdmission(run, admissionIdentity)
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
               candidateAdmission = {
