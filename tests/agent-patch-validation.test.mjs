@@ -363,6 +363,28 @@ test("scopes required outputs to each single-file generation batch and preserves
 });
 
 
+test("allows a no-op generation batch without weakening required paths or final aggregate validation", () => {
+  const contractTask = {
+    schema_version: 1,
+    allowed_paths: ["docs/security/remediation.md", "tests/security/remediation.test.mjs"],
+    required_patch_paths: ["tests/security/remediation.test.mjs"],
+  };
+  const optionalBatch = scopePatchTaskToBatch(contractTask, ["docs/security/remediation.md"]);
+  const requiredBatch = scopePatchTaskToBatch(contractTask, ["tests/security/remediation.test.mjs"]);
+  assert.deepEqual(validatePatchManifest(manifest([]), optionalBatch, existing, { allowEmpty: true }).files, []);
+  assert.throws(() => validatePatchManifest(manifest([]), optionalBatch, existing), /between 1 and 20/);
+  assert.throws(
+    () => validatePatchManifest(manifest([]), requiredBatch, existing, { allowEmpty: true }),
+    /missing a required output path/,
+  );
+  assert.doesNotThrow(() => validatePatchManifest(
+    manifest([file("tests/security/remediation.test.mjs", "add", "import test from 'node:test';")]),
+    contractTask,
+    existing,
+  ));
+  assert.throws(() => validatePatchManifest(manifest([]), contractTask, existing), /between 1 and 20/);
+});
+
 test("batch scoping cannot expand the validated task path allowlist", () => {
   const contractTask = {
     schema_version: 1,

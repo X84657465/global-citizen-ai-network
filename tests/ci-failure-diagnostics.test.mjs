@@ -12,7 +12,7 @@ const requiredJobNames = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
   "Windows Ollama and local execution integration",
-  "Windows Supabase migrations, PostgreSQL and RLS integration",
+  "Supabase migrations, PostgreSQL and RLS integration",
 ];
 const run = (overrides = {}) => ({
   id: 1234,
@@ -82,6 +82,12 @@ test("requires all four exact current workflow gates for CI pass", () => {
   assert.deepEqual(complete.required_jobs.map((job) => job.conclusion), [
     "success", "success", "success", "success",
   ]);
+
+  const legacyDatabase = { ...jobs[3], name: "Windows Supabase migrations, PostgreSQL and RLS integration" };
+  const report = (jobs) => createCiFailureReport({ run: run({ conclusion: "success" }), jobs, expectedHeadSha: sha });
+  assert.equal(report([...jobs.slice(0, 3), legacyDatabase]).complete_ci_pass, true);
+  assert.equal(report([...jobs, legacyDatabase]).complete_ci_pass, false);
+  assert.equal(report([...jobs.slice(0, 3), { ...legacyDatabase, conclusion: "skipped" }]).complete_ci_pass, false);
 
   const missingResolver = createCiFailureReport({
     run: run({ conclusion: "success" }),
@@ -208,4 +214,17 @@ test("workflow retains fallback evidence and uploads diagnostics even after fail
   assert.ok(workflow.includes("CI_CAPTURE_STATUS_JSON: ${{ runner.temp }}/ci-capture-status.json"));
   assert.match(workflow, /- name: Upload redacted CI failure evidence\s+if: always\(\)/);
   assert.match(workflow, /if-no-files-found: error/);
+});
+
+test("classifier ignores quota-like timestamps and passing TAP text around a module failure", () => {
+  const log = [
+    "2026-12-02T23:11:07.4290000Z # Subtest: handles API rate limits and Supabase migrations",
+    "2026-12-02T23:11:07.4290000Z ok 1 - handles API rate limits and Supabase migrations",
+    "2026-12-02T23:11:19.1778021Z # Error [ERR_MODULE_NOT_FOUND]: Cannot find module project-api-handlers.ts",
+    "2026-12-02T23:11:19.1781060Z not ok 54 - tests/b-project-api-owner-scope.test.mjs",
+  ].join("\n");
+  assert.equal(classifyCiFailure(log), "test_environment");
+  assert.equal(classifyCiFailure("2026-12-02T23:11:07.4290000Z # pass 429"), "unknown");
+  assert.equal(classifyCiFailure("2026-12-02T23:11:07.1110000Z Error: HTTP 429 Too Many Requests"), "quota_rate_limit");
+  assert.equal(classifyCiFailure("Error: HTTP 403 GitHub API rate limit exceeded"), "quota_rate_limit");
 });

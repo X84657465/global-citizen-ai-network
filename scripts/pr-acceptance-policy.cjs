@@ -1,8 +1,180 @@
+const FACTORY_ACCEPTANCE_EXACT_PATHS = new Set([
+  ".github/workflows/agent-task-preflight.yml",
+  ".github/workflows/factory-exact-head-linux-regression.yml",
+  ".github/workflows/factory-local-loop-windows-validation.yml",
+  "lib/agent-factory-coordinator-oidc-identity.mjs",
+  "lib/agent-factory-cross-executor-coordinator.mjs",
+  "lib/agent-factory-issue-intake-reservation.mjs",
+  "lib/agent-factory-policy.mjs",
+  "lib/agent-factory-publication-fencing.mjs",
+  "lib/agent-factory-trusted-oracle.mjs",
+  "lib/agent-generated-test-contract.mjs",
+  "lib/agent-neural-decision.mjs",
+  "lib/agent-patch-validation.mjs",
+  "lib/agent-path-safety.mjs",
+  "lib/agent-plan-validation.mjs",
+  "lib/agent-write-policy.mjs",
+  "lib/ollama-generate-stream.mjs",
+  "lib/ollama-patch-batches.mjs",
+  "scripts/factory-coordinator-smoke-test.mjs",
+  "scripts/factory-local.mjs",
+  "scripts/run-unit-tests.mjs",
+  "scripts/windows/Start-FactoryWorker.ps1",
+  "scripts/windows/Test-FactoryWorker.ps1",
+  "tests/agent-factory-coordinator-oidc-identity.test.mjs",
+  "tests/agent-factory-cross-executor-coordinator.test.mjs",
+  "tests/agent-factory-issue-intake-reservation.test.mjs",
+  "tests/agent-factory-publication-fencing.test.mjs",
+  "tests/agent-factory-trusted-oracle.test.mjs",
+  "tests/ci-trigger-policy.test.mjs",
+  "tests/factory-coordinator-authorization.test.mjs",
+  "tests/factory-local-loop-e2e-oracle.test.mjs",
+  "scripts/agent-factory-controller.mjs",
+  "scripts/agent-factory-v2-controller.mjs",
+  "scripts/prepare-agent-task.mjs",
+  "scripts/select-agent-task.mjs",
+  "scripts/resolve-agent-task-pr.mjs",
+  "scripts/generate-agent-plan.mjs",
+  "scripts/generate-agent-patch.mjs",
+  "scripts/apply-agent-patch-to-scratch.mjs",
+  "scripts/publish-agent-patch.mjs",
+  "lib/agent-factory-controller.mjs",
+  "lib/agent-factory-state-machine.mjs",
+  "lib/agent-factory-state-store.mjs",
+  "lib/agent-task-validation.mjs",
+  "lib/agent-task-queue.mjs",
+  "lib/agent-failure-scope.mjs",
+  "lib/agent-scratch-evidence.mjs",
+  "lib/agent-publisher-branch.mjs",
+  "lib/agent-task-pr-metadata.mjs",
+  "lib/github-api-client.mjs",
+  "lib/github-pagination.mjs",
+  "tests/agent-factory-controller.test.mjs",
+  "tests/agent-factory-lifecycle.integration.test.mjs",
+  "tests/agent-factory-state-machine.test.mjs",
+  "tests/agent-factory-state-store.test.mjs",
+  "tests/agent-factory-policy.test.mjs",
+  "tests/agent-failure-scope.test.mjs",
+  "tests/agent-task-queue.test.mjs",
+  "tests/github-api-client.test.mjs",
+  "tests/github-pagination.test.mjs",
+  "tests/agent-patch-to-scratch.test.mjs",
+  "tests/agent-task-validation.test.mjs",
+  "tests/agent-plan-validation.test.mjs",
+  "tests/agent-patch-validation.test.mjs",
+  "tests/agent-path-safety.test.mjs",
+  "tests/agent-scratch-evidence.test.mjs",
+  "tests/agent-publisher-branch.test.mjs",
+  "tests/agent-task-pr-metadata.test.mjs",
+  "tests/factory-local-loop-workflow-policy.test.mjs"
+]);
+
+function isFactoryAcceptancePath(path) {
+  return typeof path === "string" && (
+    FACTORY_ACCEPTANCE_EXACT_PATHS.has(path) ||
+    path.startsWith("supabase/functions/factory-coordinator/") ||
+    // SQL filenames do not establish impact: conservatively require Factory E2E.
+    /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(path) ||
+    (path.startsWith("lib/agent-factory-local-") && path.endsWith(".mjs")) ||
+    (path.startsWith("tests/agent-factory-local-") && path.endsWith(".test.mjs"))
+  );
+}
+
+function isFactoryCandidateAdmissionApplicable(changedFiles) {
+  if (!Array.isArray(changedFiles) ||
+      changedFiles.some((path) => typeof path !== "string" || !path.trim())) {
+    throw new TypeError("Pull request changed-file paths are required for Factory candidate admission applicability.");
+  }
+  return changedFiles.some(isFactoryAcceptancePath);
+}
+
+const PRIVILEGED_FACTORY_ACCEPTANCE_PATHS = new Set([
+  ".github/workflows/factory-local-loop-windows-validation.yml",
+  "lib/agent-factory-coordinator-oidc-identity.mjs",
+  "lib/agent-factory-cross-executor-coordinator.mjs",
+  "scripts/factory-coordinator-smoke-test.mjs",
+  "tests/agent-factory-coordinator-oidc-identity.test.mjs",
+  "tests/agent-factory-cross-executor-coordinator.test.mjs",
+  "tests/factory-coordinator-authorization.test.mjs"
+]);
+function isFactoryAcceptanceApplicable(changedFiles) {
+  if (!Array.isArray(changedFiles) ||
+      changedFiles.some((path) => typeof path !== "string" || !path.trim())) {
+    throw new TypeError("Pull request changed-file paths are required for privileged Factory E2E applicability.");
+  }
+  return changedFiles.some(path => PRIVILEGED_FACTORY_ACCEPTANCE_PATHS.has(path) ||
+    path.startsWith("supabase/functions/factory-coordinator/") ||
+    /^supabase\/(?:migrations|tests)\/[^/]+\.sql$/.test(path));
+}
+
+const CANDIDATE_ADMISSION_POLICY_PATHS = new Set([
+  ".github/workflows/ci.yml",
+  ".github/workflows/factory-candidate-admission.yml",
+  ".github/workflows/agent-task-preflight.yml",
+  ".github/workflows/factory-exact-head-linux-regression.yml",
+  ".github/workflows/main-merge-audit.yml",
+  "lib/agent-factory-publication-fencing.mjs",
+  "tests/factory-candidate-admission-policy.test.mjs",
+  "scripts/factory-candidate-policy-applicability.mjs",
+  "scripts/pr-acceptance-policy.cjs",
+  ".github/workflows/pr-acceptance.yml",
+  "tests/pr-acceptance-policy.test.mjs",
+]);
+function isCandidateAdmissionPolicyApplicable(changedFiles) {
+  if (!Array.isArray(changedFiles) || changedFiles.some(path => typeof path !== "string" || !path.trim())) {
+    throw new TypeError("Pull request changed-file paths are required for candidate admission policy applicability.");
+  }
+  return changedFiles.some(path => CANDIDATE_ADMISSION_POLICY_PATHS.has(path));
+}
+const REQUIRED_CANDIDATE_ADMISSION_JOBS = [
+  {
+    "name": "Generate candidate admission policy TAP — GitHub-hosted",
+    "steps": [
+      "Resolve candidate policy-lane applicability against stable PR identity",
+      "Run candidate admission policy regression tests with TAP evidence",
+      "Upload candidate admission policy TAP"
+    ]
+  },
+  {
+    "name": "Candidate admission policy regression — GitHub-hosted",
+    "steps": [
+      "Require successful candidate TAP producer and explicit applicability",
+      "Checkout trusted base TAP verifier",
+      "Verify immutable trusted parser",
+      "Verify candidate-controlled TAP in isolated job"
+    ]
+  }
+];
+
+const REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS = [
+  {
+    name: "Trusted-base Windows candidate validation",
+    steps: [
+      "Verify admission policy from trusted base before candidate checkout",
+      "Verify event identity and exact candidate checkout",
+      "Resolve OIDC validation scope",
+      "Verify Factory source syntax",
+      "Run Windows Factory regression and scoped OIDC authorization tests",
+      "Upload candidate TAP report",
+      "Exercise desktop supervisor harness",
+      "Execute and reopen one SQLite-backed Factory task"
+    ]
+  },
+  {
+    name: "Isolated trusted TAP verification",
+    steps: [
+      "Verify trusted parser matches immutable base",
+      "Download candidate TAP report",
+      "Validate candidate TAP using isolated trusted parser"
+    ]
+  }
+];
+
 const REQUIRED_CI_JOBS = [
   "Resolve exact candidate PR metadata",
   "Windows Runner quality gates — tests, types, lint, audit and production build",
   "Windows Ollama and local execution integration",
-  "Windows Supabase migrations, PostgreSQL and RLS integration",
+  "Supabase migrations, PostgreSQL and RLS integration",
 ];
 const REQUIRED_FACTORY_JOB = "Windows local queue, worker and SQLite read-back";
 const REQUIRED_FACTORY_STEPS = Object.freeze([
@@ -13,6 +185,16 @@ const REQUIRED_FACTORY_STEPS = Object.freeze([
   "Execute one real SQLite-backed local queue task and reopen evidence",
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ]);
+
+// Treat the portable quality gate as one required logical job across the runner migration.
+// Keep the legacy name as the stable policy key while accepting the exact Linux-hosted alias.
+function matchesRequiredJobName(requiredName, observedName) {
+  return observedName === requiredName ||
+    (requiredName === "Windows Runner quality gates — tests, types, lint, audit and production build" &&
+      observedName === "Linux hosted quality gates — tests, types, lint, audit and production build") ||
+    (requiredName === "Supabase migrations, PostgreSQL and RLS integration" &&
+      observedName === "Windows Supabase migrations, PostgreSQL and RLS integration");
+}
 
 function evaluateAcceptance(input) {
   const failures = [];
@@ -30,11 +212,19 @@ function evaluateAcceptance(input) {
     failures.push({ code: "CI_NOT_SUCCESS", detail: `CI must be completed/success; observed ${ci.status || "UNKNOWN"}/${ci.conclusion || "UNKNOWN"}.` });
   }
   const jobs = Array.isArray(ci.jobs) ? ci.jobs : [];
+  const deferredJobs = [];
   for (const name of REQUIRED_CI_JOBS) {
-    const matches = jobs.filter(job => job.name === name);
+    const matches = jobs.filter(job => matchesRequiredJobName(name, job?.name));
     if (matches.length !== 1) {
-      failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
-        detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
+      const ciRunInProgress = ["queued", "pending", "in_progress", "waiting", "requested"].includes(ci.status);
+      if (matches.length === 0 && ciRunInProgress) {
+        // GitHub may not instantiate jobs gated by needs: until prerequisites finish.
+        // The workflow remains HOLD because CI_NOT_SUCCESS is independently emitted.
+        deferredJobs.push(name);
+      } else {
+        failures.push({ code: matches.length === 0 ? "REQUIRED_JOB_MISSING" : "REQUIRED_JOB_DUPLICATE",
+          detail: `${name}: expected exactly one job in CI run ${ci.runId || "UNKNOWN"} attempt ${ci.runAttempt || "UNKNOWN"}; observed ${matches.length}.` });
+      }
       continue;
     }
     const job = matches[0];
@@ -42,6 +232,71 @@ function evaluateAcceptance(input) {
         job.status !== "completed" || job.conclusion !== "success") {
       failures.push({ code: job.conclusion === "skipped" ? "REQUIRED_JOB_SKIPPED" : "REQUIRED_JOB_NOT_SUCCESS",
         detail: `${name}: job must belong to run ${ci.runId} attempt ${ci.runAttempt} and be completed/success; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
+    }
+  }
+
+  if (input.candidateAdmissionPolicyApplicable === true) {
+    for (const required of REQUIRED_CANDIDATE_ADMISSION_JOBS) {
+      const matching = jobs.filter(job => job?.name === required.name);
+      if (matching.length !== 1) {
+        failures.push({ code: "CANDIDATE_POLICY_JOB_MISSING_OR_DUPLICATE", detail: required.name + ": expected exactly one job." });
+        continue;
+      }
+      const job = matching[0];
+      if (job.runId !== ci.runId || job.runAttempt !== ci.runAttempt ||
+          job.status !== "completed" || job.conclusion !== "success") {
+        failures.push({ code: "CANDIDATE_POLICY_JOB_NOT_SUCCESS", detail: required.name + ": exact-run successful evidence required." });
+      }
+      const steps = Array.isArray(job.steps) ? job.steps : [];
+      for (const name of required.steps) {
+        const matches = steps.filter(step => step?.name === name);
+        if (matches.length !== 1 || matches[0].status !== "completed" || matches[0].conclusion !== "success") {
+          failures.push({ code: "CANDIDATE_POLICY_STEP_NOT_SUCCESS", detail: required.name + ": " + name + ": exactly one successful step required." });
+        }
+      }
+    }
+  }
+
+  if (input.candidateAdmissionApplicable === true) {
+    const admission = input.candidateAdmission || {};
+    if (admission.headSha !== input.currentHeadSha ||
+        !/^[0-9a-f]{40}$/i.test(admission.baseSha || "") ||
+        admission.trustedWorkflowSha !== admission.baseSha ||
+        !Number.isSafeInteger(admission.workflowId) || admission.workflowId < 1 ||
+        admission.workflowPath !== ".github/workflows/factory-candidate-admission.yml" ||
+        admission.event !== "pull_request_target" ||
+        !Number.isSafeInteger(admission.runId) || admission.runId < 1 ||
+        !Number.isSafeInteger(admission.runAttempt) || admission.runAttempt < 1) {
+      failures.push({ code: "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID",
+        detail: "Trusted candidate admission must bind the exact PR HEAD to a pull_request_target run executed from the exact base SHA and workflow path." });
+    }
+    if (admission.status !== "completed" || admission.conclusion !== "success") {
+      failures.push({ code: "CANDIDATE_ADMISSION_NOT_SUCCESS",
+        detail: "Trusted candidate admission must be completed/success; observed " + (admission.status || "UNKNOWN") + "/" + (admission.conclusion || "UNKNOWN") + "." });
+    }
+    const admissionJobs = Array.isArray(admission.jobs) ? admission.jobs : [];
+    for (const required of REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS) {
+      const matches = admissionJobs.filter(job => job?.name === required.name);
+      if (matches.length !== 1) {
+        failures.push({ code: matches.length === 0 ? "TRUSTED_ADMISSION_JOB_MISSING" : "TRUSTED_ADMISSION_JOB_DUPLICATE",
+          detail: required.name + ": expected exactly one job in the trusted admission run." });
+        continue;
+      }
+      const job = matches[0];
+      if (job.runId !== admission.runId || job.runAttempt !== admission.runAttempt ||
+          job.headSha !== admission.headSha ||
+          job.status !== "completed" || job.conclusion !== "success") {
+        failures.push({ code: "TRUSTED_ADMISSION_JOB_NOT_SUCCESS",
+          detail: required.name + ": exact run/attempt/head SHA completed-success evidence is required." });
+      }
+      const steps = Array.isArray(job.steps) ? job.steps : [];
+      for (const stepName of required.steps) {
+        const stepMatches = steps.filter(step => step?.name === stepName);
+        if (stepMatches.length !== 1 || stepMatches[0].status !== "completed" || stepMatches[0].conclusion !== "success") {
+          failures.push({ code: "TRUSTED_ADMISSION_STEP_NOT_SUCCESS",
+            detail: required.name + ": " + stepName + ": exactly one completed-success step is required." });
+        }
+      }
     }
   }
 
@@ -61,7 +316,7 @@ function evaluateAcceptance(input) {
         detail: `Applicable Preflight run must be completed/success; observed ${preflight.status || "UNKNOWN"}/${preflight.conclusion || "UNKNOWN"}.` });
     }
     const preflightJobs = Array.isArray(preflight.jobs) ? preflight.jobs : [];
-    const requiredJobs = preflightJobs.filter(job => job.name === "Linux offline scratch fixture validation");
+    const requiredJobs = preflightJobs.filter(job => job?.name === "Linux offline scratch fixture validation");
     if (requiredJobs.length !== 1) {
       failures.push({ code: requiredJobs.length === 0 ? "PREFLIGHT_JOB_MISSING" : "PREFLIGHT_JOB_DUPLICATE",
         detail: `Expected exactly one Linux offline scratch fixture validation job in Preflight run ${preflight.runId || "UNKNOWN"} attempt ${preflight.runAttempt || "UNKNOWN"}; observed ${requiredJobs.length}.` });
@@ -76,33 +331,39 @@ function evaluateAcceptance(input) {
   }
   const factory = input.factory || { applicable: false, status: "not_applicable" };
   if (factory.applicable) {
+    const trustedDispatch = factory.event === "workflow_dispatch" &&
+      /^[0-9a-f]{40}$/i.test(input.currentBaseSha || "") && factory.trustedBaseSha === input.currentBaseSha;
+    const factoryJobSha = trustedDispatch ? factory.trustedBaseSha : factory.headSha;
     if (factory.headSha !== input.currentHeadSha ||
         !Number.isSafeInteger(factory.workflowId) || factory.workflowId < 1 ||
         factory.workflowPath !== ".github/workflows/factory-local-loop-windows-validation.yml" ||
-        factory.event !== "pull_request" ||
+        (factory.event !== "pull_request" && !trustedDispatch) ||
         !Number.isSafeInteger(factory.runId) || factory.runId < 1 ||
         !Number.isSafeInteger(factory.runAttempt) || factory.runAttempt < 1) {
       failures.push({ code: "FACTORY_RUN_IDENTITY_INVALID",
-        detail: "Applicable Factory E2E requires the exact trusted workflow path, pull_request event, current HEAD SHA, run ID, and attempt." });
+        detail: "Applicable Factory E2E requires the exact trusted workflow path, authorized event, current HEAD SHA, run ID, and attempt." });
     }
     if (factory.status !== "completed" || factory.conclusion !== "success") {
       failures.push({ code: "FACTORY_NOT_SUCCESS",
         detail: `Factory Windows E2E run must be completed/success; observed ${factory.status || "UNKNOWN"}/${factory.conclusion || "UNKNOWN"}.` });
     }
     const factoryJobs = Array.isArray(factory.jobs) ? factory.jobs : [];
-    const requiredFactoryJobs = factoryJobs.filter(job => job.name === REQUIRED_FACTORY_JOB);
+    const requiredFactoryJobs = factoryJobs.filter(job => job?.name === REQUIRED_FACTORY_JOB);
     if (requiredFactoryJobs.length !== 1) {
       failures.push({ code: requiredFactoryJobs.length === 0 ? "FACTORY_JOB_MISSING" : "FACTORY_JOB_DUPLICATE",
         detail: `Expected exactly one ${REQUIRED_FACTORY_JOB} job in Factory run ${factory.runId || "UNKNOWN"} attempt ${factory.runAttempt || "UNKNOWN"}; observed ${requiredFactoryJobs.length}.` });
     } else {
       const job = requiredFactoryJobs[0];
-      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factory.headSha ||
+      if (job.runId !== factory.runId || job.runAttempt !== factory.runAttempt || job.headSha !== factoryJobSha ||
           job.status !== "completed" || job.conclusion !== "success") {
         failures.push({ code: job.conclusion === "skipped" ? "FACTORY_JOB_SKIPPED" : "FACTORY_JOB_NOT_SUCCESS",
           detail: `${REQUIRED_FACTORY_JOB}: job must belong to run ${factory.runId} attempt ${factory.runAttempt} and be completed/success; observed run=${job.runId || "UNKNOWN"}, attempt=${job.runAttempt || "UNKNOWN"}, ${job.status || "UNKNOWN"}/${job.conclusion || "UNKNOWN"}.` });
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
-      for (const name of REQUIRED_FACTORY_STEPS) {
+      const requiredSteps = trustedDispatch
+        ? [...REQUIRED_FACTORY_STEPS, "Authorize exact privileged Factory PR", "Confirm checkout of authorized Factory PR"]
+        : REQUIRED_FACTORY_STEPS;
+      for (const name of requiredSteps) {
         const matches = steps.filter(step => step?.name === name);
         if (matches.length !== 1) {
           failures.push({ code: matches.length === 0 ? "FACTORY_STEP_MISSING" : "FACTORY_STEP_DUPLICATE",
@@ -114,14 +375,15 @@ function evaluateAcceptance(input) {
       }
     }
   }
-  if (input.hasCurrentHeadApproval !== true) failures.push({ code: "APPROVAL_MISSING", detail: "No APPROVED review by someone other than the PR author is recorded against the current HEAD SHA." });
+  if (input.hasCurrentHeadChangesRequested === true) failures.push({ code: "REVIEW_CHANGES_REQUESTED", detail: "An effective non-author CHANGES_REQUESTED review is recorded against the current HEAD SHA." });
+  else if (input.hasCurrentHeadApproval !== true) failures.push({ code: "APPROVAL_MISSING", detail: "No APPROVED review by someone other than the PR author is recorded against the current HEAD SHA." });
   if (input.mergeable !== true) failures.push({ code: input.mergeable === false ? "NOT_MERGEABLE" : "MERGEABILITY_UNKNOWN", detail: "GitHub must explicitly report mergeable=true; false or unknown is rejected." });
   if (input.draft !== false) failures.push({ code: "DRAFT_NOT_READY", detail: "Pull request must be Ready for review, not Draft." });
   return { accepted: failures.length === 0, currentHeadSha: input.currentHeadSha || "UNKNOWN",
     ciRun: { runId: ci.runId || null, runAttempt: ci.runAttempt || null },
     preflight: preflight.applicable ? "REQUIRED" : "NOT_APPLICABLE",
     factory: factory.applicable ? "REQUIRED" : "NOT_APPLICABLE",
-    failures, requiredCiJobs: REQUIRED_CI_JOBS,
+    failures, deferredJobs, requiredCiJobs: REQUIRED_CI_JOBS,
     requiredFactoryJob: factory.applicable ? REQUIRED_FACTORY_JOB : null };
 }
 function normalizeWorkflowPath(path) {
@@ -133,15 +395,73 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-function matchesPullRequestRun(run, pull) {
+function matchesPullRequestRun(run, pull, associatedPulls) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
       run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
-  // GitHub may retain a stale nested PR association SHA. The workflow run's
-  // top-level head_sha is authoritative; nested metadata identifies PR and refs.
-  return run.pull_requests.some((candidate) =>
-    candidate.number === pull.number &&
+  const headRepositoryId = pull.head?.repo?.id;
+  const baseRepositoryId = pull.base?.repo?.id;
+  if (!Number.isSafeInteger(headRepositoryId) || headRepositoryId < 1 ||
+      !Number.isSafeInteger(baseRepositoryId) || baseRepositoryId < 1) return false;
+  const matchesIdentity = candidate =>
+    candidate?.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
-    candidate.base?.ref === pull.base.ref);
+    candidate.head?.repo?.id === headRepositoryId &&
+    candidate.base?.ref === pull.base.ref &&
+    candidate.base?.repo?.id === baseRepositoryId;
+  // GitHub may retain stale nested PR SHAs. The run's top-level SHA is authoritative,
+  // but every nested association for this PR must still be unique and exact.
+  if (Array.isArray(run.pull_requests) && run.pull_requests.length > 0) {
+    const samePull = run.pull_requests.filter(candidate => candidate?.number === pull.number);
+    return samePull.length === 1 && matchesIdentity(samePull[0]);
+  }
+  // Some completed/merged PR runs are returned with pull_requests: [].
+  // Recover the association from GitHub's commit-to-PR endpoint; never infer
+  // identity from title text or accept duplicate/conflicting target-PR entries.
+  if (!Array.isArray(associatedPulls)) return false;
+  const samePull = associatedPulls.filter(candidate => candidate?.number === pull.number);
+  return samePull.length === 1 && matchesIdentity(samePull[0]);
 }
 
-module.exports = { REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath };
+function matchesTrustedCandidateAdmissionRun(run, identity) {
+  const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
+  if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return false;
+
+  const nestedAssociations = Array.isArray(run.pull_requests) ? run.pull_requests : [];
+  if (nestedAssociations.length > 0) {
+    // Prefer GitHub's structured PR association. The top-level run head SHA is authoritative;
+    // nested head.sha may be stale, so bind PR number/refs/base SHA and both repository IDs.
+    if (!Number.isSafeInteger(prNumber) || prNumber < 1 ||
+        !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+        typeof headRef !== "string" || headRef.length === 0 ||
+        typeof baseRef !== "string" || baseRef.length === 0 ||
+        !Number.isSafeInteger(headRepoId) || !Number.isSafeInteger(baseRepoId) ||
+        headRepoId !== baseRepoId) return false;
+    const samePull = nestedAssociations.filter(candidate => candidate?.number === prNumber);
+    return samePull.length === 1 &&
+      samePull[0].head?.ref === headRef &&
+      samePull[0].base?.ref === baseRef &&
+      samePull[0].base?.sha === baseSha &&
+      samePull[0].head?.repo?.id === headRepoId &&
+      samePull[0].base?.repo?.id === baseRepoId;
+  }
+
+  // Older GitHub run payloads may omit nested PR associations; retain the exact
+  // trusted run-name binding only for that metadata-absent compatibility case.
+  return run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber +
+    " — HEAD " + headSha + " — BASE " + baseSha;
+}
+
+async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
+  const { prNumber, headSha, baseSha } = identity || {};
+  if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") ||
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
+    throw new TypeError("Complete trusted candidate admission run evidence is required.");
+  }
+  const matching = runs.filter(run => matchesTrustedCandidateAdmissionRun(run, identity));
+  return matching.length ? selectAttempt(matching) : null;
+}
+
+module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
