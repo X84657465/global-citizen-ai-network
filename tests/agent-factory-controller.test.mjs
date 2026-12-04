@@ -2496,7 +2496,7 @@ test("main-push system-health success resets the breaker only for the exact curr
 });
 
 test("main-push system-health success rejects stale main SHA and skipped required jobs", async () => {
-  for (const scenario of ["stale-main", "skipped-job", "completed-workflow", "explicit-negative-step-with-missing-sibling"]) {
+  for (const scenario of ["stale-main", "skipped-job", "completed-workflow", "explicit-negative-step-with-missing-sibling", "mismatched-detail-identity"]) {
     const initial = createInitialFactoryState(1000);
     initial.system.consecutive_failures = 2;
     initial.system.cooldown_until = new Date(120_000).toISOString();
@@ -2527,7 +2527,20 @@ test("main-push system-health success rejects stale main SHA and skipped require
               conclusion: "failure",
             }];
           }
+          if (scenario === "mismatched-detail-identity") {
+            result.jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]).steps = [{
+              name: "Verify Windows Runner, Docker and Ollama",
+              status: "completed",
+              conclusion: null,
+            }];
+          }
           return result;
+        }
+        if (path === "/repos/owner/repo/actions/jobs/3" && scenario === "mismatched-detail-identity") {
+          const detail = systemHealthJobs(555101, 1, sha).jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]);
+          detail.run_attempt = 2;
+          detail.head_sha = "e".repeat(40);
+          return detail;
         }
         throw new Error("Unexpected API request: " + path);
       } },
@@ -2540,6 +2553,7 @@ test("main-push system-health success rejects stale main SHA and skipped require
     }), scenario === "stale-main" ? /main has advanced beyond/ :
       scenario === "completed-workflow" ? /active exact-SHA CI push/ :
       scenario === "explicit-negative-step-with-missing-sibling" ? /explicitly failed or skipped Windows integration step/ :
+      scenario === "mismatched-detail-identity" ? /mismatched Windows integration job details/ :
       /every resolver, quality, build, and database job to succeed/);
     assert.equal(store.state.state_version, initial.state_version);
     assert.equal(store.state.system.consecutive_failures, 2);
