@@ -228,3 +228,14 @@ test("classifier ignores quota-like timestamps and passing TAP text around a mod
   assert.equal(classifyCiFailure("2026-12-02T23:11:07.1110000Z Error: HTTP 429 Too Many Requests"), "quota_rate_limit");
   assert.equal(classifyCiFailure("Error: HTTP 403 GitHub API rate limit exceeded"), "quota_rate_limit");
 });
+
+test("Docker port allocation failures are not reported as migration or RLS failures", () => {
+  const steps = [{ name: "Start isolated Supabase and apply migrations" }];
+  const bind = 'failed to start docker container "supabase_kong_fixture": Error response from daemon: failed to set up container networking: failed to bind host port 0.0.0.0:38162/tcp: address already in use';
+  const registry = "error from registry: Rate exceeded";
+  const summary = "##[error]Supabase CLI, Docker startup, migration bootstrap, or Runner infrastructure failed.";
+  assert.equal(classifyCiFailure([registry, bind, summary].join("\n"), steps), "runner_dependency");
+  assert.equal(classifyCiFailure([registry, summary].join("\n"), steps), "quota_rate_limit");
+  assert.equal(classifyCiFailure([bind, "ERROR: migration failed (SQLSTATE 42P01)", summary].join("\n"), steps), "database_migration_rls");
+  assert.equal(classifyCiFailure(['Write-Host "' + bind + '"', summary].join("\n"), steps), "database_migration_rls");
+});
