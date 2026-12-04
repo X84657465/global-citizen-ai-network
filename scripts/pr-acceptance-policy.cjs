@@ -425,8 +425,10 @@ function matchesPullRequestRun(run, pull, associatedPulls) {
 function matchesTrustedCandidateAdmissionRun(run, identity) {
   const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
   if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      run.head_branch !== headRef ||
       normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
-      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return false;
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
+      (run.repository != null && run.repository.id !== baseRepoId)) return false;
 
   const nestedAssociations = Array.isArray(run.pull_requests) ? run.pull_requests : [];
   if (nestedAssociations.length > 0) {

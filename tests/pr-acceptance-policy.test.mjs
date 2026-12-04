@@ -1221,14 +1221,16 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const unrelated = Array.from({ length: 100 }, (_, index) => ({
     id: 9000 + index, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
-    run_attempt: 1, head_sha: "d".repeat(40),
+    run_attempt: 1, head_sha: "d".repeat(40), head_branch: "factory/candidate",
+    repository: { id: 1460944830 },
     updated_at: "2026-12-02T03:01:00Z",
     pull_requests: []
   }));
   const historical = {
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
-    run_attempt: 1, head_sha: sha,
+    run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
+    repository: { id: 1460944830 },
     display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + baseSha,
     updated_at: "2026-12-02T02:59:00Z",
     pull_requests: []
@@ -1248,6 +1250,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const associated = {
     ...historical,
     display_title: "Factory Trusted Candidate Admission",
+    head_branch: "factory/candidate",
+    repository: { id: 11 },
     pull_requests: [{
       number: 929,
       head: { ref: "factory/candidate", repo: { id: 11 } },
@@ -1257,6 +1261,10 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const associatedIdentity = { ...identity, baseRef: "main", headRepoId: 11, baseRepoId: 11 };
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
     "exact GitHub PR association is sufficient when run-name metadata is omitted");
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...associated, head_branch: "other" }, associatedIdentity), false,
+    "top-level workflow branch must match the PR head ref");
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...associated, repository: { id: 12 } }, associatedIdentity), false,
+    "a workflow run from another repository cannot impersonate the trusted candidate");
   assert.equal((await selectCandidateAdmissionRun([associated], associatedIdentity, pick))?.id, historical.id);
   const { readFile } = await import("node:fs/promises");
   const liveWorkflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
@@ -1570,7 +1578,7 @@ test("historical admission survives a later rerun but never uses post-merge or i
   const path = ".github/workflows/factory-candidate-admission.yml", event = "pull_request_target";
   const baseSha = "b".repeat(40);
   const cutoff = Date.parse("2026-12-02T03:00:00Z");
-  const run = { id: 42, head_sha: sha, event, path, run_attempt: 2, updated_at: "2026-12-02T03:30:00Z",
+  const run = { id: 42, head_sha: sha, head_branch: "candidate", repository: { id: 1460944830 }, event, path, run_attempt: 2, updated_at: "2026-12-02T03:30:00Z",
     display_title: "Factory Trusted Candidate Admission — PR #123 — HEAD " + sha + " — BASE " + baseSha,
     pull_requests: [{ number: 123, head: { sha, ref: "candidate", repo: { id: 1460944830 } }, base: { sha: baseSha, ref: "main", repo: { id: 1460944830 } } }] };
   let skipStep = false;
