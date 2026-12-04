@@ -610,9 +610,10 @@ jobs:
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
               const matchingAdmissionRuns = admissionRuns.filter(run =>
-                // PR edited events can create workflow-level SKIPPED runs for the same exact identity.
-                // They are not execution evidence and must never shadow a completed trusted admission.
-                run.conclusion !== 'skipped' &&
+                // Workflow-level SKIPPED and STARTUP_FAILURE runs never executed candidate validation.
+                // They must not shadow a completed trusted admission for the same exact identity.
+                // Actual FAILURE runs remain eligible and therefore continue to fail closed.
+                !['skipped', 'startup_failure'].includes(run.conclusion) &&
                 Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
                 typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
                 policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
