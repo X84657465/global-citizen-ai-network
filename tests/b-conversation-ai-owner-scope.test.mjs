@@ -8,24 +8,48 @@ const chatPath = fileURLToPath(new URL("../app/api/ai/chat/route.ts", import.met
 const conversationsSource = readFileSync(conversationsPath, "utf8");
 const chatSource = readFileSync(chatPath, "utf8");
 
+/**
+ * Return exactly one Supabase query chain. Stopping at the first semicolon
+ * prevents an owner predicate from a later query from satisfying this test.
+ */
+function queryChain(source, table, occurrence = 0) {
+  const marker = `.from("${table}")`;
+  let start = -1;
+  let cursor = 0;
+
+  for (let index = 0; index <= occurrence; index += 1) {
+    start = source.indexOf(marker, cursor);
+    assert.notEqual(start, -1, `expected query ${occurrence + 1} for table ${table}`);
+    cursor = start + marker.length;
+  }
+
+  const end = source.indexOf(";", start);
+  assert.notEqual(end, -1, `expected query for table ${table} to terminate`);
+  return source.slice(start, end);
+}
+
 test("conversation collection reads are explicitly scoped to the authenticated owner", () => {
   assert.match(conversationsSource, /export async function GET\(\)/);
-  assert.match(
-    conversationsSource,
-    /\.from\("conversations"\)[\s\S]*?\.select\("id,project_id,title,created_at,updated_at"\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)/,
-  );
+  const collectionRead = queryChain(conversationsSource, "conversations", 0);
+  assert.match(collectionRead, /^\.from\("conversations"\)/);
+  assert.match(collectionRead, /\.select\("id,project_id,title,created_at,updated_at"\)/);
+  assert.match(collectionRead, /\.eq\("owner_id", auth\.user\.id\)/);
 });
 
 test("AI chat resolves the conversation only within the authenticated owner", () => {
-  assert.match(
-    chatSource,
-    /\.from\("conversations"\)[\s\S]*?\.select\("id,project_id"\)[\s\S]*?\.eq\("id", conversationId\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)[\s\S]*?\.maybeSingle\(\)/,
-  );
+  const conversationLookup = queryChain(chatSource, "conversations");
+  assert.match(conversationLookup, /^\.from\("conversations"\)/);
+  assert.match(conversationLookup, /\.select\("id,project_id"\)/);
+  assert.match(conversationLookup, /\.eq\("id", conversationId\)/);
+  assert.match(conversationLookup, /\.eq\("owner_id", auth\.user\.id\)/);
+  assert.match(conversationLookup, /\.maybeSingle\(\)/);
 });
 
 test("AI chat history reads are explicitly scoped to both conversation and owner", () => {
-  assert.match(
-    chatSource,
-    /\.from\("messages"\)[\s\S]*?\.select\("role,content"\)[\s\S]*?\.eq\("conversation_id", conversationId\)[\s\S]*?\.eq\("owner_id", auth\.user\.id\)[\s\S]*?\.limit\(20\)/,
-  );
+  const historyLookup = queryChain(chatSource, "messages");
+  assert.match(historyLookup, /^\.from\("messages"\)/);
+  assert.match(historyLookup, /\.select\("role,content"\)/);
+  assert.match(historyLookup, /\.eq\("conversation_id", conversationId\)/);
+  assert.match(historyLookup, /\.eq\("owner_id", auth\.user\.id\)/);
+  assert.match(historyLookup, /\.limit\(20\)/);
 });
