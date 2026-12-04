@@ -246,16 +246,18 @@ The following vectors make the temporal and withdrawal rules directly testable. 
 | V-02 valid explicit offset | Same valid chronology, with timestamps carrying an explicit non-zero UTC offset | ACCEPT after parsing/normalizing instants; compare instants, not timestamp strings |
 | V-03 impossible calendar date | Any date-time such as `2026-02-30T00:00:00Z` | REJECT; `format: date-time` must be asserted by a registered checker |
 | V-04 missing UTC offset | Date-time without `Z` or an explicit numeric offset | REJECT |
-| V-05 missing or null expiry | Published receipt omits `expires_at` or supplies null | REJECT |
-| V-06 publication at/after expiry | `published_at >= expires_at` | REJECT; the publication interval must be strictly positive |
-| V-07 update after expiry | `updated_at > expires_at` | REJECT |
-| V-08 update exactly at expiry | `updated_at == expires_at`, with `published_at < expires_at` | Chronology ACCEPT; read-time expiry still applies independently |
-| V-09 natural expiry boundary | Injected current instant is equal to or later than `expires_at` | Treat as EXPIRED after exact-receipt authorization; otherwise normalize to `NOT_AVAILABLE`; purge matching cached content |
+| V-05 missing expiry | Published receipt omits `expires_at` | REJECT |
+| V-06 null expiry | Published receipt supplies null `expires_at` | REJECT |
+| V-07 publication at expiry | `published_at == expires_at` | REJECT; publication must precede expiry |
+| V-08 update after expiry | `updated_at > expires_at` | REJECT |
+| V-09 update exactly at expiry, read at expiry | `updated_at == expires_at`, with `published_at < expires_at`; injected read time equals expiry | Chronology is valid, but return `EXPIRED` after exact-receipt authorization and purge matching cached content; otherwise return `NOT_AVAILABLE` |
 | V-10 withdrawn authorized receipt | Exact-receipt authorization succeeds; payload contains only the five tombstone fields | ACCEPT tombstone, purge cached full receipt immediately, and never render former content |
 | V-11 withdrawn receipt with former content | Tombstone includes any former content field, including `summary`, `outcome`, `artifact_refs`, `published_at`, `expires_at`, `provenance`, or `audience` | REJECT payload; never partially parse or render it |
 | V-12 unauthorized tombstone probe | Caller has not passed authorization for the exact receipt | Return the same externally observable `NOT_AVAILABLE` class and response shape as absent/unknown/out-of-audience private receipts; do not disclose a tombstone |
 | V-13 authorization revocation | Previously authorized member/workspace grant is revoked after a full receipt was cached | Next read fails closed, purges the matching cached content, and cannot serve it from stale cache |
-| V-14 clock / offset normalization | Equivalent instants expressed with different valid offsets | Compare normalized instants; do not compare lexical timestamp strings |
+| V-14 clock / offset normalization | Update and expiry represent the same instant with different offsets; lexical comparison would reject the receipt | ACCEPT before expiry after authorization; compare parsed instants |
+| V-15 optional provenance | Producer omits provenance because no member was approved for disclosure | ACCEPT if all required fields pass; omission is not a publication failure |
+| V-16 missing date-time checker | Format assertion is enabled but no strict date-time checker is registered | REJECT at initialization; no annotation-only fallback |
 
 Implementation requirements:
 
