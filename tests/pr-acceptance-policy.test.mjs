@@ -1221,20 +1221,35 @@ test("acceptance follows all Compare pages with the same SHAs and uses only the 
   assert.equal(calls, 3);
 });
 
+test("merge audit binds candidate TAP evidence to the immutable pre-merge policy revision", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /readTrustedFile\('scripts\/pr-acceptance-policy\.cjs', mergedBaseSha\)/);
+  assert.match(source, /vm\.runInNewContext\(historicalPolicySource/);
+  assert.match(source, /historicalPolicy\?\.REQUIRED_CANDIDATE_ADMISSION_JOBS/);
+  assert.match(source, /HISTORICAL_POLICY_EVIDENCE_REQUIREMENTS_UNAVAILABLE/);
+  const { REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS } =
+    require("../scripts/pr-acceptance-policy.cjs");
+  assert.ok(REQUIRED_CANDIDATE_ADMISSION_JOBS.every(job => job.steps.length === 0),
+    "live CI must use exact successful job conclusions when GitHub omits step projections");
+  assert.ok(REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS.every(job => job.steps.length > 0),
+    "the known pre-relaxation historical contract remains explicitly covered");
+});
+
 test("merge audit selects one historical attempt with the Linux quality alias and both TAP jobs", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   const start = source.indexOf("const selectPreMergeAttempt =");
   const end = source.indexOf("const mergeSha =", start);
   assert.ok(start >= 0 && end > start);
-  const { REQUIRED_CANDIDATE_ADMISSION_JOBS, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
+  const { REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
   const workflowPath = ".github/workflows/ci.yml";
   const run = { id: 42, head_sha: sha, head_branch: "candidate", event: "pull_request", path: workflowPath,
     run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main" } }] };
   const pr = { number: 1000, head: { sha, ref: "candidate" }, base: { ref: "main" } };
   const quality = REQUIRED_CI_JOBS[1];
   const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
-  const requiredSteps = REQUIRED_CANDIDATE_ADMISSION_JOBS;
+  const requiredSteps = REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS;
   const started = "2026-12-02T02:00:00Z";
   const cutoff = Date.parse("2026-12-02T04:00:00Z");
   const job = (attempt, name, steps = []) => ({ name, run_id: run.id, run_attempt: attempt, status: "completed",
@@ -1245,7 +1260,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
     ...requiredSteps.map(({ name, steps }, index) => job(attempt, name, index === 1 && !includeVerifier ? [] : steps)),
   ];
   const firstAttemptJobs = jobs(1, true);
-  let secondAttemptJobs = jobs(2, false);
+  let secondAttemptJobs = jobs(2, true);
   const github = {
     request: async (_, { attempt_number }) => ({ data: { ...run, run_attempt: attempt_number, status: "completed",
       conclusion: "success", run_started_at: started, updated_at: `2026-12-02T0${attempt_number + 1}:30:00Z` } }),
@@ -1266,9 +1281,15 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const result = await select(input);
   assert.equal(result.runAttempt, 2, "select the latest complete exact-run attempt before the evidence cutoff");
   assert.equal(result.jobs[0].name, linux);
-  assert.deepEqual(result.jobs[2].steps, [], "the isolated verifier job conclusion is authoritative when the Jobs API omits step projections");
+  assert.deepEqual(result.jobs[2].steps.map(step => step.name), requiredSteps[1].steps,
+    "historical audit must retain the pre-merge verifier step requirements");
 
-  secondAttemptJobs = [...secondAttemptJobs, job(2, quality)];
+  secondAttemptJobs = jobs(2, false);
+  const incompleteResult = await select(input);
+  assert.equal(incompleteResult.runAttempt, 1,
+    "a later attempt with missing historical verifier step evidence is rejected");
+
+  secondAttemptJobs = [...jobs(2, true), job(2, quality)];
   const duplicateResult = await select(input);
   assert.equal(duplicateResult.runAttempt, 1,
     "a duplicate in the latest attempt is rejected while the earlier complete exact-run attempt remains eligible");
