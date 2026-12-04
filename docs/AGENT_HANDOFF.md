@@ -7038,7 +7038,7 @@ All nine PRs remain OPEN and based on main SHA `2862de970001da1c71d610e74d806a7a
 
 ### New PR state transition: all nine are Ready, not Draft
 Fresh REST reads of all nine PRs show OPEN and `draft=false`; all now have the `merge-hold` label and GitHub `mergeable_state=unstable`. This is a state transition since Round 161, when most were Draft. It is not evidence of acceptance or permission to merge.
-- #1108 HEAD `a682928c71d06ce6c1f4472a42d61e30e982456e`
+- #1108 HEAD at this observation: `a682928c71d06ce6c1f4472a42d61e30e982456e` (historical snapshot only; later commits changed the PR HEAD, so this SHA and its checks do not validate the current PR revision).
 - #1107 HEAD `7a2a2ece2a8c44e3c7c037f153a5777eb4735678`
 - #1096 HEAD `d33ad5cec671511c651e9dfc30ebb9f41d3c16d3`
 - #1092 HEAD `ed6a8b30fc1cbe88a329baf6b0b7e2fa3c3d493f`
@@ -7047,6 +7047,7 @@ Fresh REST reads of all nine PRs show OPEN and `draft=false`; all now have the `
 - #1043 HEAD `189216c03ba7560a484c5a09f97c8089e794095c`
 - #1040 HEAD `c309b5f2593498ef7574d4178c399319dcb370b2`
 - #1025 HEAD `06e66511c0cdbce53ff627f4c803b39d341bbaa9`
+- Before any merge or acceptance decision, re-fetch each live PR `head.sha` and inspect checks for that exact SHA; the historical check results below must not be reused for later revisions.
 - All nine base SHA values equal current main `2862de970001da1c71d610e74d806a7ab2f9e859`.
 - All nine have zero APPROVED review submissions. Review-thread inventory: #1040 has 2 unresolved; #1025 has 5 unresolved; the other seven have zero in current query.
 - `mergeable=true` does not override `mergeable_state=unstable`, `merge-hold`, missing approvals, Acceptance failures, or skipped E2E. No merge was attempted.
