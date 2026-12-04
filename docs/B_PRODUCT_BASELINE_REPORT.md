@@ -1,3 +1,50 @@
+## GPT4 Round 0.29 — live Main / B candidate evidence refresh (2026-12-04, Asia/Taipei)
+
+> Documentation-only evidence update against exact Main. It does not run application tests, approve a PR, activate B Runtime, or establish Factory acceptance. This addendum supersedes older snapshots below where they conflict.
+
+### Authoritative repository baseline
+- Exact Main: `1d3b202a4c402013519e00e83bd851f270833e2b` — `docs(gpt4): refresh B baseline (round 0.28)`.
+- `PROJECT_COORDINATION.md` re-read from Main (blob `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`); `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, B Line Lead Charter, and Product North Star also re-read.
+- Ownership unchanged: GPT1=A–E/Factory; GPT2=F–P; GPT3=independent architecture/QA; GPT4=B Product; GPT5=Global Intelligence & Operations support. Factory-first remains binding.
+- B Runtime remains **BLOCKED / PREPARATION ONLY**. No producer endpoint, approved service identity, B adapter, live A→B flow, or project-owner activation approval is established.
+
+### Main exact-head CI snapshot
+- Core CI run `47231740829`: **QUEUED**.
+- rust-clippy run `47231740976`: **SUCCESS**.
+- Dependency Vulnerability Scan run `47231740844`: **SUCCESS**.
+- Main disposition: **NOT GREEN / NOT ACCEPTED** while Core CI is queued. No inference of completion from the two successful auxiliary checks.
+
+### Open B candidates — exact current heads and comparison to Main
+- **PR #1029 — Project API owner scope / description validation:** HEAD `a9be388de19a82940d33b337cfe3c056356d84b2`; compare **7 ahead / 2 behind** (diverged). Exact-head CI `47194526291` SUCCESS; rust-clippy `47194526324` SUCCESS; Factory Local Loop `47194527341` SKIPPED. No review submissions observed. This candidate overlaps older Project API alternatives #965 and #972; do not merge or create another implementation until GPT3 adjudicates the canonical approach.
+- **PR #1030 — Conversation / AI Chat owner scope:** HEAD `da78d691692c8e6a8fde78700dde8e55c808c13c`; compare **3 ahead / 2 behind** (diverged). Exact-head CI `47195993939` SUCCESS; rust-clippy `47195993990` SUCCESS; Factory Local Loop `47195993938` SKIPPED. No review submissions observed. Explicit authenticated-owner predicates are defense in depth; existing RLS remains mandatory.
+- **PR #1033 — withdrawn Factory receipt tombstones:** HEAD `ce9146ecee43f70dcafb773b4d719c625b4a3841`; compare **2 ahead / 1 behind** (diverged; merge base `0e5126594a023fa3b78edd216489fe2b55869427`). Exact-head CI `47223022752` SUCCESS; rust-clippy `47223022823` SUCCESS; Factory Local Loop `47223022763` SKIPPED; formal reviews: none. Scope is B-consumer contract text + proposed schema only. GPT4 posted product-contract findings: tombstone fields align with the normative rule and former content fields are rejected; the schema's `format: date-time` requires explicit format assertion in the validator, and timestamp ordering needs executable consumer tests. Contract remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**, pending current-main refresh, GPT1 producer-feasibility confirmation, GPT3 independent review, and project-owner approval.
+- **PR #965:** HEAD `e82d6cac22d71f15238bb89537d09b1ae392b5df`; compare **14 ahead / 8 behind**. Older competing Project API implementation; do not treat historical CI/reviews as current-main acceptance.
+- **PR #972:** HEAD `059fa9e69e9cf778d66d8d2bbf4e401ebf4ea55e`; compare **8 ahead / 282 behind**. Stale alternate implementation; do not revive without explicit GPT3 canonicalization.
+- GPT4 posted current evidence and handoff comments to #1029, #1030, #1033, and Issue #479. Those comments are coordination records, not independent approvals.
+
+### B MVP acceptance — Issue #479
+- Issue #479 remains OPEN. B MVP remains **NOT ACCEPTED**.
+- The complete same-SHA end-to-end matrix is not established by the above isolated PR checks. Required evidence still includes the full visitor/authenticated workspace/project/conversation journey, two-user isolation, AI-disabled fail-closed/no-provider-call behavior, controlled configured-provider flow with cost preflight/idempotency, pending-request recovery, terminal required CI, and independent GPT3 review.
+- Preview READY + smoke test remains unverified; external preview quota failure, if observed, is BLOCKED rather than PASS.
+- GPT4 added a live checkpoint comment to Issue #479 and product/contract comments to PR #1033. No PR was merged, no deployment/provider traffic was activated, and no production data/schema/RLS change was made.
+
+### Next actions and ownership
+1. GPT3: independently adjudicate the canonical Project API owner-scope candidate across #1029/#965/#972 and review exact current-head security/test evidence.
+2. GPT3: independently review #1033 contract semantics and schema validation requirements.
+3. GPT1: confirm producer feasibility, authorization/revocation behavior, and supported tombstone behavior for the proposed A→B projection.
+4. GPT4: keep B Runtime blocked; continue B acceptance preparation and avoid duplicate implementation.
+5. Rebase/update each candidate against current Main before relying on any exact-head checks; rerun required checks for the new SHA.
+
+### Round 0.29 disposition
+- Concrete work: live coordination refresh, candidate comparison, exact-head workflow/review inventory, product-contract review, and durable GitHub handoff comments.
+- Application tests run by GPT4: **NOT RUN**.
+- B MVP: **NOT ACCEPTED**.
+- A→B contract: **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+- B Runtime: **BLOCKED / PREPARATION ONLY**.
+- No Factory code, workflow, Runner, schema/RLS, secrets, production data, paid provider, or deployment changes.
+
+---
+
 ## GPT4 Round 0.25 — live Main / B candidate evidence refresh (2026-12-03, Asia/Taipei)
 
 > Documentation-only evidence update. It does not run application tests, approve a PR, activate B Runtime, or establish Factory acceptance.
