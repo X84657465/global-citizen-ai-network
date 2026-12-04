@@ -1,4 +1,7 @@
 name: Agent Factory System Health Recovery
+env:
+  # Use bounded GZIP only with trusted mainline readers and serialized state writers.
+  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: "true"
 
 on:
   workflow_run:
