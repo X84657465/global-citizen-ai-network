@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectHistoricalCandidateAdmissionRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -372,7 +372,7 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
-              const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
+              const selectedAdmissionAttempt = mergedBaseSha ? await selectHistoricalCandidateAdmissionRun(admissionRuns, {
                 prNumber, headSha, baseSha: mergedBaseSha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               }, matchingRuns => selectPreMergeAttempt({
