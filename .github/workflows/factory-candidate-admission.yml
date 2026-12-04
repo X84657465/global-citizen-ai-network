@@ -368,11 +368,13 @@ jobs:
             throw "OIDC validation scope was not resolved."
           }
           $tapPath = Join-Path $env:RUNNER_TEMP "factory-admission-tests.tap"
+          # Create an artifact before running tests. If the process aborts, the trusted
+          # parser receives an empty file and rejects it; the failed test step stays failed.
+          [System.IO.File]::WriteAllText($tapPath, "", [System.Text.UTF8Encoding]::new($false))
           # Windows PowerShell redirection defaults to UTF-16LE; the trusted parser reads UTF-8.
           $tapLines = @(node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths)
           $testExitCode = $LASTEXITCODE
           [System.IO.File]::WriteAllLines($tapPath, [string[]]$tapLines, [System.Text.UTF8Encoding]::new($false))
-          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "tap_generated=true" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
           if ($testExitCode -ne 0) {
             # Candidate TAP is untrusted. Log only bounded numeric diagnostics;
             # they do not replace the trusted verifier or change acceptance.
@@ -391,13 +393,13 @@ jobs:
 
       - name: Name candidate TAP report
         id: tap-name
-        if: always() && steps.run-windows-factory-tests.outputs.tap_generated == 'true'
+        if: always()
         run: '"name=factory-admission-tap-${env:GITHUB_RUN_ID}-${env:GITHUB_RUN_ATTEMPT}" >> $env:GITHUB_OUTPUT'
         shell: pwsh
 
       - name: Upload candidate TAP report
         id: upload-tap
-        if: always() && steps.tap-name.outcome == 'success'
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.tap-name.outputs.name }}
