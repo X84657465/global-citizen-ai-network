@@ -1508,6 +1508,7 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
   const audit = [".github/workflows/main-merge-audit.yml"];
   assert.deepEqual(check(998, "legacy", false, audit), {
     candidateAdmissionPolicyApplicable: false, candidateAdmissionApplicable: false, factoryApplicable: false,
+    requiredPolicyJobs: [],
   });
   const bootstrapJobs = require("../scripts/pr-acceptance-policy.cjs").REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS;
   assert.deepEqual(check(929, "legacy", false, audit), {
