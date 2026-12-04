@@ -1780,7 +1780,7 @@ test("system-health success requires verified exact-head CI evidence and resets 
     SYSTEM_HEALTH_PR_HEAD_SHA: pullRequestHeadSha,
   };
 
-  await assert.rejects(controller.run(env), /completed successful Windows integration step/);
+  await assert.rejects(controller.run(env), /explicitly failed or skipped Windows integration step/);
   assert.equal((await store.read()).state.system.consecutive_failures, initial.system.consecutive_failures);
   skipInference = false;
   requests.length = 0;
@@ -2496,7 +2496,7 @@ test("main-push system-health success resets the breaker only for the exact curr
 });
 
 test("main-push system-health success rejects stale main SHA and skipped required jobs", async () => {
-  for (const scenario of ["stale-main", "skipped-job", "completed-workflow", "explicit-negative-step-with-missing-sibling", "mismatched-detail-identity"]) {
+  for (const scenario of ["stale-main", "skipped-job", "completed-workflow", "explicit-negative-step-with-missing-sibling", "mismatched-detail-identity", "failed-detail"]) {
     const initial = createInitialFactoryState(1000);
     initial.system.consecutive_failures = 2;
     initial.system.cooldown_until = new Date(120_000).toISOString();
@@ -2527,7 +2527,7 @@ test("main-push system-health success rejects stale main SHA and skipped require
               conclusion: "failure",
             }];
           }
-          if (scenario === "mismatched-detail-identity") {
+          if (["mismatched-detail-identity", "failed-detail"].includes(scenario)) {
             result.jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]).steps = [{
               name: "Verify Windows Runner, Docker and Ollama",
               status: "completed",
@@ -2536,10 +2536,13 @@ test("main-push system-health success rejects stale main SHA and skipped require
           }
           return result;
         }
-        if (path === "/repos/owner/repo/actions/jobs/3" && scenario === "mismatched-detail-identity") {
+        if (path === "/repos/owner/repo/actions/jobs/3" && ["mismatched-detail-identity", "failed-detail"].includes(scenario)) {
           const detail = systemHealthJobs(555101, 1, sha).jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]);
-          detail.run_attempt = 2;
-          detail.head_sha = "e".repeat(40);
+          if (scenario === "failed-detail") detail.conclusion = "failure";
+          else {
+            detail.run_attempt = 2;
+            detail.head_sha = "e".repeat(40);
+          }
           return detail;
         }
         throw new Error("Unexpected API request: " + path);
@@ -2553,7 +2556,7 @@ test("main-push system-health success rejects stale main SHA and skipped require
     }), scenario === "stale-main" ? /main has advanced beyond/ :
       scenario === "completed-workflow" ? /active exact-SHA CI push/ :
       scenario === "explicit-negative-step-with-missing-sibling" ? /explicitly failed or skipped Windows integration step/ :
-      scenario === "mismatched-detail-identity" ? /mismatched Windows integration job details/ :
+      ["mismatched-detail-identity", "failed-detail"].includes(scenario) ? /mismatched Windows integration job details/ :
       /every resolver, quality, build, and database job to succeed/);
     assert.equal(store.state.state_version, initial.state_version);
     assert.equal(store.state.system.consecutive_failures, 2);
