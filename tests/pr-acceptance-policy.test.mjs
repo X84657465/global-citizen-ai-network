@@ -1831,6 +1831,10 @@ test("live gate and post-merge audit require binding-v1 artifact receipts from t
     readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8"),
   ]);
   assert.match(admission, /Write immutable trusted admission base binding/);
+  assert.match(admission, /ref: \\$\\{\\{\\s*github\\.event\\.pull_request\\.base\\.sha\\s*\\}\\}/);
+  assert.match(admission, /ACTUAL_BASE_SHA: \\$\\{\\{\\s*github\\.event\\.pull_request\\.base\\.sha\\s*\\}\\}/);
+  assert.match(admission, /EXPECTED_BASE: \\$\\{\\{\\s*github\\.event\\.pull_request\\.base\\.sha\\s*\\}\\}/);
+  assert.doesNotMatch(admission, /github\\.sha/);
   assert.match(admission, /Upload immutable trusted admission base binding/);
   assert.match(gate, /verifyLatestAdmissionBinding/);
   assert.match(gate, /candidateAdmissionBindingArtifactName/);

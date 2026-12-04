@@ -1,5 +1,5 @@
 name: Factory Trusted Candidate Admission
-run-name: "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}"
+run-name: "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.event.pull_request.base.sha }}"
 
 on:
   pull_request_target:
@@ -106,7 +106,7 @@ jobs:
       - name: Checkout trusted base policy
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
           fetch-depth: 1
 
@@ -140,7 +140,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          ACTUAL_BASE_SHA: ${{ github.sha }}
+          ACTUAL_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           $ErrorActionPreference = "Stop"
           if ($env:ACTUAL_BASE_SHA -cne $env:PR_BASE_SHA -or $env:ACTUAL_BASE_SHA -notmatch '^[0-9a-f]{40}$' -or
@@ -164,7 +164,7 @@ jobs:
       - name: Upload immutable trusted admission base binding
         uses: actions/upload-artifact@v4
         with:
-          name: factory-admission-binding-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}-pr-${{ github.event.pull_request.number }}-head-${{ github.event.pull_request.head.sha }}-base-${{ github.sha }}
+          name: factory-admission-binding-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}-pr-${{ github.event.pull_request.number }}-head-${{ github.event.pull_request.head.sha }}-base-${{ github.event.pull_request.base.sha }}
           path: ${{ runner.temp }}/trusted-admission-binding.json
           if-no-files-found: error
           retention-days: 90
@@ -204,7 +204,7 @@ jobs:
       - name: Resolve OIDC validation scope
         env:
           GH_TOKEN: ${{ github.token }}
-          EXPECTED_BASE: ${{ github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
@@ -442,7 +442,7 @@ jobs:
       - name: Checkout immutable trusted verifier
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
           fetch-depth: 1
 
