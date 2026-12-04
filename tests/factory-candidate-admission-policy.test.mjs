@@ -519,7 +519,7 @@ test("candidate tampering cannot modify the verifier or its parser in a fresh tr
   assert.match(verifierJob, /runs-on: windows-latest/);
   assert.match(verifierJob, /uses: actions\/setup-node@v5/);
   assert.match(verifierJob, /node-version: "22\.13\.0"/);
-  assert.match(verifierJob, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(verifierJob, /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
   assert.match(verifierJob, /actions\/download-artifact@v4/);
   assert.match(verifierJob, /parseStrictTapSummary/);
   assert.match(verifierJob, /git hash-object/);
