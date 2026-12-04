@@ -54,7 +54,8 @@ const metadataVerified = metadataValid && capture.run_metadata?.status !== "UNAV
 const run = metadataVerified ? metadata : trusted;
 const jobs = readArray(env.CI_JOBS_JSON, "jobs", "jobs", job =>
   isObject(job) && typeof job.name === "string" &&
-  (job.steps == null || (Array.isArray(job.steps) && job.steps.every(isObject))));
+  (job.steps == null || (Array.isArray(job.steps) && job.steps.every(isObject))) &&
+  (job.labels == null || (Array.isArray(job.labels) && job.labels.every(label => typeof label === "string"))));
 const siblingRuns = readArray(env.CI_SIBLING_RUNS_JSON, "workflow_runs", "sibling_runs", isObject);
 let logText = "";
 try { logText = readFileSync(env.CI_FAILED_LOG, "utf8"); } catch { /* No log evidence is not success. */ }
