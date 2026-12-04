@@ -1129,7 +1129,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const allPaginatedRuns = [...unrelated, historical];
   assert.equal(allPaginatedRuns.slice(0, 100).some(run => run.id === historical.id), false,
     "the valid historical admission is outside page one");
-  const identity = { prNumber: 929, headSha: sha, headRef: "factory/candidate", baseSha };
+  const identity = { prNumber: 929, headSha: sha, headRef: "factory/candidate", baseSha, headRepoId: 1460944830, baseRepoId: 1460944830 };
   const pick = runs => runs[0];
   assert.equal((await selectCandidateAdmissionRun(allPaginatedRuns, identity, pick))?.id, historical.id);
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick), null);
@@ -1405,7 +1405,7 @@ test("historical admission survives a later rerun but never uses post-merge or i
   const cutoff = Date.parse("2026-12-02T03:00:00Z");
   const run = { id: 42, head_sha: sha, event, path, run_attempt: 2, updated_at: "2026-12-02T03:30:00Z",
     display_title: "Factory Trusted Candidate Admission — PR #123 — HEAD " + sha + " — BASE " + baseSha,
-    pull_requests: [{ number: 123, head: { sha, ref: "candidate" }, base: { sha: baseSha, ref: "main" } }] };
+    pull_requests: [{ number: 123, head: { sha, ref: "candidate", repo: { id: 1460944830 } }, base: { sha: baseSha, ref: "main", repo: { id: 1460944830 } } }] };
   let skipStep = false;
   const github = {
     request: async (_, { attempt_number }) => ({ data: {
@@ -1425,7 +1425,7 @@ test("historical admission survives a later rerun but never uses post-merge or i
     "normalizeWorkflowPath", source.slice(start, end) + "return selectPreMergeAttempt;")(
     github, "owner", "repo", cutoff, matchesRequiredJobName, normalizeWorkflowPath);
   const requiredSteps = REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS;
-  const pick = runs => selectCandidateAdmissionRun(runs, { prNumber: 123, headSha: sha, headRef: "candidate", baseSha },
+  const pick = runs => selectCandidateAdmissionRun(runs, { prNumber: 123, headSha: sha, headRef: "candidate", baseSha, headRepoId: 1460944830, baseRepoId: 1460944830 },
     admissionRuns => select({ workflowPath: path, event, headSha: sha,
       requiredJobNames: requiredSteps.map(job => job.name), requiredSteps, admissionRuns }));
   assert.equal((await pick([{ ...run, run_attempt: 1 }])).runAttempt, 1);
