@@ -1759,10 +1759,10 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
 test("trusted admission metadata-only marker distinguishes PR metadata edits from candidate-changing events", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8");
-  const runName = source.split("\\n").find(line => line.startsWith("run-name:"));
+  const runName = source.split("\n").find(line => line.startsWith("run-name:"));
   assert.ok(runName, "trusted admission must define an explicit run name");
-  assert.match(runName, /github\\.event\\.action == 'edited'/);
-  assert.match(runName, /github\\.event\\.changes\\.base\\.ref\\.from/,
+  assert.ok(runName.includes("github.event.action == 'edited'"));
+  assert.ok(runName.includes("github.event.changes.base.ref.from"),
     "base-ref edits must not receive the metadata-only marker");
 
   const isMetadataOnlyEdit = event =>
