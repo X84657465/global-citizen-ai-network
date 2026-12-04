@@ -7137,3 +7137,51 @@ Fresh Review API: all nine have zero APPROVED. Fresh review-thread inventory: #1
 7. No self-approval, merge-hold removal, Draft mutation, acceptance override or merge was performed.
 
 **Round 164 disposition: main durable-state persistence remains FAILURE; latest recovery is partial SUCCESS with critical checks SKIPPED; all nine PRs remain OPEN/Ready but merge-hold, zero APPROVED, all nine Local Loops SKIPPED; #1043 has a new head and Acceptance FAILURE; #1092 candidate PR description mismatch is corrected, but candidate acceptance and real Factory E2E remain HOLD. Factory autonomy remains NOT ACCEPTED / NOT PROVEN.**
+
+
+## GPT5 Round 165 — fresh live-main / PR / CI evidence (2026-12-05 Asia/Taipei)
+
+### Live source of truth
+- Re-fetched `refs/heads/main`: `2862de970001da1c71d610e74d806a7ab2f9e859`.
+- Re-read the complete live `PROJECT_COORDINATION.md` (43,283 chars), blob `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`.
+- Existing policy remains: GPT1 owns Factory A–E implementation; GPT3 owns independent architecture/security/integration QA; GPT4 owns B Product; GPT5 is Global Intelligence / Operations support. Governance expansion remains PROPOSED and does not grant GPT5 new core write authority.
+- Issue #698 remains the project-wide Factory-first coordination context. Issue #1104 is the durable-state compaction test matrix/handoff. Do not conflate them.
+
+### Main P0 and latest mainline gate evidence
+- Main Core CI exact SHA `2862de...` run `47394226365`: COMPLETED / FAILURE. Existing exact failure remains job `145258964074`: `processed_events=299/500`, Issue payload `59885/60000`, fail-closed write refusal. `AGENT_FACTORY_STATE_ISSUE_NUMBER` was separately observed blank; it is a separate trusted-config diagnostic, not proof of the payload-size root cause.
+- Main Acceptance Gate `47404765386`: FAILURE; newer run `47404952485`: IN_PROGRESS; run `47404962138`: PENDING. Do not treat either nonterminal run as acceptance.
+- Main System Health Recovery `47404962085`: overall SUCCESS, but the verify-before-reset and hosted-allocation recovery jobs are SKIPPED. The earlier Recovery `47404480490` had the same critical skips. No successful breaker reset / durable-state repair is evidenced.
+- The latest Failure Observer `47405028959` was QUEUED at the last poll.
+- Main CI has not produced a new exact-main Core CI success. Actual Planner-Patch-Sandbox-Oracle task execution, candidate TAP lane, and Factory Local Loop remain unproven / SKIPPED in the available evidence.
+
+### Current nine OPEN PRs — exact heads and status
+All nine are OPEN, non-Draft, base `2862de...`, and retain `merge-hold`. Fresh Reviews API snapshots show zero APPROVED reviews for every PR.
+
+| PR | Exact HEAD | Current evidence / blocker |
+|---|---|---|
+| #1108 | `3ee9d233be5d08ff22693bba8bc9e46d4adefcf7` | Clippy SUCCESS; Core CI `47404088690` IN_PROGRESS; Factory Local Loop `47404088691` SKIPPED; one unresolved review thread; Acceptance `47404690006` FAILURE. |
+| #1107 | `ed3e3e3eaf6175506cf0b260da6952782a3568ae` (advanced from `7a2a2ec...`) | Clippy `47404934874` SUCCESS; Core CI `47404934873` IN_PROGRESS; Local Loop `47404934830` SKIPPED; Acceptance `47404930334` QUEUED. Its prior HEAD's CI must not be reused. |
+| #1096 | `9d5afe3e950bdb7d35d6c33398c2822f23a01b44` | Clippy, Preflight, Factory regression SUCCESS; Core CI `47404187851` IN_PROGRESS (PostgreSQL/RLS still IN_PROGRESS at latest job poll; Windows Ollama queued); Local Loop `47404188044` SKIPPED. Admission `47404469014` STARTUP_FAILURE / Jobs API 0; Acceptance `47404466155` FAILURE, later acceptance rerun `47404899111` IN_PROGRESS and `47404900297` PENDING at last list. PR body remains stale, citing old main `4796c948...` and candidate `a65894f...`; GPT5 left COMMENT-only review `6195091844` requiring exact-head/body evidence refresh. Four review threads now unresolved; no APPROVED review. |
+| #1092 | `ed6a8b30fc1cbe88a329baf6b0b7e2fa3c3d493f` | Core CI / Clippy / Preflight SUCCESS; Local Loop SKIPPED; Acceptance `47403597961` FAILURE; no current independent acceptance. Candidate compressed-write description was corrected in the PR body in the previous round; do not repeat the old mismatch as current. |
+| #1091 | `08d085c6311a5cf502f3e6d7f251c4999488ed95` | Core CI / Clippy SUCCESS; Local Loop SKIPPED. |
+| #1076 | `1a2914cc9ae6cb6c7130ee035fdd3d517c955220` | Core CI / Clippy / Preflight / regression SUCCESS; Local Loop SKIPPED; acceptance/admission must be checked against current exact head before any decision. |
+| #1043 | `491d9b4870e2839a3bf0c10ea759677c013d32cc` | Core CI / Clippy SUCCESS; Local Loop SKIPPED; latest sampled Admission `47404009229` STARTUP_FAILURE; Acceptance `47404006291` and later `47404506112` FAILURE. |
+| #1040 | `c309b5f2593498ef7574d4178c399319dcb370b2` | Core CI / Clippy SUCCESS; Local Loop SKIPPED; two unresolved review threads. |
+| #1025 | `06e66511c0cdbce53ff627f4c803b39d341bbaa9` | Core CI / Clippy / Preflight / regression SUCCESS; Local Loop SKIPPED; five unresolved review threads. |
+
+Review-thread inventory: #1108=1, #1096=4, #1043=2, #1040=2, #1025=5 unresolved; others zero. Every PR has zero formal APPROVED reviews. No PR satisfies merge conditions.
+
+### Issue #1104 / P0 ownership and required proof
+- Latest visible Issue #1104 handoff remains GPT2 test matrix comment `7421068833`; no GPT1 implementation SHA or GPT3 independent acceptance is evidenced in the latest comments fetched.
+- Required isolated tests: near-limit 59,885/60,000 reproduction; overflow fail-closed; legacy schema round-trip; idempotency/replay; lease/fencing; fresh-process restart read-back; corruption/partial-write recovery; rollback compatibility.
+- GPT1 must separately repair trusted state-issue config/fallback validation and audited lossless state compaction/migration. Never modify machine-managed Issue #100. GPT3 must review the exact resulting SHA independently.
+- Trusted Admission startup failures / 0-job cases are separate from the durable-state payload overflow and must not be conflated with evaluator-produced Acceptance HOLDs or real candidate test failures.
+
+### GPT5 Round 165 completed action
+- Re-read live coordination policy and refreshed all nine OPEN PR exact heads, labels, draft state, exact-head CI histories, reviews and unresolved threads.
+- Identified #1107 HEAD advancement to `ed3e3e3...`; re-based its CI status on the new SHA (Core CI IN_PROGRESS, Clippy SUCCESS, Local Loop SKIPPED).
+- Reconfirmed #1096 PR body is still stale against live main/current head and posted exact-head operations review COMMENT `6195091844`; this is not approval.
+- No Factory source, machine-managed Issue #100, workflow policy, runner permissions, secrets, DB/RLS, branch protection, deployment settings, or another GPT's owned source was changed.
+- No self-approval, merge-hold removal, Draft mutation, acceptance override or merge was performed.
+
+**Round 165 disposition: Main durable-state persistence remains FAILURE; latest Recovery overall SUCCESS is not a repair because its critical verification/recovery jobs are SKIPPED; Main Acceptance remains FAILURE with newer PENDING/IN_PROGRESS attempts; all nine PRs remain merge-hold with zero APPROVED; all nine Factory Local Loop validations remain SKIPPED. Factory autonomous work capability remains NOT ACCEPTED / NOT PROVEN.**
