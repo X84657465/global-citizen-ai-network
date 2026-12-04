@@ -240,6 +240,7 @@ test("Docker port allocation failures are not reported as migration or RLS failu
   const summary = "##[error]Supabase CLI, Docker startup, migration bootstrap, or Runner infrastructure failed.";
   assert.equal(classifyCiFailure([registry, bind, summary].join("\n"), steps), "runner_dependency");
   assert.equal(classifyCiFailure([registry, summary].join("\n"), steps), "quota_rate_limit");
+  assert.equal(classifyCiFailure([bind, "Error [ERR_MODULE_NOT_FOUND]: Cannot find module project-api-handlers.ts", summary].join("\n"), steps), "test_environment");
   assert.equal(classifyCiFailure([bind, "ERROR: migration failed (SQLSTATE 42P01)", summary].join("\n"), steps), "database_migration_rls");
   assert.equal(classifyCiFailure([bind, "pgTAP tests failed: expected row count 2, received 1", summary].join("\n"), steps), "database_migration_rls");
   assert.equal(classifyCiFailure(['Write-Host "' + bind + '"', summary].join("\n"), steps), "database_migration_rls");
