@@ -671,3 +671,38 @@ test("legacy CLI refuses both modern state formats before any mutation", t => {
     assert.equal(existsSync(join(dir, ".global-citizen-ai-network")), false);
   }
 });
+
+
+test("writes compressed state losslessly once the durable Issue body approaches its size limit", async () => {
+  const initial = createInitialFactoryState(1000);
+  const initialBody = "Machine-managed V3 factory state. <!-- agent-factory-state:" +
+    Buffer.from(JSON.stringify(initial)).toString("base64") + " -->";
+  const fake = fakeApi([{
+    number: 100, title: FACTORY_STATE_ISSUE_TITLE, body: initialBody,
+  }]);
+  const store = createFactoryStateStore(fake.client, { repository: "owner/repo", issueNumber: 100 });
+  const processedEvents = Array.from({ length: 299 }, (_, index) =>
+    "event-" + String(index).padStart(4, "0") + "-" + "x".repeat(189));
+  const next = {
+    ...initial,
+    state_version: 1,
+    updated_at: new Date(2000).toISOString(),
+    processed_events: processedEvents,
+  };
+
+  const result = await store.write(0, next);
+  assert.equal(result.state.state_version, 1);
+  assert.ok(fake.issues[0].body.includes("<!-- agent-factory-state-gzip:"));
+  assert.ok(fake.issues[0].body.length < MAX_STATE_ISSUE_BODY_CHARS);
+  assert.deepEqual((await store.read()).state, next);
+
+  const nextAgain = {
+    ...next,
+    state_version: 2,
+    updated_at: new Date(3000).toISOString(),
+    processed_events: [...processedEvents, "event-0300-" + "y".repeat(189)],
+  };
+  await store.write(1, nextAgain);
+  assert.deepEqual((await store.read()).state, nextAgain);
+  assert.equal(fake.issues.length, 1, "compressed writes must update the existing machine-managed Issue");
+});
