@@ -1,5 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createFactoryStateStore, FACTORY_STATE_ISSUE_TITLE, MAX_STATE_ISSUE_BODY_CHARS, inspectFactoryStateCapacity } from "../lib/agent-factory-state-store.mjs";
 import { createInitialFactoryState, recordSystemFailure, recordSystemSuccess } from "../lib/agent-factory-state-machine.mjs";
 
@@ -73,6 +79,16 @@ test("classifies near-limit and oversized encoded Issue bodies", () => {
   const blocked = inspectFactoryStateCapacity(blockedState);
   assert.equal(blocked.status, "blocked");
   assert.ok(blocked.issue_body.characters > MAX_STATE_ISSUE_BODY_CHARS);
+});
+
+
+test("blocks capacity telemetry when the decompressed state exceeds the gzip safety bound", () => {
+  const state = createInitialFactoryState(1000);
+  state.system.last_error = "x".repeat(256 * 1024);
+  const capacity = inspectFactoryStateCapacity(state);
+  assert.equal(capacity.status, "blocked");
+  assert.ok(capacity.issue_body.decompressed_bytes > capacity.issue_body.decompressed_limit);
+  assert.ok(capacity.issue_body.decompressed_utilization > 1);
 });
 
 test("rejects malformed and dot-segment repository names", () => {
@@ -594,4 +610,261 @@ test("migrates V2 active breakers conservatively and rejects pre-boundary succes
     Date.parse("2026-11-24T18:03:00.000Z"), Date.parse("2026-11-24T18:02:00.000Z"));
   assert.equal(fresh.stale, undefined);
   assert.equal(fresh.state.system.consecutive_failures, 0);
+});
+
+test("reads compressed state without unlocking or downgrading its encoding", async () => {
+  let initial = createInitialFactoryState(1000);
+  initial = recordSystemFailure(initial, "existing-event-0001", "TEST", "離線", 2000).state;
+  const issue = {
+    number: 100, title: FACTORY_STATE_ISSUE_TITLE,
+    body: "<!-- agent-factory-state-gzip:" + gzipSync(JSON.stringify(initial)).toString("base64") + " -->",
+  };
+  const fake = fakeApi([issue]);
+  const store = createFactoryStateStore(fake.client, { repository: "owner/repo", issueNumber: 100 });
+  const read = await store.read();
+  assert.deepEqual(read.state, initial);
+  assert.equal(read.migrated, false);
+  const next = recordSystemSuccess(read.state, "synthetic-event-0002", 3000).state;
+  await assert.rejects(store.write(initial.state_version, next), /compressed factory state is read-only/i);
+  assert.equal(fake.issues[0].body, issue.body);
+  const optedIn = createFactoryStateStore(fake.client, { repository: "owner/repo", issueNumber: 100, allowCompressedWrites: true });
+  await optedIn.write(initial.state_version, next);
+  assert.deepEqual((await store.read()).state, next);
+  assert.equal(fake.issues[0].body.includes("<!-- agent-factory-state-gzip:"), true);
+});
+
+test("rejects malformed, oversized, and ambiguous compressed state without fallback", async () => {
+  const raw = Buffer.from(JSON.stringify(createInitialFactoryState(1000))).toString("base64");
+  const gzipMarker = payload => "<!-- agent-factory-state-gzip:" + payload + " -->";
+  const oversized = createInitialFactoryState(1000);
+  oversized.system.last_error = "x".repeat(262145); // Valid state, but too large to decompress.
+  const bodies = [
+    [gzipMarker(gzipSync(JSON.stringify({ schema_version: 4 })).toString("base64")), /must use schema version 3/i],
+    [gzipMarker(Buffer.from("not gzip").toString("base64")), /invalid compressed/i],
+    [gzipMarker(gzipSync(JSON.stringify(oversized)).toString("base64")), /invalid compressed/i],
+    [gzipMarker("!!!!"), /marker is missing/i],
+    [gzipMarker(raw) + "<!-- agent-factory-state:" + raw + " -->", /multiple state markers/i],
+    [gzipMarker("!!!!") + "<!-- agent-factory-state:" + raw + " -->", /multiple state markers/i],
+  ];
+  for (const [body, error] of bodies) {
+    const fake = fakeApi([{ number: 100, title: FACTORY_STATE_ISSUE_TITLE, body }]);
+    const store = createFactoryStateStore(fake.client, { repository: "owner/repo", issueNumber: 100 });
+    await assert.rejects(store.read(), error);
+    assert.equal(fake.issues[0].body, body);
+  }
+});
+
+test("legacy CLI refuses both modern state formats before any mutation", t => {
+  const dir = mkdtempSync(join(tmpdir(), "factory-legacy-state-fixture-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const preload = join(dir, "fake-fetch.mjs");
+  writeFileSync(preload, `
+    globalThis.fetch = async (url, options = {}) => {
+      if ((options.method ?? "GET") !== "GET" || !String(url).includes("/issues?state=all")) {
+        process.stderr.write("UNEXPECTED_REQUEST");
+        throw new Error("unexpected fixture request");
+      }
+      return new Response(JSON.stringify([{ number: 100, title: process.env.FACTORY_FIXTURE_TITLE,
+        body: process.env.FACTORY_FIXTURE_BODY }]));
+    };
+  `);
+  const cli = fileURLToPath(new URL("../scripts/agent-factory-controller.mjs", import.meta.url));
+  const state = JSON.stringify(createInitialFactoryState(1000));
+  for (const [encoding, body] of [["", Buffer.from(state)], ["-gzip", gzipSync(state)]]) {
+    const result = spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, cli], {
+      encoding: "utf8", timeout: 10000, env: {
+        ...process.env, HOME: dir, USERPROFILE: dir, GITHUB_OUTPUT: "",
+        GITHUB_REPOSITORY: "owner/repo", GITHUB_TOKEN: "fake-token",
+        AGENT_FACTORY_MODE: "success", FACTORY_FIXTURE_TITLE: FACTORY_STATE_ISSUE_TITLE,
+        FACTORY_FIXTURE_BODY: "<!-- agent-factory-state" + encoding + ":" + body.toString("base64") + " -->",
+      },
+    });
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.match(result.stderr, /legacy factory controller cannot use modern durable state/i);
+    assert.doesNotMatch(result.stderr, /UNEXPECTED_REQUEST/);
+    assert.equal(existsSync(join(dir, ".global-citizen-ai-network")), false);
+  }
+});
+
+
+test("writes compressed state losslessly once the durable Issue body approaches its size limit", async () => {
+  const initial = createInitialFactoryState(1000);
+  const initialBody = "Machine-managed V3 factory state. <!-- agent-factory-state:" +
+    Buffer.from(JSON.stringify(initial)).toString("base64") + " -->";
+  const fake = fakeApi([{
+    number: 100, title: FACTORY_STATE_ISSUE_TITLE, body: initialBody,
+  }]);
+  const config = { repository: "owner/repo", issueNumber: 100 };
+  const defaultStore = createFactoryStateStore(fake.client, config);
+  const store = createFactoryStateStore(fake.client, { ...config, allowCompressedWrites: true });
+  const processedEvents = Array.from({ length: 299 }, (_, index) =>
+    "event-" + String(index).padStart(4, "0") + "-" + "x".repeat(189));
+  const next = {
+    ...initial,
+    state_version: 1,
+    updated_at: new Date(2000).toISOString(),
+    processed_events: processedEvents,
+  };
+
+  await assert.rejects(defaultStore.write(0, next), /60,000-character safety limit/);
+  assert.equal(fake.issues[0].body, initialBody);
+  const result = await store.write(0, next);
+  assert.equal(result.state.state_version, 1);
+  assert.ok(fake.issues[0].body.includes("<!-- agent-factory-state-gzip:"));
+  assert.ok(fake.issues[0].body.length < MAX_STATE_ISSUE_BODY_CHARS);
+  const capacity = store.inspectCapacity(result.state);
+  assert.equal(capacity.status, "healthy");
+  assert.equal(capacity.issue_body.source, "persisted");
+  assert.equal(capacity.issue_body.characters, fake.issues[0].body.length);
+  assert.ok(capacity.issue_body.raw_projection_characters > MAX_STATE_ISSUE_BODY_CHARS);
+  assert.equal(capacity.issue_body.decompressed_bytes, Buffer.byteLength(JSON.stringify(next), "utf8"));
+  assert.equal(capacity.issue_body.decompressed_limit, 256 * 1024);
+  assert.ok(capacity.issue_body.decompressed_utilization > 0);
+  assert.equal(capacity.status, "healthy");
+  assert.equal(store.inspectCapacity({ ...next }).issue_body.source, "raw_projection");
+  const reloaded = await defaultStore.read();
+  assert.deepEqual(reloaded.state, next);
+  assert.equal(defaultStore.inspectCapacity(reloaded.state).issue_body.characters, fake.issues[0].body.length);
+
+  const nextAgain = {
+    ...next,
+    state_version: 2,
+    updated_at: new Date(3000).toISOString(),
+    processed_events: [...processedEvents, "event-0300-" + "y".repeat(189)],
+  };
+  await store.write(1, nextAgain);
+  assert.deepEqual((await store.read()).state, nextAgain);
+  assert.equal(fake.issues.length, 1, "compressed writes must update the existing machine-managed Issue");
+});
+
+test("queue selection and candidate resolution agree for raw and gzip without network writes", t => {
+  const dir = mkdtempSync(join(tmpdir(), "factory-readers-fixture-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const preload = join(dir, "read-only-fetch.mjs");
+  writeFileSync(preload, `
+    import assert from "node:assert/strict";
+    import { readFileSync } from "node:fs";
+    const { issue, task, pull } = JSON.parse(readFileSync(process.env.FACTORY_READER_FIXTURE, "utf8"));
+    globalThis.fetch = async (url, options = {}) => {
+      const requestUrl = new URL(url);
+      assert.equal(requestUrl.origin, "https://fixture.invalid");
+      assert.equal(options.method ?? "GET", "GET", "reader must not mutate GitHub state");
+      const fixtures = {
+        "/repos/owner/repo/issues/100": issue,
+        "/repos/owner/repo/issues/42": task,
+        "/repos/owner/repo/pulls/88": pull,
+        "/repos/owner/repo/issues": [task],
+        "/repos/owner/repo/pulls": [],
+      };
+      assert.ok(Object.hasOwn(fixtures, requestUrl.pathname), "unexpected API path");
+      return new Response(JSON.stringify(fixtures[requestUrl.pathname]), {
+        headers: { "content-type": "application/json" },
+      });
+    };
+  `);
+  const repo = { full_name: "owner/repo" };
+  const sha = "a".repeat(40);
+  const ref = "ai-task/issue-42-abcdef123456";
+  const task = { number: 42, state: "open", title: "[AI Task] Reader fixture", body: "", user: { login: "owner" } };
+  const pull = { state: "open", body: "<!-- ai-task:42 -->", user: { login: "owner" },
+    base: { ref: "main", repo }, head: { sha, ref, repo } };
+  const raw = Buffer.from(JSON.stringify(createInitialFactoryState(1000)));
+  const oversizedState = createInitialFactoryState(1000);
+  oversizedState.system.last_error = "x".repeat(262145);
+  const oversized = gzipSync(JSON.stringify(oversizedState));
+  for (const entry of ["select-agent-task", "resolve-agent-task-pr"]) {
+    const cli = fileURLToPath(new URL("../scripts/" + entry + ".mjs", import.meta.url));
+    const outputs = [];
+    for (const [kind, marker, payload] of [
+      ["raw", "", raw], ["gzip", "-gzip", gzipSync(raw)], ["oversized", "-gzip", oversized],
+    ]) {
+      const fixture = join(dir, "fixture.json");
+      const output = join(dir, entry + "-" + kind + ".txt");
+      const existingOutput = "existing_output=preserve\n";
+      if (kind === "oversized") writeFileSync(output, existingOutput);
+      writeFileSync(fixture, JSON.stringify({ task, pull,
+        issue: { number: 100, state: "open", title: FACTORY_STATE_ISSUE_TITLE,
+          body: "<!-- agent-factory-state" + marker + ":" + payload.toString("base64") + " -->" },
+      }));
+      const result = spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, cli], {
+        encoding: "utf8", timeout: 15000, env: {
+          ...process.env, NODE_OPTIONS: "", FACTORY_READER_FIXTURE: fixture, GITHUB_OUTPUT: output,
+          GITHUB_REPOSITORY: repo.full_name, GITHUB_TOKEN: "fixture-not-a-token", GITHUB_API_URL: "https://fixture.invalid",
+          AGENT_FACTORY_STATE_ISSUE_NUMBER: "100", AGENT_FACTORY_SKIPPED_ISSUES: "", RESOLVER_DIAGNOSTICS_OUTPUT: "",
+          PULL_REQUEST_NUMBER: "88", EXPECTED_HEAD_SHA: sha, EXPECTED_HEAD_REF: ref,
+        },
+      });
+      if (kind === "oversized") {
+        assert.equal(result.error, undefined);
+        assert.equal(result.signal, null);
+        assert.equal(result.status, 1, result.stdout || result.stderr);
+        assert.match(result.stderr, entry === "select-agent-task"
+          ? /invalid compressed state/i
+          : /Candidate PR metadata resolution failed: stage=read_factory_state\b/);
+        assert.equal(readFileSync(output, "utf8"), existingOutput);
+      } else {
+        assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error ?? result.signal));
+        outputs.push(readFileSync(output, "utf8"));
+      }
+    }
+    assert.equal(outputs[0], outputs[1]);
+    assert.match(outputs[1], /^issue_number=42$/m);
+    if (entry === "resolve-agent-task-pr") {
+      assert.match(outputs[1], /^state_issue_number=100$/m);
+      assert.match(outputs[1], /^is_task_pr=true$/m);
+      assert.match(outputs[1], /^is_current_head=true$/m);
+    }
+  }
+});
+
+test("production compressed V2 writes remain behind the shared serialized Runner queue", () => {
+  const controller = readFileSync(new URL("../scripts/agent-factory-v2-controller.mjs", import.meta.url), "utf8");
+  assert.match(controller, /allowCompressedWrites:\s*process\.env\.AGENT_FACTORY_ALLOW_COMPRESSED_WRITES\s*===\s*"true"/,
+    "the V2 production controller must require an explicit compressed-writer rollout flag");
+  assert.doesNotMatch(controller, /allowCompressedWrites:\s*true\s*[,}]/,
+    "the production controller must not enable compressed writes unconditionally");
+
+  const workflowDirectory = fileURLToPath(new URL("../.github/workflows/", import.meta.url));
+  const workflowFiles = readdirSync(workflowDirectory).filter(name => name.endsWith(".yml"));
+  const sharedGroup = "global-citizen-ai-network-self-hosted-runner";
+  const candidateBuildGroup = "${{ needs.resolve-candidate.outputs.is_task_pr == 'true' && 'global-citizen-ai-network-self-hosted-runner' || format('global-citizen-ai-network-readonly-build-{0}', github.run_id) }}";
+  const hasSharedRunnerQueue = (block, indent, expectedGroup = sharedGroup) => {
+    const lines = block.split(/\r?\n/);
+    const prefix = " ".repeat(indent);
+    const start = lines.findIndex(line => line === prefix + "concurrency:");
+    if (start < 0) return false;
+    const settings = [];
+    for (const line of lines.slice(start + 1)) {
+      const indentation = line.match(/^ */)[0].length;
+      if (line.trim() && indentation <= indent) break;
+      if (line.trim()) settings.push(line.trim());
+    }
+    return settings.includes("group: " + expectedGroup) &&
+      settings.includes("queue: max") && settings.includes("cancel-in-progress: false");
+  };
+
+  let writerJobs = 0;
+  for (const filename of workflowFiles) {
+    const source = readFileSync(new URL("../.github/workflows/" + filename, import.meta.url), "utf8");
+    const lines = source.split(/\r?\n/);
+    const starts = [];
+    for (let index = 0; index < lines.length; index += 1) {
+      if (/^  [A-Za-z0-9_-]+:\s*$/.test(lines[index])) starts.push(index);
+    }
+    const workflowQueue = hasSharedRunnerQueue(source, 0);
+    for (let index = 0; index < starts.length; index += 1) {
+      const section = lines.slice(starts[index], starts[index + 1] ?? lines.length).join("\n");
+      if (!section.includes("node scripts/agent-factory-v2-controller.mjs")) continue;
+      writerJobs += 1;
+      const isCandidateBuild = filename === "ci.yml" && lines[starts[index]].trim() === "build:";
+      if (isCandidateBuild) {
+        assert.ok(hasSharedRunnerQueue(section, 4, candidateBuildGroup),
+          "ci.yml build must send task PR writers to the shared queue");
+      } else {
+        assert.ok(hasSharedRunnerQueue(section, 4) || workflowQueue,
+          filename + ": every V2 state writer must use the shared serialized Runner queue");
+      }
+    }
+  }
+  assert.ok(writerJobs > 0, "the regression must discover production V2 state writers");
 });
