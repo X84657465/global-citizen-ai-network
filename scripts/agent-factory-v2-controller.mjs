@@ -1,6 +1,6 @@
 import { appendFileSync } from "node:fs";
 import { createAgentFactoryController } from "../lib/agent-factory-controller.mjs";
-import { createFactoryStateStore, inspectFactoryStateCapacity } from "../lib/agent-factory-state-store.mjs";
+import { createFactoryStateStore } from "../lib/agent-factory-state-store.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { persistApiCooldownDeadline } from "../lib/agent-factory-api-cooldown.mjs";
 
@@ -62,12 +62,14 @@ async function main() {
     // so a full ledger/body does not fail silently before the normal report.
     try {
       const current = await store.read();
-      const capacity = inspectFactoryStateCapacity(current.state);
+      const capacity = store.inspectCapacity(current.state);
       if (capacity.status !== "healthy") {
         console.warn(
           "Agent Factory state capacity " + capacity.status +
           ": processed_events=" + capacity.processed_events.count + "/" + capacity.processed_events.limit +
-          ", issue_body_chars=" + capacity.issue_body.characters + "/" + capacity.issue_body.limit,
+          ", issue_body_chars=" + capacity.issue_body.characters + "/" + capacity.issue_body.limit +
+          ", issue_body_source=" + capacity.issue_body.source +
+          ", raw_body_projection_chars=" + capacity.issue_body.raw_projection_characters,
         );
       }
     } catch {
@@ -86,12 +88,14 @@ async function main() {
     writeEnv("AGENT_FACTORY_LEASE_ID", result.outputs.lease_id);
   }
   console.log("Agent Factory V2 controller mode: " + result.mode);
-  const capacity = inspectFactoryStateCapacity(result.state);
+  const capacity = store.inspectCapacity(result.state);
   if (capacity.status !== "healthy") {
     console.warn(
       "Agent Factory state capacity " + capacity.status +
       ": processed_events=" + capacity.processed_events.count + "/" + capacity.processed_events.limit +
-      ", issue_body_chars=" + capacity.issue_body.characters + "/" + capacity.issue_body.limit,
+      ", issue_body_chars=" + capacity.issue_body.characters + "/" + capacity.issue_body.limit +
+          ", issue_body_source=" + capacity.issue_body.source +
+          ", raw_body_projection_chars=" + capacity.issue_body.raw_projection_characters,
     );
   }
   console.log("State version: " + result.state.state_version);

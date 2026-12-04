@@ -702,7 +702,15 @@ test("writes compressed state losslessly once the durable Issue body approaches 
   assert.equal(result.state.state_version, 1);
   assert.ok(fake.issues[0].body.includes("<!-- agent-factory-state-gzip:"));
   assert.ok(fake.issues[0].body.length < MAX_STATE_ISSUE_BODY_CHARS);
-  assert.deepEqual((await store.read()).state, next);
+  const capacity = store.inspectCapacity(result.state);
+  assert.equal(capacity.status, "healthy");
+  assert.equal(capacity.issue_body.source, "persisted");
+  assert.equal(capacity.issue_body.characters, fake.issues[0].body.length);
+  assert.ok(capacity.issue_body.raw_projection_characters > MAX_STATE_ISSUE_BODY_CHARS);
+  assert.equal(store.inspectCapacity({ ...next }).issue_body.source, "raw_projection");
+  const reloaded = await defaultStore.read();
+  assert.deepEqual(reloaded.state, next);
+  assert.equal(defaultStore.inspectCapacity(reloaded.state).issue_body.characters, fake.issues[0].body.length);
 
   const nextAgain = {
     ...next,
