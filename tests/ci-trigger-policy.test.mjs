@@ -702,9 +702,12 @@ test("preflight separates least-privilege task planning from the isolated publis
   const preparePermissions = prepareTask.slice(preparePermissionsStart, preparePermissionsEnd);
   assert.equal(
     preparePermissions.trim(),
-    ["permissions:", "      actions: read", "      contents: read", "      issues: write", "      pull-requests: read"].join("\n"),
+    ["permissions:", "      actions: read", "      contents: read", "      issues: write", "      pull-requests: read", "      id-token: write"].join("\n"),
     "prepare-task must retain its exact least-privilege permission set",
   );
+  const reserveStep = findNamedStepBlock(preflight, "Reserve durable V2 worker lease", prepareStart, prepareEnd);
+  assert.match(reserveStep, /GCAN_FACTORY_COORDINATOR_URL:\s*https:\/\/[^\s]+\/functions\/v1\/factory-coordinator/);
+  assert.match(reserveStep, /GCAN_FACTORY_COORDINATOR_ANON_KEY:\s*sb_publishable_[A-Za-z0-9_-]+/);
 
   const { start: publisherStart, end: publisherEnd } = findJobSection(preflight, "publish-task");
   const publisherJob = preflight.slice(publisherStart, publisherEnd);
