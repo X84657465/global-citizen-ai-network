@@ -1084,7 +1084,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /Factory Trusted Candidate Admission/);
   assert.match(acceptance, /event: 'pull_request_target'/);
   assert.match(acceptance, /run\.head_sha === headSha/);
-  assert.match(acceptance, /' — BASE ' \+ pr\.base\.sha/);
+  assert.match(acceptance, /baseSha: pr\\.base\\.sha, headRef: pr\\.head\\.ref, baseRef: pr\\.base\\.ref/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
