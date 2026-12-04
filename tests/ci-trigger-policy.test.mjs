@@ -1478,3 +1478,52 @@ test("post-publication dispatch runs only for exact live candidate identity", as
   await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
   assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
 });
+
+test("Factory cutover preview stays owner-only and read-only on exact main", async () => {
+  const source = readFileSync(new URL("../.github/workflows/factory-runner-smoke.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const { start, end } = findJobSection(source, "state-cutover-preview");
+  const job = source.slice(start, end);
+  for (const key of [
+    "github.event_name == 'workflow_dispatch'",
+    "github.ref == 'refs/heads/main'",
+    "github.actor == github.repository_owner",
+    "github.triggering_actor == github.repository_owner",
+    "issues: read",
+    "ref: ${{ github.sha }}",
+    "group: global-citizen-ai-network-self-hosted-runner",
+  ]) assert.ok(job.includes(key), key);
+  assert.doesNotMatch(job, /issues: write|github\.rest\.issues\.(?:update|create)/);
+
+  const script = job.split("          script: |\n")[1].split("\n").map(line => line.slice(12)).join("\n");
+  const zlib = await import("node:zlib");
+  const sha = "a".repeat(40);
+  const state = { schema_version: 3, state_version: 559, active_task: null,
+    processed_events: Array.from({ length: 299 }, (_, i) => "fixture-" + i + "x".repeat(125)) };
+  const fixture = (expected, stateInput = state, liveSha = sha) => {
+    const metrics = [];
+    const globals = {
+      Buffer, TextDecoder, process: { env: { EXPECTED_STATE_VERSION: expected } },
+      require: id => {
+        if (id === "node:zlib") return zlib;
+        assert.equal(id, "node:child_process");
+        return { execFileSync: () => sha + "\n" };
+      },
+      context: { repo: { owner: "sandbox", repo: "repo" }, sha },
+      github: { rest: {
+        repos: { getBranch: async () => ({ data: { commit: { sha: liveSha } } }) },
+        issues: { get: async () => ({ data: { number: 100, state: "open",
+          title: "[AI Factory State] Durable scheduler and circuit-breaker state",
+          body: "<!-- agent-factory-state:" + Buffer.from(JSON.stringify(stateInput)).toString("base64") + " -->" } }) },
+      } },
+      core: { info: text => metrics.push(JSON.parse(text)) },
+    };
+    return { execution: runInNewContext("(async()=>{" + script + "\n})()", globals), metrics };
+  };
+  const expected = fixture("559");
+  await expected.execution;
+  assert.equal(expected.metrics[0].writes, 0);
+  assert.equal(expected.metrics[0].replayKeys, 299);
+  await assert.rejects(fixture("558").execution, /State is stale/);
+  await assert.rejects(fixture("559", { ...state, active_task: { issue: 42 } }).execution, /active work/);
+  await assert.rejects(fixture("559", state, "b".repeat(40)).execution, /main is stale/);
+});
