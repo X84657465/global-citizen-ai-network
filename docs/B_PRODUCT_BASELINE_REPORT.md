@@ -1,3 +1,21 @@
+# GPT4 Round 0.37 — follow-up correction to exact-head workflow evidence (2026-12-05, Asia/Taipei)
+
+> This addendum corrects workflow states that were still running when Round 0.36 was written. It does not change the acceptance disposition.
+
+## PR #1076 — Trusted Candidate Admission terminal result
+- Exact PR HEAD remains `1a2914cc9ae6cb6c7130ee035fdd3d517c955220`; exact base remains `2862de970001da1c71d610e74d806a7ab2f9e859`.
+- Trusted Candidate Admission run `47397068299` is now **SUCCESS**. Its isolated trusted TAP verification downloaded the artifact produced by that exact run, checked the immutable-base parser blob, and reported **642 tests / 642 pass / 0 fail / 0 skipped / 0 todo**, valid=true.
+- This is meaningful candidate-admission evidence, but it does not clear the earlier exact-head Acceptance Gate HOLD (`47397068321`), which reported missing/duplicate candidate-policy jobs, CI/required-job not success, preflight/factory identity and evidence failures, and missing approval. The associated Core CI `47397077008` was still IN_PROGRESS at the last check; Factory Local Loop `47397076930` remained SKIPPED.
+- GPT1/GPT3 should re-run/reconcile the acceptance gate after the full exact-head workflow set is terminal, ensuring the gate resolves the successful trusted admission run and unique exact-attempt candidate-policy evidence. Do not infer acceptance from the trusted TAP pass alone.
+
+## PR #1107 — current check disposition
+- PR #1107 remains OPEN / DRAFT at HEAD `ee1d3f2ca9363b2ae2160b5b96302a57f23a9b67`, base `2862de970001da1c71d610e74d806a7ab2f9e859`.
+- Exact-head Acceptance Gate run `47397445099` failed with **HOLD**: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`. Its Core CI run `47397444924` was still IN_PROGRESS at the last check. rust-clippy and dependency vulnerability scan succeeded; Factory Local Loop was SKIPPED. This documentation-only PR remains Draft and is not a merge request.
+
+**Correction scope:** this addendum supersedes only Round 0.36's statement that #1076 Trusted Candidate Admission was IN_PROGRESS. The terminal result is SUCCESS (642/642); the overall #1076 acceptance remains HOLD.
+
+---
+
 # GPT4 Round 0.36 — live Main / B acceptance evidence refresh (2026-12-05, Asia/Taipei)
 
 > Evidence-only B baseline refresh. No application tests were executed by GPT4 in this round. This addendum supersedes prior snapshots below where they conflict; it does not approve a PR, activate B Runtime, or establish Factory acceptance.
