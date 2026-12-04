@@ -125,7 +125,37 @@ jobs:
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
             const policy = require(policyPath);
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesTrustedCandidateAdmissionRun } = policy;
+            const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
+            // The privileged workflow checks out trusted main, which may not yet export
+            // the candidate branch's matcher. Keep a fail-closed compatibility matcher here.
+            const matchesTrustedCandidateAdmissionRun = typeof policy.matchesTrustedCandidateAdmissionRun === 'function'
+              ? policy.matchesTrustedCandidateAdmissionRun
+              : (run, identity = {}) => {
+                  const { prNumber, headSha, baseSha, headRef, baseRef, repositoryId } = identity;
+                  const normalizePath = policy.normalizeWorkflowPath ??
+                    (value => typeof value === 'string' ? value.replace(/@.*$/, '') : null);
+                  if (run?.event !== 'pull_request_target' || run.head_sha !== headSha ||
+                      run.head_branch !== headRef ||
+                      normalizePath(run.path) !== '.github/workflows/factory-candidate-admission.yml' ||
+                      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
+                      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+                      !Number.isSafeInteger(repositoryId) || repositoryId < 1 ||
+                      (run.repository != null && run.repository.id !== repositoryId) ||
+                      !/^[0-9a-f]{40}$/i.test(headSha || '') ||
+                      !/^[0-9a-f]{40}$/i.test(baseSha || '') ||
+                      typeof headRef !== 'string' || !headRef ||
+                      typeof baseRef !== 'string' || !baseRef ||
+                      !Array.isArray(run.pull_requests) || run.pull_requests.length === 0) return false;
+                  const matches = run.pull_requests.filter(candidate => candidate?.number === prNumber);
+                  if (matches.length !== 1) return false;
+                  const [candidate] = matches;
+                  return candidate.head?.sha === headSha &&
+                    candidate.head?.ref === headRef &&
+                    candidate.base?.sha === baseSha &&
+                    candidate.base?.ref === baseRef &&
+                    candidate.head?.repo?.id === repositoryId &&
+                    candidate.base?.repo?.id === repositoryId;
+                };
             // Bridge a newer trusted workflow to the older bootstrap policy on main.
             // Preserve all legacy checks and make the added TAP evidence mandatory.
             const evaluateWithBootstrapCompatibility = input => {
