@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { TRUSTED_ADMISSION_IDENTITY_CONTRACT, evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -1751,4 +1751,17 @@ test("merge audit uses the frozen historical admission selector, not the live st
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /selectHistoricalCandidateAdmissionRun/);
   assert.doesNotMatch(source, /selectedAdmissionAttempt = mergedBaseSha \? await selectCandidateAdmissionRun/);
+});
+
+
+test("trusted admission identity contract is explicitly versioned for historical merge audits", () => {
+  assert.equal(TRUSTED_ADMISSION_IDENTITY_CONTRACT, "strict-v1");
+});
+
+test("merge audit selects the identity matcher from the immutable merged-base policy", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /readTrustedFile\('scripts\/pr-acceptance-policy\.cjs', mergedBaseSha\)/);
+  assert.match(source, /historicalAdmissionIdentityContract \? selectCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun/);
+  assert.match(source, /pr\.base\?\.ref !== 'main'/);
 });
