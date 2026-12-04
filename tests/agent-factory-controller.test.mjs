@@ -2409,6 +2409,30 @@ test("operator recovery accepts exact ambiguous raw-to-gzip persistence using th
   assert.equal(store.writes, 1);
 });
 
+test("rate-limited write reconciliation returns without another read", async () => {
+  const initial = quarantinedTaskState();
+  const limited = Object.assign(new Error("read-back rate limited"), {
+    rateLimited: true, retryAfter: "60", expectedCompressed: true,
+  });
+  let writes = 0;
+  let readsAfterWrite = 0;
+  const store = {
+    async migrate() { return { issue: { number: 100 }, state: initial }; },
+    async read() {
+      if (writes > 0) readsAfterWrite++;
+      return { issue: { number: 100 }, state: initial };
+    },
+    async write() {
+      writes++;
+      throw limited;
+    },
+  };
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 2000 });
+  await assert.rejects(controller.run(operatorRecoveryEnv()), error => error === limited);
+  assert.equal(writes, 1);
+  assert.equal(readsAfterWrite, 0);
+});
+
 test("operator recovery rejects an ambiguous write when persisted encoding differs from the attempted encoding", async () => {
   const store = fakeStore(quarantinedTaskState(), {
     writeThenThrowAt: 1,
