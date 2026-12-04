@@ -602,7 +602,7 @@ test("migrates V2 active breakers conservatively and rejects pre-boundary succes
   assert.equal(fresh.state.system.consecutive_failures, 0);
 });
 
-test("reads a versioned compressed fixture and preserves its state through a subsequent write", async () => {
+test("reads compressed state without unlocking or downgrading its encoding", async () => {
   let initial = createInitialFactoryState(1000);
   initial = recordSystemFailure(initial, "existing-event-0001", "TEST", "離線", 2000).state;
   const issue = {
@@ -615,9 +615,12 @@ test("reads a versioned compressed fixture and preserves its state through a sub
   assert.deepEqual(read.state, initial);
   assert.equal(read.migrated, false);
   const next = recordSystemSuccess(read.state, "synthetic-event-0002", 3000).state;
-  await store.write(initial.state_version, next);
+  await assert.rejects(store.write(initial.state_version, next), /compressed factory state is read-only/i);
+  assert.equal(fake.issues[0].body, issue.body);
+  const optedIn = createFactoryStateStore(fake.client, { repository: "owner/repo", issueNumber: 100, allowCompressedWrites: true });
+  await optedIn.write(initial.state_version, next);
   assert.deepEqual((await store.read()).state, next);
-  assert.equal(fake.issues[0].body.includes("<!-- agent-factory-state:"), true);
+  assert.equal(fake.issues[0].body.includes("<!-- agent-factory-state-gzip:"), true);
 });
 
 test("rejects malformed, oversized, and ambiguous compressed state without fallback", async () => {
@@ -681,7 +684,9 @@ test("writes compressed state losslessly once the durable Issue body approaches 
   const fake = fakeApi([{
     number: 100, title: FACTORY_STATE_ISSUE_TITLE, body: initialBody,
   }]);
-  const store = createFactoryStateStore(fake.client, { repository: "owner/repo", issueNumber: 100 });
+  const config = { repository: "owner/repo", issueNumber: 100 };
+  const defaultStore = createFactoryStateStore(fake.client, config);
+  const store = createFactoryStateStore(fake.client, { ...config, allowCompressedWrites: true });
   const processedEvents = Array.from({ length: 299 }, (_, index) =>
     "event-" + String(index).padStart(4, "0") + "-" + "x".repeat(189));
   const next = {
@@ -691,6 +696,8 @@ test("writes compressed state losslessly once the durable Issue body approaches 
     processed_events: processedEvents,
   };
 
+  await assert.rejects(defaultStore.write(0, next), /60,000-character safety limit/);
+  assert.equal(fake.issues[0].body, initialBody);
   const result = await store.write(0, next);
   assert.equal(result.state.state_version, 1);
   assert.ok(fake.issues[0].body.includes("<!-- agent-factory-state-gzip:"));
