@@ -385,6 +385,38 @@ test("preserves attempted gzip encoding when ambiguous PATCH recovery read tempo
   assert.equal(fake.issues.length, 1);
 });
 
+test("does not read the state Issue again after a rate-limited legacy migration write", async () => {
+  const legacy = {
+    consecutive_failures: 0,
+    cooldown_until: null,
+    task_failures: {},
+    skipped_issue_numbers: [],
+    updated_at: "2026-11-19T05:00:00.000Z",
+  };
+  const fake = fakeApi([{
+    number: 100,
+    title: FACTORY_STATE_ISSUE_TITLE,
+    body: "Machine-managed V1 factory state. <!-- agent-factory-state:" +
+      Buffer.from(JSON.stringify(legacy)).toString("base64") + " -->",
+  }]);
+  const rateLimit = new GitHubApiError("migration write rate limited", {
+    status: 429, rateLimited: true, retryAfter: "60",
+  });
+  const calls = [];
+  const request = fake.client.request;
+  fake.client.request = async (path, options = {}) => {
+    const methodUsed = options.method ?? "GET";
+    calls.push({ path, method: methodUsed });
+    if (methodUsed === "PATCH") throw rateLimit;
+    return request(path, options);
+  };
+  const store = createFactoryStateStore(fake.client, {
+    repository: "owner/repo", issueNumber: 100,
+  });
+  await assert.rejects(store.migrate(), error => error === rateLimit);
+  assert.deepEqual(calls.map(call => call.method), ["GET", "GET", "PATCH"]);
+});
+
 for (const method of ["POST", "PATCH"]) {
   test(`does not issue another GitHub request when the ${method} write itself is rate-limited`, async () => {
     const initial = createInitialFactoryState(1000);
