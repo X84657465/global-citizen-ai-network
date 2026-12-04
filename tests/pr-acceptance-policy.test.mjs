@@ -1495,7 +1495,7 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
   const admissionEnd = source.indexOf("let candidateAdmission =", admissionStart);
   const factoryStart = source.indexOf("const sameRepoOwner =");
   const factoryEnd = source.indexOf("let factory =", factoryStart);
-  const classify = new Function("historicalGate", "historicalAdmissionDeployed", "prNumber", "admissionChangedPaths",
+  const classify = new Function("historicalGate", "historicalPolicy", "historicalAdmissionDeployed", "prNumber", "admissionChangedPaths",
     "isCandidateAdmissionPolicyApplicable", "isFactoryCandidateAdmissionApplicable", "isFactoryAcceptanceApplicable",
     `const admissionFilesComplete = true;
       const owner = 'owner', repo = 'repo';
@@ -1503,7 +1503,7 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
       const factoryAdmissionApplicable = isFactoryCandidateAdmissionApplicable(admissionChangedPaths);
       ${source.slice(start, end)}${source.slice(admissionStart, admissionEnd)}${source.slice(factoryStart, factoryEnd)}
       return { candidateAdmissionPolicyApplicable, candidateAdmissionApplicable, factoryApplicable };`);
-  const check = (number, gate, deployed, paths) => classify(gate, deployed, number, paths,
+  const check = (number, gate, deployed, paths) => classify(gate, null, deployed, number, paths,
     isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable);
   const audit = [".github/workflows/main-merge-audit.yml"];
   assert.deepEqual(check(998, "legacy", false, audit), {
