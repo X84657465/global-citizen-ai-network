@@ -266,7 +266,7 @@
     {
       "id": "V-13",
       "scope": "authorization",
-      "description": "Revoked workspace grant after a full receipt was cached",
+      "description": "B membership removal after a full receipt was cached",
       "payload": {
         "contract_version": "gcan.factory-projection.v1",
         "receipt_id": "rcpt_fixture_7f3a",
@@ -283,13 +283,14 @@
         },
         "audience": "workspace"
       },
-      "authorization": "revoked",
+      "authorization": "b_membership_revoked",
       "cache": "full_receipt_present",
       "expected": "NOT_AVAILABLE_AND_PURGE",
       "authorization_context": {
         "scope": "workspace",
-        "grant_state": "revoked",
-        "membership_source": "trusted_server_side_grant"
+        "b_membership_state": "revoked",
+        "b_membership_source": "trusted_server_side_membership_authority",
+        "producer_authorization_state": "valid"
       },
       "postconditions": [
         "rendering_blocked",
@@ -348,6 +349,109 @@
         "date_time_format_checker_registered": false
       },
       "expected": "REJECT"
+    },
+    {
+      "id": "V-17",
+      "scope": "authorization",
+      "description": "Factory producer publication/grant revocation after a full receipt was cached",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "workspace"
+      },
+      "authorization": "producer_publication_grant_revoked",
+      "cache": "full_receipt_present",
+      "expected": "NOT_AVAILABLE_AND_PURGE",
+      "authorization_context": {
+        "scope": "workspace",
+        "b_membership_state": "valid",
+        "producer_publication_grant_state": "revoked",
+        "producer_authorization_source": "trusted_factory_publication_grant_authority"
+      },
+      "postconditions": [
+        "rendering_blocked",
+        "matching_full_receipt_cache_entry_absent_after_invalidation",
+        "subsequent_read_returns_not_available_without_resurrection"
+      ]
+    },
+    {
+      "id": "V-18",
+      "scope": "authorization",
+      "description": "B authoritative membership authorization source unavailable after a full receipt was cached",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "workspace"
+      },
+      "authorization": "b_authorization_unavailable",
+      "cache": "full_receipt_present",
+      "expected": "NOT_AVAILABLE_AND_PURGE",
+      "authorization_context": {
+        "scope": "workspace",
+        "b_membership_source_state": "unavailable",
+        "producer_authorization_state": "valid"
+      },
+      "postconditions": [
+        "rendering_blocked",
+        "matching_full_receipt_cache_entry_absent_after_invalidation",
+        "subsequent_read_returns_not_available_without_resurrection"
+      ]
+    },
+    {
+      "id": "V-19",
+      "scope": "authorization",
+      "description": "Factory producer authoritative authorization source unavailable after a full receipt was cached",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "workspace"
+      },
+      "authorization": "producer_authorization_unavailable",
+      "cache": "full_receipt_present",
+      "expected": "NOT_AVAILABLE_AND_PURGE",
+      "authorization_context": {
+        "scope": "workspace",
+        "b_membership_state": "valid",
+        "producer_authorization_source_state": "unavailable"
+      },
+      "postconditions": [
+        "rendering_blocked",
+        "matching_full_receipt_cache_entry_absent_after_invalidation",
+        "subsequent_read_returns_not_available_without_resurrection"
+      ]
     }
   ]
 }
