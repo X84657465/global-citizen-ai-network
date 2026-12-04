@@ -2952,6 +2952,38 @@ test("candidate recovery distinguishes a successful rerun for another exact cand
   }
 });
 
+test("candidate recovery fences partial dispatch receipts on the original attempt", async () => {
+  const sha = "b".repeat(40);
+  const candidate = "p88-h" + sha + "-i42-abcdef123456";
+  const other = "p89-h" + "c".repeat(40) + "-i43-abcdef123456";
+  for (const [receiptIdentity, recover] of [[candidate, false], [other, true], ["", true]]) {
+    const store = fakeStore(awaitingCandidate());
+    const api = { async request(path) {
+      if (path.endsWith("/runs/123456") || path.endsWith("/attempts/1")) {
+        return {id:123456,run_attempt:1,path:".github/workflows/agent-task-preflight.yml",
+          head_sha:"a".repeat(40),status:"completed",conclusion:"failure"};
+      }
+      if (path.endsWith("/attempts/1/jobs?per_page=100&page=1")) return {
+        total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",
+          run_id:123456,run_attempt:1,status:"completed",conclusion:"failure",
+          steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}]}],
+      };
+      if (path.includes("/artifacts?")) return {total_count:1,artifacts:[{
+        name:"factory-dispatch-v1-r123456-a1-" + receiptIdentity,
+        expired:false,size_in_bytes:100,
+      }]};
+      if (path.endsWith("/pulls/88")) return {number:88,state:"open",body:"<!-- ai-task:42 -->",
+        user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
+        head:{ref:"ai-task/issue-42-abcdef123456",sha,repo:{full_name:"owner/repo"}}};
+      throw Error("unexpected " + path);
+    }};
+    const controller=createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
+    const result=await controller.run({AGENT_FACTORY_MODE:"check"});
+    assert.equal(result.outputs.recovery_candidate_pr_number,recover?88:"",receiptIdentity);
+    assert.equal(store.writes,Number(recover));
+  }
+});
+
 test("candidate-start replays cannot authorize obsolete or terminal result callbacks", async () => {
   const store=fakeStore(awaitingCandidate());
   const controller=createAgentFactoryController({store,repository:"owner/repo",now:()=>3000,api:currentCandidatePullApi()});
