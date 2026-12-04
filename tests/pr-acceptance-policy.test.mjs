@@ -1782,3 +1782,52 @@ test("merge audit refuses unknown or malformed explicit admission identity contr
   assert.equal(choose('const TRUSTED_ADMISSION_IDENTITY_CONTRACT = "strict-v2";', strict, legacy), null);
   assert.equal(choose('const TRUSTED_ADMISSION_IDENTITY_CONTRACT = null;', strict, legacy), null);
 });
+
+
+test("immutable candidate admission binding manifest is exact, bounded, and repository-scoped", () => {
+  const {
+    TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT,
+    candidateAdmissionBindingArtifactName,
+    matchesCandidateAdmissionBindingManifest,
+  } = require("../scripts/pr-acceptance-policy.cjs");
+  const identity = { runId: 123, runAttempt: 2, prNumber: 1076,
+    headSha: "a".repeat(40), baseSha: "b".repeat(40) };
+  const repository = "X84657465/global-citizen-ai-network";
+  const manifest = {
+    schema: "gcan.trusted-candidate-admission-binding.v1",
+    repository,
+    workflow_path: ".github/workflows/factory-candidate-admission.yml",
+    event: "pull_request_target",
+    run_id: identity.runId,
+    run_attempt: identity.runAttempt,
+    pr_number: identity.prNumber,
+    head_sha: identity.headSha,
+    base_sha: identity.baseSha,
+  };
+  assert.equal(TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT, "binding-v1");
+  assert.equal(candidateAdmissionBindingArtifactName(identity),
+    "factory-admission-binding-run-123-attempt-2-pr-1076-head-" + identity.headSha + "-base-" + identity.baseSha);
+  assert.equal(matchesCandidateAdmissionBindingManifest(JSON.stringify(manifest), repository, identity), true);
+  assert.equal(matchesCandidateAdmissionBindingManifest(JSON.stringify({ ...manifest, base_sha: "c".repeat(40) }), repository, identity), false);
+  assert.equal(matchesCandidateAdmissionBindingManifest(JSON.stringify({ ...manifest, repository: "attacker/repo" }), repository, identity), false);
+  assert.equal(matchesCandidateAdmissionBindingManifest(JSON.stringify({ ...manifest, unexpected: true }), repository, identity), false);
+  assert.equal(matchesCandidateAdmissionBindingManifest("not-json", repository, identity), false);
+  assert.equal(matchesCandidateAdmissionBindingManifest("x".repeat(8193), repository, identity), false);
+  assert.throws(() => candidateAdmissionBindingArtifactName({ ...identity, runAttempt: 0 }), /identity/);
+});
+
+test("live gate and post-merge audit require binding-v1 artifact receipts from the exact attempt", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const [admission, gate, audit] = await Promise.all([
+    readFile(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8"),
+    readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8"),
+    readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8"),
+  ]);
+  assert.match(admission, /Write immutable trusted admission base binding/);
+  assert.match(admission, /Upload immutable trusted admission base binding/);
+  assert.match(gate, /verifyLatestAdmissionBinding/);
+  assert.match(gate, /candidateAdmissionBindingArtifactName/);
+  assert.match(audit, /TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT/);
+  assert.match(audit, /verifyHistoricalBinding/);
+  assert.match(audit, /timestamp <= evidenceCutoff/);
+});
