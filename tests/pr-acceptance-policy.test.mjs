@@ -1167,6 +1167,17 @@ test("live PR Acceptance Gate uses the structured Candidate Admission identity m
   assert.doesNotMatch(source, /run\.display_title === 'Factory Trusted Candidate Admission/);
 });
 
+test("trusted PR Acceptance workflow retains a fail-closed matcher while main policy is older", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  assert.match(source, /const matchesTrustedCandidateAdmissionRun = typeof policy\\.matchesTrustedCandidateAdmissionRun === 'function'/);
+  assert.match(source, /!Number\\.isSafeInteger\\(repositoryId\\) \\|\\| repositoryId < 1/);
+  assert.match(source, /candidate\\?\\.number === prNumber/);
+  assert.match(source, /candidate\\.head\\?\\.repo\\?\\.id === repositoryId/);
+  assert.match(source, /candidate\\.base\\?\\.repo\\?\\.id === repositoryId/);
+  assert.match(source, /matches\\.length !== 1/);
+});
+
 test("post-merge audit paginates trusted candidate admission runs before exact identity filtering", async () => {
   const { readFile } = await import("node:fs/promises");
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
