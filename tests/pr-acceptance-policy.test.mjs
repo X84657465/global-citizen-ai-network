@@ -1158,6 +1158,16 @@ test("trusted candidate admission is required as an exact base-bound run for app
     }))
   };
   assert.equal(evaluateAcceptance(valid({ candidateAdmissionApplicable: true, candidateAdmission: validAdmission })).accepted, true);
+  const startupFailed = evaluateAcceptance(valid({ candidateAdmissionApplicable: true,
+    candidateAdmission: { ...validAdmission, conclusion: "startup_failure", jobs: [] } }));
+  assert.equal(startupFailed.accepted, false);
+  assert.ok(startupFailed.failures.some(item => item.code === "CANDIDATE_ADMISSION_NOT_SUCCESS" &&
+    item.detail.includes("completed/startup_failure")));
+  assert.deepEqual(startupFailed.failures.filter(item => item.code === "TRUSTED_ADMISSION_JOB_MISSING")
+    .map(item => item.detail), REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS
+    .map(required => required.name + ": expected exactly one job in the trusted admission run."));
+  assert.ok(!startupFailed.failures.some(item => item.code === "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"),
+    "an identified run with a startup failure must not be mislabeled as an identity mismatch");
   const missing = evaluateAcceptance(valid({ candidateAdmissionApplicable: true }));
   assert.ok(missing.failures.some(item => item.code === "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"));
   assert.ok(missing.failures.some(item => item.code === "TRUSTED_ADMISSION_JOB_MISSING"));
