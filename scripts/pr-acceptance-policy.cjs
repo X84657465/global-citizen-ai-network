@@ -460,7 +460,9 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
       !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
-  const matching = runs.filter(run => matchesTrustedCandidateAdmissionRun(run, identity));
+  // Metadata-only PR edits can produce a newer pull_request_target run whose jobs are all skipped.
+  // Such a run is not candidate evidence and must never shadow an earlier exact-identity validation.
+  const matching = runs.filter(run => run?.conclusion !== "skipped" && matchesTrustedCandidateAdmissionRun(run, identity));
   return matching.length ? selectAttempt(matching) : null;
 }
 
