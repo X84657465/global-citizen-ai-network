@@ -398,11 +398,14 @@ function isMetadataOnlyCiRun(run, headSha) {
 function matchesPullRequestRun(run, pull, associatedPulls) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
       run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
+  const headRepositoryId = pull.head?.repo?.id;
   const baseRepositoryId = pull.base?.repo?.id;
-  if (!Number.isSafeInteger(baseRepositoryId) || baseRepositoryId < 1) return false;
+  if (!Number.isSafeInteger(headRepositoryId) || headRepositoryId < 1 ||
+      !Number.isSafeInteger(baseRepositoryId) || baseRepositoryId < 1) return false;
   const matchesIdentity = candidate =>
     candidate?.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
+    candidate.head?.repo?.id === headRepositoryId &&
     candidate.base?.ref === pull.base.ref &&
     candidate.base?.repo?.id === baseRepositoryId;
   // GitHub may retain stale nested PR SHAs. The run's top-level SHA is authoritative,
