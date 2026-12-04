@@ -20,8 +20,14 @@ test("accepts four successful required jobs from one exact CI run and attempt", 
   assert.equal(evaluateAcceptance(valid()).accepted, true);
 });
 
-test("required CI job names match the current CI workflow job identifiers", () => {
-  assert.ok(REQUIRED_CI_JOBS.includes("Supabase migrations, PostgreSQL and RLS integration"));
+test("CI declares the canonical RLS job name required by acceptance", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  const database = /^  database:\r?\n([\s\S]*?)(?=^  [\w-]+:\r?$|(?![\s\S]))/m.exec(source);
+  assert.ok(database, "CI must define the database job");
+  const name = /^    name: (.+)$/m.exec(database[1])?.[1];
+  assert.equal(name, "Supabase migrations, PostgreSQL and RLS integration");
+  assert.ok(REQUIRED_CI_JOBS.includes(name));
   assert.ok(!REQUIRED_CI_JOBS.includes("Windows Supabase migrations, PostgreSQL and RLS integration"));
 });
 
@@ -49,6 +55,30 @@ function validFactory(overrides = {}) {
 test("accepts Factory Windows E2E only from the exact successful workflow run and attempt", () => {
   assert.equal(evaluateAcceptance(valid({ factory: validFactory() })).accepted, true);
 });
+
+test("PR #993 credential-free regression cannot replace the full Factory evidence", () => {
+  const factory = validFactory();
+  const fullJob = factory.jobs[0];
+  factory.jobs = [{
+    ...fullJob,
+    name: "Windows local Factory regression and SQLite read-back (PR #993, no OIDC)",
+    steps: [
+      "Checkout exact PR #993 candidate revision",
+      "Set up Node.js",
+      "Verify exact PR #993 candidate SHA",
+      "Validate Factory source syntax",
+      "Run Windows-compatible Factory queue, worker, lease, intake and publication regression tests",
+      "Execute one local Factory task and verify SQLite close-reopen evidence"
+    ].map(name => ({ name, status: "completed", conclusion: "success" })),
+  }];
+  const input = valid({ factory });
+  const regressionOnly = evaluateAcceptance(input);
+  assert.equal(regressionOnly.accepted, false);
+  assert.ok(regressionOnly.failures.some(failure => failure.code === "FACTORY_JOB_MISSING"));
+  factory.jobs.push(fullJob);
+  assert.equal(evaluateAcceptance(input).accepted, true);
+});
+
 test("rejects queued, failed and skipped Factory Windows E2E evidence", () => {
   const cases = [
     validFactory({ status: "queued", conclusion: null,
