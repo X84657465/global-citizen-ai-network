@@ -1755,3 +1755,27 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
   job.name += " lookalike";
   assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_MISSING"));
 });
+
+test("trusted admission metadata-only marker distinguishes PR metadata edits from candidate-changing events", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8");
+  const runName = source.split("\\n").find(line => line.startsWith("run-name:"));
+  assert.ok(runName, "trusted admission must define an explicit run name");
+  assert.match(runName, /github\\.event\\.action == 'edited'/);
+  assert.match(runName, /github\\.event\\.changes\\.base\\.ref\\.from/,
+    "base-ref edits must not receive the metadata-only marker");
+
+  const isMetadataOnlyEdit = event =>
+    event.action === "edited" && !event.changes?.base?.ref?.from;
+  const cases = [
+    ["title edit", { action: "edited", changes: { title: { from: "old title" } } }, true],
+    ["body edit", { action: "edited", changes: { body: { from: "old body" } } }, true],
+    ["base-ref edit", { action: "edited", changes: { base: { ref: { from: "develop" } } } }, false],
+    ["synchronize", { action: "synchronize" }, false],
+    ["reopened", { action: "reopened" }, false],
+    ["ready for review", { action: "ready_for_review" }, false],
+  ];
+  for (const [name, event, expected] of cases) {
+    assert.equal(isMetadataOnlyEdit(event), expected, name);
+  }
+});
