@@ -1495,7 +1495,7 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
   const admissionEnd = source.indexOf("let candidateAdmission =", admissionStart);
   const factoryStart = source.indexOf("const sameRepoOwner =");
   const factoryEnd = source.indexOf("let factory =", factoryStart);
-  const classify = new Function("historicalGate", "historicalPolicy", "historicalAdmissionDeployed", "prNumber", "admissionChangedPaths",
+  const classify = new Function("historicalGate", "historicalPolicy", "bootstrapCandidateAdmissionJobs", "historicalAdmissionDeployed", "prNumber", "admissionChangedPaths",
     "isCandidateAdmissionPolicyApplicable", "isFactoryCandidateAdmissionApplicable", "isFactoryAcceptanceApplicable",
     `const admissionFilesComplete = true;
       const owner = 'owner', repo = 'repo';
@@ -1503,14 +1503,16 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
       const factoryAdmissionApplicable = isFactoryCandidateAdmissionApplicable(admissionChangedPaths);
       ${source.slice(start, end)}${source.slice(admissionStart, admissionEnd)}${source.slice(factoryStart, factoryEnd)}
       return { candidateAdmissionPolicyApplicable, candidateAdmissionApplicable, factoryApplicable, requiredPolicyJobs };`);
-  const check = (number, gate, deployed, paths, policy = null) => classify(gate, policy, deployed, number, paths,
+  const check = (number, gate, deployed, paths, policy = null) => classify(gate, policy, require("../scripts/pr-acceptance-policy.cjs").REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, deployed, number, paths,
     isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable);
   const audit = [".github/workflows/main-merge-audit.yml"];
   assert.deepEqual(check(998, "legacy", false, audit), {
     candidateAdmissionPolicyApplicable: false, candidateAdmissionApplicable: false, factoryApplicable: false,
   });
+  const bootstrapJobs = require("../scripts/pr-acceptance-policy.cjs").REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS;
   assert.deepEqual(check(929, "legacy", false, audit), {
     candidateAdmissionPolicyApplicable: true, candidateAdmissionApplicable: false, factoryApplicable: false,
+    requiredPolicyJobs: bootstrapJobs,
   });
   const policy = require("../scripts/pr-acceptance-policy.cjs");
   assert.deepEqual(check(998, "candidateAdmissionPolicyApplicable", true, audit, policy), {
