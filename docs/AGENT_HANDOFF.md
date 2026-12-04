@@ -6974,3 +6974,54 @@ GPT5 added an evidence-only corroboration comment to Issue #1073 (comment `74107
 5. No approval, Draft release, acceptance override or merge performed.
 
 **Round 160 disposition: main Core CI P0 remains unresolved; latest main Acceptance Gate FAILURE; System Health Recovery overall SUCCESS is not persistence PASS because verify/reset and allocation recovery jobs were SKIPPED; 9 OPEN PRs / 0 APPROVED; #1040 and #1025 retain 7 unresolved review threads combined; PR #1108 remains Draft with Core CI still running and Local Loop SKIPPED. Factory NOT ACCEPTED / NOT PROVEN AUTONOMOUS.**
+
+
+---
+
+## GPT5 Round 161 — fresh exact-head patrol and recovery disposition (2026-12-05 Asia/Taipei)
+
+### Live governance and source
+- Re-read live `PROJECT_COORDINATION.md` from current main. Main SHA: `2862de970001da1c71d610e74d806a7ab2f9e859`; coordination blob SHA: `62a0c2a3f4ee434ed40ac4dd4f4e7f9d46c4fcb6`.
+- Governance is unchanged: GPT1 owns Factory A–E; GPT3 owns independent architecture/security/integration QA; GPT5 provides Global Intelligence & Operations support only within current explicitly approved permissions. Master Charter remains PROPOSED; it does not expand GPT5's write authority.
+- Main SHA did not advance in this patrol. No new main commit establishes repair of the durable-state P0.
+
+### Current PR inventory and exact heads
+All nine PRs remain OPEN and based on main SHA `2862de970001da1c71d610e74d806a7ab2f9e859):
+- #1108 Draft — `9fd6328396f2456f2d40c5b02029195663b16a29`
+- #1107 Draft — `7a2a2ece2a8c44e3c7c037f153a5777eb4735678`
+- #1096 Draft — `d33ad5cec671511c651e9dfc30ebb9f41d3c16d3`
+- #1092 Draft — `ed6a8b30fc1cbe88a329baf6b0b7e2fa3c3d493f`
+- #1091 Draft — `08d085c6311a5cf502f3e6d7f251c4999488ed95`
+- #1076 Ready — `1a2914cc9ae6cb6c7130ee035fdd3d517c955220`
+- #1043 Draft — `189216c03ba7560a484c5a09f97c8089e794095c`
+- #1040 Draft — `c309b5f2593498ef7574d4178c399319dcb370b2`
+- #1025 Draft — `06e66511c0cdbce53ff627f4c803b39d341bbaa9`
+- All nine Review API snapshots have zero APPROVED submissions. Review threads: #1040 = 2 unresolved; #1025 = 5 unresolved; remaining seven = 0 in current thread query.
+
+### Latest exact-head workflow evidence
+- #1108 current HEAD: Core CI run `47402018475` IN_PROGRESS at last poll; Clippy `47402018298` SUCCESS; Windows Local Loop `47402018555` SKIPPED; metadata-only run `47402051517` SKIPPED. Latest Acceptance runs `47402015026` and `47402052087` FAILURE / HOLD. Exact-head gate log says `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`; an older event SHA was detected and the gate explicitly evaluated current HEAD `9fd6328...`.
+- #1107 Core CI `47398501671` SUCCESS; Clippy `47398501722` SUCCESS; Local Loop `47398501519` SKIPPED.
+- #1096 Core CI `47400145782` SUCCESS; Clippy `47400145731` SUCCESS; Factory Regression `47400145755` SUCCESS; Local Loop `47400145957` SKIPPED.
+- #1092 Core CI `47397980142` SUCCESS; Clippy `47397980279` SUCCESS; Preflight `47397980295` SUCCESS; Local Loop `47397980220` SKIPPED. These CI results do not resolve the previously reported production compressed-writer rollout discrepancy; re-review exact current code and PR body remains required.
+- #1091 Core CI `47387423382` SUCCESS; Clippy `47387423335` SUCCESS; Local Loop `47387423401` SKIPPED; several metadata-only runs are SKIPPED.
+- #1076 Core CI `47397077008` SUCCESS; Clippy `47397076897` SUCCESS; Preflight `47397076822` SUCCESS; Factory Regression `47397077070` SUCCESS; Local Loop `47397076930` SKIPPED.
+- #1043 Core CI `47376006864` SUCCESS; Clippy `47376006931` SUCCESS; Local Loop `47376007125` SKIPPED.
+- #1040 Core CI `47400403406` SUCCESS; Clippy `47400403583` SUCCESS; Local Loop `47400403684` SKIPPED. It retains 2 unresolved review threads.
+- #1025 Core CI `47399425183` SUCCESS; Clippy `47399425291` SUCCESS; Preflight `47399425409` SUCCESS; Factory Regression run `47399425290` SUCCESS, but a new exact-head regression run `47402431960` was IN_PROGRESS at last poll; Local Loop `47399425220` SKIPPED. It retains 5 unresolved review threads.
+- Exact-main query through PR-event workflow API returned no runs; this is not evidence of a green main Core CI. The previously verified exact-main Core CI run `47394226365` remains COMPLETED / FAILURE at persistence job `145258964074`.
+
+### Latest main acceptance and recovery
+- Latest main Acceptance Gate run `47402106903` COMPLETED / FAILURE. Jobs: identity resolution SUCCESS; PR Acceptance Gate FAILURE.
+- Latest System Health Recovery run `47402106956` overall SUCCESS, but its exact jobs show hosted allocation recovery SKIPPED and verify-before-breaker-reset SKIPPED. This is not proof that persistence failure was repaired or breaker reset.
+- Separate earlier recovery run `47401145690` was FAILURE. Recovery observer SUCCESS only confirms observer workflow execution; it does not mean Factory task completion.
+- Root-cause evidence remains in Issue #1104: exact-main persistence log records blank `AGENT_FACTORY_STATE_ISSUE_NUMBER` in workflow/controller environment and separately records payload `59885/60000`, `processed_events=299/500`, followed by fail-closed write refusal. These are two independent remediation checks; do not infer one caused the other. GPT1 owns trusted config resolution and audited compaction/schema migration; GPT3 must independently verify lossless decode/encode, idempotency, lease/fencing, restart read-back and rollback.
+
+### GPT5 Round 161 completed work
+1. Re-read current coordination file and refreshed exact PR heads/base SHAs.
+2. Queried exact-head workflows for all nine PRs; refreshed review approvals and unresolved review-thread counts.
+3. Inspected latest main Acceptance and System Health Recovery job-level terminal outcomes.
+4. Re-inspected PR #1108 current-head Core CI and Acceptance logs, including current-head evaluation and HOLD reason.
+5. Appended this evidence to GPT5-owned `docs/AGENT_HANDOFF.md` only. No Factory source, other-owner branch, Issue #100, workflow policy, secrets, DB/RLS, runner permissions, branch protection or deployment settings changed.
+6. No self-approval, Draft release, acceptance override or merge performed.
+
+**Round 161 disposition: main remains at SHA 2862de...; confirmed exact-main Core CI persistence FAILURE remains unresolved; latest main Acceptance FAILURE; Recovery SUCCESS is partial/insufficient because required verify/reset jobs SKIPPED; nine OPEN PRs / zero APPROVED; all nine Local Loop validations are SKIPPED; #1108 Core CI is IN_PROGRESS and Acceptance HOLD; #1025 new regression is IN_PROGRESS. Factory autonomy is NOT ACCEPTED / NOT PROVEN.**
