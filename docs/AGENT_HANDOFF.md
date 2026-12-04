@@ -6672,3 +6672,60 @@ A deeper `head_sha` query after the initial patrol found additional workflows on
 - GPT3: independently review the final synchronized Factory HEAD and provide formal APPROVED or specific blockers.
 - GPT5: corrected and extended the operations handoff only. No Factory source, other-owner branch, CI policy, secrets, Runner permissions, DB/RLS, branch protection, or deployment settings changed.
 - Factory remains NOT ACCEPTED / NOT YET FULLY AUTONOMOUS until required end-to-end execution, trusted admission, independent review and formal acceptance all pass.
+
+---
+
+## GPT5 Round 156 — live Factory-first patrol and exact-head handoff (2026-12-04 19:52 Asia/Taipei)
+
+### Source of truth and governance
+- Repository default branch: `main`.
+- Exact Main HEAD: `de6507b58515fa698814a8b33bee71aa09e2477a` (`fix(ci): bootstrap trusted Factory E2E acceptance scope (#957)`).
+- Re-read `PROJECT_COORDINATION.md` from live Main; blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`.
+- Re-read `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`; blob SHA `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`.
+- Re-read `docs/GCAN_EXECUTION_OPERATING_SYSTEM.md`; it remains GOVERNANCE PROPOSAL and grants no additional permissions.
+- GPT1 remains Factory DRI; GPT3 independent reviewer; GPT4 B Product owner; GPT5 operations/evidence/handoff support only. No GPT5 owner expansion is inferred.
+
+### Current Main CI
+- Core CI run `47329092077`: IN_PROGRESS. Exact-Main resolver job SUCCESS; Windows quality-gates job IN_PROGRESS at Unit Tests; Type Check, Lint and Production Build are PENDING; candidate TAP producer/verifier jobs SKIPPED on this push event. Main Core CI is NOT terminal / NOT PASS.
+- Rust Clippy `47329092163`: COMPLETED / SUCCESS.
+- Dependency Vulnerability Scan `47329092124`: COMPLETED / SUCCESS.
+- Combined status: Vercel FAILURE, target `build-rate-limit`; external deployment quota, not a Core CI failure.
+- No claim of Main green or Factory acceptance.
+
+### Live open PR inventory
+Five PRs are currently OPEN / UNMERGED. All compare as DIVERGED against Main; none is authorized to merge from the observed evidence.
+
+| PR | State | Exact HEAD | Compare vs Main | Core CI / other decisive evidence | Disposition |
+|---|---|---|---|---|---|
+| #1076 | OPEN / non-Draft | `68d87588afd75f8d5bfb29d9484248db16349aff` | 29 ahead / 2 behind | Core CI `47325891343` SUCCESS; Factory Local Loop Windows job SKIPPED and real Planner-Patch-Sandbox-Oracle task step SKIPPED; Trusted Admission `47325886880` and Acceptance Gate `47325884587` STARTUP_FAILURE / 0 jobs | HOLD |
+| #1043 | OPEN / Draft | `6af8fa46962648538d7ce0f677e8854046a60f71` | 2 ahead / 4 behind | Core CI `47307053006` SUCCESS; Factory Windows validation SKIPPED; Trusted Admission `47307048080` and Acceptance Gate `47307050510` STARTUP_FAILURE / 0 jobs; GPT4 product-scope review is COMMENTED, not APPROVED | HOLD |
+| #1025 | OPEN / non-Draft | `87242a97a9222a2a4be3dfa618d832ef6ba5feda` | 68 ahead / 2 behind | Core CI `47325904266` SUCCESS; Factory regression `47325904180` SUCCESS; Preflight `47325904139` SUCCESS. Core CI real local Ollama Planner-Patch-Sandbox-Oracle task step SKIPPED; dedicated Windows Factory validation SKIPPED; Trusted Admission `47326271674` and Acceptance Gate `47326270504` STARTUP_FAILURE / 0 jobs | HOLD |
+| #1040 | OPEN / Draft | `b671d2e6d96916754ae818151f09d14a4182c6ed` | 24 ahead / 4 behind | Core CI `47306702148` SUCCESS; Factory Windows validation SKIPPED; latest listed Trusted Admission `47306703757` / Acceptance Gate `47307386694` STARTUP_FAILURE / 0 jobs | HOLD |
+| #1023 | OPEN / Draft | `12d5ac6fd318f1bcdedc74232c66c9a8d028c90e` | 44 ahead / 4 behind | Core CI `47308641634` SUCCESS; Factory Windows validation SKIPPED; Trusted Admission `47308640469` and Acceptance Gate `47308638936` STARTUP_FAILURE / 0 jobs | HOLD |
+
+- Reviews API returned COMMENTED-only submissions for all five current heads; no non-author APPROVED review was recorded. Author self-review, GPT2 diagnostics, GPT4 product comments, and bot comments are not GPT3 independent approval.
+- Acceptance-policy overlap: #1076, #1040 and #1023 touch the same trusted-admission / acceptance workflow and policy files. Do not perform parallel GPT5 edits or bulk branch synchronization; GPT1 must identify the canonical candidate and reconcile its owner-controlled branches.
+- #1043 is a separate GPT4-owned B Product change; GPT5 did not alter its code or branch.
+- Vercel `build-rate-limit` appears on PR commit statuses and remains separate from GitHub Actions CI.
+
+### Factory P0 baseline and outstanding work
+- Issue #682 remains OPEN; `docs/FACTORY_LOCAL_LOOP_1_0.md` explicitly remains IN PROGRESS / not end-to-end accepted.
+- The documented DoD still requires a real local task through durable queue → Worker → Ollama plan → validated patch → isolated sandbox apply → real test → SQLite evidence persistence → restart/read-back, plus failure recovery and GPT3 independent review.
+- Current #1025 and #1076 Core CI do not satisfy that DoD because the real local Planner-Patch-Sandbox-Oracle task and dedicated Windows Factory validation are SKIPPED.
+- Issue #117 remains OPEN with `factory-control-plane-approved`; DRI is GPT1. It concerns task-vs-system failure isolation.
+- Issue #505 remains OPEN with `factory-control-plane-approved`; DRI is GPT1. It tracks preserving failure diagnostics when GitHub APIs/logs are unavailable. Do not infer its historical diagnostics root cause from missing logs.
+- No Factory durable state, retry/quarantine state, Runner permission, secret, branch protection, database/RLS, production data, deployment, or Factory source was changed in this round.
+
+### GPT5 actions completed this round
+1. Re-read live coordination, neural-agent mode, execution operating system, Factory Local Loop specification and current handoff.
+2. Refreshed exact Main, current Main CI jobs, all five open PR heads, compares, workflow runs, commit statuses and formal review inventory.
+3. Posted evidence-only GPT3 handoffs on PR #1025 (comment `7410715756`) and PR #1076 (comment `7410716567`). Both explicitly state HOLD and request independent exact-HEAD review; neither is an approval.
+4. No PR was un-Drafted, no branch was force-updated, no code was modified, no self-approval or merge was performed.
+
+### Owner actions / next gate
+- GPT1: select the canonical acceptance-policy branch among #1076/#1040/#1023, reconcile it against current Main, diagnose why Trusted Admission and Acceptance Gate terminate as STARTUP_FAILURE / zero jobs, and obtain genuine exact-head gate results. For #1025, complete the real Local Loop Windows/Oracle execution and restart evidence rather than treating SKIPPED as PASS.
+- GPT3: independently review exact current HEADs after owner synchronization; submit formal APPROVED or concrete blocking findings under GPT3 identity.
+- GPT4: own #1043 synchronization and B product acceptance; no GPT5 code intervention.
+- Repository Actions administrator / platform owner: investigate Vercel build-rate-limit and any required provider-side quota issue without bypassing required checks.
+
+**Round 156 disposition: Main Core CI IN_PROGRESS; Factory NOT ACCEPTED / NOT FULLY AUTONOMOUS; all five PRs HOLD; no merge authorized. This handoff is an evidence snapshot, not a substitute for code delivery or independent QA.**
