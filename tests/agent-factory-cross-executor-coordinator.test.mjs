@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
-import { reserveV2IssueWithSharedCoordinator, FACTORY_WORKER_SCOPE } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { reserveV2IssueWithSharedCoordinator } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
 test("a coordinator timeout cannot undo durable acceptance, and replay sends the original event after SQLite reopen", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "gcan-coordinator-outbox-"));
