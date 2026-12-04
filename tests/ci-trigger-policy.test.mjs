@@ -467,7 +467,14 @@ test("durable state mutation workflows execute trusted mainline controller code"
 
   const prepare = findJobSection(preflight, "prepare-task");
   const prepareSection = preflight.slice(prepare.start, prepare.end);
-  assert.ok(findNamedStepBlock(prepareSection, "Checkout trusted mainline Factory controller").includes("ref: main"));
+  const prepareControllerCheckout = findNamedStepBlock(prepareSection, "Checkout trusted mainline Factory controller");
+  assert.ok(prepareControllerCheckout.includes("ref: main"));
+  assert.ok(prepareControllerCheckout.includes("path: .factory-controller"));
+  const controllerInvocations = [...prepareSection.matchAll(/^ +(?:run: )?node (\S*agent-factory-v2-controller\.mjs)$/gm)];
+  assert.ok(controllerInvocations.length > 0);
+  for (const [, script] of controllerInvocations) {
+    assert.equal(script, ".factory-controller/scripts/agent-factory-v2-controller.mjs");
+  }
 
   for (const jobName of ["begin-publication", "record-publication"]) {
     const job = findJobSection(preflight, jobName);
@@ -478,6 +485,20 @@ test("durable state mutation workflows execute trusted mainline controller code"
   const publisherSection = preflight.slice(publisher.start, publisher.end);
   assert.ok(findNamedStepBlock(publisherSection, "Checkout exact workflow SHA").includes("ref: ${{ github.sha }}"),
     "the isolated publisher must still validate against the exact workflow SHA");
+});
+
+test("preflight scratch application and publication use the same exact base", () => {
+  const prepare = findJobSection(preflight, "prepare-task");
+  const publisher = findJobSection(preflight, "publish-task");
+  const prepareCheckout = findNamedStepBlock(preflight, "Checkout exact workflow SHA", prepare.start, prepare.end);
+  const publishCheckout = findNamedStepBlock(preflight, "Checkout exact workflow SHA", publisher.start, publisher.end);
+  for (const checkout of [prepareCheckout, publishCheckout]) {
+    assert.match(checkout, /^          ref: \$\{\{ github\.sha \}\}$/m);
+    assert.doesNotMatch(checkout, /^          path:/m, "the exact base must be checked out at the workspace root");
+  }
+  const apply = findNamedStepBlock(preflight, "Apply validated patch to a disposable scratch workspace", prepare.start, prepare.end);
+  assert.match(apply, /^        working-directory: \.$/m);
+  assert.match(apply, /^        run: node scripts\/apply-agent-patch-to-scratch\.mjs$/m);
 });
 
 test("controller invocation detection includes Node options and ./ prefixes but ignores comments", () => {
@@ -663,8 +684,10 @@ test("CI resolves the current task PR and binds candidate outcomes to exact run 
 });
 
 test("roadmap planning uses V2 controller and does not invoke the legacy local-state writer", () => {
-  assert.ok(preflight.includes("AGENT_FACTORY_MODE: plan"));
-  assert.ok(preflight.includes("run: node scripts/agent-factory-v2-controller.mjs"));
+  const { start, end } = findJobSection(preflight, "prepare-task");
+  const plan = findNamedStepBlock(preflight, "Generate one bounded roadmap task when the queue is truly empty", start, end);
+  assert.ok(plan.includes("AGENT_FACTORY_MODE: plan"));
+  assert.ok(plan.includes("run: node .factory-controller/scripts/agent-factory-v2-controller.mjs"));
   assert.equal(preflight.includes("run: node scripts/agent-factory-controller.mjs"), false);
 });
 
