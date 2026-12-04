@@ -247,7 +247,7 @@ test("local agent worker accepts only after separate generated and trusted Oracl
     taskId,
     // Pure fixture identity: no remote publication occurs in this test.
     repository: "X84657465/global-citizen-ai-network",
-    baseBranch: "factory-oracle-fixture-base",
+    baseBranch,
     baseSha,
     contractSha256: trustedOracleContract.contract_sha256,
   });
