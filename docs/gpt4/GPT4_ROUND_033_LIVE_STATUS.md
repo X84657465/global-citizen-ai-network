@@ -41,7 +41,7 @@ Interpretation: the listed Main Core CI, Clippy and vulnerability scan runs are 
   - Windows quality gates (tests/types/lint/audit/build): SUCCESS.
   - Candidate Admission TAP producer and regression: SUCCESS.
   - Supabase migrations / PostgreSQL / RLS: QUEUED.
-  - Windows Ollama / local execution integration: IN_PROGRESS.
+  - Windows Ollama / local execution integration: SUCCESS (run `47286194853`, exact HEAD `0434de68eb05fc4a4e2cee0e7267126ebea3c74e`).
   - Windows Docker / Ollama local Factory-task validation: SKIPPED.
 - rust-clippy run `47286194849`: SUCCESS.
 - Factory Local Loop Windows Validation run `47286194889`: SKIPPED.
