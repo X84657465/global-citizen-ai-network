@@ -1542,21 +1542,34 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   const sha="b".repeat(40),otherSha="c".repeat(40),ref="ai-task/issue-42-abcdef123456",otherRef="ai-task/issue-43-abcdef123456";
   const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
     RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:otherSha,RECOVERY_HEAD_REF:otherRef};
-  const outputs=[];
+  const outputs=[],failures=[],warnings=[];
   const execute=(fail,overrides={})=>run({rest:{
     pulls:{get:async({pull_number:n})=>({data:{number:n,state:"open",body:"<!-- ai-task:"+(n===88?42:43)+" -->",
       user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
       head:{sha:n===88?sha:otherSha,ref:n===88?ref:otherRef,repo:{full_name:"owner/repo"}}}})},
     repos:{createDispatchEvent:async({client_payload})=>{if(client_payload.pull_request_number===fail)throw Error("injected failure")}},
-  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},{setOutput:(key,value)=>outputs.push([key,value])});
-  await execute(null);
+  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},
+    {setOutput:(key,value)=>outputs.push([key,value]),setFailed:message=>failures.push(message),warning:message=>warnings.push(message)});
   const prefix="factory-dispatch-v1-r123456-a2-";
   const first="p88-h"+sha+"-i42-abcdef123456",second="p89-h"+otherSha+"-i43-abcdef123456";
-  assert.deepEqual(outputs,[["receipt_name",prefix+first+"--"+second]]);
+  await execute(null);
+  assert.deepEqual(outputs,[["receipt_name",prefix+first+"--"+second],["dispatch_failed","false"],["dispatch_failure_count","0"]]);
+  assert.deepEqual(failures,[]);
   outputs.length=0;
-  await assert.rejects(execute(88),/injected failure/);
-  assert.deepEqual(outputs,[]);
+  await execute(89);
+  assert.deepEqual(outputs,[["receipt_name",prefix+first],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+  assert.equal(failures.length,1,"a partial dispatch must fail the step after recording the successful candidate");
+  assert.match(failures[0],/1 candidate dispatch/);
+  assert.equal(warnings.length,1);
+  outputs.length=0;
+  failures.length=0;
+  await execute(88);
+  assert.deepEqual(outputs,[["receipt_name",prefix+second],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+  assert.equal(failures.length,1);
+  outputs.length=0;
+  failures.length=0;
   await execute(null,{RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
-  assert.deepEqual(outputs,[["receipt_name",prefix+first]]);
-  assert.match(preflight.slice(section.start,section.end),/name: Upload complete successful candidate dispatch receipt/);
+  assert.deepEqual(outputs,[["receipt_name",prefix+first],["dispatch_failed","false"],["dispatch_failure_count","0"]]);
+  assert.match(preflight.slice(section.start,section.end),/name: Upload successful candidate dispatch receipt/);
+  assert.match(preflight.slice(section.start,section.end),/if: always\(\) && steps\.dispatch\.outputs\.receipt_name != ''/);
 });
