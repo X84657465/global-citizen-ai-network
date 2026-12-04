@@ -81,6 +81,16 @@ test("classifies near-limit and oversized encoded Issue bodies", () => {
   assert.ok(blocked.issue_body.characters > MAX_STATE_ISSUE_BODY_CHARS);
 });
 
+
+test("blocks capacity telemetry when the decompressed state exceeds the gzip safety bound", () => {
+  const state = createInitialFactoryState(1000);
+  state.system.last_error = "x".repeat(256 * 1024);
+  const capacity = inspectFactoryStateCapacity(state);
+  assert.equal(capacity.status, "blocked");
+  assert.ok(capacity.issue_body.decompressed_bytes > capacity.issue_body.decompressed_limit);
+  assert.ok(capacity.issue_body.decompressed_utilization > 1);
+});
+
 test("rejects malformed and dot-segment repository names", () => {
   const fake = fakeApi();
   for (const repository of ["owner/..", "./repo", ".owner/repo", "owner/.repo", "..owner/repo", "owner./repo", "owner/repo.", "owner/repo..archive", "owner/repo/extra", "/repo", "owner/", "owner\\repo", "owner/%2e%2e", "owner/%2Fadmin", "owner/repo?query", "owner/repo#fragment", "owner/" + "r".repeat(101), "o".repeat(40) + "/repo", "owner.with.dot/repo", "_owner/repo"]) {
@@ -707,6 +717,10 @@ test("writes compressed state losslessly once the durable Issue body approaches 
   assert.equal(capacity.issue_body.source, "persisted");
   assert.equal(capacity.issue_body.characters, fake.issues[0].body.length);
   assert.ok(capacity.issue_body.raw_projection_characters > MAX_STATE_ISSUE_BODY_CHARS);
+  assert.equal(capacity.issue_body.decompressed_bytes, Buffer.byteLength(JSON.stringify(next), "utf8"));
+  assert.equal(capacity.issue_body.decompressed_limit, 256 * 1024);
+  assert.ok(capacity.issue_body.decompressed_utilization > 0);
+  assert.equal(capacity.status, "healthy");
   assert.equal(store.inspectCapacity({ ...next }).issue_body.source, "raw_projection");
   const reloaded = await defaultStore.read();
   assert.deepEqual(reloaded.state, next);
