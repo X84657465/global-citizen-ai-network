@@ -2791,6 +2791,36 @@ test("retry reconciliation rechecks terminal source evidence before durable writ
 });
 
 
+test("retry reconciliation performs no durable writes when a later final Issue recheck fails", async () => {
+  const state = createInitialFactoryState(1000);
+  for (const issue of [41, 42]) state.tasks[String(issue)] = {
+    status:"retry_wait",attempts:1,failures:1,quarantined:false,
+    next_attempt_at:new Date(1000).toISOString(),
+  };
+  const store = fakeStore(state);
+  const reads = new Map();
+  const api = {async request(path) {
+    const number = Number(path.split("/").at(-1));
+    assert.ok([41,42].includes(number));
+    const count = (reads.get(number) ?? 0) + 1;
+    reads.set(number,count);
+    if (number === 42 && count === 3) {
+      throw Object.assign(new Error("HTTP 503 on final source recheck"), {status:503});
+    }
+    return {
+      number,state:"closed",state_reason:"not_planned",
+      title:"[AI Task] closed source issue",user:{login:"owner"},
+    };
+  }};
+  const controller = createAgentFactoryController({store,api,repository:"owner/repo",now:()=>100_000});
+  await assert.rejects(controller.run({AGENT_FACTORY_MODE:"check"}),/HTTP 503 on final source recheck/);
+  assert.equal(reads.get(41),3);
+  assert.equal(reads.get(42),3);
+  assert.equal(store.writes,0,"a later provider failure must not leave earlier tasks partially superseded");
+  assert.equal(store.state.tasks["41"].status,"retry_wait");
+  assert.equal(store.state.tasks["42"].status,"retry_wait");
+});
+
 test("retry reconciliation rechecks a closed Issue immediately before superseding it", async () => {
   const state = createInitialFactoryState(1000);
   state.tasks["42"] = {
