@@ -1253,7 +1253,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun(requiredSkipped), false);
   assert.equal((await selectCandidateAdmissionRun([requiredSkipped, historical], identity, pick))?.id, requiredSkipped.id,
     "a newer required Admission run skipped for eligibility or workflow failure must remain selected and fail closed");
-  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], [null, "in_progress"]]) {
+  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], [null, "queued"], [null, "in_progress"]]) {
     const requiredNonSuccess = { ...historical, id: historical.id + 3, conclusion, status,
       created_at: "2026-12-05T20:02:00Z" };
     assert.equal((await selectCandidateAdmissionRun([requiredNonSuccess, historical], identity, pick))?.id,
@@ -1305,6 +1305,13 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.deepEqual(filterLive([newerRequiredSkippedLive, associated], associatedIdentity, livePolicyWithMarker),
     [newerRequiredSkippedLive, associated],
     "live Acceptance Gate must not hide a newer required Admission run that was skipped");
+  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], [null, "queued"], [null, "in_progress"]]) {
+    const newerRequiredNonSuccessLive = { ...associated, id: associated.id + 3, conclusion, status,
+      created_at: "2026-12-05T20:02:00Z" };
+    const latestNonSuccess = filterLive([newerRequiredNonSuccessLive, associated], associatedIdentity, livePolicyWithMarker);
+    assert.equal(latestNonSuccess[0], newerRequiredNonSuccessLive,
+      "live Acceptance Gate must select newer " + status + "/" + (conclusion || "UNKNOWN") + " evidence and fail closed");
+  }
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
