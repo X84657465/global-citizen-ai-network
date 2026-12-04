@@ -7,7 +7,7 @@ Scope: documentation-only live evidence refresh and Product-side A→B contract 
 ## 1. Authoritative source snapshot
 
 - Main: `b58797f4ede903c3dd5836b2a7e29f39fa900ce9` — `docs(gpt4): record round 0.33 B live baseline (#1063)`.
-- Root `PROJECT_COORDINATION.md` re-read from current Main; blob: `62a0c2a3f4ee434ed40ac4ddf4ee7f9d46c4fcb6`.
+- Root `PROJECT_COORDINATION.md` re-read from current Main; blob: `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`.
 - `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` re-read; blob: `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`.
 - B Line Lead Charter re-read; blob: `998ab95d69ddfed91095c1e095cca69f874a97dd`.
 - Product North Star re-read; blob: `4c4d6e35c105e429559fa616c84e67756ba800d8`.
