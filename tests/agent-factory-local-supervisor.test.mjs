@@ -329,6 +329,41 @@ test("Windows supervisor recovers a terminated worker and preserves quarantine r
   }
 });
 
+function assertTaskCompletedOnce(record, queue, trace, taskId, phase) {
+  if (record?.status === "succeeded" && record.attempts === 1) return;
+  // Output only bounded state labels, not queue payloads, stderr, or lease tokens.
+  const stateLabel = value => typeof value === "string" && /^[a-z_]{1,64}$/.test(value)
+    ? value : "unknown";
+  const persisted = queue.events(taskId).slice(-12).map(event => stateLabel(event.event_type));
+  const observed = trace.events.filter(event => event?.task_id === taskId).slice(-12)
+    .map(event => ({
+      event: stateLabel(event.event),
+      ...(event.status === undefined ? {} : { status: stateLabel(event.status) }),
+    }));
+  assert.deepEqual(record, { status: "succeeded", attempts: 1 },
+    "Windows worker " + phase + " must complete exactly once. Evidence: " +
+    JSON.stringify({ persisted, observed }));
+}
+
+test("restart assertion bounds diagnostics and omits task payloads", () => {
+  const events = Array.from({ length: 16 }, () => ({ event_type: "claimed", detail: "private" }));
+  const queue = { events(taskId) { assert.equal(taskId, 42); return events; } };
+  const trace = { events: [
+    { task_id: 7, event: "unrelated" },
+    { task_id: 42, event: "task_finished", status: "failed", stderr: "private" },
+  ] };
+  assert.doesNotThrow(() => assertTaskCompletedOnce({ status: "succeeded", attempts: 1 }, null, null, 42, "after restart"));
+  for (const record of [undefined, { status: "failed", attempts: 1 }, { status: "succeeded", attempts: 2 }]) {
+    assert.throws(() => assertTaskCompletedOnce(record, queue, trace, 42, "after restart"), error => {
+      assert.match(error.message, /after restart must complete exactly once/);
+      assert.doesNotMatch(error.message, /private|unrelated/);
+      assert.equal(error.message.match(/"claimed"/g)?.length, 12);
+      assert.match(error.message, /"event":"task_finished","status":"failed"/);
+      return true;
+    });
+  }
+});
+
 test("Windows supervisor restarts a crashed worker and preserves completed SQLite tasks", {
   skip: process.platform !== "win32" ? "Windows-only process-tree recovery test" : false,
   // Each real allowlisted queue task has a 300-second execution budget.
@@ -376,8 +411,8 @@ test("Windows supervisor restarts a crashed worker and preserves completed SQLit
     try {
       const restored = queue.list().filter(({ id }) => [firstTask, secondTask].includes(id));
       const byId = new Map(restored.map(({ id, status, attempts }) => [id, { status, attempts }]));
-      assert.deepEqual(byId.get(firstTask), { status: "succeeded", attempts: 1 });
-      assert.deepEqual(byId.get(secondTask), { status: "succeeded", attempts: 1 });
+      assertTaskCompletedOnce(byId.get(firstTask), queue, trace, firstTask, "before restart");
+      assertTaskCompletedOnce(byId.get(secondTask), queue, trace, secondTask, "after restart");
     } finally {
       queue.close();
     }
