@@ -747,12 +747,19 @@ test("queue selection and candidate resolution agree for raw and gzip without ne
   const pull = { state: "open", body: "<!-- ai-task:42 -->", user: { login: "owner" },
     base: { ref: "main", repo }, head: { sha, ref, repo } };
   const raw = Buffer.from(JSON.stringify(createInitialFactoryState(1000)));
+  const oversizedState = createInitialFactoryState(1000);
+  oversizedState.system.last_error = "x".repeat(262145);
+  const oversized = gzipSync(JSON.stringify(oversizedState));
   for (const entry of ["select-agent-task", "resolve-agent-task-pr"]) {
     const cli = fileURLToPath(new URL("../scripts/" + entry + ".mjs", import.meta.url));
     const outputs = [];
-    for (const [marker, payload] of [["", raw], ["-gzip", gzipSync(raw)]]) {
+    for (const [kind, marker, payload] of [
+      ["raw", "", raw], ["gzip", "-gzip", gzipSync(raw)], ["oversized", "-gzip", oversized],
+    ]) {
       const fixture = join(dir, "fixture.json");
-      const output = join(dir, entry + (marker || "-raw") + ".txt");
+      const output = join(dir, entry + "-" + kind + ".txt");
+      const existingOutput = "existing_output=preserve\n";
+      if (kind === "oversized") writeFileSync(output, existingOutput);
       writeFileSync(fixture, JSON.stringify({ task, pull,
         issue: { number: 100, state: "open", title: FACTORY_STATE_ISSUE_TITLE,
           body: "<!-- agent-factory-state" + marker + ":" + payload.toString("base64") + " -->" },
@@ -765,8 +772,18 @@ test("queue selection and candidate resolution agree for raw and gzip without ne
           PULL_REQUEST_NUMBER: "88", EXPECTED_HEAD_SHA: sha, EXPECTED_HEAD_REF: ref,
         },
       });
-      assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error ?? result.signal));
-      outputs.push(readFileSync(output, "utf8"));
+      if (kind === "oversized") {
+        assert.equal(result.error, undefined);
+        assert.equal(result.signal, null);
+        assert.equal(result.status, 1, result.stdout || result.stderr);
+        assert.match(result.stderr, entry === "select-agent-task"
+          ? /invalid compressed state/i
+          : /Candidate PR metadata resolution failed: stage=read_factory_state\b/);
+        assert.equal(readFileSync(output, "utf8"), existingOutput);
+      } else {
+        assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error ?? result.signal));
+        outputs.push(readFileSync(output, "utf8"));
+      }
     }
     assert.equal(outputs[0], outputs[1]);
     assert.match(outputs[1], /^issue_number=42$/m);
