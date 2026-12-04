@@ -605,11 +605,18 @@ jobs:
               const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha, per_page: 100
               });
-              const selectedAdmissionRun = await policy.selectCandidateAdmissionRun(
-                admissionRuns,
-                { prNumber, headSha, headRef: pr.head.ref, baseSha: pr.base.sha, baseRef: pr.base.ref },
-                runs => runs.sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)[0],
-                async (run, identity) => {
+              const admissionIdentity = { prNumber, headSha, headRef: pr.head.ref, baseSha: pr.base.sha, baseRef: pr.base.ref };
+              // Order identity-matched runs before checking the binding. An older
+              // good run must not conceal a newer failure or missing receipt.
+              const latestAdmissionRun = typeof policy.candidateAdmissionBindingArtifactName === 'function' &&
+                typeof policy.verifyCandidateAdmissionBindingArtifact === 'function'
+                ? await policy.selectCandidateAdmissionRun(
+                    admissionRuns,
+                    admissionIdentity,
+                    runs => runs.sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)[0],
+                    async () => true
+                  ) : null;
+              const verifyLatestAdmissionBinding = async (run, identity) => {
                   const expectedName = policy.candidateAdmissionBindingArtifactName({
                     runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
                     headSha: identity.headSha, baseSha: identity.baseSha
@@ -622,8 +629,9 @@ jobs:
                     runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
                     headSha: identity.headSha, baseSha: identity.baseSha
                   });
-                }
-              );
+                };
+              const selectedAdmissionRun = latestAdmissionRun &&
+                await verifyLatestAdmissionBinding(latestAdmissionRun, admissionIdentity) ? latestAdmissionRun : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',

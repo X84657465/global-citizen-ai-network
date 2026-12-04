@@ -1148,6 +1148,46 @@ test("post-merge audit selects only admission runs with immutable run-scoped bas
     "factory-admission-binding-run-42-attempt-1-pr-929-head-" + sha + "-base-" + baseSha);
 });
 
+test("live Gate refuses an older Admission when its newest run lacks a binding", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const admissionRuns = await");
+  const end = source.indexOf("candidateAdmission = {", start);
+  assert.ok(start >= 0 && end > start);
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const choose = new AsyncFunction("github", "policy", "owner", "repo", "admissionWorkflow", "headSha", "prNumber", "pr",
+    source.slice(start, end) + "return selectedAdmissionRun;");
+  const baseSha = "b".repeat(40), prNumber = 1023;
+  const workflowPath = ".github/workflows/factory-candidate-admission.yml";
+  const pr = { head: {ref:"candidate"}, base:{ref:"main",sha:baseSha} };
+  const run = {id:42,event:"pull_request_target",path:workflowPath,head_branch:"candidate",
+    head_sha:sha,run_attempt:1,created_at:"2026-12-02T02:00:00Z",
+    pull_requests:[{number:prNumber,head:{ref:"candidate"},base:{ref:"main"}}]};
+  const newer = {...run,id:43,created_at:"2026-12-02T02:01:00Z",conclusion:"failure"};
+  const listWorkflowRuns = () => {}, listWorkflowRunArtifacts = () => {};
+  let candidates = [run];
+  const requests = [];
+  const github = {rest:{actions:{listWorkflowRuns,listWorkflowRunArtifacts}},
+    paginate: async (method,{run_id}) => {
+      if (method === listWorkflowRuns) return candidates;
+      assert.equal(method,listWorkflowRunArtifacts);
+      requests.push(run_id);
+      return run_id === 42 ? [{name:candidateAdmissionBindingArtifactName({
+        runId:42,runAttempt:1,prNumber,headSha:sha,baseSha
+      })}] : [];
+    },
+  };
+  const policy = {selectCandidateAdmissionRun,candidateAdmissionBindingArtifactName,
+    verifyCandidateAdmissionBindingArtifact:async()=>true};
+  const select = p => choose(github,p,"owner","repo",{id:7},sha,prNumber,pr);
+  assert.equal((await select(policy))?.id,42,"a sole valid exact run is selected");
+  requests.length=0;
+  candidates=[run,newer];
+  assert.equal(await select(policy),null,"the newest exact run missing a binding cannot borrow older evidence");
+  assert.deepEqual(requests,[43],"only the currently selected run may supply binding evidence");
+  assert.equal(await select({selectCandidateAdmissionRun}),null,"an older trusted policy without binding helpers must HOLD");
+});
+
 test("candidate admission artifact identity rejects malformed run, PR and SHA fields", () => {
   const validIdentity = { runId: 42, runAttempt: 1, prNumber: 929, headSha: sha, baseSha: "b".repeat(40) };
   assert.notEqual(candidateAdmissionBindingArtifactName(validIdentity),
