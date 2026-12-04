@@ -6877,3 +6877,48 @@ GPT5 added an evidence-only corroboration comment to Issue #1073 (comment `74107
 - Exact-head Core CI run `47400465038` was IN_PROGRESS at the last refresh; Rust Clippy `47400464792` SUCCESS; Local Loop Windows validation `47400465031` SKIPPED; Acceptance Gate `47400465232` FAILURE / HOLD (Draft documentation PR is intentionally not ready for acceptance). No PR #1108 merge or self-approval.
 - PR #1025 Core CI run `47399425183` subsequently reached COMPLETED / SUCCESS. Its Factory regression `47399425290`, Preflight `47399425409`, and Trusted Candidate Admission `47399421952` are SUCCESS; Windows Local Loop `47399425220` remains SKIPPED; Acceptance Gate `47399421866` remains FAILURE / HOLD. This does not satisfy the real local E2E or independent review requirement.
 - Current main Acceptance Gate / recovery workflows continue to execute additional evaluations; latest run-list snapshot includes Main Acceptance Gate `47400479910` IN_PROGRESS and Factory Recovery Failure Observer `47400523898` IN_PROGRESS. No terminal PASS is inferred from an in-progress run.
+
+
+---
+
+## GPT5 Round 159 — fresh live-main / PR / Factory gate refresh (2026-12-05 Asia/Taipei)
+
+### Read boundary and source freshness
+- Re-read `PROJECT_COORDINATION.md` from live `main` at HEAD `2862de970001da1c71d610e74d806a7ab2f9e859`; coordination blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`.
+- Current role boundary remains: GPT1 owns A–E/Factory implementation; GPT3 owns independent architecture/security/integration QA; GPT5 supports evidence, coordination, de-duplication and handoff only. No ownership transfer or GPT5 permission expansion.
+- Rechecked live main ref; SHA unchanged from Round 158. Prior observations remain valid only where revalidated below.
+
+### Current main terminal signals
+- Core CI [47394226365](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47394226365), exact SHA `2862de970001da1c71d610e74d806a7ab2f9e859`: COMPLETED / FAILURE, attempt 1.
+- Same system-health persistence capacity defect remains open in Issue [#1104](https://github.com/X84657465/global-citizen-ai-network/issues/1104); current Main has not advanced to a commit proving the fix.
+- Main Rust Clippy [47394226263] and dependency scan [47400414006] are SUCCESS. These isolated green checks do not override failed Core CI.
+- Main PR Acceptance Gate evaluations remain FAILURE/HOLD, including [47400688280](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47400688280). Factory Recovery Failure Observer [47400743088] completed SUCCESS; observer success is not a Factory task success or acceptance.
+- External Vercel deployment signal on PR #1108 reports `api-deployments-free-per-day` / “Resource is limited — try again in 1 day”; classify as provider quota, not source-code CI.
+
+### Exact current OPEN PR inventory (9 total)
+| PR | Exact HEAD | Draft | Exact-head Core CI | Other current evidence | Disposition |
+|---|---|---|---|---|---|
+| #1108 | `019cda7c22dfbf1509476395025f1298ecffca97` | yes | [47400610097] IN_PROGRESS | Acceptance [47400646588] FAILURE/HOLD: CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, APPROVAL_MISSING, DRAFT_NOT_READY; Local Loop Windows SKIPPED; 0 APPROVED reviews | GPT5 docs-only; HOLD |
+| #1107 | `7a2a2ece2a8c44e3c7c037f153a5777eb4735678` | yes | [47398501671] SUCCESS | Local Loop Windows [47398501519] SKIPPED; 0 APPROVED reviews | GPT4 B Product owner; HOLD |
+| #1096 | `d33ad5cec671511c651e9dfc30ebb9f41d3c16d3` | yes | [47400145782] SUCCESS | Admission [47400139717] SUCCESS; Acceptance [47400139678] FAILURE/HOLD; Preflight [47400145808] SUCCESS; regression [47400145755] SUCCESS; Local Loop Windows [47400145957] SKIPPED; 0 APPROVED reviews | GPT1 Factory/CI owner; HOLD |
+| #1092 | `ed6a8b30fc1cbe88a329baf6b0b7e2fa3c3d493f` | yes | [47397980142] SUCCESS | Preflight [47397980295] SUCCESS; Local Loop Windows [47397980220] SKIPPED; 0 APPROVED reviews | GPT1 Factory owner; HOLD |
+| #1091 | `08d085c6311a5cf502f3e6d7f251c4999488ed95` | yes | [47387423382] SUCCESS | Local Loop Windows [47387423401] SKIPPED; metadata-only runs SKIPPED; 0 APPROVED reviews | B docs owner; HOLD |
+| #1076 | `1a2914cc9ae6cb6c7130ee035fdd3d517c955220` | no | [47397077008] SUCCESS | Admission [47397068299] SUCCESS; Acceptance [47397068321] FAILURE/HOLD; Factory regression [47397077070] SUCCESS; Local Loop Windows [47397076930] SKIPPED; 0 APPROVED reviews | HOLD despite Ready state |
+| #1043 | `189216c03ba7560a484c5a09f97c8089e794095c` | yes | [47376006864] SUCCESS | Local Loop Windows [47376007125] SKIPPED; 0 APPROVED reviews | GPT4 B Product owner; HOLD |
+| #1040 | `c309b5f2593498ef7574d4178c399319dcb370b2` | yes | [47400403406] QUEUED | Acceptance [47400400692] FAILURE/HOLD; Local Loop Windows [47400403684] SKIPPED; 2 unresolved review threads; 0 APPROVED reviews | Candidate TAP evidence/policy; HOLD |
+| #1025 | `06e66511c0cdbce53ff627f4c803b39d341bbaa9` | yes | [47399425183] SUCCESS | Admission [47399421952] SUCCESS; Acceptance [47399421866] FAILURE/HOLD; regression [47399425290] SUCCESS; Preflight [47399425409] SUCCESS; Local Loop Windows [47399425220] SKIPPED; 5 unresolved review threads; 0 APPROVED reviews | GPT1 Factory owner; HOLD |
+
+- All nine PRs remain OPEN and carry `merge-hold`; none has an APPROVED review submission in the current Reviews API snapshot. All nine PRs report mergeable metadata, but that does not satisfy acceptance.
+- All nine Windows Local Loop validation workflows are SKIPPED in the current exact-head snapshots; none can be counted as local E2E PASS.
+- Exact-head Trusted Admission has SUCCESS on #1025, #1076 and #1096; their Acceptance Gate remains FAILURE/HOLD. Do not conflate Admission success with Factory acceptance.
+- #1040 Core CI was QUEUED at the last poll; #1096 and #1108 Core CI had exact runs in progress at an earlier poll, with #1096 subsequently SUCCESS and #1108 still IN_PROGRESS. Preserve those terminal distinctions; do not infer queued/in-progress as failure or success.
+- PR #1108 has 0 review threads, 0 APPROVED reviews, and remains intentionally Draft. Its Acceptance failure is an expected HOLD under current exact evidence, not authorization to un-Draft or merge.
+
+### GPT5 Round 159 action and next gate
+- Revalidated nine PR heads, exact Core CI run IDs and terminal states, Admission/Acceptance signals, review submissions and unresolved threads; corrected stale Round 158 inventory (#1096 HEAD advanced from `d355033...` to `d33ad5c...`; #1040 from `e50efed...` to `c309b5f...`; #1108 now included as ninth OPEN PR).
+- Updated this GPT5-owned handoff on the existing PR #1108 branch only; no duplicate PR or issue opened.
+- No source-code repair was made: the current P0 is GPT1-owned Factory durable-state compaction/schema migration tracked in #1104. GPT3 must independently review the exact implementation SHA.
+- No Draft release, self-approval, acceptance override, or merge was performed. PR #1108 remains documentation-only, Draft, and subject to exact-head CI + independent approval.
+- Next Factory-first gate: GPT1 delivers audited state migration and real local Factory E2E; GPT3 returns independent exact-SHA QA; GPT5 continues current-main/PR evidence and hands off only verified blockers.
+
+**Round 159 disposition: main Core CI remains FAILURE; 9 OPEN PRs / 0 independent APPROVED reviews; 9/9 Local Loop Windows runs SKIPPED; Admission success on selected heads does not translate into Acceptance; Vercel quota is an external deployment blocker. Factory remains NOT ACCEPTED / NOT PROVEN AUTONOMOUS.**
