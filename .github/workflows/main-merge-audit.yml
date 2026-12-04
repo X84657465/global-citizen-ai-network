@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectHistoricalCandidateAdmissionRun } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -53,6 +53,10 @@ jobs:
 
             const prResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             const pr = prResponse.data;
+            if (pr.base?.ref !== 'main' || pr.base?.repo?.full_name !== owner + '/' + repo) {
+              core.notice('PR #' + prNumber + ' did not merge into this repository main branch; merge audit is not applicable.');
+              return;
+            }
             if (!pr.merged) {
               core.notice('PR #' + prNumber + ' is not merged; merge audit is not applicable.');
               return;
@@ -206,6 +210,7 @@ jobs:
             };
             let mergedBaseSha = null;
             let historicalGate = null;
+            let historicalAdmissionPolicy = null;
             let historicalAdmissionDeployed = false;
             const readTrustedFile = async (file, ref) => {
               try {
@@ -223,7 +228,10 @@ jobs:
               mergedBaseSha = await resolveMergedBase();
               if (mergedBaseSha) {
                 historicalGate = await readTrustedFile('.github/workflows/pr-acceptance.yml', mergedBaseSha);
+                historicalAdmissionPolicy = await readTrustedFile('scripts/pr-acceptance-policy.cjs', mergedBaseSha);
                 // The deployed gate defines applicability even if its required workflow is missing.
+                // The immutable policy source selects the identity contract that existed at merge time;
+                // never apply today's stricter matcher retroactively to a legacy admission run.
                 historicalAdmissionDeployed = !!historicalGate?.includes('candidateAdmissionApplicable');
               }
             } catch {
@@ -372,7 +380,11 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
-              const selectedAdmissionAttempt = mergedBaseSha ? await selectHistoricalCandidateAdmissionRun(admissionRuns, {
+              const historicalAdmissionIdentityContract = historicalAdmissionPolicy?.includes('TRUSTED_ADMISSION_IDENTITY_CONTRACT = "strict-v1"');
+              const selectAdmissionRun = historicalAdmissionPolicy
+                ? (historicalAdmissionIdentityContract ? selectCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun)
+                : null;
+              const selectedAdmissionAttempt = mergedBaseSha && selectAdmissionRun ? await selectAdmissionRun(admissionRuns, {
                 prNumber, headSha, baseSha: mergedBaseSha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               }, matchingRuns => selectPreMergeAttempt({
