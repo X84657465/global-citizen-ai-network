@@ -1199,7 +1199,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /factoryAdmissionApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
-  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, baseSha: mergedBaseSha/);
+  assert.match(audit, /selectHistoricalCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, baseSha: mergedBaseSha/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
   assert.match(policy, /run\.head_sha === headSha/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
@@ -1212,7 +1212,7 @@ test("post-merge audit paginates trusted candidate admission runs before exact i
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(audit, /github\.paginate\(github\.rest\.actions\.listWorkflowRuns/);
   assert.doesNotMatch(audit, /const admissionRunsResponse = await github\.rest\.actions\.listWorkflowRuns\(/);
-  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns/);
+  assert.match(audit, /selectHistoricalCandidateAdmissionRun\(admissionRuns/);
 });
 
 
@@ -1240,7 +1240,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
     "the valid historical admission is outside page one");
   const identity = { prNumber: 929, headSha: sha, headRef: "factory/candidate", baseSha, headRepoId: 1460944830, baseRepoId: 1460944830 };
   const pick = runs => runs[0];
-  assert.equal((await selectCandidateAdmissionRun(allPaginatedRuns, identity, pick))?.id, historical.id);
+  assert.equal((await selectHistoricalCandidateAdmissionRun(allPaginatedRuns, identity, pick))?.id, historical.id,\n    "post-merge audit uses the frozen historical identity contract");
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_branch: undefined }], { ...identity, headRef: undefined }, pick), null,
     "missing branch identity must fail closed even with a matching run title");
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, headRepoId: 12 }, pick), null,
