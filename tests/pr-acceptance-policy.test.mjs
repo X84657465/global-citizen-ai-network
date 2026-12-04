@@ -1495,7 +1495,7 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
   const admissionEnd = source.indexOf("let candidateAdmission =", admissionStart);
   const factoryStart = source.indexOf("const sameRepoOwner =");
   const factoryEnd = source.indexOf("let factory =", factoryStart);
-  const classify = new Function("historicalGate", "historicalPolicy", "bootstrapCandidateAdmissionJobs", "historicalAdmissionDeployed", "prNumber", "admissionChangedPaths",
+  const classify = new Function("historicalGate", "historicalPolicy", "REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS", "historicalAdmissionDeployed", "prNumber", "admissionChangedPaths",
     "isCandidateAdmissionPolicyApplicable", "isFactoryCandidateAdmissionApplicable", "isFactoryAcceptanceApplicable",
     `const admissionFilesComplete = true;
       const owner = 'owner', repo = 'repo';
