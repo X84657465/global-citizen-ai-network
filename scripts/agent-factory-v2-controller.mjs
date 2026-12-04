@@ -36,9 +36,9 @@ async function main() {
   const store = createFactoryStateStore(api, {
     repository,
     issueNumber: process.env.AGENT_FACTORY_STATE_ISSUE_NUMBER,
-    // All V2 state writers share the serialized Runner group; keep legacy
-    // controller writes raw so old workers cannot overwrite compressed state.
-    allowCompressedWrites: true,
+    // Compressed writes stay disabled until the compatible-reader rollout
+    // and writer-drain/fencing checks are explicitly authorized.
+    allowCompressedWrites: process.env.AGENT_FACTORY_ALLOW_COMPRESSED_WRITES === "true",
   });
   const controller = createAgentFactoryController({ store, api, repository });
   let result;
