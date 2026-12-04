@@ -469,9 +469,15 @@ test("durable state mutation workflows execute trusted mainline controller code"
   const prepareSection = preflight.slice(prepare.start, prepare.end);
   assert.ok(findNamedStepBlock(prepareSection, "Checkout trusted mainline Factory controller").includes("ref: main"));
 
-  const publish = findJobSection(preflight, "publish-task");
-  const publishSection = preflight.slice(publish.start, publish.end);
-  assert.ok(findNamedStepBlock(publishSection, "Checkout trusted mainline publisher/controller").includes("ref: main"));
+  for (const jobName of ["begin-publication", "record-publication"]) {
+    const job = findJobSection(preflight, jobName);
+    const section = preflight.slice(job.start, job.end);
+    assert.ok(findNamedStepBlock(section, "Checkout trusted mainline Factory controller").includes("ref: main"));
+  }
+  const publisher = findJobSection(preflight, "publish-task");
+  const publisherSection = preflight.slice(publisher.start, publisher.end);
+  assert.ok(findNamedStepBlock(publisherSection, "Checkout exact workflow SHA").includes("ref: ${{ github.sha }}"),
+    "the isolated publisher must still validate against the exact workflow SHA");
 });
 
 test("controller invocation detection includes Node options and ./ prefixes but ignores comments", () => {
