@@ -859,10 +859,13 @@ test("trusted admission verifier uses the name from the successful producer uplo
 
 
 test("metadata-only edits cannot cancel or replace a required candidate Admission run", () => {
-  const metadataGroup = workflow.match(/group: \\$\\{\\{ github\\.event\\.action == 'edited' && !github\\.event\\.changes\\.base\\.ref\\.from && format\\('([^']+)', github\\.run_id\\)/);
-  assert.ok(metadataGroup, "metadata-only edits must use a run-unique concurrency group");
-  assert.equal(metadataGroup[1], "factory-admission-metadata-{0}");
-  assert.match(workflow, /cancel-in-progress: \\$\\{\\{ github\\.event\\.action != 'edited' \\|\\| github\\.event\\.changes\\.base\\.ref\\.from != '' \\}\\}/);
-  const requiredAdmission = workflow.split("jobs:\\n  windows-candidate-admission:\\n")[1]?.split("\\n  windows-trusted-tap-verification:\\n")[0] ?? "";
-  assert.match(requiredAdmission, /github\\.event\\.action != 'edited' \\|\\| github\\.event\\.changes\\.base\\.ref\\.from != ''/);
+  assert.ok(workflow.includes("group: ${{ github.event.action == 'edited' && !github.event.changes.base.ref.from"));
+  assert.ok(workflow.includes("format('factory-admission-metadata-{0}', github.run_id)"),
+    "metadata-only edits must use a run-unique concurrency group");
+  assert.ok(workflow.includes("cancel-in-progress: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from != '' }}"),
+    "only required Admission events may cancel an in-flight candidate run");
+  const requiredAdmission = workflow.split("jobs:\n  windows-candidate-admission:\n")[1]
+    ?.split("\n  windows-trusted-tap-verification:\n")[0] ?? "";
+  assert.ok(requiredAdmission.includes("if: github.event.action != 'edited' || github.event.changes.base.ref.from != ''"),
+    "metadata-only edits must not execute candidate Admission jobs");
 });
