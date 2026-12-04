@@ -14,15 +14,17 @@ import { createAgentFactoryController } from "../lib/agent-factory-controller.mj
 function fakeStore(initialState, options = {}) {
   let state = initialState;
   let writes = 0;
+  let compressed = options.initialCompressed === true;
   const history = [];
+  const encoding = () => compressed ? { compressed: true } : {};
   return {
-    async migrate() { return { issue: { number: 100 }, state, migrated: false }; },
+    async migrate() { return { issue: { number: 100 }, state, migrated: false, ...encoding() }; },
     async read() {
       if (options.failReadAfterWrite && writes > 0) throw new Error("injected durable read-back failure");
       const observedState = options.readOverrideAfterWrite && writes > 0
         ? options.readOverrideAfterWrite
         : state;
-      return { issue: { number: 100 }, state: observedState };
+      return { issue: { number: 100 }, state: observedState, ...encoding() };
     },
     getStateIssueNumber() { return 100; },
     async write(expectedVersion, nextState) {
@@ -38,8 +40,11 @@ function fakeStore(initialState, options = {}) {
         task_state: nextState.active_task?.state ?? null,
       });
       state = nextState;
-      if (options.writeThenThrowAt === writes) throw new Error("injected ambiguous state write failure");
-      return { state };
+      if (options.writeThenThrowAt === writes) {
+        if (typeof options.compressedAfterWrite === "boolean") compressed = options.compressedAfterWrite;
+        throw new Error("injected ambiguous state write failure");
+      }
+      return { state, ...encoding() };
     },
     get state() { return state; },
     get writes() { return writes; },
@@ -2382,6 +2387,22 @@ test("operator recovery reconciles an ambiguous write only after exact durable r
   const result = await controller.run(operatorRecoveryEnv());
   assert.equal(result.outputs.recovered, true);
   assert.equal(result.state.state_version, 1);
+  assert.equal(store.writes, 1);
+});
+
+test("operator recovery does not accept matching JSON after an ambiguous write with a different persisted encoding", async () => {
+  const store = fakeStore(quarantinedTaskState(), {
+    writeThenThrowAt: 1,
+    initialCompressed: false,
+    compressedAfterWrite: true,
+  });
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 2000 });
+
+  await assert.rejects(
+    controller.run(operatorRecoveryEnv()),
+    /injected ambiguous state write failure/,
+  );
+  assert.equal(store.state.state_version, 1, "the fixture simulates a state payload that was persisted");
   assert.equal(store.writes, 1);
 });
 
