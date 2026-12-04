@@ -14,13 +14,8 @@ const ciWorkflow = readFileSync(
 ).replace(/\r\n/g, "\n");
 
 const require = createRequire(import.meta.url);
-const {
-  isFactoryCandidateAdmissionApplicable,
-  isFactoryAcceptanceApplicable,
-  candidateAdmissionBindingArtifactName,
-  matchesCandidateAdmissionBindingManifest,
-  verifyCandidateAdmissionBindingArtifact,
-} = require("../scripts/pr-acceptance-policy.cjs");
+const { isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable } =
+  require("../scripts/pr-acceptance-policy.cjs");
 
 const FACTORY_V2_SOURCE_PATHS = [
   "scripts/agent-factory-controller.mjs",
@@ -837,13 +832,9 @@ test("candidate admission preserves valid filenames containing spaces and exact 
   assert.equal(resolveCandidateAdmissionPolicyApplicability({ changedFiles: [".github/workflows/ci.yml"], candidateTestExists: true }).applicable, true);
 });
 
-test("retarget and metadata recovery events execute admission without cancelling one another", () => {
+test("retarget events can validate without letting metadata edits cancel admission", () => {
   const producer = workflow.split("\n  windows-candidate-admission:\n")[1]?.split("\n  windows-trusted-tap-verification:\n")[0] ?? "";
-  assert.doesNotMatch(producer, /github\.event\.action != 'edited'/,
-    "metadata-only edits are an intentional recovery trigger and must reach the trusted-base admission job");
-  assert.match(producer, /github\.event\.pull_request\.base\.ref == 'main'/);
-  assert.match(producer, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
-  assert.match(producer, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
+  assert.match(producer, /github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''/);
   assert.match(workflow, /group: .*github\.event\.action == 'edited'.*github\.run_id.*github\.event\.pull_request\.number/);
   assert.match(workflow, /cancel-in-progress: .*github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''/);
 });

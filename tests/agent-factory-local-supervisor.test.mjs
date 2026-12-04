@@ -448,9 +448,7 @@ test("supervisor IPC shutdown drains the active task and leaves queued work for 
       payload: { schema_version: 1, kind: "local-queue-tests" },
     }).id;
     writeFileSync(release, "");
-    // The active allowlisted task executes the real queue regression suite on Windows.
-    // Keep shutdown bounded, but allow slower hosted runners to finish the drain.
-    await trace.waitFor(({ event }) => event === "supervisor_stopped", 45_000);
+    await trace.waitFor(({ event }) => event === "supervisor_stopped", 12_000);
     assert.deepEqual(await trace.exited, { code: 0, signal: null });
     const stopping = trace.events.findIndex(({ event }) => event === "supervisor_shutdown_requested");
     const finished = trace.events.findIndex(({ event, task_id, status }) =>

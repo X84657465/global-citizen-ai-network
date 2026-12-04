@@ -605,17 +605,18 @@ jobs:
               const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha, per_page: 100
               });
-              const admissionIdentity = { prNumber, headSha, headRef: pr.head.ref, baseSha: pr.base.sha, baseRef: pr.base.ref };
-              // Order identity-matched runs before checking the binding. An older
-              // good run must not conceal a newer failure or missing receipt.
+              const admissionIdentity = {
+                prNumber, headSha, baseSha: pr.base.sha, headRef: pr.head.ref, baseRef: pr.base.ref,
+                headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
+              };
+              const matchingAdmissionRuns = admissionRuns.filter(run =>
+                Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
+                typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
+                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
+              ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const latestAdmissionRun = typeof policy.candidateAdmissionBindingArtifactName === 'function' &&
                 typeof policy.verifyCandidateAdmissionBindingArtifact === 'function'
-                ? await policy.selectCandidateAdmissionRun(
-                    admissionRuns,
-                    admissionIdentity,
-                    runs => runs.sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id)[0],
-                    async () => true
-                  ) : null;
+                ? matchingAdmissionRuns[0] || null : null;
               const verifyLatestAdmissionBinding = async (run, identity) => {
                   const expectedName = policy.candidateAdmissionBindingArtifactName({
                     runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,

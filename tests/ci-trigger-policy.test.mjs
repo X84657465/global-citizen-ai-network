@@ -8,7 +8,6 @@ const acceptance = readFileSync(new URL("../.github/workflows/pr-acceptance.yml"
 const preflight = readFileSync(new URL("../.github/workflows/agent-task-preflight.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const runnerSmoke = readFileSync(new URL("../.github/workflows/self-hosted-runner-smoke.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const factoryWindows = readFileSync(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const candidateAdmission = readFileSync(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const publisher = readFileSync(new URL("../scripts/publish-agent-patch.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const nextConfig = readFileSync(new URL("../next.config.ts", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const resolver = readFileSync(new URL("../scripts/resolve-agent-task-pr.mjs", import.meta.url), "utf8").replace(/\r\n/g, "\n");
@@ -287,7 +286,9 @@ test("portable CI quality gates run on hosted Windows; the self-hosted Runner is
 
   const databaseBounds = findJobSection(workflow, "database");
   const database = workflow.slice(databaseBounds.start, databaseBounds.end);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("runs-on: ubuntu-latest"), "RLS uses isolated hosted Linux capacity");
+  assert.ok(database.includes("shell: pwsh"));
+  assert.ok(database.includes('"fb88b175a817563505be02c60872060bcb8d5c869a1aa5656eaeb085d4a2f1e4"'), "Supabase CLI must remain digest-pinned");
   assert.ok(database.includes("supabase test db"));
   assert.doesNotMatch(database, /global-citizen-ai-network-self-hosted-runner/,
     "run-isolated Supabase integration must not consume durable Factory state-writer slots");
@@ -656,15 +657,15 @@ test("preflight reserves and releases V2 leases and does not overproduce roadmap
 test("Supabase database and RLS integration uses run-isolated resources outside the durable state-writer queue", () => {
   const { start, end } = findJobSection(workflow, "database");
   const database = workflow.slice(start, end);
-  assert.ok(database.includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(database.includes("runs-on: ubuntu-latest"), "isolated Supabase database validation must run on hosted Linux");
   assert.equal(database.includes("global-citizen-ai-network-self-hosted-runner"), false,
     "isolated database validation must not consume durable Factory state-writer queue slots");
   assert.ok(database.includes('gcan-ci-" + $env:GITHUB_RUN_ID'),
     "each CI run must have an isolated Supabase project identity");
   assert.ok(database.includes("$candidate = 20000 + (([int64]$env:GITHUB_RUN_ID + ($attempt * 7)) % 19998)"),
     "each CI run must allocate a separate available port range");
-  assert.ok(database.includes("$env:ComSpec /d /s /c 'supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1'"), "native stderr must be redirected by cmd.exe before PowerShell captures output");
-  assert.equal(database.includes("$startOutput = & supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1 | Out-String"), false, "PowerShell 5.1 must not reinterpret native stderr as NativeCommandError");
+  assert.ok(database.includes("$startOutput = & supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1 | Out-String"), "Supabase startup must use the cross-platform PowerShell Core invocation");
+  assert.equal(database.includes("$env:ComSpec /d /s /c"), false, "hosted Linux database validation must not use Windows cmd.exe");
   assert.ok(database.includes("supabase test db"));
   assert.ok(database.includes("node --test tests/security/two-member-rls.test.mjs"));
   assert.ok(database.includes("SUPABASE_DB_CONTAINER"));
@@ -788,7 +789,8 @@ test("database job discovers isolated PostgreSQL by Supabase DB port and separat
   assert.ok(workflow.includes("- name: Run two-member application RLS integration tests"));
   assert.ok(workflow.includes("SUPABASE_DB_URL"));
   assert.ok(workflow.includes("SUPABASE_DB_CONTAINER"));
-  assert.ok(workflow.includes('Get-Command docker.exe -ErrorAction Stop'));
+  assert.ok(workflow.includes('Get-Command docker -ErrorAction Stop'));
+  assert.equal(workflow.includes('docker.exe'), false, 'hosted Linux database validation must not require the Windows docker.exe shim');
   assert.ok(workflow.includes("$dbPort = ([uri]$dbUrl).Port"));
   assert.ok(workflow.includes('$containerRows = @(& $docker.Source ps --format "{{.ID}}|{{.Names}}|{{.Ports}}")'));
   assert.ok(workflow.includes('$portPattern = ":$dbPort->5432/tcp"'));
@@ -1389,6 +1391,26 @@ test("dependency scanning stays blocking with npm audit fallback when Debricked 
     "neither scanner may be converted into a soft failure");
 });
 
+
+test("real Ollama patch-validation failures expose only bounded allowlisted diagnostics", () => {
+  const { start, end } = findJobSection(workflow, "build");
+  const section = workflow.slice(start, end);
+  for (const required of [
+    '$patchValidationReason = switch -Regex ($safeFailure)',
+    '"manifest_schema"',
+    '"path_or_allowlist_policy"',
+    '"operation_policy"',
+    '"content_policy"',
+    '"duplicate_path"',
+    '"generated_test_contract"',
+    '"required_path_missing"',
+    '"size_limit"',
+    '"PATCH_VALIDATION_REJECTED"',
+    'patch_validation_reason = $patchValidationReason',
+  ]) assert.ok(section.includes(required), "task diagnostics must expose the bounded validator class: " + required);
+  assert.equal(section.includes('last_error='), false, "raw generated failure text must not be persisted");
+});
+
 test("candidate CI dispatch follows durable awaiting_ci recording and is isolated from publisher writes", () => {
   const record = findJobSection(preflight, "record-publication");
   const recordSection = preflight.slice(record.start, record.end);
@@ -1455,24 +1477,4 @@ test("post-publication dispatch runs only for exact live candidate identity", as
   ]) await assert.rejects(execute(candidate), /Recorded candidate no longer matches/);
   await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
   assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
-});
-
-
-test("trusted candidate admission allows explicit edited-event recovery without cancelling it", () => {
-  const trigger = /^  pull_request_target:\n([\s\S]*?)(?=^  [a-z_]+:|^permissions:)/m.exec(candidateAdmission);
-  assert.ok(trigger, "trusted admission must declare pull_request_target");
-  assert.match(trigger[1], /types: \[[^\]]*\bedited\b/);
-
-  const concurrency = /^concurrency:\n([\s\S]*?)^jobs:/m.exec(candidateAdmission);
-  assert.ok(concurrency, "trusted admission must isolate metadata recovery events");
-  assert.ok(concurrency[1].includes("format('factory-admission-metadata-{0}', github.run_id)"));
-  assert.match(concurrency[1], /cancel-in-progress: \$\{\{ github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != '' \}\}/);
-
-  const job = /^  windows-candidate-admission:\n    if: >-\n([\s\S]*?)\n    name:/m.exec(candidateAdmission);
-  assert.ok(job, "trusted candidate admission job must have an explicit authorization guard");
-  assert.doesNotMatch(job[1], /github\.event\.action != 'edited'/,
-    "metadata-only edited events are an intentional recovery trigger and must not be rejected by the job guard");
-  assert.match(job[1], /github\.event\.pull_request\.base\.ref == 'main'/);
-  assert.match(job[1], /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
-  assert.match(job[1], /github\.event\.pull_request\.user\.login == github\.repository_owner/);
 });

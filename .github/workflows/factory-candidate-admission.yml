@@ -88,6 +88,7 @@ concurrency:
 jobs:
   windows-candidate-admission:
     if: >-
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != '') &&
       github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
     name: Trusted-base Windows candidate validation
     runs-on: windows-latest

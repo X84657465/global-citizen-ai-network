@@ -65,12 +65,33 @@ jobs:
             const evidenceCutoff = mergedAt;
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
               requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha, verifyAttemptBinding }) => {
-              const runs = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
+              const workflowRuns = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
-              })).data.workflow_runs.filter(run =>
+              })).data.workflow_runs;
+              // Most runs already carry nested PR identity. Query commit associations
+              // only when GitHub omits that metadata for a candidate exact-SHA run.
+              const needsAssociationFallback = !admissionRuns && workflowRuns.some(run =>
                 run.head_sha === headSha && run.head_branch === headBranch &&
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
-                matchesPullRequestRun(run, pr) && !isMetadataOnlyCiRun(run, headSha) &&
+                Array.isArray(run.pull_requests) && run.pull_requests.length === 0
+              );
+              let associatedPulls = [];
+              if (needsAssociationFallback) {
+                try {
+                  associatedPulls = await github.paginate(
+                    github.rest.repos.listPullRequestsAssociatedWithCommit,
+                    { owner, repo, commit_sha: headSha, per_page: 100 }
+                  );
+                } catch {
+                  // Missing supplemental evidence cannot invalidate structured runs
+                  // or authorize a run with no verified PR association.
+                  core.warning('Historical commit-to-PR association unavailable; omitting runs without verified PR identity.');
+                }
+              }
+              const runs = admissionRuns ?? workflowRuns.filter(run =>
+                run.head_sha === headSha && run.head_branch === headBranch &&
+                run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
+                matchesPullRequestRun(run, pr, associatedPulls) && !isMetadataOnlyCiRun(run, headSha) &&
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
               );
               const evidenceSha = evidenceBaseSha || headSha;
@@ -98,7 +119,7 @@ jobs:
                   }
                   if (attempt.head_sha !== evidenceSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
                       attempt.event !== event || attempt.run_attempt !== attemptNumber ||
-                      (admissionRuns && (attempt.id !== run.id || attempt.head_branch !== run.head_branch))) continue;
+                      (admissionRuns && (attempt.id !== run.id || attempt.display_title !== run.display_title))) continue;
                   // GitHub attempt responses normally omit completed_at. A terminal attempt's
                   // updated_at is a conservative observation bound, not an exact completion time.
                   const attemptCompletionEvidence = attempt.completed_at ?? attempt.updated_at;
@@ -355,49 +376,36 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
-              // Retrospective audits deliberately fail closed on pre-binding
-              // admission evidence: a legacy title or mutable PR association
-              // cannot establish an immutable base. Missing/expired evidence
-              // means unverified acceptance, not proof of intentional bypass.
               const historicalAdmissionArtifacts = new Map();
-              const historicalBinding = (run, attemptNumber, identity, startedAt, completedAt) => {
-                const expectedName = candidateAdmissionBindingArtifactName({
-                  runId: run.id, runAttempt: attemptNumber, prNumber: identity.prNumber,
-                  headSha: identity.headSha, baseSha: identity.baseSha
-                });
-                const matches = (historicalAdmissionArtifacts.get(run.id) || []).filter(artifact => artifact.name === expectedName);
-                if (matches.length !== 1) return false;
-                const artifact = matches[0];
-                const created = Date.parse(artifact.created_at || '');
-                return artifact.expired === false && Number.isSafeInteger(artifact.size_in_bytes) &&
-                  artifact.size_in_bytes > 0 && Number.isFinite(created) &&
-                  startedAt <= created && created <= completedAt && created <= evidenceCutoff;
+              const verifyHistoricalBinding = async (run, attemptNumber, startedAt, completedAt) => {
+                const identity = { runId: run.id, runAttempt: attemptNumber, prNumber, headSha, baseSha: mergedBaseSha };
+                const expectedName = candidateAdmissionBindingArtifactName(identity);
+                try {
+                  if (!historicalAdmissionArtifacts.has(run.id)) {
+                    historicalAdmissionArtifacts.set(run.id, await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                      owner, repo, run_id: run.id, per_page: 100
+                    }));
+                  }
+                  const matches = historicalAdmissionArtifacts.get(run.id).filter(artifact => artifact.name === expectedName);
+                  if (matches.length !== 1) return false;
+                  const artifact = matches[0];
+                  const timestamp = Date.parse(artifact.created_at || '');
+                  return Number.isFinite(timestamp) && startedAt <= timestamp &&
+                    timestamp <= completedAt && timestamp <= evidenceCutoff &&
+                    await verifyCandidateAdmissionBindingArtifact(github, owner, repo, artifact, identity);
+                } catch {
+                  return false;
+                }
               };
               const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
-                prNumber, headSha, headRef: pr.head.ref, baseSha: mergedBaseSha, baseRef: pr.base.ref
+                prNumber, headSha, baseSha: mergedBaseSha, headRef: pr.head.ref, baseRef: pr.base.ref,
+                headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               }, matchingRuns => selectPreMergeAttempt({
                 workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
                 headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
                 requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns,
-                verifyAttemptBinding: async (run, attemptNumber, startedAt, completedAt) => {
-                  const identity = { runId: run.id, runAttempt: attemptNumber, prNumber, headSha, baseSha: mergedBaseSha };
-                  if (!historicalBinding(run, attemptNumber, identity, startedAt, completedAt)) return false;
-                  const expectedName = candidateAdmissionBindingArtifactName(identity);
-                  const artifact = historicalAdmissionArtifacts.get(run.id).find(item => item.name === expectedName);
-                  return verifyCandidateAdmissionBindingArtifact(github, owner, repo, artifact, identity);
-                }
-              }), async (run, identity) => {
-                const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
-                  owner, repo, run_id: run.id, per_page: 100
-                });
-                historicalAdmissionArtifacts.set(run.id, artifacts);
-                // Do not require the latest attempt's binding to recover a historical
-                // pre-merge attempt. Each eligible attempt must prove its own binding.
-                for (let attemptNumber = 1; attemptNumber <= run.run_attempt; attemptNumber++) {
-                  if (historicalBinding(run, attemptNumber, identity, -Infinity, evidenceCutoff)) return true;
-                }
-                return false;
-              }) : null;
+                verifyAttemptBinding: verifyHistoricalBinding
+              })) : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',

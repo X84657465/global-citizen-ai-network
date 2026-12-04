@@ -7,8 +7,48 @@ import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
+import { assertTrustedGeneratedTestSource } from "./factory-local-agent-e2e-oracle.test.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { runLocalFactoryAgentTask, runLocalFactoryTask, verifyRequiredLeafTestExecution, terminateLocalFactoryProcessTree, removeLocalFactoryScratchDirectory, LocalFactoryWorkerError } from "../lib/agent-factory-local-worker.mjs";
+
+
+
+test("trusted Oracle generated test source rejects extra code and forged TAP output", () => {
+  const makeSource = (assertion) => [
+    'import assert from "node:assert/strict";',
+    'import { readFileSync } from "node:fs";',
+    'import test from "node:test";',
+    'test("checks the exact marker", () => {',
+    '  const document = readFileSync(new URL("../docs/factory-local-agent-e2e-smoke.md", import.meta.url), "utf8");',
+    "  " + assertion,
+    "});",
+  ].join("\n");
+  const validAssertions = [
+    'assert.ok(document.includes("GCAN_FACTORY_AGENT_E2E=PASS"));',
+    'assert.strictEqual(document.includes("GCAN_FACTORY_AGENT_E2E=PASS"), true);',
+    'assert.match(document, /GCAN_FACTORY_AGENT_E2E=PASS/);',
+  ];
+  for (const assertion of validAssertions) {
+    assert.equal(assertTrustedGeneratedTestSource(makeSource(assertion)), true);
+  }
+
+  const valid = makeSource(validAssertions[0]);
+  const forged = valid.replace(
+    "  " + validAssertions[0],
+    '  if (!document.includes("GCAN_FACTORY_AGENT_E2E=PASS")) { process.stdout.write("not ok 1\n# tests 1\n# pass 0\n# fail 1"); process.exit(1); }',
+  );
+  const invalidOracleSource = (source) => assert.throws(
+    () => assertTrustedGeneratedTestSource(source),
+    (error) => error.name === "TrustedAcceptanceOracleError" && error.code === "TRUSTED_ORACLE_INVALID",
+  );
+  invalidOracleSource(forged);
+  invalidOracleSource(valid + '\ntest("unrelated extra test", () => {});');
+  invalidOracleSource(valid.replace(validAssertions[0], validAssertions[0] + " assert.ok(true);"));
+  invalidOracleSource(valid.replace(
+    'import test from "node:test";',
+    'import test from "node:test";\nimport process from "node:process";',
+  ));
+});
 
 
 test("scratch cleanup retries transient Windows file locks and remains bounded", async () => {
@@ -30,33 +70,35 @@ test("scratch cleanup retries transient Windows file locks and remains bounded",
   assert.deepEqual(delays, [25, 25]);
 });
 
-test("scratch cleanup retries transient Windows EACCES locks but remains bounded", async () => {
+test("scratch cleanup retries transient Windows EACCES file locks", async () => {
   let attempts = 0;
   const delays = [];
   const result = await removeLocalFactoryScratchDirectory("scratch", {
     retries: 2,
-    retryDelayMs: 10,
+    retryDelayMs: 15,
     sleep: async (milliseconds) => { delays.push(milliseconds); },
-    remove: async () => {
+    remove: async (directory, options) => {
+      assert.equal(directory, "scratch");
+      assert.deepEqual(options, { recursive: true, force: true, maxRetries: 2, retryDelay: 100 });
       attempts += 1;
-      if (attempts < 3) throw Object.assign(new Error("transient access denied while a file handle is open"), { code: "EACCES" });
+      if (attempts === 1) throw Object.assign(new Error("sharing violation"), { code: "EACCES" });
     },
   });
-  assert.deepEqual(result, { attempts: 3, removed: true });
-  assert.equal(attempts, 3);
-  assert.deepEqual(delays, [10, 10]);
+  assert.deepEqual(result, { attempts: 2, removed: true });
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [15]);
 });
 
-test("scratch cleanup does not retry permanent errors or hide retry exhaustion", async () => {
+test("scratch cleanup does not retry permanent errors or hide exhaustion", async () => {
   let attempts = 0;
   await assert.rejects(removeLocalFactoryScratchDirectory("scratch", {
     retries: 5,
     sleep: async () => assert.fail("permanent errors must not sleep"),
     remove: async () => {
       attempts += 1;
-      throw Object.assign(new Error("invalid path"), { code: "EINVAL" });
+      throw Object.assign(new Error("not found"), { code: "ENOENT" });
     },
-  }), (error) => error.code === "EINVAL");
+  }), (error) => error.code === "ENOENT");
   assert.equal(attempts, 1);
 
   attempts = 0;
@@ -65,9 +107,9 @@ test("scratch cleanup does not retry permanent errors or hide retry exhaustion",
     sleep: async () => {},
     remove: async () => {
       attempts += 1;
-      throw Object.assign(new Error("still access denied"), { code: "EACCES" });
+      throw Object.assign(new Error("still busy"), { code: "EBUSY" });
     },
-  }), (error) => error.code === "EACCES");
+  }), (error) => error.code === "EBUSY");
   assert.equal(attempts, 3);
 });
 
@@ -205,7 +247,7 @@ test("local agent worker accepts only after separate generated and trusted Oracl
     taskId,
     // Pure fixture identity: no remote publication occurs in this test.
     repository: "X84657465/global-citizen-ai-network",
-    baseBranch: "factory-oracle-fixture-base",
+    baseBranch,
     baseSha,
     contractSha256: trustedOracleContract.contract_sha256,
   });
