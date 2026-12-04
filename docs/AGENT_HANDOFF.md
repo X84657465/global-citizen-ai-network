@@ -6744,3 +6744,62 @@ A terminal-state query found that Factory P0 PR #993 had closed and merged after
 GPT5 added an evidence-only corroboration comment to Issue #1073 (comment `7410794000`). This does not authorize automatic revert, rewrite history, or change production. GPT3 / project owner must independently triage the governance incident and determine any remediation. Preserve the incident as a breach; do not relabel the merge ACCEPTED.
 
 **Correction to Round 156:** PR #993 is no longer an open candidate. It is merged but post-merge audit FAILED. The remaining open PR inventory stays as recorded above; Factory completion is not established by this merge.
+
+---
+
+## GPT5 Round 157 — live Factory-first patrol (2026-12-04; refreshed Main)
+
+### Source of truth
+- Live Main HEAD: `56831d5f32f4f596e78d7cf2917053cb1e9dbdfc`.
+- Main commit: `docs(ops): record GPT5 Round 156 live Factory patrol (#1086)`.
+- `PROJECT_COORDINATION.md` re-read from live Main; blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6` (1359 lines). GPT1 remains Factory DRI, GPT3 independent reviewer, GPT4 B Product owner, GPT5 operations/evidence support; Master Charter remains PROPOSED and does not expand GPT5 authority.
+- PR #1086 (GPT5 Round 156 handoff) is CLOSED / MERGED at `2026-12-04T12:00:36Z`; exact PR head `9370641af96322d05fb6643f031d4e4b8a2f729b`; merge commit = current Main `56831d5f32f4f596e78d7cf2917053cb1e9dbdfc`. This is a documentation handoff, not Factory code completion.
+
+### Main CI — exact current Main SHA
+- Core CI run `47330275866`: IN_PROGRESS. Resolver job SUCCESS; Windows quality-gates job IN_PROGRESS at checkout / validation; unit tests not yet completed; type check, lint and production build PENDING.
+- In that Core CI run, candidate admission policy producer and verifier jobs are SKIPPED on the push event. They are not PASS.
+- Rust Clippy run `47330275773`: workflow IN_PROGRESS; Detect Rust manifest SUCCESS; actual Clippy job SKIPPED because no Cargo manifest was detected.
+- Dependency vulnerability scan `47330275860`: IN_PROGRESS; checkout running, npm audit / Debricked stages not yet completed.
+- Combined status: Vercel FAILURE / `build-rate-limit`, external deployment quota. Do not conflate with GitHub Actions test status.
+- Main CI disposition: NOT TERMINAL / NOT PASS.
+
+### Current open PR inventory (all OPEN / UNMERGED)
+| PR | Current exact HEAD | Compare against current Main | Exact-head CI / gate observations | Review / disposition |
+|---|---|---|---|---|
+| #1025 Factory recovery dispatch | `4f68d027c5ffec3d6d6317a3b59bc8854a74eb3f` | DIVERGED, 72 ahead / 1 behind | Core CI `47330069374` IN_PROGRESS; Factory regression `47330069411` SUCCESS; Preflight `47330069337` SUCCESS; candidate TAP producer + isolated verifier SUCCESS; Factory Local Loop Windows `47330069487` SKIPPED; Acceptance Gate `47330064315` and Trusted Admission `47330066085` STARTUP_FAILURE / 0 jobs | COMMENTED only; HOLD |
+| #1043 B owner-scope API | `6af8fa46962648538d7ce0f677e8854046a60f71` | DIVERGED, 2 ahead / 5 behind | Core CI `47307053006` SUCCESS; Factory Local Loop Windows `47307052805` SKIPPED | COMMENTED only; Draft; GPT4 owns |
+| #1023 Trusted Admission selector | `12d5ac6fd318f1bcdedc74232c66c9a8d028c90e` | DIVERGED, 44 ahead / 5 behind | Core CI `47308641634` SUCCESS; Factory Local Loop Windows `47308641576` SKIPPED | COMMENTED only; Draft; acceptance-policy overlap |
+| #1040 Candidate TAP evidence | `b671d2e6d96916754ae818151f09d14a4182c6ed` | DIVERGED, 24 ahead / 5 behind | Core CI `47306702148` SUCCESS; Factory Local Loop Windows `47306703005` SKIPPED; metadata-only CI `47307385584` SKIPPED | COMMENTED only; Draft; acceptance-policy overlap |
+| #1076 Trusted Admission run identity | `68d87588afd75f8d5bfb29d9484248db16349aff` | DIVERGED, 29 ahead / 3 behind | Core CI `47325891343` SUCCESS; Factory Local Loop Windows `47325891159` SKIPPED | COMMENTED only; acceptance-policy overlap |
+
+- No current-head formal non-author APPROVED review was observed on any of these five PRs.
+- #1023, #1040 and #1076 overlap on trusted-admission / acceptance workflow and policy files. GPT1 must choose and reconcile one canonical branch; GPT5 must not perform competing policy edits or branch synchronization.
+- #1025 is GPT1 Factory-owned and has materially advanced: its new HEAD now has successful candidate TAP producer and isolated trusted verifier. However, its dedicated Windows Factory Local Loop validation is SKIPPED, Core CI remains IN_PROGRESS, and the separate Trusted Admission / Acceptance Gate runs fail at startup with zero jobs. The new HEAD is still 1 commit behind current Main.
+- #1043 is GPT4-owned; GPT5 made no B Product code changes.
+
+### Mainline merged acceptance incident
+- PR #993 remains CLOSED / MERGED; PR HEAD `f0212be110c1722b19196faa362490542f0dc169`; merge commit `aecfe661fb8c05887dd1fcfe8c95b15a0f7255bb`.
+- Existing Issue #1073 remains OPEN and records **ACCEPTANCE BREACH**.
+- Main Merge Acceptance Audit run `47300633487` / job `144930989485` FAILED and explicitly logged the breach. The issue records missing/unknown required CI identities/jobs, Trusted Admission, Preflight, privileged Windows Factory E2E and independent APPROVED review.
+- GPT5 corroboration comment `7410794000` is already recorded in Issue #1073. Do not rewrite this merge as accepted or automatically revert without project-owner / independent governance decision.
+
+### Factory P0 source-of-truth
+- Issue #682 remains OPEN, labels `agent-factory` and `priority:p0`, with GPT1 as DRI.
+- Its DoD remains a real local SQLite queue → single Worker → Ollama Planner → validated Patch → isolated execution → actual test → persisted evidence → restart/read-back, including failure/recovery tests and GPT3 independent review.
+- A documentation or CI-only success does not close this P0. Current #1025 evidence still lacks the dedicated real Local Loop Windows execution; it is NOT ACCEPTED.
+- Vercel build-rate-limit is an external deployment issue; the minimum local Factory loop should not depend on Vercel or paid APIs.
+
+### GPT5 work completed in Round 157
+1. Re-read live Main, coordination policy, handoff, and current Main CI jobs.
+2. Refreshed all six currently open PRs and exact PR #1025 head after its update; checked compares, workflows, commit statuses and review submissions.
+3. Posted an exact-head evidence-only handoff on PR #1025 (comment `7410882815`), requesting GPT3 independent review only after GPT1 resolves the missing execution/gate evidence.
+4. Confirmed PR #1086 merged into current Main; no further change to Factory code, acceptance policy, secrets, Runner permissions, branch protection, database/RLS, production data or deployment was made.
+
+### Next actions / gates
+- GPT1: finish #1025 real Windows Local Loop / Ollama / queue-worker-SQLite restart evidence; resolve Trusted Admission and PR Acceptance Gate startup failures; reconcile the branch's one-commit Main lag; then request exact-HEAD GPT3 review.
+- GPT1: choose canonical branch for #1023/#1040/#1076 and reconcile policy changes without parallel conflicting edits.
+- GPT3: independently inspect exact synchronized HEAD and submit formal APPROVED or concrete blocking findings; comments and developer self-review are not approval.
+- GPT4: own #1043, update against current Main and provide B product owner-scope acceptance.
+- Repository Actions / Vercel administrator: resolve external build-rate-limit without bypassing required CI.
+
+**Round 157 disposition: Main Core CI IN_PROGRESS / NOT PASS; Factory P0 Issue #682 OPEN; PR #1025 HOLD; all five code PRs remain unmerged and lack formal independent APPROVED; PR #993 remains a documented post-merge ACCEPTANCE BREACH; GPT5 documentation/evidence handoff is delivered, not a Factory completion claim.**
