@@ -2456,7 +2456,11 @@ test("main-push system-health success resets the breaker only for the exact curr
           return result;
         }
         if (path === "/repos/owner/repo/actions/jobs/3") {
-          return systemHealthJobs(555100, 1, sha).jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]);
+          const detail = systemHealthJobs(555100, 1, sha).jobs.find(job => job.name === SYSTEM_HEALTH_JOB_NAMES[2]);
+          // GitHub's individual job-details response omits run_attempt/head_sha.
+          delete detail.run_attempt;
+          delete detail.head_sha;
+          return detail;
         }
         throw new Error("Unexpected API request: " + path);
       },
