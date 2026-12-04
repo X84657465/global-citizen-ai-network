@@ -2409,6 +2409,23 @@ test("operator recovery accepts exact ambiguous raw-to-gzip persistence using th
   assert.equal(store.writes, 1);
 });
 
+test("operator recovery rejects an ambiguous write when persisted encoding differs from the attempted encoding", async () => {
+  const store = fakeStore(quarantinedTaskState(), {
+    writeThenThrowAt: 1,
+    initialCompressed: false,
+    compressedAfterWrite: true,
+    expectedCompressedOnWrite: false,
+  });
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 2000 });
+
+  await assert.rejects(
+    controller.run(operatorRecoveryEnv()),
+    /injected ambiguous state write failure/,
+  );
+  assert.equal(store.state.state_version, 1, "the fixture simulates an unexpected encoding transition");
+  assert.equal(store.writes, 1);
+});
+
 test("operator recovery rejects stale versions and invalid task identity without mutation", async () => {
   for (const overrides of [
     { EXPECTED_STATE_VERSION: "1" },
