@@ -371,7 +371,10 @@ jobs:
           $tapLines = @(node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths)
           $testExitCode = $LASTEXITCODE
           [System.IO.File]::WriteAllLines($tapPath, [string[]]$tapLines, [System.Text.UTF8Encoding]::new($false))
-          if ($testExitCode -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed." }
+          Write-Host "FACTORY_ADMISSION_TAP_BEGIN"
+          $tapLines | ForEach-Object { Write-Host $_ }
+          Write-Host "FACTORY_ADMISSION_TAP_END"
+          if ($testExitCode -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed; TAP is printed above and saved at $tapPath." }
           if (-not (Test-Path -LiteralPath $tapPath -PathType Leaf)) { throw "Windows Factory TAP report was not created." }
 
       - name: Name candidate TAP report
