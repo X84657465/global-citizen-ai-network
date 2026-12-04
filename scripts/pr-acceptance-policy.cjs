@@ -129,22 +129,18 @@ function isCandidateAdmissionPolicyApplicable(changedFiles) {
 const REQUIRED_CANDIDATE_ADMISSION_JOBS = [
   {
     "name": "Generate candidate admission policy TAP — GitHub-hosted",
-    // GitHub's job-level success plus the uploaded TAP artifact, independently
-    // parsed by the isolated verifier job below, is the authoritative evidence.
-    // The Jobs API can return pending/null for completed producer steps; do not
-    // mistake that API projection for a failed execution.
-    "steps": [
-      "Upload candidate admission policy TAP"
-    ]
+    // Require exact-run producer success. The isolated verifier job below
+    // independently requires the producer result/artifact name, downloads the
+    // artifact, and validates the TAP contents. GitHub's Jobs API may omit step
+    // projections for completed successful jobs, so step arrays are not evidence.
+    "steps": []
   },
   {
     "name": "Candidate admission policy regression — GitHub-hosted",
-    "steps": [
-      "Require successful candidate TAP producer and explicit applicability",
-      "Checkout trusted base TAP verifier",
-      "Verify immutable trusted parser",
-      "Verify candidate-controlled TAP in isolated job"
-    ]
+    // This trusted job succeeds only after producer/artifact gating, trusted
+    // parser fixture tests, artifact download, and strict TAP validation.
+    // Require its exact-run job conclusion rather than incomplete step projections.
+    "steps": []
   }
 ];
 
