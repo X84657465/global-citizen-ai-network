@@ -1303,7 +1303,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const newerRequiredSkippedLive = { ...associated, id: associated.id + 2, conclusion: "skipped",
     created_at: "2026-12-05T20:01:00Z" };
   assert.deepEqual(filterLive([newerRequiredSkippedLive, associated], associatedIdentity, livePolicyWithMarker),
-    [newerRequiredSkippedLive],
+    [newerRequiredSkippedLive, associated],
     "live Acceptance Gate must not hide a newer required Admission run that was skipped");
 
   for (const [name, mutate] of [
