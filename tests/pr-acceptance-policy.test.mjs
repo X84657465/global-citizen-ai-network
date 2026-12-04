@@ -1298,8 +1298,8 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const { REQUIRED_CANDIDATE_ADMISSION_JOBS, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
   const workflowPath = ".github/workflows/ci.yml";
   const run = { id: 42, head_sha: sha, head_branch: "candidate", event: "pull_request", path: workflowPath,
-    run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main" } }] };
-  const pr = { number: 1000, head: { sha, ref: "candidate" }, base: { ref: "main", repo: { full_name: "owner/repo" } } };
+    run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main", repo: { id: 42 } } }] };
+  const pr = { number: 1000, head: { sha, ref: "candidate" }, base: { ref: "main", repo: { id: 42, full_name: "owner/repo" } } };
   const quality = REQUIRED_CI_JOBS[1];
   const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
   const requiredSteps = REQUIRED_CANDIDATE_ADMISSION_JOBS;
@@ -1316,7 +1316,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   let associationLookups = 0;
   const listAssociatedPulls = async () => ({ data: [{
     number: pr.number, state: "closed", head: { ref: pr.head.ref },
-    base: { ref: pr.base.ref, repo: { full_name: pr.base.repo.full_name } }
+    base: { ref: pr.base.ref, repo: { id: pr.base.repo.id, full_name: pr.base.repo.full_name } }
   }] });
   const github = {
     paginate: async (method) => {
@@ -1353,7 +1353,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const fallbackResult = await select(input);
   assert.equal(fallbackResult.runAttempt, 1);
   assert.equal(associationLookups, 1, "empty nested PR identity must resolve via commit association");
-  run.pull_requests = [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main" } }];
+  run.pull_requests = [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main", repo: { id: 42 } } }];
 
   firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
   const duplicateResult = await select(input);

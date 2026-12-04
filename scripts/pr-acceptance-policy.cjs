@@ -397,7 +397,7 @@ function isMetadataOnlyCiRun(run, headSha) {
 
 function matchesPullRequestRun(run, pull, associatedPulls) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
-      run.head_branch !== pull.head.ref) return false;
+      run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
   const baseRepositoryId = pull.base?.repo?.id;
   if (!Number.isSafeInteger(baseRepositoryId) || baseRepositoryId < 1) return false;
   const matchesIdentity = candidate =>

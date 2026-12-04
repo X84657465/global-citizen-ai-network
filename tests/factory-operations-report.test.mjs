@@ -24,7 +24,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
         head_branch: isMain ? "main" : "factory/work", event: query.get("event"),
         path: isMain ? ".github/workflows/ci.yml" : ".github/workflows/ci.yml@factory/work", status: "completed", conclusion: "success", created_at: created };
       if (!isMain) {
-        run.pull_requests = [{ number: 7, head: { ref: "factory/work", sha: head }, base: { ref: "main" } }];
+        run.pull_requests = [{ number: 7, head: { ref: "factory/work", sha: head }, base: { ref: "main", repo: { id: 42 } } }];
       }
       return { workflow_runs: [
         { ...run, id: 999, head_sha: "c".repeat(40) },
@@ -58,7 +58,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
       return [{ number: 7 }];
     }
     if (path === "/pulls/7") return { number: 7, state: "open", draft: true, mergeable: null,
-      head: { sha: head, ref: "factory/work" }, base: { ref: "main" }, user: { login: "owner" }, updated_at: created };
+      head: { sha: head, ref: "factory/work" }, base: { ref: "main", repo: { id: 42 } }, user: { login: "owner" }, updated_at: created };
     if (path === "/pulls/7/reviews") return [
       { state: "APPROVED", user: { login: "OWNER", type: "User" }, commit_id: head, submitted_at: created },
       { state: "APPROVED", user: { login: "reviewer", type: "User" }, commit_id: main, submitted_at: created },
@@ -69,7 +69,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
       id: 103, run_attempt: 2, head_sha: head, head_branch: "factory/work", event: "pull_request",
       path: ".github/workflows/factory-local-loop-windows-validation.yml@factory/work",
       status: "queued", conclusion: null, created_at: created,
-      pull_requests: [{ number: 7, head: { ref: "factory/work", sha: head }, base: { ref: "main" } }],
+      pull_requests: [{ number: 7, head: { ref: "factory/work", sha: head }, base: { ref: "main", repo: { id: 42 } } }],
     }] };
     if (path === "/actions/runs/103/attempts/2/jobs") return { jobs: [{
       id: 77, name: policy.REQUIRED_FACTORY_JOB, status: "queued", conclusion: null,
@@ -99,7 +99,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, jobHeadSha = h
     }
     if (path === "/commits/" + head + "/status") return { statuses: [{ context: "Preview", state: "pending" }] };
     if (path === "/pulls" && query.get("state") === "closed") return [
-      { number: 6, updated_at: created, merged_at: created, merge_commit_sha: main, base: { ref: "main" } },
+      { number: 6, updated_at: created, merged_at: created, merge_commit_sha: main, base: { ref: "main", repo: { id: 42 } } },
       { number: 5, updated_at: created, merged_at: null },
     ];
     throw new Error("Unexpected request " + suffix);
