@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun, candidateAdmissionBindingArtifactName, verifyCandidateAdmissionBindingArtifact } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -68,7 +68,7 @@ jobs:
             }
             const evidenceCutoff = mergedAt;
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
-              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha }) => {
+              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha, verifyAttemptBinding }) => {
               const workflowRuns = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
               })).data.workflow_runs;
@@ -167,6 +167,10 @@ jobs:
                     });
                   });
                   if (attemptBeforeMerge && jobsBeforeMerge && completeJobSet && stepsComplete) {
+                    if (event === 'pull_request_target' &&
+                        normalizeWorkflowPath(workflowPath) === '.github/workflows/factory-candidate-admission.yml' &&
+                        typeof verifyAttemptBinding === 'function' &&
+                        !await verifyAttemptBinding(run, attemptNumber, attemptStartedAt, attemptCompletedAt)) continue;
                     eligible.push({ summary, completedAt: attemptCompletedAt });
                   }
                 }
@@ -380,10 +384,37 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
+              const bindingContractEnabled = historicalAdmissionPolicy?.includes('TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT');
+              const bindingHelpersAvailable = typeof candidateAdmissionBindingArtifactName === 'function' &&
+                typeof verifyCandidateAdmissionBindingArtifact === 'function';
+              const historicalAdmissionArtifacts = new Map();
+              const verifyHistoricalBinding = bindingContractEnabled && bindingHelpersAvailable
+                ? async (run, attemptNumber, startedAt, completedAt) => {
+                    const identity = { runId: run.id, runAttempt: attemptNumber, prNumber, headSha, baseSha: mergedBaseSha };
+                    const expectedName = candidateAdmissionBindingArtifactName(identity);
+                    try {
+                      if (!historicalAdmissionArtifacts.has(run.id)) {
+                        historicalAdmissionArtifacts.set(run.id, await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                          owner, repo, run_id: run.id, per_page: 100
+                        }));
+                      }
+                      const matches = historicalAdmissionArtifacts.get(run.id).filter(artifact => artifact.name === expectedName);
+                      if (matches.length !== 1) return false;
+                      const artifact = matches[0];
+                      const timestamp = Date.parse(artifact.created_at || '');
+                      return Number.isFinite(timestamp) && startedAt <= timestamp &&
+                        timestamp <= completedAt && timestamp <= evidenceCutoff &&
+                        await verifyCandidateAdmissionBindingArtifact(github, owner, repo, artifact, identity);
+                    } catch {
+                      return false;
+                    }
+                  }
+                : null;
               const historicalAdmissionIdentityContract = /(?:^|\n)\s*const TRUSTED_ADMISSION_IDENTITY_CONTRACT\s*=\s*"strict-v1"\s*;/.test(historicalAdmissionPolicy || '');
               const hasExplicitAdmissionIdentityContract = historicalAdmissionPolicy?.includes('TRUSTED_ADMISSION_IDENTITY_CONTRACT');
               const selectAdmissionRun = historicalAdmissionPolicy &&
-                (!hasExplicitAdmissionIdentityContract || historicalAdmissionIdentityContract)
+                (!hasExplicitAdmissionIdentityContract || historicalAdmissionIdentityContract) &&
+                (!bindingContractEnabled || !!verifyHistoricalBinding)
                 ? (historicalAdmissionIdentityContract ? selectCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun)
                 : null;
               const selectedAdmissionAttempt = mergedBaseSha && selectAdmissionRun ? await selectAdmissionRun(admissionRuns, {
@@ -392,7 +423,8 @@ jobs:
               }, matchingRuns => selectPreMergeAttempt({
                 workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
                 headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
-                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
+                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns,
+                verifyAttemptBinding: verifyHistoricalBinding || undefined
               })) : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
