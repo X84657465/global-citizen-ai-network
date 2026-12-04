@@ -443,12 +443,12 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
 });
 
 
-test("matches merged PR workflow runs when GitHub omits nested pull_requests associations", () => {
+test("matches merged PR workflow runs only with one exact trusted-repository association", () => {
   const currentSha = "a".repeat(40);
   const pull = {
     number: 1049,
     head: { sha: currentSha, ref: "codex/test-factory-sqlite-lease-clock-682" },
-    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    base: { ref: "main", repo: { id: 1460944830, full_name: "owner/repo" } },
   };
   const run = {
     event: "pull_request",
@@ -460,7 +460,7 @@ test("matches merged PR workflow runs when GitHub omits nested pull_requests ass
     number: pull.number,
     state: "closed",
     head: { ref: pull.head.ref },
-    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    base: { ref: "main", repo: { id: 1460944830, full_name: "owner/repo" } },
   }];
   assert.equal(matchesPullRequestRun(run, pull, associated), true);
   assert.equal(matchesPullRequestRun(run, pull, [
@@ -470,8 +470,26 @@ test("matches merged PR workflow runs when GitHub omits nested pull_requests ass
     { ...associated[0], head: { ref: "another-branch" } },
   ]), false);
   assert.equal(matchesPullRequestRun(run, pull, [
-    { ...associated[0], base: { ref: "release", repo: { full_name: "owner/repo" } } },
+    { ...associated[0], base: { ref: "release", repo: { id: 1460944830, full_name: "owner/repo" } } },
   ]), false);
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], base: { ref: "main", repo: { id: 999, full_name: "owner/repo" } } },
+  ]), false, "matching repository names cannot replace the trusted repository ID");
+  assert.equal(matchesPullRequestRun(run, pull, [
+    associated[0],
+    { ...associated[0], head: { ref: "conflicting-branch" } },
+  ]), false, "a contradictory duplicate association for the same PR is ambiguous");
+  assert.equal(matchesPullRequestRun(run, pull, [
+    associated[0],
+    { ...associated[0] },
+  ]), false, "duplicate identical associations for the same PR are ambiguous");
+  assert.equal(matchesPullRequestRun(run, pull, [
+    associated[0],
+    { ...associated[0], number: 999 },
+  ]), true, "unrelated PR associations do not make the target PR ambiguous");
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], base: { ref: "main", repo: { full_name: "owner/repo" } } },
+  ]), false, "missing trusted repository ID fails closed");
   assert.equal(matchesPullRequestRun({
     ...run,
     pull_requests: [{ number: 999, head: { ref: pull.head.ref }, base: { ref: "main" } }],
