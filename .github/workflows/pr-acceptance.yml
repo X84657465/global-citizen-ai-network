@@ -125,7 +125,7 @@ jobs:
             const path = require('path');
             const policyPath = path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs');
             const policy = require(policyPath);
-            const { evaluateAcceptance, REQUIRED_CI_JOBS } = policy;
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, matchesTrustedCandidateAdmissionRun } = policy;
             // Bridge a newer trusted workflow to the older bootstrap policy on main.
             // Preserve all legacy checks and make the added TAP evidence mandatory.
             const evaluateWithBootstrapCompatibility = input => {
@@ -606,11 +606,13 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha, per_page: 100
               });
               const matchingAdmissionRuns = admissionRuns.filter(run =>
-                run.event === 'pull_request_target' &&
-                normalizeWorkflowPath(run.path) === '.github/workflows/factory-candidate-admission.yml' &&
-                run.head_sha === headSha &&
-                run.display_title === 'Factory Trusted Candidate Admission — PR #' + prNumber + ' — HEAD ' + headSha + ' — BASE ' + pr.base.sha &&
-                Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
+                matchesTrustedCandidateAdmissionRun(run, {
+                  prNumber,
+                  headSha,
+                  baseSha: pr.base.sha,
+                  headRef: pr.head.ref,
+                  baseRef: pr.base.ref
+                })
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
               candidateAdmission = {
