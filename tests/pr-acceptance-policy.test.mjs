@@ -1373,6 +1373,9 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   ];
   let firstAttemptJobs = jobs(1, true);
   let associationLookups = 0;
+  let associationUnavailable = false;
+  const warnings = [];
+  const workflowRuns = [run];
   const listAssociatedPulls = async () => ({ data: [{
     number: pr.number, state: "closed", head: { ref: pr.head.ref, repo: { id: pr.head.repo.id } },
     base: { ref: pr.base.ref, repo: { id: pr.base.repo.id, full_name: pr.base.repo.full_name } }
@@ -1381,6 +1384,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
     paginate: async (method) => {
       assert.equal(method, listAssociatedPulls);
       associationLookups++;
+      if (associationUnavailable) throw Object.assign(new Error('fixture provider denial'), { status: 403 });
       return (await method()).data;
     },
     request: async (_, { attempt_number }) => ({ data: { ...run, run_attempt: attempt_number, status: "completed",
@@ -1388,7 +1392,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
     rest: {
       repos: { listPullRequestsAssociatedWithCommit: listAssociatedPulls },
       actions: {
-        listWorkflowRuns: async () => ({ data: { workflow_runs: [run] } }),
+        listWorkflowRuns: async () => ({ data: { workflow_runs: workflowRuns } }),
         listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
           jobs: attempt_number === 1 ? firstAttemptJobs : jobs(2, false)
         } }),
@@ -1396,10 +1400,10 @@ test("merge audit selects one historical attempt with the Linux quality alias an
     },
   };
   const select = new Function("github", "owner", "repo", "pr", "evidenceCutoff", "matchesRequiredJobName",
-    "matchesPullRequestRun", "isMetadataOnlyCiRun", "normalizeWorkflowPath",
+    "matchesPullRequestRun", "isMetadataOnlyCiRun", "normalizeWorkflowPath", "core",
     source.slice(start, end) + "return selectPreMergeAttempt;")(
     github, "owner", "repo", pr, cutoff, matchesRequiredJobName, matchesPullRequestRun,
-    () => false, path => path);
+    () => false, path => path, { warning: value => warnings.push(value) });
   const input = { workflow: { id: 7 }, workflowPath, event: "pull_request", headSha: sha, headBranch: "candidate",
     requiredJobNames: [quality, ...requiredSteps.map(required => required.name)], requiredSteps };
   const result = await select(input);
@@ -1412,7 +1416,17 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const fallbackResult = await select(input);
   assert.equal(fallbackResult.runAttempt, 1);
   assert.equal(associationLookups, 1, "empty nested PR identity must resolve via commit association");
+  associationUnavailable = true;
+  assert.equal((await select(input)).status, "missing", "unavailable association evidence cannot authorize an empty identity");
+  workflowRuns.push({ ...run, id: run.id + 1, pull_requests: [] });
   run.pull_requests = [{ number: 1000, head: { ref: "candidate", repo: { id: 42 } }, base: { ref: "main", repo: { id: 42 } } }];
+
+  const structuredResult = await select(input);
+  assert.equal(structuredResult?.runId, run.id, "provider denial does not discard independently verified runs");
+  assert.equal(warnings.length, 2);
+  assert.match(warnings[0], /Historical commit-to-PR association unavailable/);
+  associationUnavailable = false;
+  workflowRuns.pop();
 
   firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
   const duplicateResult = await select(input);

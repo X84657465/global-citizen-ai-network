@@ -75,10 +75,19 @@ jobs:
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
                 Array.isArray(run.pull_requests) && run.pull_requests.length === 0
               );
-              const associatedPulls = needsAssociationFallback ? await github.paginate(
-                github.rest.repos.listPullRequestsAssociatedWithCommit,
-                { owner, repo, commit_sha: headSha, per_page: 100 }
-              ) : [];
+              let associatedPulls = [];
+              if (needsAssociationFallback) {
+                try {
+                  associatedPulls = await github.paginate(
+                    github.rest.repos.listPullRequestsAssociatedWithCommit,
+                    { owner, repo, commit_sha: headSha, per_page: 100 }
+                  );
+                } catch {
+                  // Missing supplemental evidence cannot invalidate structured runs
+                  // or authorize a run with no verified PR association.
+                  core.warning('Historical commit-to-PR association unavailable; omitting runs without verified PR identity.');
+                }
+              }
               const runs = admissionRuns ?? workflowRuns.filter(run =>
                 run.head_sha === headSha && run.head_branch === headBranch &&
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
