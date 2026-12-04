@@ -215,7 +215,7 @@ test("Windows validation proves regression, supervisor, and durable SQLite read-
     "FACTORY_TRUSTED_WINDOWS_CANDIDATE_ADMISSION_PASSED",
   ]) assert.ok(workflow.includes(marker), "missing admission evidence: " + marker);
   assert.match(workflow, /\$testPaths = @\(/);
-  assert.match(workflow, /node --test --test-reporter=tap @testPaths/);
+  assert.match(workflow, /node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths/);
   assert.match(workflow, /Validate candidate TAP using isolated trusted parser/);
   assert.match(workflow, /parseStrictTapSummary/);
   assert.match(workflow, /TAP_REPORT_PATH/);
@@ -510,7 +510,7 @@ test("candidate policy verifier fails closed on producer failure or missing appl
 
 test("Windows TAP evidence is persisted as UTF-8 without losing the native test exit code", () => {
   const step = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Validate Windows TAP report with trusted base parser")[0] ?? "";
-  assert.match(step, /\$tapLines = @\(node --test --test-reporter=tap @testPaths\)\n\s+\$testExitCode = \$LASTEXITCODE\n\s+\[System\.IO\.File\]::WriteAllLines\(\$tapPath, \[string\[\]\]\$tapLines, \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/);
+  assert.match(step, /\$tapLines = @\(node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths\)\n\s+\$testExitCode = \$LASTEXITCODE\n\s+\[System\.IO\.File\]::WriteAllLines\(\$tapPath, \[string\[\]\]\$tapLines, \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/);
   assert.doesNotMatch(step, /node --test[^\n]*>\s*\$tapPath/);
 });
 

@@ -368,7 +368,7 @@ jobs:
           }
           $tapPath = Join-Path $env:RUNNER_TEMP "factory-admission-tests.tap"
           # Windows PowerShell redirection defaults to UTF-16LE; the trusted parser reads UTF-8.
-          $tapLines = @(node --test --test-reporter=tap @testPaths)
+          $tapLines = @(node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths)
           $testExitCode = $LASTEXITCODE
           [System.IO.File]::WriteAllLines($tapPath, [string[]]$tapLines, [System.Text.UTF8Encoding]::new($false))
           if ($testExitCode -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed." }
