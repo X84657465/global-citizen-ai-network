@@ -473,7 +473,7 @@ jobs:
             )
             explicit_exclusions = @(
               "Do not modify source code, workflow files, package manifests, configuration, secrets, or existing tests.",
-              "Do not execute commands, access networks, install dependencies, or apply patches to the host checkout."
+              "Do not execute commands, access networks, install dependencies, or apply patches to the host checkout.",
               "Do not use process, console, stdout, stderr, child_process, or manually emit TAP output."
             )
           }
