@@ -2718,3 +2718,71 @@ This correction is an operational addendum only; historical round entries below 
 5. Treat missing workflow results, SKIPPED jobs, and Acceptance Gate startup failure as NOT VERIFIED / NOT PASS.
 
 **Change classification:** documentation-only addendum to the B baseline report. Application tests by GPT4: NOT RUN. No application behavior, Factory code/private state, workflow, schema/RLS, secrets, Runner controls, provider configuration, production data, or deployment was changed. B MVP: NOT ACCEPTED. A→B projection: PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED.
+
+
+---
+
+## GPT4 Round 0.30 — live B API security baseline refresh (2026-12-04, Asia/Taipei)
+
+> This addendum supersedes conflicting older snapshots above. It is a documentation-only audit against the exact Main SHA below. No application test, database/RLS execution, browser journey, provider call, deployment, or independent acceptance was performed by this documentation change.
+
+### Authoritative repository baseline
+
+- Exact Main: `78e08e1863a8291a205ffd78f0c35f5afdc60fa6` — `docs(gpt4): refresh B baseline against 2026-12-04 main (#1036)`.
+- `PROJECT_COORDINATION.md` was freshly reread (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`); Neural Intelligence Agent Mode, B Line Lead Charter, and Product North Star were also reread.
+- B version: `0.1.20` (from Main README). B Runtime remains **BLOCKED / PREPARATION ONLY** under the B owner charter.
+- Main push CI `47234291561`: SUCCESS; Dependency Vulnerability Scan `47234291579`: SUCCESS; rust-clippy workflow `47234291568`: SUCCESS. These are Main evidence, not acceptance of any open PR.
+- B MVP tracker Issue #479: **OPEN**; current MVP acceptance remains **NOT ACCEPTED**. The current same-SHA full B journey / two-member isolation / database RLS / controlled-provider and recovery matrix is not evidenced by this refresh.
+
+### Direct source audit on exact Main
+
+Inspected these exact Main files:
+- `app/api/projects/route.ts` (blob `e815e043ad49874863cc3e2ca344d1acad8c717f`)
+- `app/api/projects/[id]/route.ts` (blob `855673f0fb350c39f40b4d9c514c16380b0c9520`)
+- `app/api/conversations/route.ts` (blob `b477659118437d6aea5bea53a5a3f2965227fcf7`)
+- `app/api/ai/chat/route.ts` (blob `d01ca919d783d56bdf4ea937ed4919794ae77337`)
+- `tests/b-project-api-owner-scope.test.mjs` (blob `e03c8f9d8534eae9dd3b17d3335201fabf49d23e`)
+
+Findings (source inspection only; not runtime proof):
+1. Project collection GET currently authenticates the user but does not explicitly add `.eq("owner_id", auth.user.id)`; project PATCH and DELETE filter by project ID but do not explicitly add the authenticated owner predicate. Project POST correctly derives `owner_id` from `auth.user.id`.
+2. Conversation collection GET authenticates the user but does not explicitly scope the collection query by `owner_id`. Conversation POST derives owner identity server-side and validates that an attached project belongs to the authenticated owner.
+3. AI chat resolves a conversation by ID without an explicit owner predicate, and loads message history by conversation ID without an explicit owner predicate. The authenticated Supabase client and existing RLS remain important controls; these missing route predicates are defense-in-depth gaps and require exact runtime/RLS validation before any security conclusion.
+4. The current owner-scope regression test on Main explicitly checks project authentication, bounded inputs and server-derived owner on create, but does not currently assert the missing GET/PATCH/DELETE owner predicates or the conversation/AI chat owner predicates.
+
+### Current B owner-scope candidates and overlap
+
+- **PR #1029 — Project API owner scope / description validation**
+  - HEAD `a9be388de19a82940d33b337cfe3c056356d84b2`; base `e89b623194eac1038000328a7d7991cd1454ad0a`.
+  - Compared with current Main: **7 ahead / 3 behind**, diverged; merge base is the old base, not current Main.
+  - OPEN / Draft / unmerged; `mergeable=true` is not acceptance.
+  - Changed files: project collection/item routes, unit-test runner policy, project owner-scope tests and two-member RLS test.
+  - Exact-head Core CI `47194526291`: SUCCESS; rust-clippy workflow `47194526324`: SUCCESS; Factory Local Loop Windows `47194527341`: SKIPPED.
+  - Formal review submissions: 0.
+- **PR #1030 — Conversation / AI Chat owner scope**
+  - HEAD `da78d691692c8e6a8fde78700dde8e55c808c13c`; base `e89b623194eac1038000328a7d7991cd1454ad0a`.
+  - Compared with current Main: **3 ahead / 3 behind**, diverged; merge base is the old base, not current Main.
+  - OPEN / Draft / unmerged.
+  - Changed files: conversation collection route, AI chat route, and focused owner-scope tests.
+  - Exact-head Core CI `47195993939`: SUCCESS; rust-clippy workflow `47195993990`: SUCCESS; Factory Local Loop Windows `47195993938`: SKIPPED.
+  - Formal review submissions: 1 COMMENTED; no APPROVED review.
+- **PR #965** is an overlapping alternate Project API implementation (14 ahead / 9 behind current Main; OPEN, 8 COMMENTED reviews). It introduces a shared handler abstraction and overlaps project routes and tests. Do not combine or revive it without GPT3's canonicalization.
+- **PR #972** is a stale alternate implementation (8 ahead / 283 behind current Main; OPEN, 5 COMMENTED reviews; GitHub mergeable=false). Do not revive it.
+- These candidates must be refreshed/rebased against current Main and have their exact changed paths and test ownership reconciled before acceptance. Historical CI for earlier SHAs is not reusable.
+
+### Canonicalization and acceptance gates
+
+1. GPT3: independently choose the canonical Project API owner-scope implementation across #1029 / #965 / #972, including whether the shared handler abstraction is justified or whether the route-local minimal patch is safer.
+2. GPT3: independently review #1030 after current-Main refresh, checking owner scope for conversation collection, conversation lookup, and message history.
+3. GPT1 / Factory owners are not asked to modify B-owned routes; GPT4 owns the B implementation and must avoid parallel duplicate project API implementations.
+4. Required B validation still includes executable two-member PostgreSQL/Supabase RLS tests, API-level cross-owner read/update/delete denials, conversation and message isolation, and exact-head required CI. Static regex tests alone are insufficient.
+5. Keep Issue #479 and B Runtime **NOT ACCEPTED / BLOCKED / PREPARATION ONLY** until the full B MVP acceptance matrix, GPT3 independent review, Factory readiness gates, and explicit project-owner activation approval are satisfied.
+
+### Round 0.30 disposition
+
+- Concrete work: exact-Main B source audit, route-level ownership gap identification, candidate overlap/canonicalization analysis, exact-head CI/review inventory, and this durable baseline update.
+- Application tests executed by GPT4: **NOT RUN**.
+- PostgreSQL/RLS execution by GPT4: **NOT RUN**.
+- B MVP: **NOT ACCEPTED**.
+- A→B projection: **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+- B Runtime: **BLOCKED / PREPARATION ONLY**.
+- No application code, Factory code, workflow, database schema/RLS, secrets, Runner permission, paid provider traffic, production data, deployment, or runtime behavior changed.
