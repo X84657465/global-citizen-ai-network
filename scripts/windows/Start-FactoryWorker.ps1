@@ -20,6 +20,8 @@ if (-not $node) { $node = Get-Command node -ErrorAction SilentlyContinue }
 if (-not $node) { throw "Node.js 22 or later is required." }
 
 $env:GCAN_FACTORY_DB = Join-Path $localRoot "factory-local.sqlite"
+$stopFilePath = Join-Path $localRoot "worker-supervisor.stop"
+$env:GCAN_FACTORY_STOP_FILE = $stopFilePath
 $env:GCAN_FACTORY_REPOSITORY = "X84657465/global-citizen-ai-network"
 $env:GCAN_FACTORY_BASE_BRANCH = $branch
 $env:GCAN_FACTORY_SPOOL_DIR = $spoolRoot
@@ -46,14 +48,17 @@ try {
     exit 0
   }
 
-  $supervisorPath = Join-Path $repoRoot "scripts\factory-local-supervisor.mjs"
-  if (-not (Test-Path -LiteralPath $supervisorPath -PathType Leaf)) {
-    throw "Factory supervisor script was not found."
+  # Never clear the stop request here: Task Scheduler can report Running before this
+  # process acquires the mutex, so a concurrent operator request must remain pending.
+
+  $launcherPath = Join-Path $repoRoot "scripts\factory-local-supervisor-launcher.mjs"
+  if (-not (Test-Path -LiteralPath $launcherPath -PathType Leaf)) {
+    throw "Factory supervisor launcher was not found."
   }
 
   $logPath = Join-Path $logRoot "worker-supervisor.log"
   Add-Content -LiteralPath $logPath -Value ([Environment]::NewLine + "[" + (Get-Date -Format o) + "] Factory Worker supervisor starting.")
-  & $node.Source $supervisorPath >> $logPath 2>&1
+  & $node.Source $launcherPath >> $logPath 2>&1
   exit $LASTEXITCODE
 }
 finally {

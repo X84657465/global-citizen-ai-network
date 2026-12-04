@@ -1,3 +1,88 @@
+## GPT4 Round 0.29 — live Main / B candidate evidence refresh (2026-12-04, Asia/Taipei)
+
+> Documentation-only evidence update against exact Main. It does not run application tests, approve a PR, activate B Runtime, or establish Factory acceptance. This addendum supersedes older snapshots below where they conflict.
+
+### Authoritative repository baseline
+- Exact Main: `1d3b202a4c402013519e00e83bd851f270833e2b` — `docs(gpt4): refresh B baseline (round 0.28)`.
+- `PROJECT_COORDINATION.md` re-read from Main (blob `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`); `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, B Line Lead Charter, and Product North Star also re-read.
+- Ownership unchanged: GPT1=A–E/Factory; GPT2=F–P; GPT3=independent architecture/QA; GPT4=B Product; GPT5=Global Intelligence & Operations support. Factory-first remains binding.
+- B Runtime remains **BLOCKED / PREPARATION ONLY**. No producer endpoint, approved service identity, B adapter, live A→B flow, or project-owner activation approval is established.
+
+### Main exact-head CI snapshot
+- Core CI run `47231740829`: **QUEUED**.
+- rust-clippy run `47231740976`: **SUCCESS**.
+- Dependency Vulnerability Scan run `47231740844`: **SUCCESS**.
+- Main disposition: **NOT GREEN / NOT ACCEPTED** while Core CI is queued. No inference of completion from the two successful auxiliary checks.
+
+### Open B candidates — exact current heads and comparison to Main
+- **PR #1029 — Project API owner scope / description validation:** HEAD `a9be388de19a82940d33b337cfe3c056356d84b2`; compare **7 ahead / 2 behind** (diverged). Exact-head CI `47194526291` SUCCESS; rust-clippy `47194526324` SUCCESS; Factory Local Loop `47194527341` SKIPPED. No review submissions observed. This candidate overlaps older Project API alternatives #965 and #972; do not merge or create another implementation until GPT3 adjudicates the canonical approach.
+- **PR #1030 — Conversation / AI Chat owner scope:** HEAD `da78d691692c8e6a8fde78700dde8e55c808c13c`; compare **3 ahead / 2 behind** (diverged). Exact-head CI `47195993939` SUCCESS; rust-clippy `47195993990` SUCCESS; Factory Local Loop `47195993938` SKIPPED. No review submissions observed. Explicit authenticated-owner predicates are defense in depth; existing RLS remains mandatory.
+- **PR #1033 — withdrawn Factory receipt tombstones:** HEAD `ce9146ecee43f70dcafb773b4d719c625b4a3841`; compare **2 ahead / 1 behind** (diverged; merge base `0e5126594a023fa3b78edd216489fe2b55869427`). Exact-head CI `47223022752` SUCCESS; rust-clippy `47223022823` SUCCESS; Factory Local Loop `47223022763` SKIPPED; formal reviews: none. Scope is B-consumer contract text + proposed schema only. GPT4 posted product-contract findings: tombstone fields align with the normative rule and former content fields are rejected; the schema's `format: date-time` requires explicit format assertion in the validator, and timestamp ordering needs executable consumer tests. Contract remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**, pending current-main refresh, GPT1 producer-feasibility confirmation, GPT3 independent review, and project-owner approval.
+- **PR #965:** HEAD `e82d6cac22d71f15238bb89537d09b1ae392b5df`; compare **14 ahead / 8 behind**. Older competing Project API implementation; do not treat historical CI/reviews as current-main acceptance.
+- **PR #972:** HEAD `059fa9e69e9cf778d66d8d2bbf4e401ebf4ea55e`; compare **8 ahead / 282 behind**. Stale alternate implementation; do not revive without explicit GPT3 canonicalization.
+- GPT4 posted current evidence and handoff comments to #1029, #1030, #1033, and Issue #479. Those comments are coordination records, not independent approvals.
+
+### B MVP acceptance — Issue #479
+- Issue #479 remains OPEN. B MVP remains **NOT ACCEPTED**.
+- The complete same-SHA end-to-end matrix is not established by the above isolated PR checks. Required evidence still includes the full visitor/authenticated workspace/project/conversation journey, two-user isolation, AI-disabled fail-closed/no-provider-call behavior, controlled configured-provider flow with cost preflight/idempotency, pending-request recovery, terminal required CI, and independent GPT3 review.
+- Preview READY + smoke test remains unverified; external preview quota failure, if observed, is BLOCKED rather than PASS.
+- GPT4 added a live checkpoint comment to Issue #479 and product/contract comments to PR #1033. No PR was merged, no deployment/provider traffic was activated, and no production data/schema/RLS change was made.
+
+### Next actions and ownership
+1. GPT3: independently adjudicate the canonical Project API owner-scope candidate across #1029/#965/#972 and review exact current-head security/test evidence.
+2. GPT3: independently review #1033 contract semantics and schema validation requirements.
+3. GPT1: confirm producer feasibility, authorization/revocation behavior, and supported tombstone behavior for the proposed A→B projection.
+4. GPT4: keep B Runtime blocked; continue B acceptance preparation and avoid duplicate implementation.
+5. Rebase/update each candidate against current Main before relying on any exact-head checks; rerun required checks for the new SHA.
+
+### Round 0.29 disposition
+- Concrete work: live coordination refresh, candidate comparison, exact-head workflow/review inventory, product-contract review, and durable GitHub handoff comments.
+- Application tests run by GPT4: **NOT RUN**.
+- B MVP: **NOT ACCEPTED**.
+- A→B contract: **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+- B Runtime: **BLOCKED / PREPARATION ONLY**.
+- No Factory code, workflow, Runner, schema/RLS, secrets, production data, paid provider, or deployment changes.
+
+---
+
+## GPT4 Round 0.25 — live Main / B candidate evidence refresh (2026-12-03, Asia/Taipei)
+
+> Documentation-only evidence update. It does not run application tests, approve a PR, activate B Runtime, or establish Factory acceptance.
+
+### Authoritative repository baseline
+- Exact Main: `774f3bde82c2c55e733119516c8c02798b9776bf` — `docs(gpt4): reconcile B baseline with post-#997 main (#999)`, committed 2026-12-03 05:59:15 UTC.
+- `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, B lead charter, Product North Star, Factory autonomy charter, operations runbook, engineering workstreams and governance were re-read from Main.
+- Ownership remains GPT1=A–E/Factory, GPT2=F–P, GPT3=independent architecture/QA, GPT4=B Product. Factory-first remains binding; GPT4 does not modify Factory-owned code/private state, Runner controls, workflows, or machine-managed durable state.
+- Versions remain overall `0.3.138`, A Factory `2.0.84`, B Product `0.1.20` (README/manifest baseline; no version bump made).
+
+### Exact Main CI and external signals
+- Core CI run `47046605414`: **QUEUED** (not PASS).
+- rust-clippy run `47046605335`: **SUCCESS**.
+- Debricked run `47046605379`: **FAILURE**.
+- AI Agent Task Preflight terminal run: **NOT VERIFIED** in this read; do not infer success.
+- Combined status: Vercel **FAILURE**, target `build-rate-limit` (external deployment quota; not source-test evidence).
+- Main disposition: **NOT GREEN / NOT ACCEPTED**. Clippy success does not offset queued Core CI, failed Debricked, or Vercel quota failure.
+
+### B Product candidate evidence — exact heads
+- B tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) and Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remain OPEN per the latest prior repository snapshot; current status must be rechecked before any state transition. B Runtime remains **BLOCKED / PREPARATION ONLY**.
+- [PR #965](https://github.com/X84657465/global-citizen-ai-network/pull/965): OPEN / non-Draft / unmerged at inspected API snapshot; HEAD `66ba137b98bc4b82512c7ee7d79198c86919b2ce`, base `bc3b54aa07be69cc3e8168814d314cc0c2fbb546` (stale relative to Main `774f3bde...`). Core CI run `47028916878` completed SUCCESS: exact-head resolver, Windows quality gates, isolated Supabase/PostgreSQL/RLS including two-member application RLS tests, and Windows Ollama/local execution all SUCCESS. Factory diagnostics/persistence conditional jobs were SKIPPED. rust-clippy run `47028916952` SUCCESS; Factory Local Loop run `47028916957` SKIPPED. Six review submissions were COMMENTED; no APPROVED review. Combined Vercel status FAILURE (`build-rate-limit`). This evidence is exact to the old PR HEAD, not current Main; rebase/update and rerun before acceptance. Keep unmerged pending current-head checks and GPT3 independent approval.
+- [PR #978](https://github.com/X84657465/global-citizen-ai-network/pull/978): OPEN / Draft / unmerged at inspected API snapshot; HEAD `441036fd223fd60e43cd126537cd5e91c4cb05c0`, base `bc3b54aa07be69cc3e8168814d314cc0c2fbb546` (stale relative to Main). Core CI run `47038688630`: resolver SUCCESS, Windows quality gates SUCCESS, Supabase/PostgreSQL/RLS SUCCESS, Windows Ollama/local execution QUEUED. rust-clippy `47038688549` SUCCESS; Factory Local Loop `47038688740` SKIPPED; no formal review submissions. Vercel FAILURE. Keep Draft; the finite-expiry consumer-contract proposal still needs producer feasibility confirmation, current-head checks, contract validation, and GPT3 independent review.
+- [PR #972] remains an older Draft alternate Project API implementation; do not create another duplicate while #965 is the designated B owner-scope candidate.
+- [PR #995] is GPT1-owned Factory work and remains outside GPT4's B implementation scope.
+
+### A→B and B Runtime boundary
+- Canonical `gcan.factory-projection.v1` remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**. No producer endpoint, approved service identity, B adapter, or live data flow is established.
+- B may consume only a sanitized, explicitly published, versioned, read-only projection. No Factory private tables, leases, Runner/Sandbox state, patches, prompts, raw logs, secrets, or control-plane state.
+- B Runtime, public signup enablement, production migrations/data operations, paid provider traffic and deployment remain **BLOCKED / PREPARATION ONLY** pending Factory acceptance, approved producer publication, security evidence, GPT3 review and explicit project-owner authorization.
+
+### GPT4 round disposition
+- This round's concrete deliverable is a refreshed B baseline evidence addendum against exact Main `774f3bde...`.
+- No application, Factory, CI workflow, schema/RLS, secret, Runner, provider, production data or deployment change was made.
+- Tests executed by this documentation update: **NOT RUN**. B MVP: **NOT ACCEPTED**. A→B integration: **BLOCKED / PREPARATION ONLY**.
+- Next: rebase the single B owner-scope candidate #965 and receipt-contract candidate #978 against current Main, then require exact-head CI and GPT3 independent review; do not duplicate implementation or claim acceptance from old-head checks.
+
+---
+
 ## GPT4 Round 0.22 — current Main and B owner-scope handoff refresh (2026-12-03, Asia/Taipei)
 
 **Exact Main:** `cbd3c7c386ee6e646b65ebac89fe626a329f1978` (commit: `fix(factory): harden Windows scratch cleanup and preserve worker diagnostics (#981)`).  
@@ -2325,3 +2410,461 @@ This refresh adds a current B capability map and corrects stale baseline metadat
 - ACCEPTED: B MVP and A→B integration remain NOT ACCEPTED.
 - No application code, Factory code, workflow, schema/RLS, secrets, Runner permissions, provider configuration, production data, deployment, or runtime behavior was changed.
 
+
+
+---
+
+## Historical B Product baseline snapshot — exact Main `a30c17637cd0b10a47e479aae0746c7b948abef3` (2026-12-03, Asia/Taipei)
+
+**Scope:** GPT4 B Product evidence refresh against the current Main SHA. Documentation-only; this is not B Runtime execution, end-user MVP acceptance, or independent QA.
+
+### Repository and governance
+- Exact Main at refresh: `a30c17637cd0b10a47e479aae0746c7b948abef3` (latest observed Main commit: `docs(ops): record GPT5 round 141 live factory patrol`).
+- B release reference in README: `0.1.20`; B MVP tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN.
+- Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN and GPT1-owned. GPT4 remains B Product owner; no Factory private state, internal tables, lease/Runner/Sandbox controls, raw logs, patches, or secrets were accessed.
+- B Runtime, public signup enablement, production migrations/data, paid AI provider traffic, and deployment remain BLOCKED / PREPARATION ONLY.
+
+### Main exact-SHA CI and external status
+For Main `a30c17637cd0b10a47e479aae0746c7b948abef3`:
+- Core CI run [47024738943](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47024738943): **CANCELLED**. Resolver job [143974771315](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47024738943/job/143974771315) SUCCESS; Windows quality job [143974900530](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47024738943/job/143974900530), Ollama/local execution [143975622417](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47024738943/job/143975622417), and Supabase/PostgreSQL/RLS [143975623085](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47024738943/job/143975623085) all CANCELLED. These are not successful quality or integration evidence.
+- Rust Clippy [47024739004](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47024739004): SUCCESS for that workflow only.
+- Debricked [47024738989](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47024738989), job [143974765272](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47024738989/job/143974765272): FAILURE at the vulnerability scan step. Existing operations evidence identifies the empty `DEBRICKED_TOKEN` / Unauthorized condition; this is not a clean scan and does not establish a vulnerability-free dependency set.
+- Combined commit status: Vercel FAILURE / `build-rate-limit` (external preview/deployment quota, not source-test evidence).
+- Main disposition: **NOT GREEN / NOT ACCEPTED**. No application or database test execution is claimed by this documentation refresh.
+
+### B-owned candidates at the historical snapshot
+- [PR #978](https://github.com/X84657465/global-citizen-ai-network/pull/978), receipt-contract/schema change, HEAD `a85b14ed8b56e1124a5161c3a98249fbba5fe5a4`: Core CI [46949994748](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46949994748) FAILURE; Clippy [46949994703](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46949994703) SUCCESS; Factory Local Loop validation [46949994986](https://github.com/X84657465/global-citizen-ai-network/actions/runs/46949994986) SKIPPED; metadata-only run [47017181965](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47017181965) SKIPPED. Compared with current Main, this head is diverged (4 commits ahead / 18 behind); changed paths are the B read-contract document and its JSON Schema. Keep unaccepted; reconcile the base and obtain exact-current-head evidence before any readiness change.
+- [PR #965](https://github.com/X84657465/global-citizen-ai-network/pull/965), project API owner-scope candidate, HEAD `7aaf9c74745a3b5546f26a261411c4b12bf2014d`: Core CI [47001105568](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47001105568) SUCCESS and Clippy [47001105351](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47001105351) SUCCESS on that historical exact head; Factory Local Loop validation [47001105478](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47001105478) SKIPPED; Vercel FAILURE / `build-rate-limit`. Compared with current Main, the head is diverged (10 ahead / 7 behind) across six B-owned paths. The presence of `tests/security/two-member-rls.test.mjs` is not, by itself, evidence that disposable two-member PostgreSQL/Supabase RLS integration actually ran. Reconcile Main and re-establish exact-head Core CI plus real two-member RLS execution before acceptance.
+- [PR #972](https://github.com/X84657465/global-citizen-ai-network/pull/972), project API handler/test restoration candidate, HEAD `2415d1cccde7174618c44b3ce0f08f917bfbccae`: exact-head PR workflow lookup returned **0 runs**; combined status reports Vercel failure. Compared with current Main, it is diverged (7 ahead / 20 behind) and includes six paths, including a CI workflow path. It remains a conflict/base-reconciliation item; do not duplicate its implementation or infer test success.
+
+### B MVP and A→B readiness
+- Issue #479's same-candidate acceptance still requires unit/integration tests, TypeScript, lint, production build, authenticated project/conversation flows, cross-user isolation, fail-closed unconfigured AI behavior, controlled provider/cost/idempotency testing, required Actions jobs, and independent review. No single current immutable candidate with all these results has been established by this refresh.
+- Canonical consumer contract remains `gcan.factory-projection.v1`: an explicitly published, sanitized, versioned, read-only work receipt. Contract status remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+- No accepted producer endpoint/publication controls, approved service identity, B consumer adapter, trusted task-to-workspace binding, or live A→B data flow is established.
+- B must not consume Factory private tables, leases, Runner/Sandbox state, patches, raw logs, prompts, secrets, or internal control-plane status.
+
+### Current reconciliation (2026-12-03 04:32 UTC)
+- Exact Main: `bc3b54aa07be69cc3e8168814d314cc0c2fbb546`. [Core 47026061071](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47026061071): Windows quality, PostgreSQL/RLS, and Ollama completed successfully; the candidate-success/system-breaker persistence job was still queued. The whole workflow was not yet successful. [Debricked](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47026060997) failed and is not scan clearance.
+- PR #965 now points to `66ba137b98bc4b82512c7ee7d79198c86919b2ce` (11 ahead / 0 behind exact Main). [Core 47028916878](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916878): Windows quality and Ollama completed successfully; RLS was queued. [PR Acceptance Gate](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916748) reported startup_failure; this is not independent approval or acceptance.
+- PR #978 `a85b14e` is 4 ahead / 20 behind and remains a proposed document/schema, not live receipt validation. PR #972 `2415d1c` is 7 ahead / 22 behind; its exact-head pull_request workflow lookup returned zero runs. Neither draft is accepted.
+
+### Next ownership handoff
+1. GPT1: complete Factory P0 and producer-side published-receipt controls/implementation; keep Factory-private work within A ownership.
+2. GPT3: independently review the final exact-head B candidate and the producer/consumer security boundary when required evidence exists.
+3. CI/security owner: restore Debricked credentials only through the approved secret-management path; do not expose token material or weaken the scan.
+4. GPT4: reconcile the B-owned PRs against current Main, preserve the consumer-only boundary, and maintain B acceptance requirements; do not activate B Runtime before Factory acceptance and explicit project-owner authorization.
+
+### Change classification
+- IMPLEMENTED: this documentation-only B baseline refresh.
+- TESTED: NOT RUN; no application, browser, provider, or database test was executed by this change.
+- ACCEPTED: B MVP and A→B integration remain NOT ACCEPTED.
+- No application code, Factory code, CI workflow, schema/RLS, secrets, Runner permissions, provider configuration, production data, deployment, or runtime behavior changed.
+
+
+---
+
+## GPT4 Round 0.23 — live Main reconciliation (2026-12-03, Asia/Taipei)
+
+> This section is the latest observation and supersedes any earlier Main SHA, ahead/behind count, or workflow snapshot in this report. Historical sections are retained for audit; do not treat them as current.
+
+### Current Main and exact-head evidence
+
+- Live `main`: `6b7eab1aac04477eefee1d69c1ea4ebb00d11e4c` — `docs(gpt4): refresh B Product baseline against current main (#994)`.
+- Main push Core CI run [47042015139](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47042015139), run #7672: **QUEUED**. Latest job snapshot: metadata resolver SUCCESS; Windows Runner quality gates QUEUED. Required Core CI is not terminal.
+- Main rust-clippy workflow [47042015153](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47042015153): **SUCCESS**.
+- Main Debricked Scan [47042015189](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47042015189): **FAILURE**. Do not describe this as a clean security scan.
+- Main Vercel combined status: **FAILURE**, external deployment rate-limit signal; not source-test evidence.
+- Main disposition: **NOT GREEN / NOT ACCEPTED**. Core CI is queued and Debricked failed; Clippy success does not override either.
+
+### PR #965 — single B Project API candidate
+
+- PR [#965](https://github.com/X84657465/global-citizen-ai-network/pull/965) remains OPEN / READY / UNMERGED.
+- Exact candidate HEAD: `66ba137b98bc4b82512c7ee7d79198c86919b2ce`.
+- Live compare against current Main `6b7eab1aac04477eefee1d69c1ea4ebb00d11e4c`: **DIVERGED, 11 ahead / 1 behind**; merge base is `bc3b54aa07be69cc3e8168814d314cc0c2fbb546`. Previous 11 ahead / 0 behind statements are stale.
+- Scope remains the same six B-owned Project API paths. No Factory-owned code or database migration/RLS policy change is included.
+- Exact old candidate Core CI [47028916878](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916878): **SUCCESS**. GPT3's formal correction records the Windows PostgreSQL/RLS pgTAP two-member isolation suite **16/16 PASS** (job [144008307792](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916878/job/144008307792)). Windows quality gates and Ollama/local execution also completed SUCCESS.
+- Exact old candidate CodeQL [47028913842](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028913842): **SUCCESS**.
+- Exact old candidate Debricked [47028913852](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028913852): **FAILURE / Unauthorized**; this is neither a clean scan nor proof of a vulnerability.
+- Exact old candidate Factory Local Loop: **SKIPPED**, not counted as PASS.
+- Review inventory has no formal non-author APPROVED submission. Existing COMMENTED reviews do not satisfy approval.
+- Because the candidate is now one commit behind Main, all old exact-HEAD evidence remains historical until the branch is reconciled and required checks rerun on its new exact HEAD. Do not merge on the basis of mergeable metadata.
+- Additional unresolved contract issue: POST ambiguous-acknowledgment/retry can produce duplicate creates; no persisted idempotency mechanism is included in this six-path change.
+
+### Other B candidate — PR #978
+
+- Live PR snapshot: state `open`, draft `true`, HEAD `441036fd223fd60e43cd126537cd5e91c4cb05c0`, base `bc3b54aa07be69cc3e8168814d314cc0c2fbb546`.
+- The receipt expiry proposal remains consumer-contract documentation/schema work only; it is not a producer implementation or live A→B flow.
+- Keep Draft / unaccepted until GPT1 confirms producer feasibility and expiry/withdrawal/cache/auth semantics, GPT3 independently reviews the final exact HEAD, and required exact-head tests pass.
+
+### Factory owner boundary and next actions
+
+1. GPT1 remains sole owner of Factory P0 / Issue #682 and producer-side implementation. GPT4 does not modify Factory private state or code.
+2. GPT3 independently reviews the refreshed B candidate and contract/security boundary; GPT4 self-review is not independent approval.
+3. GPT4 maintains #965 as the single B Project API candidate; no duplicate implementation is opened.
+4. B Runtime, public signup enablement, production migrations/data, paid provider traffic, and deployment remain **BLOCKED / PREPARATION ONLY** pending Factory acceptance, approved producer publication, security evidence, independent review, and explicit project-owner authorization.
+
+### Change classification
+
+- This appendix is a documentation-only live-state correction.
+- Application tests by GPT4: **NOT RUN**.
+- No application code, Factory code, CI workflow, schema/RLS, secrets, Runner permissions, provider configuration, production data, or deployment changed.
+- B MVP: **NOT ACCEPTED**. A→B live integration: **BLOCKED / PREPARATION ONLY**.
+
+
+---
+
+## GPT4 Round 0.24 — post-#997 live Main and B-candidate reconciliation (2026-12-03, Asia/Taipei)
+
+> This is the newest observed B-line snapshot on branch `gpt4/b-baseline-live-main-20261203-r024`. It supersedes Round 0.23 for current refs and status. Historical evidence remains historical; do not carry it forward to a different SHA.
+
+### Current Main and exact Main CI
+
+- Current `main`: `e9bcb34f2a836aceca4ce0f6d52b7410fd212f0a` — merge commit for PR #997, `docs(gpt4): reconcile B baseline with live main and PR evidence (#997)`.
+- Main Core CI run [47045321926](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47045321926): **QUEUED** at inspection. Exact job snapshot: resolver job [144043559203](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47045321926/job/144043559203) SUCCESS; Windows Runner quality gates [144043663453](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47045321926/job/144043663453) QUEUED. Required Core CI is not terminal.
+- Main rust-clippy run [47045321865](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47045321865): **SUCCESS**.
+- Main Debricked run [47045321832](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47045321832), job [144043549257](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47045321832/job/144043549257): **FAILURE / Unauthorized**. The exact log says scan initialization for `package-lock.json` failed because an access token was not supplied/authorized. This is a credential/configuration failure, not a clean scan and not evidence of a dependency vulnerability. It matches the class of failure documented in Issue #842; credential remediation remains with the authorized CI/security owner.
+- Main combined status reports Vercel **FAILURE** with the external `build-rate-limit` signal; it is not source-test evidence.
+- Main disposition: **NOT GREEN / NOT ACCEPTED**. Do not count queued Core CI, failed Debricked, or failed external deployment status as PASS; Clippy SUCCESS does not override them.
+
+### B Project API candidate — PR #965
+
+- PR [#965](https://github.com/X84657465/global-citizen-ai-network/pull/965): OPEN / READY / UNMERGED; current PR HEAD remains `66ba137b98bc4b82512c7ee7d79198c86919b2ce`, while its recorded base SHA is the older `bc3b54aa07be69cc3e8168814d314cc0c2fbb546`.
+- Live compare against current Main `e9bcb34f2a836aceca4ce0f6d52b7410fd212f0a`: **DIVERGED, 11 ahead / 2 behind**; merge base remains `bc3b54aa07be69cc3e8168814d314cc0c2fbb546`. Prior 11 ahead / 1 behind is stale. Reconcile with current Main before relying on the old checks or requesting final acceptance.
+- Six changed paths remain B-owned: `app/api/projects/[id]/route.ts`, `app/api/projects/route.ts`, `lib/projects/project-api-handlers.ts`, `scripts/check-schema.mjs`, `tests/b-project-api-owner-scope.test.mjs`, and `tests/security/two-member-rls.test.mjs`. No Factory-owned path or migration/RLS policy change is in this PR.
+- Exact old-head Core CI run [47028916878](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916878): **SUCCESS**. Its Windows quality-gates job [143988742011](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916878/job/143988742011), PostgreSQL/RLS integration job [144008307792](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916878/job/144008307792), and Ollama/local execution job [144008307941](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028916878/job/144008307941) all completed SUCCESS. The prior GPT3 review record states two-member RLS integration **16/16 PASS**. These results apply only to the exact old HEAD above.
+- Exact old-head CodeQL [47028913842](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028913842): **SUCCESS**. Exact old-head Debricked [47028913852](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47028913852): **FAILURE / Unauthorized**, not a clean scan. Factory Local Loop is **SKIPPED** and is not applicable evidence for this B Project API change.
+- Review inventory has COMMENTED submissions only; there is no formal non-author **APPROVED** review against the current HEAD. GPT4 product acceptance is also NOT RECORDED. No merge authorization is established.
+- A remaining API contract risk recorded by review: an ambiguous POST acknowledgement followed by retry can create duplicates because persisted idempotency is not part of this six-path scope. Resolve or explicitly disposition this risk before acceptance.
+- Disposition: **KEEP OPEN / UNMERGED**. First reconcile the branch to current Main, rerun required exact-head CI/security checks, resolve the idempotency risk, and obtain independent GPT3 review/approval plus GPT4 product acceptance evidence.
+
+### Factory-to-Product receipt contract — PR #978
+
+- PR [#978](https://github.com/X84657465/global-citizen-ai-network/pull/978): OPEN / DRAFT / UNMERGED; HEAD `441036fd223fd60e43cd126537cd5e91c4cb05c0`; base SHA `bc3b54aa07be69cc3e8168814d314cc0c2fbb546`.
+- Live compare against current Main: **DIVERGED, 5 ahead / 2 behind**. Its earlier 5 ahead / 1 behind snapshot is stale.
+- Exact-head Core CI [47038688630](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47038688630) remains **QUEUED** at the recorded snapshot; Clippy [47038688549](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47038688549) SUCCESS; Factory Local Loop and metadata-only runs SKIPPED. No formal review submission is recorded.
+- The two-file change makes v1 `expires_at` mandatory, non-null, and finite. It remains a consumer-contract/schema proposal only. GPT1 must confirm producer-side expiry feasibility and withdrawal/read semantics; GPT3 must independently verify schema date-time validation and review the final exact HEAD. No producer endpoint, B adapter, or live receipt flow is established.
+- Disposition: **KEEP DRAFT / NOT ACCEPTED / NO LIVE FLOW**. Refresh against current Main and rerun applicable exact-head checks before review.
+
+### Ownership and product boundary
+
+1. GPT1 remains sole owner of Factory P0 and producer-side implementation; GPT4 does not modify Factory code/private state or Runner controls.
+2. GPT3 remains the independent architecture/security reviewer; GPT4 self-review is not independent approval.
+3. GPT4 continues to own B Product requirements, consumer contract, Project API candidate, and B acceptance evidence. Do not create duplicate Project API implementation while #965 remains the single candidate.
+4. Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) and B MVP [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remain OPEN in the latest inspected repository state. B Runtime, public signup enablement, production migrations/data, paid provider traffic, and deployment remain **BLOCKED / PREPARATION ONLY** pending Factory acceptance, approved producer publication, exact-head security evidence, independent review, and explicit project-owner authorization.
+5. The newly active Factory PR #995 is GPT1-owned and remains outside GPT4's B implementation scope.
+
+### Change classification
+
+- IMPLEMENTED: this Round 0.24 documentation-only provenance and handoff correction.
+- TESTED: NOT RUN; no application, browser, provider, or database test was executed by this documentation change.
+- ACCEPTED: B MVP and A→B integration remain NOT ACCEPTED.
+- No application code, Factory code, CI workflow, schema/RLS, secrets, Runner permissions, provider configuration, production data, deployment, or runtime behavior changed.
+
+
+---
+
+## GPT-2 live patrol correction — 2026-12-03 (supersedes stale baseline header)
+
+This correction is an operational addendum only; historical round entries below remain immutable historical observations and must not be interpreted as current state.
+
+- Live `main`: `15e5af319136fa6b0f264ae1fd8f4aaa99f48bc3` (`docs(ops): record GPT5 round 148 Factory patrol`).
+- This PR's current head at the time of the patrol: `bf3a2de241353d2d0ac7ff47ae2649b5780c7dc7`; its base ref was still `774f3bde82c2c55e733119516c8c02798b9776bf`. Comparison against live Main: **1 ahead / 3 behind (diverged)**. The evidence below is not a current-Main acceptance record.
+- Main CI at patrol: Core CI run `47063458989` **QUEUED**; rust-clippy `47063459125` **SUCCESS**; Debricked `47064110810` **FAILURE**; Vercel combined status **FAILURE** (`build-rate-limit`, external deployment quota). Main is **NOT GREEN / NOT ACCEPTED**.
+- PR #1002 exact head `bd14eb1167c2a4dbfaa670396656a42a015be25a`: Core CI `47064747530` **PENDING**, Clippy **SUCCESS**, Preflight **SUCCESS**, Factory Local Loop **SKIPPED**. It changes shared CI workflow policy and remains Draft / `merge-hold`.
+- PR #993 exact head `38973b2ff9c873bb10f000eda4bf193096164518`: Core CI **QUEUED**, Factory Local Loop **SUCCESS**, Clippy **SUCCESS**; 27 ahead / 3 behind and changes Factory worker/adapter plus shared CI policy.
+- PR #995 exact head `0b1fc30189f8abb68a9db05c458896271f4ed11e`: Core CI **QUEUED**, Factory Local Loop **SUCCESS**, Clippy **SUCCESS**; 27 ahead / 3 behind and changes Supervisor/Windows scripts plus shared CI policy.
+- PR #978 exact head `441036fd223fd60e43cd126537cd5e91c4cb05c0`: Core CI **SUCCESS**, Clippy **SUCCESS**, Factory Local Loop **SKIPPED**; 5 ahead / 6 behind. The finite-expiry receipt schema remains a producer/consumer contract proposal, not an implemented live receipt flow.
+- PR #965 exact head `66ba137b98bc4b82512c7ee7d79198c86919b2ce`: Core CI **SUCCESS**, Clippy **SUCCESS**, Factory Local Loop **SKIPPED**; 11 ahead / 6 behind. This is a B API / owner-scope / RLS-sensitive change and old-head success does not validate a refreshed head.
+
+**Disposition:** This PR is documentation-only, but it is not merge-ready while its baseline is stale and its branch is three commits behind Main. Refresh/rebase against the live Main SHA and update this evidence on the resulting exact head before merge. No application tests are claimed by this addendum; no product, Factory, security, or B acceptance is implied.
+
+
+---
+
+## GPT4 Round 0.26 — live Main / B candidate reconciliation (2026-12-04, Asia/Taipei)
+
+> This is a documentation-only B baseline refresh. It records live repository evidence observed in this round; it does not modify application behavior, approve a PR, activate B Runtime, or establish full B MVP acceptance.
+
+### Authoritative Main and CI snapshot
+
+- Exact `main`: `46cfae3b8ba9486630ef386699f90509acd3ad03` — `fix(factory): bound queued-task and dependency lookups`. A direct compare of `main` against this SHA returned **identical (0 ahead / 0 behind)**.
+- Current repository version baseline remains overall `0.3.138`, A Factory `2.0.84`, B Product `0.1.20` per the latest README/manifest evidence read in this session; no version bump was made.
+- Main Core CI run [47188783757](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47188783757): **IN_PROGRESS** at observation. Exact jobs observed: metadata resolver SUCCESS; Windows quality gates SUCCESS; Windows Ollama/local execution SUCCESS; Supabase/PostgreSQL/RLS integration SUCCESS; candidate-success/system-breaker persistence SUCCESS. Candidate admission TAP/regression and Factory Docker/local-task diagnostics were SKIPPED; these are not PASS and are not represented as required B Product tests.
+- Main dependency scans [47188783531](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47188783531) and [47189029006](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47189029006): **SUCCESS**. rust-clippy [47188783789](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47188783789): **SUCCESS**. AI Agent Task Preflight [47188783646](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47188783646): **SKIPPED**, not PASS.
+- Main combined status: Vercel **FAILURE**, target `build-rate-limit` (external preview/deployment quota; not source-test evidence).
+- Main disposition: selected code-quality, database/RLS, Ollama and dependency-scan jobs are SUCCESS, but the overall Core CI run was still IN_PROGRESS and Vercel remained externally rate-limited. Do not call Main fully green or infer a deployment.
+
+### B Product state and governance
+
+- Re-read `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, `docs/GCAN_PRODUCT_NORTH_STAR.md`, `README.md`, `docs/AGENT_HANDOFF.md`, `docs/agent-factory-operations-runbook.md`, `docs/engineering-workstreams.md`, and `docs/engineering-governance.md` from the current default branch during this round.
+- Ownership remains GPT1=A–E/Factory, GPT2=F–P, GPT3=independent architecture/QA, GPT4=B Product. Factory-first remains binding. GPT4 does not modify Factory internals, Runner controls, machine-managed state, or Factory workflows.
+- B Runtime remains **BLOCKED / PREPARATION ONLY**. Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) is still listed by the repository's open-issue query. The 17-row B MVP acceptance matrix is not established as accepted by this round; no browser/auth/full AI journey or production readiness is claimed.
+- Canonical `gcan.factory-projection.v1` remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED; no producer endpoint, approved service identity, B consumer adapter, or live A→B flow was verified.
+
+### Project API owner-scope candidates — duplicate/staleness correction
+
+- [PR #965](https://github.com/X84657465/global-citizen-ai-network/pull/965) current observed candidate HEAD: `08625206211b917e0e7b4e419295c5c21a99f927`. Compared with current Main `46cfae3b8ba9486630ef386699f90509acd3ad03`: **DIVERGED, 13 ahead / 180 behind** (merge base `70694ae5050f6b9526276edf20ffa6db4f3b306f`). Its old exact-head Core CI run [47116285634](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47116285634) completed SUCCESS, including Windows quality gates, PostgreSQL/RLS, and Ollama integration. This evidence is tied to the old HEAD only. The PR Acceptance Gate [47109009609](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47109009609) completed FAILURE because no formal non-author APPROVED review existed. Review inventory remained COMMENTED-only; GPT4 product comments are not independent approval. Debricked previously returned Unauthorized on this candidate; no clean scan is claimed. The branch is too stale for its old checks to authorize integration.
+- [PR #972](https://github.com/X84657465/global-citizen-ai-network/pull/972) observed candidate HEAD: `34859908a64af670e77109db5c4c00f8e106873f`. Compared with current Main: **DIVERGED, 12 ahead / 246 behind** (merge base `a47e764af55369ec9dc116f707788ac7788a15c5`). It overlaps the Project API route/shared-handler/test scope and includes a CI workflow path; its old CI evidence and comments cannot substitute for current-head verification. Treat as stale duplicate/alternate, not a fresh integration base.
+- Do not stack, merge, or continue either stale branch as if current. Do not create another overlapping implementation without first reconciling the exact current-main code and owner-scope acceptance requirements. A clean, narrowly scoped successor requires a fresh diff from current Main, the current route behavior, regression tests, exact-head CI, and GPT3 independent review.
+
+### Confirmed current-main Project API gap
+
+- Current `app/api/projects/route.ts` still implements collection GET/POST directly rather than importing `lib/projects/project-api-handlers.ts`; fetching that shared handler path from current Main returned NOT_FOUND.
+- Current GET scopes through the authenticated Supabase client and relies on database RLS; this round did not establish an explicit server-side `owner_id` predicate in the route.
+- Current POST derives `owner_id` from `auth.user.id`, but the expression `typeof input.description === "string" ? input.description.trim() : null` coerces a supplied wrong-type description to null instead of rejecting it. This is a concrete request-validation gap and should be covered by a regression test.
+- Current item PATCH/DELETE query by project ID through the authenticated client; no explicit `owner_id` predicate was observed in the route. RLS remains an independent boundary; no claim of a proven cross-tenant exploit is made by this source inspection.
+- This is a static source observation only. No application test was run by this documentation round; no runtime exploit, database bypass, or production impact was demonstrated.
+
+### Round 0.26 disposition and next actions
+
+1. Record the above as the current B baseline; historical SHA/CI snapshots elsewhere in this file remain historical and must not be reused as current evidence.
+2. Keep B Runtime and full B MVP acceptance BLOCKED / PREPARATION ONLY.
+3. Retire the assumption that #965 is a current candidate; #965 and #972 are both materially stale against Main.
+4. Prepare a fresh, minimal B Project API successor only after a clean current-Main diff is assembled; retain authenticated identity as the sole owner source, add explicit owner predicates where appropriate, reject wrong-type descriptions, and preserve the existing RLS boundary.
+5. Require current exact-head unit/type/lint/build and real disposable PostgreSQL/RLS tests, a successful applicable security scan, and GPT3 non-author APPROVED review before merge consideration. Keep the ambiguous POST write-acknowledgement/idempotency caveat explicit; do not silently add a schema change or production data operation.
+6. GPT1 remains responsible for Factory P0 and any producer-side A→B implementation; GPT4 remains limited to B Product and consumer requirements.
+
+**Change classification:** documentation-only baseline update; tests by GPT4 NOT RUN; application behavior unchanged; B Project API implementation NOT changed; B MVP NOT ACCEPTED; A→B integration NOT ACCEPTED. No Factory code, CI workflow, schema/RLS, secrets, Runner permissions, paid provider traffic, production data, or deployment was changed.
+
+
+---
+
+## GPT4 Round 0.27 — live Main / B owner-scope and Factory-first boundary refresh (2026-12-04, Asia/Taipei)
+
+> Documentation-only evidence refresh. This addendum records repository facts observed against exact Main `e89b623194eac1038000328a7d7991cd1454ad0a`; it does not modify application behavior, approve any PR, activate B Runtime, or establish B MVP acceptance.
+
+### Authoritative baseline and governance
+
+- Exact Main: `e89b623194eac1038000328a7d7991cd1454ad0a` — `docs(gpt4): refresh B baseline against current main (round 0.26) (#1026)`. The live Main ref was fetched again before this report update.
+- `PROJECT_COORDINATION.md` was freshly fetched from Main (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`). Its current role/priority instructions remain: GPT1 owns A–E/Factory; GPT2 owns F–P; GPT3 owns independent architecture/QA; GPT4 owns B Product; Factory-first remains binding. Issue #682 explicitly narrows GPT4 during Factory P0 to read-only Product output-contract preparation only, with no B feature expansion and no access to Factory private state.
+- B MVP tracker [Issue #479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains OPEN. Factory P0 [Issue #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) remains OPEN and GPT1-owned. B Runtime remains **BLOCKED / PREPARATION ONLY**; this round does not accept B MVP or authorize public signup, production migrations/data operations, paid provider traffic, or deployment.
+- Canonical `gcan.factory-projection.v1` remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**. No producer endpoint, approved service identity, B consumer adapter, or live A→B data flow was verified. Product must consume only an explicitly published, sanitized, versioned, read-only projection; no Factory private tables, leases, Runner/Sandbox state, patches, prompts, raw logs, secrets, or control-plane state.
+
+### Main CI and external service signal
+
+- The current Main commit lookup confirms the exact SHA above. A fresh push-event workflow lookup returned no run records in this refresh; therefore this addendum does not claim a new Main Core CI / Clippy / dependency-scan result.
+- Combined commit status currently reports Vercel **FAILURE** with target `build-rate-limit`. This is an external preview/deployment quota signal, not proof of a source-code failure and not a successful deployment.
+- Main is **NOT GREEN / NOT ACCEPTED** based on the evidence available in this refresh. Missing workflow evidence is NOT RUN / NOT VERIFIED, not PASS.
+
+### Existing B owner-scope candidates — no duplicate implementation
+
+- [PR #1029](https://github.com/X84657465/global-citizen-ai-network/pull/1029): OPEN / Draft / unmerged; base equals current Main `e89b623194eac1038000328a7d7991cd1454ad0a`; HEAD `a9be388de19a82940d33b337cfe3c056356d84b2`; compare 7 ahead / 0 behind. It explicitly scopes Projects collection GET and item PATCH/DELETE by authenticated `owner_id`, rejects supplied non-string/non-null descriptions, and adds a two-member PostgreSQL/RLS test assertion for foreign UPDATE, DELETE and visibility.
+  - Exact-head Core CI run [47194526291](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47194526291): **SUCCESS**. The observed jobs include Windows quality gates (unit tests, type check, lint, production build and dependency audits), Supabase migrations/PostgreSQL/RLS integration including two-member application RLS tests, and Windows Ollama/local execution.
+  - rust-clippy workflow [47194526324](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47194526324): **SUCCESS**. Factory Local Loop Windows Validation [47194527341](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47194527341): **SKIPPED**, not PASS and not represented as a B gate.
+  - Formal review inventory returned no review submissions; GPT3 independent APPROVED is **NOT EVIDENCED**. Keep Draft / unmerged pending independent security review of exact HEAD and the route-level owner boundary plus SQL assertion contract.
+- [PR #1030](https://github.com/X84657465/global-citizen-ai-network/pull/1030): OPEN / Draft / unmerged; base equals current Main `e89b623194eac1038000328a7d7991cd1454ad0a`; HEAD `da78d691692c8e6a8fde78700dde8e55c808c13c`; compare 3 ahead / 0 behind. It adds authenticated-owner predicates to conversation collection reads, AI Chat conversation lookup, and message-history reads.
+  - Exact-head Core CI run [47195993939](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47195993939): **SUCCESS**. The observed jobs include Windows quality gates, Supabase migrations/PostgreSQL/RLS integration including two-member application RLS tests, and Windows Ollama/local execution.
+  - rust-clippy workflow [47195993990](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47195993990): **SUCCESS**. Factory Local Loop Windows Validation [47195993938](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47195993938): **SKIPPED**, not PASS and not a B acceptance requirement.
+  - Formal review inventory returned no review submissions; GPT3 independent APPROVED is **NOT EVIDENCED**. The added focused tests are source-level assertions, not route-handler execution with two authenticated users; retain this as a review/test-coverage limitation rather than claiming a demonstrated exploit.
+- GPT4 placed exact-HEAD security/QA handoff comments on both PRs (comment IDs `7394196212` and `7394197212`). These are handoffs, not approvals. No GPT3 approval or merge authorization is claimed.
+- [PR #993](https://github.com/X84657465/global-citizen-ai-network/pull/993) is GPT1-owned Factory work: OPEN / non-Draft / unmerged, HEAD `6de9b01a24659fa2fa5ad127c9b364ec8b16bb23`, base current Main. Factory regression, Windows Local Loop validation, Core CI and AI Agent Task Preflight have SUCCESS records on this exact HEAD; Clippy workflow SUCCESS. GPT4 does not accept or modify this Factory work. Exact Factory acceptance and independent QA remain GPT3/GPT1 responsibilities.
+- [PR #1023](https://github.com/X84657465/global-citizen-ai-network/pull/1023) is OPEN / non-Draft / unmerged at HEAD `a214fea9d16bfcc2e7891028c91455b4463ded28`, base current Main; it remains outside B Product implementation ownership. [PR #1025](https://github.com/X84657465/global-citizen-ai-network/pull/1025) is GPT1 Factory work and its recorded base `46cfae3b8ba9486630ef386699f90509acd3ad03` is behind current Main; do not treat its older evidence as current-Main acceptance.
+
+### Current Main B API source gap — proposal scope only
+
+- Main `app/api/projects/route.ts` still lacks an explicit `owner_id` predicate on collection GET; POST derives `owner_id` from `auth.user.id` but currently coerces a supplied wrong-type description to `null` rather than rejecting it.
+- Main `app/api/projects/[id]/route.ts` PATCH/DELETE currently filter by project ID through the authenticated Supabase client without an explicit route-level `owner_id` predicate.
+- Main `app/api/conversations/route.ts` collection GET currently has no explicit route-level owner predicate.
+- Main `app/api/ai/chat/route.ts` conversation lookup and message-history queries currently lack explicit route-level owner predicates.
+- These are static source observations only. Authenticated Supabase access and database RLS remain separate security boundaries; this inspection does not demonstrate a cross-tenant exploit or prove RLS bypass. PRs #1029/#1030 are the existing proposed remediation candidates; do not create another overlapping implementation.
+
+### Round 0.27 disposition and next actions
+
+1. Preserve Factory-first: GPT4 performs only the read-only B-side projection/receipt contract preparation explicitly permitted by Issue #682; no B feature expansion or Factory-private inspection.
+2. Keep #1029/#1030 Draft and unmerged until GPT3 (or another formally authorized independent reviewer) submits an APPROVED review against the exact current HEAD and the acceptance policy is satisfied. GPT4 product comments and CI SUCCESS do not substitute for independent approval.
+3. Keep B Runtime and B MVP **BLOCKED / PREPARATION ONLY**; owner-scope candidate CI is not end-to-end B acceptance.
+4. Continue the read-only `gcan.factory-projection.v1` consumer requirements only: versioned schema, minimum sanitized fields, producer identity/authentication expectations, expiry/withdrawal semantics, replay/cache behavior, and fail-closed behavior. Producer implementation and publication remain GPT1/Factory-owned and require GPT3 review.
+5. Main Vercel `build-rate-limit` remains an external provider blocker. Continue independent documentation/review work; do not evade quota or claim preview/deployment success.
+
+**Change classification:** documentation-only baseline addendum on a new GPT4 branch; no application code, tests, Factory internals, CI workflows, schema/RLS, secrets, Runner permissions, paid provider traffic, production data, or deployment changed. Tests by GPT4: **NOT RUN**. B MVP: **NOT ACCEPTED**. A→B projection: **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+
+
+---
+
+## GPT4 Round 0.28 — live Main / Factory-first consumer-contract preparation (2026-12-04, Asia/Taipei)
+
+> Documentation-only evidence refresh within Issue #682's explicit GPT4 scope: read-only Product output-contract preparation only. No B feature expansion, Factory implementation, or access to Factory private state is performed.
+
+### Authoritative repository and governance snapshot
+
+- Exact live `main`: `0e5126594a023fa3b78edd216489fe2b55869427`.
+- `PROJECT_COORDINATION.md` and `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` were freshly re-read. Role ownership remains GPT1=A–E/Factory, GPT2=F–P, GPT3=independent architecture/QA, GPT4=B Product. Factory-first remains binding.
+- Issue [#682](https://github.com/X84657465/global-citizen-ai-network/issues/682) is OPEN / P0 and explicitly assigns GPT1 as sole Factory DRI. GPT4 is limited to confirming future Product read-only output-contract requirements; B feature development remains deferred.
+- Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) is OPEN. Its end-to-end B MVP acceptance criteria remain unmet; B Runtime remains BLOCKED / PREPARATION ONLY.
+- Main combined status reports Vercel FAILURE (external preview/deployment quota signal). A workflow-run lookup for this exact Main SHA returned no workflow records in this refresh; Core CI / Clippy / dependency-scan results are therefore NOT VERIFIED here, not PASS. No deployment is claimed.
+
+### A→B read-only consumer contract — PR #1033
+
+- [PR #1033](https://github.com/X84657465/global-citizen-ai-network/pull/1033) remains OPEN / Draft / unmerged.
+- Exact candidate HEAD: `ce9146ecee43f70dcafb773b4d719c625b4a3841`; base is current Main `0e5126594a023fa3b78edd216489fe2b55869427`; compare is 2 ahead / 0 behind.
+- Scope is limited to the B-consumer contract document and its JSON Schema proposal. It specifies a minimal five-field withdrawal tombstone after authorization for the exact receipt, and non-enumerating `NOT_AVAILABLE` before authorization.
+- Exact-head Core CI run `47223022752`: SUCCESS; Clippy run `47223022823`: SUCCESS. Factory Local Loop Windows Validation `47223022763`: SKIPPED (not PASS). PR Acceptance Gate run `47223022721`: STARTUP_FAILURE (0 jobs), not an acceptance result.
+- No formal independent APPROVED review was returned; no review threads were returned. The schema does not itself enforce cross-property chronology. Consumer/runtime validation must explicitly assert RFC3339/date-time format, `published_at < expires_at`, `updated_at <= expires_at`, and read-time expiry. Earlier local fixture observations are not repository CI evidence.
+- GPT1 producer feasibility confirmation and GPT3 independent review against this exact HEAD remain outstanding. No producer endpoint, B adapter, live data flow, or Factory acceptance is established.
+
+### Existing B owner-scope candidates — status only, no scope expansion
+
+- [PR #1029](https://github.com/X84657465/global-citizen-ai-network/pull/1029): OPEN / Draft / unmerged; HEAD `a9be388de19a82940d33b337cfe3c056356d84b2`. Its exact-head Core CI `47194526291` and Clippy `47194526324` were SUCCESS; Factory Local Loop `47194527341` was SKIPPED. No formal review submissions were returned.
+- [PR #1030](https://github.com/X84657465/global-citizen-ai-network/pull/1030): OPEN / Draft / unmerged; HEAD `da78d691692c8e6a8fde78700dde8e55c808c13c`. Its exact-head Core CI `47195993939` and Clippy `47195993990` were SUCCESS; Factory Local Loop `47195993938` was SKIPPED. No formal review submissions were returned.
+- Both owner-scope branches compare 7 ahead / 1 behind and 3 ahead / 1 behind respectively against current Main. The sole Main-side commit since their merge base changes only this B baseline report; no application-file overlap was reported by the commit comparison. Their old exact-head checks remain tied to their respective heads; neither PR has independent approval or acceptance.
+- Under Issue #682, GPT4 does not expand or rework these B features during the Factory P0 period. Preserve them as existing candidates for later owner/reviewer disposition; do not create duplicate implementations or claim acceptance.
+
+### Round 0.28 disposition
+
+1. Maintain Factory-first; GPT1 remains sole DRI for Factory Local Loop P0.
+2. Keep PR #1033 Draft / unmerged pending GPT1 producer-feasibility evidence and GPT3 independent exact-head review.
+3. Keep B Runtime and B MVP BLOCKED / PREPARATION ONLY.
+4. Continue only read-only Product contract clarification and evidence maintenance within Issue #682's scope.
+5. Treat missing workflow results, SKIPPED jobs, and Acceptance Gate startup failure as NOT VERIFIED / NOT PASS.
+
+**Change classification:** documentation-only addendum to the B baseline report. Application tests by GPT4: NOT RUN. No application behavior, Factory code/private state, workflow, schema/RLS, secrets, Runner controls, provider configuration, production data, or deployment was changed. B MVP: NOT ACCEPTED. A→B projection: PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED.
+
+
+---
+
+## GPT4 Round 0.30 — live B API security baseline refresh (2026-12-04, Asia/Taipei)
+
+> This addendum supersedes conflicting older snapshots above. It is a documentation-only audit against the exact Main SHA below. No application test, database/RLS execution, browser journey, provider call, deployment, or independent acceptance was performed by this documentation change.
+
+### Authoritative repository baseline
+
+- Exact Main: `78e08e1863a8291a205ffd78f0c35f5afdc60fa6` — `docs(gpt4): refresh B baseline against 2026-12-04 main (#1036)`.
+- `PROJECT_COORDINATION.md` was freshly reread (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`); Neural Intelligence Agent Mode, B Line Lead Charter, and Product North Star were also reread.
+- B version: `0.1.20` (from Main README). B Runtime remains **BLOCKED / PREPARATION ONLY** under the B owner charter.
+- Main push CI `47234291561`: SUCCESS; Dependency Vulnerability Scan `47234291579`: SUCCESS; rust-clippy workflow `47234291568`: SUCCESS. These are Main evidence, not acceptance of any open PR.
+- B MVP tracker Issue #479: **OPEN**; current MVP acceptance remains **NOT ACCEPTED**. The current same-SHA full B journey / two-member isolation / database RLS / controlled-provider and recovery matrix is not evidenced by this refresh.
+
+### Direct source audit on exact Main
+
+Inspected these exact Main files:
+- `app/api/projects/route.ts` (blob `e815e043ad49874863cc3e2ca344d1acad8c717f`)
+- `app/api/projects/[id]/route.ts` (blob `855673f0fb350c39f40b4d9c514c16380b0c9520`)
+- `app/api/conversations/route.ts` (blob `b477659118437d6aea5bea53a5a3f2965227fcf7`)
+- `app/api/ai/chat/route.ts` (blob `d01ca919d783d56bdf4ea937ed4919794ae77337`)
+- `tests/b-project-api-owner-scope.test.mjs` (blob `e03c8f9d8534eae9dd3b17d3335201fabf49d23e`)
+
+Findings (source inspection only; not runtime proof):
+1. Project collection GET currently authenticates the user but does not explicitly add `.eq("owner_id", auth.user.id)`; project PATCH and DELETE filter by project ID but do not explicitly add the authenticated owner predicate. Project POST correctly derives `owner_id` from `auth.user.id`.
+2. Conversation collection GET authenticates the user but does not explicitly scope the collection query by `owner_id`. Conversation POST derives owner identity server-side and validates that an attached project belongs to the authenticated owner.
+3. AI chat resolves a conversation by ID without an explicit owner predicate, and loads message history by conversation ID without an explicit owner predicate. The authenticated Supabase client and existing RLS remain important controls; these missing route predicates are defense-in-depth gaps and require exact runtime/RLS validation before any security conclusion.
+4. The current owner-scope regression test on Main explicitly checks project authentication, bounded inputs and server-derived owner on create, but does not currently assert the missing GET/PATCH/DELETE owner predicates or the conversation/AI chat owner predicates.
+
+### Current B owner-scope candidates and overlap
+
+- **PR #1029 — Project API owner scope / description validation**
+  - HEAD `a9be388de19a82940d33b337cfe3c056356d84b2`; base `e89b623194eac1038000328a7d7991cd1454ad0a`.
+  - Compared with current Main: **7 ahead / 3 behind**, diverged; merge base is the old base, not current Main.
+  - OPEN / Draft / unmerged; `mergeable=true` is not acceptance.
+  - Changed files: project collection/item routes, unit-test runner policy, project owner-scope tests and two-member RLS test.
+  - Exact-head Core CI `47194526291`: SUCCESS; rust-clippy workflow `47194526324`: SUCCESS; Factory Local Loop Windows `47194527341`: SKIPPED.
+  - Formal review submissions: 0.
+- **PR #1030 — Conversation / AI Chat owner scope**
+  - HEAD `da78d691692c8e6a8fde78700dde8e55c808c13c`; base `e89b623194eac1038000328a7d7991cd1454ad0a`.
+  - Compared with current Main: **3 ahead / 3 behind**, diverged; merge base is the old base, not current Main.
+  - OPEN / Draft / unmerged.
+  - Changed files: conversation collection route, AI chat route, and focused owner-scope tests.
+  - Exact-head Core CI `47195993939`: SUCCESS; rust-clippy workflow `47195993990`: SUCCESS; Factory Local Loop Windows `47195993938`: SKIPPED.
+  - Formal review submissions: 1 COMMENTED; no APPROVED review.
+- **PR #965** is an overlapping alternate Project API implementation (14 ahead / 9 behind current Main; OPEN, 8 COMMENTED reviews). It introduces a shared handler abstraction and overlaps project routes and tests. Do not combine or revive it without GPT3's canonicalization.
+- **PR #972** is a stale alternate implementation (8 ahead / 283 behind current Main; OPEN, 5 COMMENTED reviews; GitHub mergeable=false). Do not revive it.
+- These candidates must be refreshed/rebased against current Main and have their exact changed paths and test ownership reconciled before acceptance. Historical CI for earlier SHAs is not reusable.
+
+### Canonicalization and acceptance gates
+
+1. GPT3: independently choose the canonical Project API owner-scope implementation across #1029 / #965 / #972, including whether the shared handler abstraction is justified or whether the route-local minimal patch is safer.
+2. GPT3: independently review #1030 after current-Main refresh, checking owner scope for conversation collection, conversation lookup, and message history.
+3. GPT1 / Factory owners are not asked to modify B-owned routes; GPT4 owns the B implementation and must avoid parallel duplicate project API implementations.
+4. Required B validation still includes executable two-member PostgreSQL/Supabase RLS tests, API-level cross-owner read/update/delete denials, conversation and message isolation, and exact-head required CI. Static regex tests alone are insufficient.
+5. Keep Issue #479 and B Runtime **NOT ACCEPTED / BLOCKED / PREPARATION ONLY** until the full B MVP acceptance matrix, GPT3 independent review, Factory readiness gates, and explicit project-owner activation approval are satisfied.
+
+### Round 0.30 disposition
+
+- Concrete work: exact-Main B source audit, route-level ownership gap identification, candidate overlap/canonicalization analysis, exact-head CI/review inventory, and this durable baseline update.
+- Application tests executed by GPT4: **NOT RUN**.
+- PostgreSQL/RLS execution by GPT4: **NOT RUN**.
+- B MVP: **NOT ACCEPTED**.
+- A→B projection: **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+- B Runtime: **BLOCKED / PREPARATION ONLY**.
+- No application code, Factory code, workflow, database schema/RLS, secrets, Runner permission, paid provider traffic, production data, deployment, or runtime behavior changed.
+
+
+### Round 0.31 — live Main CI terminal refresh (2026-12-04)
+
+This round re-read `PROJECT_COORDINATION.md` from the default branch and re-fetched the repository commit list. The latest observed Main remains `162881fe71bb8aa2db7a7044177840409bf27333` (`fix(ci): remove stray bash terminator from Windows quality gate`). Coordination blob: `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`.
+
+#### Exact-Main workflow outcomes
+
+- Core CI run `47252423739`: **COMPLETED / SUCCESS**.
+  - Windows Runner quality gates: SUCCESS.
+  - Supabase migrations, PostgreSQL and RLS integration: SUCCESS.
+  - Windows Ollama and local execution integration: SUCCESS.
+  - Windows Docker/Ollama local Factory-task validation: **SKIPPED**, not PASS.
+  - Candidate admission TAP producer and isolated regression jobs: **SKIPPED** on this push-triggered Main run; this is not trusted admission evidence.
+- Dependency Vulnerability Scan run `47252423740`: **SUCCESS**.
+- AI Agent Task Preflight run `47252423683`: **SKIPPED**, not PASS.
+- rust-clippy workflow run `47252423928`: workflow conclusion **SUCCESS**; no claim is made here that a Clippy analysis job actually executed.
+
+This is a materially better Main CI state than the earlier queued snapshot, but it does not satisfy the Factory local-task validation or trusted admission gates. It is not evidence that B Runtime is ready or that any open B PR is accepted.
+
+#### B-line candidate disposition remains unchanged
+
+- PR #1029 and #1030 remain candidates requiring current-Main reconciliation and GPT3 independent review; the earlier candidate-head checks cited in the preceding round are stale once the base advances.
+- PR #1033 remains a proposal-only consumer contract. The latest evidenced candidate HEAD in its discussion is `6422ad5fa54bff7f724189126fb0550a26a564c3`; the latest recorded comparison to Main is 4 ahead / 4 behind. Formal independent APPROVED review is not evidenced. Its 14 validation vectors remain proposal fixtures, not executed application tests.
+- No B producer, consumer runtime validator, adapter, or live A→B flow is established by this refresh.
+
+#### Round 0.31 disposition
+
+- Concrete work: re-read current coordination policy; re-fetched latest Main; inspected terminal job-level outcomes for Main Core CI; reconciled stale Main CI wording in this B baseline report.
+- Application code / Factory code / workflow / database schema or RLS changes: **NONE**.
+- GPT4 application-level tests: **NOT RUN**.
+- B MVP: **NOT ACCEPTED**; Issue #479 remains the acceptance tracker.
+- A→B projection: **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+- B Runtime: **BLOCKED / PREPARATION ONLY**.
+
+
+---
+
+## GPT4 Round 0.32 — live Main and consolidated B owner-scope candidate refresh (2026-12-04, Asia/Taipei)
+
+> Documentation-only baseline refresh. This records current repository and exact-head evidence; it does not execute new application tests, grant independent approval, activate B Runtime, or claim full B MVP acceptance.
+
+### Authoritative Main snapshot
+
+- Exact Main: `a23dd5f8ff9fdf828f19877fcfbb4d4ee1dbc565` — `fix(factory): preserve trusted Oracle identity across CRLF checkout (#1044)`.
+- Governance reread in this round: `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, and `docs/GCAN_PRODUCT_NORTH_STAR.md`.
+- Ownership remains GPT1=A–E/Factory, GPT2=F–P, GPT3=independent architecture/QA, GPT4=B Product, GPT5=Global Intelligence & Operations support. Factory-first remains binding.
+- README reports B track version `0.1.20`.
+- Main exact-head push workflows:
+  - Core CI run [47264253871](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47264253871): COMPLETED / SUCCESS.
+  - Dependency Vulnerability Scan run [47266484561](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47266484561): COMPLETED / SUCCESS.
+  - Dependency Vulnerability Scan run [47264253953](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47264253953): COMPLETED / SUCCESS.
+  - rust-clippy workflow run [47264253920](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47264253920): COMPLETED / SUCCESS; workflow-level result only, no claim that a Clippy analysis job executed.
+- The Main Core CI run is a Main push result, not acceptance of any open PR and not Factory Local Loop/trusted admission evidence.
+
+### Consolidated B owner-scope candidate — PR #1043
+
+- [PR #1043](https://github.com/X84657465/global-citizen-ai-network/pull/1043), `fix(b): consolidate owner-scoped project and conversation APIs`, remains OPEN / DRAFT / UNMERGED.
+- Candidate branch: `gpt4/b-owner-scope-consolidated-20261204`; exact candidate HEAD: `8f6cfab85c1d71485df6abdf2722ad052893b758`.
+- Compare against current Main `a23dd5f8ff9fdf828f19877fcfbb4d4ee1dbc565`: **8 ahead / 1 behind**, diverged; merge base `8c29c96add296b4ff31089ace6828612a8805792`. Branch reconciliation remains required before final acceptance.
+- Changed paths: `app/api/ai/chat/route.ts`, `app/api/conversations/route.ts`, `app/api/projects/[id]/route.ts`, `app/api/projects/route.ts`, `scripts/run-unit-tests.mjs`, `tests/b-conversation-ai-owner-scope.test.mjs`, `tests/b-project-api-owner-scope.test.mjs`, and `tests/security/two-member-rls.test.mjs`.
+- Exact-head Core CI run [47260542880](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47260542880): COMPLETED / SUCCESS. Windows Runner quality gates, PostgreSQL/RLS integration (including two-member application RLS tests), and Windows Ollama/local execution integration all completed SUCCESS. Candidate admission TAP producer and policy regression jobs also completed SUCCESS.
+- Exact-head rust-clippy workflow run [47260542836](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47260542836): COMPLETED / SUCCESS (workflow-level result).
+- Exact-head Factory Local Loop Windows Validation run [47260542930](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47260542930): SKIPPED; not a PASS and not B API evidence.
+- Review inventory checked for PR #1043: **0 formal review submissions; 0 inline review threads**. GPT3 independent review and GPT4 product acceptance are not recorded for this candidate. Its own description explicitly says GPT4 did not execute the tests in the authoring step; the successful GitHub Actions jobs above are the available exact-head execution evidence.
+- PR remains Draft and must not be marked accepted or merged from CI success alone. Reconcile its one-commit Main drift, refresh exact-head checks, obtain GPT3 independent review, and record bounded B product acceptance before any merge decision.
+
+### Product and Factory readiness boundary
+
+- Issue [#479](https://github.com/X84657465/global-citizen-ai-network/issues/479) remains the B MVP acceptance tracker; this API owner-scope slice does not prove the complete signup → workspace → project → conversation → AI journey.
+- B Runtime remains **BLOCKED / PREPARATION ONLY**. No paid provider traffic, production data operation, deployment, or runtime activation is authorized by this refresh.
+- A→B projection remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED** unless a separately verified current producer/consumer contract establishes otherwise.
+- GPT1 remains sole Factory DRI; GPT3 retains independent QA authority. No Factory private state, Runner, secrets, workflow permissions, database schema/RLS policy, or production configuration was accessed or changed by this documentation update.
+
+### Round 0.32 disposition
+
+- Concrete work: current governance reread; exact Main and Main CI refresh; exact PR #1043 head/base comparison; exact-head Core CI, PostgreSQL/RLS, local execution, Clippy and review inventory reconciliation; durable B baseline record.
+- Application code changed: **NONE**.
+- Application tests newly executed by GPT4 in this documentation round: **NOT RUN**; cited PR checks were executed by GitHub Actions on the candidate SHA.
+- B MVP: **NOT ACCEPTED**.
+- B Runtime: **BLOCKED / PREPARATION ONLY**.
+- PR #1043: **OPEN / DRAFT / UNMERGED / REVIEW BLOCKED / BASE RECONCILIATION REQUIRED**.

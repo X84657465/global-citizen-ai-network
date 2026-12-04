@@ -5,7 +5,15 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import acceptancePolicy from "./pr-acceptance-policy.cjs";
 
-const { REQUIRED_CI_JOBS, isMetadataOnlyCiRun, matchesPullRequestRun, matchesRequiredJobName, normalizeWorkflowPath } = acceptancePolicy;
+const {
+  REQUIRED_CI_JOBS,
+  REQUIRED_FACTORY_JOB,
+  isFactoryCandidateAdmissionApplicable,
+  isMetadataOnlyCiRun,
+  matchesPullRequestRun,
+  matchesRequiredJobName,
+  normalizeWorkflowPath,
+} = acceptancePolicy;
 const DAY = 24 * 60 * 60 * 1_000;
 const ACTIVE_RUN_STATES = new Set(["queued", "pending", "in_progress", "waiting", "requested"]);
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
@@ -34,14 +42,17 @@ function independentApproval(pull, reviews) {
     const reviewer = review.user?.login?.toLowerCase();
     if (reviewer && REVIEW_STATES.has(review.state)) latest.set(reviewer, review);
   }
-  return [...latest].some(([reviewer, review]) => reviewer !== pull.user?.login?.toLowerCase() &&
-    review.state === "APPROVED" && review.commit_id === pull.head.sha && review.user?.type === "User");
+  const author = pull.user?.login?.toLowerCase();
+  const currentIndependentReviews = [...latest].filter(([reviewer, review]) =>
+    reviewer !== author && review.commit_id === pull.head.sha
+  );
+  return !currentIndependentReviews.some(([, review]) => review.state === "CHANGES_REQUESTED") &&
+    currentIndependentReviews.some(([, review]) => review.state === "APPROVED" && review.user?.type === "User");
 }
 
-function jobState(run, name) {
-  const matches = run.jobs.filter((job) => matchesRequiredJobName(name, job?.name));
+function jobState(run, matches) {
   if (matches.length === 0) return ACTIVE_RUN_STATES.has(run.status) ? "NOT_YET_REPORTED" : "MISSING";
-  if (matches.length !== 1) return "DUPLICATE";
+  if (matches.length > 1) return "DUPLICATE";
   const [job] = matches;
   if (!matchesJobIdentity(run, job)) return "WRONG_IDENTITY";
   if (job.status === "completed") {
@@ -55,21 +66,26 @@ function renderRun(label, run, names, repoUrl) {
   if (!run) return "- " + label + " `NO_RUN`";
   if (!run.jobsValid) return "- " + label + " `INVALID_JOB_INVENTORY` · attempt " +
     run.run_attempt + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
-  const states = names.map((name) => [name, jobState(run, name)]);
+  const states = names.map((name) => {
+    const matches = run.jobs.filter(job => matchesRequiredJobName(name, job.name));
+    return [matches.length === 1 ? matches[0].name : name, jobState(run, matches)];
+  });
   const jobs = states.map(([name, state]) => name + " = " + state).join(" · ");
   const runState = run.status === "completed" ? run.conclusion ?? "unknown" : run.status;
   let state = runState;
   if (run.jobs.length === 0) state = "0_JOB (" + runState + ")";
   else if (runState === "success" && states.some(([, job]) => job !== "SUCCESS")) state = "REQUIRED_JOBS_INCOMPLETE";
+  const jobCount = run.jobs.length;
+  const jobLabel = jobCount > 1 ? "Jobs" : "Job";
   return "- " + label + " `" + markdown(state).toUpperCase() + "` · attempt " + run.run_attempt +
-    " · " + run.jobs.length + " Job · " + markdown(jobs) + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
+    " · " + jobCount + " " + jobLabel + " · " + markdown(jobs) + " [執行紀錄](" + repoUrl + "/actions/runs/" + run.id + ")";
 }
 
 function presentedJobs(run, names, repository) {
   const linked = new Map();
   if (!run?.jobsValid) return linked;
   for (const name of names) {
-    const jobs = run.jobs.filter((job) => matchesRequiredJobName(name, job?.name));
+    const jobs = run.jobs.filter((job) => matchesRequiredJobName(name, job.name));
     if (jobs.length !== 1) continue;
     const [job] = jobs;
     if (!matchesJobIdentity(run, job) || !Number.isSafeInteger(job.id) || job.id <= 0 ||
@@ -111,26 +127,63 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const data = await request(suffix + separator + "per_page=100&page=" + page);
     return field ? data?.[field] : data;
   });
+  const latestMatchingRun = async (file, query, predicate, earliestCreatedAt) => {
+    const earliest = Date.parse(earliestCreatedAt || "");
+    if (!Number.isFinite(earliest) || earliest < 0 || earliest > now) {
+      throw new Error("Workflow run search is missing a valid lower creation-time bound.");
+    }
+    // GitHub accepts second-precision search bounds. Exhaust each window
+    // before selecting a result, and fail closed if pagination hits the cap.
+    const isoSecond = (ms) => new Date(ms).toISOString().replace(".000Z", "Z");
+    const earliestSecond = Math.floor(earliest / 1000) * 1000;
+    let endAt = Math.floor(now / 1000) * 1000;
+    let windowMs = DAY;
+    while (endAt >= earliestSecond) {
+      const startAt = Math.max(earliestSecond, endAt - windowMs + 1000);
+      query.set("created", isoSecond(startAt) + ".." + isoSecond(endAt));
+      const runs = await pages("/actions/workflows/" + file + "/runs?" + query, "workflow_runs");
+      const matches = runs.filter(predicate);
+      for (const candidate of matches) {
+        if (!Number.isSafeInteger(candidate.id) || candidate.id < 1 ||
+            !Number.isFinite(Date.parse(candidate.created_at || ""))) {
+          throw new Error("Matching workflow run is missing a valid ID or creation timestamp; refusing to infer the latest run.");
+        }
+      }
+      matches.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+      if (matches.length > 1 && Date.parse(matches[0].created_at) === Date.parse(matches[1].created_at)) {
+        throw new Error("Matching workflow runs share an indistinguishable creation timestamp; refusing to infer the latest run.");
+      }
+      if (matches.length) return matches[0];
+      if (startAt <= earliestSecond) break;
+      endAt = startAt - 1000;
+      windowMs = Math.min(windowMs * 2, 90 * DAY);
+    }
+    return null;
+  };
   const lines = ["# 工廠每日巡檢", "", "- 採樣時間 " + timestamp(now), ""];
 
   let complete = true;
-  async function exactRun(file, sha, branch, event, pull = null) {
-    const query = new URLSearchParams({ head_sha: sha, branch, event, per_page: "100" });
-    const runs = await pages("/actions/workflows/" + file + "/runs?" + query, "workflow_runs");
-    if (!Array.isArray(runs)) throw new Error("Workflow runs response is incomplete.");
-    const matchingRuns = runs.filter((run) => run.head_sha === sha && run.head_branch === branch &&
-      run.event === event && normalizeWorkflowPath(run.path) === ".github/workflows/" + file &&
-      !isMetadataOnlyCiRun(run, sha) && (!pull || matchesPullRequestRun(run, pull)))
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
-    const [run] = matchingRuns;
+  async function exactRun(file, sha, branch, event, pull = null, createdAfter = null) {
+    const query = new URLSearchParams({ head_sha: sha, branch, event });
+    const run = await latestMatchingRun(
+      file,
+      query,
+      (candidate) => candidate.event === event &&
+        candidate.head_sha === sha && candidate.head_branch === branch &&
+        normalizeWorkflowPath(candidate.path) === ".github/workflows/" + file &&
+        !isMetadataOnlyCiRun(candidate, sha) &&
+        (!pull || matchesPullRequestRun(candidate, pull)),
+      pull ? pull.created_at : createdAfter
+    );
     if (!run) return null;
     if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) {
       throw new Error("Exact workflow run is missing an attempt identity.");
     }
     const jobs = await pages("/actions/runs/" + run.id + "/attempts/" + run.run_attempt + "/jobs", "jobs");
-    const jobsValid = jobs.every(job =>
-      job && typeof job === "object" && !Array.isArray(job) &&
-      typeof job.name === "string" && job.name.trim().length > 0);
+    // A partial or malformed list must not count as successful evidence or
+    // hide independent check failures. Still report other runs and PRs.
+    const jobsValid = jobs.every(job => job !== null && typeof job === "object" &&
+      !Array.isArray(job) && typeof job.name === "string" && job.name.trim().length > 0);
     if (!jobsValid) complete = false;
     return { ...run, jobs, jobsValid };
   }
@@ -140,7 +193,10 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const sha = main?.commit?.sha;
     if (!/^[a-f0-9]{40}$/.test(sha ?? "")) throw new Error("main does not have a verified SHA.");
     lines.push("## main", "", "- SHA `" + sha + "` [提交](" + repoUrl + "/commit/" + sha + ")");
-    lines.push(renderRun("CI", await exactRun("ci.yml", sha, "main", "push"), REQUIRED_CI_JOBS, repoUrl));
+    // A Git commit date is author-controlled and can postdate an Actions run.
+    // GitHub repository creation is a server-side lower bound for its run history.
+    const repo = await request("");
+    lines.push(renderRun("CI", await exactRun("ci.yml", sha, "main", "push", null, repo?.created_at), REQUIRED_CI_JOBS, repoUrl));
     const open = await pages("/pulls?state=open");
     lines.push("", "## 開放 PR 與阻塞", "");
     if (!open.length) lines.push("- 無開放中的 PR");
@@ -155,6 +211,18 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       lines.push("- [#" + pull.number + "](" + repoUrl + "/pull/" + pull.number + ") · `" + head + "` → `" +
         markdown(pull.base?.ref) + "` · " + (pull.draft ? "DRAFT" : "READY") + " · " + mergeability +
         " · " + markdown(pull.mergeable_state) + flag);
+      const changedFiles = await pages("/pulls/" + pull.number + "/files");
+      const currentPaths = changedFiles.map(file => file?.filename);
+      const previousPaths = changedFiles.filter(file => file?.status === "renamed" || file?.previous_filename != null)
+        .map(file => file.previous_filename);
+      if (changedFiles.length !== pull.changed_files ||
+          new Set(currentPaths).size !== currentPaths.length ||
+          new Set(previousPaths).size !== previousPaths.length ||
+          [...currentPaths, ...previousPaths].some(path => typeof path !== "string" || !path.trim())) {
+        throw new Error("Factory path classification requires complete changed-file metadata.");
+      }
+      const factoryPathMatch = isFactoryCandidateAdmissionApplicable([...currentPaths, ...previousPaths]);
+      lines.push("  - Factory 路徑分類 " + (factoryPathMatch ? "FACTORY_CHANGE" : "OTHER_CHANGE") + "（供人工查閱）");
       const reviews = await pages("/pulls/" + pull.number + "/reviews");
       lines.push("  - 目前 SHA 的獨立 GitHub 核准 " + (independentApproval(pull, reviews) ? "APPROVED" : "MISSING"));
       const ci = await exactRun("ci.yml", head, pull.head.ref, "pull_request", pull);
@@ -162,13 +230,14 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       const preflight = await exactRun("agent-task-preflight.yml", head, pull.head.ref, "pull_request", pull);
       lines.push("  " + renderRun("Preflight", preflight, [PREFLIGHT_JOB], repoUrl));
       const factory = await exactRun("factory-local-loop-windows-validation.yml", head, pull.head.ref, "pull_request", pull);
-      lines.push("  " + renderRun("Factory E2E", factory, [acceptancePolicy.REQUIRED_FACTORY_JOB], repoUrl));
+      const factoryJobNames = [REQUIRED_FACTORY_JOB];
+      lines.push("  " + renderRun("Factory E2E", factory, factoryJobNames, repoUrl));
       const checks = await pages("/commits/" + head + "/check-runs?filter=latest", "check_runs");
       const external = await pages("/commits/" + head + "/status", "statuses");
       const linkedJobs = new Map([
         ...presentedJobs(ci, REQUIRED_CI_JOBS, repository),
         ...presentedJobs(preflight, [PREFLIGHT_JOB], repository),
-        ...presentedJobs(factory, [acceptancePolicy.REQUIRED_FACTORY_JOB], repository),
+        ...presentedJobs(factory, factoryJobNames, repository),
       ]);
       const blockers = [...currentChecks(checks, head, linkedJobs), ...external].filter((entry) =>
         /^(action_required|cancelled|error|failure|timed_out|stale|startup_failure|queued|requested|pending|in_progress|waiting)$/

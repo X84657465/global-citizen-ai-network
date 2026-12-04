@@ -9,8 +9,6 @@ import { validateLocalFactoryTask } from "../lib/agent-factory-local-adapter.mjs
 import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publisher.mjs";
-import { createGitHubApiClient } from "../lib/github-api-client.mjs";
-import { intakeNextGitHubIssue } from "../lib/agent-factory-local-issue-intake.mjs";
 import { createLocalFactorySpool } from "../lib/agent-factory-local-spool.mjs";
 import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
@@ -25,7 +23,7 @@ function usage() {
     "Factory Local — single-worker, local-only task runner",
     "  node scripts/factory-local.mjs task add --title \"Queue regression tests\"",
     "  node scripts/factory-local.mjs task add-agent --file <local-task.json> --oracle-file <tracked-tests/*.test.mjs> [--repository <owner/name>] [--base-branch <branch>]",
-    "  node scripts/factory-local.mjs intake-next  (requires authenticated GitHub Actions OIDC and a current shared Factory lease)",
+    "  node scripts/factory-local.mjs intake-next  (disabled pending the shared V2 reservation and release lifecycle)",
     "  node scripts/factory-local.mjs run-once",
     "  node scripts/factory-local.mjs run-until-idle [--max-tasks <1-100>]",
     "  node scripts/factory-local.mjs serve  (optional operator intake via GCAN_FACTORY_SPOOL_DIR)",
@@ -271,18 +269,36 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
       coordinatorClient, lease,
     });
     await assertLease();
-    const task = queue.claim(workerId, { excludeTaskIds, coordinatorFencingToken: lease?.fencing_token ?? null });
+    const claimOptions = { excludeTaskIds, coordinatorFencingToken: lease?.fencing_token ?? null };
+    let task = queue.claim(workerId, claimOptions);
     activeTask = task;
-    const claimSyncError = await syncState();
+    // A claim may recover a superseded lease and stage state instead of
+    // returning a task. Retry once only after that state is confirmed.
+    const recoveryPending = !task && lease && queue.listPendingCoordinatorStates({ limit: 1 }).length > 0;
+    let claimSyncError = await syncState();
+    if (recoveryPending && !claimSyncError) {
+      await assertLease();
+      task = queue.claim(workerId, claimOptions);
+      activeTask = task;
+      claimSyncError = await syncState();
+    }
     if (!task) {
+      const systemBreaker = queue.getSystemBreaker();
+      const cooldownActive = systemBreaker?.cooldown_active === true;
       return {
         claimed: false,
-        ...(claimSyncError ? { coordinator_sync_error: claimSyncError } : { message: "No eligible task is ready." }),
+        ...(claimSyncError ? { coordinator_sync_error: claimSyncError } : {}),
+        ...(cooldownActive ? {
+          message: "Queue-wide system cooldown is active; queued work remains paused.",
+          queue_wide_system_cooldown: true,
+          cooldown_until: systemBreaker.cooldown_until,
+          system_failure_count: systemBreaker.failure_count,
+        } : claimSyncError ? {} : { message: "No eligible task is ready." }),
         recovered_publications: recoveredPublications,
       };
     }
     if (claimSyncError) {
-      return { claimed: true, completed: false, task, coordinator_sync_error: claimSyncError,
+      return { claimed: true, completed: false, task: queue.get(task.id), coordinator_sync_error: claimSyncError,
         recovered_publications: recoveredPublications };
     }
 
@@ -467,6 +483,11 @@ if (!command || command === "--help" || command === "help") {
   process.exit(0);
 }
 
+if (command === "intake-next") {
+  console.error("intake-next is disabled until the V2 state-machine reservation and terminal transition/release lifecycle is shared and tested across executors");
+  process.exit(1);
+}
+
 mkdirSync(dirname(databasePath), { recursive: true });
 const queue = createLocalFactoryQueue({ databasePath });
 try {
@@ -493,65 +514,6 @@ try {
       publication_target: payload.publication_target,
       task,
     });
-  } else if (command === "intake-next" && args.length === 1) {
-    const repository = resolvePublicationRepository(null);
-    const baseBranch = process.env.GCAN_FACTORY_BASE_BRANCH ?? "";
-    if (!baseBranch || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.test(baseBranch)) {
-      throw new Error("intake-next requires an explicit GCAN_FACTORY_BASE_BRANCH; the current branch is never inferred as a publication target.");
-    }
-    const baseSha = gitOutput(["rev-parse", "HEAD"]);
-    if (gitOutput(["rev-parse", baseBranch]) !== baseSha) {
-      throw new Error("intake-next requires the checked-out HEAD to equal the configured publication base branch SHA.");
-    }
-    const token = process.env.GITHUB_TOKEN ?? "";
-    if (!token) throw new Error("intake-next requires GITHUB_TOKEN; no anonymous or fallback identity is permitted.");
-    const oracleTestFiles = (process.env.GCAN_FACTORY_ORACLE_FILES ?? "")
-      .split(";").map((value) => value.trim()).filter(Boolean);
-    if (oracleTestFiles.length === 0) {
-      throw new Error("intake-next requires operator-configured GCAN_FACTORY_ORACLE_FILES (semicolon-separated tracked test paths).");
-    }
-    const api = createGitHubApiClient({
-      baseUrl: process.env.GITHUB_API_URL || undefined,
-      token,
-      timeoutMs: 15_000,
-      maxRetries: 2,
-      maxInlineRetryDelayMs: 30_000,
-    });
-    const skippedIssueNumbers = (process.env.AGENT_FACTORY_SKIPPED_ISSUES ?? "")
-      .split(",").map((value) => Number(value))
-      .filter((value) => Number.isSafeInteger(value) && value > 0);
-    if (!coordinator) {
-      throw new Error("intake-next requires the authenticated GitHub Actions OIDC cross-executor coordinator; local-only intake is disabled.");
-    }
-    const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
-    if (!lease?.acquired) {
-      throw new Error("intake-next could not acquire the durable Factory worker lease; no Issue was reserved.");
-    }
-    try {
-      if (await coordinator.assertLease(lease) !== true) {
-        throw new Error("intake-next worker lease is not current; no Issue was reserved.");
-      }
-      await flushFactoryCoordinatorOutbox({ queue, coordinator, lease });
-      const result = await intakeNextGitHubIssue({
-        api,
-        queue,
-        coordinator,
-        lease,
-        repository,
-        repositoryRoot: process.cwd(),
-        oracleTestFiles,
-        baseSha,
-        baseBranch,
-        stateIssueNumber: process.env.AGENT_FACTORY_STATE_ISSUE_NUMBER,
-        skippedIssueNumbers,
-      });
-      if (await coordinator.assertLease(lease) !== true) {
-        throw new Error("intake-next worker lease was lost after durable reservation; retry will replay the same Issue intent.");
-      }
-      print(result);
-    } finally {
-      try { await coordinator.releaseLease(lease); } catch { /* lease expiry safely reclaims an unreleased reservation */ }
-    }
   } else if (command === "publish") {
     const taskId = args[1];
     const dryRun = args.length === 3 && args[2] === "--dry-run";
@@ -672,7 +634,7 @@ try {
     print(summary);
     if (summary.coordinator_sync_error || summary.failed > 0 || summary.publication_pending > 0 || summary.publication_failed > 0 ||
         summary.publication_retry_pending > 0 || summary.publication_retry_failed > 0 ||
-        summary.stop_reason === "coordinator_lease_unavailable") process.exitCode = 1;
+        summary.stop_reason === "coordinator_lease_unavailable" || summary.stop_reason === "system_cooldown_active") process.exitCode = 1;
   } else {
     usage();
     throw new Error("Unknown command.");

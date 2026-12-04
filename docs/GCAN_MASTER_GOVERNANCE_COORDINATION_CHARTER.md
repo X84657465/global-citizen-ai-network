@@ -8,6 +8,8 @@
 
 ---
 
+> **新版操作制提案：** [§25 五席自動協作、獨立機器審查與受控自動合併](#gcan-charter-vnext)。本節為 PROPOSED，不更動現行權限、分支保護或發布政策。
+
 ## 0. 本版治理決策
 
 本總綱採取**五個既有 GPT 角色、單一任務 owner、按需協作、獨立驗收**的精簡模式。
@@ -2246,4 +2248,173 @@ P-ID 與 R-ID 分開管理：P-ID 是固定席位識別碼；R-ID 是該席位�
 5. 文件寫入只代表規則已登記，不代表其他參與者已讀取、已自我辨識或已遵循。只有觀察到該參與者實際回覆並使用其可驗證代碼，才可記錄 ACKNOWLEDGED／COMPLIANT；否則標示 NOT OBSERVED。
 6. 本條是 GCAN 專案回覆格式要求，不授予新的 GitHub 權限、不改變獨立審查規則，也不代表可強制其他模型或外部服務在未讀取本總綱時自動改變行為。
 
+<a id="gcan-charter-vnext"></a>
 
+## 25. 新版提案：五席自動協作、獨立機器審查與受控自動合併
+
+**版本：vNext／PROPOSED。** 本節提出完整的新操作制，不因文件合併而生效，不授予任何 GitHub、Runner、資料或正式環境權限。生效前繼續遵守既有規範與 Branch Protection；生效後，本節只補充或明確替換經審議的操作條款，不覆蓋更嚴格的安全、資料保護及合併規則。不得臨時關掉保護讓新版自己通過。
+
+### 25.1 目標、範圍與成功定義
+
+1. **常態不需專案負責人或協作者逐條按 Review、Approve 或 Merge。** 已獲一次性授權、落在已驗證風險範圍的任務，由工廠自動進件、派工、隔離實作、自測、建立 PR、獨立機器審查、記錄證據、進入受保護隊列或自動合併，並回寫終態。
+2. **五席照常分工，交接由系統執行。** 不要求使用者在五個聊天之間傳話、轉貼 SHA 或逐輪喊繼續。只有現有工廠的正式事件、任務表及可驗證角色綁定可觸發工作；一般 GitHub 留言只算交接資料，不算已喚醒、已認領或已執行。
+3. 維持一套現有 Worker、Scheduler、SQLite 與 Coordinator。一項變更一位 DRI、一位主要 Developer、一組測試證據；只增加必要的權限分離、驗收證據及受保護合併流程，不另建工廠。
+4. 一位**放行維護者**可統籌技術審查和合併，符合資格時也可處理同一 PR 的人工例外；不需要兩位真人排隊點按。本人有實質參與該變更或 GitHub 規則要求另人時，仍需迴避。日常採獨立的審查與合併執行身分，維護者不代替工廠例行操作。
+5. 例外才通知人：尚未授權範圍、權限變更、重大安全問題、失敗超出預算、服務不可用或未收斂的規格決策。通知需含唯一處置人、證據、具體需決策事項及不需等待的支線。
+6. 自主驗收須有真實 Issue→PR→獨立審查→受保護合併→再讀回證據，包含至少一次可重現的阻擋與故障恢復。本機 smoke、CI 成功或文件已寫都不能單獨證明正式無人值守。
+
+### 25.2 角色、工作範圍與交付
+
+| 協作席位 | 主要責任 | 輸入 → 交付 | 不得自行做的事 |
+|---|---|---|---|
+| GPT1／A–E Factory | Factory 技術主線、P0 根因、分派、Runner／Queue／Recovery 與核心實作整合 | 已接受的任務 → DRI、allowlist、最小補丁、測試、回滾與手冊 | 自審、自批；接管 GPT2／GPT4 的領域決定 |
+| GPT2／F–P | 模組契約、資安、領域測試及指定的 P0/P1 支援 | 明確依賴卡 → 可重現專業判定、測試或依範圍修補 | 因支援而取得 Factory 狀態寫入或同一檔案主導權 |
+| GPT3／獨立 QA | A–P 獨立架構、整合、安全、回歸與放行判定 | 綁定 SHA 的證據包 → finding、技術 verdict、缺口及復驗條件 | 審批所實作、主導或實質影響的變更；更改政策放行自身成果 |
+| GPT4／B Product | 產品需求、UX、A→B 公開契約、B 產品驗收 | 版本固定的公開投影 → 驗收案例、領域 ACCEPTED／REJECTED、相容性結論 | 讀寫 Factory 私有狀態；把產品驗收當獨立技術核准 |
+| GPT5／Operations | 去重、即時證據、阻塞分流、受授權的執行支援 | 事件與工作卡 → 交接、狀態、未觀察項及有證據的處置 | 默認接管 owner；代簽、假稱已通知或已觸發別的角色 |
+| 放行維護者（Repository 角色，非新增 GPT） | 維護審查和合併政策、處置例外、停機與恢復 | 權限／事故／超界 → 管理決策與稽核紀錄 | 自批自己的變更、把維護權當 bypass、將帳號借給 Worker |
+
+- 五席識別碼只標示責任。實際 actor 使用可查證的 GitHub 帳號／App 安裝識別與授權記錄；目前無法唯一確認的身分標 UNCONFIRMED，不冒用席位。
+- 同一交付由 Developer、領域驗收、GPT3 技術判定、正式核准及合併各留下證據。領域驗收適用時須有明確驗收對象，不可由 PM 或 Developer 宣稱已通過。
+- 同一時段只開一條 Factory P0 核心修復主線，可並行不爭用同路徑的證據收集及獨立審查；WIP 超限須記錄原因、結束條件與唯一 owner。
+
+### 25.3 自動派工與交接協定
+
+唯一共同事實來源：既有 Issue／PR、任務儲存、CI 與審計記錄。所有任務以 task_id 或經防重的事件鍵關聯，同一改動不因重送事件而啟動第二個 Worker。
+
+1. **Intake**：接收已核准來源、資料分級、影響工作線與候選範圍；建立明確交付與非目標。未知 owner 或越權輸入進 BLOCKED；沒有可執行授權的留言不觸發 Worker。
+2. **Route**：GPT1／對應 owner 決定唯一 DRI 及主導 Developer；GPT5 查重、標依賴、建立互不重疊的子任務。PR、Issue 與任務表互相連結，而非複製多份排程。
+3. **Lease**：現有 Coordinator 發給指定角色、repo、branch、路徑與有效期的任務租約。接手需回報 ACK、執行者與精確基準；沒有事件或回執標 NOT OBSERVED。租約過期或接手者失聯不得繼續發布。
+4. **Execute**：Developer 只在工作樹及指定 allowlist 動作，產物記錄變更理由、精確 commit、命令、退出碼、依賴、成本與回滾。模型輸出一律當不可信資料，不得讀取密鑰、提高權限或自行擴張路徑。
+5. **Review handoff**：提出 PR 後，由現有狀態機派出 Reviewer 卡；Reviewer 可先查看 diff 與架構，在 CI 不足時留下 PENDING。若有問題，附 finding ID、嚴重性、路徑、重現、期望行為、owner 及復驗條件，退回唯一實作者。
+6. **Resubmit**：新的 HEAD 或重要 base 改變會使依賴它的證據失效；對應 role 只重審受影響範圍及必要測試。禁止將舊 review、CI run、base 或 artifact 改名充數。
+7. **Finish**：寫回每一步狀態、實際 actor、PR HEAD、merge SHA、終態檢查與下一步；狀態終止或明確移交才釋放租約。持久化後重啟可從 checkpoint 恢復，不需人從對話補上下文。
+
+~~~yaml
+handoff:
+  task_id: "<現有 Factory task id>"
+  issue: "<repo>#<number>"
+  pr: "<repo>#<number>"
+  workstream: "<A-E | F-P | B | Cross-cutting>"
+  dri: "<已確認 owner>"
+  actor: "<可驗證的 GitHub login 或 App installation>"
+  permission_profile: "<已核准權限版本>"
+  allowed_paths: []
+  risk: "<R0 | R1 | R2 | R3>"
+  head_sha: "<完整 SHA>"
+  base_sha: "<完整 SHA>"
+  lease_id: "<當前執行租約>"
+  verdict: "<PENDING | NEEDS_CHANGES | FAIL | BLOCKED | PASS>"
+  evidence_refs: []
+  required_next_role: "<唯一接手角色>"
+  retry_remaining: "<依現行政策>"
+  rollback: "<怎麼停與回滾>"
+~~~
+
+### 25.4 一次性權限建置：帳號、最小權限與維護者
+
+上線前由既有管理權持有人核准一次**操作範圍與權限矩陣**，不是替每條 PR 按鍵。沒有已安裝、已驗證的合格身分時，標 BLOCKED，不能借用作者帳號、用分身假造獨立、關掉保護或先合併再補審查。
+
+| 身分／能力 | 候選建置方式 | 權限與限制 | 不得持有 |
+|---|---|---|---|
+| Builder／Publisher | 既有受控發布者；必要時以 GitHub App 安裝身分取得 scoped token | 只允許候選分支、PR 寫入、已核准 repo／來源；不能直接寫 protected main | Reviewer 或 Merger 憑證、管理權與 bypass |
+| Independent Reviewer | 只在受信任的基礎版本／環境執行，使用核准的獨立 App 或可稽核身分 | 讀取候選 diff 與證據；若經驗收確認 GitHub 能接受，可提交當前 SHA Review；不能寫程式、改 review 目標、改政策或合併 | Builder token、寫入候選程式能力、Merger 憑證 |
+| Gate publisher | 使用現有受保護閘門或專用已驗證身分 | 只發布完成現行政策評估的精確 SHA 結果；驗證 required check 的來源；不可讓 PR 自行寫出可信 PASS | 審批自己證據、改 required checks |
+| Merger／Queue | 既有授權整合者，或受限 GitHub App、GitHub Auto-merge／Merge Queue | 僅可處理現行政策列出的 repo／protected branch；依正式閘門；提交 exact HEAD，驗證平台權限及所用合併方式 | bypass、覆寫 required checks、任意分支或部署權 |
+| Release operator | 現行正式環境授權角色或另立的受控發布身分 | 合併後另核對製品、環境、監控與回滾；只可發布已核准範圍 | 將 PR 合併權自動延伸為部署權 |
+
+- 可以由**一位獨立維護者**負責整條審查與合併的可用性，但同一執行權杖不得同時承擔實作與批准；建議審查與合併的憑證也分離。五席不是五組 Secrets，也不是五個假真人帳號。
+- 驗證讀取中繼資料、執行、批准與合併各所需最少 API 權限。憑證採短效且限定 repo，存於受保護的可信環境，敏感值不進模型輸入、候選 checkout、PR 留言、測試日誌、artifact 或 SQLite 明文。
+- 不假設 App Review 會被現行保護接受。先用沙盒或無風險試點驗證：帳號確實獨立、Review 綁定 exact commit、平台把它計入實際規則、錯 SHA 和無權限被拒。若 GitHub 規則要求人類或 CODEOWNER 且不接受該身分，必須保持 BLOCKED，提交最小政策變更提案，經授權與驗收後才可切換。
+- Actions 事件政策只考慮具體 workflow 與可信觸發者。公開 repo 禁止為了通關而全開 pull_request_target，也禁止把有 secrets／高權限 token 的步驟交給候選程式；若最小範圍無法成立，採受信觸發及獨立低權限測試的替代提案。
+- GitHub 自動合併、合併隊列、受保護環境、App 權限及 Ruleset 要用可驗證的現行設定確認，不可由文件、角色稱呼、工具可用性或 API 的 200 回應推定已啟用。
+
+### 25.5 審查、正式核准與合併條件
+
+**三種證據不可互換。** 技術 PASS 來自獨立 Reviewer；平台 APPROVED（若現行規則要求）來自具權限且獨立的身分；MERGED 來自 GitHub 已實際完成合併。領域 Owner 驗收、普通留言、CodeRabbit／Codex 摘要與 PASS 截圖不是平台 APPROVED。
+
+| 階段 | 必核對 | 失敗時 |
+|---|---|---|
+| 技術審查 | repo、PR、head、base、policy version、評審身分／與 Developer 分離、scope、回歸／安全測試、確認有真的執行 | 缺資料 BLOCKED；有問題 NEEDS_CHANGES／FAIL，附證據與修正條件 |
+| 正式核准 | 當前 HEAD 的真實 Review event、有效帳號／App 權限、目前有效狀態、無擋路的要求變更；不能用作者、自測或先前 SHA | 不送核准或不採計；保留待驗工作 |
+| Gate | 精確 SHA 的已核准 workflow 路徑、事件來源、有效 run／attempt、必跑 job／step 成功、適用的 artifact 摘要、Review 及標題／base 一致 | Fail closed；PENDING 等事件，不製造偽綠 |
+| Merge | 當前 HEAD 仍與上述一致，base 或隊列合併預覽未變、無衝突且尚未關閉，不需 bypass；用受保護方式合併 | 版本漂移重新排隊；無權限或失敗保留結果，不反覆按合併 |
+| 合併後 | 取回 merge commit、主線 ref、PR terminal state、post-merge audit 與狀態表紀錄 | 缺證據開事故、暫停同類放行；不可事後補簽冒充原閘門通過 |
+
+- 獨立 Reviewer 不使用候選 Worker 自述或未驗的文字作唯一證據；逐檔查實與驗證器應由可信 base 提供，候選不能覆寫判定邏輯。
+- 開啟 GitHub Auto-merge 只是在平台所有必要條件通過後代為合併，不是提前核准。Merge Queue 可用時優先使用，合併預覽需跑適用的 merge_group 檢查。不支援隊列時，合併前重抓 HEAD 和 base，使用 exact SHA 約束；若無法用既有保護處理競爭，不放行。
+- 狀態欄位分開：已實作、CI 終態、領域驗收、獨立技術審查、正式 Review、合併、正式部署；不可用一個 done 都蓋成通過。
+- SKIPPED、PENDING、CANCELLED、0 Job、UNKNOWN、artifact 缺失、舊 SHA 或外部服務失敗均不算 PASS。只有已證明不適用、且政策允許時才可排除檢查，排除條件須記錄。
+
+### 25.6 風險與自動放行範圍
+
+| 分級 | 常見範圍 | 可否無人逐條操作 | 必要條件 |
+|---|---|---|---|
+| R0／低 | 純文字修正、非規範文件、可逆設定說明 | 可，納入已批准的低風險目錄 | 路徑與驗證規則明確、無保護設定改動、基本檢查及既有 Review |
+| R1／一般 | 局部 adapter、受限測試、既有契約的小修復 | 可，逐路徑納入 | 模組 owner 事先核准範圍；獨立評估、正式 checks、可回滾 |
+| R2／高 | Factory 核心、CI、Runner 邊界、跨線 API、重要資料契約 | 預設不自動放行；能證明控制有效後，將**具體類型**納入 | Owner 預先核准精確 allowlist、版本化獨立驗收政策、端到端＋回歸／安全測試、試點與回滾；不把任意核心變更視為常態 |
+| R3／關鍵 | 政策、信任根、branch protection、權限、Secrets、正式資料、不可逆遷移、正式部署 | 不交給例行合併器自批 | 專案負責人及授權維護者走正式審議，限作用域、原因、時限、復原；人工處理例外，不逐條干預已授權的日常 |
+
+- 風險以實際差異、路徑、執行權限及資料影響分類，PR 標題或模型建議不得降級。混合風險取最高；不清楚就停在 BLOCKED，不猜。
+- 本新版及其實作的 Reviewer、Gate、Merge App 階段屬治理變更，走**一次性**的獨立核准；不能用尚未生效的新版替新版自動放行。
+- 已授權的常態清單必須含 repo、protected branch、檔案分類、測試、最大執行權限、適用 exclusions、最大樣本與暫停條件。新增類型有獨立審查；沒有「全部 PR 無條件合併」的模式。
+
+### 25.7 事件、安全性與停機恢復
+
+- 監聽已授權 task、PR 變更、CI 終態、Review、merge queue 與 merge 回執，事件只作喚醒並再讀權威狀態；忽略不相關 repo、未驗 actor、舊簽章及已處理事件。鍵至少包括 repo、PR、head、base、政策版本及事件唯一 ID。
+- 工廠對同一 PR／HEAD 保存狀態游標、使用現有 lease／fencing 序列化寫入。合併 API 回應未知時先以 PR terminal state、主線及 commit 查證，不發第二次；失敗回傳 403／409／422 時保留原因及設定差異，不換帳號繞過。
+- Builder 或 PR 上的指示不得觸發 Reviewer 自行擴權、取密鑰、改門檻或呼叫其他角色工具。對未受信任的 artifact 校驗來源、摘要及 schema；只當資料解析。受保護的閘門／驗證器不能執行未審的候選程式。
+- 允許現有有限重試及退避；相同外部阻塞沒改變不盲重跑。隔離候選故障，不卸除全域保護；無依賴且不爭用檔案的工作照常。
+- 需有單一 kill switch，停止新任務、取消合併入隊或撤銷廢棄權杖；不硬殺可能寫入的共享 Worker 或刪除證據。先立 incident、保留狀態及最後已知安全 SHA，由責任人批准恢復後以舊事件重放測防重。
+- 回滾以正常 PR／既有正式環境回滾程序處理，不推翻 main 歷史。事故從「如何擋下下一次」開始，記錄現有 repository policy、實際 actor、CI 及證據缺口；不可事後補一筆 Review 宣稱先前已合格。
+
+### 25.8 最小可行落地計畫及驗收條件
+
+| 阶段 | 主要責任 | 真正通過的證據 | 停止條件 |
+|---|---|---|---|
+| 0. 現況盤點 | GPT1＋GPT5 | 實際 Builder／Reviewer／Merger 帳號、branch policy、事件及現行映像、測試與 Developer 佔用範圍 | 缺 owner／政策證據；不得猜權限 |
+| 1. 影子審查（無寫入） | GPT3 或獨立維護者 | Reviewer 能從真實 PR 自動取得差異與 CI，對已知正反例留下同 HEAD 判定；沒有自動 Approve | 放行已知錯誤、同身分、證據不可追溯 |
+| 2. 一次性角色與權限試點 | Maintainer／安全 owner | 測試 repo／受保護低風險範圍，驗證 App 身分與 Branch Protection 接受所提 Review、拒絕不同 SHA／身份、拒絕無權合併 | 要求關閉現有保護、給 bypass 或發生 token 滲漏 |
+| 3. 無人值守單任務 | GPT1＋獨立 Reviewer | 已授權低風險 Issue 經真 Worker、測試、Draft → Ready、正式 Review、正式 Gate、受保護合併及稽核，全程不用人逐條按鍵；記錄真實 SHA | 候選失敗未能阻擋、人工點按未揭露、重啟造成重複 |
+| 4. 有限連續運作 | GPT1＋維運 owner | 多個依核准範圍的正反例與 Worker 重啟後回讀，含可重現事故／復原、停止與回滾；依實測指標批准開啟常態 | 指標或安全證據不足，保留影子模式 |
+| 5. 漸進拓展 | 對應 owner＋維護者 | 唯有已驗證的類型、資源與安全閾值逐步納入；差異與實際權限可審查 | 一次開全 repo 或政策變更未審查 |
+
+必測的反例：
+
+- 同一帳號既是實作者又批准、Reviewer 沒有可驗證權限、模型用別名自簽。
+- review 或 CI 只對到上一個 HEAD、base 已變、必要 job 重跑使用錯誤 attempt。
+- 被拒的路徑、未授權網路／密鑰、來源不符的 artifact、空 TAP、跳過測試或假綠。
+- Reviewer 主動要求變更、未解決阻礙、分支保護拒絕、合併競爭及 0 Job／startup failure。
+- 網路逾時與事件重送不重複合併；服務重啟能從同一任務和證據恢復；停止開關能安全阻擋新工作。
+
+應記錄指標：符合資格自動合併比率（只算已授權案例）、每件人工介入原因、獨立審查拒絕率、必要檢查失效率、等待時間與成本、重複／錯 SHA 放行數、恢復成功率。沒有實測樣本一律 NOT MEASURED。試點時至少演示正例、拒絕例及重啟例，不可只統計綠燈比例。
+
+### 25.9 當前交付與上線的分界
+
+此次新版只更新總綱文件，未註冊 GitHub App、改倉庫權限、設定 event policy、啟用自動合併、變更環境或部署。正式啟用需由既有管理者完成一張限範圍授權卡，由未參與本版的人獨立審閱，再依 §25.8 留下正反例。對外宣稱上線前，須能出示實際無人值守合併與故障恢復證據。例行結果與例外應集中在 Issue #682／既有 PR，一張卡收斂一個根因；不另造治理倉庫、任務系統或第六角色。
+
+**維護者核准卡（一次性，不是每條 PR 確認）：** 核准人及職責、repo／branch、允許的差異與風險等級、Builder／Reviewer／Merger 身分、最大權限、所有必要 checks、可執行事件、正式環境是否另行授權、停止人、回滾方式、試點證據、到期與撤銷方式。
+
+**官方行為參考：**
+
+- [GitHub 自動合併與必要條件](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/automatically-merging-a-pull-request)
+- [GitHub 合併隊列與 merge_group 驗證](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)
+- [GitHub REST Pull Request Reviews 與實際權限](https://docs.github.com/en/rest/pulls/reviews)
+- [GitHub App 短效安裝權杖](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app)
+- [GitHub Actions 工作流程事件政策](https://docs.github.com/en/actions/how-tos/administer/control-workflow-execution)
+
+
+### 25.10 最小實作選擇：先重用，不能把維護工作丟回使用者
+
+**首選：現有 Factory + 現有 PR Acceptance Gate + GitHub 原生 Auto-merge。** 自動合併是平台層的能力；Factory 負責產生真實、獨立、可追溯的結果。2026-12-03 讀取 repository metadata 顯示 GitHub 原生 Auto-merge 已允許；主線 .mergify.yml 則明確停用自動規則。這些是當次觀察，不等於任一候選有核准、該 Gate 已被分支規則強制執行，或新版已完成。不得開兩個會互相競爭的合併器，不必註冊新的 App 才開始影子驗證。
+
+| 順序 | 直接重用 | Factory 自動負責 | 一次性維護者工作 |
+|---|---|---|---|
+| 1. 讀取與影子審查 | 現有 CI、可信 base、PR 差異與 Policy 判定器 | 事件進件，獨立檢查同一版本，輸出 verdict 和必修項，沒有寫入批准 | 確認權限清單與允許的低風險路徑 |
+| 2. 正式 Review 相容性 | 優先查現有、確實獨立且受限的 Reviewer 身分 | 只在允許範圍下，對 exact HEAD 提交平台 Review 或現行規則認可的證據 | 若現有身分不足才核准最小受限身分；獨立 App 是備案，不是前置採購 |
+| 3. 無人按鍵合併 | GitHub 原生 Auto-merge（或既有正式隊列，只選一個） | 只在精確 Gate、Review、checks 及 branch policy 都通過時交給平台，驗證合併回執 | 確保正式 Gate 在 protected branch 真的會阻擋；不提供 bypass |
+| 4. 常態維運 | 現有任務儲存、Audit、alert 及停機流程 | 失敗自動分類、退回正確 owner、受限修正、重審、追蹤、重啟續跑和回寫 | 只處理超界、實際權限調整、事故及政策改版，不逐條 Review／Merge |
+
+**最小試點的操作驗收**：選一個已授權的低風險真實任務，回放三個案例。正例由 Factory 產生 PR、用獨立可驗證身分按 Gate 完成正式審查並自動合併；不合格 Review／阻擋檢查的負例必須無法合併；換 HEAD 或重啟後重送事件要使舊證據失效而不重複操作。記錄是不是平台保護實際擋下測試負例，不可只由 Factory 日誌宣稱擋下。
+
+**使用者不代維護：** 一次性授權後，Factory 自行讀取規則、跟進失敗、通知對應席位及回報結果。安裝 App、重大權限改動或啟用正式環境只在缺口被實測證明、既有原生能力不能承接時，交給指定維護者完成；Factory 必須準備精確設定範圍、影響及回滾資料，不要求使用者逐件操作。沒有經驗證的 Reviewer 身分時，保持 BLOCKED，不把作者按鍵或口頭同意當成自動化成果。

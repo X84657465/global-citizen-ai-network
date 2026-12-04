@@ -626,8 +626,11 @@ jobs:
       candidate_ready: ${{ steps.candidate-tests.outcome == 'success' }}
       created_issue_number: ${{ steps.create-roadmap-task.outputs.created_issue_number }}
       lease_id: ${{ steps.reserve-task.outputs.lease_id }}
+      recovery_candidate_pr_number: ${{ steps.factory-gate.outputs.recovery_candidate_pr_number }}
+      recovery_candidate_head_sha: ${{ steps.factory-gate.outputs.recovery_candidate_head_sha }}
+      recovery_candidate_head_ref: ${{ steps.factory-gate.outputs.recovery_candidate_head_ref }}
     permissions:
-      actions: none
+      actions: read
       contents: read
       issues: write
       pull-requests: read
@@ -685,7 +688,8 @@ jobs:
            github.event_name == 'repository_dispatch' ||
            github.event_name == 'issues') &&
           steps.factory-gate.outputs.cooldown_active != 'true' && steps.factory-gate.outputs.active_task_issue_number == '' &&
-          steps.factory-gate.outputs.pending_tasks == '0' &&
+          steps.select-task.outcome == 'success' &&
+          steps.select-task.outputs.queue_inventory_verified == 'true' &&
           steps.select-task.outputs.blocked_by_dependencies == '0' &&
           steps.select-task.outputs.open_task_prs == '0' &&
           steps.select-task.outputs.issue_number == ''
@@ -1085,7 +1089,7 @@ jobs:
     permissions:
       actions: read
       contents: write
-      issues: none
+      issues: read
       pull-requests: write
     concurrency:
       group: global-citizen-ai-network-self-hosted-runner
@@ -1162,6 +1166,10 @@ jobs:
       needs.prepare-task.result == 'success' &&
       needs.prepare-task.outputs.candidate_ready == 'true' &&
       needs.prepare-task.outputs.issue_number != ''
+    outputs:
+      candidate_pr_number: ${{ steps.record-publication.outputs.candidate_pr_number }}
+      candidate_head_sha: ${{ steps.record-publication.outputs.candidate_head_sha }}
+      candidate_head_ref: ${{ steps.record-publication.outputs.candidate_head_ref }}
     permissions:
       actions: read
       contents: read
@@ -1237,6 +1245,8 @@ jobs:
             if ($pullUrl -cne $expectedPullUrl) {
               throw "Publisher returned a pull-request URL outside the exact target repository and PR number."
             }
+            $headRef = [string]$publish.branch
+            if ($headRef -cnotmatch "^ai-task/issue-$env:ISSUE_NUMBER-[0-9a-f]{12}$") { throw "Publisher returned invalid candidate branch identity." }
             $env:HEAD_SHA = [string]$publish.commit_sha
             $env:PULL_REQUEST_NUMBER = [string]$pullNumber
             $env:NEXT_TASK_STATE = "draft_pr_created"
@@ -1246,6 +1256,7 @@ jobs:
             node scripts/agent-factory-v2-controller.mjs
             if ($LASTEXITCODE -ne 0) { throw "Unable to release the worker lease for candidate CI." }
             [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "pull_request_url=$pullUrl`n", [System.Text.UTF8Encoding]::new($false))
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "candidate_pr_number=$pullNumber`ncandidate_head_sha=$env:HEAD_SHA`ncandidate_head_ref=$headRef`n", [System.Text.UTF8Encoding]::new($false))
           }
 
       - name: Comment on the source task with the draft PR link
@@ -1275,3 +1286,49 @@ jobs:
           FAILURE_SUMMARY: 'Isolated publisher/state recording failed for task issue #${{ needs.prepare-task.outputs.issue_number }} in run ${{ github.run_id }}. Inspect the Actions run logs.'
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
         run: node scripts/agent-factory-v2-controller.mjs
+
+  dispatch-candidate-ci:
+    name: Dispatch exact candidate CI after durable publication
+    needs: [prepare-task, record-publication]
+    if: >-
+      always() && !cancelled() &&
+      ((needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '') ||
+       (needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_pr_number != ''))
+    permissions:
+      contents: write
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Revalidate and dispatch the recorded candidate
+        uses: actions/github-script@v7
+        env:
+          CANDIDATE_PR_NUMBER: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_pr_number) || needs.prepare-task.outputs.recovery_candidate_pr_number }}
+          CANDIDATE_HEAD_SHA: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_head_sha) || needs.prepare-task.outputs.recovery_candidate_head_sha }}
+          CANDIDATE_HEAD_REF: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_head_ref) || needs.prepare-task.outputs.recovery_candidate_head_ref }}
+        with:
+          script: |
+            const number = Number(process.env.CANDIDATE_PR_NUMBER);
+            const sha = process.env.CANDIDATE_HEAD_SHA;
+            const ref = process.env.CANDIDATE_HEAD_REF;
+            if (!Number.isSafeInteger(number) || number < 1 ||
+                !/^[a-f0-9]{40}$/.test(sha || '') ||
+                !/^ai-task\/issue-[1-9][0-9]*-[a-f0-9]{12}$/.test(ref || '')) {
+              throw new Error('Invalid recorded candidate identity');
+            }
+            const {owner, repo} = context.repo;
+            const repository = owner + '/' + repo;
+            const {data: pull} = await github.rest.pulls.get({owner, repo, pull_number: number});
+            const markers = [...String(pull.body || '').matchAll(/<!--\s*ai-task:(\d+)\s*-->/g)];
+            if (pull.number !== number || pull.state !== 'open' ||
+                pull.base?.ref !== 'main' || pull.base?.repo?.full_name !== repository ||
+                pull.head?.repo?.full_name !== repository || pull.head?.sha !== sha ||
+                pull.head?.ref !== ref ||
+                ![owner.toLowerCase(), 'github-actions[bot]'].includes(String(pull.user?.login || '').toLowerCase()) ||
+                markers.length !== 1 || !ref.startsWith('ai-task/issue-' + markers[0][1] + '-')) {
+              throw new Error('Recorded candidate no longer matches the trusted PR');
+            }
+            await github.rest.repos.createDispatchEvent({
+              owner, repo, event_type: 'ai-task-ci',
+              client_payload: {pull_request_number: number, head_sha: sha, head_ref: ref}
+            });
