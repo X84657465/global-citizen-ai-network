@@ -514,6 +514,11 @@ test("Windows TAP evidence is persisted as UTF-8 without losing the native test 
   assert.doesNotMatch(step, /node --test[^\n]*>\s*\$tapPath/);
   assert.ok(step.includes("'^# (tests|pass|fail|cancelled|skipped|todo) ([0-9]{1,7})$'"));
   assert.match(step, /FACTORY_ADMISSION_TAP_DIAGNOSTICS exit_code=/);
+  assert.match(step, /tap_generated=true/);
+  const nameStep = workflow.split("name: Name candidate TAP report")[1]?.split("name: Upload candidate TAP report")[0] ?? "";
+  const uploadStep = workflow.split("name: Upload candidate TAP report")[1]?.split("name: Exercise desktop supervisor harness")[0] ?? "";
+  assert.match(nameStep, /if: always\(\).*tap_generated == 'true'/);
+  assert.match(uploadStep, /if: always\(\).*steps\.tap-name\.outcome == 'success'/);
   assert.doesNotMatch(step, /FACTORY_ADMISSION_TAP_BEGIN|Write-Host\s+(?:\$_|\$tapLines?)\b/);
 });
 
