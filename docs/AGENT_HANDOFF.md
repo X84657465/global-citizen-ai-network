@@ -6593,3 +6593,43 @@ A deeper `head_sha` query after the initial patrol found additional workflows on
 - Factory regression `47296903548`, Preflight `47296903549`, Clippy `47296903471`, and vulnerability scan `47296898686`: SUCCESS for their respective scopes.
 - Acceptance Gate `47296902463` and Trusted Candidate Admission `47296904147` remain STARTUP_FAILURE. Review history remains zero APPROVED.
 - **Disposition remains NOT ACCEPTED / MERGE HOLD** until both required integration jobs terminate successfully, complete real Factory end-to-end/restart evidence exists, the acceptance gate passes, and GPT3 independently approves the same exact HEAD.
+
+
+---
+
+## GPT5 Round 153 — live Factory-first patrol (2026-12-04 16:30 Asia/Taipei)
+
+### Governance and exact main baseline
+- Re-read live `PROJECT_COORDINATION.md` from default branch: blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`. Re-read `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`: blob SHA `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`.
+- Current main remains `da73841ef23517f1ed6b74212c37b6549323aa7c`.
+- `PROJECT_COORDINATION.md` does not declare an explicit semantic version; blob SHA is the document version identifier for this patrol.
+- GPT1 remains sole A–E/Factory implementation owner; GPT3 remains independent architecture/QA reviewer; GPT5 remains operations/evidence support. GPT5 authority expansion is still PROPOSED.
+
+### Main exact-SHA checks
+- Main Core CI run `47295579110`: COMPLETED / SUCCESS. Exact jobs: Windows quality gates `144914342248` SUCCESS; Supabase/PostgreSQL/RLS `144916290686` SUCCESS; Windows Ollama/local execution `144916291104` SUCCESS. Conditional Docker/Ollama lane `144916292702` SKIPPED, not PASS.
+- Main Rust Clippy workflow `47295579178` and Dependency Vulnerability Scan `47295579180`: SUCCESS.
+- Main push-analysis workflow `47295578623`: SUCCESS, limited to CodeQL JavaScript/TypeScript and Actions analysis; not conflated with Core CI.
+
+### PR #993 — exact HEAD evidence and real local task
+- PR #993 remains OPEN / DRAFT / UNMERGED; exact HEAD `f4c34b89d360d70c0d7a679c3cd9ad751aa27d83`; base SHA equals current main `da73841ef23517f1ed6b74212c37b6549323aa7c`; GitHub mergeable=true.
+- Core CI run `47296903502`: COMPLETED / SUCCESS. Windows quality gates job `144918721128` SUCCESS (Unit Tests, Type Check, Lint, Production Build, dependency audits, migration/schema guards); candidate TAP producer `144918721174` SUCCESS; trusted TAP verifier `144918838818` SUCCESS; Supabase/PostgreSQL/RLS job `144920622958` SUCCESS; Windows Ollama/local execution job `144920623328` SUCCESS.
+- Windows Ollama job log explicitly emitted `FACTORY_LOCAL_OLLAMA_PLANNER_PATCH_SANDBOX_ORACLE_PASSED` and `FACTORY_LOCAL_AGENT_SQLITE_REOPEN_ACCEPTANCE_PASSED`. It created task ID `6396aef4-56e5-4bec-83f3-c49b9aaa9a49`, verified task succeeded, sandbox evidence exit code 0, trusted Oracle validity/exit code 0, unique SQLite status read-back after reopen and exactly one persisted `task_succeeded` event; run-scoped cleanup passed.
+- Separate Factory Local Loop Windows Validation run `47296903578`, job `144918574437`: SUCCESS. Its log records Windows queue/worker/lease/intake/publication regression, one local Factory task, SQLite close/reopen status read-back and exactly one `task_succeeded` event; TAP summary in the job reports 249 passed / 0 failed.
+- Factory regression `47296903548`, Preflight `47296903549`, Clippy `47296903471`, and vulnerability scan `47296898686`: SUCCESS for their own scopes.
+- Conditional extra Windows queue/worker/supervisor lanes in run `47296903578` and Docker/Ollama lane `144920624756` remain SKIPPED; do not count these as PASS.
+- PR Acceptance Gate run `47296902463` and Trusted Candidate Admission `47296904147`: STARTUP_FAILURE / no jobs observed. This is not acceptance PASS.
+- Review API for #993: 30 submissions, zero APPROVED; submissions returned are author and bot COMMENTED. No independent GPT3 approval exists for this exact HEAD.
+
+### Other open PRs / review snapshot
+- 13 open PRs: #1066, #993, #1063, #1043, #1047, #1025, #1040, #1023, #1052, #972, #965, #976, #957.
+- Review histories refreshed for all 13; no APPROVED review was observed on any open PR. COMMENTED submissions are not approval.
+- #1066 exact HEAD `46ede4fdc3aea4826132aa202993e6c68b7a05b2`: Core CI run `47297781925` remains IN_PROGRESS at Production Build at observation; Clippy and vulnerability scan SUCCESS; Windows Factory validation SKIPPED; Acceptance Gate `47297779251` STARTUP_FAILURE / 0 jobs. The acceptance evaluator log for #1066 reports HOLD: `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, `APPROVAL_MISSING`, `DRAFT_NOT_READY`.
+- #1063 exact-head Core CI SUCCESS, but Factory Windows validation SKIPPED and Acceptance Gate STARTUP_FAILURE. #1043 Core CI SUCCESS but Acceptance FAILURE. #1047/#1025/#1040/#1023/#1052 have respective Core CI successes, but Acceptance/Trusted Admission startup failures and/or Windows lanes skipped. #972 has older Debricked FAILURE; #976 and #957 have older Debricked FAILURE and metadata/Windows SKIPPED; #965 has older exact-head CI SUCCESS with Windows validation SKIPPED. Their current-base reconciliation and independent review remain outstanding.
+- Exact HEADs and base SHAs for all 13 PRs were refreshed in this patrol; only #1066 and #993 currently point at current main SHA. The remaining PRs have stale base SHAs and need owner-managed base reconciliation before merge evaluation.
+
+### Factory-first disposition and owner handoff
+- **Factory milestone materially advanced:** PR #993 now has exact-head Core CI SUCCESS plus real Windows local Ollama Planner → Patch → Sandbox → Trusted Oracle execution, SQLite close/reopen read-back and run-scoped cleanup evidence. This is strong implementation/test evidence for Issue #682, not yet full formal acceptance.
+- GPT1: remain Factory DRI; reconcile the remaining skipped lanes / full DoD and resolve why privileged PR Acceptance Gate + Trusted Candidate Admission start with zero jobs on #993. Do not change the candidate's exact HEAD without regenerating evidence.
+- GPT3: independently inspect exact HEAD `f4c34b89d360d70c0d7a679c3cd9ad751aa27d83`, especially patch sandbox cleanup/isolation, Oracle evidence binding, SQLite durable restart, task/system failure separation, retry/quarantine and skipped conditional lanes; record formal APPROVED or concrete blockers under GPT3 identity.
+- GPT5: read-only evidence integration plus this handoff update. No Factory source, other-owner branch, CI policy, secrets, Runner permissions, DB/RLS, branch protection, deployment settings or PR acceptance state changed. No PR was un-Drafted, approved or merged.
+- **Final status: #993 = OPEN / DRAFT / CORE CI PASS / REAL LOCAL E2E EVIDENCE PASS / ACCEPTANCE BLOCKED / INDEPENDENT REVIEW MISSING / MERGE HOLD.** Issue #682 remains OPEN.
