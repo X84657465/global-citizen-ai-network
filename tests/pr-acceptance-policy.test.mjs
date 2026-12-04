@@ -1248,6 +1248,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const associated = {
     ...historical,
     display_title: "Factory Trusted Candidate Admission",
+    head_branch: "factory/candidate",
+    repository: { id: 11 },
     pull_requests: [{
       number: 929,
       head: { ref: "factory/candidate", repo: { id: 11 } },
@@ -1257,6 +1259,10 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const associatedIdentity = { ...identity, baseRef: "main", headRepoId: 11, baseRepoId: 11 };
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
     "exact GitHub PR association is sufficient when run-name metadata is omitted");
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...associated, head_branch: "other" }, associatedIdentity), false,
+    "top-level workflow branch must match the PR head ref");
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...associated, repository: { id: 12 } }, associatedIdentity), false,
+    "a workflow run from another repository cannot impersonate the trusted candidate");
   assert.equal((await selectCandidateAdmissionRun([associated], associatedIdentity, pick))?.id, historical.id);
   const { readFile } = await import("node:fs/promises");
   const liveWorkflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
