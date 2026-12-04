@@ -5,6 +5,7 @@ import {
   recordTaskFailure,
   recordCandidateStarted,
   recordCandidateFailure,
+  recordCandidateDispatchRetry,
   requeueTask,
   reserveTask,
   transitionTask,
@@ -2691,6 +2692,44 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   recoveryReceipt = "";
   assert.equal((await controller.run(recoveryCheck("900002"))).outputs.recovery_candidate_pr_number,88, "explicitly rejected recovery can be retried");
   assert.equal(store.state.tasks["42"].candidate_dispatch_retry_run.run_id,"900002");
+});
+
+test("check can retry a durable recovery reservation after the producing gate was cancelled", async () => {
+  const repository = "owner/repo";
+  const baseSha = "a".repeat(40);
+  const store = fakeStore(recordCandidateDispatchRetry(awaitingCandidate(), 42, 1_000_000, false, {
+    run_id: "900001", run_attempt: 1, base_sha: baseSha,
+  }));
+  const jobs = [
+    {
+      name: "Validate task and generate read-only AI plan",
+      run_id: 900001, run_attempt: 1, status: "completed", conclusion: "cancelled",
+      steps: [{ name: "Check durable circuit-breaker cooldown", status: "completed", conclusion: "cancelled" }],
+    },
+    {
+      name: "Dispatch exact candidate CI after durable publication",
+      run_id: 900001, run_attempt: 1, status: "completed", conclusion: "skipped",
+    },
+  ];
+  const api = { async request(path) {
+    if (path.endsWith("/runs/900001")) return {
+      id: 900001, run_attempt: 1, status: "completed", conclusion: "cancelled",
+      path: ".github/workflows/agent-task-preflight.yml", head_sha: baseSha,
+    };
+    if (path.includes("/runs/900001/attempts/1/jobs?")) return { total_count: jobs.length, jobs };
+    if (path.endsWith("/pulls/88")) return {
+      number: 88, state: "open", body: "<!-- ai-task:42 -->", user: { login: "owner" },
+      base: { ref: "main", repo: { full_name: repository } },
+      head: { ref: "ai-task/issue-42-abcdef123456", sha: "b".repeat(40), repo: { full_name: repository } },
+    };
+    throw new Error("Unexpected request: " + path);
+  }};
+  const controller = createAgentFactoryController({ store, api, repository, now: () => 1_900_000 });
+
+  const result = await controller.run(recoveryCheck("900002"));
+  assert.equal(result.outputs.recovery_candidate_pr_number, 88);
+  assert.equal(result.outputs.recovery_candidate_dispatch_origin, "900002:1");
+  assert.equal(store.state.tasks["42"].candidate_dispatch_retry_run.run_id, "900002");
 });
 
 test("check recovers an unstarted dispatch only with exact durable publication evidence", async () => {
