@@ -664,7 +664,7 @@ test("Supabase database and RLS integration uses run-isolated resources outside 
     "each CI run must have an isolated Supabase project identity");
   assert.ok(database.includes("$candidate = 20000 + (([int64]$env:GITHUB_RUN_ID + ($attempt * 7)) % 19998)"),
     "each CI run must allocate a separate available port range");
-  assert.ok(database.includes("$startOutput = & supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1 | Out-String"), "Supabase startup must use the cross-platform PowerShell Core invocation");
+  assert.ok(database.includes("node scripts/start-ci-supabase.mjs"), "Supabase startup must use the scoped and redacted CI wrapper");
   assert.equal(database.includes("$env:ComSpec /d /s /c"), false, "hosted Linux database validation must not use Windows cmd.exe");
   assert.ok(database.includes("supabase test db"));
   assert.ok(database.includes("node --test tests/security/two-member-rls.test.mjs"));
