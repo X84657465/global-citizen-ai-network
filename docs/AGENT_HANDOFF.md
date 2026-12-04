@@ -6530,3 +6530,15 @@ All HEAD SHAs below were read from the live open-PR API and matched against Acti
 - GPT5: this patrol is evidence integration only. No Factory source, other-owner branch, CI policy, secrets, Runner permissions, DB/RLS, branch protection, deployment settings or PR acceptance state was modified. No PR was un-Drafted, self-approved or merged.
 - Factory status remains NOT ACCEPTED / MERGE HOLD. The successful Main workflows do not establish the Factory's full autonomous DoD.
 
+
+
+### Round 152 correction — main exact-HEAD CI refresh (2026-12-04 16:23 Asia/Taipei)
+A deeper `head_sha` query after the initial patrol found additional workflows on the same main SHA. This correction supersedes any implication above that Main Core CI was fully successful:
+- Exact main SHA remains `da73841ef23517f1ed6b74212c37b6549323aa7c`.
+- Main Core CI run `47295579110`: not terminal. Windows quality gates job `144914342248` COMPLETED / SUCCESS; Supabase/PostgreSQL/RLS job `144916290686` IN_PROGRESS; Windows Ollama/local execution job `144916291104` QUEUED; conditional Docker/Ollama job `144916292702` SKIPPED. Therefore Main Core CI is **IN_PROGRESS / NOT FULLY VERIFIED**, not PASS.
+- Main Rust Clippy `47295579178` and Dependency Vulnerability Scan `47295579180`: COMPLETED / SUCCESS.
+- Main Push workflow `47295578623`: COMPLETED / SUCCESS, but its observed jobs are CodeQL JavaScript/TypeScript and Actions analysis; it is not the Core CI workflow.
+- Latest same-main-SHA PR Acceptance Gate run `47297222163`: COMPLETED / FAILURE. Earlier run `47296680838` was SUCCESS, but the latest terminal outcome is FAILURE and must govern the current snapshot.
+- Recovery System Health and Recovery Failure Observer runs `47296680790` / `47296731908`: COMPLETED / SUCCESS; these do not replace the pending integration jobs or failed latest Acceptance Gate.
+
+**Corrected Main disposition: Core quality job PASS; DB/RLS integration IN_PROGRESS; Ollama integration QUEUED; conditional Docker lane SKIPPED; latest Acceptance Gate FAILURE. Main is not fully green.**
