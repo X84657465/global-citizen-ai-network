@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { createFactoryStateStore, FACTORY_STATE_ISSUE_TITLE, MAX_STATE_ISSUE_BODY_CHARS, inspectFactoryStateCapacity } from "../lib/agent-factory-state-store.mjs";
 import { createInitialFactoryState, recordSystemFailure, recordSystemSuccess } from "../lib/agent-factory-state-machine.mjs";
 
@@ -632,5 +637,37 @@ test("rejects malformed, oversized, and ambiguous compressed state without fallb
     const store = createFactoryStateStore(fake.client, { repository: "owner/repo", issueNumber: 100 });
     await assert.rejects(store.read(), error);
     assert.equal(fake.issues[0].body, body);
+  }
+});
+
+test("legacy CLI refuses both modern state formats before any mutation", t => {
+  const dir = mkdtempSync(join(tmpdir(), "factory-legacy-state-fixture-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const preload = join(dir, "fake-fetch.mjs");
+  writeFileSync(preload, `
+    globalThis.fetch = async (url, options = {}) => {
+      if ((options.method ?? "GET") !== "GET" || !String(url).includes("/issues?state=all")) {
+        process.stderr.write("UNEXPECTED_REQUEST");
+        throw new Error("unexpected fixture request");
+      }
+      return new Response(JSON.stringify([{ number: 100, title: process.env.FACTORY_FIXTURE_TITLE,
+        body: process.env.FACTORY_FIXTURE_BODY }]));
+    };
+  `);
+  const cli = fileURLToPath(new URL("../scripts/agent-factory-controller.mjs", import.meta.url));
+  const state = JSON.stringify(createInitialFactoryState(1000));
+  for (const [encoding, body] of [["", Buffer.from(state)], ["-gzip", gzipSync(state)]]) {
+    const result = spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, cli], {
+      encoding: "utf8", timeout: 10000, env: {
+        ...process.env, HOME: dir, USERPROFILE: dir, GITHUB_OUTPUT: "",
+        GITHUB_REPOSITORY: "owner/repo", GITHUB_TOKEN: "fake-token",
+        AGENT_FACTORY_MODE: "success", FACTORY_FIXTURE_TITLE: FACTORY_STATE_ISSUE_TITLE,
+        FACTORY_FIXTURE_BODY: "<!-- agent-factory-state" + encoding + ":" + body.toString("base64") + " -->",
+      },
+    });
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.match(result.stderr, /legacy factory controller cannot use modern durable state/i);
+    assert.doesNotMatch(result.stderr, /UNEXPECTED_REQUEST/);
+    assert.equal(existsSync(join(dir, ".global-citizen-ai-network")), false);
   }
 });
