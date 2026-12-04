@@ -801,13 +801,8 @@ jobs:
         if: steps.head-check.outputs.current == 'true'
         id: supabase-start
         run: |
-          $startOutput = & supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,mailpit 2>&1 | Out-String
-          $startExitCode = $LASTEXITCODE
-          $redactedOutput = $startOutput | node scripts/redact-supabase-start-output.mjs
-          $redactionExitCode = $LASTEXITCODE
-          if ($redactionExitCode -ne 0) { throw "Supabase startup output redaction failed; refusing to emit unredacted output." }
-          if ($redactedOutput) { Write-Output ($redactedOutput -join [Environment]::NewLine) }
-          if ($startExitCode -ne 0) { throw "Supabase startup or migration application failed." }
+          node scripts/start-ci-supabase.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Supabase startup or migration application failed." }
       - name: Run PostgreSQL and RLS pgTAP tests
         if: steps.head-check.outputs.current == 'true'
         id: database-tests

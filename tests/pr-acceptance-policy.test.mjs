@@ -1842,3 +1842,51 @@ test("live gate and post-merge audit require binding-v1 artifact receipts from t
   assert.match(audit, /verifyHistoricalBinding/);
   assert.match(audit, /timestamp <= evidenceCutoff/);
 });
+
+test("live Admission checks the latest exact identity and does not borrow an older receipt", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const body = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = body.indexOf("const admissionRuns = await");
+  const end = body.indexOf("candidateAdmission = {", start);
+  assert.ok(start >= 0 && end > start);
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  const pick = new AsyncFunction("github", "policy", "owner", "repo", "admissionWorkflow", "headSha", "prNumber", "pr",
+    body.slice(start, end) + "return selectedAdmissionRun;");
+  const policy = require("../scripts/pr-acceptance-policy.cjs");
+  const prNumber = 1023, baseSha = "b".repeat(40), repo = { id: 11 };
+  const pr = { head: { sha, ref: "candidate", repo }, base: { sha: baseSha, ref: "main", repo } };
+  const older = { id: 42, event: "pull_request_target", path: ".github/workflows/factory-candidate-admission.yml",
+    head_sha: sha, head_branch: pr.head.ref, repository: repo, run_attempt: 1, created_at: "2026-12-02T02:00:00Z",
+    pull_requests: [{ number: prNumber, head: pr.head, base: pr.base }] };
+  const newer = { ...older, id: 43, created_at: "2026-12-02T02:01:00Z" };
+  const artifact = { name: policy.candidateAdmissionBindingArtifactName({ runId: 42, runAttempt: 1, prNumber, headSha: sha, baseSha }) };
+  const fetchRuns = () => {}, fetchArtifacts = () => {};
+  let runs = [older], artifacts = { 42: [artifact] };
+  const requests = [];
+  const github = { rest: { actions: { listWorkflowRuns: fetchRuns, listWorkflowRunArtifacts: fetchArtifacts } },
+    paginate: async (method, { run_id }) => {
+      if (method === fetchRuns) return runs;
+      assert.equal(method, fetchArtifacts);
+      requests.push(run_id);
+      return artifacts[run_id] ?? [];
+    } };
+  const verify = { ...policy, verifyCandidateAdmissionBindingArtifact: async () => true };
+  const choose = p => pick(github, p, "owner", "repo", { id: 7 }, sha, prNumber, pr);
+  assert.equal((await choose(verify))?.id, older.id);
+  requests.length = 0;
+  runs = [older, newer];
+  assert.equal(await choose(verify), null);
+  assert.deepEqual(requests, [newer.id]);
+  artifacts[newer.id] = [artifact];
+  requests.length = 0;
+  assert.equal(await choose(verify), null, "older receipt under the newer run is still stale");
+  assert.deepEqual(requests, [newer.id]);
+  artifacts[newer.id] = [{ name: policy.candidateAdmissionBindingArtifactName({
+    runId: newer.id, runAttempt: newer.run_attempt, prNumber, headSha: sha, baseSha,
+  }) }];
+  assert.equal((await choose(verify))?.id, newer.id);
+  runs = [older];
+  artifacts[42] = [artifact, artifact];
+  assert.equal(await choose(verify), null);
+  assert.equal(await choose({ ...verify, verifyCandidateAdmissionBindingArtifact: undefined }), null);
+});
