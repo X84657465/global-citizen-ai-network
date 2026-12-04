@@ -2913,7 +2913,11 @@ test("candidate recovery distinguishes a successful rerun for another exact cand
   const artifact=(identity,overrides={})=>({name:prefix+identity,expired:false,size_in_bytes:100,...overrides});
   const cases=[
     [{},true],[{latestFailure:true},true],[{artifacts:[artifact(candidate)]},false],
-    [{artifacts:[artifact(other+"--"+candidate)]},false],[{artifacts:[]},false],
+    [{artifacts:[artifact(other+"--"+candidate)]},false],
+    [{artifacts:[artifact(other)],dispatchFailure:true},true],
+    [{artifacts:[artifact(candidate)],dispatchFailure:true},false],
+    [{artifacts:[artifact("")],dispatchFailure:true},true],
+    [{artifacts:[]},false],
     [{artifacts:[artifact(other),artifact(other)]},false],[{artifacts:[artifact(other+"--"+other)]},false],
     [{artifacts:[artifact(other,{expired:true})]},false],[{artifacts:[artifact(other,{size_in_bytes:0})]},false],
     [{artifacts:[artifact("bad")]},false],[{stepFailure:true},false],[{truncated:true},false],
@@ -2921,7 +2925,7 @@ test("candidate recovery distinguishes a successful rerun for another exact cand
   for(const [opts,recover] of cases){
     const store=fakeStore(awaitingCandidate());
     const run=n=>({id:123456,run_attempt:n,path:".github/workflows/agent-task-preflight.yml",
-      head_sha:"a".repeat(40),status:"completed",conclusion:n===1||opts.latestFailure?"failure":"success"});
+      head_sha:"a".repeat(40),status:"completed",conclusion:n===1||opts.latestFailure||opts.dispatchFailure?"failure":"success"});
     const api={async request(path){
       if(path.endsWith("/runs/123456"))return run(2);
       const match=/\/attempts\/(\d+)(\/jobs\?.*)?$/.exec(path);
@@ -2929,8 +2933,9 @@ test("candidate recovery distinguishes a successful rerun for another exact cand
         const n=Number(match[1]);
         if(!match[2])return run(n);
         return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",
-          run_id:123456,run_attempt:n,status:"completed",conclusion:n===1?"failure":"success",
-          steps:[{name:"Upload complete successful candidate dispatch receipt",status:"completed",conclusion:opts.stepFailure?"failure":"success"}]}]};
+          run_id:123456,run_attempt:n,status:"completed",
+          conclusion:n===1||opts.dispatchFailure?"failure":"success",
+          steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:opts.stepFailure?"failure":"success"}]}]};
       }
       if(path.includes("/artifacts?")){
         const artifacts=opts.artifacts??[artifact(other)];
