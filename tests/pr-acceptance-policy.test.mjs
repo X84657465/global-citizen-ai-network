@@ -443,6 +443,41 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
 });
 
 
+test("matches merged PR workflow runs when GitHub omits nested pull_requests associations", () => {
+  const currentSha = "a".repeat(40);
+  const pull = {
+    number: 1049,
+    head: { sha: currentSha, ref: "codex/test-factory-sqlite-lease-clock-682" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+  };
+  const run = {
+    event: "pull_request",
+    head_sha: currentSha,
+    head_branch: pull.head.ref,
+    pull_requests: [],
+  };
+  const associated = [{
+    number: pull.number,
+    state: "closed",
+    head: { ref: pull.head.ref },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+  }];
+  assert.equal(matchesPullRequestRun(run, pull, associated), true);
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], number: 999 },
+  ]), false);
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], head: { ref: "another-branch" } },
+  ]), false);
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], base: { ref: "release", repo: { full_name: "owner/repo" } } },
+  ]), false);
+  assert.equal(matchesPullRequestRun({
+    ...run,
+    pull_requests: [{ number: 999, head: { ref: pull.head.ref }, base: { ref: "main" } }],
+  }, pull, associated), false);
+});
+
 test("Factory acceptance applicability follows changed Factory paths rather than PR numbers", async () => {
   const oldFactoryPr = [
     "lib/agent-factory-local-adapter.mjs",
