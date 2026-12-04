@@ -1451,7 +1451,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
     base: { ref: "main", repo: { full_name: repository } },
     head: { sha, ref, repo: { full_name: repository } },
   };
-  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2", CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
+  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2", CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
   const calls = [];
   const execute = (candidate, overrides = {}) => run({
     rest: {
@@ -1502,7 +1502,7 @@ test("publication and recovery candidates both dispatch without duplication or m
   });
   const pulls = {88:makePull(88,42,sha,ref),89:makePull(89,43,recoverySha,recoveryRef)};
   const calls = [];
-  const env = {GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+  const env = {GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
     RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:recoverySha,RECOVERY_HEAD_REF:recoveryRef};
   const execute = (overrides = {}, failNumber = null) => run({rest:{
     pulls:{get:async ({pull_number})=>({data:pulls[pull_number]})},
@@ -1524,6 +1524,17 @@ test("publication and recovery candidates both dispatch without duplication or m
   assert.deepEqual(calls,[]);
   await execute({CANDIDATE_PR_NUMBER:"",CANDIDATE_HEAD_SHA:"",CANDIDATE_HEAD_REF:""});
   assert.deepEqual(calls,[89]);
+  calls.length=0;
+  await assert.rejects(execute({GITHUB_RUN_ATTEMPT:"3"}),/2 candidate dispatch/);
+  assert.deepEqual(calls,[], "partial rerun must not dispatch cached outputs from attempt 2");
+  await assert.rejects(execute({RECOVERY_DISPATCH_ORIGIN:"123456:1"}),/1 candidate dispatch/);
+  assert.deepEqual(calls,[88], "fresh publication must not be masked by stale recovery output");
+  calls.length=0;
+  await assert.rejects(execute({CANDIDATE_DISPATCH_ORIGIN:""}),/1 candidate dispatch/);
+  assert.deepEqual(calls,[89], "fresh recovery must not be masked by missing publication origin");
+  calls.length=0;
+  await assert.rejects(execute({RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref,RECOVERY_DISPATCH_ORIGIN:"123456:1"}),/1 candidate dispatch/);
+  assert.deepEqual(calls,[], "a stale duplicate must not borrow a fresh origin");
 });
 
 test("candidate dispatch gives each API request a separate bounded abort signal", async () => {
@@ -1549,7 +1560,7 @@ test("candidate dispatch gives each API request a separate bounded abort signal"
         check(request,client_payload.pull_request_number,"dispatch");calls.push(client_payload.pull_request_number);
       }},
     }},{repo:{owner:"owner",repo:"repo"}},{env:{
-      GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+      GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
       RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:recoveryRef,
     }},signalFactory,{setOutput(){},warning(message){warnings.push(message)},setFailed(message){throw new Error(message)}}),/1 candidate dispatch/);
     assert.ok(warnings.some(message=>message.includes(timeoutStage==="get"?"simulated timeout":"Dispatch delivery unknown")));
@@ -1564,7 +1575,7 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   const script=preflight.slice(section.start,section.end).split("          script: |\n")[1].split("\n      - name:")[0];
   const run=new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","core",script);
   const sha="b".repeat(40),otherSha="c".repeat(40),ref="ai-task/issue-42-abcdef123456",otherRef="ai-task/issue-43-abcdef123456";
-  const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+  const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
     RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:otherSha,RECOVERY_HEAD_REF:otherRef};
   const outputs=[],failures=[],warnings=[],dispatched=[];
   const execute=(fail,overrides={},responseStatus=422)=>run({rest:{

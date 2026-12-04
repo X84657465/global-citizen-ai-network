@@ -629,6 +629,7 @@ jobs:
       recovery_candidate_pr_number: ${{ steps.factory-gate.outputs.recovery_candidate_pr_number }}
       recovery_candidate_head_sha: ${{ steps.factory-gate.outputs.recovery_candidate_head_sha }}
       recovery_candidate_head_ref: ${{ steps.factory-gate.outputs.recovery_candidate_head_ref }}
+      recovery_candidate_dispatch_origin: ${{ steps.factory-gate.outputs.recovery_candidate_dispatch_origin }}
     permissions:
       actions: read
       contents: read
@@ -1171,6 +1172,7 @@ jobs:
       candidate_pr_number: ${{ steps.record-publication.outputs.candidate_pr_number }}
       candidate_head_sha: ${{ steps.record-publication.outputs.candidate_head_sha }}
       candidate_head_ref: ${{ steps.record-publication.outputs.candidate_head_ref }}
+      candidate_dispatch_origin: ${{ steps.record-publication.outputs.candidate_dispatch_origin }}
     permissions:
       actions: read
       contents: read
@@ -1257,7 +1259,7 @@ jobs:
             node scripts/agent-factory-v2-controller.mjs
             if ($LASTEXITCODE -ne 0) { throw "Unable to release the worker lease for candidate CI." }
             [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "pull_request_url=$pullUrl`n", [System.Text.UTF8Encoding]::new($false))
-            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "candidate_pr_number=$pullNumber`ncandidate_head_sha=$env:HEAD_SHA`ncandidate_head_ref=$headRef`n", [System.Text.UTF8Encoding]::new($false))
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "candidate_pr_number=$pullNumber`ncandidate_head_sha=$env:HEAD_SHA`ncandidate_head_ref=$headRef`ncandidate_dispatch_origin=$($env:GITHUB_RUN_ID):$($env:GITHUB_RUN_ATTEMPT)`n", [System.Text.UTF8Encoding]::new($false))
           }
 
       - name: Comment on the source task with the draft PR link
@@ -1311,6 +1313,8 @@ jobs:
           RECOVERY_HEAD_SHA: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_head_sha || '' }}
           CANDIDATE_HEAD_REF: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_head_ref || '' }}
           RECOVERY_HEAD_REF: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_head_ref || '' }}
+          CANDIDATE_DISPATCH_ORIGIN: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_dispatch_origin || '' }}
+          RECOVERY_DISPATCH_ORIGIN: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_dispatch_origin || '' }}
         with:
           script: |
             // Establish the durable receipt identity before any external dispatch.
@@ -1319,17 +1323,21 @@ jobs:
             if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1) {
               throw new Error("Invalid dispatch receipt run identity");
             }
+            // Partial Actions reruns can reuse successful upstream job outputs.
+            // Only the attempt that produced the durable publication/reservation
+            // may dispatch it. Do not authorize an older output by today's job context.
+            const origin = runId + ':' + attempt;
             const entries = [
-              [process.env.CANDIDATE_PR_NUMBER, process.env.CANDIDATE_HEAD_SHA, process.env.CANDIDATE_HEAD_REF],
-              [process.env.RECOVERY_PR_NUMBER, process.env.RECOVERY_HEAD_SHA, process.env.RECOVERY_HEAD_REF],
-            ].filter(entry => entry.some(Boolean));
+              [process.env.CANDIDATE_PR_NUMBER, process.env.CANDIDATE_HEAD_SHA, process.env.CANDIDATE_HEAD_REF, process.env.CANDIDATE_DISPATCH_ORIGIN],
+              [process.env.RECOVERY_PR_NUMBER, process.env.RECOVERY_HEAD_SHA, process.env.RECOVERY_HEAD_REF, process.env.RECOVERY_DISPATCH_ORIGIN],
+            ].filter(entry => entry.slice(0, 3).some(Boolean));
             if (!entries.length) throw new Error("Invalid recorded candidate identity");
             const candidates = new Map();
-            for (const [rawNumber, sha, ref] of entries) {
+            for (const [rawNumber, sha, ref, producedBy] of entries) {
               const number = Number(rawNumber);
               const prior = candidates.get(number);
               if (prior && (prior.sha !== sha || prior.ref !== ref)) throw new Error("Conflicting candidate identity");
-              candidates.set(number, {sha, ref});
+              candidates.set(number, {sha, ref, staleOrigin: Boolean(prior?.staleOrigin) || producedBy !== origin});
             }
             const dispatch = async (number, sha, ref) => {
               if (!Number.isSafeInteger(number) || number < 1 ||
@@ -1370,8 +1378,9 @@ jobs:
             };
             const receipts = [];
             const failures = [];
-            for (const [number, {sha, ref}] of candidates) {
+            for (const [number, {sha, ref, staleOrigin}] of candidates) {
               try {
+                if (staleOrigin) throw new Error('Stale or missing candidate dispatch origin; reconcile the producing attempt before retrying.');
                 const {kind} = await dispatch(number, sha, ref);
                 receipts.push(kind + number + '-h' + sha + '-i' + ref.slice('ai-task/issue-'.length));
                 if (kind === 'u') {

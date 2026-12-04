@@ -2601,6 +2601,7 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   assert.equal(result.outputs.recovery_candidate_pr_number,88);
   assert.equal(result.outputs.recovery_candidate_head_sha,currentSha);
   assert.equal(result.outputs.recovery_candidate_head_ref,"ai-task/issue-42-abcdef123456");
+  assert.equal(result.outputs.recovery_candidate_dispatch_origin,"900001:1");
   assert.equal(store.state.tasks["42"].status,"awaiting_ci");
   assert.equal(store.state.tasks["42"].candidate_dispatch_retry_at,new Date(clock).toISOString());
   calls.length = 0;
