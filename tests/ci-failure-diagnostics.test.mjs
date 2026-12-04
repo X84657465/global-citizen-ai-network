@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   classifyCiFailure,
   createCiFailureReport,
@@ -238,4 +242,41 @@ test("Docker port allocation failures are not reported as migration or RLS failu
   assert.equal(classifyCiFailure([registry, summary].join("\n"), steps), "quota_rate_limit");
   assert.equal(classifyCiFailure([bind, "ERROR: migration failed (SQLSTATE 42P01)", summary].join("\n"), steps), "database_migration_rls");
   assert.equal(classifyCiFailure(['Write-Host "' + bind + '"', summary].join("\n"), steps), "database_migration_rls");
+});
+
+test("diagnostics CLI preserves minimal evidence for null captures and rejects a stale run", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "ci-diagnostic-fixture-"));
+  t.after(() => rmSync(dir, { force: true, recursive: true }));
+  const files = Object.fromEntries(["RUN", "JOBS", "SIBLING_RUNS", "CAPTURE_STATUS"].map(key => {
+    const name = join(dir, key + ".json");
+    writeFileSync(name, "null");
+    return ["CI_" + key + "_JSON", name];
+  }));
+  const output = join(dir, "report.json");
+  const script = fileURLToPath(new URL("../scripts/ci-failure-diagnostics.mjs", import.meta.url));
+  const execute = () => spawnSync(process.execPath, [script], {
+    encoding: "utf8", env: {
+      ...process.env, ...files, CI_EXPECTED_HEAD_SHA: sha,
+      GITHUB_RUN_ID: "202", GITHUB_RUN_ATTEMPT: "2", GITHUB_REF_NAME: "main",
+      CI_FAILED_LOG: join(dir, "log-missing"), CI_DIAGNOSTICS_OUTPUT: output,
+      GITHUB_STEP_SUMMARY: "",
+    },
+  });
+  const result = execute();
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(readFileSync(output, "utf8"));
+  assert.equal(report.head_sha, sha);
+  assert.equal(report.run_id, 202);
+  assert.equal(report.run_attempt, 2);
+  assert.equal(report.complete_ci_pass, false);
+  assert.equal(report.blocker, "run_metadata_unavailable");
+  assert.equal(report.exact_sha_match, false, "expected context is not observed metadata");
+  for (const key of ["run_metadata", "jobs", "sibling_runs", "logs"]) {
+    assert.equal(report.capture_sources[key].status, "UNAVAILABLE", key);
+  }
+  assert.deepEqual(report.failed_steps, []);
+  rmSync(output);
+  writeFileSync(files.CI_RUN_JSON, JSON.stringify(run({ head_sha: "b".repeat(40) })));
+  assert.notEqual(execute().status, 0);
+  assert.equal(existsSync(output), false, "must not publish a report for a stale run");
 });
