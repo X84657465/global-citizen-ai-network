@@ -148,7 +148,9 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
   assert.equal(isMetadataOnlyEdit({ action: "edited", changes: { title: { from: "old" } } }), true);
   assert.equal(isMetadataOnlyEdit({ action: "edited", changes: { body: { from: "old" } } }), true);
   assert.equal(isMetadataOnlyEdit({ action: "edited", changes: { base: { ref: { from: "main" } } } }), false);
-  assert.equal(isMetadataOnlyEdit({ action: "synchronize", changes: {} }), false);
+  for (const action of ["opened", "reopened", "synchronize", "ready_for_review", "converted_to_draft"]) {
+    assert.equal(isMetadataOnlyEdit({ action, changes: {} }), false, action + " must retain a required admission run");
+  }
 });
 
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
