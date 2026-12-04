@@ -402,8 +402,8 @@ test("every V2 state-writer workflow is serialized by the shared Runner queue", 
     assert.ok(jobsMarker >= 0, fileName + " must declare jobs");
     const workflowHeader = source.slice(0, jobsMarker);
     assert.ok(
-      workflowHeader.includes('AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: "true"'),
-      fileName + " must enable bounded GZIP writes only through its trusted mainline V2 controller",
+      /^  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: \$\{\{ vars\.AGENT_FACTORY_ALLOW_COMPRESSED_WRITES == 'true' && 'true' \|\| 'false' \}\}$/m.test(workflowHeader),
+      fileName + " must default GZIP writes off and require explicit repository opt-in",
     );
     const workflowWideQueue =
       workflowHeader.includes("group: global-citizen-ai-network-self-hosted-runner") &&

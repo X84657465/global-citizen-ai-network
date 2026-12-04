@@ -2,8 +2,9 @@ name: CI
 run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'CI metadata-only' || 'CI' }} — ${{ github.event.pull_request.head.sha || github.sha }}
 
 env:
-  # GZIP state writes are safe only through trusted mainline controllers and the serialized writer queue.
-  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: "true"
+  # The repository owner may opt in only after compatible readers are on main,
+  # all old writer runs are terminal, and the exact state version has been previewed.
+  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: ${{ vars.AGENT_FACTORY_ALLOW_COMPRESSED_WRITES == 'true' && 'true' || 'false' }}
 # Coalesce duplicate ordinary PR runs only at the same SHA; older diagnostics cannot hold newer commits.
 # Protect durable AI-task PRs only when their explicit marker is present; a broad
 # codex/factory-* prefix also matches ordinary Factory governance PRs and can

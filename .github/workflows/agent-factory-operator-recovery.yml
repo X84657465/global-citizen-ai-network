@@ -1,7 +1,8 @@
 name: Agent Factory Operator Quarantine Recovery
 env:
-  # Use bounded GZIP only with trusted mainline readers and serialized state writers.
-  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: "true"
+  # The repository owner may opt in only after compatible readers are on main,
+  # all old writer runs are terminal, and the exact state version has been previewed.
+  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: ${{ vars.AGENT_FACTORY_ALLOW_COMPRESSED_WRITES == 'true' && 'true' || 'false' }}
 
 on:
   workflow_dispatch:
