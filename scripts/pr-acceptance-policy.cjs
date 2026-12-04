@@ -1,5 +1,6 @@
 // Versioned identity contract used by post-merge audit to select the policy in force at merge time.
 const TRUSTED_ADMISSION_IDENTITY_CONTRACT = "strict-v1";
+const TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT = "binding-v1";
 
 const FACTORY_ACCEPTANCE_EXACT_PATHS = new Set([
   ".github/workflows/agent-task-preflight.yml",
@@ -515,4 +516,75 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { TRUSTED_ADMISSION_IDENTITY_CONTRACT, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun };
+function candidateAdmissionBindingArtifactName({ runId, runAttempt, prNumber, headSha, baseSha }) {
+  if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(runAttempt) || runAttempt < 1 ||
+      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") || !/^[0-9a-f]{40}$/i.test(baseSha || "")) {
+    throw new TypeError("Complete immutable candidate admission binding identity is required.");
+  }
+  return `factory-admission-binding-run-${runId}-attempt-${runAttempt}-pr-${prNumber}-head-${headSha}-base-${baseSha}`;
+}
+
+// The name is an index, not the binding itself. Validate the immutable manifest.
+function matchesCandidateAdmissionBindingManifest(text, repository, identity) {
+  try {
+    candidateAdmissionBindingArtifactName(identity);
+    if (typeof text !== "string" || text.length > 8192 || typeof repository !== "string" || !repository) return false;
+    const manifest = JSON.parse(text);
+    const expected = {
+      schema: "gcan.trusted-candidate-admission-binding.v1",
+      repository,
+      workflow_path: ".github/workflows/factory-candidate-admission.yml",
+      event: "pull_request_target",
+      run_id: identity.runId,
+      run_attempt: identity.runAttempt,
+      pr_number: identity.prNumber,
+      head_sha: identity.headSha,
+      base_sha: identity.baseSha,
+    };
+    return manifest !== null && typeof manifest === "object" && !Array.isArray(manifest) &&
+      Object.keys(manifest).length === Object.keys(expected).length &&
+      Object.entries(expected).every(([key, value]) => Object.hasOwn(manifest, key) && manifest[key] === value);
+  } catch {
+    return false;
+  }
+}
+
+// Gate and audit run on trusted Ubuntu hosts. Never extract archive paths to
+// the workspace; read only the single expected file, with bounded output/time.
+async function readCandidateAdmissionBindingZip(data) {
+  const [{ mkdtempSync, writeFileSync, rmSync }, { tmpdir }, { join }, { execFileSync }] =
+    await Promise.all([import("node:fs"), import("node:os"), import("node:path"), import("node:child_process")]);
+  const bytes = Buffer.from(data);
+  if (bytes.length < 1 || bytes.length > 65536) throw new Error("Invalid binding archive size");
+  const directory = mkdtempSync(join(tmpdir(), "gcan-admission-binding-"));
+  try {
+    const archive = join(directory, "binding.zip");
+    writeFileSync(archive, bytes, { flag: "wx" });
+    const options = { encoding: "utf8", timeout: 5000, maxBuffer: 8192, stdio: ["ignore", "pipe", "pipe"] };
+    const entries = execFileSync("unzip", ["-Z1", archive], options).trimEnd().split(/\r?\n/);
+    if (entries.length !== 1 || entries[0] !== "trusted-admission-binding.json") throw new Error("Unexpected binding archive entries");
+    return execFileSync("unzip", ["-p", archive, "trusted-admission-binding.json"], options);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+async function verifyCandidateAdmissionBindingArtifact(github, owner, repo, artifact, identity,
+    readManifest = readCandidateAdmissionBindingZip) {
+  if (!artifact || artifact.name !== candidateAdmissionBindingArtifactName(identity) ||
+      artifact.expired !== false || !Number.isSafeInteger(artifact.id) || artifact.id < 1 ||
+      !Number.isSafeInteger(artifact.size_in_bytes) || artifact.size_in_bytes < 1 || artifact.size_in_bytes > 65536) return false;
+  try {
+    const response = await github.rest.actions.downloadArtifact({
+      owner, repo, artifact_id: artifact.id, archive_format: "zip",
+      request: { signal: AbortSignal.timeout(15000) },
+    });
+    return matchesCandidateAdmissionBindingManifest(await readManifest(response.data), owner + "/" + repo, identity);
+  } catch {
+    return false;
+  }
+}
+
+
+module.exports = { TRUSTED_ADMISSION_IDENTITY_CONTRACT, TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT, candidateAdmissionBindingArtifactName, matchesCandidateAdmissionBindingManifest, verifyCandidateAdmissionBindingArtifact, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun };
