@@ -1227,7 +1227,10 @@ test("merge audit binds candidate TAP evidence to the immutable pre-merge policy
   assert.match(source, /readTrustedFile\('scripts\/pr-acceptance-policy\.cjs', mergedBaseSha\)/);
   assert.match(source, /vm\.runInNewContext\(historicalPolicySource/);
   assert.match(source, /historicalPolicy\?\.REQUIRED_CANDIDATE_ADMISSION_JOBS/);
+  assert.match(source, /prNumber === 929 \|\| historicalGate\?\.includes\('candidateAdmissionPolicyApplicable'\)/);
+  assert.match(source, /candidateAdmissionPolicyApplicable && historicalCandidateAdmissionPolicyAvailable/);
   assert.match(source, /HISTORICAL_POLICY_EVIDENCE_REQUIREMENTS_UNAVAILABLE/);
+  assert.doesNotMatch(source, /throw new Error\('Historical candidate admission requirements are unavailable/);
   const { REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS } =
     require("../scripts/pr-acceptance-policy.cjs");
   assert.ok(REQUIRED_CANDIDATE_ADMISSION_JOBS.every(job => job.steps.length === 0),
@@ -1520,8 +1523,10 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
     candidateAdmissionPolicyApplicable: true, candidateAdmissionApplicable: true, factoryApplicable: false,
     requiredPolicyJobs: policy.REQUIRED_CANDIDATE_ADMISSION_JOBS,
   });
-  assert.throws(() => check(998, "candidateAdmissionPolicyApplicable", true, audit),
-    /Historical candidate admission requirements are unavailable/);
+  assert.deepEqual(check(998, "candidateAdmissionPolicyApplicable", true, audit), {
+    candidateAdmissionPolicyApplicable: true, candidateAdmissionApplicable: true, factoryApplicable: false,
+    requiredPolicyJobs: [],
+  }, "missing immutable historical policy must fail closed without aborting incident persistence");
   const migration = ["supabase/migrations/1.sql"];
   assert.equal(check(706, "legacy", false, migration).factoryApplicable, true);
   assert.equal(check(998, "isFactoryAcceptanceApplicable", true, migration).factoryApplicable, true);
