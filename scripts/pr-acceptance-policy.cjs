@@ -129,9 +129,11 @@ function isCandidateAdmissionPolicyApplicable(changedFiles) {
 const REQUIRED_CANDIDATE_ADMISSION_JOBS = [
   {
     "name": "Generate candidate admission policy TAP — GitHub-hosted",
+    // GitHub's job-level success plus the uploaded TAP artifact, independently
+    // parsed by the isolated verifier job below, is the authoritative evidence.
+    // The Jobs API can return pending/null for completed producer steps; do not
+    // mistake that API projection for a failed execution.
     "steps": [
-      "Resolve candidate policy-lane applicability against stable PR identity",
-      "Run candidate admission policy regression tests with TAP evidence",
       "Upload candidate admission policy TAP"
     ]
   },

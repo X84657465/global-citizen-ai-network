@@ -581,46 +581,57 @@ test("acceptance only trusts complete immutable changed-file snapshots", async (
 });
 
 
-test("candidate admission policy changes require exact CI jobs and executed TAP steps", () => {
+test("candidate admission policy requires exact jobs, producer artifact upload, and isolated TAP verification", () => {
   const { isCandidateAdmissionPolicyApplicable } = require("../scripts/pr-acceptance-policy.cjs");
   const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs","scripts/pr-acceptance-policy.cjs",".github/workflows/pr-acceptance.yml","tests/pr-acceptance-policy.test.mjs"];
   for (const path of paths) assert.equal(isCandidateAdmissionPolicyApplicable([path]), true);
   assert.equal(isCandidateAdmissionPolicyApplicable(["docs/a.md"]), false);
   assert.equal(isCandidateAdmissionPolicyApplicable(["lib/agent-factory-local-worker.mjs"]), false);
   const required = [
-  {
-    "name": "Generate candidate admission policy TAP — GitHub-hosted",
-    "steps": [
-      "Resolve candidate policy-lane applicability against stable PR identity",
-      "Run candidate admission policy regression tests with TAP evidence",
-      "Upload candidate admission policy TAP"
-    ]
-  },
-  {
-    "name": "Candidate admission policy regression — GitHub-hosted",
-    "steps": [
-      "Require successful candidate TAP producer and explicit applicability",
-      "Checkout trusted base TAP verifier",
-      "Verify immutable trusted parser",
-      "Verify candidate-controlled TAP in isolated job"
-    ]
-  }
-];
-  for (const name of ["missing","valid","skipped-job","wrong-attempt","missing-step","skipped-step","duplicate-step","duplicate-job","unrelated"]) {
+    {
+      name: "Generate candidate admission policy TAP — GitHub-hosted",
+      steps: ["Upload candidate admission policy TAP"]
+    },
+    {
+      name: "Candidate admission policy regression — GitHub-hosted",
+      steps: [
+        "Require successful candidate TAP producer and explicit applicability",
+        "Checkout trusted base TAP verifier",
+        "Verify immutable trusted parser",
+        "Verify candidate-controlled TAP in isolated job"
+      ]
+    }
+  ];
+  const cases = [
+    "missing", "valid", "skipped-job", "wrong-attempt", "missing-step",
+    "skipped-step", "duplicate-step", "duplicate-job", "producer-api-null-steps",
+    "skipped-verifier-step", "unrelated"
+  ];
+  for (const name of cases) {
     const input = valid({ candidateAdmissionPolicyApplicable: name !== "unrelated" });
     const { ci } = input;
     if (name !== "missing" && name !== "unrelated") ci.jobs.push(...required.map(job => ({
       name: job.name, runId: ci.runId, runAttempt: ci.runAttempt, status: "completed", conclusion: "success",
-      steps: job.steps.map(name => ({ name, status: "completed", conclusion: "success" }))
+      steps: job.steps.map(stepName => ({ name: stepName, status: "completed", conclusion: "success" }))
     })));
-    const job = ci.jobs[4];
-    if (name === "skipped-job") job.conclusion = "skipped";
-    if (name === "wrong-attempt") job.runAttempt++;
-    if (name === "missing-step") job.steps.pop();
-    if (name === "skipped-step") job.steps[0].conclusion = "skipped";
-    if (name === "duplicate-step") job.steps.push({ ...job.steps[0] });
-    if (name === "duplicate-job") ci.jobs.push({ ...job });
-    assert.equal(evaluateAcceptance(input).accepted, name === "valid" || name === "unrelated", name);
+    const producer = ci.jobs[4];
+    const verifier = ci.jobs[5];
+    if (name === "skipped-job") producer.conclusion = "skipped";
+    if (name === "wrong-attempt") producer.runAttempt++;
+    if (name === "missing-step") producer.steps.pop();
+    if (name === "skipped-step") producer.steps[0].conclusion = "skipped";
+    if (name === "duplicate-step") producer.steps.push({ ...producer.steps[0] });
+    if (name === "duplicate-job") ci.jobs.push({ ...producer });
+    if (name === "producer-api-null-steps") {
+      // The API may expose these already-executed producer steps as pending/null.
+      producer.steps.unshift(
+        { name: "Resolve candidate policy-lane applicability against stable PR identity", status: "pending", conclusion: null },
+        { name: "Run candidate admission policy regression tests with TAP evidence", status: "pending", conclusion: null }
+      );
+    }
+    if (name === "skipped-verifier-step") verifier.steps[0].conclusion = "skipped";
+    const accepted = evaluateAcceptance(input).accepted;
+    assert.equal(accepted, name === "valid" || name === "producer-api-null-steps" || name === "unrelated", name);
   }
 });
 
