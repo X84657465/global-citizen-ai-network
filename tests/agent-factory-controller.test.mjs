@@ -2748,7 +2748,7 @@ test("retry reconciliation isolates 404 and 410 without weakening global failure
 
 test("retry reconciliation rechecks terminal source evidence before durable writes", async () => {
   const cases = [
-    ["open","queued",2], ["closed","superseded",2],
+    ["open","queued",1], ["closed","superseded",1],
     ["untrusted","retry_wait",1], [404,"retry_wait",1], [410,"retry_wait",1],
     [403,"retry_wait",0], [429,"retry_wait",0], ["wrong","retry_wait",0],
   ];
