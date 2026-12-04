@@ -422,7 +422,7 @@ test("matches a PR workflow run by exact nested identity and authoritative top-l
   const repositoryId = 1460944830;
   const pull = {
     number: 706,
-    head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682" },
+    head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { id: repositoryId } },
     base: { ref: "main", repo: { id: repositoryId } },
   };
   const run = {
@@ -431,7 +431,7 @@ test("matches a PR workflow run by exact nested identity and authoritative top-l
     head_branch: pull.head.ref,
     pull_requests: [{
       number: pull.number,
-      head: { sha: staleNestedSha, ref: pull.head.ref },
+      head: { sha: staleNestedSha, ref: pull.head.ref, repo: { id: repositoryId } },
       base: { ref: pull.base.ref, repo: { id: repositoryId } },
     }],
   };
@@ -455,6 +455,13 @@ test("matches a PR workflow run by exact nested identity and authoritative top-l
       base: { ref: "main", repo: { id: 999 } },
     }],
   }, pull), false);
+  assert.equal(matchesPullRequestRun({
+    ...run,
+    pull_requests: [{
+      ...run.pull_requests[0],
+      head: { ...run.pull_requests[0].head, repo: { id: 999 } },
+    }],
+  }, pull), false, "a fork or mismatched head repository cannot impersonate the candidate PR");
 });
 
 
@@ -462,7 +469,7 @@ test("matches merged PR workflow runs only with one exact trusted-repository ass
   const currentSha = "a".repeat(40);
   const pull = {
     number: 1049,
-    head: { sha: currentSha, ref: "codex/test-factory-sqlite-lease-clock-682" },
+    head: { sha: currentSha, ref: "codex/test-factory-sqlite-lease-clock-682", repo: { id: 987654321 } },
     base: { ref: "main", repo: { id: 1460944830, full_name: "owner/repo" } },
   };
   const run = {
@@ -474,7 +481,7 @@ test("matches merged PR workflow runs only with one exact trusted-repository ass
   const associated = [{
     number: pull.number,
     state: "closed",
-    head: { ref: pull.head.ref },
+    head: { ref: pull.head.ref, repo: { id: 987654321 } },
     base: { ref: "main", repo: { id: 1460944830, full_name: "owner/repo" } },
   }];
   assert.equal(matchesPullRequestRun(run, pull, associated), true);
@@ -1299,7 +1306,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const workflowPath = ".github/workflows/ci.yml";
   const run = { id: 42, head_sha: sha, head_branch: "candidate", event: "pull_request", path: workflowPath,
     run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main", repo: { id: 42 } } }] };
-  const pr = { number: 1000, head: { sha, ref: "candidate" }, base: { ref: "main", repo: { id: 42, full_name: "owner/repo" } } };
+  const pr = { number: 1000, head: { sha, ref: "candidate", repo: { id: 42 } }, base: { ref: "main", repo: { id: 42, full_name: "owner/repo" } } };
   const quality = REQUIRED_CI_JOBS[1];
   const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
   const requiredSteps = REQUIRED_CANDIDATE_ADMISSION_JOBS;
