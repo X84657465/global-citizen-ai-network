@@ -1312,6 +1312,12 @@ jobs:
           RECOVERY_HEAD_REF: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_head_ref || '' }}
         with:
           script: |
+            // Establish the durable receipt identity before any external dispatch.
+            const runId = Number(process.env.GITHUB_RUN_ID);
+            const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
+            if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1) {
+              throw new Error("Invalid dispatch receipt run identity");
+            }
             const entries = [
               [process.env.CANDIDATE_PR_NUMBER, process.env.CANDIDATE_HEAD_SHA, process.env.CANDIDATE_HEAD_REF],
               [process.env.RECOVERY_PR_NUMBER, process.env.RECOVERY_HEAD_SHA, process.env.RECOVERY_HEAD_REF],
@@ -1362,11 +1368,6 @@ jobs:
                 failures.push({number, message: String(error?.message || error).slice(0, 500)});
                 core.warning('Candidate PR #' + number + ' dispatch failed: ' + String(error?.message || error));
               }
-            }
-            const runId = Number(process.env.GITHUB_RUN_ID);
-            const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
-            if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1) {
-              throw new Error("Invalid dispatch receipt run identity");
             }
             // Persist only successful candidate identities. An empty suffix is
             // an explicit durable receipt that this attempt dispatched none.

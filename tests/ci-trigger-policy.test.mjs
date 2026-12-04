@@ -1543,12 +1543,12 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   const sha="b".repeat(40),otherSha="c".repeat(40),ref="ai-task/issue-42-abcdef123456",otherRef="ai-task/issue-43-abcdef123456";
   const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
     RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:otherSha,RECOVERY_HEAD_REF:otherRef};
-  const outputs=[],failures=[],warnings=[];
+  const outputs=[],failures=[],warnings=[],dispatched=[];
   const execute=(fail,overrides={})=>run({rest:{
     pulls:{get:async({pull_number:n})=>({data:{number:n,state:"open",body:"<!-- ai-task:"+(n===88?42:43)+" -->",
       user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
       head:{sha:n===88?sha:otherSha,ref:n===88?ref:otherRef,repo:{full_name:"owner/repo"}}}})},
-    repos:{createDispatchEvent:async({client_payload})=>{if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Error("injected failure")}},
+    repos:{createDispatchEvent:async({client_payload})=>{dispatched.push(client_payload.pull_request_number);if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Error("injected failure")}},
   }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},
     {setOutput:(key,value)=>outputs.push([key,value]),setFailed:message=>failures.push(message),warning:message=>warnings.push(message)});
   const prefix="factory-dispatch-v1-r123456-a2-";
@@ -1579,4 +1579,13 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   assert.deepEqual(outputs,[["receipt_name",prefix+first],["dispatch_failed","false"],["dispatch_failure_count","0"]]);
   assert.match(preflight.slice(section.start,section.end),/name: Upload successful candidate dispatch receipt/);
   assert.match(preflight.slice(section.start,section.end),/if: always\(\) && steps\.dispatch\.outputs\.receipt_name != ''/);
+
+  for (const [key,value] of [["GITHUB_RUN_ID",undefined],["GITHUB_RUN_ID","0"],
+    ["GITHUB_RUN_ATTEMPT",undefined],["GITHUB_RUN_ATTEMPT","-1"]]) {
+    dispatched.length=0;
+    outputs.length=0;
+    await assert.rejects(execute(null,{[key]:value}),/Invalid dispatch receipt run identity/);
+    assert.deepEqual(dispatched,[],"no candidate dispatch may precede valid receipt identity: "+key);
+    assert.deepEqual(outputs,[]);
+  }
 });
