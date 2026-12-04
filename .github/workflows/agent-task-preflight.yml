@@ -1064,10 +1064,10 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 10
     steps:
-      - name: Checkout exact workflow SHA
+      - name: Checkout trusted mainline Factory controller
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: main
           persist-credentials: false
 
       - name: Set up Node.js
@@ -1102,10 +1102,10 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 20
     steps:
-      - name: Checkout trusted mainline publisher/controller
+      - name: Checkout exact workflow SHA
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - name: Initialize sanitized publisher cooldown handoff
@@ -1186,10 +1186,10 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 15
     steps:
-      - name: Checkout exact workflow SHA
+      - name: Checkout trusted mainline Factory controller
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: main
           persist-credentials: false
 
       - name: Set up Node.js
