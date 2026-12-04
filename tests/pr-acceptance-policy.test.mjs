@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -1240,11 +1240,25 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const pick = runs => runs[0];
   assert.equal((await selectCandidateAdmissionRun(allPaginatedRuns, identity, pick))?.id, historical.id);
   const newerMetadataOnly = { ...historical, id: historical.id + 1, conclusion: "skipped",
+    display_title: "METADATA-ONLY — " + historical.display_title,
     created_at: "2026-12-05T20:00:00Z" };
+  assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun(newerMetadataOnly), true);
   assert.equal((await selectCandidateAdmissionRun([newerMetadataOnly, historical], identity, pick))?.id, historical.id,
-    "a newer metadata-only skipped run must not shadow valid exact-identity evidence");
+    "a marked metadata-only run must not shadow valid exact-identity evidence");
   assert.equal(await selectCandidateAdmissionRun([newerMetadataOnly], identity, pick), null,
-    "skipped-only candidate evidence remains missing and cannot satisfy acceptance");
+    "metadata-only evidence alone remains missing and cannot satisfy acceptance");
+
+  const requiredSkipped = { ...historical, id: historical.id + 2, conclusion: "skipped",
+    created_at: "2026-12-05T20:01:00Z" };
+  assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun(requiredSkipped), false);
+  assert.equal((await selectCandidateAdmissionRun([requiredSkipped, historical], identity, pick))?.id, requiredSkipped.id,
+    "a newer required Admission run skipped for eligibility or workflow failure must remain selected and fail closed");
+  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], [null, "in_progress"]]) {
+    const requiredNonSuccess = { ...historical, id: historical.id + 3, conclusion, status,
+      created_at: "2026-12-05T20:02:00Z" };
+    assert.equal((await selectCandidateAdmissionRun([requiredNonSuccess, historical], identity, pick))?.id,
+      requiredNonSuccess.id, "newer non-success evidence must not fall back to stale success");
+  }
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick), null);
   const staleBase = { ...historical, display_title: historical.display_title.replace(baseSha, "e".repeat(40)) };
@@ -1278,12 +1292,19 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.deepEqual(filterLive([associated], associatedIdentity, {}), [],
     "an older trusted policy without a matcher stays on HOLD");
   assert.deepEqual(filterLive([associated], associatedIdentity, livePolicy), [associated]);
-  const newerSkipped = { ...associated, id: associated.id + 1, conclusion: "skipped",
+  const newerMetadataOnlyLive = { ...associated, id: associated.id + 1, conclusion: "skipped",
+    display_title: "METADATA-ONLY — Factory Trusted Candidate Admission — PR #929",
     created_at: "2026-12-05T20:00:00Z" };
-  assert.deepEqual(filterLive([newerSkipped, associated], associatedIdentity, livePolicy), [associated],
-    "live Acceptance Gate must ignore newer metadata-only skipped admission runs");
-  assert.deepEqual(filterLive([newerSkipped], associatedIdentity, livePolicy), [],
-    "live Acceptance Gate must stay on HOLD when only skipped admission runs exist");
+  const livePolicyWithMarker = { ...livePolicy, isMetadataOnlyTrustedCandidateAdmissionRun };
+  assert.deepEqual(filterLive([newerMetadataOnlyLive, associated], associatedIdentity, livePolicyWithMarker), [associated],
+    "live Acceptance Gate must ignore only explicitly marked metadata-only runs");
+  assert.deepEqual(filterLive([newerMetadataOnlyLive], associatedIdentity, livePolicyWithMarker), [],
+    "live Acceptance Gate must stay on HOLD when only metadata-only runs exist");
+  const newerRequiredSkippedLive = { ...associated, id: associated.id + 2, conclusion: "skipped",
+    created_at: "2026-12-05T20:01:00Z" };
+  assert.deepEqual(filterLive([newerRequiredSkippedLive, associated], associatedIdentity, livePolicyWithMarker),
+    [newerRequiredSkippedLive],
+    "live Acceptance Gate must not hide a newer required Admission run that was skipped");
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
