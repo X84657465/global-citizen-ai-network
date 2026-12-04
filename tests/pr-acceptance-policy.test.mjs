@@ -416,13 +416,14 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
   assert.match(source, /merge-hold/);
 });
 
-test("matches a PR workflow run by authoritative top-level SHA when nested PR SHA is stale", () => {
+test("matches a PR workflow run by exact nested identity and authoritative top-level SHA", () => {
   const currentSha = "a".repeat(40);
   const staleNestedSha = "b".repeat(40);
+  const repositoryId = 1460944830;
   const pull = {
     number: 706,
     head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682" },
-    base: { ref: "main" },
+    base: { ref: "main", repo: { id: repositoryId } },
   };
   const run = {
     event: "pull_request",
@@ -431,7 +432,7 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     pull_requests: [{
       number: pull.number,
       head: { sha: staleNestedSha, ref: pull.head.ref },
-      base: { ref: pull.base.ref },
+      base: { ref: pull.base.ref, repo: { id: repositoryId } },
     }],
   };
   assert.equal(matchesPullRequestRun(run, pull), true);
@@ -439,6 +440,20 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
   assert.equal(matchesPullRequestRun({
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
+  }, pull), false);
+  assert.equal(matchesPullRequestRun({
+    ...run,
+    pull_requests: [
+      run.pull_requests[0],
+      { ...run.pull_requests[0], head: { ref: "conflicting-branch" } },
+    ],
+  }, pull), false);
+  assert.equal(matchesPullRequestRun({
+    ...run,
+    pull_requests: [{
+      ...run.pull_requests[0],
+      base: { ref: "main", repo: { id: 999 } },
+    }],
   }, pull), false);
 });
 
