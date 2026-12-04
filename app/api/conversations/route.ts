@@ -15,6 +15,7 @@ export async function GET() {
   const { data, error } = await auth.supabase
     .from("conversations")
     .select("id,project_id,title,created_at,updated_at")
+    .eq("owner_id", auth.user.id)
     .order("updated_at", { ascending: false })
     .limit(100);
 
