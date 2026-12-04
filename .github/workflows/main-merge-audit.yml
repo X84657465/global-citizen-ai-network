@@ -66,12 +66,33 @@ jobs:
             const evidenceCutoff = mergedAt;
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
               requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha }) => {
-              const runs = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
+              const workflowRuns = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
-              })).data.workflow_runs.filter(run =>
+              })).data.workflow_runs;
+              // Most runs already carry nested PR identity. Query commit associations
+              // only when GitHub omits that metadata for a candidate exact-SHA run.
+              const needsAssociationFallback = !admissionRuns && workflowRuns.some(run =>
                 run.head_sha === headSha && run.head_branch === headBranch &&
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
-                matchesPullRequestRun(run, pr) && !isMetadataOnlyCiRun(run, headSha) &&
+                Array.isArray(run.pull_requests) && run.pull_requests.length === 0
+              );
+              let associatedPulls = [];
+              if (needsAssociationFallback) {
+                try {
+                  associatedPulls = await github.paginate(
+                    github.rest.repos.listPullRequestsAssociatedWithCommit,
+                    { owner, repo, commit_sha: headSha, per_page: 100 }
+                  );
+                } catch {
+                  // Missing supplemental evidence cannot invalidate structured runs
+                  // or authorize a run with no verified PR association.
+                  core.warning('Historical commit-to-PR association unavailable; omitting runs without verified PR identity.');
+                }
+              }
+              const runs = admissionRuns ?? workflowRuns.filter(run =>
+                run.head_sha === headSha && run.head_branch === headBranch &&
+                run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
+                matchesPullRequestRun(run, pr, associatedPulls) && !isMetadataOnlyCiRun(run, headSha) &&
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
               );
               const evidenceSha = evidenceBaseSha || headSha;
@@ -384,7 +405,8 @@ jobs:
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
               const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
-                prNumber, headSha, baseSha: mergedBaseSha
+                prNumber, headSha, baseSha: mergedBaseSha, headRef: pr.head.ref, baseRef: pr.base.ref,
+                headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               }, matchingRuns => selectPreMergeAttempt({
                 workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
                 headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),

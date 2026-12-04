@@ -416,31 +416,73 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-function matchesPullRequestRun(run, pull) {
+function matchesPullRequestRun(run, pull, associatedPulls) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
       run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
-  // GitHub may retain a stale nested PR association SHA. The workflow run's
-  // top-level head_sha is authoritative; nested metadata identifies PR and refs.
-  return run.pull_requests.some((candidate) =>
-    candidate.number === pull.number &&
+  const headRepositoryId = pull.head?.repo?.id;
+  const baseRepositoryId = pull.base?.repo?.id;
+  if (!Number.isSafeInteger(headRepositoryId) || headRepositoryId < 1 ||
+      !Number.isSafeInteger(baseRepositoryId) || baseRepositoryId < 1) return false;
+  const matchesIdentity = candidate =>
+    candidate?.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
-    candidate.base?.ref === pull.base.ref);
+    candidate.head?.repo?.id === headRepositoryId &&
+    candidate.base?.ref === pull.base.ref &&
+    candidate.base?.repo?.id === baseRepositoryId;
+  // GitHub may retain stale nested PR SHAs. The run's top-level SHA is authoritative,
+  // but every nested association for this PR must still be unique and exact.
+  if (Array.isArray(run.pull_requests) && run.pull_requests.length > 0) {
+    const samePull = run.pull_requests.filter(candidate => candidate?.number === pull.number);
+    return samePull.length === 1 && matchesIdentity(samePull[0]);
+  }
+  // Some completed/merged PR runs are returned with pull_requests: [].
+  // Recover the association from GitHub's commit-to-PR endpoint; never infer
+  // identity from title text or accept duplicate/conflicting target-PR entries.
+  if (!Array.isArray(associatedPulls)) return false;
+  const samePull = associatedPulls.filter(candidate => candidate?.number === pull.number);
+  return samePull.length === 1 && matchesIdentity(samePull[0]);
 }
 
-async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha }, selectAttempt) {
+function matchesTrustedCandidateAdmissionRun(run, identity) {
+  const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
+  if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return false;
+
+  const nestedAssociations = Array.isArray(run.pull_requests) ? run.pull_requests : [];
+  if (nestedAssociations.length > 0) {
+    // Prefer GitHub's structured PR association. The top-level run head SHA is authoritative;
+    // nested head.sha may be stale, so bind PR number/refs/base SHA and both repository IDs.
+    if (!Number.isSafeInteger(prNumber) || prNumber < 1 ||
+        !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+        typeof headRef !== "string" || headRef.length === 0 ||
+        typeof baseRef !== "string" || baseRef.length === 0 ||
+        !Number.isSafeInteger(headRepoId) || !Number.isSafeInteger(baseRepoId) ||
+        headRepoId !== baseRepoId) return false;
+    const samePull = nestedAssociations.filter(candidate => candidate?.number === prNumber);
+    return samePull.length === 1 &&
+      samePull[0].head?.ref === headRef &&
+      samePull[0].base?.ref === baseRef &&
+      samePull[0].base?.sha === baseSha &&
+      samePull[0].head?.repo?.id === headRepoId &&
+      samePull[0].base?.repo?.id === baseRepoId;
+  }
+
+  // Older GitHub run payloads may omit nested PR associations; retain the exact
+  // trusted run-name binding only for that metadata-absent compatibility case.
+  return run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber +
+    " — HEAD " + headSha + " — BASE " + baseSha;
+}
+
+async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
+  const { prNumber, headSha, baseSha } = identity || {};
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
       !/^[0-9a-f]{40}$/i.test(headSha || "") ||
       !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
-  const matching = runs.filter(run =>
-    run.event === "pull_request_target" && run.head_sha === headSha &&
-    // The trusted run title binds the workflow revision even if GitHub refreshes nested PR metadata.
-    run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber + " — HEAD " + headSha + " — BASE " + baseSha &&
-    normalizeWorkflowPath(run.path) === ".github/workflows/factory-candidate-admission.yml" &&
-    Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
-  );
+  const matching = runs.filter(run => matchesTrustedCandidateAdmissionRun(run, identity));
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun };

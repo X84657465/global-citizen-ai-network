@@ -9,8 +9,6 @@ import { validateLocalFactoryTask } from "../lib/agent-factory-local-adapter.mjs
 import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-oracle.mjs";
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publisher.mjs";
-import { createGitHubApiClient } from "../lib/github-api-client.mjs";
-import { intakeNextGitHubIssue } from "../lib/agent-factory-local-issue-intake.mjs";
 import { createLocalFactorySpool } from "../lib/agent-factory-local-spool.mjs";
 import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
@@ -25,7 +23,7 @@ function usage() {
     "Factory Local — single-worker, local-only task runner",
     "  node scripts/factory-local.mjs task add --title \"Queue regression tests\"",
     "  node scripts/factory-local.mjs task add-agent --file <local-task.json> --oracle-file <tracked-tests/*.test.mjs> [--repository <owner/name>] [--base-branch <branch>]",
-    "  node scripts/factory-local.mjs intake-next  (requires authenticated GitHub Actions OIDC and a current shared Factory lease)",
+    "  node scripts/factory-local.mjs intake-next  (disabled pending the shared V2 reservation and release lifecycle)",
     "  node scripts/factory-local.mjs run-once",
     "  node scripts/factory-local.mjs run-until-idle [--max-tasks <1-100>]",
     "  node scripts/factory-local.mjs serve  (optional operator intake via GCAN_FACTORY_SPOOL_DIR)",
@@ -485,6 +483,11 @@ if (!command || command === "--help" || command === "help") {
   process.exit(0);
 }
 
+if (command === "intake-next") {
+  console.error("intake-next is disabled until the V2 state-machine reservation and terminal transition/release lifecycle is shared and tested across executors");
+  process.exit(1);
+}
+
 mkdirSync(dirname(databasePath), { recursive: true });
 const queue = createLocalFactoryQueue({ databasePath });
 try {
@@ -511,65 +514,6 @@ try {
       publication_target: payload.publication_target,
       task,
     });
-  } else if (command === "intake-next" && args.length === 1) {
-    const repository = resolvePublicationRepository(null);
-    const baseBranch = process.env.GCAN_FACTORY_BASE_BRANCH ?? "";
-    if (!baseBranch || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.test(baseBranch)) {
-      throw new Error("intake-next requires an explicit GCAN_FACTORY_BASE_BRANCH; the current branch is never inferred as a publication target.");
-    }
-    const baseSha = gitOutput(["rev-parse", "HEAD"]);
-    if (gitOutput(["rev-parse", baseBranch]) !== baseSha) {
-      throw new Error("intake-next requires the checked-out HEAD to equal the configured publication base branch SHA.");
-    }
-    const token = process.env.GITHUB_TOKEN ?? "";
-    if (!token) throw new Error("intake-next requires GITHUB_TOKEN; no anonymous or fallback identity is permitted.");
-    const oracleTestFiles = (process.env.GCAN_FACTORY_ORACLE_FILES ?? "")
-      .split(";").map((value) => value.trim()).filter(Boolean);
-    if (oracleTestFiles.length === 0) {
-      throw new Error("intake-next requires operator-configured GCAN_FACTORY_ORACLE_FILES (semicolon-separated tracked test paths).");
-    }
-    const api = createGitHubApiClient({
-      baseUrl: process.env.GITHUB_API_URL || undefined,
-      token,
-      timeoutMs: 15_000,
-      maxRetries: 2,
-      maxInlineRetryDelayMs: 30_000,
-    });
-    const skippedIssueNumbers = (process.env.AGENT_FACTORY_SKIPPED_ISSUES ?? "")
-      .split(",").map((value) => Number(value))
-      .filter((value) => Number.isSafeInteger(value) && value > 0);
-    if (!coordinator) {
-      throw new Error("intake-next requires the authenticated GitHub Actions OIDC cross-executor coordinator; local-only intake is disabled.");
-    }
-    const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
-    if (!lease?.acquired) {
-      throw new Error("intake-next could not acquire the durable Factory worker lease; no Issue was reserved.");
-    }
-    try {
-      if (await coordinator.assertLease(lease) !== true) {
-        throw new Error("intake-next worker lease is not current; no Issue was reserved.");
-      }
-      await flushFactoryCoordinatorOutbox({ queue, coordinator, lease });
-      const result = await intakeNextGitHubIssue({
-        api,
-        queue,
-        coordinator,
-        lease,
-        repository,
-        repositoryRoot: process.cwd(),
-        oracleTestFiles,
-        baseSha,
-        baseBranch,
-        stateIssueNumber: process.env.AGENT_FACTORY_STATE_ISSUE_NUMBER,
-        skippedIssueNumbers,
-      });
-      if (await coordinator.assertLease(lease) !== true) {
-        throw new Error("intake-next worker lease was lost after durable reservation; retry will replay the same Issue intent.");
-      }
-      print(result);
-    } finally {
-      try { await coordinator.releaseLease(lease); } catch { /* lease expiry safely reclaims an unreleased reservation */ }
-    }
   } else if (command === "publish") {
     const taskId = args[1];
     const dryRun = args.length === 3 && args[2] === "--dry-run";
