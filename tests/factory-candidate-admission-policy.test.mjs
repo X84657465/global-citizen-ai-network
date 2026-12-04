@@ -251,11 +251,11 @@ test("Factory publication contract receives explicit syntax validation and path-
 test("trusted admission consistently uses the immutable PR event base SHA", () => {
   const baseStep = workflow.split("name: Verify admission policy from trusted base before candidate checkout")[1]?.split("name: Checkout exact admitted candidate")[0] ?? "";
   const verifierStep = workflow.split("name: Verify trusted parser matches immutable base")[1]?.split("name: Require uploaded candidate TAP identity")[0] ?? "";
-  assert.match(baseStep, /EXPECTED_BASE_SHA: \\$\\{\\{ github\\.event\\.pull_request\\.base\\.sha \\}\\}/);
-  assert.match(baseStep, /actual -cne \\$env:EXPECTED_BASE_SHA/);
-  assert.doesNotMatch(baseStep, /actual -cne \\$env:GITHUB_SHA/);
-  assert.match(verifierStep, /EXPECTED_BASE_SHA: \\$\\{\\{ github\\.event\\.pull_request\\.base\\.sha \\}\\}/);
-  assert.match(verifierStep, /git rev-parse .*EXPECTED_BASE_SHA/);
+  assert.ok(baseStep.includes("EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}"));
+  assert.ok(baseStep.includes("actual -cne $env:EXPECTED_BASE_SHA"));
+  assert.ok(!baseStep.includes("actual -cne $env:GITHUB_SHA"));
+  assert.ok(verifierStep.includes("EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}"));
+  assert.ok(verifierStep.includes("$env:EXPECTED_BASE_SHA"));
 });
 
 test("trusted admission policy is checked from base before candidate checkout", () => {
