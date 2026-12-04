@@ -453,6 +453,16 @@ function matchesTrustedCandidateAdmissionRun(run, identity) {
     " — HEAD " + headSha + " — BASE " + baseSha;
 }
 
+function isMetadataOnlyTrustedCandidateAdmissionRun(run) {
+  // The trusted admission workflow marks only metadata-only PR edits in its
+  // server-generated run title. A skipped required run without this marker
+  // remains evidence and must shadow older success so acceptance fails closed.
+  return run?.event === "pull_request_target" &&
+    normalizeWorkflowPath(run.path) === ".github/workflows/factory-candidate-admission.yml" &&
+    typeof run.display_title === "string" &&
+    run.display_title.startsWith("METADATA-ONLY — Factory Trusted Candidate Admission — PR #");
+}
+
 async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
   const { prNumber, headSha, baseSha } = identity || {};
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
@@ -460,10 +470,9 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
       !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
-  // Metadata-only PR edits can produce a newer pull_request_target run whose jobs are all skipped.
-  // Such a run is not candidate evidence and must never shadow an earlier exact-identity validation.
-  const matching = runs.filter(run => run?.conclusion !== "skipped" && matchesTrustedCandidateAdmissionRun(run, identity));
+  const matching = runs.filter(run =>
+    !isMetadataOnlyTrustedCandidateAdmissionRun(run) && matchesTrustedCandidateAdmissionRun(run, identity));
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, normalizeWorkflowPath, isMetadataOnlyTrustedCandidateAdmissionRun, selectCandidateAdmissionRun };
