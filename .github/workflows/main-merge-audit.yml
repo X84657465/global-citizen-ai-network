@@ -65,16 +65,21 @@ jobs:
             const evidenceCutoff = mergedAt;
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
               requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha }) => {
-              // Completed runs for merged PRs can have pull_requests: [] even when
-              // the run's exact head SHA is associated with the merged PR. Resolve
-              // that association through GitHub's commit-to-PR API before filtering.
-              const associatedPulls = admissionRuns ? [] : await github.paginate(
+              const workflowRuns = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
+                owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
+              })).data.workflow_runs;
+              // Most runs already carry nested PR identity. Query commit associations
+              // only when GitHub omits that metadata for a candidate exact-SHA run.
+              const needsAssociationFallback = !admissionRuns && workflowRuns.some(run =>
+                run.head_sha === headSha && run.head_branch === headBranch &&
+                run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
+                Array.isArray(run.pull_requests) && run.pull_requests.length === 0
+              );
+              const associatedPulls = needsAssociationFallback ? await github.paginate(
                 github.rest.repos.listPullRequestsAssociatedWithCommit,
                 { owner, repo, commit_sha: headSha, per_page: 100 }
-              );
-              const runs = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
-                owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
-              })).data.workflow_runs.filter(run =>
+              ) : [];
+              const runs = workflowRuns.filter(run =>
                 run.head_sha === headSha && run.head_branch === headBranch &&
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
                 matchesPullRequestRun(run, pr, associatedPulls) && !isMetadataOnlyCiRun(run, headSha) &&
