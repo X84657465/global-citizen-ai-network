@@ -508,17 +508,18 @@ test("candidate policy verifier fails closed on producer failure or missing appl
   }
 });
 
-test("Windows TAP evidence is persisted as UTF-8 without losing the native test exit code", () => {
+test("Windows TAP evidence is persisted as UTF-8 and artifacts survive a failing test process", () => {
   const step = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Validate Windows TAP report with trusted base parser")[0] ?? "";
   assert.match(step, /\$tapLines = @\(node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths\)\n\s+\$testExitCode = \$LASTEXITCODE\n\s+\[System\.IO\.File\]::WriteAllLines\(\$tapPath, \[string\[\]\]\$tapLines, \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/);
+  assert.match(step, /WriteAllText\(\$tapPath, "", \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/,
+    "create an empty diagnostic artifact before any test process can fail");
   assert.doesNotMatch(step, /node --test[^\n]*>\s*\$tapPath/);
   assert.ok(step.includes("'^# (tests|pass|fail|cancelled|skipped|todo) ([0-9]{1,7})$'"));
   assert.match(step, /FACTORY_ADMISSION_TAP_DIAGNOSTICS exit_code=/);
-  assert.match(step, /tap_generated=true/);
   const nameStep = workflow.split("name: Name candidate TAP report")[1]?.split("name: Upload candidate TAP report")[0] ?? "";
   const uploadStep = workflow.split("name: Upload candidate TAP report")[1]?.split("name: Exercise desktop supervisor harness")[0] ?? "";
-  assert.match(nameStep, /if: always\(\).*tap_generated == 'true'/);
-  assert.match(uploadStep, /if: always\(\).*steps\.tap-name\.outcome == 'success'/);
+  assert.match(nameStep, /if: always\(\)/);
+  assert.match(uploadStep, /if: always\(\)/);
   assert.doesNotMatch(step, /FACTORY_ADMISSION_TAP_BEGIN|Write-Host\s+(?:\$_|\$tapLines?)\b/);
 });
 
