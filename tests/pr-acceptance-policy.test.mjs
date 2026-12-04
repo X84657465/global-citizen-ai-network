@@ -1241,6 +1241,12 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const identity = { prNumber: 929, headSha: sha, headRef: "factory/candidate", baseSha, headRepoId: 1460944830, baseRepoId: 1460944830 };
   const pick = runs => runs[0];
   assert.equal((await selectCandidateAdmissionRun(allPaginatedRuns, identity, pick))?.id, historical.id);
+  assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_branch: undefined }], { ...identity, headRef: undefined }, pick), null,
+    "missing branch identity must fail closed even with a matching run title");
+  assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, headRepoId: 12 }, pick), null,
+    "run-name fallback must reject cross-repository candidate identity");
+  assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, headRepoId: undefined }, pick), null,
+    "run-name fallback must reject missing head repository identity");
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick), null);
   const staleBase = { ...historical, display_title: historical.display_title.replace(baseSha, "e".repeat(40)) };
