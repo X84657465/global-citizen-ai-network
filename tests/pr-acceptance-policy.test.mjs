@@ -1238,6 +1238,17 @@ test("post-merge audit selects a valid historical admission on page two after 10
     mutate(invalid);
     assert.equal(matchesTrustedCandidateAdmissionRun(invalid, associatedIdentity), false, name);
   }
+  const duplicateAssociation = structuredClone(associated);
+  duplicateAssociation.pull_requests.push(structuredClone(associated.pull_requests[0]));
+  assert.equal(matchesTrustedCandidateAdmissionRun(duplicateAssociation, associatedIdentity), false,
+    "duplicate target-PR associations are ambiguous even when both entries match");
+  const conflictingAssociation = structuredClone(associated);
+  conflictingAssociation.pull_requests.push({
+    ...structuredClone(associated.pull_requests[0]),
+    head: { ref: "conflicting-branch", repo: { id: 11 } }
+  });
+  assert.equal(matchesTrustedCandidateAdmissionRun(conflictingAssociation, associatedIdentity), false,
+    "a matching entry cannot hide a contradictory duplicate target-PR association");
 
 });
 
