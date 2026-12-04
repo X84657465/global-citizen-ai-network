@@ -235,3 +235,34 @@ PRs containing only this contract or other documentation must be evaluated again
 This classification does not override branch protection or the repository's required-check configuration. If a required workflow incorrectly demands runtime jobs for a docs-only change, record the exact gate mismatch and route it to the workflow owner; do not mark missing jobs as PASS, skip a required protection rule, or merge around the gate.
 
 For this PR, the verified diff remains documentation-only. Application tests are **NOT RUN**; Factory runtime jobs are **NOT APPLICABLE to the changed paths**, while any repository-enforced required checks and independent review remain separate acceptance gates.
+
+### 13.3 Consumer validator acceptance vectors (normative; NOT YET IMPLEMENTED)
+
+The following vectors make the temporal and withdrawal rules directly testable. They are acceptance requirements for a future B consumer validator, not evidence that a validator, adapter, or test suite currently exists.
+
+| Fixture | Input condition | Expected validator / consumer result |
+|---|---|---|
+| V-01 valid UTC publication | All required published fields; RFC 3339 timestamps with `Z`; `published_at < expires_at`; `updated_at <= expires_at`; injected read clock is before expiry | ACCEPT and permit display only after authorization |
+| V-02 valid explicit offset | Same valid chronology, with timestamps carrying an explicit non-zero UTC offset | ACCEPT after parsing/normalizing instants; compare instants, not timestamp strings |
+| V-03 impossible calendar date | Any date-time such as `2026-02-30T00:00:00Z` | REJECT; `format: date-time` must be asserted by a registered checker |
+| V-04 missing UTC offset | Date-time without `Z` or an explicit numeric offset | REJECT |
+| V-05 missing or null expiry | Published receipt omits `expires_at` or supplies null | REJECT |
+| V-06 publication at/after expiry | `published_at >= expires_at` | REJECT; the publication interval must be strictly positive |
+| V-07 update after expiry | `updated_at > expires_at` | REJECT |
+| V-08 update exactly at expiry | `updated_at == expires_at`, with `published_at < expires_at` | Chronology ACCEPT; read-time expiry still applies independently |
+| V-09 natural expiry boundary | Injected current instant is equal to or later than `expires_at` | Treat as EXPIRED after exact-receipt authorization; otherwise normalize to `NOT_AVAILABLE`; purge matching cached content |
+| V-10 withdrawn authorized receipt | Exact-receipt authorization succeeds; payload contains only the five tombstone fields | ACCEPT tombstone, purge cached full receipt immediately, and never render former content |
+| V-11 withdrawn receipt with former content | Tombstone includes any former content field, including `summary`, `outcome`, `artifact_refs`, `published_at`, `expires_at`, `provenance`, or `audience` | REJECT payload; never partially parse or render it |
+| V-12 unauthorized tombstone probe | Caller has not passed authorization for the exact receipt | Return the same externally observable `NOT_AVAILABLE` class and response shape as absent/unknown/out-of-audience private receipts; do not disclose a tombstone |
+| V-13 authorization revocation | Previously authorized member/workspace grant is revoked after a full receipt was cached | Next read fails closed, purges the matching cached content, and cannot serve it from stale cache |
+| V-14 clock / offset normalization | Equivalent instants expressed with different valid offsets | Compare normalized instants; do not compare lexical timestamp strings |
+
+Implementation requirements:
+
+1. Use a deterministic injected clock for boundary tests; do not make expiry tests depend on wall-clock sleeps.
+2. Validate RFC 3339/date-time format with an actually registered format checker (or an equivalent strict parser); setting a generic format-validation flag without a registered checker is insufficient.
+3. Enforce the cross-field inequalities in consumer validation: `published_at < expires_at` and `updated_at <= expires_at`. Draft 2020-12 JSON Schema's ordinary `format` assertions do not compare values across properties; schema validity alone is not proof of these inequalities.
+4. Compare parsed instants after offset normalization. Reject naive/local timestamps and impossible calendar dates.
+5. Run expiry, withdrawal, and authorization-revocation invalidation as separate cases. Each must assert both that rendering is blocked and that the corresponding cached full-receipt entry is absent after invalidation.
+6. For private receipts, authorization must precede any disclosure of `EXPIRED` or `WITHDRAWN`; before exact-receipt authorization, normalize to `NOT_AVAILABLE` without revealing receipt existence.
+7. Record each vector's result against exact consumer SHA, exact schema digest, validator/library version, command, environment, and terminal exit status. A prose checklist or schema-only test is not implementation evidence.
