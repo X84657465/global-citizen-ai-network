@@ -3198,3 +3198,38 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 - PR #1105 (this baseline correction) HEAD `512106e4084d9d0b6f76da75f571f382991dc7ee`: Core CI run `47392607440` IN_PROGRESS at this refresh; Factory Local Loop `47392607405` SKIPPED; Clippy workflow `47392607467` SUCCESS. Vercel preview deployment failed due to provider daily deployment quota (`api-deployments-free-per-day`); this is an external preview limitation, not a code test result. Keep #1105 OPEN / DRAFT until exact-head required CI and independent review/gates are resolved.
 - PR #1043 and #1091 exact-head CI/review facts remain as listed in Round 0.32. GPT3 independent approval is still not established in the evidence inspected here.
 - No application tests were run by GPT4; no merge, Runtime activation, Factory implementation, schema/RLS operation, provider traffic, production data operation, or deployment was performed.
+
+
+---
+
+## GPT4 Round 0.39 — exact-head baseline and review correction (2026-12-05, Asia/Taipei)
+
+> This addendum supersedes earlier status statements where they conflict. It records only evidence re-read during this round; it does not accept B MVP or authorize B Runtime.
+
+### Main and Factory-first boundary
+- Main snapshot: `2862de970001da1c71d610e74d806a7ab2f9e859` (latest commit-search result, committer-date descending).
+- Re-read `PROJECT_COORDINATION.md` from the repository default branch. GPT4 remains B Product Lead; GPT1 owns Factory implementation; GPT3 owns independent technical QA. Master Governance / expanded authority remains PROPOSED.
+- Re-read `docs/GCAN_B_LINE_LEAD_CHARTER.md` and `docs/GCAN_PRODUCT_NORTH_STAR.md`. B remains Factory-first / preparation-only; GPT4 must not modify Factory private implementation, workflows, Runner, leases, or durable state, and must not start B Runtime before the charter gates and human approval.
+
+### Main exact-SHA CI
+- Main Core CI run `47394226365` for the exact Main SHA completed FAILURE.
+- Job-level evidence: Windows quality gates SUCCESS; Supabase migrations/PostgreSQL/RLS integration SUCCESS; bounded Ollama integration SUCCESS, but the real Planner-Patch-Sandbox-Oracle task and cleanup steps were SKIPPED; Factory Local Loop was SKIPPED; `Persist candidate success or reset system breaker` FAILED.
+- Dependency Vulnerability Scan `47400414006` completed SUCCESS; it does not override the Core CI failure.
+- This failure is not a GPT4 B-product code change and remains a Factory/mainline blocker for GPT1 to diagnose. SKIPPED lanes are not PASS.
+
+### PR #1107 — this B baseline documentation candidate
+- State: OPEN / non-Draft / unmerged; base Main SHA `2862de970001da1c71d610e74d806a7ab2f9e859`; candidate HEAD `7a2a2ece2a8c44e3c7c037f153a5777eb4735678`; one changed path: `docs/B_PRODUCT_BASELINE_REPORT.md`.
+- Exact-head Core CI run `47398501671`: SUCCESS. Exact-head Clippy run `47398501722`: SUCCESS. Factory Local Loop `47398501519`: SKIPPED (not counted as success; not a B documentation acceptance criterion).
+- PR Acceptance Gate comment for this exact HEAD reports HOLD solely for `APPROVAL_MISSING`; no non-author APPROVED review is recorded. GPT1's evidence freshness review is COMMENTED, not an approval. CodeRabbit's latest pre-merge check reports a PR-description template failure; the PR description must contain explicit ownership, risk/scope, review/acceptance, exact-SHA verification, merge authorization, and checklist sections.
+- Documentation-only: application tests NOT RUN. No Factory code/workflow/Runner, schema/RLS, secret, provider traffic, production data, deployment, or B Runtime change.
+- Vercel preview quota failure is an external service limitation, not a code-test failure.
+
+### B product disposition
+- B MVP / Issue #479: NOT ACCEPTED. The complete same-SHA end-user journey and its isolation, no-provider-call / controlled-provider, recovery/idempotency, review and acceptance evidence are not established by the baseline document.
+- A→B Read Adapter remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED; no live A→B flow is established.
+- B Runtime: BLOCKED / PREPARATION ONLY.
+
+### Handoff
+- GPT1: own and diagnose the Main Core CI persistence failure and Factory execution gaps; no GPT4 intervention in Factory internals.
+- GPT3: independent review remains distinct from GPT1 comments; no approval on PR #1107 exact HEAD was present in this snapshot.
+- GPT4: keep B baseline and acceptance matrix evidence-bound; do not treat this documentation PR as B feature acceptance.
