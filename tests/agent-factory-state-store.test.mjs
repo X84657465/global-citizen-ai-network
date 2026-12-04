@@ -802,7 +802,9 @@ test("production compressed V2 writes remain behind the shared serialized Runner
 
   const workflowDirectory = fileURLToPath(new URL("../.github/workflows/", import.meta.url));
   const workflowFiles = readdirSync(workflowDirectory).filter(name => name.endsWith(".yml"));
-  const hasSharedRunnerQueue = (block, indent) => {
+  const sharedGroup = "global-citizen-ai-network-self-hosted-runner";
+  const candidateBuildGroup = "${{ needs.resolve-candidate.outputs.is_task_pr == 'true' && 'global-citizen-ai-network-self-hosted-runner' || format('global-citizen-ai-network-readonly-build-{0}', github.run_id) }}";
+  const hasSharedRunnerQueue = (block, indent, expectedGroup = sharedGroup) => {
     const lines = block.split(/\r?\n/);
     const prefix = " ".repeat(indent);
     const start = lines.findIndex(line => line === prefix + "concurrency:");
@@ -813,10 +815,8 @@ test("production compressed V2 writes remain behind the shared serialized Runner
       if (line.trim() && indentation <= indent) break;
       if (line.trim()) settings.push(line.trim());
     }
-    const settingsText = settings.join("\n");
-    return settingsText.includes("global-citizen-ai-network-self-hosted-runner") &&
-      /queue:\s*max/.test(settingsText) &&
-      /cancel-in-progress:\s*false/.test(settingsText);
+    return settings.includes("group: " + expectedGroup) &&
+      settings.includes("queue: max") && settings.includes("cancel-in-progress: false");
   };
 
   let writerJobs = 0;
@@ -832,8 +832,14 @@ test("production compressed V2 writes remain behind the shared serialized Runner
       const section = lines.slice(starts[index], starts[index + 1] ?? lines.length).join("\n");
       if (!section.includes("node scripts/agent-factory-v2-controller.mjs")) continue;
       writerJobs += 1;
-      assert.ok(hasSharedRunnerQueue(section, 4) || workflowQueue,
-        filename + ": every V2 state writer must use the shared serialized Runner queue");
+      const isCandidateBuild = filename === "ci.yml" && lines[starts[index]].trim() === "build:";
+      if (isCandidateBuild) {
+        assert.ok(hasSharedRunnerQueue(section, 4, candidateBuildGroup),
+          "ci.yml build must send task PR writers to the shared queue");
+      } else {
+        assert.ok(hasSharedRunnerQueue(section, 4) || workflowQueue,
+          filename + ": every V2 state writer must use the shared serialized Runner queue");
+      }
     }
   }
   assert.ok(writerJobs > 0, "the regression must discover production V2 state writers");
