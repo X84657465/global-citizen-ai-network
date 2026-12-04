@@ -615,7 +615,8 @@ jobs:
     name: Validate task and generate read-only AI plan
     if: >-
       (github.event_name == 'workflow_dispatch' &&
-       github.actor == github.repository_owner) ||
+       github.actor == github.repository_owner &&
+       github.ref == 'refs/heads/main') ||
       (github.event_name == 'issues' &&
        github.event.issue.user.login == github.repository_owner) ||
       github.event_name == 'schedule' ||

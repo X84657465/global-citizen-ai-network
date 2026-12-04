@@ -697,6 +697,7 @@ test("all workflow checkouts disable persisted Git credentials", () => {
 test("preflight separates least-privilege task planning from the isolated publisher permissions", () => {
   const { start: prepareStart, end: prepareEnd } = findJobSection(preflight, "prepare-task");
   const prepareTask = preflight.slice(prepareStart, prepareEnd);
+  assert.match(prepareTask, /github\.event_name == 'workflow_dispatch' &&\s+github\.actor == github\.repository_owner &&\s+github\.ref == 'refs\/heads\/main'/, "OIDC-capable V2 reservation must only run from trusted main");
   const preparePermissionsStart = prepareTask.indexOf("    permissions:\n");
   const preparePermissionsEnd = prepareTask.indexOf("    concurrency:", preparePermissionsStart);
   const preparePermissions = prepareTask.slice(preparePermissionsStart, preparePermissionsEnd);
