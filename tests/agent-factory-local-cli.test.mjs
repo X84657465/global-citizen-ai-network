@@ -35,6 +35,26 @@ function openFixture(t) {
   return { databasePath, directory, invoke };
 }
 
+test("intake-next fails closed before GitHub reads or SQLite writes until V2 cross-executor reservation lifecycle exists", (t) => {
+  const { databasePath } = openFixture(t);
+  const result = spawnSync(process.execPath, [cli, "intake-next"], {
+    cwd: repositoryRoot,
+    env: { ...process.env, GCAN_FACTORY_DB: databasePath },
+    encoding: "utf8",
+    timeout: 30_000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1, result.stdout);
+  assert.match(result.stderr, /intake-next is disabled until the V2 state-machine reservation and terminal transition\/release lifecycle is shared and tested across executors/);
+  const queue = createLocalFactoryQueue({ databasePath });
+  try {
+    assert.equal(queue.get("github-issue-42"), null);
+    assert.deepEqual(queue.listPendingCoordinatorStates(), []);
+  } finally {
+    queue.close();
+  }
+});
+
 test("publication retry outcomes count only confirmed Draft PR creation as recovered", () => {
   assert.deepEqual(summarizePublicationOutcomes([
     { state: "draft_pr_created" },
