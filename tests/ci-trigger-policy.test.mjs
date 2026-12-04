@@ -1319,6 +1319,23 @@ test("main push CI success invokes exact-SHA Factory system-health persistence",
   ]) assert.ok(step.includes(required), "main-push persistence must include " + required);
 });
 
+test("success persistence checks out only controller paths at the existing exact revision", () => {
+  const { start, end } = findJobSection(workflow, "circuit-breaker-success");
+  const checkout = findNamedStepBlock(workflow, "Checkout exact tested revision", start, end);
+  // Blank lines belong to the block; only a dedented nonblank line ends it.
+  const paths = /^ {10}sparse-checkout: \|\n((?:[ \t]*\n| {11}[^\n]*(?:\n|$))*)/m.exec(checkout);
+  assert.ok(paths, "missing sparse-checkout path list");
+  assert.deepEqual(paths[1].split("\n").map(line => line.trim()).filter(Boolean), ["scripts", "lib"]);
+  assert.match(checkout, /^ {10}persist-credentials: false$/m,
+    "checkout must actively disable persisted credentials; comments/defaults are not sufficient");
+  assert.doesNotMatch(checkout, /^ {10}filter:/m,
+    "checkout filter must remain unset because it overrides sparse-checkout");
+  const ref = /^ {10}ref: (.+)$/m.exec(checkout);
+  assert.equal(ref?.[1], "${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}",
+    "checkout ref must prefer the dispatch payload SHA, then the PR head SHA, then the event SHA");
+  assert.ok(workflow.slice(start, end).includes("group: global-citizen-ai-network-self-hosted-runner"));
+});
+
 test("Windows candidate classifier uses a temporary ESM file instead of native -e quoting", () => {
   assert.ok(preflight.includes("$classifierSource = @("),
     "write the classifier as a real temporary ESM source file");
