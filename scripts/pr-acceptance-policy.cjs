@@ -395,15 +395,25 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-function matchesPullRequestRun(run, pull) {
+function matchesPullRequestRun(run, pull, associatedPulls) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
-      run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
-  // GitHub may retain a stale nested PR association SHA. The workflow run's
-  // top-level head_sha is authoritative; nested metadata identifies PR and refs.
-  return run.pull_requests.some((candidate) =>
-    candidate.number === pull.number &&
+      run.head_branch !== pull.head.ref) return false;
+  const matchesIdentity = candidate =>
+    candidate?.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
-    candidate.base?.ref === pull.base.ref);
+    candidate.base?.ref === pull.base.ref;
+  // GitHub may retain stale nested PR SHAs. The run's top-level SHA is authoritative.
+  if (Array.isArray(run.pull_requests) && run.pull_requests.length > 0) {
+    return run.pull_requests.some(matchesIdentity);
+  }
+  // Some completed/merged PR runs are returned with pull_requests: [].
+  // Recover the association from GitHub's commit-to-PR endpoint, requiring one
+  // exact PR/branch/base-repository match; never infer identity from title text.
+  const baseRepository = pull.base?.repo?.full_name;
+  if (!baseRepository || !Array.isArray(associatedPulls)) return false;
+  return associatedPulls.filter(candidate =>
+    matchesIdentity(candidate) && candidate.base?.repo?.full_name === baseRepository
+  ).length === 1;
 }
 
 async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha }, selectAttempt) {
