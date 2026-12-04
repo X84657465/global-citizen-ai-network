@@ -409,11 +409,15 @@ function matchesPullRequestRun(run, pull, associatedPulls) {
   // Some completed/merged PR runs are returned with pull_requests: [].
   // Recover the association from GitHub's commit-to-PR endpoint, requiring one
   // exact PR/branch/base-repository match; never infer identity from title text.
-  const baseRepository = pull.base?.repo?.full_name;
-  if (!baseRepository || !Array.isArray(associatedPulls)) return false;
-  return associatedPulls.filter(candidate =>
-    matchesIdentity(candidate) && candidate.base?.repo?.full_name === baseRepository
-  ).length === 1;
+  const baseRepositoryId = pull.base?.repo?.id;
+  if (!Number.isSafeInteger(baseRepositoryId) || baseRepositoryId < 1 ||
+      !Array.isArray(associatedPulls)) return false;
+  const samePull = associatedPulls.filter(candidate => candidate?.number === pull.number);
+  // A single valid match is insufficient if another association for this PR
+  // contradicts it; reject every duplicate target-PR association.
+  return samePull.length === 1 &&
+    matchesIdentity(samePull[0]) &&
+    samePull[0].base?.repo?.id === baseRepositoryId;
 }
 
 async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha }, selectAttempt) {
