@@ -6464,7 +6464,7 @@ All are OPEN / not merged. Exact current heads and Draft/mergeability flags:
 | #993 | yes | `746422ee52be558f0d9ef357cfcd49ba7b45d981` | Core CI IN_PROGRESS; Factory regression IN_PROGRESS; Preflight SUCCESS; Clippy SUCCESS; Windows Local Loop validation IN_PROGRESS |
 | #976 | no | `d601a435afa28a349a81660aa9c9873a7edd7d2f` | Core CI SUCCESS; Preflight SUCCESS; Clippy SUCCESS; Windows validation SKIPPED; mergeable=false |
 | #972 | no | `059fa9e69e9cf778d66d8d2bbf4e401ebf4ea55e` | No workflow runs returned for exact head; CI evidence UNKNOWN; mergeable=false |
-| #965 | no | `e82d6cac22d71d15238bb89537d09b1ae392b5df` | Core CI SUCCESS; Clippy SUCCESS; Windows validation SKIPPED |
+| #965 | no | `e82d6cac22d71f15238bb89537d09b1ae392b5df` | Core CI SUCCESS; Clippy SUCCESS; Windows validation SKIPPED |
 | #957 | no | `670a924f61d61d6cbb29fe21e3a0bb7d69f21c48` | Core CI SUCCESS; Clippy SUCCESS; Windows validation SKIPPED; metadata-only workflows SKIPPED; mergeable=false |
 
 ### Review evidence and merge posture
