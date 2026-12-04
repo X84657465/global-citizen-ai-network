@@ -1305,6 +1305,12 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.deepEqual(filterLive([newerRequiredSkippedLive, associated], associatedIdentity, livePolicyWithMarker),
     [newerRequiredSkippedLive, associated],
     "live Acceptance Gate must not hide a newer required Admission run that was skipped");
+  const matcherOnlyPolicy = { matchesTrustedCandidateAdmissionRun };
+  assert.deepEqual(filterLive([newerMetadataOnlyLive, associated, newerRequiredSkippedLive], associatedIdentity, matcherOnlyPolicy)
+    .map(run => run.id), [newerRequiredSkippedLive.id, associated.id],
+    "a matcher-only policy must exclude the marked run and still surface the newer required skip");
+  assert.deepEqual(filterLive([newerMetadataOnlyLive, titleOnly], associatedIdentity, matcherOnlyPolicy), [],
+    "the compatibility path must still require unmarked evidence with structured PR association");
   for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], [null, "queued"], [null, "in_progress"]]) {
     const newerRequiredNonSuccessLive = { ...associated, id: associated.id + 3, conclusion, status,
       created_at: "2026-12-05T20:02:00Z" };
