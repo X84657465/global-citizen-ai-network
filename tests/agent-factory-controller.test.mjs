@@ -2575,10 +2575,12 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   let jobConclusion = "failure";
   let currentSha = "b".repeat(40);
   let recoveryReceipt = "p88-h" + currentSha + "-i42-abcdef123456";
+  let recoveryJobsOverride;
   const calls = [];
   const api = { async request(path) {
     calls.push(path);
     if (path === "/repos/owner/repo/actions/runs/900001") return {id:900001,run_attempt:1,status:"completed",conclusion:"failure",path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40)};
+    if (path.includes("/runs/900001/attempts/1/jobs?") && recoveryJobsOverride) return {total_count:recoveryJobsOverride.length,jobs:recoveryJobsOverride};
     if (path.includes("/runs/900001/attempts/1/jobs?")) return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",status:"completed",conclusion:"failure",run_id:900001,run_attempt:1,steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}]}]};
     if (path.includes("/runs/900001/artifacts?")) return {total_count:1,artifacts:[{name:"factory-dispatch-v1-r900001-a1-"+recoveryReceipt,expired:false,size_in_bytes:1}]};
     if (path === "/repos/owner/repo/actions/runs/123456") return {id:123456,run_attempt:1,status:runStatus,conclusion:runStatus==="completed"?"failure":null,path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40)};
@@ -2610,6 +2612,13 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   assert.equal((await controller.run(recoveryCheck("900002"))).outputs.recovery_candidate_pr_number,"", "accepted recovery delivery must not be repeated");
   recoveryReceipt = "u88-h" + currentSha + "-i42-abcdef123456";
   assert.equal((await controller.run(recoveryCheck("900002"))).outputs.recovery_candidate_pr_number,"", "unknown recovery delivery must not be repeated");
+  recoveryJobsOverride = [];
+  const missingJobs = await controller.run(recoveryCheck("900002"));
+  assert.equal(missingJobs.outputs.recovery_candidate_pr_number,"", "zero jobs cannot prove recovery was not dispatched");
+  assert.equal(missingJobs.outputs.recovery_lookup_blocked_issues,"42");
+  recoveryJobsOverride = [{name:"Dispatch exact candidate CI after durable publication",run_id:900001,run_attempt:1,status:"completed",conclusion:"skipped"}];
+  assert.equal((await controller.run(recoveryCheck("900002"))).outputs.recovery_candidate_pr_number,"", "skipped dispatch without prepare evidence cannot prove non-delivery");
+  recoveryJobsOverride = undefined;
   recoveryReceipt = "";
   assert.equal((await controller.run(recoveryCheck("900002"))).outputs.recovery_candidate_pr_number,88, "explicitly rejected recovery can be retried");
   assert.equal(store.state.tasks["42"].candidate_dispatch_retry_run.run_id,"900002");
