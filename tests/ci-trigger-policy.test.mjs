@@ -282,7 +282,7 @@ test("portable CI quality gates run on hosted Windows; the self-hosted Runner is
   const register = findNamedStepBlock(workflow, "Register exact candidate CI run", buildBounds.start, buildBounds.end);
   assert.ok(register.includes("if: (needs.resolve-candidate.outputs.is_task_pr == 'true') && steps.head-check.outputs.current == 'true'"),
     "durable writes must require both task identity and current HEAD");
-  assert.ok(register.includes("run: node scripts/agent-factory-v2-controller.mjs"));
+  assert.ok(register.includes("run: node .factory-controller/scripts/agent-factory-v2-controller.mjs"));
 
   const databaseBounds = findJobSection(workflow, "database");
   const database = workflow.slice(databaseBounds.start, databaseBounds.end);
@@ -597,7 +597,7 @@ test("publisher binds scratch evidence, recovers deterministic branches, and avo
 });
 
 
-test("candidate callbacks revalidate the current PR head and check out the exact tested SHA", () => {
+test("candidate callbacks revalidate the exact PR head while using the trusted mainline controller", () => {
   for (const stepName of [
     "Revalidate candidate PR head before recording failure",
     "Revalidate candidate PR head before recording success",
@@ -611,7 +611,8 @@ test("candidate callbacks revalidate the current PR head and check out the exact
     assert.ok(job.includes("EXPECTED_HEAD_REF: ${{ needs.resolve-candidate.outputs.head_ref }}"));
     assert.ok(job.includes("steps.revalidate.outputs.is_current_head == 'true'"));
     assert.ok(job.includes("steps.revalidate.outputs.is_task_pr == 'true'"));
-    assert.ok(job.includes("ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}"));
+    assert.ok(job.includes("Checkout trusted mainline Factory controller"));
+    assert.ok(job.includes("ref: main"), "state callbacks must use the current trusted mainline controller, not candidate code");
   }
 });
 
@@ -1193,6 +1194,7 @@ test("Agent Factory isolates candidate generation, PR publication, state writes,
   const beginSection = jobsSource.slice(begin.start, begin.end);
   assert.ok(prepareSection.includes("lease_id: ${{ steps.reserve-task.outputs.lease_id }}"),
     "the prepare job must export only the exact lease returned by the trusted reserve step");
+  assert.ok(findNamedStepBlock(beginSection, "Checkout trusted mainline Factory controller").includes("ref: main"));
   assert.ok(beginSection.includes("needs.prepare-task.outputs.lease_id != ''"),
     "publication must fail closed when the lease output is missing");
   assert.ok(beginSection.includes("AGENT_FACTORY_LEASE_ID: ${{ needs.prepare-task.outputs.lease_id }}"),
@@ -1202,6 +1204,7 @@ test("Agent Factory isolates candidate generation, PR publication, state writes,
   assert.ok(beginSection.includes("contents: read"));
   assert.ok(publishSection.includes("needs: [prepare-task, begin-publication]"));
   assert.ok(publishSection.includes("needs.begin-publication.result == 'success'"));
+  assert.ok(findNamedStepBlock(recordSection, "Checkout trusted mainline Factory controller").includes("ref: main"));
   assert.ok(recordSection.includes("needs: [prepare-task, begin-publication, publish-task]"));
   assert.equal(recordSection.includes("NEXT_TASK_STATE: publishing"), false,
     "the durable publishing transition must complete before the publisher job starts");
@@ -1348,9 +1351,9 @@ test("main push CI success invokes exact-SHA Factory system-health persistence",
   ]) assert.ok(step.includes(required), "main-push persistence must include " + required);
 });
 
-test("success persistence checks out only controller paths at the existing exact revision", () => {
+test("success persistence checks out only controller paths at trusted mainline", () => {
   const { start, end } = findJobSection(workflow, "circuit-breaker-success");
-  const checkout = findNamedStepBlock(workflow, "Checkout exact tested revision", start, end);
+  const checkout = findNamedStepBlock(workflow, "Checkout trusted mainline Factory controller", start, end);
   // Blank lines belong to the block; only a dedented nonblank line ends it.
   const paths = /^ {10}sparse-checkout: \|\n((?:[ \t]*\n| {11}[^\n]*(?:\n|$))*)/m.exec(checkout);
   assert.ok(paths, "missing sparse-checkout path list");
@@ -1360,8 +1363,7 @@ test("success persistence checks out only controller paths at the existing exact
   assert.doesNotMatch(checkout, /^ {10}filter:/m,
     "checkout filter must remain unset because it overrides sparse-checkout");
   const ref = /^ {10}ref: (.+)$/m.exec(checkout);
-  assert.equal(ref?.[1], "${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}",
-    "checkout ref must prefer the dispatch payload SHA, then the PR head SHA, then the event SHA");
+  assert.equal(ref?.[1], "main", "state writers must load the trusted mainline controller");
   assert.ok(workflow.slice(start, end).includes("group: global-citizen-ai-network-self-hosted-runner"));
 });
 
