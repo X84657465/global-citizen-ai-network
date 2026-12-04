@@ -2,11 +2,13 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { persistPublicationFailureScope } from "../lib/agent-publisher-failure-scope.mjs";
+import { isPublicationTaskAuthorAuthorized, validatePlannerPublicationSource } from "../lib/agent-task-validation.mjs";
 import { validateAgentPlan } from "../lib/agent-plan-validation.mjs";
 import { validatePatchManifest } from "../lib/agent-patch-validation.mjs";
 import { scratchPatchEvidenceMatches } from "../lib/agent-scratch-evidence.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { ensureDeterministicBranch } from "../lib/agent-publisher-branch.mjs";
+import { trustedTaskPullIssueNumber } from "../lib/agent-task-pr-metadata.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import { persistApiCooldownDeadline } from "../lib/agent-factory-api-cooldown.mjs";
 
@@ -49,7 +51,7 @@ const scratch = readJson("artifacts/agent-scratch.json", "Scratch test manifest"
 
 if (task?.repository !== repository || task?.mode !== "preflight_only" ||
     task?.ai_execution_enabled !== false || task?.issue?.number !== issueNumber ||
-    typeof task.issue.title !== "string" || task.issue.author?.toLowerCase() !== owner.toLowerCase()) {
+    typeof task.issue.title !== "string" || !isPublicationTaskAuthorAuthorized(task, repository)) {
   fail("Task repository, issue number, or owner authorization does not match this workflow.");
 }
 if (task.safety?.issue_content_is_untrusted_data !== true ||
@@ -138,7 +140,7 @@ const body = [
   "<!-- ai-task:" + issueNumber + " -->",
   "## Automated candidate change",
   "",
-  "This draft pull request was generated from repository-owner task issue #" + issueNumber + " after isolated validation.",
+  "This draft pull request was generated from an authorized task issue #" + issueNumber + " after isolated validation.",
   "",
   "**Source task:** https://github.com/" + repository + "/issues/" + issueNumber,
   "",
@@ -206,17 +208,12 @@ const githubApi = createGitHubApiClient({
 const api = (path, method = "GET", payload = undefined) =>
   githubApi.request(path, { method, body: payload });
  
-const dispatchAiTaskCi = async (pull) => {
-  await api("/dispatches", "POST", {
-    event_type: "ai-task-ci",
-    client_payload: {
-      pull_request_number: pull.number,
-      head_sha: pull.head.sha,
-    },
-  });
-};
 
 try {
+  if (task.issue.author.toLowerCase() === "github-actions[bot]") {
+    const liveIssue = await api("/repos/" + repository + "/issues/" + issueNumber);
+    validatePlannerPublicationSource(task, liveIssue, repository, issueNumber);
+  }
   const repoInfo = await api("/repos/" + repository);
   const defaultBranch = repoInfo.default_branch;
   if (typeof defaultBranch !== "string" || !defaultBranch) fail("Repository default branch is unavailable.");
@@ -230,7 +227,7 @@ try {
     api("/repos/" + repository + "/pulls?state=open&per_page=100&page=" + page)
   );
   if (!Array.isArray(openPulls)) fail("GitHub returned an invalid open pull-request list.");
-  const matchingPulls = openPulls.filter((pull) => pull.body?.includes("<!-- ai-task:" + issueNumber + " -->"));
+  const matchingPulls = openPulls.filter((pull) => trustedTaskPullIssueNumber(pull, repository, defaultBranch) === issueNumber);
   if (matchingPulls.length > 1) fail("Multiple open pull requests exist for this task; refusing ambiguous publication.");
   const existingPull = matchingPulls[0] ?? null;
   if (existingPull && existingPull.head?.ref !== branch) {
@@ -291,7 +288,6 @@ try {
     if (existingPull.head?.sha !== commitSha) {
       fail("Existing task PR head SHA does not match the exact deterministic candidate branch.");
     }
-    await dispatchAiTaskCi(existingPull);
     saveResult({
       schema_version: 1,
       state: "existing_open_pr",
@@ -302,7 +298,7 @@ try {
       branch,
       commit_sha: commitSha,
       no_duplicate_created: true,
-      ci_dispatch_requested: true,
+      ci_dispatch_deferred_until_state_recorded: true,
       merge_policy: "human_approval_required",
       automatic_merge: false,
       production_deployment: false,
@@ -328,7 +324,7 @@ try {
     );
     const recovered = Array.isArray(refreshedPulls)
       ? refreshedPulls.find((item) =>
-          item.body?.includes("<!-- ai-task:" + issueNumber + " -->") &&
+          trustedTaskPullIssueNumber(item, repository, defaultBranch) === issueNumber &&
           item.head?.ref === branch &&
           item.head?.sha === commitSha)
       : null;
@@ -336,7 +332,8 @@ try {
     pull = recovered;
   }
 
-  if (pull.head?.ref !== branch || pull.head?.sha !== commitSha) {
+  if (trustedTaskPullIssueNumber(pull, repository, defaultBranch) !== issueNumber ||
+      pull.state !== "open" || pull.head?.ref !== branch || pull.head?.sha !== commitSha) {
     fail("Created task PR does not point to the exact deterministic candidate commit.");
   }
 

@@ -80,6 +80,24 @@ function Invoke-FactoryJson {
 }
 
 
+function Invoke-FactoryNativeExitCode {
+  param([string]$Executable, [string[]]$Arguments)
+  # Windows PowerShell 5.1 promotes native stderr to NativeCommandError when
+  # ErrorActionPreference is Stop. Authentication failures are expected input,
+  # so capture the process exit code without letting stderr escape as an exception.
+  $previousErrorAction = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "Continue"
+    $null = & $Executable @Arguments 2>$null
+    $exitCode = $LASTEXITCODE
+  } catch {
+    $exitCode = 1
+  } finally {
+    $ErrorActionPreference = $previousErrorAction
+  }
+  return [int]$exitCode
+}
+
 function Invoke-FactoryTestPipeline {
   param([string[]]$Arguments, [string]$LogPath)
   # Windows PowerShell 5.1 can surface native stderr as a terminating error
@@ -218,6 +236,21 @@ exit /b 1
     if ($tapFailureExit -ne 1 -or $tapFailureText -notmatch "Native TAP stderr warning") {
       throw "Native TAP stderr warning with exit 1 was not captured with the failure preserved."
     }
+
+    $ghAuthFailurePath = Join-Path $testRoot "gh-auth-failure.cmd"
+    $ghAuthFailure = @'
+@echo off
+1>&2 echo You are not logged into any GitHub hosts.
+exit /b 1
+'@
+    [System.IO.File]::WriteAllText($ghAuthFailurePath, $ghAuthFailure.Trim() + [Environment]::NewLine, [System.Text.Encoding]::ASCII)
+    $ghAuthExit = Invoke-FactoryNativeExitCode -Executable $cmd.Source -Arguments @("/c", $ghAuthFailurePath, "auth", "status")
+    if ($ghAuthExit -ne 1) { throw "Native GitHub CLI authentication failure did not preserve exit code 1." }
+
+    $ghAuthSuccessPath = Join-Path $testRoot "gh-auth-success.cmd"
+    [System.IO.File]::WriteAllText($ghAuthSuccessPath, "@echo off`r`nexit /b 0`r`n", [System.Text.Encoding]::ASCII)
+    $ghAuthExit = Invoke-FactoryNativeExitCode -Executable $cmd.Source -Arguments @("/c", $ghAuthSuccessPath, "auth", "status")
+    if ($ghAuthExit -ne 0) { throw "Native GitHub CLI authentication success did not preserve exit code 0." }
   } finally {
     $script:NodeExe = $previousNodeExe
     $script:CliPath = $previousCliPath
@@ -239,7 +272,7 @@ try {
   if ($env:OS -eq "Windows_NT") {
     try {
       Test-FactoryProcessGuards
-      Add-Check "Windows PowerShell native process guards" "PASS" "JSON stderr/exit-code handling, task identity, and TAP stderr/exit-code capture passed."
+      Add-Check "Windows PowerShell native process guards" "PASS" "JSON and TAP stderr/exit-code handling, task identity, and GitHub CLI authentication exit-code capture passed."
     } catch {
       Add-Check "Windows PowerShell native process guards" "FAIL" $_.Exception.Message
     }
@@ -294,8 +327,8 @@ try {
   $gh = Get-Command gh.exe -ErrorAction SilentlyContinue
   if (-not $gh) { $gh = Get-Command gh -ErrorAction SilentlyContinue }
   if ($gh) {
-    & $gh.Source auth status *> $null
-    if ($LASTEXITCODE -eq 0) {
+    $ghExitCode = Invoke-FactoryNativeExitCode -Executable $gh.Source -Arguments @("auth", "status")
+    if ($ghExitCode -eq 0) {
       Add-Check "GitHub CLI authentication" "PASS" "GitHub CLI has an authenticated account; no token is displayed or written to the report."
     } else {
       Add-Check "GitHub CLI authentication" "BLOCKED" "GitHub CLI is installed but is not authenticated."
