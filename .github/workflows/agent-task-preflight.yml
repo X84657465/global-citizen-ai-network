@@ -1352,35 +1352,45 @@ jobs:
                 client_payload: {pull_request_number: number, head_sha: sha, head_ref: ref}
               });
             };
+            const successful = [];
             const failures = [];
             for (const [number, {sha, ref}] of candidates) {
-              try { await dispatch(number, sha, ref); }
-              catch (error) { failures.push(error); }
+              try {
+                await dispatch(number, sha, ref);
+                successful.push([number, {sha, ref}]);
+              } catch (error) {
+                failures.push({number, message: String(error?.message || error).slice(0, 500)});
+                core.warning('Candidate PR #' + number + ' dispatch failed: ' + String(error?.message || error));
+              }
             }
-            if (failures.length === 1) throw failures[0];
-            if (failures.length > 1) throw new AggregateError(failures, "Multiple candidate dispatches failed");
-            // A receipt is emitted only after every deduplicated dispatch succeeds.
             const runId = Number(process.env.GITHUB_RUN_ID);
             const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
             if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1) {
               throw new Error("Invalid dispatch receipt run identity");
             }
-            const identities = [...candidates].map(([number, {sha, ref}]) =>
+            // Persist only successful candidate identities. An empty suffix is
+            // an explicit durable receipt that this attempt dispatched none.
+            const identities = successful.map(([number, {sha, ref}]) =>
               'p' + number + '-h' + sha + '-i' + ref.slice('ai-task/issue-'.length));
             core.setOutput('receipt_name', 'factory-dispatch-v1-r' + runId + '-a' + attempt + '-' + identities.join('--'));
+            core.setOutput('dispatch_failed', failures.length ? 'true' : 'false');
+            core.setOutput('dispatch_failure_count', String(failures.length));
+            if (failures.length) core.setFailed(failures.length + ' candidate dispatch(es) failed; successful candidates are recorded in the partial receipt.');
 
-      - name: Write complete successful candidate dispatch receipt
+      - name: Write successful candidate dispatch receipt
+        if: always() && steps.dispatch.outputs.receipt_name != ''
         env:
-          RECEIPT_NAME: ${{ steps.dispatch.outputs.receipt_name }}
+          RECEIPT_NAME: \${{ steps.dispatch.outputs.receipt_name }}
         shell: bash
         run: |
           test -n "$RECEIPT_NAME"
           printf '%s\n' "$RECEIPT_NAME" > "$RUNNER_TEMP/factory-dispatch-receipt.txt"
 
-      - name: Upload complete successful candidate dispatch receipt
+      - name: Upload successful candidate dispatch receipt
+        if: always() && steps.dispatch.outputs.receipt_name != ''
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.dispatch.outputs.receipt_name }}
-          path: ${{ runner.temp }}/factory-dispatch-receipt.txt
+          name: \${{ steps.dispatch.outputs.receipt_name }}
+          path: \${{ runner.temp }}/factory-dispatch-receipt.txt
           if-no-files-found: error
           retention-days: 30
