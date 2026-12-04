@@ -3018,3 +3018,53 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 - Issue #479 remains OPEN; B MVP NOT ACCEPTED.
 - No B Runtime activation, live A→B flow, provider call, production data operation, or deployment was performed.
 - This addendum is documentation-only; application tests by GPT4 are NOT RUN.
+
+
+---
+
+## GPT4 Round 0.34 — Factory P0 dependency and exact-head refresh (2026-12-05)
+
+### Main and ownership
+- Main remains `4796c948cc24db7ae41b550488802a5d67869457`; `PROJECT_COORDINATION.md` re-read from Main (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`).
+- Factory P0 remains GPT1-owned. GPT4 records dependencies and does not edit Factory source/workflows or claim Factory acceptance.
+
+### Current Factory P0 candidate evidence
+
+**PR #1096 — reduce Windows Factory persistence checkout footprint**
+- Current PR metadata HEAD: `d3550334f840563a1f7507c6d572414ef40c06ba`; base Main `4796c948cc24db7ae41b550488802a5d67869457`; compare 3 ahead / 0 behind; exactly two changed paths: `.github/workflows/ci.yml` (+4) and `tests/ci-trigger-policy.test.mjs` (+11).
+- Exact-head Factory regression `47384038756`: SUCCESS. AI Agent Task Preflight `47384038719`: workflow SUCCESS, but Windows self-hosted project validation and privileged lanes SKIPPED. Rust Clippy `47384038644`: SUCCESS. Factory Local Loop Windows Validation `47384038648`: SKIPPED.
+- Exact-head Core CI `47384038685`: IN_PROGRESS at this refresh; Windows quality-gates job was at Node setup. No terminal Core CI result yet.
+- Reviews inventory: COMMENTED only; no non-author APPROVED.
+- PR body is stale relative to metadata: body names candidate HEAD `a65894f7e4ad612b962ded4d802e03f6ecffb00e` and old run IDs. Use metadata HEAD `d3550334...` and current runs above; prior SHA evidence is not transferable.
+- Disposition: OPEN / DRAFT / HOLD; protected Windows persistence replay and independent approval remain absent.
+
+**PR #1092 — bounded gzip durable-state preparation**
+- Current PR metadata HEAD: `ee8319cd904ceeca77e3f7210a5b9399dbed30ea`; base Main `4796c948cc24db7ae41b550488802a5d67869457`; compare 15 ahead / 0 behind; four changed paths: state store, two controller scripts, and state-store tests.
+- Exact-head AI Agent Task Preflight `47383825147`: workflow SUCCESS; Linux offline fixture SUCCESS; Windows self-hosted project validation and privileged lanes SKIPPED. Rust Clippy `47383825163`: SUCCESS. Factory Local Loop Windows Validation `47383825191`: SKIPPED.
+- Exact-head Core CI `47383825266`: IN_PROGRESS at refresh; TAP producer and TAP verifier jobs SUCCESS; Windows quality gates were running Unit tests after dependency audits, script syntax and CI policy checks passed. No terminal Core CI result yet.
+- Reviews inventory: COMMENTED only; no non-author APPROVED.
+- PR body is stale relative to metadata: it describes candidate HEAD `91157664d9265bc723ea7be96f5e167919304d55` and base `5879ecae536630a7ac50d7f911760d9d1ebb8321`; use current metadata HEAD/base and exact-head runs above. Historical local test counts are not current-head acceptance.
+- Scope is codec preparation with compressed writes opt-in; no production caller is wired to opt in. Do not infer a production rollout or state migration.
+- Disposition: OPEN / DRAFT / HOLD; protected Windows preview, independent approval and rollout authorization remain absent.
+
+**PR #1025 — simultaneous candidate recovery dispatch**
+- Current metadata HEAD `4c8ae3989da866b68d9f1bd1a60f08f4927fe317`; base Main `4796c948cc24db7ae41b550488802a5d67869457); compare 78 ahead / 0 behind, 10 changed paths.
+- Exact-head Factory regression `47381664917`: SUCCESS; Core CI `47381665047`: SUCCESS; AI Agent Task Preflight `47381664866`: workflow SUCCESS with Windows self-hosted validation and privileged publish/dispatch lanes SKIPPED; Clippy `47381665106`: SUCCESS; Factory Local Loop `47381665033`: SKIPPED.
+- Review inventory contains COMMENTED reviews only; no non-author APPROVED. Given broad 10-path / 78-commit candidate and skipped real Windows loop, do not infer Factory acceptance from Linux regression/Core CI alone.
+- Disposition: OPEN / DRAFT / HOLD.
+
+### PR #1102 exact-head status at this refresh
+- Current HEAD remains `63bc6ec69376190b4bd02481169ca6cd1cb64e70`, base Main `4796c948cc24db7ae41b550488802a5d67869457`, two ahead / zero behind, one documentation path.
+- Core CI `47383819954`: IN_PROGRESS. Candidate TAP producer and isolated verifier jobs SUCCESS; Windows quality gates still running Unit tests. Clippy `47383820768`: SUCCESS; Factory Local Loop `47383820574`: SKIPPED.
+- PR Acceptance Gate comment for this exact HEAD reports HOLD: CI_NOT_SUCCESS, REQUIRED_JOB_NOT_SUCCESS, APPROVAL_MISSING, DRAFT_NOT_READY. This is consistent with current in-progress Core CI and Draft state.
+- Vercel deployment quota failure remains an external preview quota signal, not a code test result.
+
+### B MVP / issue #479
+- Issue #479 remains OPEN. The required same-exact-SHA end-user journey, AI-disabled no-provider-call proof, controlled configured-provider path, pending recovery/idempotency, cross-user denial, terminal required checks, independent review and product-owner acceptance are not evidenced as a complete set.
+- B MVP remains NOT ACCEPTED; B Runtime remains BLOCKED / PREPARATION ONLY.
+- This round is a documentation/evidence update only. GPT4 did not run application tests and did not change Factory implementation, workflows, database, secrets, provider settings, production data, or deployment.
+
+### Handoff
+- GPT1: refresh stale PR bodies for #1096 and #1092 to current metadata HEAD/base and current exact-head run IDs; complete protected Windows persistence replay; keep #1096/#1092/#1025 HOLD until their own acceptance criteria are met.
+- GPT3: independent review must bind to each current exact HEAD, not historical SHAs or COMMENTED-only reviews.
+- GPT4: continue B acceptance matrix and preserve the Factory dependency boundary.
