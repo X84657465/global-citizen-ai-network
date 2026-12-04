@@ -337,6 +337,53 @@ test("recovers an ambiguous state Issue update after GitHub persisted the PATCH 
 });
 
 
+test("preserves attempted gzip encoding when ambiguous PATCH recovery read temporarily fails", async () => {
+  const initial = createInitialFactoryState(1000);
+  const initialBody = "Machine-managed V3 factory state. <!-- agent-factory-state:" +
+    Buffer.from(JSON.stringify(initial)).toString("base64") + " -->";
+  const fake = fakeApi([{
+    number: 100, title: FACTORY_STATE_ISSUE_TITLE, body: initialBody,
+  }]);
+  const store = createFactoryStateStore(fake.client, {
+    repository: "owner/repo", issueNumber: 100, allowCompressedWrites: true,
+  });
+  const processedEvents = Array.from({ length: 299 }, (_, index) =>
+    "event-" + String(index).padStart(4, "0") + "-" + "x".repeat(189));
+  const next = {
+    ...initial,
+    state_version: 1,
+    updated_at: new Date(2000).toISOString(),
+    processed_events: processedEvents,
+  };
+  const originalRequest = fake.client.request;
+  let losePatchResponse = true;
+  let failRecoveryRead = false;
+  fake.client.request = async (requestPath, options = {}) => {
+    if (requestPath === "/repos/owner/repo/issues/100" && !options.method && failRecoveryRead) {
+      failRecoveryRead = false;
+      throw new Error("simulated transient read-back failure after committed gzip PATCH");
+    }
+    const result = await originalRequest(requestPath, options);
+    if (/\/issues\/\d+$/.test(requestPath) && options.method === "PATCH" && losePatchResponse) {
+      losePatchResponse = false;
+      failRecoveryRead = true;
+      throw new Error("simulated connection reset after GitHub persisted the gzip PATCH");
+    }
+    return result;
+  };
+
+  await assert.rejects(
+    store.write(0, next),
+    error => error.expectedCompressed === true &&
+      /simulated connection reset after GitHub persisted the gzip PATCH/.test(error.message),
+  );
+  const recovered = await store.read();
+  assert.equal(recovered.compressed, true);
+  assert.equal(recovered.state.state_version, 1);
+  assert.deepEqual(recovered.state, next);
+  assert.equal(fake.issues.length, 1);
+});
+
 test("rejects non-canonical base64 state payloads instead of accepting Buffer's permissive decoding", async () => {
   const nonCanonicalPayload = Buffer.from(JSON.stringify(createInitialFactoryState())).toString("base64") + "===";
   const body = "Machine-managed V2 factory state. <!-- agent-factory-state:" + nonCanonicalPayload + " -->";
