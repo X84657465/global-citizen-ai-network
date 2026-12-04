@@ -407,30 +407,30 @@ function matchesPullRequestRun(run, pull) {
 }
 
 function matchesTrustedCandidateAdmissionRun(run, identity = {}) {
-  const { prNumber, headSha, baseSha, headRef, baseRef } = identity;
+  const { prNumber, headSha, baseSha, headRef, baseRef, repositoryId } = identity;
   if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
       run.head_branch !== headRef ||
       normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
       !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
       !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !Number.isSafeInteger(repositoryId) || repositoryId < 1 ||
+      (run.repository != null && run.repository.id !== repositoryId) ||
       !/^[0-9a-f]{40}$/i.test(headSha || "") ||
       !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
       typeof headRef !== "string" || !headRef ||
       typeof baseRef !== "string" || !baseRef ||
       !Array.isArray(run.pull_requests) || run.pull_requests.length === 0) return false;
-  // Bind the run to exactly one matching GitHub PR association and immutable SHA tuple.
-  // A commit may be associated with other PRs; unrelated associations are not ambiguous.
-  // display_title is presentation metadata and is not an identity field.
-  const matches = run.pull_requests.filter(candidate =>
-    candidate?.number === prNumber &&
-    candidate.head?.sha === headSha &&
+  // Exactly one row may represent the target PR. Unrelated PRs are allowed,
+  // but multiple rows for the same target make its identity ambiguous.
+  const matches = run.pull_requests.filter(candidate => candidate?.number === prNumber);
+  if (matches.length !== 1) return false;
+  const [candidate] = matches;
+  return candidate.head?.sha === headSha &&
     candidate.head?.ref === headRef &&
     candidate.base?.sha === baseSha &&
     candidate.base?.ref === baseRef &&
-    Number.isSafeInteger(candidate.head?.repo?.id) &&
-    candidate.head.repo.id === candidate.base?.repo?.id
-  );
-  return matches.length === 1;
+    candidate.head?.repo?.id === repositoryId &&
+    candidate.base?.repo?.id === repositoryId;
 }
 
 async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha }, selectAttempt) {

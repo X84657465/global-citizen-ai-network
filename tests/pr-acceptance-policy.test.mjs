@@ -1084,7 +1084,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /Factory Trusted Candidate Admission/);
   assert.match(acceptance, /event: 'pull_request_target'/);
   assert.match(acceptance, /run\.head_sha === headSha/);
-  assert.match(acceptance, /' — BASE ' \+ pr\.base\.sha/);
+  assert.match(acceptance, /matchesTrustedCandidateAdmissionRun\(run,\s*\{[\s\S]*?baseSha: pr\.base\.sha/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
@@ -1115,7 +1115,7 @@ test("trusted Candidate Admission identity uses structured PR metadata and exact
       base: { sha: baseSha, ref: "main", repo: { id: 1460944830 } },
     }],
   };
-  const identity = { prNumber: 1045, headSha: sha, baseSha, headRef: "candidate", baseRef: "main" };
+  const identity = { prNumber: 1045, headSha: sha, baseSha, headRef: "candidate", baseRef: "main", repositoryId: 1460944830 };
   assert.equal(matchesTrustedCandidateAdmissionRun(run, identity), true);
   assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, display_title: "arbitrary presentation title" }, identity), true);
   assert.equal(matchesTrustedCandidateAdmissionRun({
@@ -1126,6 +1126,19 @@ test("trusted Candidate Admission identity uses structured PR metadata and exact
     ...run,
     pull_requests: [run.pull_requests[0], { ...run.pull_requests[0] }],
   }, identity), false, "duplicate exact PR associations remain ambiguous");
+  const [target] = run.pull_requests;
+  assert.equal(matchesTrustedCandidateAdmissionRun({
+    ...run, pull_requests: [target, { ...target, base: { ...target.base, sha: "c".repeat(40) } }],
+  }, identity), false, "contradictory rows for the same target PR remain ambiguous");
+  for (const id of [0, 1]) {
+    assert.equal(matchesTrustedCandidateAdmissionRun({
+      ...run, pull_requests: [{
+        ...target, head: { ...target.head, repo: { id } }, base: { ...target.base, repo: { id } },
+      }],
+    }, identity), false, "matching but untrusted repository IDs are rejected");
+  }
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, repository: { id: 1 } }, identity), false);
+  assert.equal(matchesTrustedCandidateAdmissionRun(run, { ...identity, repositoryId: undefined }), false);
   for (const changed of [
     { head_sha: "c".repeat(40) },
     { head_branch: "other" },
@@ -1150,6 +1163,7 @@ test("live PR Acceptance Gate uses the structured Candidate Admission identity m
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(source, /matchesTrustedCandidateAdmissionRun\(run,\s*\{/);
   assert.match(source, /baseSha: pr\.base\.sha/);
+  assert.match(source, /repositoryId: pr\.base\.repo\?\.id/);
   assert.doesNotMatch(source, /run\.display_title === 'Factory Trusted Candidate Admission/);
 });
 
