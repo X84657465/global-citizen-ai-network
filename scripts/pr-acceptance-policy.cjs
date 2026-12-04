@@ -406,6 +406,30 @@ function matchesPullRequestRun(run, pull) {
     candidate.base?.ref === pull.base.ref);
 }
 
+function matchesTrustedCandidateAdmissionRun(run, identity = {}) {
+  const { prNumber, headSha, baseSha, headRef, baseRef } = identity;
+  if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      run.head_branch !== headRef ||
+      normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
+      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") ||
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+      typeof headRef !== "string" || !headRef ||
+      typeof baseRef !== "string" || !baseRef ||
+      !Array.isArray(run.pull_requests) || run.pull_requests.length !== 1) return false;
+  // Bind the run to GitHub's structured PR association and immutable SHA tuple.
+  // display_title is presentation metadata and is not an identity field.
+  const candidate = run.pull_requests[0];
+  return candidate?.number === prNumber &&
+    candidate.head?.sha === headSha &&
+    candidate.head?.ref === headRef &&
+    candidate.base?.sha === baseSha &&
+    candidate.base?.ref === baseRef &&
+    Number.isSafeInteger(candidate.head?.repo?.id) &&
+    candidate.head.repo.id === candidate.base?.repo?.id;
+}
+
 async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha }, selectAttempt) {
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
       !/^[0-9a-f]{40}$/i.test(headSha || "") ||
@@ -422,4 +446,4 @@ async function selectCandidateAdmissionRun(runs, { prNumber, headSha, baseSha },
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
