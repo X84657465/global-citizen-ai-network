@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -1720,4 +1720,28 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
   input.ci.jobs.pop();
   job.name += " lookalike";
   assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_MISSING"));
+});
+
+test("historical merge audit preserves the pre-hardening trusted admission identity contract", async () => {
+  const identity = { prNumber: 1076, headSha: "a".repeat(40), baseSha: "b".repeat(40),
+    headRef: "factory/candidate", baseRef: "main", headRepoId: 1460944830, baseRepoId: 1460944830 };
+  const legacyRun = { event: "pull_request_target", head_sha: identity.headSha,
+    path: ".github/workflows/factory-candidate-admission.yml", run_attempt: 1,
+    display_title: "Factory Trusted Candidate Admission — PR #1076 — HEAD " + identity.headSha + " — BASE " + identity.baseSha,
+    pull_requests: [] };
+  assert.equal(matchesHistoricalTrustedCandidateAdmissionRun(legacyRun, identity), true);
+  assert.equal(matchesTrustedCandidateAdmissionRun(legacyRun, identity), false);
+  const selected = await selectHistoricalCandidateAdmissionRun([legacyRun], identity, runs => runs[0]);
+  assert.equal(selected, legacyRun);
+  assert.equal(await selectCandidateAdmissionRun([legacyRun], identity, runs => runs[0]), null);
+  assert.equal(matchesHistoricalTrustedCandidateAdmissionRun({ ...legacyRun, head_sha: "c".repeat(40) }, identity), false);
+  assert.equal(matchesHistoricalTrustedCandidateAdmissionRun({ ...legacyRun, event: "push" }, identity), false);
+  assert.equal(matchesHistoricalTrustedCandidateAdmissionRun({ ...legacyRun, path: ".github/workflows/other.yml" }, identity), false);
+});
+
+test("merge audit uses the frozen historical admission selector, not the live strict selector", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /selectHistoricalCandidateAdmissionRun/);
+  assert.doesNotMatch(source, /selectedAdmissionAttempt = mergedBaseSha \? await selectCandidateAdmissionRun/);
 });
