@@ -6583,3 +6583,13 @@ A deeper `head_sha` query after the initial patrol found additional workflows on
 - Recovery System Health and Recovery Failure Observer runs `47296680790` / `47296731908`: COMPLETED / SUCCESS; these do not replace the pending integration jobs or failed latest Acceptance Gate.
 
 **Corrected Main disposition: Core quality job PASS; DB/RLS integration IN_PROGRESS; Ollama integration QUEUED; conditional Docker lane SKIPPED; latest Acceptance Gate FAILURE. Main is not fully green.**
+
+
+### Round 152 final exact-head refresh — PR #993 (2026-12-04 16:27 Asia/Taipei)
+- PR #993 remains OPEN / DRAFT / UNMERGED at exact HEAD `f4c34b89d360d70c0d7a679c3cd9ad751aa27d83`; base remains current main `da73841ef23517f1ed6b74212c37b6549323aa7c`.
+- Core CI run `47296903502`: Windows quality gates job `144918721128` COMPLETED / SUCCESS, including Unit Tests, Type Check, Lint and Production Build. Candidate TAP producer `144918721174` and isolated admission regression `144918838818` COMPLETED / SUCCESS.
+- Required integration jobs are now both IN_PROGRESS: Supabase/PostgreSQL/RLS `144920622958` (isolated Supabase/migrations currently running) and Windows Ollama/local execution `144920623328` (checkout started; real local Planner-Patch-Sandbox-Oracle task not yet run).
+- Factory Local Loop Windows Validation run `47296903578`: COMPLETED / SUCCESS, but only Windows local Factory regression and SQLite read-back job `144918574437` succeeded; four other Windows local queue/worker/supervisor lanes were SKIPPED. Do not overstate this as full end-to-end/restart acceptance.
+- Factory regression `47296903548`, Preflight `47296903549`, Clippy `47296903471`, and vulnerability scan `47296898686`: SUCCESS for their respective scopes.
+- Acceptance Gate `47296902463` and Trusted Candidate Admission `47296904147` remain STARTUP_FAILURE. Review history remains zero APPROVED.
+- **Disposition remains NOT ACCEPTED / MERGE HOLD** until both required integration jobs terminate successfully, complete real Factory end-to-end/restart evidence exists, the acceptance gate passes, and GPT3 independently approves the same exact HEAD.
