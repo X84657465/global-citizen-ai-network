@@ -612,7 +612,12 @@ jobs:
               const matchingAdmissionRuns = admissionRuns.filter(run =>
                 Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
                 typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
-                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
+                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity) &&
+                !(typeof policy.isMetadataOnlyTrustedCandidateAdmissionRun === 'function'
+                  ? policy.isMetadataOnlyTrustedCandidateAdmissionRun(run)
+                  // Older trusted policies may not export the metadata-only classifier yet.
+                  : typeof run.display_title === 'string' &&
+                    run.display_title.startsWith('METADATA-ONLY — Factory Trusted Candidate Admission — PR #'))
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
               candidateAdmission = {
