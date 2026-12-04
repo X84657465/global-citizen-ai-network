@@ -284,7 +284,7 @@
     {
       "id": "V-14",
       "scope": "temporal",
-      "description": "Equivalent instants with different valid offsets compare by instant, not string",
+      "description": "Updated and expiry are the same instant with different offsets; lexical comparison would wrongly reject",
       "payload": {
         "contract_version": "gcan.factory-projection.v1",
         "receipt_id": "rcpt_fixture_7f3a",
@@ -293,8 +293,8 @@
         "outcome": "completed",
         "summary": "Sanitized fixture summary.",
         "published_at": "2026-12-04T12:00:00+02:00",
-        "updated_at": "2026-12-04T13:00:00+02:00",
-        "expires_at": "2026-12-05T12:00:00+02:00",
+        "updated_at": "2026-12-05T12:00:00+02:00",
+        "expires_at": "2026-12-05T10:00:00Z",
         "provenance": {
           "producer_release": "fixture-1",
           "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
