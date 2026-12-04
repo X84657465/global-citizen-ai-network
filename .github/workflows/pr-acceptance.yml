@@ -137,18 +137,11 @@ jobs:
                 jobs: ci.jobs.map(job => job.name === linux ? { ...job, name: legacy } : job)
               } });
               if (input.candidateAdmissionPolicyApplicable) {
+                // The trusted verifier job is the gate for producer/artifact checks and strict TAP validation.
+                // GitHub's Jobs API can omit or return pending/null step projections for successful jobs.
                 const requiredJobs = [
-                  ['Generate candidate admission policy TAP — GitHub-hosted', [
-                    'Resolve candidate policy-lane applicability against stable PR identity',
-                    'Run candidate admission policy regression tests with TAP evidence',
-                    'Upload candidate admission policy TAP'
-                  ]],
-                  ['Candidate admission policy regression — GitHub-hosted', [
-                    'Require successful candidate TAP producer and explicit applicability',
-                    'Checkout trusted base TAP verifier',
-                    'Verify immutable trusted parser',
-                    'Verify candidate-controlled TAP in isolated job'
-                  ]]
+                  ['Generate candidate admission policy TAP — GitHub-hosted', []],
+                  ['Candidate admission policy regression — GitHub-hosted', []]
                 ];
                 const succeeded = item => item.status === 'completed' && item.conclusion === 'success';
                 for (const [name, steps] of requiredJobs) {

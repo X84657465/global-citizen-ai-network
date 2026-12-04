@@ -41,7 +41,8 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
+            const vm = require('node:vm');
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -185,6 +186,7 @@ jobs:
             };
             let mergedBaseSha = null;
             let historicalGate = null;
+            let historicalPolicy = null;
             let historicalAdmissionDeployed = false;
             const readTrustedFile = async (file, ref) => {
               try {
@@ -202,6 +204,17 @@ jobs:
               mergedBaseSha = await resolveMergedBase();
               if (mergedBaseSha) {
                 historicalGate = await readTrustedFile('.github/workflows/pr-acceptance.yml', mergedBaseSha);
+                const historicalPolicySource = await readTrustedFile('scripts/pr-acceptance-policy.cjs', mergedBaseSha);
+                if (historicalPolicySource) {
+                  // Historical evidence must be evaluated against the policy that existed at merge base,
+                  // not today's policy module. Run only the trusted immutable-main source in an isolated VM.
+                  const historicalPolicyModule = { exports: {} };
+                  vm.runInNewContext(historicalPolicySource, {
+                    module: historicalPolicyModule,
+                    exports: historicalPolicyModule.exports
+                  });
+                  historicalPolicy = historicalPolicyModule.exports;
+                }
                 // The deployed gate defines applicability even if its required workflow is missing.
                 historicalAdmissionDeployed = !!historicalGate?.includes('candidateAdmissionApplicable');
               }
@@ -234,7 +247,20 @@ jobs:
             const candidateAdmissionPolicyApplicable =
               (prNumber === 929 || !!historicalGate?.includes('candidateAdmissionPolicyApplicable')) &&
               (!admissionFilesComplete || isCandidateAdmissionPolicyApplicable(admissionChangedPaths));
-            const requiredPolicyJobs = candidateAdmissionPolicyApplicable ? REQUIRED_CANDIDATE_ADMISSION_JOBS : [];
+            const historicalCandidateAdmissionJobs = historicalPolicy?.REQUIRED_CANDIDATE_ADMISSION_JOBS;
+            // PR #929 bootstrapped this lane before the policy module exported historical
+            // requirements. Preserve its exact original contract as an explicit frozen exception.
+            const requiredCandidateAdmissionJobs = prNumber === 929
+              ? REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS
+              : historicalCandidateAdmissionJobs;
+            const historicalCandidateAdmissionPolicyAvailable =
+              Array.isArray(requiredCandidateAdmissionJobs) && requiredCandidateAdmissionJobs.length > 0;
+            if (candidateAdmissionPolicyApplicable && !historicalCandidateAdmissionPolicyAvailable) {
+              throw new Error('Historical candidate admission requirements are unavailable; refusing to substitute current policy.');
+            }
+            const requiredPolicyJobs = candidateAdmissionPolicyApplicable
+              ? requiredCandidateAdmissionJobs
+              : [];
             const ciAttempt = await selectPreMergeAttempt({
               workflow, workflowPath: '.github/workflows/ci.yml', event: 'pull_request',
               headSha, headBranch: pr.head.ref,
@@ -491,6 +517,11 @@ jobs:
               mergeable: true,
               draft: false
             });
+            if (candidateAdmissionPolicyApplicable && !historicalCandidateAdmissionPolicyAvailable) {
+              evaluation.accepted = false;
+              evaluation.failures.push({ code: 'HISTORICAL_POLICY_EVIDENCE_REQUIREMENTS_UNAVAILABLE',
+                detail: 'Could not load candidate admission evidence requirements from the immutable pre-merge policy revision.' });
+            }
             if (!mergedBaseSha || historicalGate === null) {
               evaluation.accepted = false;
               evaluation.failures.push({ code: 'HISTORICAL_POLICY_UNVERIFIED',

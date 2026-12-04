@@ -581,46 +581,46 @@ test("acceptance only trusts complete immutable changed-file snapshots", async (
 });
 
 
-test("candidate admission policy changes require exact CI jobs and executed TAP steps", () => {
+test("candidate admission policy trusts exact-run producer and isolated verifier job conclusions", () => {
   const { isCandidateAdmissionPolicyApplicable } = require("../scripts/pr-acceptance-policy.cjs");
   const paths = [".github/workflows/ci.yml",".github/workflows/factory-candidate-admission.yml","tests/factory-candidate-admission-policy.test.mjs","scripts/factory-candidate-policy-applicability.mjs","scripts/pr-acceptance-policy.cjs",".github/workflows/pr-acceptance.yml","tests/pr-acceptance-policy.test.mjs"];
   for (const path of paths) assert.equal(isCandidateAdmissionPolicyApplicable([path]), true);
   assert.equal(isCandidateAdmissionPolicyApplicable(["docs/a.md"]), false);
   assert.equal(isCandidateAdmissionPolicyApplicable(["lib/agent-factory-local-worker.mjs"]), false);
   const required = [
-  {
-    "name": "Generate candidate admission policy TAP — GitHub-hosted",
-    "steps": [
-      "Resolve candidate policy-lane applicability against stable PR identity",
-      "Run candidate admission policy regression tests with TAP evidence",
-      "Upload candidate admission policy TAP"
-    ]
-  },
-  {
-    "name": "Candidate admission policy regression — GitHub-hosted",
-    "steps": [
-      "Require successful candidate TAP producer and explicit applicability",
-      "Checkout trusted base TAP verifier",
-      "Verify immutable trusted parser",
-      "Verify candidate-controlled TAP in isolated job"
-    ]
-  }
-];
-  for (const name of ["missing","valid","skipped-job","wrong-attempt","missing-step","skipped-step","duplicate-step","duplicate-job","unrelated"]) {
+    { name: "Generate candidate admission policy TAP — GitHub-hosted", steps: [] },
+    { name: "Candidate admission policy regression — GitHub-hosted", steps: [] }
+  ];
+  const cases = [
+    "missing", "valid", "producer-skipped", "verifier-skipped", "wrong-attempt",
+    "duplicate-producer", "duplicate-verifier", "empty-step-projections",
+    "pending-null-step-projections", "unrelated"
+  ];
+  for (const name of cases) {
     const input = valid({ candidateAdmissionPolicyApplicable: name !== "unrelated" });
     const { ci } = input;
     if (name !== "missing" && name !== "unrelated") ci.jobs.push(...required.map(job => ({
       name: job.name, runId: ci.runId, runAttempt: ci.runAttempt, status: "completed", conclusion: "success",
-      steps: job.steps.map(name => ({ name, status: "completed", conclusion: "success" }))
+      steps: job.steps
     })));
-    const job = ci.jobs[4];
-    if (name === "skipped-job") job.conclusion = "skipped";
-    if (name === "wrong-attempt") job.runAttempt++;
-    if (name === "missing-step") job.steps.pop();
-    if (name === "skipped-step") job.steps[0].conclusion = "skipped";
-    if (name === "duplicate-step") job.steps.push({ ...job.steps[0] });
-    if (name === "duplicate-job") ci.jobs.push({ ...job });
-    assert.equal(evaluateAcceptance(input).accepted, name === "valid" || name === "unrelated", name);
+    const producer = ci.jobs[4];
+    const verifier = ci.jobs[5];
+    if (name === "producer-skipped") producer.conclusion = "skipped";
+    if (name === "verifier-skipped") verifier.conclusion = "skipped";
+    if (name === "wrong-attempt") producer.runAttempt++;
+    if (name === "duplicate-producer") ci.jobs.push({ ...producer });
+    if (name === "duplicate-verifier") ci.jobs.push({ ...verifier });
+    if (name === "empty-step-projections") {
+      producer.steps = [];
+      verifier.steps = [];
+    }
+    if (name === "pending-null-step-projections") {
+      producer.steps = [{ name: "Upload candidate admission policy TAP", status: "pending", conclusion: null }];
+      verifier.steps = [{ name: "Verify candidate-controlled TAP in isolated job", status: "in_progress", conclusion: null }];
+    }
+    const accepted = evaluateAcceptance(input).accepted;
+    assert.equal(accepted, name === "valid" || name === "empty-step-projections" ||
+      name === "pending-null-step-projections" || name === "unrelated", name);
   }
 });
 
@@ -1221,20 +1221,35 @@ test("acceptance follows all Compare pages with the same SHAs and uses only the 
   assert.equal(calls, 3);
 });
 
+test("merge audit binds candidate TAP evidence to the immutable pre-merge policy revision", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /readTrustedFile\('scripts\/pr-acceptance-policy\.cjs', mergedBaseSha\)/);
+  assert.match(source, /vm\.runInNewContext\(historicalPolicySource/);
+  assert.match(source, /historicalPolicy\?\.REQUIRED_CANDIDATE_ADMISSION_JOBS/);
+  assert.match(source, /HISTORICAL_POLICY_EVIDENCE_REQUIREMENTS_UNAVAILABLE/);
+  const { REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS } =
+    require("../scripts/pr-acceptance-policy.cjs");
+  assert.ok(REQUIRED_CANDIDATE_ADMISSION_JOBS.every(job => job.steps.length === 0),
+    "live CI must use exact successful job conclusions when GitHub omits step projections");
+  assert.ok(REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS.every(job => job.steps.length > 0),
+    "the known pre-relaxation historical contract remains explicitly covered");
+});
+
 test("merge audit selects one historical attempt with the Linux quality alias and both TAP jobs", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   const start = source.indexOf("const selectPreMergeAttempt =");
   const end = source.indexOf("const mergeSha =", start);
   assert.ok(start >= 0 && end > start);
-  const { REQUIRED_CANDIDATE_ADMISSION_JOBS, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
+  const { REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
   const workflowPath = ".github/workflows/ci.yml";
   const run = { id: 42, head_sha: sha, head_branch: "candidate", event: "pull_request", path: workflowPath,
     run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main" } }] };
   const pr = { number: 1000, head: { sha, ref: "candidate" }, base: { ref: "main" } };
   const quality = REQUIRED_CI_JOBS[1];
   const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
-  const requiredSteps = REQUIRED_CANDIDATE_ADMISSION_JOBS;
+  const requiredSteps = REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS;
   const started = "2026-12-02T02:00:00Z";
   const cutoff = Date.parse("2026-12-02T04:00:00Z");
   const job = (attempt, name, steps = []) => ({ name, run_id: run.id, run_attempt: attempt, status: "completed",
@@ -1244,14 +1259,15 @@ test("merge audit selects one historical attempt with the Linux quality alias an
     job(attempt, linux),
     ...requiredSteps.map(({ name, steps }, index) => job(attempt, name, index === 1 && !includeVerifier ? [] : steps)),
   ];
-  let firstAttemptJobs = jobs(1, true);
+  const firstAttemptJobs = jobs(1, true);
+  let secondAttemptJobs = jobs(2, true);
   const github = {
     request: async (_, { attempt_number }) => ({ data: { ...run, run_attempt: attempt_number, status: "completed",
       conclusion: "success", run_started_at: started, updated_at: `2026-12-02T0${attempt_number + 1}:30:00Z` } }),
     rest: { actions: {
       listWorkflowRuns: async () => ({ data: { workflow_runs: [run] } }),
       listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
-        jobs: attempt_number === 1 ? firstAttemptJobs : jobs(2, false)
+        jobs: attempt_number === 1 ? firstAttemptJobs : secondAttemptJobs
       } }),
     } },
   };
@@ -1263,13 +1279,20 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const input = { workflow: { id: 7 }, workflowPath, event: "pull_request", headSha: sha, headBranch: "candidate",
     requiredJobNames: [quality, ...requiredSteps.map(required => required.name)], requiredSteps };
   const result = await select(input);
-  assert.equal(result.runAttempt, 1);
+  assert.equal(result.runAttempt, 2, "select the latest complete exact-run attempt before the evidence cutoff");
   assert.equal(result.jobs[0].name, linux);
-  assert.deepEqual(result.jobs[2].steps.map(step => step.name), requiredSteps[1].steps);
+  assert.deepEqual(result.jobs[2].steps.map(step => step.name), requiredSteps[1].steps,
+    "historical audit must retain the pre-merge verifier step requirements");
 
-  firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
+  secondAttemptJobs = jobs(2, false);
+  const incompleteResult = await select(input);
+  assert.equal(incompleteResult.runAttempt, 1,
+    "a later attempt with missing historical verifier step evidence is rejected");
+
+  secondAttemptJobs = [...jobs(2, true), job(2, quality)];
   const duplicateResult = await select(input);
-  assert.notEqual(duplicateResult.conclusion, "success", "two names for the same gate must not be accepted");
+  assert.equal(duplicateResult.runAttempt, 1,
+    "a duplicate in the latest attempt is rejected while the earlier complete exact-run attempt remains eligible");
 });
 
 test("historical base distinguishes merge, squash, and single or multi-commit rebase", async () => {
@@ -1346,7 +1369,7 @@ test("bootstrap bridge accepts a unique Linux quality job but rejects missing TA
   ci.jobs.push({ ...ci.jobs[1], name: REQUIRED_CI_JOBS[1] });
   assert.equal(bridge(input).accepted, false);
   ci.jobs.pop();
-  ci.jobs.at(-1).steps.at(-1).conclusion = "skipped";
+  ci.jobs.at(-1).conclusion = "skipped";
   assert.equal(bridge(input).accepted, false);
 });
 
@@ -1472,26 +1495,33 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
   const admissionEnd = source.indexOf("let candidateAdmission =", admissionStart);
   const factoryStart = source.indexOf("const sameRepoOwner =");
   const factoryEnd = source.indexOf("let factory =", factoryStart);
-  const classify = new Function("historicalGate", "historicalAdmissionDeployed", "prNumber", "admissionChangedPaths",
+  const classify = new Function("historicalGate", "historicalPolicy", "REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS", "historicalAdmissionDeployed", "prNumber", "admissionChangedPaths",
     "isCandidateAdmissionPolicyApplicable", "isFactoryCandidateAdmissionApplicable", "isFactoryAcceptanceApplicable",
     `const admissionFilesComplete = true;
       const owner = 'owner', repo = 'repo';
       const pr = { head: { repo: { full_name: 'owner/repo' } }, user: { login: 'owner' } };
       const factoryAdmissionApplicable = isFactoryCandidateAdmissionApplicable(admissionChangedPaths);
       ${source.slice(start, end)}${source.slice(admissionStart, admissionEnd)}${source.slice(factoryStart, factoryEnd)}
-      return { candidateAdmissionPolicyApplicable, candidateAdmissionApplicable, factoryApplicable };`);
-  const check = (number, gate, deployed, paths) => classify(gate, deployed, number, paths,
+      return { candidateAdmissionPolicyApplicable, candidateAdmissionApplicable, factoryApplicable, requiredPolicyJobs };`);
+  const check = (number, gate, deployed, paths, policy = null) => classify(gate, policy, require("../scripts/pr-acceptance-policy.cjs").REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, deployed, number, paths,
     isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, isFactoryAcceptanceApplicable);
   const audit = [".github/workflows/main-merge-audit.yml"];
   assert.deepEqual(check(998, "legacy", false, audit), {
     candidateAdmissionPolicyApplicable: false, candidateAdmissionApplicable: false, factoryApplicable: false,
+    requiredPolicyJobs: [],
   });
+  const bootstrapJobs = require("../scripts/pr-acceptance-policy.cjs").REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS;
   assert.deepEqual(check(929, "legacy", false, audit), {
     candidateAdmissionPolicyApplicable: true, candidateAdmissionApplicable: false, factoryApplicable: false,
+    requiredPolicyJobs: bootstrapJobs,
   });
-  assert.deepEqual(check(998, "candidateAdmissionPolicyApplicable", true, audit), {
+  const policy = require("../scripts/pr-acceptance-policy.cjs");
+  assert.deepEqual(check(998, "candidateAdmissionPolicyApplicable", true, audit, policy), {
     candidateAdmissionPolicyApplicable: true, candidateAdmissionApplicable: true, factoryApplicable: false,
+    requiredPolicyJobs: policy.REQUIRED_CANDIDATE_ADMISSION_JOBS,
   });
+  assert.throws(() => check(998, "candidateAdmissionPolicyApplicable", true, audit),
+    /Historical candidate admission requirements are unavailable/);
   const migration = ["supabase/migrations/1.sql"];
   assert.equal(check(706, "legacy", false, migration).factoryApplicable, true);
   assert.equal(check(998, "isFactoryAcceptanceApplicable", true, migration).factoryApplicable, true);
