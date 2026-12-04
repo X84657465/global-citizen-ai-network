@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, rmSync, symlinkSync, existsSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
-import { parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
+import { classifyTapFailureCause, parseStrictTapSummary } from "../lib/agent-factory-local-sandbox.mjs";
 import { validatePlannerGenerationContract } from "../lib/agent-factory-policy.mjs";
 import {
   validateLocalFactoryTask,
@@ -15,6 +15,8 @@ import {
   generateLocalFactoryPlan,
   generateLocalFactoryPatch,
   applyLocalFactoryPatchToScratch,
+  removeLocalFactoryPatchScratchDirectory,
+  removeStaleLocalFactoryPatchScratchDirectories,
 } from "../lib/agent-factory-local-adapter.mjs";
 
 function ollamaStreamBody(responseText) {
@@ -267,6 +269,23 @@ test("strict Trusted Oracle mode rejects a missing generated candidate", (t) => 
   assert.notEqual(result.status, 0,
     "strict acceptance must fail when the candidate is absent; stdout: " + result.stdout + "; stderr: " + result.stderr);
   assert.match(result.stdout + result.stderr, /candidate is required in strict acceptance mode/);
+});
+
+test("TAP failure classification preserves the exact missing ESM export and module", () => {
+  const output = "# SyntaxError: The requested module 'node:fs/promises' does not provide an export named 'readFileSync'";
+  assert.equal(
+    classifyTapFailureCause(output),
+    "SyntaxError (missing named export: readFileSync from node:fs/promises)",
+  );
+});
+
+test("local patch generation prompt pins canonical Node ESM test imports", () => {
+  const source = readFileSync(new URL("../lib/agent-factory-local-adapter.mjs", import.meta.url), "utf8");
+  assert.ok(source.includes("use exactly these canonical imports"));
+  assert.ok(source.includes('import test from \\"node:test\\";'));
+  assert.ok(source.includes('import assert from \\"node:assert/strict\\";'));
+  assert.ok(source.includes('import { readFileSync } from \\"node:fs\\";'));
+  assert.ok(source.includes("Do not import readFileSync from node:fs/promises"));
 });
 
 test("strict TAP evidence rejects missing, failed, skipped, todo and empty test summaries", () => {
@@ -672,6 +691,10 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
         "the per-batch schema must permit an explicit no-op");
       const prompt = JSON.parse(request.prompt);
       const targetPath = prompt.approved_patch_paths[0];
+      assert.deepEqual(request.format.properties.files.items.properties.path.enum, [targetPath],
+        "structured output must constrain every batch to its exact writable path");
+      assert.equal(request.format.properties.files.maxItems, 1,
+        "a single-file batch cannot propose multiple output files");
       const response = !pathsToChange.includes(targetPath)
         ? { schema_version: 1, files: [] }
         : { schema_version: 1, files: [{
@@ -723,7 +746,18 @@ test("Ollama patch generation enforces a shared task budget across batches", asy
       assert.deepEqual(caseVariantPrompt.read_only_context, [{
         path: reportedPath, revision: "proposed", content: updatedOptional,
       }], "the validated proposal must shadow case-equivalent original context");
-    } finally {
+      await assert.rejects(generateLocalFactoryPatch({
+      task: multiTask, plan: accepted, repositoryRoot: root,
+      fetchImpl: async (url) => {
+        if (url.endsWith("/api/tags")) return tagsResponse;
+        return { ok: true, status: 200, body: ollamaStreamBody(JSON.stringify({
+          schema_version: 1,
+          files: [{ path: changedPath, operation: "add", content: "export const rejected = true;\n" }],
+        })) };
+      },
+    }), /Patch batch 1 failed independent validation: Patch path was not explicitly authorized/,
+    "a model response ignoring its output schema must still be rejected");
+  } finally {
       rmSync(optionalOnDisk, { force: true });
     }
     const original = "export const siblingApi = true;\n";
@@ -1123,4 +1157,229 @@ test("each patch batch receives bounded source context for every approved file",
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+
+test("Patch Sandbox cleanup refuses paths outside its owned temp-directory namespace", () => {
+  let removals = 0;
+  const remove = () => { removals += 1; };
+  for (const path of [
+    tmpdir(),
+    join(tmpdir(), "unrelated-directory"),
+    join(tmpdir(), "gcan-factory-patch-parent", "nested"),
+  ]) {
+    assert.throws(
+      () => removeLocalFactoryPatchScratchDirectory(path, { remove }),
+      /only a direct gcan-factory-patch-\* child/,
+    );
+  }
+  assert.equal(removals, 0, "invalid cleanup targets must never reach recursive removal");
+});
+
+test("stale Patch Sandbox reconciliation removes only aged owned temp directories", () => {
+  const now = Date.UTC(2026, 11, 3, 12, 0, 0);
+  const entries = [
+    { name: "gcan-factory-patch-47100000000-1-old123", isDirectory: () => true },
+    { name: "gcan-factory-patch-47100000001-1-fresh1", isDirectory: () => true },
+    { name: "gcan-factory-patch-47100000002-1-link01", isDirectory: () => true },
+    { name: "gcan-factory-patch-47100000004-1-gone01", isDirectory: () => true },
+    { name: "unrelated-directory", isDirectory: () => true },
+    { name: "gcan-factory-patch-47100000003-1-file01", isDirectory: () => false },
+  ];
+  const removed = [];
+  const result = removeStaleLocalFactoryPatchScratchDirectories({
+    now,
+    readDirectory: (_parent, options) => {
+      assert.deepEqual(options, { withFileTypes: true });
+      return entries;
+    },
+    stat: (path) => {
+      const name = path.split(/[\\/]/).pop();
+      if (name.includes("link01")) {
+        return { isSymbolicLink: () => true, isDirectory: () => false, mtimeMs: now - 72 * 60 * 60 * 1000 };
+      }
+      if (name.includes("gone01")) {
+        throw Object.assign(new Error("directory disappeared after enumeration"), { code: "ENOENT" });
+      }
+      return {
+        isSymbolicLink: () => false,
+        isDirectory: () => true,
+        mtimeMs: now - (name.includes("old123") ? 72 : 2) * 60 * 60 * 1000,
+      };
+    },
+    remove: (path) => removed.push(path.split(/[\\/]/).pop()),
+  });
+  assert.deepEqual(removed, ["gcan-factory-patch-47100000000-1-old123"]);
+  assert.deepEqual(result, { scanned: entries.length, removed });
+});
+
+test("stale Patch Sandbox reconciliation cannot use a TTL shorter than the runner safety window", () => {
+  let removals = 0;
+  assert.throws(() => removeStaleLocalFactoryPatchScratchDirectories({
+    staleAfterMs: 60 * 60 * 1000,
+    readDirectory: () => [],
+    remove: () => { removals += 1; },
+  }), /options are invalid/);
+  assert.equal(removals, 0);
+});
+
+test("Patch Sandbox scratch cleanup retries transient Windows locks within a bounded budget", () => {
+  let attempts = 0;
+  const delays = [];
+  const result = removeLocalFactoryPatchScratchDirectory(join(tmpdir(), "gcan-factory-patch-fixture"), {
+    maxAttempts: 3,
+    retryDelayMs: 25,
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: (_directory, options) => {
+      attempts += 1;
+      assert.deepEqual(options, {
+        recursive: true, force: true, maxRetries: 0, retryDelay: 100,
+      });
+      if (attempts < 3) {
+        throw Object.assign(new Error("sharing violation"), { code: "EBUSY" });
+      }
+    },
+  });
+  assert.deepEqual(result, { attempts: 3, removed: true });
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [25, 25]);
+});
+
+test("Patch Sandbox scratch cleanup never exceeds eight outer attempts by default", () => {
+  let attempts = 0;
+  const delays = [];
+  assert.throws(() => removeLocalFactoryPatchScratchDirectory(join(tmpdir(), "gcan-factory-patch-fixture"), {
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: () => {
+      attempts += 1;
+      throw Object.assign(new Error("persistent sharing violation"), { code: "EBUSY" });
+    },
+  }), /persistent sharing violation/);
+  assert.equal(attempts, 8);
+  assert.equal(delays.length, 7);
+});
+
+test("Patch Sandbox scratch cleanup stops after the configured retry budget", () => {
+  let attempts = 0;
+  const delays = [];
+  assert.throws(() => removeLocalFactoryPatchScratchDirectory(join(tmpdir(), "gcan-factory-patch-fixture"), {
+    maxAttempts: 3,
+    retryDelayMs: 10,
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: () => {
+      attempts += 1;
+      throw Object.assign(new Error("persistent sharing violation"), { code: "EBUSY" });
+    },
+  }), /persistent sharing violation/);
+  assert.equal(attempts, 3);
+  assert.deepEqual(delays, [10, 10]);
+});
+
+test("Patch Sandbox cleanup failure preserves the original sandbox error and blocks acceptance", () => {
+  const root = mkdtempSync(join(tmpdir(), "gcan-patch-cleanup-failure-"));
+  let retainedScratchRoot;
+  try {
+    const generatedTest = "tests/patch-cleanup-fixture.test.mjs";
+    assert.throws(() => applyLocalFactoryPatchToScratch({
+      task: task({ allowed_paths: [generatedTest] }),
+      repositoryRoot: root,
+      patchArtifact: {
+        status: "VALIDATED_PATCH",
+        patch: {
+          schema_version: 1,
+          files: [{
+            path: generatedTest,
+            operation: "add",
+            content: "import test from 'node:test';\\ntest('fixture', () => {});\\n",
+          }],
+        },
+      },
+      sandboxTestRunner: () => {
+        throw new Error("simulated sandbox execution failure");
+      },
+      scratchCleanup: (directory) => {
+        retainedScratchRoot = directory;
+        throw Object.assign(new Error("simulated cleanup EBUSY"), { code: "EBUSY" });
+      },
+    }), (error) => error.scope === "system" &&
+      /Patch Sandbox scratch cleanup failed/.test(error.message) &&
+      /simulated cleanup EBUSY/.test(error.message) &&
+      /original Patch Sandbox failure: simulated sandbox execution failure/.test(error.message));
+  } finally {
+    try {
+      if (retainedScratchRoot) rmSync(retainedScratchRoot, { recursive: true, force: true });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
+
+test("Patch Sandbox scratch cleanup retries transient Windows EACCES locks", () => {
+  let attempts = 0;
+  const delays = [];
+  const result = removeLocalFactoryPatchScratchDirectory(join(tmpdir(), "gcan-factory-patch-fixture"), {
+    maxAttempts: 2,
+    retryDelayMs: 15,
+    sleep: (milliseconds) => delays.push(milliseconds),
+    remove: () => {
+      attempts += 1;
+      if (attempts === 1) {
+        throw Object.assign(new Error("access denied while releasing Windows file handle"), { code: "EACCES" });
+      }
+    },
+  });
+  assert.deepEqual(result, { attempts: 2, removed: true });
+  assert.equal(attempts, 2);
+  assert.deepEqual(delays, [15]);
+});
+
+
+test("Patch Sandbox cleanup failure preserves a non-Error sandbox failure as the original cause", () => {
+  const root = mkdtempSync(join(tmpdir(), "gcan-patch-cleanup-non-error-"));
+  const originalFailure = { code: "SANDBOX_FAILED", detail: "model-generated test rejected" };
+  let wrappedFailure;
+  let retainedScratchRoot;
+  try {
+    assert.throws(() => applyLocalFactoryPatchToScratch({
+      task: task({ allowed_paths: ["tests/patch-cleanup-non-error-fixture.test.mjs"] }),
+      repositoryRoot: root,
+      patchArtifact: {
+        status: "VALIDATED_PATCH",
+        patch: {
+          schema_version: 1,
+          files: [{
+            path: "tests/patch-cleanup-non-error-fixture.test.mjs",
+            operation: "add",
+            content: "import test from 'node:test';\\ntest('fixture', () => {});\\n",
+          }],
+        },
+      },
+      sandboxTestRunner: () => { throw originalFailure; },
+      scratchCleanup: (directory) => {
+        retainedScratchRoot = directory;
+        throw Object.assign(new Error("simulated cleanup EBUSY"), { code: "EBUSY" });
+      },
+    }), (error) => {
+      wrappedFailure = error;
+      return error.scope === "system" &&
+        /Patch Sandbox scratch cleanup failed/.test(error.message) &&
+        /original Patch Sandbox failure/.test(error.message);
+    });
+    assert.equal(wrappedFailure.cause, originalFailure);
+    assert.match(wrappedFailure.message, /SANDBOX_FAILED/);
+  } finally {
+    try {
+      if (retainedScratchRoot) rmSync(retainedScratchRoot, { recursive: true, force: true });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
+test("local patch generation prompt includes an executable minimal ESM test template and undeclared-identifier guard", () => {
+  const source = readFileSync(new URL("../lib/agent-factory-local-adapter.mjs", import.meta.url), "utf8");
+  assert.ok(source.includes("verify every identifier used in its top-level code and callback is declared"));
+  assert.ok(source.includes("const contents = readFileSync(new URL"));
+  assert.ok(source.includes("Do not use undeclared variables, test context helpers, or additional imports."));
 });
