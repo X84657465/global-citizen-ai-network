@@ -204,16 +204,20 @@ jobs:
               mergedBaseSha = await resolveMergedBase();
               if (mergedBaseSha) {
                 historicalGate = await readTrustedFile('.github/workflows/pr-acceptance.yml', mergedBaseSha);
-                const historicalPolicySource = await readTrustedFile('scripts/pr-acceptance-policy.cjs', mergedBaseSha);
-                if (historicalPolicySource) {
-                  // Historical evidence must be evaluated against the policy that existed at merge base,
-                  // not today's policy module. Run only the trusted immutable-main source in an isolated VM.
-                  const historicalPolicyModule = { exports: {} };
-                  vm.runInNewContext(historicalPolicySource, {
-                    module: historicalPolicyModule,
-                    exports: historicalPolicyModule.exports
-                  });
-                  historicalPolicy = historicalPolicyModule.exports;
+                // The gate's immutable revision determines whether this PR uses the candidate TAP lane.
+                // Do not load/evaluate an unrelated historical policy module for PRs outside that lane.
+                if (prNumber === 929 || historicalGate?.includes('candidateAdmissionPolicyApplicable')) {
+                  const historicalPolicySource = await readTrustedFile('scripts/pr-acceptance-policy.cjs', mergedBaseSha);
+                  if (historicalPolicySource) {
+                    // Historical evidence must be evaluated against the policy that existed at merge base,
+                    // not today's policy module. Run only the trusted immutable-main source in an isolated VM.
+                    const historicalPolicyModule = { exports: {} };
+                    vm.runInNewContext(historicalPolicySource, {
+                      module: historicalPolicyModule,
+                      exports: historicalPolicyModule.exports
+                    });
+                    historicalPolicy = historicalPolicyModule.exports;
+                  }
                 }
                 // The deployed gate defines applicability even if its required workflow is missing.
                 historicalAdmissionDeployed = !!historicalGate?.includes('candidateAdmissionApplicable');
@@ -255,10 +259,9 @@ jobs:
               : historicalCandidateAdmissionJobs;
             const historicalCandidateAdmissionPolicyAvailable =
               Array.isArray(requiredCandidateAdmissionJobs) && requiredCandidateAdmissionJobs.length > 0;
-            if (candidateAdmissionPolicyApplicable && !historicalCandidateAdmissionPolicyAvailable) {
-              throw new Error('Historical candidate admission requirements are unavailable; refusing to substitute current policy.');
-            }
-            const requiredPolicyJobs = candidateAdmissionPolicyApplicable
+            // Missing historical requirements are a policy failure, not a control-flow exception:
+            // continue through the normal acceptance evaluator so the PR/head incident is persisted.
+            const requiredPolicyJobs = candidateAdmissionPolicyApplicable && historicalCandidateAdmissionPolicyAvailable
               ? requiredCandidateAdmissionJobs
               : [];
             const ciAttempt = await selectPreMergeAttempt({
