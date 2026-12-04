@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -713,4 +713,67 @@ test("writes compressed state losslessly once the durable Issue body approaches 
   await store.write(1, nextAgain);
   assert.deepEqual((await store.read()).state, nextAgain);
   assert.equal(fake.issues.length, 1, "compressed writes must update the existing machine-managed Issue");
+});
+
+test("queue selection and candidate resolution agree for raw and gzip without network writes", t => {
+  const dir = mkdtempSync(join(tmpdir(), "factory-readers-fixture-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const preload = join(dir, "read-only-fetch.mjs");
+  writeFileSync(preload, `
+    import assert from "node:assert/strict";
+    import { readFileSync } from "node:fs";
+    const { issue, task, pull } = JSON.parse(readFileSync(process.env.FACTORY_READER_FIXTURE, "utf8"));
+    globalThis.fetch = async (url, options = {}) => {
+      const requestUrl = new URL(url);
+      assert.equal(requestUrl.origin, "https://fixture.invalid");
+      assert.equal(options.method ?? "GET", "GET", "reader must not mutate GitHub state");
+      const fixtures = {
+        "/repos/owner/repo/issues/100": issue,
+        "/repos/owner/repo/issues/42": task,
+        "/repos/owner/repo/pulls/88": pull,
+        "/repos/owner/repo/issues": [task],
+        "/repos/owner/repo/pulls": [],
+      };
+      assert.ok(Object.hasOwn(fixtures, requestUrl.pathname), "unexpected API path");
+      return new Response(JSON.stringify(fixtures[requestUrl.pathname]), {
+        headers: { "content-type": "application/json" },
+      });
+    };
+  `);
+  const repo = { full_name: "owner/repo" };
+  const sha = "a".repeat(40);
+  const ref = "ai-task/issue-42-abcdef123456";
+  const task = { number: 42, state: "open", title: "[AI Task] Reader fixture", body: "", user: { login: "owner" } };
+  const pull = { state: "open", body: "<!-- ai-task:42 -->", user: { login: "owner" },
+    base: { ref: "main", repo }, head: { sha, ref, repo } };
+  const raw = Buffer.from(JSON.stringify(createInitialFactoryState(1000)));
+  for (const entry of ["select-agent-task", "resolve-agent-task-pr"]) {
+    const cli = fileURLToPath(new URL("../scripts/" + entry + ".mjs", import.meta.url));
+    const outputs = [];
+    for (const [marker, payload] of [["", raw], ["-gzip", gzipSync(raw)]]) {
+      const fixture = join(dir, "fixture.json");
+      const output = join(dir, entry + (marker || "-raw") + ".txt");
+      writeFileSync(fixture, JSON.stringify({ task, pull,
+        issue: { number: 100, state: "open", title: FACTORY_STATE_ISSUE_TITLE,
+          body: "<!-- agent-factory-state" + marker + ":" + payload.toString("base64") + " -->" },
+      }));
+      const result = spawnSync(process.execPath, ["--import", pathToFileURL(preload).href, cli], {
+        encoding: "utf8", timeout: 15000, env: {
+          ...process.env, NODE_OPTIONS: "", FACTORY_READER_FIXTURE: fixture, GITHUB_OUTPUT: output,
+          GITHUB_REPOSITORY: repo.full_name, GITHUB_TOKEN: "fixture-not-a-token", GITHUB_API_URL: "https://fixture.invalid",
+          AGENT_FACTORY_STATE_ISSUE_NUMBER: "100", AGENT_FACTORY_SKIPPED_ISSUES: "", RESOLVER_DIAGNOSTICS_OUTPUT: "",
+          PULL_REQUEST_NUMBER: "88", EXPECTED_HEAD_SHA: sha, EXPECTED_HEAD_REF: ref,
+        },
+      });
+      assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error ?? result.signal));
+      outputs.push(readFileSync(output, "utf8"));
+    }
+    assert.equal(outputs[0], outputs[1]);
+    assert.match(outputs[1], /^issue_number=42$/m);
+    if (entry === "resolve-agent-task-pr") {
+      assert.match(outputs[1], /^state_issue_number=100$/m);
+      assert.match(outputs[1], /^is_task_pr=true$/m);
+      assert.match(outputs[1], /^is_current_head=true$/m);
+    }
+  }
 });
