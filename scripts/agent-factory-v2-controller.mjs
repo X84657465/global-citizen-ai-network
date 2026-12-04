@@ -69,7 +69,8 @@ async function main() {
           ": processed_events=" + capacity.processed_events.count + "/" + capacity.processed_events.limit +
           ", issue_body_chars=" + capacity.issue_body.characters + "/" + capacity.issue_body.limit +
           ", issue_body_source=" + capacity.issue_body.source +
-          ", raw_body_projection_chars=" + capacity.issue_body.raw_projection_characters,
+          ", raw_body_projection_chars=" + capacity.issue_body.raw_projection_characters +
+          ", decompressed_bytes=" + capacity.issue_body.decompressed_bytes + "/" + capacity.issue_body.decompressed_limit,
         );
       }
     } catch {
@@ -95,7 +96,8 @@ async function main() {
       ": processed_events=" + capacity.processed_events.count + "/" + capacity.processed_events.limit +
       ", issue_body_chars=" + capacity.issue_body.characters + "/" + capacity.issue_body.limit +
           ", issue_body_source=" + capacity.issue_body.source +
-          ", raw_body_projection_chars=" + capacity.issue_body.raw_projection_characters,
+          ", raw_body_projection_chars=" + capacity.issue_body.raw_projection_characters +
+          ", decompressed_bytes=" + capacity.issue_body.decompressed_bytes + "/" + capacity.issue_body.decompressed_limit,
     );
   }
   console.log("State version: " + result.state.state_version);
