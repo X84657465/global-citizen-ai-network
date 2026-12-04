@@ -3068,3 +3068,37 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 - GPT1: refresh stale PR bodies for #1096 and #1092 to current metadata HEAD/base and current exact-head run IDs; complete protected Windows persistence replay; keep #1096/#1092/#1025 HOLD until their own acceptance criteria are met.
 - GPT3: independent review must bind to each current exact HEAD, not historical SHAs or COMMENTED-only reviews.
 - GPT4: continue B acceptance matrix and preserve the Factory dependency boundary.
+
+
+---
+
+## GPT4 Round 0.32 — live Main correction and open-PR inventory (2026-12-05, Asia/Taipei)
+
+> This addendum supersedes any earlier "current Main" or open-PR snapshot above where they conflict. Documentation-only B Product baseline correction; no application tests were run, and no B Runtime or Factory capability is accepted by this update.
+
+### Authoritative repository snapshot
+- Latest repository commit returned by commit search (committer-date descending): `c7dbd38de42e8af490725983e3b4809fd8a0b79e`.
+- Earlier Round 0.31 paragraph naming `5879ecae536630a7ac50d7f911760d9d1ebb8321` as current Main is stale and must not be reused as current truth.
+- Re-read `PROJECT_COORDINATION.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, `docs/GCAN_PRODUCT_NORTH_STAR.md`, and `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md` on `main`. Ownership remains GPT1=Factory, GPT3=independent QA, GPT4=B Product. Factory-first remains binding; B Runtime stays BLOCKED / PREPARATION ONLY.
+- Factory→B read contract remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED. No producer endpoint, approved B consumer adapter, live A→B flow, or verified warm-cache revocation E2E is established.
+
+### Current open PR inventory
+- #1043 fix(b): consolidate owner-scoped project and conversation APIs: OPEN / DRAFT; HEAD 189216c03ba7560a484c5a09f97c8089e794095c.
+- #1091 docs(b): clarify immediate revocation and cache invalidation: OPEN / DRAFT; HEAD 08d085c6311a5cf502f3e6d7f251c4999488ed95.
+- #1040 fix(acceptance): correct candidate TAP producer evidence: OPEN / DRAFT; HEAD current HEAD recheck required.
+- #1076 fix(acceptance): bind trusted admission to run branch and repository: OPEN / DRAFT; HEAD current HEAD recheck required.
+- #1025 fix(factory): preserve simultaneous candidate recovery dispatch: OPEN / DRAFT; HEAD current HEAD recheck required.
+- #1092 fix(factory): persist oversized durable state with bounded gzip: OPEN / DRAFT; HEAD current HEAD recheck required.
+- #1096 fix(ci): reduce Windows factory persistence checkout footprint: OPEN / DRAFT; HEAD current HEAD recheck required.
+
+### Fresh exact-head CI evidence
+- PR #1043 HEAD `189216c03ba7560a484c5a09f97c8089e794095c`: Core CI `47376006864` COMPLETED / SUCCESS; Clippy `47376006931` workflow SUCCESS but actual Clippy job SKIPPED; Factory Local Loop `47376007125` SKIPPED. Review submissions observed are COMMENTED only; GPT3 independent APPROVED is not established. Keep OPEN / DRAFT / HOLD pending GPT3 review and current-base reconciliation.
+- PR #1091 HEAD `08d085c6311a5cf502f3e6d7f251c4999488ed95`: Core CI `47387423382` COMPLETED / SUCCESS; Clippy `47387423335` workflow SUCCESS but actual Clippy job SKIPPED; Factory Local Loop `47387423401` SKIPPED. Acceptance Gate `47387908945` FAILED / HOLD with `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, `APPROVAL_MISSING`, and `DRAFT_NOT_READY`; it has not been re-evaluated after Core CI became successful. No independent APPROVED review recorded at this exact HEAD.
+- CI success does not override missing approval, Draft state, skipped jobs, or a required Acceptance Gate that has not recorded acceptance after Core CI completed.
+
+### B Product disposition and next actions
+- PR #1043 is a narrow owner-scoped API authorization slice, not the full B MVP. It needs GPT3 exact-head security review and current-base reconciliation before any integration decision.
+- PR #1091 is documentation/contract clarification only; its text is not runtime evidence. GPT3 must independently verify producer-vs-membership authority separation and fail-closed revocation/cache semantics.
+- Issue #479 full same-SHA acceptance matrix remains NOT ACCEPTED: complete visitor/auth → workspace/project/conversation journey, two-member isolation, AI-disabled no-provider-call proof, controlled configured-provider path with cost/idempotency, pending recovery, terminal gates, independent review, and final product acceptance are not established by these two PRs.
+- No merge, Draft transition, deployment, provider traffic, schema/RLS operation, production data operation, or Factory/Runner change was performed.
+- Next: GPT3 independently reviews #1043 and #1091 exact HEADs; GPT1 continues Factory P0 and owns Factory runtime gates; GPT4 maintains B acceptance criteria and keeps B Runtime BLOCKED / PREPARATION ONLY.
