@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
+import { reserveV2IssueWithSharedCoordinator, FACTORY_WORKER_SCOPE } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
 test("a coordinator timeout cannot undo durable acceptance, and replay sends the original event after SQLite reopen", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "gcan-coordinator-outbox-"));
@@ -495,5 +496,91 @@ test("malformed publication stages are rejected before any shared or local write
       lease: { fencing_token: 7 }, taskId: "github-issue-42", value, remotePullPresent: true,
     }), TypeError);
     assert.deepEqual(calls, []);
+  }
+});
+
+
+test("V2 Issue reservation shares the worker fence and checks for an existing local intake intent", async () => {
+  const calls = [];
+  const lease = { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "lease-token", fencing_token: 9 };
+  const coordinator = {
+    async acquireLease(scope, leaseMs) {
+      calls.push(["acquire", scope, leaseMs]);
+      return lease;
+    },
+    async assertLease(value) {
+      calls.push(["assert", value.fencing_token]);
+      return true;
+    },
+    async getIssueIntakeIntent(value, issueNumber) {
+      calls.push(["intent", value.fencing_token, issueNumber]);
+      return { reserved: false, replayed: false, payload: null };
+    },
+    async releaseLease(value) {
+      calls.push(["release", value.fencing_token]);
+      return true;
+    },
+  };
+  const result = await reserveV2IssueWithSharedCoordinator({
+    coordinator,
+    issueNumber: 42,
+    reserve: async () => { calls.push(["reserve"]); return { reserved: true }; },
+  });
+  assert.deepEqual(result, { reserved: true });
+  assert.deepEqual(calls, [
+    ["acquire", FACTORY_WORKER_SCOPE, 300_000],
+    ["assert", 9],
+    ["intent", 9, 42],
+    ["assert", 9],
+    ["reserve"],
+    ["assert", 9],
+    ["release", 9],
+  ]);
+});
+
+test("V2 Issue reservation refuses a locally reserved Issue and always releases its shared lease", async () => {
+  let reserveCalls = 0, releaseCalls = 0;
+  const lease = { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "lease-token", fencing_token: 10 };
+  const coordinator = {
+    async acquireLease() { return lease; },
+    async assertLease() { return true; },
+    async getIssueIntakeIntent() {
+      return { reserved: true, replayed: true, payload: { task_id: "github-issue-42" } };
+    },
+    async releaseLease() { releaseCalls += 1; return true; },
+  };
+  await assert.rejects(
+    reserveV2IssueWithSharedCoordinator({
+      coordinator,
+      issueNumber: 42,
+      reserve: async () => { reserveCalls += 1; },
+    }),
+    /already has a durable local Factory intake reservation/,
+  );
+  assert.equal(reserveCalls, 0);
+  assert.equal(releaseCalls, 1);
+});
+
+test("V2 Issue reservation fails closed on missing coordinator receipts or stale leases", async () => {
+  const lease = { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "lease-token", fencing_token: 11 };
+  for (const scenario of [
+    { receipt: null, current: true },
+    { receipt: { reserved: false, replayed: true, payload: null }, current: true },
+    { receipt: { reserved: false, replayed: false, payload: null }, current: false },
+  ]) {
+    let reserveCalls = 0, releaseCalls = 0, assertions = 0;
+    const coordinator = {
+      async acquireLease() { return lease; },
+      async assertLease() { assertions += 1; return scenario.current || assertions === 1; },
+      async getIssueIntakeIntent() { return scenario.receipt; },
+      async releaseLease() { releaseCalls += 1; },
+    };
+    await assert.rejects(reserveV2IssueWithSharedCoordinator({
+      coordinator,
+      issueNumber: 42,
+      reserve: async () => { reserveCalls += 1; },
+    }));
+    assert.equal(reserveCalls, 0);
+    assert.equal(releaseCalls, 1);
   }
 });

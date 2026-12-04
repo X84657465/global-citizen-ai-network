@@ -635,6 +635,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: read
+      id-token: write
     concurrency:
       group: global-citizen-ai-network-self-hosted-runner
       queue: max
@@ -713,6 +714,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           AGENT_FACTORY_MODE: reserve
+          GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
+          GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
           ISSUE_NUMBER: ${{ steps.select-task.outputs.issue_number || inputs.issue_number }}
           BASE_SHA: ${{ github.sha }}
           AGENT_FACTORY_LEASE_OWNER: ${{ runner.name }}
