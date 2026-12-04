@@ -1380,7 +1380,7 @@ jobs:
       - name: Write successful candidate dispatch receipt
         if: always() && steps.dispatch.outputs.receipt_name != ''
         env:
-          RECEIPT_NAME: \${{ steps.dispatch.outputs.receipt_name }}
+          RECEIPT_NAME: ${{ steps.dispatch.outputs.receipt_name }}
         shell: bash
         run: |
           test -n "$RECEIPT_NAME"
@@ -1390,7 +1390,7 @@ jobs:
         if: always() && steps.dispatch.outputs.receipt_name != ''
         uses: actions/upload-artifact@v4
         with:
-          name: \${{ steps.dispatch.outputs.receipt_name }}
-          path: \${{ runner.temp }}/factory-dispatch-receipt.txt
+          name: ${{ steps.dispatch.outputs.receipt_name }}
+          path: ${{ runner.temp }}/factory-dispatch-receipt.txt
           if-no-files-found: error
           retention-days: 30
