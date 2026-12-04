@@ -1490,7 +1490,7 @@ test("historical applicability keeps legacy E2E and gates migration and TAP rule
   const { isCandidateAdmissionPolicyApplicable } = require("../scripts/pr-acceptance-policy.cjs");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   const start = source.indexOf("const candidateAdmissionPolicyApplicable =");
-  const end = source.indexOf("const requiredPolicyJobs", start);
+  const end = source.indexOf("const ciAttempt", start);
   const admissionStart = source.indexOf("const candidateAdmissionApplicable =");
   const admissionEnd = source.indexOf("let candidateAdmission =", admissionStart);
   const factoryStart = source.indexOf("const sameRepoOwner =");
