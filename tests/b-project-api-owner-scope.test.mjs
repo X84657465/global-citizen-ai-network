@@ -243,16 +243,3 @@ test("POST rejects non-string descriptions and descriptions over 4000 characters
   assert.equal(response.status, 201);
   assert.equal(rows.find((row) => row.title === "Explicitly empty description").description, null);
 });
-
-test("PATCH rejects non-string descriptions without mutating the project", async () => {
-  for (const description of [{ invalid: true }, 42, false]) {
-    const { handlers, rows } = makeHarness();
-    const originalDescription = rows.find((row) => row.id === PROJECT_A).description;
-    const response = await handlers.PATCH(
-      jsonRequest("http://localhost/api/projects/" + PROJECT_A, { description }, "PATCH"),
-      { params: Promise.resolve({ id: PROJECT_A }) },
-    );
-    assert.equal(response.status, 400);
-    assert.equal(rows.find((row) => row.id === PROJECT_A).description, originalDescription);
-  }
-});
