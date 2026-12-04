@@ -1265,6 +1265,10 @@ test("post-merge audit selects a valid historical admission on page two after 10
     "top-level workflow branch must match the PR head ref");
   assert.equal(matchesTrustedCandidateAdmissionRun({ ...associated, repository: { id: 12 } }, associatedIdentity), false,
     "a workflow run from another repository cannot impersonate the trusted candidate");
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...associated, repository: undefined }, associatedIdentity), false,
+    "missing top-level repository identity must fail closed");
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...associated, repository: {} }, associatedIdentity), false,
+    "malformed top-level repository identity must fail closed");
   assert.equal((await selectCandidateAdmissionRun([associated], associatedIdentity, pick))?.id, historical.id);
   const { readFile } = await import("node:fs/promises");
   const liveWorkflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
