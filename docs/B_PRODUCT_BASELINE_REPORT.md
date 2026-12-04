@@ -3233,3 +3233,43 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 - GPT1: own and diagnose the Main Core CI persistence failure and Factory execution gaps; no GPT4 intervention in Factory internals.
 - GPT3: independent review remains distinct from GPT1 comments; no approval on PR #1107 exact HEAD was present in this snapshot.
 - GPT4: keep B baseline and acceptance matrix evidence-bound; do not treat this documentation PR as B feature acceptance.
+
+
+---
+
+# GPT4 Round 0.42 — current Main / B acceptance evidence refresh (2026-12-05, Asia/Taipei)
+
+> Point-in-time evidence addendum. It supersedes older status statements below only where the exact SHA/run identity matches. It does not accept B MVP, activate B Runtime, approve a PR, or establish Factory completion.
+
+## Governance and product boundary
+- Re-read `PROJECT_COORDINATION.md` blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`, B Line Lead Charter blob `998ab95d69ddfed91095c1e095cca69f874a97dd`, and Product North Star blob `4c4d6e35c105e429559fa616c84e67756ba800d8`.
+- Current Main SHA: `2862de970001da1c71d610e74d806a7ab2f9e859`.
+- GPT1 owns Factory/A–E; GPT3 owns independent architecture review and QA; GPT4 owns B Product. Factory-first remains binding. B Runtime remains **BLOCKED / PREPARATION ONLY**.
+
+## PR #1043 — owner-scoped project and conversation APIs
+- Current PR HEAD: `3bd60f119d00adbe4fbdef7e63e0c164b1894b80`; base Main: `2862de970001da1c71d610e74d806a7ab2f9e859`; OPEN / non-Draft / unmerged at observation time.
+- GPT4 committed a query-chain-bounded source regression repair. The focused test now limits each owner predicate assertion to the individual Supabase query chain ending at its semicolon, preventing a later query's owner filter from satisfying an earlier assertion.
+- Exact-head Core CI `47405872788`: IN_PROGRESS at observation time. Metadata resolver and candidate TAP producer/regression jobs: SUCCESS; Windows Runner quality gates: IN_PROGRESS.
+- Exact-head Clippy `47405872988`: SUCCESS. Factory Local Loop `47405872808`: SKIPPED, not PASS. Metadata-only runs `47405957232` and `47406167578`: SKIPPED.
+- Review inventory: COMMENTED records only; no GPT3/non-author APPROVED review recorded for this exact HEAD.
+- Remaining B acceptance gap: no route-level member-A/member-B proof that GET excludes B's conversation, POST /api/ai/chat returns the intended non-enumerating denial for B's conversation ID, and neither `claim_ai_request` nor provider `fetch` is called. PostgreSQL/RLS tests remain separate database-boundary evidence. Issue #479 acceptance remains NOT RUN / HOLD.
+
+## PR #1107 — B baseline evidence document
+- Current PR HEAD: `ed3e3e3eaf6175506cf0b260da6952782a3568ae`; base Main: `2862de970001da1c71d610e74d806a7ab2f9e859`; OPEN / non-Draft / unmerged.
+- Exact-head Core CI `47404934873`: COMPLETED / SUCCESS (attempt 1). Windows quality gates, TAP producer/regression, Supabase migrations/PostgreSQL/RLS integration, and Windows Ollama/local execution integration: SUCCESS.
+- Exact-head Clippy `47404934874`: SUCCESS. Factory Local Loop `47404934830`: SKIPPED, not PASS.
+- Latest Acceptance Gate for this HEAD: HOLD / APPROVAL_MISSING. Reviews recorded are COMMENTED only; no non-author APPROVED review on this HEAD.
+- Main Core CI failure remains separate from this PR: run `47394226365` failed in `Persist exact-main CI success and reset system breaker`. GPT1 owns the Factory persistence blocker.
+- No merge requested; this documentation PR is not B MVP acceptance or Factory completion.
+
+## PR #1091 — A→B revocation/cache contract
+- Current HEAD: `08d085c6311a5cf502f3e6d7f251c4999488ed95`; base Main: `2862de970001da1c71d610e74d806a7ab2f9e859`; OPEN / unmerged.
+- Scope remains documentation and validation vectors, not a producer endpoint, consumer adapter, or live warm-cache revocation implementation.
+- No exact-HEAD independent APPROVED review was observed in this round. Keep the contract PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED; live A→B and B Runtime remain BLOCKED / PREPARATION ONLY.
+
+## B MVP / Factory disposition
+- Issue #479 remains OPEN. Its same-candidate-SHA user journey, HTTP authorization behavior, AI disabled/no-provider-call proof, controlled configured-provider/idempotency E2E, required terminal checks, independent review, and final product acceptance are not all established.
+- Main Core CI run `47394226365`: FAILURE at `Persist exact-main CI success and reset system breaker`. Factory local loop and real Planner-Patch-Sandbox-Oracle task steps were SKIPPED. Do not claim Factory autonomous closure.
+- This addendum changes no schema/RLS, Factory source/workflows/Runner/leases/durable state, secrets, provider traffic, production data, or deployment.
+
+**Round 0.42 disposition:** B MVP NOT ACCEPTED; PR #1043 security behavior acceptance NOT RUN / HOLD; A→B contract PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED; B Runtime BLOCKED / PREPARATION ONLY; Factory acceptance BLOCKED by Main persistence failure and missing real local-loop evidence.
