@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GCAN Factory projection v1 consumer validation vectors",
+  "status": "PROPOSED_FIXTURES_NOT_EXECUTED",
+  "description": "Deterministic input catalog for future B consumer validator tests. These fixtures are not implementation or CI evidence. Temporal comparisons use parsed instants. Authorization and cache expectations require consumer integration tests. V-15 confirms provenance is optional and omission is valid when disclosure is not approved. V-16 requires fail-closed validator initialization when strict date-time format checking is not actually registered.",
+  "clock_policy": "Inject the clock; do not sleep or depend on wall-clock time.",
+  "expected_results": [
+    "ACCEPT",
+    "REJECT",
+    "EXPIRED",
+    "WITHDRAWN_AND_PURGE",
+    "NOT_AVAILABLE",
+    "NOT_AVAILABLE_AND_PURGE"
+  ],
+  "vectors": [
+    {
+      "id": "V-01",
+      "scope": "temporal",
+      "description": "Valid published UTC receipt",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "clock": "2026-12-04T12:00:00Z",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "V-02",
+      "scope": "temporal",
+      "description": "Valid explicit non-zero offsets representing valid chronology",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00+02:00",
+        "updated_at": "2026-12-04T10:30:00+02:00",
+        "expires_at": "2026-12-05T10:00:00+02:00",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "clock": "2026-12-04T12:00:00Z",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "V-03",
+      "scope": "format",
+      "description": "Impossible calendar date",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-02-30T00:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "expected": "REJECT"
+    },
+    {
+      "id": "V-04",
+      "scope": "format",
+      "description": "Date-time without UTC offset",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "expected": "REJECT"
+    },
+    {
+      "id": "V-05",
+      "scope": "structure",
+      "description": "Missing expiry",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "expected": "REJECT"
+    },
+    {
+      "id": "V-06",
+      "scope": "structure",
+      "description": "Null expiry",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": null,
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "expected": "REJECT"
+    },
+    {
+      "id": "V-07",
+      "scope": "temporal",
+      "description": "Publication at expiry",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-05T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "expected": "REJECT"
+    },
+    {
+      "id": "V-08",
+      "scope": "temporal",
+      "description": "Update after expiry",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-05T10:00:01Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "expected": "REJECT"
+    },
+    {
+      "id": "V-09",
+      "scope": "temporal",
+      "description": "Update exactly at expiry is chronologically valid but expired at read time",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-05T10:00:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "clock": "2026-12-05T10:00:00Z",
+      "expected": "EXPIRED"
+    },
+    {
+      "id": "V-10",
+      "scope": "withdrawal",
+      "description": "Minimal authorized withdrawal tombstone",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "withdrawn",
+        "updated_at": "2026-12-04T11:00:00Z"
+      },
+      "authorization": "exact_receipt_authorized",
+      "cache": "full_receipt_present",
+      "expected": "WITHDRAWN_AND_PURGE"
+    },
+    {
+      "id": "V-11",
+      "scope": "withdrawal",
+      "description": "Tombstone illegally includes former summary",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "withdrawn",
+        "updated_at": "2026-12-04T11:00:00Z",
+        "summary": "must never be disclosed"
+      },
+      "authorization": "exact_receipt_authorized",
+      "expected": "REJECT"
+    },
+    {
+      "id": "V-12",
+      "scope": "authorization",
+      "description": "Unauthorized tombstone lookup must not disclose existence",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "withdrawn",
+        "updated_at": "2026-12-04T11:00:00Z"
+      },
+      "authorization": "not_authorized",
+      "expected": "NOT_AVAILABLE"
+    },
+    {
+      "id": "V-13",
+      "scope": "authorization",
+      "description": "Revoked workspace grant after a full receipt was cached",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "authorization": "revoked",
+      "cache": "full_receipt_present",
+      "expected": "NOT_AVAILABLE_AND_PURGE"
+    },
+    {
+      "id": "V-14",
+      "scope": "temporal",
+      "description": "Updated and expiry are the same instant with different offsets; lexical comparison would wrongly reject",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T12:00:00+02:00",
+        "updated_at": "2026-12-05T12:00:00+02:00",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "clock": "2026-12-04T12:00:00Z",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "V-15",
+      "scope": "provenance",
+      "description": "Valid published receipt with provenance omitted because no provenance member is approved for disclosure",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_optional_provenance",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "audience": "member"
+      },
+      "clock": "2026-12-04T12:00:00Z",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "V-16",
+      "scope": "validator-configuration",
+      "description": "Consumer validator is configured to assert date-time format but no registered strict date-time checker is present",
+      "consumer_configuration": {
+        "format_validation_mode": "assert",
+        "date_time_format_checker_registered": false
+      },
+      "expected": "REJECT"
+    }
+  ]
+}
