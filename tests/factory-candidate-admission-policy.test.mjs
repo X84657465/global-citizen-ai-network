@@ -142,7 +142,7 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
   const marker = "${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'METADATA-ONLY — ' || '' }}";
   assert.equal(JSON.parse(scalar),
     marker + "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}");
-  assert.match(workflow, /github\\.event\\.action == 'edited' && !github\\.event\\.changes\\.base\\.ref\\.from && 'METADATA-ONLY/);
+  assert.match(workflow, /github\.event\\.action == 'edited' && !github\.event\\.changes\.base\\.ref\\.from && 'METADATA-ONLY/);
   const isMetadataOnlyEdit = event =>
     event.action === "edited" && !event.changes?.base?.ref?.from;
   assert.equal(isMetadataOnlyEdit({ action: "edited", changes: { title: { from: "old" } } }), true);
