@@ -1416,9 +1416,9 @@ test("candidate CI dispatch follows durable awaiting_ci recording and is isolate
 test("post-publication dispatch runs only for exact live candidate identity", async () => {
   const section = findJobSection(preflight, "dispatch-candidate-ci");
   const job = preflight.slice(section.start, section.end);
-  const script = job.split("          script: |\n")[1];
+  const script = job.split("          script: |\n")[1].split("\n      - name:")[0];
   assert.ok(script, "missing executable dispatch script");
-  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", script);
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", "core", script);
   const sha = "a".repeat(40);
   const ref = "ai-task/issue-42-abcdef123456";
   const repository = "owner/repo";
@@ -1428,21 +1428,31 @@ test("post-publication dispatch runs only for exact live candidate identity", as
     base: { ref: "main", repo: { full_name: repository } },
     head: { sha, ref, repo: { full_name: repository } },
   };
-  const env = { CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
+  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2", CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
   const calls = [];
   const execute = (candidate, overrides = {}) => run({
     rest: {
       pulls: { get: async (request) => {
-        assert.deepEqual(request, {owner:"owner", repo:"repo", pull_number:88});
+        const {request: options, ...identity} = request;
+        assert.ok(options.signal instanceof AbortSignal);
+        assert.deepEqual(identity, {owner:"owner", repo:"repo", pull_number:88});
         return {data:candidate};
       }},
-      repos: { createDispatchEvent: async request => calls.push(request) },
+      repos: { createDispatchEvent: async ({request: options, ...request}) => {
+        assert.ok(options.signal instanceof AbortSignal);
+        calls.push(request);
+      } },
     },
-  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}});
+  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}}, {setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
   await execute(pull);
   assert.deepEqual(calls, [{owner:"owner",repo:"repo",event_type:"ai-task-ci",client_payload:{pull_request_number:88,head_sha:sha,head_ref:ref}}]);
   calls.length = 0;
+  await execute({...pull,body:"<!-- ai-task:042 -->"});
+  assert.equal(calls.length,1);
+  calls.length = 0;
   for (const candidate of [
+    {...pull,body:"<!-- ai-task:0 -->"},
+    {...pull,body:"<!-- ai-task:9007199254740993 -->"},
     {...pull,number:89},
     {...pull,state:"closed"},
     {...pull,user:{login:"outsider"}},
@@ -1451,7 +1461,131 @@ test("post-publication dispatch runs only for exact live candidate identity", as
     {...pull,base:{...pull.base,ref:"other"}},
     {...pull,body:"<!-- ai-task:43 -->"},
     {...pull,body:"<!-- ai-task:42 --><!-- ai-task:42 -->"},
-  ]) await assert.rejects(execute(candidate), /Recorded candidate no longer matches/);
-  await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
+  ]) await assert.rejects(execute(candidate), /1 candidate dispatch/);
+  await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/1 candidate dispatch\(es\) failed/);
   assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
+});
+
+test("publication and recovery candidates both dispatch without duplication or mutual failure masking", async () => {
+  const section = findJobSection(preflight, "dispatch-candidate-ci");
+  const script = preflight.slice(section.start, section.end).split("          script: |\n")[1].split("\n      - name:")[0];
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", "core", script);
+  const sha = "a".repeat(40), recoverySha = "b".repeat(40);
+  const ref = "ai-task/issue-42-abcdef123456", recoveryRef = "ai-task/issue-43-abcdef123456";
+  const makePull = (number, issue, headSha, headRef) => ({
+    number, state:"open", body:"<!-- ai-task:"+issue+" -->", user:{login:"owner"},
+    base:{ref:"main",repo:{full_name:"owner/repo"}},
+    head:{sha:headSha,ref:headRef,repo:{full_name:"owner/repo"}},
+  });
+  const pulls = {88:makePull(88,42,sha,ref),89:makePull(89,43,recoverySha,recoveryRef)};
+  const calls = [];
+  const env = {GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+    RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:recoverySha,RECOVERY_HEAD_REF:recoveryRef};
+  const execute = (overrides = {}, failNumber = null) => run({rest:{
+    pulls:{get:async ({pull_number})=>({data:pulls[pull_number]})},
+    repos:{createDispatchEvent:async ({client_payload})=>{
+      if(client_payload.pull_request_number===failNumber) throw Error("injected dispatch failure");
+      calls.push(client_payload.pull_request_number);
+    }},
+  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},{setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
+  await execute();
+  assert.deepEqual(calls.sort(),[88,89]);
+  calls.length=0;
+  await assert.rejects(execute({},88),/1 candidate dispatch/);
+  assert.deepEqual(calls,[89]);
+  calls.length=0;
+  await execute({RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
+  assert.deepEqual(calls,[88]);
+  calls.length=0;
+  await assert.rejects(execute({RECOVERY_PR_NUMBER:"88"}),/Conflicting candidate identity/);
+  assert.deepEqual(calls,[]);
+  await execute({CANDIDATE_PR_NUMBER:"",CANDIDATE_HEAD_SHA:"",CANDIDATE_HEAD_REF:""});
+  assert.deepEqual(calls,[89]);
+});
+
+test("candidate dispatch gives each API request a separate bounded abort signal", async () => {
+  const section = findJobSection(preflight,"dispatch-candidate-ci");
+  const script = preflight.slice(section.start,section.end).split("          script: |\n")[1].split("\n      - name:")[0];
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","AbortSignal","core",script);
+  const sha="a".repeat(40),ref="ai-task/issue-42-abcdef123456",recoveryRef="ai-task/issue-43-abcdef123456";
+  for (const timeoutStage of ["get","dispatch"]) {
+    const signals=[],calls=[],warnings=[];
+    const signalFactory={timeout(ms){assert.equal(ms,30000);const signal={index:signals.length};signals.push(signal);return signal}};
+    const check=(request,number,stage)=>{
+      assert.ok(signals.includes(request.signal));
+      if(number===88&&stage===timeoutStage)throw Error("simulated timeout");
+    };
+    await assert.rejects(run({rest:{
+      pulls:{get:async({pull_number,request})=>{
+        check(request,pull_number,"get");
+        return {data:{number:pull_number,state:"open",body:"<!-- ai-task:"+(pull_number===88?42:43)+" -->",
+          user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
+          head:{sha,ref:pull_number===88?ref:recoveryRef,repo:{full_name:"owner/repo"}}}};
+      }},
+      repos:{createDispatchEvent:async({client_payload,request})=>{
+        check(request,client_payload.pull_request_number,"dispatch");calls.push(client_payload.pull_request_number);
+      }},
+    }},{repo:{owner:"owner",repo:"repo"}},{env:{
+      GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+      RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:recoveryRef,
+    }},signalFactory,{setOutput(){},warning(message){warnings.push(message)},setFailed(message){throw new Error(message)}}),/1 candidate dispatch/);
+    assert.ok(warnings.some(message=>message.includes("simulated timeout")));
+    assert.deepEqual(calls,[89]);
+    assert.equal(signals.length,timeoutStage==="get"?3:4);
+    assert.equal(new Set(signals).size,signals.length);
+  }
+});
+
+test("successful dispatch receipt binds the entire deduplicated candidate set to its run and attempt", async () => {
+  const section=findJobSection(preflight,"dispatch-candidate-ci");
+  const script=preflight.slice(section.start,section.end).split("          script: |\n")[1].split("\n      - name:")[0];
+  const run=new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","core",script);
+  const sha="b".repeat(40),otherSha="c".repeat(40),ref="ai-task/issue-42-abcdef123456",otherRef="ai-task/issue-43-abcdef123456";
+  const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+    RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:otherSha,RECOVERY_HEAD_REF:otherRef};
+  const outputs=[],failures=[],warnings=[],dispatched=[];
+  const execute=(fail,overrides={})=>run({rest:{
+    pulls:{get:async({pull_number:n})=>({data:{number:n,state:"open",body:"<!-- ai-task:"+(n===88?42:43)+" -->",
+      user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
+      head:{sha:n===88?sha:otherSha,ref:n===88?ref:otherRef,repo:{full_name:"owner/repo"}}}})},
+    repos:{createDispatchEvent:async({client_payload})=>{dispatched.push(client_payload.pull_request_number);if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Error("injected failure")}},
+  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},
+    {setOutput:(key,value)=>outputs.push([key,value]),setFailed:message=>failures.push(message),warning:message=>warnings.push(message)});
+  const prefix="factory-dispatch-v1-r123456-a2-";
+  const first="p88-h"+sha+"-i42-abcdef123456",second="p89-h"+otherSha+"-i43-abcdef123456";
+  await execute(null);
+  assert.deepEqual(outputs,[["receipt_name",prefix+first+"--"+second],["dispatch_failed","false"],["dispatch_failure_count","0"]]);
+  assert.deepEqual(failures,[]);
+  outputs.length=0;
+  await execute(89);
+  assert.deepEqual(outputs,[["receipt_name",prefix+first],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+  assert.equal(failures.length,1,"a partial dispatch must fail the step after recording the successful candidate");
+  assert.match(failures[0],/1 candidate dispatch/);
+  assert.equal(warnings.length,1);
+  outputs.length=0;
+  failures.length=0;
+  await execute(88);
+  assert.deepEqual(outputs,[["receipt_name",prefix+second],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+  assert.equal(failures.length,1);
+  outputs.length=0;
+  failures.length=0;
+  await execute([88,89]);
+  assert.deepEqual(outputs,[["receipt_name",prefix],["dispatch_failed","true"],["dispatch_failure_count","2"]]);
+  assert.equal(failures.length,1);
+  assert.match(failures[0],/2 candidate dispatch/);
+  outputs.length=0;
+  failures.length=0;
+  await execute(null,{RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
+  assert.deepEqual(outputs,[["receipt_name",prefix+first],["dispatch_failed","false"],["dispatch_failure_count","0"]]);
+  assert.match(preflight.slice(section.start,section.end),/name: Upload successful candidate dispatch receipt/);
+  assert.match(preflight.slice(section.start,section.end),/if: always\(\) && steps\.dispatch\.outputs\.receipt_name != ''/);
+
+  for (const [key,value] of [["GITHUB_RUN_ID",undefined],["GITHUB_RUN_ID","0"],
+    ["GITHUB_RUN_ATTEMPT",undefined],["GITHUB_RUN_ATTEMPT","-1"]]) {
+    dispatched.length=0;
+    outputs.length=0;
+    await assert.rejects(execute(null,{[key]:value}),/Invalid dispatch receipt run identity/);
+    assert.deepEqual(dispatched,[],"no candidate dispatch may precede valid receipt identity: "+key);
+    assert.deepEqual(outputs,[]);
+  }
 });

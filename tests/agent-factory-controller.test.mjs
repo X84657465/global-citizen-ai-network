@@ -2573,7 +2573,8 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   const api = { async request(path) {
     calls.push(path);
     if (path === "/repos/owner/repo/actions/runs/123456") return {id:123456,run_attempt:1,status:runStatus,conclusion:runStatus==="completed"?"failure":null,path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40)};
-    if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",status:"completed",conclusion:jobConclusion,run_id:123456,run_attempt:1}]};
+    if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",status:"completed",conclusion:jobConclusion,run_id:123456,run_attempt:1,steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}]}]};
+    if (path.includes("/artifacts?")) return {total_count:1,artifacts:[{name:"factory-dispatch-v1-r123456-a1-p77-h"+"c".repeat(40)+"-i41-abcdef123456",expired:false,size_in_bytes:1}]};
     if (path === "/repos/owner/repo/pulls/88") return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},base:{ref:"main",repo:{full_name:repository}},head:{ref:"ai-task/issue-42-abcdef123456",sha:currentSha,repo:{full_name:repository}}};
     throw new Error("unexpected request "+path);
   }};
@@ -2596,4 +2597,459 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   assert.equal(calls.length,0);
   clock += 900_000;
   assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,88);
+});
+
+test("check recovers an unstarted dispatch only with exact durable publication evidence", async () => {
+  const repository = "owner/repo";
+  const job = (name, conclusion, extra = {}) => ({
+    name, status: "completed", conclusion, run_id: 123456, run_attempt: 1, ...extra,
+  });
+  const dispatch = conclusion => job("Dispatch exact candidate CI after durable publication", conclusion, {
+    steps: [{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}],
+  });
+  const record = (conclusion = "failure", step = "failure", extra = {}) =>
+    job("Record publication state with issue-only write permissions", conclusion, {
+      steps: [{ name: "Record candidate PR state and release worker lease", status: "completed", conclusion: step }],
+      ...extra,
+    });
+  const cases = [
+    [[record(), dispatch("skipped")], true],
+    [[record()], true],
+    [[record("failure", "success"), dispatch("skipped")], true],
+    [[dispatch("failure")], true],
+    [[record(), dispatch("success")], false],
+    [[dispatch("skipped")], false],
+    [[record("skipped", "skipped"), dispatch("skipped")], false],
+    [[record("failure", "skipped")], false],
+    [[record("failure", "failure", {run_attempt: 2})], false],
+    [[record(), dispatch("skipped"), dispatch("skipped")], false],
+    [[record(), dispatch("skipped")], false, "c".repeat(40)],
+  ];
+  for (const [jobs, recover, head = "b".repeat(40)] of cases) {
+    const store = fakeStore(awaitingCandidate());
+    const api = { async request(path) {
+      if (path === "/repos/owner/repo/actions/runs/123456") return {
+        id: 123456, run_attempt: 1, status: "completed", conclusion: "failure",
+        path: ".github/workflows/agent-task-preflight.yml", head_sha: "a".repeat(40),
+      };
+      if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1")
+        return { total_count: jobs.length, jobs };
+      if (path.includes("/artifacts?")) return {total_count:1,artifacts:[{name:"factory-dispatch-v1-r123456-a1-p77-h"+"c".repeat(40)+"-i41-abcdef123456",expired:false,size_in_bytes:1}]};
+      if (path === "/repos/owner/repo/pulls/88") return {
+        number: 88, state: "open", body: "<!-- ai-task:42 -->", user: {login:"owner"},
+        base: {ref:"main", repo:{full_name:repository}},
+        head: {ref:"ai-task/issue-42-abcdef123456", sha:head, repo:{full_name:repository}},
+      };
+      throw new Error("unexpected request " + path);
+    }};
+    const controller = createAgentFactoryController({ store, api, repository, now: () => 1_000_000 });
+    const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+    assert.equal(result.outputs.recovery_candidate_pr_number, recover ? 88 : "", JSON.stringify(jobs));
+    assert.equal(store.writes, recover ? 1 : 0);
+    assert.equal(store.state.tasks["42"].status, "awaiting_ci");
+    assert.equal(store.state.tasks["42"].candidate_dispatch_retry_at, recover ? new Date(1_000_000).toISOString() : undefined);
+  }
+});
+
+test("bounded candidate recovery scan survives restart and advances past ten stale candidates", async () => {
+  const initial = createInitialFactoryState(1000);
+  for (let issue = 1; issue <= 11; issue++) {
+    initial.tasks[String(issue)] = {
+      status: "awaiting_ci", candidate_status: "pending", quarantined: false,
+      attempts: 1, failures: 0, candidate_created_at: new Date(1000).toISOString(),
+      workflow_run_id: String(100 + issue), run_attempt: 1, pull_request_number: 200 + issue,
+      head_sha: "b".repeat(40), base_sha: "a".repeat(40),
+    };
+  }
+  const visited = [];
+  const api = { async request(path) {
+    const match = /\/actions\/runs\/(\d+)/.exec(path);
+    if (match) {
+      const id = Number(match[1]);
+      if (path.includes("/artifacts?")) return {total_count:1,artifacts:[{name:"factory-dispatch-v1-r"+id+"-a1-p999-h"+"c".repeat(40)+"-i999-abcdef123456",expired:false,size_in_bytes:1}]};
+      if (path.includes("/jobs?")) {
+        const job = {
+          name: "Dispatch exact candidate CI after durable publication", run_id: id,
+          run_attempt: 1, status: "completed", conclusion: "failure",
+        };
+        if (id === 111) job.steps = [{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}];
+        return {total_count:1,jobs:[job]};
+      }
+      visited.push(id);
+      return { id, run_attempt: 1, path: ".github/workflows/agent-task-preflight.yml",
+        head_sha: "a".repeat(40), status: "completed", conclusion: "failure" };
+    }
+    const number = Number(path.split("/").at(-1));
+    const issue = number - 200;
+    return { number, state: issue === 11 ? "open" : "closed",
+      body: "<!-- ai-task:" + issue + " -->", user: { login: "owner" },
+      base: {ref:"main", repo:{full_name:"owner/repo"}},
+      head: {ref:"ai-task/issue-" + issue + "-abcdef123456",sha:"b".repeat(40),repo:{full_name:"owner/repo"}},
+    };
+  }};
+  const firstStore = fakeStore(initial);
+  const controller = store => createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
+  const first = await controller(firstStore).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(first.outputs.recovery_candidate_pr_number, "");
+  assert.deepEqual(visited, Array.from({length:10},(_,i)=>101+i));
+  assert.equal(firstStore.state.system.candidate_dispatch_scan_cursor, 10);
+  assert.equal(firstStore.writes, 1);
+  assert.ok(Object.values(firstStore.state.tasks).every(task=>task.candidate_dispatch_retry_at === undefined));
+  const reopened = fakeStore(JSON.parse(JSON.stringify(firstStore.state)));
+  visited.length = 0;
+  const second = await controller(reopened).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(second.outputs.recovery_candidate_pr_number, 211);
+  assert.deepEqual(visited,[111,111], "the recovered run must be revalidated before the retry is persisted");
+  assert.equal(reopened.state.system.candidate_dispatch_scan_cursor, 11);
+  assert.equal(reopened.writes, 1);
+  assert.equal(reopened.state.tasks["11"].candidate_dispatch_retry_at,new Date(1_000_000).toISOString());
+  assert.ok(Object.values(reopened.state.tasks).slice(0,10).every(task=>task.candidate_dispatch_retry_at === undefined));
+});
+
+test("retry reconciliation isolates 404 and 410 without weakening global failure fencing", async () => {
+  const fixture = count => {
+    const state = createInitialFactoryState(1000);
+    for (let issue = 1; issue <= count; issue++) state.tasks[String(issue)] = {
+      status: "retry_wait", attempts: 1, failures: 1, quarantined: false,
+      next_attempt_at: new Date(1000).toISOString(),
+    };
+    return state;
+  };
+  const build = (store, errors, visited = []) => createAgentFactoryController({
+    store, repository: "owner/repo", now: () => 100_000,
+    api: {async request(path) {
+      const number = Number(path.split("/").at(-1));
+      visited.push(number);
+      if (errors[number]) throw Object.assign(new Error("HTTP " + errors[number]), {status:errors[number]});
+      return {number,state:"open",title:"[AI Task] fixture",user:{login:"owner"}};
+    }},
+  });
+  const store = fakeStore(fixture(3));
+  const first = await build(store,{1:404,2:410}).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(first.outputs.requeued_tasks,1);
+  assert.equal(first.outputs.retry_lookup_blocked_issues,"1,2");
+  assert.equal(store.state.tasks["1"].status,"retry_wait");
+  assert.equal(store.state.tasks["2"].status,"retry_wait");
+  assert.equal(store.state.tasks["3"].status,"queued");
+  assert.equal(store.writes,1);
+  for (const status of [401,403,429,500]) {
+    const blocked = fakeStore(fixture(3));
+    await assert.rejects(build(blocked,{2:status}).run({AGENT_FACTORY_MODE:"check"}),new RegExp("HTTP " + status));
+    assert.equal(blocked.writes,0);
+    assert.equal(blocked.state.tasks["1"].status,"retry_wait");
+  }
+  const backlog = fakeStore(fixture(101));
+  const errors = Object.fromEntries(Array.from({length:100},(_,i)=>[i+1,404]));
+  const visited = [];
+  const passOne = await build(backlog,errors,visited).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(passOne.outputs.requeued_tasks,0);
+  assert.equal(visited.length,100);
+  assert.equal(backlog.state.system.retry_reconciliation_cursor,100);
+  const reopened = fakeStore(JSON.parse(JSON.stringify(backlog.state)));
+  visited.length=0;
+  const passTwo = await build(reopened,errors,visited).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(passTwo.outputs.requeued_tasks,1);
+  assert.equal(visited[0],101);
+  assert.equal(visited.length,100);
+  assert.equal(reopened.state.tasks["101"].status,"queued");
+  assert.ok(Object.values(reopened.state.tasks).slice(0,100).every(task=>task.status==="retry_wait"));
+});
+
+test("retry reconciliation rechecks terminal source evidence before durable writes", async () => {
+  const cases = [
+    ["open","queued",1], ["closed","superseded",1],
+    ["untrusted","retry_wait",1], [404,"retry_wait",1], [410,"retry_wait",1],
+    [403,"retry_wait",0], [429,"retry_wait",0], ["wrong","retry_wait",0],
+  ];
+  for (const [latest, expected, writes] of cases) {
+    const state = createInitialFactoryState(1000);
+    for (let issue=1; issue<=2; issue++) state.tasks[String(issue)] = {
+      status:"retry_wait",attempts:1,failures:1,quarantined:false,
+      next_attempt_at:new Date(1000).toISOString(),
+    };
+    const store = fakeStore(state);
+    let reads = 0;
+    const api = {async request(path) {
+      const number = Number(path.split("/").at(-1));
+      let state = "open", login = "owner";
+      if (number === 1) {
+        reads++;
+        if (reads === 1) state = "closed";
+        else if (typeof latest === "number")
+          throw Object.assign(new Error("HTTP " + latest), {status:latest});
+        else if (latest === "wrong") return {number:99,state:"closed"};
+        else if (latest === "untrusted") login = "outsider";
+        else state = latest;
+      }
+      return {number,state,title:"[AI Task] fixture",user:{login}};
+    }};
+    const controller = createAgentFactoryController({store,api,repository:"owner/repo",now:()=>100_000});
+    if (writes === 0) {
+      await assert.rejects(controller.run({AGENT_FACTORY_MODE:"check"}), /HTTP|mismatched Issue evidence/);
+      assert.equal(store.state.tasks["2"].status,"retry_wait");
+    } else {
+      const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+      assert.equal(store.state.tasks["2"].status,"queued");
+      assert.equal(result.outputs.retry_lookup_blocked_issues, ["untrusted",404,410].includes(latest) ? "1" : "");
+      assert.equal(result.outputs.superseded_tasks, expected === "superseded" ? 1 : 0);
+    }
+    assert.equal(reads, latest === "closed" ? 3 : 2);
+    assert.equal(store.writes,writes === 0 ? 0 : (["open","closed"].includes(latest) ? 2 : 1));
+    assert.equal(store.state.tasks["1"].status,expected);
+  }
+});
+
+
+test("retry reconciliation performs no durable writes when a later final Issue recheck fails", async () => {
+  const state = createInitialFactoryState(1000);
+  for (const issue of [41, 42]) state.tasks[String(issue)] = {
+    status:"retry_wait",attempts:1,failures:1,quarantined:false,
+    next_attempt_at:new Date(1000).toISOString(),
+  };
+  const store = fakeStore(state);
+  const reads = new Map();
+  const api = {async request(path) {
+    const number = Number(path.split("/").at(-1));
+    assert.ok([41,42].includes(number));
+    const count = (reads.get(number) ?? 0) + 1;
+    reads.set(number,count);
+    if (number === 42 && count === 3) {
+      throw Object.assign(new Error("HTTP 503 on final source recheck"), {status:503});
+    }
+    return {
+      number,state:"closed",state_reason:"not_planned",
+      title:"[AI Task] closed source issue",user:{login:"owner"},
+    };
+  }};
+  const controller = createAgentFactoryController({store,api,repository:"owner/repo",now:()=>100_000});
+  await assert.rejects(controller.run({AGENT_FACTORY_MODE:"check"}),/HTTP 503 on final source recheck/);
+  assert.equal(reads.get(41),3);
+  assert.equal(reads.get(42),3);
+  assert.equal(store.writes,0,"a later provider failure must not leave earlier tasks partially superseded");
+  assert.equal(store.state.tasks["41"].status,"retry_wait");
+  assert.equal(store.state.tasks["42"].status,"retry_wait");
+});
+
+test("retry reconciliation rechecks a closed Issue immediately before superseding it", async () => {
+  const state = createInitialFactoryState(1000);
+  state.tasks["42"] = {
+    status:"retry_wait",attempts:1,failures:1,quarantined:false,
+    next_attempt_at:new Date(1000).toISOString(),
+  };
+  const store = fakeStore(state);
+  let reads = 0;
+  const api = {async request(path) {
+    assert.match(path,/\/issues\/42$/);
+    reads += 1;
+    return {
+      number:42,
+      state:reads < 3 ? "closed" : "open",
+      state_reason:reads < 3 ? "not_planned" : null,
+      title:"[AI Task] reopened during reconciliation",
+      user:{login:"owner"},
+    };
+  }};
+  const controller = createAgentFactoryController({store,api,repository:"owner/repo",now:()=>100_000});
+  const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(reads,3);
+  assert.equal(result.outputs.requeued_tasks,1);
+  assert.equal(result.outputs.superseded_tasks,0);
+  assert.equal(store.state.tasks["42"].status,"queued");
+});
+test("candidate recovery isolates missing run, job and PR evidence without consuming dispatch retries", async () => {
+  const fixture = count => {
+    const state = createInitialFactoryState(1000);
+    for (let issue=1;issue<=count;issue++) state.tasks[String(issue)] = {
+      status:"awaiting_ci",candidate_status:"pending",quarantined:false,attempts:1,failures:0,
+      candidate_created_at:new Date(1000).toISOString(),workflow_run_id:String(100+issue),
+      run_attempt:1,pull_request_number:200+issue,head_sha:"b".repeat(40),base_sha:"a".repeat(40),
+    };
+    return state;
+  };
+  const build = (store, blocked) => createAgentFactoryController({
+    store,repository:"owner/repo",now:()=>1_000_000,
+    api:{async request(path) {
+      const match = /\/actions\/runs\/(\d+)/.exec(path);
+      const issue = match ? Number(match[1])-100 : Number(path.split("/").at(-1))-200;
+      const kind = match ? (path.includes("/jobs?")?"jobs":path.includes("/artifacts?")?"artifacts":"run") : "pull";
+      const failure = blocked[issue];
+      if (failure?.kind===kind) throw Object.assign(new Error("HTTP "+failure.status),{status:failure.status,rateLimited:failure.rateLimited});
+      if (kind==="run") return {id:100+issue,run_attempt:1,path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40),status:"completed",conclusion:"failure"};
+      if (kind==="jobs") return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",run_id:100+issue,run_attempt:1,status:"completed",conclusion:"failure",steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}]}]};
+      if (kind==="artifacts") return {total_count:1,artifacts:[{name:"factory-dispatch-v1-r"+(100+issue)+"-a1-p999-h"+"c".repeat(40)+"-i999-abcdef123456",expired:false,size_in_bytes:1}]};
+      return {number:200+issue,state:"open",body:"<!-- ai-task:"+issue+" -->",user:{login:"owner"},
+        base:{ref:"main",repo:{full_name:"owner/repo"}},
+        head:{ref:"ai-task/issue-"+issue+"-abcdef123456",sha:"b".repeat(40),repo:{full_name:"owner/repo"}}};
+    }},
+  });
+  const store = fakeStore(fixture(4));
+  const first = await build(store,{1:{kind:"run",status:404},2:{kind:"jobs",status:410},3:{kind:"pull",status:404}}).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(first.outputs.recovery_candidate_pr_number,204);
+  assert.equal(first.outputs.recovery_lookup_blocked_issues,"1,2,3");
+  assert.equal(store.writes,1);
+  assert.ok(Object.values(store.state.tasks).slice(0,3).every(task=>task.candidate_dispatch_retry_at===undefined));
+  assert.equal(store.state.tasks["4"].candidate_dispatch_retry_at,new Date(1_000_000).toISOString());
+  for (const failure of [{status:401},{status:403},{status:429},{status:500},{status:404,rateLimited:true}]) {
+    const global = fakeStore(fixture(2));
+    await assert.rejects(build(global,{1:{kind:"run",...failure}}).run({AGENT_FACTORY_MODE:"check"}),/HTTP/);
+    assert.equal(global.writes,0);
+  }
+  const backlog = fakeStore(fixture(11));
+  const blocked = Object.fromEntries(Array.from({length:10},(_,i)=>[i+1,{kind:"run",status:404}]));
+  const passOne = await build(backlog,blocked).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(passOne.outputs.recovery_candidate_pr_number,"");
+  assert.equal(backlog.state.system.candidate_dispatch_scan_cursor,10);
+  const reopened = fakeStore(JSON.parse(JSON.stringify(backlog.state)));
+  const passTwo = await build(reopened,blocked).run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(passTwo.outputs.recovery_candidate_pr_number,211);
+  assert.equal(reopened.state.system.candidate_dispatch_scan_cursor,11);
+  assert.ok(Object.values(reopened.state.tasks).slice(0,10).every(task=>task.candidate_dispatch_retry_at===undefined));
+});
+
+test("candidate recovery checks the exact original attempt and every bounded later rerun", async () => {
+  const cases = [
+    [{},true],[{latest:1},true],[{active:true},false],[{success:true},false],
+    [{dispatched:2},false],[{dispatched:3},false],[{intermediateSuccess:2},false],
+    [{wrongJob:2},false],[{truncated:3},false],[{missing:1},false],
+    [{missing:2},false],[{race:true},false],[{latest:1,race:true},false],[{latest:6},false],
+  ];
+  for (const [opts, recover] of cases) {
+    const store = fakeStore(awaitingCandidate());
+    let reads=0;
+    const run=(attempt,status="completed",conclusion="failure")=>({id:123456,run_attempt:attempt,
+      path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40),status,conclusion});
+    const api={async request(path) {
+      if(path.endsWith("/runs/123456")){
+        reads++;
+        return run(opts.latest??3,opts.active||opts.race&&reads>1?"in_progress":"completed",opts.success?"success":"failure");
+      }
+      const match=/\/attempts\/(\d+)(\/jobs\?.*)?$/.exec(path);
+      if(match){
+        const attempt=Number(match[1]);
+        if(opts.missing===attempt)throw Object.assign(Error("missing"),{status:404});
+        if(!match[2])return run(attempt,"completed",opts.intermediateSuccess===attempt?"success":"failure");
+        return {total_count:opts.truncated===attempt?2:1,jobs:[{
+          name:"Dispatch exact candidate CI after durable publication",run_id:123456,
+          run_attempt:opts.wrongJob===attempt?attempt+1:attempt,status:"completed",
+          conclusion:opts.dispatched===attempt?"success":attempt===1?"failure":"skipped",
+          steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}],
+        }]};
+      }
+      if(path.includes("/artifacts?")){
+        const artifacts=[{name:"factory-dispatch-v1-r123456-a1-",expired:false,size_in_bytes:1}];
+        if(Number.isSafeInteger(opts.dispatched)) artifacts.push({name:"factory-dispatch-v1-r123456-a"+opts.dispatched+"-p88-h"+"b".repeat(40)+"-i42-abcdef123456",expired:false,size_in_bytes:1});
+        return {total_count:artifacts.length,artifacts};
+      }
+      if(path.endsWith("/pulls/88"))return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},
+        base:{ref:"main",repo:{full_name:"owner/repo"}},
+        head:{ref:"ai-task/issue-42-abcdef123456",sha:"b".repeat(40),repo:{full_name:"owner/repo"}}};
+      throw Error("unexpected request "+path);
+    }};
+    const controller=createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
+    const result=await controller.run({AGENT_FACTORY_MODE:"check"});
+    assert.equal(result.outputs.recovery_candidate_pr_number,recover?88:"",JSON.stringify(opts));
+    assert.equal(store.writes,Number(recover));
+    assert.equal(Boolean(store.state.tasks["42"].candidate_dispatch_retry_at),recover);
+  }
+});
+
+test("candidate recovery distinguishes a successful rerun for another exact candidate", async () => {
+  const sha="b".repeat(40),otherSha="c".repeat(40);
+  const prefix="factory-dispatch-v1-r123456-a2-",other="p89-h"+otherSha+"-i43-abcdef123456",candidate="p88-h"+sha+"-i42-abcdef123456";
+  const artifact=(identity,overrides={})=>({name:prefix+identity,expired:false,size_in_bytes:100,...overrides});
+  const cases=[
+    [{},true],[{latestFailure:true},true],[{artifacts:[artifact(candidate)]},false],
+    [{artifacts:[artifact(other+"--"+candidate)]},false],
+    [{artifacts:[artifact(other)],dispatchFailure:true},true],
+    [{artifacts:[artifact(candidate)],dispatchFailure:true},false],
+    [{artifacts:[artifact("")],dispatchFailure:true},true],
+    [{artifacts:[]},false],
+    [{artifacts:[artifact(other),artifact(other)]},false],[{artifacts:[artifact(other+"--"+other)]},false],
+    [{artifacts:[artifact(other,{expired:true})]},false],[{artifacts:[artifact(other,{size_in_bytes:0})]},false],
+    [{artifacts:[artifact("bad")]},false],[{stepFailure:true},false],[{truncated:true},false],
+  ];
+  for(const [opts,recover] of cases){
+    const store=fakeStore(awaitingCandidate());
+    const run=n=>({id:123456,run_attempt:n,path:".github/workflows/agent-task-preflight.yml",
+      head_sha:"a".repeat(40),status:"completed",conclusion:n===1||opts.latestFailure||opts.dispatchFailure?"failure":"success"});
+    const api={async request(path){
+      if(path.endsWith("/runs/123456"))return run(2);
+      const match=/\/attempts\/(\d+)(\/jobs\?.*)?$/.exec(path);
+      if(match){
+        const n=Number(match[1]);
+        if(!match[2])return run(n);
+        return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",
+          run_id:123456,run_attempt:n,status:"completed",
+          conclusion:n===1||opts.dispatchFailure?"failure":"success",
+          steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:opts.stepFailure?"failure":"success"}]}]};
+      }
+      if(path.includes("/artifacts?")){
+        const artifacts=[{name:"factory-dispatch-v1-r123456-a1-",expired:false,size_in_bytes:100},...(opts.artifacts??[artifact(other)])];
+        return {total_count:opts.truncated?artifacts.length+1:artifacts.length,artifacts};
+      }
+      if(path.endsWith("/pulls/88"))return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},
+        base:{ref:"main",repo:{full_name:"owner/repo"}},head:{ref:"ai-task/issue-42-abcdef123456",sha,repo:{full_name:"owner/repo"}}};
+      throw Error("unexpected "+path);
+    }};
+    const controller=createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
+    const result=await controller.run({AGENT_FACTORY_MODE:"check"});
+    assert.equal(result.outputs.recovery_candidate_pr_number,recover?88:"",JSON.stringify(opts));
+    assert.equal(store.writes,Number(recover));
+  }
+});
+
+test("candidate recovery fences partial dispatch receipts on the original attempt", async () => {
+  const sha = "b".repeat(40);
+  const candidate = "p88-h" + sha + "-i42-abcdef123456";
+  const other = "p89-h" + "c".repeat(40) + "-i43-abcdef123456";
+  for (const [receiptIdentity, recover] of [[candidate, false], [other, true], ["", true]]) {
+    const store = fakeStore(awaitingCandidate());
+    const api = { async request(path) {
+      if (path.endsWith("/runs/123456") || path.endsWith("/attempts/1")) {
+        return {id:123456,run_attempt:1,path:".github/workflows/agent-task-preflight.yml",
+          head_sha:"a".repeat(40),status:"completed",conclusion:"failure"};
+      }
+      if (path.endsWith("/attempts/1/jobs?per_page=100&page=1")) return {
+        total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",
+          run_id:123456,run_attempt:1,status:"completed",conclusion:"failure",
+          steps:[{name:"Upload successful candidate dispatch receipt",status:"completed",conclusion:"success"}]}],
+      };
+      if (path.includes("/artifacts?")) return {total_count:1,artifacts:[{
+        name:"factory-dispatch-v1-r123456-a1-" + receiptIdentity,
+        expired:false,size_in_bytes:100,
+      }]};
+      if (path.endsWith("/pulls/88")) return {number:88,state:"open",body:"<!-- ai-task:42 -->",
+        user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
+        head:{ref:"ai-task/issue-42-abcdef123456",sha,repo:{full_name:"owner/repo"}}};
+      throw Error("unexpected " + path);
+    }};
+    const controller=createAgentFactoryController({store,api,repository:"owner/repo",now:()=>1_000_000});
+    const result=await controller.run({AGENT_FACTORY_MODE:"check"});
+    assert.equal(result.outputs.recovery_candidate_pr_number,recover?88:"",receiptIdentity);
+    assert.equal(store.writes,Number(recover));
+  }
+});
+
+test("candidate-start replays cannot authorize obsolete or terminal result callbacks", async () => {
+  const store=fakeStore(awaitingCandidate());
+  const controller=createAgentFactoryController({store,repository:"owner/repo",now:()=>3000,api:currentCandidatePullApi()});
+  const start=(id,attempt=1)=>controller.run({AGENT_FACTORY_MODE:"candidate-start",ISSUE_NUMBER:"42",
+    PULL_REQUEST_NUMBER:"88",HEAD_SHA:"b".repeat(40),HEAD_REF:"ai-task/issue-42-abcdef123456",
+    CI_RUN_ID:id,CI_RUN_ATTEMPT:String(attempt)});
+  await start("100");
+  assert.equal((await start("100")).outputs.ignored,false);
+  await start("101");
+  assert.equal((await start("100")).outputs.ignored,true);
+  assert.equal((await start("99")).outputs.candidate_status,"pending");
+  assert.equal((await start("99")).outputs.ignored,true);
+  await start("101",2);
+  assert.equal((await start("101",1)).outputs.ignored,true);
+  assert.equal((await start("101",2)).outputs.ignored,false);
+  assert.equal(store.writes,3);
+  await controller.run({AGENT_FACTORY_MODE:"candidate",ISSUE_NUMBER:"42",PULL_REQUEST_NUMBER:"88",
+    HEAD_SHA:"b".repeat(40),HEAD_REF:"ai-task/issue-42-abcdef123456",CI_RUN_ID:"101",CI_RUN_ATTEMPT:"2",CI_CONCLUSION:"success"});
+  const replay=await start("101",2);
+  assert.equal(replay.outputs.ignored,true);
+  assert.equal(replay.outputs.candidate_status,"success");
+  assert.equal(store.writes,4);
 });
