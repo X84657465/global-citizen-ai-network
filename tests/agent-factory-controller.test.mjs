@@ -2493,6 +2493,7 @@ test("main-push system-health success resets the breaker only for the exact curr
     "/repos/owner/repo/git/ref/heads/main",
     "/repos/owner/repo/actions/runs/555100/attempts/1/jobs?per_page=100",
     "/repos/owner/repo/actions/jobs/3",
+    "/repos/owner/repo/git/ref/heads/main",
   ]);
 });
 
