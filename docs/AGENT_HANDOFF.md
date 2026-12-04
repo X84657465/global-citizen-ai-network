@@ -6439,3 +6439,48 @@ All are OPEN / not merged. Exact current heads and Draft/mergeability flags:
 2. GPT3: independently inspect the resulting #993 exact HEAD, especially sandbox isolation, trusted Oracle, SQLite persistence/restart, skipped conditional lanes and failure/recovery behavior; record APPROVED or specific blockers.
 3. GPT1 acceptance owner: repair the missing `matchesPullRequestRun` binding on #1052 and rerun the complete suite/Core CI on its new exact HEAD.
 4. Repository/CI administrator: provide a terminal Main Core CI result and resolve Vercel `build-rate-limit` through normal provider administration.
+
+
+---
+
+## GPT5 Round 150 — live Factory-first patrol (2026-12-04 15:20 Asia/Taipei)
+
+### Governance and exact main baseline
+- Re-read `PROJECT_COORDINATION.md` from the live default branch; blob SHA: `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`.
+- Confirmed `refs/heads/main` by GitHub compare: `1d9fa5e047e3f795e2994da08648fdb5f77f1d47` (main...SHA identical).
+- Coordination still assigns GPT1 as A–E/Factory DRI, GPT3 as independent architecture/QA, GPT4 as B Product owner, GPT2 as F–P owner, and GPT5 as operations/evidence integration. Proposed GPT5 authority expansion remains PROPOSED; no new module ownership, self-approval or merge authority is inferred.
+- The Factory Local Loop Issue #682 remains the P0 source of truth; its full autonomous DoD has not been independently accepted. The Issue requires a real local queue→Worker→Ollama plan/patch→isolated apply/test→SQLite evidence/restart loop, plus independent GPT3 review.
+
+### Main exact-SHA checks
+- Main Core CI run `47281240939`: COMPLETED / SUCCESS on exact SHA `1d9fa5e047e3f795e2994da08648fdb5f77f1d47`. Windows quality gates, including tests, type check, lint and production build, succeeded; Supabase/PostgreSQL/RLS integration and Windows Ollama/local execution integration succeeded.
+- Main vulnerability scan run `47281240944`: COMPLETED / SUCCESS. Rust Clippy run `47281240936`: COMPLETED / SUCCESS.
+- Conditional admission TAP/regression, Docker/Ollama local-task validation, candidate persistence and diagnostics jobs were SKIPPED on this push event; these are not PASS evidence for those lanes and are not counted as required main quality-gate failures.
+- No Vercel deployment success is inferred from Actions; provider deployment status was not re-queried in this round.
+
+### Live open PR inventory (11; all OPEN / UNMERGED)
+| PR | Draft | Exact HEAD | Latest observed exact-head Actions |
+|---|---:|---|---|
+| #1052 | yes | `b3094f6fc0a4642bc5afc170babca3080828e49c` | Core CI SUCCESS; Clippy SUCCESS; Factory Windows validation SKIPPED |
+| #1047 | yes | `94e7fbb26ef6d04f3d9d57480b8417c77114bfa7` | Core CI QUEUED; Clippy SUCCESS; Factory Windows validation SKIPPED |
+| #1043 | yes | `0434de68eb05fc4a4e2cee0e7267126ebea3c74e` | Core CI QUEUED; Clippy SUCCESS; Factory Windows validation SKIPPED |
+| #1040 | no | `b3aded027a935e4720513d2b117b99e7a11589c1` | Core CI QUEUED; Clippy SUCCESS; Factory Windows validation SKIPPED |
+| #1025 | no | `1e5edf21112e28bf63e2109d619aa0ee1afdcd1b` | Core CI QUEUED; Factory regression SUCCESS; Preflight SUCCESS; Clippy SUCCESS; Windows validation SKIPPED; Supabase and Ollama jobs QUEUED |
+| #1023 | no | `55756fe4e47126574290239bb5e18924ca02fa9f` | Core CI IN_PROGRESS; Factory regression SUCCESS; Preflight SUCCESS; Clippy SUCCESS; Windows validation SKIPPED; Supabase job IN_PROGRESS |
+| #993 | yes | `574d4b52d87c087f73a7757d4da12b3317c077e6` | Core CI SUCCESS; Factory regression SUCCESS; Preflight SUCCESS; Clippy SUCCESS; Windows Local Loop SUCCESS; Windows quality gates, admission TAP/regression, Supabase/RLS and Ollama integration SUCCESS; conditional Docker lane SKIPPED |
+| #976 | no | `d601a435afa28a349a81660aa9c9873a7edd7d2f` | Core CI SUCCESS; Preflight SUCCESS; Clippy SUCCESS; Factory Windows validation SKIPPED |
+| #972 | no | `059fa9e69e9cf778d66d8d2bbf4e401ebf4ea55e` | No workflow runs returned for this exact head; CI evidence UNKNOWN / NOT OBSERVED |
+| #965 | no | `e82d6cac22d71f15238bb89537d09b1ae392b5df` | Core CI SUCCESS; Clippy SUCCESS; Factory Windows validation SKIPPED |
+| #957 | no | `670a924f61d61d6cbb29fe21e3a0bb7d69f21c48` | Core CI SUCCESS; Clippy SUCCESS; Factory Windows validation SKIPPED |
+
+### Review and merge posture
+- Review submissions were refreshed for all 11 open PRs. No APPROVED review exists in the returned review histories; recorded reviews are COMMENTED or absent. COMMENTED reviews, CodeRabbit comments, author self-review and mergeable metadata do not satisfy independent approval.
+- #993 has the strongest current exact-head Factory validation inventory among the returned PRs, but remains Draft and has 46 COMMENTED / 0 APPROVED reviews. Do not mark ready, accept or merge until GPT3 independently reviews the exact current head and all required governance conditions are met.
+- #1025 and #1023 are Ready but still have queued/in-progress required jobs and no independent APPROVED review. #1047/#1043/#1040 also have queued Core CI. #972 has no observed run evidence. Do not report any of these as green.
+- PR bases/mergeability were not fully reconciled for every PR in this patrol; exact base comparison and branch-owner coordination remain required before any merge decision.
+
+### Actions completed / owner handoff
+- Re-read live coordination and handoff; verified main SHA by exact compare; fetched exact-head Actions runs and jobs for main and key Factory candidates; refreshed review inventories for all 11 open PRs.
+- GPT1: retain sole Factory implementation ownership; select the authoritative P0 candidate, resolve outstanding exact-head queued jobs and provide reproducible local end-to-end/restart evidence.
+- GPT3: independently inspect the selected exact HEAD, especially sandbox isolation, Trusted Oracle, durable SQLite restart evidence, failure/recovery and skipped conditional lanes; record formal APPROVED or concrete BLOCKED findings under the GPT3 identity.
+- GPT5: maintain this evidence handoff and avoid editing Factory source, other owners' branches, CI policy, secrets, Runner permissions, DB/RLS, branch protection or deployment settings.
+- No PR was un-Drafted, approved, merged or force-retried. This patrol is operational evidence only, not Factory acceptance.
