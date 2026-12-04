@@ -614,7 +614,25 @@ jobs:
                 typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
                 policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
+              const latestAdmissionRun = typeof policy.candidateAdmissionBindingArtifactName === 'function' &&
+                typeof policy.verifyCandidateAdmissionBindingArtifact === 'function'
+                ? matchingAdmissionRuns[0] || null : null;
+              const verifyLatestAdmissionBinding = async (run, identity) => {
+                  const expectedName = policy.candidateAdmissionBindingArtifactName({
+                    runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
+                    headSha: identity.headSha, baseSha: identity.baseSha
+                  });
+                  const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                    owner, repo, run_id: run.id, per_page: 100
+                  });
+                  const matches = artifacts.filter(artifact => artifact.name === expectedName);
+                  return matches.length === 1 && await policy.verifyCandidateAdmissionBindingArtifact(github, owner, repo, matches[0], {
+                    runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
+                    headSha: identity.headSha, baseSha: identity.baseSha
+                  });
+                };
+              const selectedAdmissionRun = latestAdmissionRun &&
+                await verifyLatestAdmissionBinding(latestAdmissionRun, admissionIdentity) ? latestAdmissionRun : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
