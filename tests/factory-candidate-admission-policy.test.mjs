@@ -856,3 +856,13 @@ test("trusted admission verifier uses the name from the successful producer uplo
   assert.match(verifier, /name: \$\{\{ needs\.windows-candidate-admission\.outputs\.artifact_name \}\}/);
   assert.doesNotMatch(verifier, /github\.run_attempt/);
 });
+
+
+test("metadata-only edits cannot cancel or replace a required candidate Admission run", () => {
+  const metadataGroup = workflow.match(/group: \\$\\{\\{ github\\.event\\.action == 'edited' && !github\\.event\\.changes\\.base\\.ref\\.from && format\\('([^']+)', github\\.run_id\\)/);
+  assert.ok(metadataGroup, "metadata-only edits must use a run-unique concurrency group");
+  assert.equal(metadataGroup[1], "factory-admission-metadata-{0}");
+  assert.match(workflow, /cancel-in-progress: \\$\\{\\{ github\\.event\\.action != 'edited' \\|\\| github\\.event\\.changes\\.base\\.ref\\.from != '' \\}\\}/);
+  const requiredAdmission = workflow.split("jobs:\\n  windows-candidate-admission:\\n")[1]?.split("\\n  windows-trusted-tap-verification:\\n")[0] ?? "";
+  assert.match(requiredAdmission, /github\\.event\\.action != 'edited' \\|\\| github\\.event\\.changes\\.base\\.ref\\.from != ''/);
+});
