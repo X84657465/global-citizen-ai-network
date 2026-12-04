@@ -1118,6 +1118,14 @@ test("trusted Candidate Admission identity uses structured PR metadata and exact
   const identity = { prNumber: 1045, headSha: sha, baseSha, headRef: "candidate", baseRef: "main" };
   assert.equal(matchesTrustedCandidateAdmissionRun(run, identity), true);
   assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, display_title: "arbitrary presentation title" }, identity), true);
+  assert.equal(matchesTrustedCandidateAdmissionRun({
+    ...run,
+    pull_requests: [{ ...run.pull_requests[0], number: 999 }, run.pull_requests[0]],
+  }, identity), true, "unrelated PR associations do not make the exact target ambiguous");
+  assert.equal(matchesTrustedCandidateAdmissionRun({
+    ...run,
+    pull_requests: [run.pull_requests[0], { ...run.pull_requests[0] }],
+  }, identity), false, "duplicate exact PR associations remain ambiguous");
   for (const changed of [
     { head_sha: "c".repeat(40) },
     { head_branch: "other" },
