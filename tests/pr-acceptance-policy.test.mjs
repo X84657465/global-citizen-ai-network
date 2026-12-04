@@ -416,13 +416,14 @@ test("acceptance HOLD does not automatically convert a Ready PR to Draft", async
   assert.match(source, /merge-hold/);
 });
 
-test("matches a PR workflow run by authoritative top-level SHA when nested PR SHA is stale", () => {
+test("matches a PR workflow run by exact nested identity and authoritative top-level SHA", () => {
   const currentSha = "a".repeat(40);
   const staleNestedSha = "b".repeat(40);
+  const repositoryId = 1460944830;
   const pull = {
     number: 706,
-    head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682" },
-    base: { ref: "main" },
+    head: { sha: currentSha, ref: "codex/factory-p0-local-loop-682", repo: { id: repositoryId } },
+    base: { ref: "main", repo: { id: repositoryId } },
   };
   const run = {
     event: "pull_request",
@@ -430,8 +431,8 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     head_branch: pull.head.ref,
     pull_requests: [{
       number: pull.number,
-      head: { sha: staleNestedSha, ref: pull.head.ref },
-      base: { ref: pull.base.ref },
+      head: { sha: staleNestedSha, ref: pull.head.ref, repo: { id: repositoryId } },
+      base: { ref: pull.base.ref, repo: { id: repositoryId } },
     }],
   };
   assert.equal(matchesPullRequestRun(run, pull), true);
@@ -440,8 +441,82 @@ test("matches a PR workflow run by authoritative top-level SHA when nested PR SH
     ...run,
     pull_requests: [{ ...run.pull_requests[0], number: 999 }],
   }, pull), false);
+  assert.equal(matchesPullRequestRun({
+    ...run,
+    pull_requests: [
+      run.pull_requests[0],
+      { ...run.pull_requests[0], head: { ref: "conflicting-branch" } },
+    ],
+  }, pull), false);
+  assert.equal(matchesPullRequestRun({
+    ...run,
+    pull_requests: [{
+      ...run.pull_requests[0],
+      base: { ref: "main", repo: { id: 999 } },
+    }],
+  }, pull), false);
+  assert.equal(matchesPullRequestRun({
+    ...run,
+    pull_requests: [{
+      ...run.pull_requests[0],
+      head: { ...run.pull_requests[0].head, repo: { id: 999 } },
+    }],
+  }, pull), false, "a fork or mismatched head repository cannot impersonate the candidate PR");
 });
 
+
+test("matches merged PR workflow runs only with one exact trusted-repository association", () => {
+  const currentSha = "a".repeat(40);
+  const pull = {
+    number: 1049,
+    head: { sha: currentSha, ref: "codex/test-factory-sqlite-lease-clock-682", repo: { id: 987654321 } },
+    base: { ref: "main", repo: { id: 1460944830, full_name: "owner/repo" } },
+  };
+  const run = {
+    event: "pull_request",
+    head_sha: currentSha,
+    head_branch: pull.head.ref,
+    pull_requests: [],
+  };
+  const associated = [{
+    number: pull.number,
+    state: "closed",
+    head: { ref: pull.head.ref, repo: { id: 987654321 } },
+    base: { ref: "main", repo: { id: 1460944830, full_name: "owner/repo" } },
+  }];
+  assert.equal(matchesPullRequestRun(run, pull, associated), true);
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], number: 999 },
+  ]), false);
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], head: { ref: "another-branch" } },
+  ]), false);
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], base: { ref: "release", repo: { id: 1460944830, full_name: "owner/repo" } } },
+  ]), false);
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], base: { ref: "main", repo: { id: 999, full_name: "owner/repo" } } },
+  ]), false, "matching repository names cannot replace the trusted repository ID");
+  assert.equal(matchesPullRequestRun(run, pull, [
+    associated[0],
+    { ...associated[0], head: { ref: "conflicting-branch" } },
+  ]), false, "a contradictory duplicate association for the same PR is ambiguous");
+  assert.equal(matchesPullRequestRun(run, pull, [
+    associated[0],
+    { ...associated[0] },
+  ]), false, "duplicate identical associations for the same PR are ambiguous");
+  assert.equal(matchesPullRequestRun(run, pull, [
+    associated[0],
+    { ...associated[0], number: 999 },
+  ]), true, "unrelated PR associations do not make the target PR ambiguous");
+  assert.equal(matchesPullRequestRun(run, pull, [
+    { ...associated[0], base: { ref: "main", repo: { full_name: "owner/repo" } } },
+  ]), false, "missing trusted repository ID fails closed");
+  assert.equal(matchesPullRequestRun({
+    ...run,
+    pull_requests: [{ number: 999, head: { ref: pull.head.ref }, base: { ref: "main" } }],
+  }, pull, associated), false);
+});
 
 test("Factory acceptance applicability follows changed Factory paths rather than PR numbers", async () => {
   const oldFactoryPr = [
@@ -1085,6 +1160,8 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /event: 'pull_request_target'/);
   assert.match(acceptance, /run\.head_sha === headSha/);
   assert.match(acceptance, /baseSha: pr\.base\.sha, headRef: pr\.head\.ref, baseRef: pr\.base\.ref/);
+  assert.match(acceptance, /typeof policy\.matchesTrustedCandidateAdmissionRun === 'function'/);
+  assert.match(acceptance, /policy\.matchesTrustedCandidateAdmissionRun\(run, admissionIdentity\)/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
@@ -1254,8 +1331,8 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const { REQUIRED_CANDIDATE_ADMISSION_JOBS, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
   const workflowPath = ".github/workflows/ci.yml";
   const run = { id: 42, head_sha: sha, head_branch: "candidate", event: "pull_request", path: workflowPath,
-    run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate" }, base: { ref: "main" } }] };
-  const pr = { number: 1000, head: { sha, ref: "candidate" }, base: { ref: "main" } };
+    run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate", repo: { id: 42 } }, base: { ref: "main", repo: { id: 42 } } }] };
+  const pr = { number: 1000, head: { sha, ref: "candidate", repo: { id: 42 } }, base: { ref: "main", repo: { id: 42, full_name: "owner/repo" } } };
   const quality = REQUIRED_CI_JOBS[1];
   const linux = "Linux hosted quality gates — tests, types, lint, audit and production build";
   const requiredSteps = REQUIRED_CANDIDATE_ADMISSION_JOBS;
@@ -1269,15 +1346,28 @@ test("merge audit selects one historical attempt with the Linux quality alias an
     ...requiredSteps.map(({ name, steps }, index) => job(attempt, name, index === 1 && !includeVerifier ? [] : steps)),
   ];
   let firstAttemptJobs = jobs(1, true);
+  let associationLookups = 0;
+  const listAssociatedPulls = async () => ({ data: [{
+    number: pr.number, state: "closed", head: { ref: pr.head.ref, repo: { id: pr.head.repo.id } },
+    base: { ref: pr.base.ref, repo: { id: pr.base.repo.id, full_name: pr.base.repo.full_name } }
+  }] });
   const github = {
+    paginate: async (method) => {
+      assert.equal(method, listAssociatedPulls);
+      associationLookups++;
+      return (await method()).data;
+    },
     request: async (_, { attempt_number }) => ({ data: { ...run, run_attempt: attempt_number, status: "completed",
       conclusion: "success", run_started_at: started, updated_at: `2026-12-02T0${attempt_number + 1}:30:00Z` } }),
-    rest: { actions: {
-      listWorkflowRuns: async () => ({ data: { workflow_runs: [run] } }),
-      listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
-        jobs: attempt_number === 1 ? firstAttemptJobs : jobs(2, false)
-      } }),
-    } },
+    rest: {
+      repos: { listPullRequestsAssociatedWithCommit: listAssociatedPulls },
+      actions: {
+        listWorkflowRuns: async () => ({ data: { workflow_runs: [run] } }),
+        listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
+          jobs: attempt_number === 1 ? firstAttemptJobs : jobs(2, false)
+        } }),
+      }
+    },
   };
   const select = new Function("github", "owner", "repo", "pr", "evidenceCutoff", "matchesRequiredJobName",
     "matchesPullRequestRun", "isMetadataOnlyCiRun", "normalizeWorkflowPath",
@@ -1290,6 +1380,13 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   assert.equal(result.runAttempt, 1);
   assert.equal(result.jobs[0].name, linux);
   assert.deepEqual(result.jobs[2].steps.map(step => step.name), requiredSteps[1].steps);
+  assert.equal(associationLookups, 0, "existing nested PR identity must not call the fallback API");
+
+  run.pull_requests = [];
+  const fallbackResult = await select(input);
+  assert.equal(fallbackResult.runAttempt, 1);
+  assert.equal(associationLookups, 1, "empty nested PR identity must resolve via commit association");
+  run.pull_requests = [{ number: 1000, head: { ref: "candidate", repo: { id: 42 } }, base: { ref: "main", repo: { id: 42 } } }];
 
   firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
   const duplicateResult = await select(input);

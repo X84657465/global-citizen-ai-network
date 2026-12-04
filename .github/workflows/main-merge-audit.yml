@@ -65,12 +65,24 @@ jobs:
             const evidenceCutoff = mergedAt;
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
               requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha }) => {
-              const runs = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
+              const workflowRuns = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
-              })).data.workflow_runs.filter(run =>
+              })).data.workflow_runs;
+              // Most runs already carry nested PR identity. Query commit associations
+              // only when GitHub omits that metadata for a candidate exact-SHA run.
+              const needsAssociationFallback = !admissionRuns && workflowRuns.some(run =>
                 run.head_sha === headSha && run.head_branch === headBranch &&
                 run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
-                matchesPullRequestRun(run, pr) && !isMetadataOnlyCiRun(run, headSha) &&
+                Array.isArray(run.pull_requests) && run.pull_requests.length === 0
+              );
+              const associatedPulls = needsAssociationFallback ? await github.paginate(
+                github.rest.repos.listPullRequestsAssociatedWithCommit,
+                { owner, repo, commit_sha: headSha, per_page: 100 }
+              ) : [];
+              const runs = admissionRuns ?? workflowRuns.filter(run =>
+                run.head_sha === headSha && run.head_branch === headBranch &&
+                run.event === event && normalizeWorkflowPath(run.path) === workflowPath &&
+                matchesPullRequestRun(run, pr, associatedPulls) && !isMetadataOnlyCiRun(run, headSha) &&
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
               );
               const evidenceSha = evidenceBaseSha || headSha;

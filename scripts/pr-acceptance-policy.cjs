@@ -395,15 +395,31 @@ function isMetadataOnlyCiRun(run, headSha) {
     run.head_sha === headSha && run.display_title === "CI metadata-only — " + headSha;
 }
 
-function matchesPullRequestRun(run, pull) {
+function matchesPullRequestRun(run, pull, associatedPulls) {
   if (run?.event !== "pull_request" || run.head_sha !== pull?.head?.sha ||
       run.head_branch !== pull.head.ref || !Array.isArray(run.pull_requests)) return false;
-  // GitHub may retain a stale nested PR association SHA. The workflow run's
-  // top-level head_sha is authoritative; nested metadata identifies PR and refs.
-  return run.pull_requests.some((candidate) =>
-    candidate.number === pull.number &&
+  const headRepositoryId = pull.head?.repo?.id;
+  const baseRepositoryId = pull.base?.repo?.id;
+  if (!Number.isSafeInteger(headRepositoryId) || headRepositoryId < 1 ||
+      !Number.isSafeInteger(baseRepositoryId) || baseRepositoryId < 1) return false;
+  const matchesIdentity = candidate =>
+    candidate?.number === pull.number &&
     candidate.head?.ref === pull.head.ref &&
-    candidate.base?.ref === pull.base.ref);
+    candidate.head?.repo?.id === headRepositoryId &&
+    candidate.base?.ref === pull.base.ref &&
+    candidate.base?.repo?.id === baseRepositoryId;
+  // GitHub may retain stale nested PR SHAs. The run's top-level SHA is authoritative,
+  // but every nested association for this PR must still be unique and exact.
+  if (Array.isArray(run.pull_requests) && run.pull_requests.length > 0) {
+    const samePull = run.pull_requests.filter(candidate => candidate?.number === pull.number);
+    return samePull.length === 1 && matchesIdentity(samePull[0]);
+  }
+  // Some completed/merged PR runs are returned with pull_requests: [].
+  // Recover the association from GitHub's commit-to-PR endpoint; never infer
+  // identity from title text or accept duplicate/conflicting target-PR entries.
+  if (!Array.isArray(associatedPulls)) return false;
+  const samePull = associatedPulls.filter(candidate => candidate?.number === pull.number);
+  return samePull.length === 1 && matchesIdentity(samePull[0]);
 }
 
 function matchesTrustedCandidateAdmissionRun(run, identity) {
