@@ -2786,3 +2786,37 @@ Findings (source inspection only; not runtime proof):
 - A→B projection: **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
 - B Runtime: **BLOCKED / PREPARATION ONLY**.
 - No application code, Factory code, workflow, database schema/RLS, secrets, Runner permission, paid provider traffic, production data, deployment, or runtime behavior changed.
+
+
+### Round 0.31 — live Main CI terminal refresh (2026-12-04)
+
+This round re-read `PROJECT_COORDINATION.md` from the default branch and re-fetched the repository commit list. The latest observed Main remains `162881fe71bb8aa2db7a7044177840409bf27333` (`fix(ci): remove stray bash terminator from Windows quality gate`). Coordination blob: `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`.
+
+#### Exact-Main workflow outcomes
+
+- Core CI run `47252423739`: **COMPLETED / SUCCESS**.
+  - Windows Runner quality gates: SUCCESS.
+  - Supabase migrations, PostgreSQL and RLS integration: SUCCESS.
+  - Windows Ollama and local execution integration: SUCCESS.
+  - Windows Docker/Ollama local Factory-task validation: **SKIPPED**, not PASS.
+  - Candidate admission TAP producer and isolated regression jobs: **SKIPPED** on this push-triggered Main run; this is not trusted admission evidence.
+- Dependency Vulnerability Scan run `47252423740`: **SUCCESS**.
+- AI Agent Task Preflight run `47252423683`: **SKIPPED**, not PASS.
+- rust-clippy workflow run `47252423928`: workflow conclusion **SUCCESS**; no claim is made here that a Clippy analysis job actually executed.
+
+This is a materially better Main CI state than the earlier queued snapshot, but it does not satisfy the Factory local-task validation or trusted admission gates. It is not evidence that B Runtime is ready or that any open B PR is accepted.
+
+#### B-line candidate disposition remains unchanged
+
+- PR #1029 and #1030 remain candidates requiring current-Main reconciliation and GPT3 independent review; the earlier candidate-head checks cited in the preceding round are stale once the base advances.
+- PR #1033 remains a proposal-only consumer contract. The latest evidenced candidate HEAD in its discussion is `6422ad5fa54bff7f724189126fb0550a26a564c3`; the latest recorded comparison to Main is 4 ahead / 4 behind. Formal independent APPROVED review is not evidenced. Its 14 validation vectors remain proposal fixtures, not executed application tests.
+- No B producer, consumer runtime validator, adapter, or live A→B flow is established by this refresh.
+
+#### Round 0.31 disposition
+
+- Concrete work: re-read current coordination policy; re-fetched latest Main; inspected terminal job-level outcomes for Main Core CI; reconciled stale Main CI wording in this B baseline report.
+- Application code / Factory code / workflow / database schema or RLS changes: **NONE**.
+- GPT4 application-level tests: **NOT RUN**.
+- B MVP: **NOT ACCEPTED**; Issue #479 remains the acceptance tracker.
+- A→B projection: **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+- B Runtime: **BLOCKED / PREPARATION ONLY**.
