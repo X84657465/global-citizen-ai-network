@@ -1547,7 +1547,7 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
     pulls:{get:async({pull_number:n})=>({data:{number:n,state:"open",body:"<!-- ai-task:"+(n===88?42:43)+" -->",
       user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
       head:{sha:n===88?sha:otherSha,ref:n===88?ref:otherRef,repo:{full_name:"owner/repo"}}}})},
-    repos:{createDispatchEvent:async({client_payload})=>{if(client_payload.pull_request_number===fail)throw Error("injected failure")}},
+    repos:{createDispatchEvent:async({client_payload})=>{if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Error("injected failure")}},
   }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},
     {setOutput:(key,value)=>outputs.push([key,value]),setFailed:message=>failures.push(message),warning:message=>warnings.push(message)});
   const prefix="factory-dispatch-v1-r123456-a2-";
@@ -1566,6 +1566,12 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   await execute(88);
   assert.deepEqual(outputs,[["receipt_name",prefix+second],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
   assert.equal(failures.length,1);
+  outputs.length=0;
+  failures.length=0;
+  await execute([88,89]);
+  assert.deepEqual(outputs,[["receipt_name",prefix],["dispatch_failed","true"],["dispatch_failure_count","2"]]);
+  assert.equal(failures.length,1);
+  assert.match(failures[0],/2 candidate dispatch/);
   outputs.length=0;
   failures.length=0;
   await execute(null,{RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
