@@ -511,15 +511,21 @@ test("candidate policy verifier fails closed on producer failure or missing appl
 test("Windows TAP evidence is persisted as UTF-8 and artifacts survive a failing test process", () => {
   const step = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Validate Windows TAP report with trusted base parser")[0] ?? "";
   assert.match(step, /\$tapLines = @\(node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths\)\n\s+\$testExitCode = \$LASTEXITCODE\n\s+\[System\.IO\.File\]::WriteAllLines\(\$tapPath, \[string\[\]\]\$tapLines, \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/);
-  assert.match(step, /WriteAllText\(\$tapPath, "", \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/,
-    "create an empty diagnostic artifact before any test process can fail");
+  assert.ok(step.indexOf("FACTORY_ADMISSION_TAP_DIAGNOSTICS status=not_completed") >= 0 &&
+    step.indexOf("FACTORY_ADMISSION_TAP_DIAGNOSTICS status=not_completed") < step.indexOf("$tapLines = @("),
+    "a crash leaves a diagnostic summary distinct from trusted TAP evidence");
   assert.doesNotMatch(step, /node --test[^\n]*>\s*\$tapPath/);
   assert.ok(step.includes("'^# (tests|pass|fail|cancelled|skipped|todo) ([0-9]{1,7})$'"));
   assert.match(step, /FACTORY_ADMISSION_TAP_DIAGNOSTICS exit_code=/);
   const nameStep = workflow.split("name: Name candidate TAP report")[1]?.split("name: Upload candidate TAP report")[0] ?? "";
-  const uploadStep = workflow.split("name: Upload candidate TAP report")[1]?.split("name: Exercise desktop supervisor harness")[0] ?? "";
-  assert.match(nameStep, /if: always\(\)/);
-  assert.match(uploadStep, /if: always\(\)/);
+  const uploadStep = workflow.split("name: Upload candidate TAP report")[1]?.split("name: Upload candidate admission failure summary")[0] ?? "";
+  const failureUpload = workflow.split("name: Upload candidate admission failure summary")[1]?.split("name: Exercise desktop supervisor harness")[0] ?? "";
+  assert.match(nameStep, /if: steps\.run-windows-factory-tests\.outcome == 'success'/);
+  assert.match(uploadStep, /if: steps\.run-windows-factory-tests\.outcome == 'success'/);
+  assert.doesNotMatch(uploadStep, /always\(\)|failure\(\)/);
+  assert.match(failureUpload, /if: failure\(\).*diagnostics_generated == 'true'/);
+  assert.match(failureUpload, /factory-admission-diagnostics\.txt/);
+  assert.doesNotMatch(failureUpload, /factory-admission-tests\.tap/);
   assert.doesNotMatch(step, /FACTORY_ADMISSION_TAP_BEGIN|Write-Host\s+(?:\$_|\$tapLines?)\b/);
 });
 

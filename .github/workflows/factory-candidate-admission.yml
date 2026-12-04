@@ -368,9 +368,11 @@ jobs:
             throw "OIDC validation scope was not resolved."
           }
           $tapPath = Join-Path $env:RUNNER_TEMP "factory-admission-tests.tap"
-          # Create an artifact before running tests. If the process aborts, the trusted
-          # parser receives an empty file and rejects it; the failed test step stays failed.
-          [System.IO.File]::WriteAllText($tapPath, "", [System.Text.UTF8Encoding]::new($false))
+          # A crash may leave only this numeric-diagnostics placeholder. It is
+          # never published under the trusted TAP evidence name.
+          $summaryPath = Join-Path $env:RUNNER_TEMP "factory-admission-diagnostics.txt"
+          [System.IO.File]::WriteAllText($summaryPath, "FACTORY_ADMISSION_TAP_DIAGNOSTICS status=not_completed", [System.Text.UTF8Encoding]::new($false))
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "diagnostics_generated=true" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
           # Windows PowerShell redirection defaults to UTF-16LE; the trusted parser reads UTF-8.
           $tapLines = @(node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths)
           $testExitCode = $LASTEXITCODE
@@ -386,24 +388,35 @@ jobs:
             $counts = @("tests", "pass", "fail", "cancelled", "skipped", "todo") | ForEach-Object {
               if ($tapCounts.ContainsKey($_)) { "$_=$($tapCounts[$_])" } else { "$_=unknown" }
             }
-            Write-Host ("FACTORY_ADMISSION_TAP_DIAGNOSTICS exit_code={0} {1}" -f $testExitCode, ($counts -join " "))
+            $summary = "FACTORY_ADMISSION_TAP_DIAGNOSTICS exit_code={0} {1}" -f $testExitCode, ($counts -join " ")
+            [System.IO.File]::WriteAllText($summaryPath, $summary, [System.Text.UTF8Encoding]::new($false))
+            Write-Host $summary
             throw "Windows Factory regression or scoped OIDC authorization tests failed."
           }
           if (-not (Test-Path -LiteralPath $tapPath -PathType Leaf)) { throw "Windows Factory TAP report was not created." }
 
       - name: Name candidate TAP report
         id: tap-name
-        if: always()
+        if: steps.run-windows-factory-tests.outcome == 'success'
         run: '"name=factory-admission-tap-${env:GITHUB_RUN_ID}-${env:GITHUB_RUN_ATTEMPT}" >> $env:GITHUB_OUTPUT'
         shell: pwsh
 
       - name: Upload candidate TAP report
         id: upload-tap
-        if: always()
+        if: steps.run-windows-factory-tests.outcome == 'success' && steps.tap-name.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.tap-name.outputs.name }}
           path: ${{ runner.temp }}/factory-admission-tests.tap
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload candidate admission failure summary
+        if: failure() && steps.run-windows-factory-tests.outcome == 'failure' && steps.run-windows-factory-tests.outputs.diagnostics_generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-admission-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-admission-diagnostics.txt
           if-no-files-found: error
           retention-days: 1
 
