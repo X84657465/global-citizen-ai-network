@@ -1,4 +1,7 @@
 name: AI Agent Task Preflight
+env:
+  # Every durable V2 write uses the mainline codec and the shared non-cancelling Runner queue.
+  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: "true"
 
 on:
   push:
@@ -641,9 +644,10 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 60
     steps:
-      - name: Checkout
+      - name: Checkout trusted mainline Factory controller
         uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
 
       - name: Set up Node.js
@@ -1098,10 +1102,10 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 20
     steps:
-      - name: Checkout exact workflow SHA
+      - name: Checkout trusted mainline publisher/controller
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: main
           persist-credentials: false
 
       - name: Initialize sanitized publisher cooldown handoff
