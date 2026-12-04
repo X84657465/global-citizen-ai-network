@@ -13,7 +13,7 @@ function collectTestFiles(directory) {
 }
 
 const databaseIntegrationTests = new Set(["tests/security/two-member-rls.test.mjs"]);
-const e2eOnlyOracleTests = new Set(["tests/factory-local-loop-e2e-oracle.test.mjs"]);
+const e2eOnlyOracleTests = new Set(["tests/factory-local-loop-e2e-oracle.test.mjs", "tests/factory-local-agent-e2e-oracle.test.mjs"]);
 // Some feature PRs stage their focused tests on main before the implementation PR lands.
 // Defer only the explicitly paired test while its implementation path is absent; once the
 // implementation is merged, the test is automatically restored to the normal unit suite.
