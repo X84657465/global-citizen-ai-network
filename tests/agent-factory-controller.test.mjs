@@ -2943,7 +2943,7 @@ test("candidate recovery checks the exact original attempt and every bounded lat
     [{},true],[{latest:1},true],[{active:true},false],[{success:true},false],
     [{dispatched:2},false],[{dispatched:3},false],[{intermediateSuccess:2},false],
     [{wrongJob:2},false],[{truncated:3},false],[{missing:1},false],
-    [{missing:2},false],[{race:true},false],[{latest:1,race:true},false],[{latest:6},false],
+    [{missing:2},false],[{empty:2},false],[{empty:3},false],[{race:true},false],[{latest:1,race:true},false],[{latest:6},false],
   ];
   for (const [opts, recover] of cases) {
     const store = fakeStore(awaitingCandidate());
@@ -2960,6 +2960,7 @@ test("candidate recovery checks the exact original attempt and every bounded lat
         const attempt=Number(match[1]);
         if(opts.missing===attempt)throw Object.assign(Error("missing"),{status:404});
         if(!match[2])return run(attempt,"completed",opts.intermediateSuccess===attempt?"success":"failure");
+        if (opts.empty===attempt) return {total_count:0,jobs:[]};
         return {total_count:opts.truncated===attempt?2:1,jobs:[{
           name:"Dispatch exact candidate CI after durable publication",run_id:123456,
           run_attempt:opts.wrongJob===attempt?attempt+1:attempt,status:"completed",
