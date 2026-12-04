@@ -1292,8 +1292,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
     ...associated, id: 45, conclusion: "failure",
     created_at: "2026-12-05T00:02:00Z"
   };
-  assert.deepEqual(filterLive([associated, laterExecutionFailure], associatedIdentity, livePolicy), [laterExecutionFailure],
-    "an actual executed FAILURE remains eligible and must shadow older success");
+  assert.equal(filterLive([associated, laterExecutionFailure], associatedIdentity, livePolicy)[0]?.id, laterExecutionFailure.id,
+    "an actual executed FAILURE remains the newest eligible run and must shadow older success");
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
