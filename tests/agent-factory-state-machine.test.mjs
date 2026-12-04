@@ -1376,3 +1376,20 @@ test("late CI start from an older workflow run cannot overwrite a newer run", ()
   assert.equal(lateAfterSuccess.reason,"stale_ci_run");
   assert.equal(lateAfterSuccess.state,completed);
 });
+
+test("publication attempt is durable and an awaiting-ci replay cannot rebind it", () => {
+  let state = reserveTask(createInitialFactoryState(1000), metadata(), 1000);
+  for (const status of ["preparing", "planning", "patching", "sandbox_testing", "publishing", "draft_pr_created"]) {
+    state = move(state, 42, status, status === "draft_pr_created" ? {head_sha:"b".repeat(40), pull_request_number:88} : {}, 1500);
+  }
+  const published = move(state, 42, "awaiting_ci", {publication_attempt:2}, 1700);
+  assert.equal(published.tasks["42"].candidate_publication_attempt, 2);
+  assert.equal(published.tasks["42"].run_attempt, 1);
+  assert.equal(validateFactoryState(published), true);
+  const replay = transitionTask(published, 42, metadata().lease_id, "awaiting_ci", {publication_attempt:3}, 1800);
+  assert.equal(replay, published);
+  assert.equal(replay.tasks["42"].candidate_publication_attempt, 2);
+  for (const invalidAttempt of [0, -1, 1.5, "2"]) {
+    assert.throws(() => move(state, 42, "awaiting_ci", {publication_attempt:invalidAttempt}, 1700));
+  }
+});

@@ -1227,6 +1227,7 @@ jobs:
           AGENT_FACTORY_MODE: transition
           ISSUE_NUMBER: ${{ needs.prepare-task.outputs.issue_number }}
           AGENT_FACTORY_LEASE_ID: ${{ needs.prepare-task.outputs.lease_id }}
+          AGENT_FACTORY_PUBLICATION_DISPATCH_CAPABLE: "true"
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
         run: |
           $publish = Get-Content "artifacts/agent-publish.json" -Raw | ConvertFrom-Json
@@ -1259,7 +1260,7 @@ jobs:
             node scripts/agent-factory-v2-controller.mjs
             if ($LASTEXITCODE -ne 0) { throw "Unable to release the worker lease for candidate CI." }
             [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "pull_request_url=$pullUrl`n", [System.Text.UTF8Encoding]::new($false))
-            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "candidate_pr_number=$pullNumber`ncandidate_head_sha=$env:HEAD_SHA`ncandidate_head_ref=$headRef`ncandidate_dispatch_origin=$($env:GITHUB_RUN_ID):$($env:GITHUB_RUN_ATTEMPT)`n", [System.Text.UTF8Encoding]::new($false))
+            [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "candidate_pr_number=$pullNumber`ncandidate_head_sha=$env:HEAD_SHA`ncandidate_head_ref=$headRef`n", [System.Text.UTF8Encoding]::new($false))
           }
 
       - name: Comment on the source task with the draft PR link
