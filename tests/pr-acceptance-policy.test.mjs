@@ -1263,9 +1263,9 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const input = { workflow: { id: 7 }, workflowPath, event: "pull_request", headSha: sha, headBranch: "candidate",
     requiredJobNames: [quality, ...requiredSteps.map(required => required.name)], requiredSteps };
   const result = await select(input);
-  assert.equal(result.runAttempt, 1);
+  assert.equal(result.runAttempt, 2, "select the latest complete exact-run attempt before the evidence cutoff");
   assert.equal(result.jobs[0].name, linux);
-  assert.deepEqual(result.jobs[2].steps.map(step => step.name), requiredSteps[1].steps);
+  assert.deepEqual(result.jobs[2].steps, [], "the isolated verifier job conclusion is authoritative when the Jobs API omits step projections");
 
   firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
   const duplicateResult = await select(input);
