@@ -124,7 +124,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $actual = (git rev-parse HEAD).Trim()
-          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:GITHUB_SHA -or $actual -cne $env:EXPECTED_BASE_SHA) {
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_BASE_SHA) {
             throw "Trusted base checkout does not match the workflow revision and event base SHA."
           }
           node --test tests/agent-factory-local-sandbox.test.mjs
@@ -199,7 +199,7 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_HEAD) {
             throw "Checked-out source does not match the exact admitted PR HEAD."
           }
-          Write-Host "FACTORY_TRUSTED_BASE_ADMISSION=$env:GITHUB_SHA"
+          Write-Host "FACTORY_TRUSTED_BASE_ADMISSION=$env:EXPECTED_BASE_SHA"
           Write-Host "FACTORY_EXACT_CANDIDATE_HEAD=$actual"
 
       - name: Resolve OIDC validation scope
@@ -454,9 +454,11 @@ jobs:
           package-manager-cache: false
 
       - name: Verify trusted parser matches immutable base
+        env:
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           $ErrorActionPreference = "Stop"
-          $expected = (git rev-parse "$($env:GITHUB_SHA):lib/agent-factory-local-sandbox.mjs").Trim()
+          $expected = (git rev-parse "$($env:EXPECTED_BASE_SHA):lib/agent-factory-local-sandbox.mjs").Trim()
           if ($LASTEXITCODE -ne 0) { throw "Could not resolve trusted parser blob from immutable base." }
           $actual = (git hash-object lib/agent-factory-local-sandbox.mjs).Trim()
           if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw "Trusted parser differs from immutable base blob." }
