@@ -1352,31 +1352,43 @@ jobs:
                   !ref.startsWith('ai-task/issue-' + issueNumber + '-')) {
                 throw new Error('Recorded candidate no longer matches the trusted PR');
               }
-              await github.rest.repos.createDispatchEvent({
-                owner, repo, event_type: 'ai-task-ci',
-                request: {signal: AbortSignal.timeout(30000)},
-                client_payload: {pull_request_number: number, head_sha: sha, head_ref: ref}
-              });
+              try {
+                await github.rest.repos.createDispatchEvent({
+                  owner, repo, event_type: 'ai-task-ci',
+                  request: {signal: AbortSignal.timeout(30000)},
+                  client_payload: {pull_request_number: number, head_sha: sha, head_ref: ref}
+                });
+                return {kind: 'p'};
+              } catch (error) {
+                // These explicit HTTP rejections did not accept the request.
+                // Timeout, connection loss and server errors may follow acceptance.
+                if ([400, 401, 403, 404, 422, 429].includes(error?.status) &&
+                    error.response?.status === error.status) throw error;
+                return {kind: 'u'};
+              }
             };
-            const successful = [];
+            const receipts = [];
             const failures = [];
             for (const [number, {sha, ref}] of candidates) {
               try {
-                await dispatch(number, sha, ref);
-                successful.push([number, {sha, ref}]);
+                const {kind} = await dispatch(number, sha, ref);
+                receipts.push(kind + number + '-h' + sha + '-i' + ref.slice('ai-task/issue-'.length));
+                if (kind === 'u') {
+                  const message = 'Dispatch delivery unknown; waiting for trusted candidate CI evidence.';
+                  failures.push({number, message});
+                  core.warning('Candidate PR #' + number + ': ' + message);
+                }
               } catch (error) {
                 failures.push({number, message: String(error?.message || error).slice(0, 500)});
                 core.warning('Candidate PR #' + number + ' dispatch failed: ' + String(error?.message || error));
               }
             }
-            // Persist only successful candidate identities. An empty suffix is
-            // an explicit durable receipt that this attempt dispatched none.
-            const identities = successful.map(([number, {sha, ref}]) =>
-              'p' + number + '-h' + sha + '-i' + ref.slice('ai-task/issue-'.length));
-            core.setOutput('receipt_name', 'factory-dispatch-v1-r' + runId + '-a' + attempt + '-' + identities.join('--'));
+            // p = accepted; u = delivery unknown. Both fence duplicate recovery
+            // for the exact candidate until the existing trusted CI callback.
+            core.setOutput('receipt_name', 'factory-dispatch-v1-r' + runId + '-a' + attempt + '-' + receipts.join('--'));
             core.setOutput('dispatch_failed', failures.length ? 'true' : 'false');
             core.setOutput('dispatch_failure_count', String(failures.length));
-            if (failures.length) core.setFailed(failures.length + ' candidate dispatch(es) failed; successful candidates are recorded in the partial receipt.');
+            if (failures.length) core.setFailed(failures.length + ' candidate dispatch(es) failed or have unknown delivery; receipt records both accepted and unknown candidates.');
 
       - name: Write successful candidate dispatch receipt
         if: always() && steps.dispatch.outputs.receipt_name != ''

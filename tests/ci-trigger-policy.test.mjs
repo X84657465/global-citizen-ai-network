@@ -1529,7 +1529,7 @@ test("candidate dispatch gives each API request a separate bounded abort signal"
       GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
       RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:recoveryRef,
     }},signalFactory,{setOutput(){},warning(message){warnings.push(message)},setFailed(message){throw new Error(message)}}),/1 candidate dispatch/);
-    assert.ok(warnings.some(message=>message.includes("simulated timeout")));
+    assert.ok(warnings.some(message=>message.includes(timeoutStage==="get"?"simulated timeout":"Dispatch delivery unknown")));
     assert.deepEqual(calls,[89]);
     assert.equal(signals.length,timeoutStage==="get"?3:4);
     assert.equal(new Set(signals).size,signals.length);
@@ -1544,11 +1544,12 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
     RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:otherSha,RECOVERY_HEAD_REF:otherRef};
   const outputs=[],failures=[],warnings=[],dispatched=[];
-  const execute=(fail,overrides={})=>run({rest:{
+  const execute=(fail,overrides={},responseStatus=422)=>run({rest:{
     pulls:{get:async({pull_number:n})=>({data:{number:n,state:"open",body:"<!-- ai-task:"+(n===88?42:43)+" -->",
       user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
       head:{sha:n===88?sha:otherSha,ref:n===88?ref:otherRef,repo:{full_name:"owner/repo"}}}})},
-    repos:{createDispatchEvent:async({client_payload})=>{dispatched.push(client_payload.pull_request_number);if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Error("injected failure")}},
+    repos:{createDispatchEvent:async({client_payload})=>{dispatched.push(client_payload.pull_request_number);if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Object.assign(Error("injected failure"),responseStatus===null?{}:
+        {status:responseStatus,response:{status:responseStatus}})}},
   }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},
     {setOutput:(key,value)=>outputs.push([key,value]),setFailed:message=>failures.push(message),warning:message=>warnings.push(message)});
   const prefix="factory-dispatch-v1-r123456-a2-";
@@ -1575,6 +1576,15 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   assert.match(failures[0],/2 candidate dispatch/);
   outputs.length=0;
   failures.length=0;
+  for (const status of [null, 408, 502]) {
+    outputs.length=0;
+    failures.length=0;
+    await execute(89,{},status);
+    assert.deepEqual(outputs,[["receipt_name",prefix+first+"--u"+second.slice(1)],
+      ["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+    assert.equal(failures.length,1);
+  }
+  outputs.length=0;
   await execute(null,{RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
   assert.deepEqual(outputs,[["receipt_name",prefix+first],["dispatch_failed","false"],["dispatch_failure_count","0"]]);
   assert.match(preflight.slice(section.start,section.end),/name: Upload successful candidate dispatch receipt/);

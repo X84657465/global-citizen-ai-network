@@ -3008,7 +3008,13 @@ test("candidate recovery fences partial dispatch receipts on the original attemp
   const sha = "b".repeat(40);
   const candidate = "p88-h" + sha + "-i42-abcdef123456";
   const other = "p89-h" + "c".repeat(40) + "-i43-abcdef123456";
-  for (const [receiptIdentity, recover] of [[candidate, false], [other, true], ["", true]]) {
+  const uncertain = identity => "u" + identity.slice(1);
+  for (const [receiptIdentity, recover] of [
+    [candidate, false], [other, true], ["", true],
+    [uncertain(candidate), false], [uncertain(other), true],
+    [uncertain(candidate) + "--" + other, false],
+    [candidate + "--" + uncertain(candidate), false],
+  ]) {
     const store = fakeStore(awaitingCandidate());
     const api = { async request(path) {
       if (path.endsWith("/runs/123456") || path.endsWith("/attempts/1")) {
