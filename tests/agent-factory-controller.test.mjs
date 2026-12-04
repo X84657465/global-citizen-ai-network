@@ -10,6 +10,7 @@ import {
   transitionTask,
 } from "../lib/agent-factory-state-machine.mjs";
 import { createAgentFactoryController } from "../lib/agent-factory-controller.mjs";
+import { FACTORY_WORKER_SCOPE, reserveV2IssueWithSharedCoordinator } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
 function fakeStore(initialState, options = {}) {
   let state = initialState;
@@ -767,6 +768,63 @@ test("check mode recovers an expired lease only after the workflow is confirmed 
   assert.equal(result.outputs.lease_recovered, true);
   assert.equal(result.state.active_task, null);
   assert.equal(result.state.system.consecutive_failures, 1);
+});
+
+test("restart recovers one durable reservation when the shared lease expires after the state write", async () => {
+  let now = 1000;
+  const store = fakeStore(createInitialFactoryState(now));
+  const repository = "owner/repo";
+  const reserveEnv = { AGENT_FACTORY_MODE: "reserve", ISSUE_NUMBER: "42",
+    GITHUB_RUN_ID: "123456", GITHUB_RUN_ATTEMPT: "2", BASE_SHA: "a".repeat(40),
+    AGENT_FACTORY_LEASE_MS: "60000" };
+  const controller = createAgentFactoryController({ store, repository, now: () => now });
+  let asserts = 0;
+  let releases = 0;
+  const coordinator = {
+    acquireLease: async () => ({ acquired: true, scope_key: FACTORY_WORKER_SCOPE,
+      lease_token: "fixture", fencing_token: 5 }),
+    assertLease: async () => ++asserts < 3,
+    getIssueIntakeIntent: async () => ({ reserved: false, replayed: false, payload: null }),
+    releaseLease: async () => { releases += 1; },
+  };
+  await assert.rejects(reserveV2IssueWithSharedCoordinator({
+    coordinator, issueNumber: 42, reserve: () => controller.run(reserveEnv),
+  }), /lost the shared Factory worker lease during durable state mutation/);
+  assert.equal(releases, 1);
+  assert.equal(store.writes, 1);
+  assert.equal(store.state.active_task.lease_id, "gcan-123456-2-42");
+
+  // The replacement process has only the persisted state, not an output receipt.
+  const restarted = fakeStore(JSON.parse(JSON.stringify(store.state)));
+  const observed = [];
+  let workflow = { id: 123456, run_attempt: 1, status: "completed", conclusion: "failure" };
+  const createController = () => createAgentFactoryController({
+    store: restarted, repository, now: () => now,
+    api: { async request(path) {
+      assert.equal(path, "/repos/owner/repo/actions/runs/123456");
+      observed.push(path);
+      return workflow;
+    } },
+  });
+  const check = () => createController().run({ AGENT_FACTORY_MODE: "check" });
+  const expiry = Date.parse(restarted.state.active_task.lease_expires_at);
+  now = expiry - 1;
+  assert.equal((await check()).outputs.lease_recovered, false);
+  assert.equal(observed.length, 0);
+  now = expiry + 1;
+  assert.equal((await check()).outputs.lease_recovered, false, "older attempt must not release");
+  workflow = { ...workflow, run_attempt: 2, status: "in_progress", conclusion: null };
+  assert.equal((await check()).outputs.lease_recovered, false, "running attempt must not release");
+  assert.equal(restarted.writes, 0);
+  workflow = { ...workflow, status: "completed", conclusion: "failure" };
+  const result = await check();
+  assert.equal(result.outputs.lease_recovered, true);
+  assert.equal(result.state.active_task, null);
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.ok(result.state.processed_events.includes("lease-recovery-run-123456-attempt-2"));
+  assert.equal((await check()).outputs.lease_recovered, false);
+  assert.equal(restarted.writes, 1, "repeated checks must not replay recovery or reserve another task");
+  assert.equal(observed.length, 3);
 });
 
 test("check mode never recovers a lease while its workflow is still running", async () => {
