@@ -1834,7 +1834,7 @@ test("live gate and post-merge audit require binding-v1 artifact receipts from t
   assert.ok(admission.includes("ref: ${{ github.event.pull_request.base.sha }}"));
   assert.ok(admission.includes("ACTUAL_BASE_SHA: ${{ github.event.pull_request.base.sha }}"));
   assert.ok(admission.includes("EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}"));
-  assert.doesNotMatch(admission, /github\\.sha/);
+  assert.doesNotMatch(admission, /github[.]sha/);
   assert.match(admission, /Upload immutable trusted admission base binding/);
   assert.match(gate, /verifyLatestAdmissionBinding/);
   assert.match(gate, /candidateAdmissionBindingArtifactName/);
