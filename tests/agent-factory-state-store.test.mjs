@@ -3,6 +3,16 @@ import assert from "node:assert/strict";
 import { createFactoryStateStore, FACTORY_STATE_ISSUE_TITLE, MAX_STATE_ISSUE_BODY_CHARS, inspectFactoryStateCapacity } from "../lib/agent-factory-state-store.mjs";
 import { createInitialFactoryState, recordSystemFailure, recordSystemSuccess } from "../lib/agent-factory-state-machine.mjs";
 
+function pseudoRandomText(length) {
+  let seed = 0x12345678;
+  let result = "";
+  for (let index = 0; index < length; index += 1) {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
+    result += String.fromCharCode(32 + ((seed >>> 0) % 95));
+  }
+  return result;
+}
+
 function fakeApi(initialIssues = []) {
   const issues = structuredClone(initialIssues); let nextNumber = 100;
   return {
@@ -53,7 +63,7 @@ test("reports state capacity warning, critical, and blocked thresholds without m
 
 test("reports encoded Issue body utilization without exposing state payload contents", () => {
   const state = createInitialFactoryState(1000);
-  state.system.last_error = "x".repeat(36_000);
+  state.system.last_error = pseudoRandomText(36_000);
   const capacity = inspectFactoryStateCapacity(state);
   assert.equal(capacity.status, "warning");
   assert.ok(capacity.issue_body.characters >= 48_000);
@@ -63,13 +73,13 @@ test("reports encoded Issue body utilization without exposing state payload cont
 
 test("classifies near-limit and oversized encoded Issue bodies", () => {
   const criticalState = createInitialFactoryState(1000);
-  criticalState.system.last_error = "x".repeat(43_000);
+  criticalState.system.last_error = pseudoRandomText(43_000);
   const critical = inspectFactoryStateCapacity(criticalState);
   assert.equal(critical.status, "critical");
   assert.ok(critical.issue_body.utilization >= 0.95);
 
   const blockedState = createInitialFactoryState(1000);
-  blockedState.system.last_error = "x".repeat(46_000);
+  blockedState.system.last_error = pseudoRandomText(46_000);
   const blocked = inspectFactoryStateCapacity(blockedState);
   assert.equal(blocked.status, "blocked");
   assert.ok(blocked.issue_body.characters > MAX_STATE_ISSUE_BODY_CHARS);
