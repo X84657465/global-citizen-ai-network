@@ -1430,7 +1430,7 @@ test("historical admission survives a later rerun but never uses post-merge or i
   const start = source.indexOf("const selectPreMergeAttempt =");
   const end = source.indexOf("const mergeSha =", start);
   assert.ok(start >= 0 && end > start);
-  const { matchesRequiredJobName, normalizeWorkflowPath } = require("../scripts/pr-acceptance-policy.cjs");
+  const { matchesRequiredJobName, matchesPullRequestRun, normalizeWorkflowPath } = require("../scripts/pr-acceptance-policy.cjs");
   const path = ".github/workflows/factory-candidate-admission.yml", event = "pull_request_target";
   const baseSha = "b".repeat(40);
   const cutoff = Date.parse("2026-12-02T03:00:00Z");
@@ -1453,8 +1453,8 @@ test("historical admission survives a later rerun but never uses post-merge or i
     } }) } },
   };
   const select = new Function("github", "owner", "repo", "evidenceCutoff", "matchesRequiredJobName",
-    "normalizeWorkflowPath", source.slice(start, end) + "return selectPreMergeAttempt;")(
-    github, "owner", "repo", cutoff, matchesRequiredJobName, normalizeWorkflowPath);
+    "matchesPullRequestRun", "normalizeWorkflowPath", source.slice(start, end) + "return selectPreMergeAttempt;")(
+    github, "owner", "repo", cutoff, matchesRequiredJobName, matchesPullRequestRun, normalizeWorkflowPath);
   const requiredSteps = REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS;
   const pick = runs => selectCandidateAdmissionRun(runs, { prNumber: 123, headSha: sha, headRef: "candidate", baseSha },
     admissionRuns => select({ workflowPath: path, event, headSha: sha,
