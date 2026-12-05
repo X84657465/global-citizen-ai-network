@@ -1781,3 +1781,16 @@ test("live acceptance prefers a verified successful candidate admission over new
   const selectedWithDuplicateAssociation = await selectLive([duplicatedAssociation], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selectedWithDuplicateAssociation, null, "duplicate structured PR associations must not establish live admission identity");
 });
+
+
+test("live admission selector avoids jobs API reads for metadata runs that cannot succeed", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const guard = source.indexOf("if (run.status !== 'completed' || run.conclusion !== 'success')");
+  const lookup = source.indexOf("listJobsForWorkflowRunAttempt", guard);
+  assert.ok(guard >= 0 && lookup > guard,
+    "non-success admission metadata must be rejected before the jobs API lookup");
+  const guardBlock = source.slice(guard, lookup);
+  assert.match(guardBlock, /latestEvidence = \{ run, jobs: \[\] \}/);
+  assert.match(guardBlock, /continue;/);
+});
