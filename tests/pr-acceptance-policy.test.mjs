@@ -1890,7 +1890,9 @@ test("live acceptance keeps the newest exact candidate admission authoritative",
   }));
   const byRun = new Map([[100, makeJobs(successful, "success")], [101, []], [102, makeJobs(failed, "failure")]]);
   const unavailableRuns = new Set();
-  const github = { rest: { actions: { listJobsForWorkflowRunAttempt: async ({ run_id }) => {
+  const jobLookups = [];
+  const github = { rest: { actions: { listJobsForWorkflowRunAttempt: async ({ run_id, attempt_number }) => {
+    jobLookups.push({ run_id, attempt_number });
     if (unavailableRuns.has(run_id)) throw new Error("job attempt is no longer available");
     return { data: { jobs: byRun.get(run_id) } };
   } } } };
@@ -1899,8 +1901,17 @@ test("live acceptance keeps the newest exact candidate admission authoritative",
     isNoopSkippedWorkflowRun, selectStructuredCandidateAdmissionRun };
   const selected = await selectLive([successful, skipped], identity, policy, github, "owner", "repo", headSha);
   assert.deepEqual(selected, { run: skipped, jobs: [], identityComplete: true }, "an unmarked skip must not revive old success");
+  assert.deepEqual(jobLookups, [{ run_id: skipped.id, attempt_number: skipped.run_attempt }],
+    "completed/skipped evidence must fetch exactly that run's jobs once");
   const selectedAfterFailure = await selectLive([successful, failed], identity, policy, github, "owner", "repo", headSha);
   assert.deepEqual(selectedAfterFailure, { run: failed, jobs: [], identityComplete: true }, "a failure must not revive old success");
+  assert.equal(jobLookups.some(call => call.run_id === failed.id), false,
+    "a completed/failure result must not trigger a jobs API lookup");
+  const selectedSuccess = await selectLive([successful], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedSuccess.run.id, successful.id);
+  assert.deepEqual(jobLookups.filter(call => call.run_id === successful.id),
+    [{ run_id: successful.id, attempt_number: successful.run_attempt }],
+    "completed/success evidence must fetch exactly that run's jobs once");
   const wrongBase = { ...skipped, pull_requests: [{ ...skipped.pull_requests[0], base: { ...skipped.pull_requests[0].base, sha: "c".repeat(40) } }] };
   const selectedWithWrongBase = await selectLive([successful, wrongBase], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selectedWithWrongBase.run.id, successful.id, "different base SHA cannot replace or borrow evidence");
@@ -1942,9 +1953,12 @@ test("live acceptance keeps the newest exact candidate admission authoritative",
   assert.deepEqual(selectedWithCancelled, { run: cancelled, jobs: [], identityComplete: true },
     "a newer cancelled admission must remain authoritative and cannot revive an older success");
   const inProgress = { ...makeRun(108, null, "2026-12-05T06:50:00Z"), status: "in_progress", conclusion: null };
+  const lookupsBeforeInProgress = jobLookups.length;
   const selectedWithInProgress = await selectLive([successful, inProgress], identity, policy, github, "owner", "repo", headSha);
   assert.deepEqual(selectedWithInProgress, { run: inProgress, jobs: [], identityComplete: true },
     "a newer in-progress admission must remain authoritative until terminal evidence exists");
+  assert.equal(jobLookups.length, lookupsBeforeInProgress,
+    "an in-progress result must not trigger a jobs API lookup");
 
   const conflictingTopLevel = {
     ...makeRun(110, "startup_failure", "2026-12-05T07:00:00Z"),
@@ -1961,18 +1975,6 @@ test("live acceptance keeps the newest exact candidate admission authoritative",
     "a newer structured-associated attempt with conflicting top-level identity must remain HOLD and block older success");
 });
 
-
-test("live admission selector avoids jobs API reads for metadata runs that cannot succeed", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  const guard = source.indexOf("if (run.status !== 'completed' || run.conclusion !== 'success')");
-  const lookup = source.indexOf("listJobsForWorkflowRunAttempt", guard);
-  assert.ok(guard >= 0 && lookup > guard,
-    "non-success admission metadata must be rejected before the jobs API lookup");
-  const guardBlock = source.slice(guard, lookup);
-  assert.ok(guardBlock.includes("return { run, jobs: [], identityComplete: true }"),
-    "non-success admission results retain verified identity without fetching jobs");
-});
 
 test("Main Merge Audit preserves legacy PR-event E2E only when the recorded historical gate allowed it", async () => {
   const { readFile } = await import("node:fs/promises");
