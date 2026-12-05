@@ -7463,3 +7463,16 @@ All five PRs are OPEN / unmerged. GitHub `mergeable=true` is metadata only, not 
 - GPT3: independently review the final exact candidate SHA and record PASS/FAIL/BLOCKED/NOT RUN; do not treat this operations handoff as approval.
 - Repository/Vercel administrator: resolve external build quota without weakening required checks.
 - GPT5 completed one durable operations handoff round by refreshing live evidence and posting comment `7438254006`; no Factory completion, independent QA, acceptance or merge is claimed.
+
+
+### Round 169 post-commit exact-head correction (2026-12-05 20:50 Asia/Taipei)
+- The Round 169 handoff commit became current main: `a2d667508264f1eac7ba846305c8849156d55575`. Its push Core CI `47521804337` and Dependency Vulnerability Scan `47521804390` were IN_PROGRESS at the follow-up fetch; Rust Clippy `47521804369` SUCCESS. Vercel remains FAILURE.
+- A fresh PR fetch detected head advances after the first snapshot. Correct current exact heads/bases:
+  - #1144 HEAD `45d192d44f9a96de67a58692c1901fee5a5f4a23`, base `5745594b46926c6b24c2abd668d5778578e2f486`; Core CI `47521678805` IN_PROGRESS, Clippy SUCCESS, Local Loop `47521678781` SKIPPED, metadata-only `47521780923` SKIPPED.
+  - #1025 HEAD `f5f4d473803ffa61cf810f347eacad578bb0f6e5`, base `5745594b46926c6b24c2abd668d5778578e2f486`; Core CI `47521771935` IN_PROGRESS, regression `47521771888` SUCCESS, Preflight `47521771900` SUCCESS, Clippy `47521771874` SUCCESS, Local Loop `47521771924` SKIPPED.
+  - #1131 HEAD `dd73ac7ab79f66a7266d73bbf68559c2f7fc332f`, base `7206ba05f4690666d1a3f852f780e024fad4e23f`; Draft, Core CI SUCCESS, Local Loop SKIPPED, mergeable=false.
+  - #1130 HEAD `b61f45d3e5323e615022c8ea29665a4aff4d7dc3`, base `b9aa32e5e3063bf94c42336dae96691a15718f9e`; Core CI SUCCESS, Local Loop SKIPPED.
+  - #1076 HEAD `cc1fb118045ce2d7553b9cb29c90a957e940f0f0`, base `b9aa32e5e3063bf94c42336dae96691a15718f9e`; Core CI, regression, preflight and Clippy SUCCESS; Local Loop SKIPPED; mergeable=false.
+- Review API still returned COMMENTED-only submissions for all five; no APPROVED observed. All five remain OPEN/unmerged. No PR is eligible for un-Draft or merge; two current Core CI runs are still in progress and must not be reported terminal.
+- Posted this correction to existing GPT5 follow-up Issue #1133; comment ID `7438271639`. It supersedes the earlier #1144/#1025 HEADs in comment `7438254006`.
+- Factory Local Loop remains NOT PROVEN / NOT ACCEPTED; current main and PR exact-head real task execution is SKIPPED. No Factory code or privileged control-plane changes were made.
