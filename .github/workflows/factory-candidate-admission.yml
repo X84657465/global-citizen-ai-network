@@ -1,9 +1,11 @@
 name: Factory Trusted Candidate Admission
-run-name: "${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('Factory Trusted Candidate Admission metadata-only — PR #{0} — HEAD {1} — BASE {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha) || format('Factory Trusted Candidate Admission — PR #{0} — HEAD {1} — BASE {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha) }}"
+run-name: "${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('Factory Trusted Candidate Admission metadata-only — PR #{0} — HEAD {1} — BASE {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.event.pull_request.base.sha) || format('Factory Trusted Candidate Admission — PR #{0} — HEAD {1} — BASE {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.event.pull_request.base.sha) }}"
 
 on:
   pull_request_target:
     branches: [main]
+    # GitHub cannot filter edited events to base changes at trigger time.
+    # Retargeting stays fail-closed until a supported event tests the exact new base.
     types: [opened, synchronize, reopened, ready_for_review, edited]
     paths:
       - .github/workflows/factory-local-loop-windows-validation.yml
@@ -104,9 +106,10 @@ jobs:
         working-directory: candidate
     steps:
       - name: Checkout trusted base policy
+        # Use the immutable PR event base SHA consistently for checkout and admission evidence.
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
           fetch-depth: 1
 
@@ -123,7 +126,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $actual = (git rev-parse HEAD).Trim()
-          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:GITHUB_SHA -or $actual -cne $env:EXPECTED_BASE_SHA) {
+          if ($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_BASE_SHA) {
             throw "Trusted base checkout does not match the workflow revision and event base SHA."
           }
           node --test tests/agent-factory-local-sandbox.test.mjs
@@ -133,6 +136,41 @@ jobs:
           '@
           $tapVerifierSource | node --input-type=module -
           if ($LASTEXITCODE -ne 0) { throw "Trusted TAP parser accepted all-skipped or zero-test evidence." }
+
+      - name: Write immutable trusted admission base binding
+        working-directory: .
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          ACTUAL_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ($env:ACTUAL_BASE_SHA -cne $env:PR_BASE_SHA -or $env:ACTUAL_BASE_SHA -notmatch '^[0-9a-f]{40}$' -or
+              $env:PR_HEAD_SHA -notmatch '^[0-9a-f]{40}$' -or $env:PR_NUMBER -notmatch '^[1-9][0-9]*$') {
+            throw "Trusted admission actual base SHA does not match the event base SHA."
+          }
+          $manifest = [ordered]@{
+            schema = "gcan.trusted-candidate-admission-binding.v1"
+            repository = $env:GITHUB_REPOSITORY
+            workflow_path = ".github/workflows/factory-candidate-admission.yml"
+            event = "pull_request_target"
+            run_id = [long]$env:GITHUB_RUN_ID
+            run_attempt = [int]$env:GITHUB_RUN_ATTEMPT
+            pr_number = [long]$env:PR_NUMBER
+            head_sha = $env:PR_HEAD_SHA
+            base_sha = $env:ACTUAL_BASE_SHA
+          } | ConvertTo-Json -Depth 4
+          $manifestPath = Join-Path $env:RUNNER_TEMP "trusted-admission-binding.json"
+          [System.IO.File]::WriteAllText($manifestPath, $manifest + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+
+      - name: Upload immutable trusted admission base binding
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-admission-binding-run-${{ github.run_id }}-attempt-${{ github.run_attempt }}-pr-${{ github.event.pull_request.number }}-head-${{ github.event.pull_request.head.sha }}-base-${{ github.event.pull_request.base.sha }}
+          path: ${{ runner.temp }}/trusted-admission-binding.json
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Checkout exact admitted candidate without persisted credentials
         uses: actions/checkout@v5
@@ -163,13 +201,13 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or $actual -cne $env:EXPECTED_HEAD) {
             throw "Checked-out source does not match the exact admitted PR HEAD."
           }
-          Write-Host "FACTORY_TRUSTED_BASE_ADMISSION=$env:GITHUB_SHA"
+          Write-Host "FACTORY_TRUSTED_BASE_ADMISSION=$env:EXPECTED_BASE_SHA"
           Write-Host "FACTORY_EXACT_CANDIDATE_HEAD=$actual"
 
       - name: Resolve OIDC validation scope
         env:
           GH_TOKEN: ${{ github.token }}
-          EXPECTED_BASE: ${{ github.sha }}
+          EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
@@ -287,6 +325,7 @@ jobs:
           }
 
       - name: Run Windows Factory regression and scoped OIDC authorization tests
+        id: run-windows-factory-tests
         run: |
           $ErrorActionPreference = "Stop"
           $testPaths = @(
@@ -331,25 +370,55 @@ jobs:
             throw "OIDC validation scope was not resolved."
           }
           $tapPath = Join-Path $env:RUNNER_TEMP "factory-admission-tests.tap"
+          # A crash may leave only this numeric-diagnostics placeholder. It is
+          # never published under the trusted TAP evidence name.
+          $summaryPath = Join-Path $env:RUNNER_TEMP "factory-admission-diagnostics.txt"
+          [System.IO.File]::WriteAllText($summaryPath, "FACTORY_ADMISSION_TAP_DIAGNOSTICS status=not_completed", [System.Text.UTF8Encoding]::new($false))
+          [System.IO.File]::AppendAllText($env:GITHUB_OUTPUT, "diagnostics_generated=true" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
           # Windows PowerShell redirection defaults to UTF-16LE; the trusted parser reads UTF-8.
-          $tapLines = @(node --test --test-reporter=tap @testPaths)
+          $tapLines = @(node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths)
           $testExitCode = $LASTEXITCODE
           [System.IO.File]::WriteAllLines($tapPath, [string[]]$tapLines, [System.Text.UTF8Encoding]::new($false))
-          if ($testExitCode -ne 0) { throw "Windows Factory regression or scoped OIDC authorization tests failed." }
+          if ($testExitCode -ne 0) {
+            # Candidate TAP is untrusted. Log only bounded numeric diagnostics;
+            # they do not replace the trusted verifier or change acceptance.
+            $tapCounts = @{}
+            foreach ($tapLine in $tapLines) {
+              $count = [regex]::Match([string]$tapLine, '^# (tests|pass|fail|cancelled|skipped|todo) ([0-9]{1,7})$')
+              if ($count.Success) { $tapCounts[$count.Groups[1].Value] = [int]$count.Groups[2].Value }
+            }
+            $counts = @("tests", "pass", "fail", "cancelled", "skipped", "todo") | ForEach-Object {
+              if ($tapCounts.ContainsKey($_)) { "$_=$($tapCounts[$_])" } else { "$_=unknown" }
+            }
+            $summary = "FACTORY_ADMISSION_TAP_DIAGNOSTICS exit_code={0} {1}" -f $testExitCode, ($counts -join " ")
+            [System.IO.File]::WriteAllText($summaryPath, $summary, [System.Text.UTF8Encoding]::new($false))
+            Write-Host $summary
+            throw "Windows Factory regression or scoped OIDC authorization tests failed."
+          }
           if (-not (Test-Path -LiteralPath $tapPath -PathType Leaf)) { throw "Windows Factory TAP report was not created." }
 
       - name: Name candidate TAP report
         id: tap-name
+        if: steps.run-windows-factory-tests.outcome == 'success'
         run: '"name=factory-admission-tap-${env:GITHUB_RUN_ID}-${env:GITHUB_RUN_ATTEMPT}" >> $env:GITHUB_OUTPUT'
         shell: pwsh
 
       - name: Upload candidate TAP report
         id: upload-tap
-        if: success()
+        if: steps.run-windows-factory-tests.outcome == 'success' && steps.tap-name.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.tap-name.outputs.name }}
           path: ${{ runner.temp }}/factory-admission-tests.tap
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload candidate admission failure summary
+        if: failure() && steps.run-windows-factory-tests.outcome == 'failure' && steps.run-windows-factory-tests.outputs.diagnostics_generated == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-admission-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-admission-diagnostics.txt
           if-no-files-found: error
           retention-days: 1
 
@@ -407,7 +476,7 @@ jobs:
       - name: Checkout immutable trusted verifier
         uses: actions/checkout@v5
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
           fetch-depth: 1
 
@@ -418,9 +487,11 @@ jobs:
           package-manager-cache: false
 
       - name: Verify trusted parser matches immutable base
+        env:
+          EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           $ErrorActionPreference = "Stop"
-          $expected = (git rev-parse "$($env:GITHUB_SHA):lib/agent-factory-local-sandbox.mjs").Trim()
+          $expected = (git rev-parse "$($env:EXPECTED_BASE_SHA):lib/agent-factory-local-sandbox.mjs").Trim()
           if ($LASTEXITCODE -ne 0) { throw "Could not resolve trusted parser blob from immutable base." }
           $actual = (git hash-object lib/agent-factory-local-sandbox.mjs).Trim()
           if ($LASTEXITCODE -ne 0 -or $actual -cne $expected) { throw "Trusted parser differs from immutable base blob." }

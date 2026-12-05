@@ -1,3 +1,7 @@
+// Versioned identity contract used by post-merge audit to select the policy in force at merge time.
+const TRUSTED_ADMISSION_IDENTITY_CONTRACT = "strict-v1";
+const TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT = "binding-v1";
+
 const FACTORY_ACCEPTANCE_EXACT_PATHS = new Set([
   ".github/workflows/agent-task-preflight.yml",
   ".github/workflows/factory-exact-head-linux-regression.yml",
@@ -129,15 +133,31 @@ function isCandidateAdmissionPolicyApplicable(changedFiles) {
 const REQUIRED_CANDIDATE_ADMISSION_JOBS = [
   {
     "name": "Generate candidate admission policy TAP — GitHub-hosted",
-    "steps": [
+    "steps": []
+  },
+  {
+    "name": "Candidate admission policy regression — GitHub-hosted",
+    // The job can succeed without validating TAP when the producer reports
+    // that the lane is not applicable. Require the verification step itself.
+    "steps": ["Verify candidate-controlled TAP in isolated job"]
+  }
+];
+
+// Immutable regression fixture for the pre-relaxation TAP evidence contract.
+// The merge audit loads the actual policy module from each PR's immutable merge-base;
+// this fixture keeps the known pre-relaxation contract covered by unit tests.
+const REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS = [
+  {
+    name: "Generate candidate admission policy TAP — GitHub-hosted",
+    steps: [
       "Resolve candidate policy-lane applicability against stable PR identity",
       "Run candidate admission policy regression tests with TAP evidence",
       "Upload candidate admission policy TAP"
     ]
   },
   {
-    "name": "Candidate admission policy regression — GitHub-hosted",
-    "steps": [
+    name: "Candidate admission policy regression — GitHub-hosted",
+    steps: [
       "Require successful candidate TAP producer and explicit applicability",
       "Checkout trusted base TAP verifier",
       "Verify immutable trusted parser",
@@ -248,6 +268,20 @@ function evaluateAcceptance(input) {
         failures.push({ code: "CANDIDATE_POLICY_JOB_NOT_SUCCESS", detail: required.name + ": exact-run successful evidence required." });
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
+      // The Jobs API may omit or lag step projections for a successful job.
+      // An explicitly unsuccessful or duplicate critical step is not missing
+      // evidence: it contradicts the job summary and must keep the Gate closed.
+      const criticalSteps = REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS
+        .find(previous => previous.name === required.name)?.steps
+        .filter(name => !required.steps.includes(name)) ?? [];
+      for (const name of criticalSteps) {
+        const projected = steps.filter(step => step?.name === name);
+        if (projected.length > 1 || projected.some(step =>
+          typeof step.conclusion === "string" && step.conclusion !== "" && step.conclusion !== "success")) {
+          failures.push({ code: "CANDIDATE_POLICY_STEP_NOT_SUCCESS",
+            detail: required.name + ": " + name + ": projected evidence contradicts the successful job." });
+        }
+      }
       for (const name of required.steps) {
         const matches = steps.filter(step => step?.name === name);
         if (matches.length !== 1 || matches[0].status !== "completed" || matches[0].conclusion !== "success") {
@@ -269,6 +303,14 @@ function evaluateAcceptance(input) {
         !Number.isSafeInteger(admission.runAttempt) || admission.runAttempt < 1) {
       failures.push({ code: "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID",
         detail: "Trusted candidate admission must bind the exact PR HEAD to a pull_request_target run executed from the exact base SHA and workflow path." });
+    }
+    if (admission.identityComplete === false) {
+      failures.push({ code: "CANDIDATE_ADMISSION_TOP_LEVEL_IDENTITY_INVALID",
+        detail: "The newest structured Admission attempt does not match the trusted top-level head branch and repository identity." });
+    }
+    if (admission.bindingVerified !== true) {
+      failures.push({ code: "CANDIDATE_ADMISSION_BINDING_INVALID",
+        detail: "The exact Admission run attempt must have one valid immutable base/head binding artifact." });
     }
     if (admission.status !== "completed" || admission.conclusion !== "success") {
       failures.push({ code: "CANDIDATE_ADMISSION_NOT_SUCCESS",
@@ -435,8 +477,16 @@ function matchesTrustedCandidateAdmissionRun(run, identity) {
   if (typeof run?.display_title === "string" &&
       run.display_title.startsWith("Factory Trusted Candidate Admission metadata-only — ")) return false;
   if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      run.head_branch !== headRef ||
       normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
-      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return false;
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
+      !Number.isSafeInteger(run.repository?.id) || run.repository.id !== baseRepoId ||
+      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") || !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+      typeof headRef !== "string" || headRef.length === 0 ||
+      typeof baseRef !== "string" || baseRef.length === 0 ||
+      !Number.isSafeInteger(headRepoId) || headRepoId < 1 ||
+      !Number.isSafeInteger(baseRepoId) || baseRepoId < 1 || headRepoId !== baseRepoId) return false;
 
   const nestedAssociations = Array.isArray(run.pull_requests) ? run.pull_requests : [];
   if (nestedAssociations.length > 0) {
@@ -463,6 +513,56 @@ function matchesTrustedCandidateAdmissionRun(run, identity) {
     " — HEAD " + headSha + " — BASE " + baseSha;
 }
 
+// Frozen compatibility matcher for post-merge audits. Historical runs must be
+// evaluated under the identity contract that existed before top-level branch/repository
+// fields became mandatory. This does not authorize new candidate admissions.
+function matchesHistoricalTrustedCandidateAdmissionRun(run, identity) {
+  const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
+  if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return false;
+
+  const nestedAssociations = Array.isArray(run.pull_requests) ? run.pull_requests : [];
+  if (nestedAssociations.length > 0) {
+    if (!Number.isSafeInteger(prNumber) || prNumber < 1 ||
+        !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+        typeof headRef !== "string" || headRef.length === 0 ||
+        typeof baseRef !== "string" || baseRef.length === 0 ||
+        !Number.isSafeInteger(headRepoId) || !Number.isSafeInteger(baseRepoId) ||
+        headRepoId !== baseRepoId) return false;
+    const samePull = nestedAssociations.filter(candidate => candidate?.number === prNumber);
+    return samePull.length === 1 &&
+      samePull[0].head?.ref === headRef &&
+      samePull[0].base?.ref === baseRef &&
+      samePull[0].base?.sha === baseSha &&
+      samePull[0].head?.repo?.id === headRepoId &&
+      samePull[0].base?.repo?.id === baseRepoId;
+  }
+  return run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber +
+    " — HEAD " + headSha + " — BASE " + baseSha;
+}
+
+async function selectHistoricalCandidateAdmissionRun(runs, identity, selectAttempt) {
+  const { prNumber, headSha, baseSha } = identity || {};
+  if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") ||
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
+    throw new TypeError("Complete historical candidate admission evidence is required.");
+  }
+  const matching = runs.filter(run => matchesHistoricalTrustedCandidateAdmissionRun(run, identity));
+  return matching.length ? selectAttempt(matching) : null;
+}
+
+function isMetadataOnlyTrustedCandidateAdmissionRun(run) {
+  // The trusted admission workflow marks only metadata-only PR edits in its
+  // server-generated run title. A skipped required run without this marker
+  // remains evidence and must shadow older success so acceptance fails closed.
+  return run?.event === "pull_request_target" &&
+    normalizeWorkflowPath(run.path) === ".github/workflows/factory-candidate-admission.yml" &&
+    typeof run.display_title === "string" &&
+    run.display_title.startsWith("METADATA-ONLY — Factory Trusted Candidate Admission — PR #");
+}
+
 async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
   const { prNumber, headSha, baseSha } = identity || {};
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
@@ -470,12 +570,113 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
       !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
-  const matching = runs.filter(run => matchesTrustedCandidateAdmissionRun(run, identity));
+  const matching = runs.filter(run =>
+    !isMetadataOnlyTrustedCandidateAdmissionRun(run) && matchesTrustedCandidateAdmissionRun(run, identity));
   return matching.length ? selectAttempt(matching) : null;
 }
 
-// Additive cutover API: order exact structured attempts before checking
-// top-level identity, so conflicting newer evidence remains visible to the Gate.
+function candidateAdmissionBindingArtifactName({ runId, runAttempt, prNumber, headSha, baseSha }) {
+  if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(runAttempt) || runAttempt < 1 ||
+      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") || !/^[0-9a-f]{40}$/i.test(baseSha || "")) {
+    throw new TypeError("Complete immutable candidate admission binding identity is required.");
+  }
+  return `factory-admission-binding-run-${runId}-attempt-${runAttempt}-pr-${prNumber}-head-${headSha}-base-${baseSha}`;
+}
+
+// Classify only the workflow source fetched from the immutable PR base SHA.
+// The legacy contract is narrowly recognized by its complete trusted TAP + SQLite
+// evidence path and absence of every binding-v1 producer marker. Unknown or partial
+// workflow shapes fail closed instead of silently downgrading the evidence contract.
+function classifyTrustedAdmissionBindingContract(source) {
+  if (typeof source !== "string" || source.length === 0 || source.length > 131072) return null;
+  const legacyAnchors = [
+    "name: Factory Trusted Candidate Admission",
+    "Checkout trusted base policy",
+    "Verify admission policy from trusted base before candidate checkout",
+    "Upload candidate TAP report",
+    "Execute and reopen one SQLite-backed Factory task",
+    "Isolated trusted TAP verification",
+    "Validate candidate TAP using isolated trusted parser",
+  ];
+  if (!legacyAnchors.every(anchor => source.includes(anchor))) return null;
+  const bindingMarkers = [
+    "Write immutable trusted admission base binding",
+    "Upload immutable trusted admission base binding",
+    "gcan.trusted-candidate-admission-binding.v1",
+    "factory-admission-binding-run-",
+  ];
+  const present = bindingMarkers.filter(marker => source.includes(marker)).length;
+  if (present === bindingMarkers.length) return "binding-v1";
+  if (present === 0) return "legacy-v0";
+  return null;
+}
+
+// The name is an index, not the binding itself. Validate the immutable manifest.
+function matchesCandidateAdmissionBindingManifest(text, repository, identity) {
+  try {
+    candidateAdmissionBindingArtifactName(identity);
+    if (typeof text !== "string" || text.length > 8192 || typeof repository !== "string" || !repository) return false;
+    const manifest = JSON.parse(text);
+    const expected = {
+      schema: "gcan.trusted-candidate-admission-binding.v1",
+      repository,
+      workflow_path: ".github/workflows/factory-candidate-admission.yml",
+      event: "pull_request_target",
+      run_id: identity.runId,
+      run_attempt: identity.runAttempt,
+      pr_number: identity.prNumber,
+      head_sha: identity.headSha,
+      base_sha: identity.baseSha,
+    };
+    return manifest !== null && typeof manifest === "object" && !Array.isArray(manifest) &&
+      Object.keys(manifest).length === Object.keys(expected).length &&
+      Object.entries(expected).every(([key, value]) => Object.hasOwn(manifest, key) && manifest[key] === value);
+  } catch {
+    return false;
+  }
+}
+
+// Gate and audit run on trusted Ubuntu hosts. Never extract archive paths to
+// the workspace; read only the single expected file, with bounded output/time.
+async function readCandidateAdmissionBindingZip(data) {
+  const [{ mkdtempSync, writeFileSync, rmSync }, { tmpdir }, { join }, { execFileSync }] =
+    await Promise.all([import("node:fs"), import("node:os"), import("node:path"), import("node:child_process")]);
+  const bytes = Buffer.from(data);
+  if (bytes.length < 1 || bytes.length > 65536) throw new Error("Invalid binding archive size");
+  const directory = mkdtempSync(join(tmpdir(), "gcan-admission-binding-"));
+  try {
+    const archive = join(directory, "binding.zip");
+    writeFileSync(archive, bytes, { flag: "wx" });
+    const options = { encoding: "utf8", timeout: 5000, maxBuffer: 8192, stdio: ["ignore", "pipe", "pipe"] };
+    const entries = execFileSync("unzip", ["-Z1", archive], options).trimEnd().split(/\r?\n/);
+    if (entries.length !== 1 || entries[0] !== "trusted-admission-binding.json") throw new Error("Unexpected binding archive entries");
+    return execFileSync("unzip", ["-p", archive, "trusted-admission-binding.json"], options);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+async function verifyCandidateAdmissionBindingArtifact(github, owner, repo, artifact, identity,
+    readManifest = readCandidateAdmissionBindingZip) {
+  if (!artifact || artifact.name !== candidateAdmissionBindingArtifactName(identity) ||
+      artifact.expired !== false || !Number.isSafeInteger(artifact.id) || artifact.id < 1 ||
+      !Number.isSafeInteger(artifact.size_in_bytes) || artifact.size_in_bytes < 1 || artifact.size_in_bytes > 65536) return false;
+  try {
+    const response = await github.rest.actions.downloadArtifact({
+      owner, repo, artifact_id: artifact.id, archive_format: "zip",
+      request: { signal: AbortSignal.timeout(15000) },
+    });
+    return matchesCandidateAdmissionBindingManifest(await readManifest(response.data), owner + "/" + repo, identity);
+  } catch {
+    return false;
+  }
+}
+
+
+// Match only structured PR association fields here. Live acceptance checks the
+// run's top-level repository/ref separately after ordering so a newer conflict
+// remains visible as HOLD evidence instead of disappearing behind an older pass.
 function matchesTrustedCandidateAdmissionAssociationRun(run, identity) {
   const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
   if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
@@ -500,7 +701,7 @@ async function selectStructuredCandidateAdmissionRun(runs, identity, selectAttem
   if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
       !/^[0-9a-f]{40}$/i.test(headSha || "") ||
       !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
-    throw new TypeError("Complete trusted candidate admission run evidence is required.");
+    throw new TypeError("Complete structured trusted candidate admission evidence is required.");
   }
   const matching = runs.filter(run => matchesTrustedCandidateAdmissionAssociationRun(run, identity));
   return matching.length ? selectAttempt(matching) : null;
@@ -513,4 +714,36 @@ function hasTrustedCandidateAdmissionTopLevelIdentity(run, identity) {
     run.repository.id === baseRepoId;
 }
 
-module.exports = { selectStructuredCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+// Additive cutover API: order exact structured attempts before checking
+// top-level identity, so conflicting newer evidence remains visible to the Gate.
+module.exports = {
+  TRUSTED_ADMISSION_IDENTITY_CONTRACT,
+  TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT,
+  classifyTrustedAdmissionBindingContract,
+  candidateAdmissionBindingArtifactName,
+  matchesCandidateAdmissionBindingManifest,
+  verifyCandidateAdmissionBindingArtifact,
+  matchesTrustedCandidateAdmissionAssociationRun,
+  selectStructuredCandidateAdmissionRun,
+  hasTrustedCandidateAdmissionTopLevelIdentity,
+  REQUIRED_FACTORY_STEPS,
+  REQUIRED_CANDIDATE_ADMISSION_JOBS,
+  REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS,
+  isCandidateAdmissionPolicyApplicable,
+  isFactoryCandidateAdmissionApplicable,
+  matchesRequiredJobName,
+  REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS,
+  REQUIRED_CI_JOBS,
+  REQUIRED_FACTORY_JOB,
+  evaluateAcceptance,
+  isFactoryAcceptanceApplicable,
+  isMetadataOnlyCiRun,
+  matchesPullRequestRun,
+  matchesTrustedCandidateAdmissionRun,
+  matchesHistoricalTrustedCandidateAdmissionRun,
+  isNoopSkippedWorkflowRun,
+  normalizeWorkflowPath,
+  isMetadataOnlyTrustedCandidateAdmissionRun,
+  selectCandidateAdmissionRun,
+  selectHistoricalCandidateAdmissionRun,
+};

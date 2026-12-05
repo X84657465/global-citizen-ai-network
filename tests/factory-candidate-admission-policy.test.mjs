@@ -139,8 +139,20 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
   const scalar = workflow.split("\n").find(line => line.startsWith("run-name: "))?.slice("run-name: ".length);
   // JSON string syntax is the YAML double-quoted scalar subset used here. This
   // test also runs in a TAP job without npm dependencies.
-  assert.equal(JSON.parse(scalar),
-    "${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('Factory Trusted Candidate Admission metadata-only — PR #{0} — HEAD {1} — BASE {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha) || format('Factory Trusted Candidate Admission — PR #{0} — HEAD {1} — BASE {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha) }}");
+  const runNameExpression = JSON.parse(scalar);
+  assert.match(runNameExpression, /github\.event\.action == 'edited' && !github\.event\.changes\.base\.ref\.from/,
+    "only eligible metadata edits receive the explicit marker");
+  assert.match(runNameExpression, /Factory Trusted Candidate Admission metadata-only/);
+  assert.ok(runNameExpression.includes("github.event.pull_request.base.sha"),
+    "candidate identity is bound to the immutable event base SHA");
+  const admissionJobStart = workflow.indexOf("  windows-candidate-admission:");
+  const trustedTapJobStart = workflow.indexOf("  windows-trusted-tap-verification:", admissionJobStart);
+  assert.ok(admissionJobStart >= 0 && trustedTapJobStart > admissionJobStart,
+    "trusted Windows admission job must remain explicitly identifiable");
+  const admissionJob = workflow.slice(admissionJobStart, trustedTapJobStart);
+  assert.match(admissionJob,
+    /if:\s*>-\s*\(github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''\)/,
+    "the job must skip exactly the same metadata-only edited events that receive the marker");
 });
 
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
@@ -215,7 +227,7 @@ test("Windows validation proves regression, supervisor, and durable SQLite read-
     "FACTORY_TRUSTED_WINDOWS_CANDIDATE_ADMISSION_PASSED",
   ]) assert.ok(workflow.includes(marker), "missing admission evidence: " + marker);
   assert.match(workflow, /\$testPaths = @\(/);
-  assert.match(workflow, /node --test --test-reporter=tap @testPaths/);
+  assert.match(workflow, /node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths/);
   assert.match(workflow, /Validate candidate TAP using isolated trusted parser/);
   assert.match(workflow, /parseStrictTapSummary/);
   assert.match(workflow, /TAP_REPORT_PATH/);
@@ -248,8 +260,18 @@ test("Factory publication contract receives explicit syntax validation and path-
     "publication contract must be included in the explicit syntax-check list");
 });
 
+test("trusted admission consistently uses the immutable PR event base SHA", () => {
+  const baseStep = workflow.split("name: Verify admission policy from trusted base before candidate checkout")[1]?.split("name: Checkout exact admitted candidate")[0] ?? "";
+  const verifierStep = workflow.split("name: Verify trusted parser matches immutable base")[1]?.split("name: Require uploaded candidate TAP identity")[0] ?? "";
+  assert.ok(baseStep.includes("EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}"));
+  assert.ok(baseStep.includes("actual -cne $env:EXPECTED_BASE_SHA"));
+  assert.ok(!baseStep.includes("actual -cne $env:GITHUB_SHA"));
+  assert.ok(verifierStep.includes("EXPECTED_BASE_SHA: ${{ github.event.pull_request.base.sha }}"));
+  assert.ok(verifierStep.includes("$env:EXPECTED_BASE_SHA"));
+});
+
 test("trusted admission policy is checked from base before candidate checkout", () => {
-  assert.match(workflow, /name: Checkout trusted base policy\n[\s\S]*?ref: \$\{\{ github.sha \}\}/);
+  assert.match(workflow, /name: Checkout trusted base policy\n[\s\S]*?ref: \$\{\{ github.event.pull_request.base.sha \}\}/);
   assert.match(workflow, /working-directory: candidate/);
   assert.match(workflow, /name: Verify admission policy from trusted base before candidate checkout\n        working-directory: \./);
   assert.ok(workflow.indexOf("Verify admission policy from trusted base before candidate checkout") < workflow.indexOf("Checkout exact admitted candidate"));
@@ -417,7 +439,7 @@ test("OIDC admission is candidate-scoped and fails closed when a changed contrac
   assert.ok(scopeStep, "OIDC scope must be resolved before validation");
   assert.match(scopeStep, /compare\/\$\(\$env:EXPECTED_BASE\)\.\.\.\$\(\$env:EXPECTED_HEAD\)/);
   assert.doesNotMatch(scopeStep, /pulls\/\$env:PR_NUMBER\/files/);
-  assert.match(scopeStep, /EXPECTED_BASE: \$\{\{ github.sha \}\}/);
+  assert.match(scopeStep, /EXPECTED_BASE: \$\{\{ github.event.pull_request.base.sha \}\}/);
   assert.match(scopeStep, /EXPECTED_HEAD: \$\{\{ github.event.pull_request.head.sha \}\}/);
   assert.match(scopeStep, /\$pr.changed_files -gt 300/);
   assert.match(scopeStep, /\$changedFiles.Count -ne \$pr.changed_files/);
@@ -498,10 +520,25 @@ test("candidate policy verifier fails closed on producer failure or missing appl
   }
 });
 
-test("Windows TAP evidence is persisted as UTF-8 without losing the native test exit code", () => {
+test("Windows TAP evidence is persisted as UTF-8 and artifacts survive a failing test process", () => {
   const step = workflow.split("name: Run Windows Factory regression and scoped OIDC authorization tests")[1]?.split("name: Validate Windows TAP report with trusted base parser")[0] ?? "";
-  assert.match(step, /\$tapLines = @\(node --test --test-reporter=tap @testPaths\)\n\s+\$testExitCode = \$LASTEXITCODE\n\s+\[System\.IO\.File\]::WriteAllLines\(\$tapPath, \[string\[\]\]\$tapLines, \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/);
+  assert.match(step, /\$tapLines = @\(node --experimental-strip-types --experimental-transform-types --test --test-reporter=tap @testPaths\)\n\s+\$testExitCode = \$LASTEXITCODE\n\s+\[System\.IO\.File\]::WriteAllLines\(\$tapPath, \[string\[\]\]\$tapLines, \[System\.Text\.UTF8Encoding\]::new\(\$false\)\)/);
+  assert.ok(step.indexOf("FACTORY_ADMISSION_TAP_DIAGNOSTICS status=not_completed") >= 0 &&
+    step.indexOf("FACTORY_ADMISSION_TAP_DIAGNOSTICS status=not_completed") < step.indexOf("$tapLines = @("),
+    "a crash leaves a diagnostic summary distinct from trusted TAP evidence");
   assert.doesNotMatch(step, /node --test[^\n]*>\s*\$tapPath/);
+  assert.ok(step.includes("'^# (tests|pass|fail|cancelled|skipped|todo) ([0-9]{1,7})$'"));
+  assert.match(step, /FACTORY_ADMISSION_TAP_DIAGNOSTICS exit_code=/);
+  const nameStep = workflow.split("name: Name candidate TAP report")[1]?.split("name: Upload candidate TAP report")[0] ?? "";
+  const uploadStep = workflow.split("name: Upload candidate TAP report")[1]?.split("name: Upload candidate admission failure summary")[0] ?? "";
+  const failureUpload = workflow.split("name: Upload candidate admission failure summary")[1]?.split("name: Exercise desktop supervisor harness")[0] ?? "";
+  assert.match(nameStep, /if: steps\.run-windows-factory-tests\.outcome == 'success'/);
+  assert.match(uploadStep, /if: steps\.run-windows-factory-tests\.outcome == 'success'/);
+  assert.doesNotMatch(uploadStep, /always\(\)|failure\(\)/);
+  assert.match(failureUpload, /if: failure\(\).*diagnostics_generated == 'true'/);
+  assert.match(failureUpload, /factory-admission-diagnostics\.txt/);
+  assert.doesNotMatch(failureUpload, /factory-admission-tests\.tap/);
+  assert.doesNotMatch(step, /FACTORY_ADMISSION_TAP_BEGIN|Write-Host\s+(?:\$_|\$tapLines?)\b/);
 });
 
 test("Windows TAP verification avoids native argument quoting", () => {
@@ -519,7 +556,7 @@ test("candidate tampering cannot modify the verifier or its parser in a fresh tr
   assert.match(verifierJob, /runs-on: windows-latest/);
   assert.match(verifierJob, /uses: actions\/setup-node@v5/);
   assert.match(verifierJob, /node-version: "22\.13\.0"/);
-  assert.match(verifierJob, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(verifierJob, /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
   assert.match(verifierJob, /actions\/download-artifact@v4/);
   assert.match(verifierJob, /parseStrictTapSummary/);
   assert.match(verifierJob, /git hash-object/);
@@ -832,11 +869,12 @@ test("candidate admission preserves valid filenames containing spaces and exact 
   assert.equal(resolveCandidateAdmissionPolicyApplicability({ changedFiles: [".github/workflows/ci.yml"], candidateTestExists: true }).applicable, true);
 });
 
-test("retarget events can validate without letting metadata edits cancel admission", () => {
-  const producer = workflow.split("\n  windows-candidate-admission:\n")[1]?.split("\n  windows-trusted-tap-verification:\n")[0] ?? "";
-  assert.match(producer, /github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''/);
-  assert.match(workflow, /group: .*github\.event\.action == 'edited'.*github\.run_id.*github\.event\.pull_request\.number/);
-  assert.match(workflow, /cancel-in-progress: .*github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''/);
+test("PR metadata edits do not create an admission run that shadows exact-head evidence", () => {
+  const declaration = workflow.match(/^    types: \[([^\]]+)\]/m);
+  assert.deepEqual(declaration?.[1].split(", "), ["opened", "synchronize", "reopened", "ready_for_review", "edited"]);
+  assert.match(workflow, /factory-admission-metadata-\{0\}/);
+  assert.match(workflow, /cancel-in-progress: \$\{\{ github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != '' \}\}/);
+  assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
 });
 
 test("trusted admission verifier uses the name from the successful producer upload", () => {

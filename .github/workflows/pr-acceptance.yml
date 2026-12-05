@@ -137,18 +137,10 @@ jobs:
                 jobs: ci.jobs.map(job => job.name === linux ? { ...job, name: legacy } : job)
               } });
               if (input.candidateAdmissionPolicyApplicable) {
+                // Require verification itself because the job can succeed for a non-applicable lane.
                 const requiredJobs = [
-                  ['Generate candidate admission policy TAP — GitHub-hosted', [
-                    'Resolve candidate policy-lane applicability against stable PR identity',
-                    'Run candidate admission policy regression tests with TAP evidence',
-                    'Upload candidate admission policy TAP'
-                  ]],
-                  ['Candidate admission policy regression — GitHub-hosted', [
-                    'Require successful candidate TAP producer and explicit applicability',
-                    'Checkout trusted base TAP verifier',
-                    'Verify immutable trusted parser',
-                    'Verify candidate-controlled TAP in isolated job'
-                  ]]
+                  ['Generate candidate admission policy TAP — GitHub-hosted', []],
+                  ['Candidate admission policy regression — GitHub-hosted', ['Verify candidate-controlled TAP in isolated job']]
                 ];
                 const succeeded = item => item.status === 'completed' && item.conclusion === 'success';
                 for (const [name, steps] of requiredJobs) {
@@ -594,6 +586,47 @@ jobs:
               if (admissionWorkflow.path !== '.github/workflows/factory-candidate-admission.yml') {
                 throw new Error('Trusted candidate admission workflow path did not match the required workflow.');
               }
+              const trustedAdmissionWorkflowSourceResponse = await github.rest.repos.getContent({
+                owner, repo, path: admissionWorkflow.path, ref: pr.base.sha
+              });
+              const trustedAdmissionWorkflowSource = trustedAdmissionWorkflowSourceResponse.data &&
+                trustedAdmissionWorkflowSourceResponse.data.type === 'file' &&
+                trustedAdmissionWorkflowSourceResponse.data.encoding === 'base64'
+                ? Buffer.from(trustedAdmissionWorkflowSourceResponse.data.content, 'base64').toString('utf8')
+                : null;
+              // The Gate checks out the trusted default-branch policy module, which may
+              // predate this additive classifier export. Keep the compatibility classifier
+              // in the trusted workflow itself and classify only the immutable PR-base source.
+              const classifyTrustedAdmissionBindingContract =
+                typeof policy.classifyTrustedAdmissionBindingContract === 'function'
+                  ? policy.classifyTrustedAdmissionBindingContract
+                  : source => {
+                      if (typeof source !== 'string' || source.length === 0 || source.length > 131072) return null;
+                      const legacyAnchors = [
+                        'name: Factory Trusted Candidate Admission',
+                        'Checkout trusted base policy',
+                        'Verify admission policy from trusted base before candidate checkout',
+                        'Upload candidate TAP report',
+                        'Execute and reopen one SQLite-backed Factory task',
+                        'Isolated trusted TAP verification',
+                        'Validate candidate TAP using isolated trusted parser'
+                      ];
+                      if (!legacyAnchors.every(anchor => source.includes(anchor))) return null;
+                      const bindingMarkers = [
+                        'Write immutable trusted admission base binding',
+                        'Upload immutable trusted admission base binding',
+                        'gcan.trusted-candidate-admission-binding.v1',
+                        'factory-admission-binding-run-'
+                      ];
+                      const present = bindingMarkers.filter(marker => source.includes(marker)).length;
+                      if (present === bindingMarkers.length) return 'binding-v1';
+                      if (present === 0) return 'legacy-v0';
+                      return null;
+                    };
+              const admissionBindingContract = classifyTrustedAdmissionBindingContract(trustedAdmissionWorkflowSource);
+              if (!admissionBindingContract) {
+                throw new Error('Trusted admission workflow at the immutable PR base SHA has an unknown binding contract; refusing evidence downgrade.');
+              }
               const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha, per_page: 100
               });
@@ -602,27 +635,66 @@ jobs:
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
               const matchingAdmissionRuns = admissionRuns.filter(run =>
-                Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
-                typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
-                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
+                typeof policy.matchesTrustedCandidateAdmissionAssociationRun === 'function' &&
+                policy.matchesTrustedCandidateAdmissionAssociationRun(run, admissionIdentity) &&
+                !(typeof policy.isMetadataOnlyTrustedCandidateAdmissionRun === 'function'
+                  ? policy.isMetadataOnlyTrustedCandidateAdmissionRun(run)
+                  : typeof run.display_title === 'string' &&
+                    run.display_title.startsWith('METADATA-ONLY — Factory Trusted Candidate Admission — PR #'))
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              // A metadata-only edited event can create a newer pull_request_target run whose
-              // entire workflow is skipped. It is not an admission attempt and must not mask
-              // an earlier exact-identity result. A run with any executed/failed job remains
-              // authoritative so genuine admission failures continue to block acceptance.
-              let selectedAdmissionRun = null;
-              let selectedAdmissionJobs = [];
-              for (const run of matchingAdmissionRuns) {
-                const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
-                });
-                const jobs = jobsResponse.data.jobs || [];
-                if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
-                    policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
-                selectedAdmissionRun = run;
-                selectedAdmissionJobs = jobs;
-                break;
-              }
+              const verifyLatestAdmissionBinding = async (run, identity) => {
+                  const expectedName = policy.candidateAdmissionBindingArtifactName({
+                    runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
+                    headSha: identity.headSha, baseSha: identity.baseSha
+                  });
+                  const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                    owner, repo, run_id: run.id, per_page: 100
+                  });
+                  const matches = artifacts.filter(artifact => artifact.name === expectedName);
+                  return matches.length === 1 && await policy.verifyCandidateAdmissionBindingArtifact(github, owner, repo, matches[0], {
+                    runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
+                    headSha: identity.headSha, baseSha: identity.baseSha
+                  });
+                };
+              const selectedAdmissionEvidence = typeof policy.selectStructuredCandidateAdmissionRun === 'function'
+                ? await policy.selectStructuredCandidateAdmissionRun(matchingAdmissionRuns, admissionIdentity, async runs => {
+                  const ordered = [...runs].sort((a, b) =>
+                    new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+                  for (const run of ordered) {
+                    if (typeof policy.hasTrustedCandidateAdmissionTopLevelIdentity !== 'function' ||
+                        !policy.hasTrustedCandidateAdmissionTopLevelIdentity(run, admissionIdentity)) {
+                      return { run, jobs: [], identityComplete: false, bindingVerified: false };
+                    }
+                    let jobs = [];
+                    try {
+                      const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                        owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                      });
+                      jobs = (response.data.jobs || []).map(job => ({
+                        name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                        headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                        steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                          name: step.name, status: step.status, conclusion: step.conclusion
+                        })) : []
+                      }));
+                    } catch {
+                      return { run, jobs: [], identityComplete: true, bindingVerified: false };
+                    }
+                    if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
+                        policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
+                    const bindingVerified = run.status === 'completed' && run.conclusion === 'success' && (
+                      admissionBindingContract === 'legacy-v0' ||
+                      (admissionBindingContract === 'binding-v1' &&
+                        typeof policy.candidateAdmissionBindingArtifactName === 'function' &&
+                        typeof policy.verifyCandidateAdmissionBindingArtifact === 'function' &&
+                        await verifyLatestAdmissionBinding(run, admissionIdentity))
+                    );
+                    return { run, jobs, identityComplete: true, bindingVerified, bindingContract: admissionBindingContract };
+                  }
+                  return null;
+                })
+                : null;
+              const selectedAdmissionRun = selectedAdmissionEvidence?.run || null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -633,13 +705,10 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionRun ? pr.base.sha : null,
                 status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
-                jobs: selectedAdmissionJobs.map(job => ({
-                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
-                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
-                    name: step.name, status: step.status, conclusion: step.conclusion
-                  })) : []
-                }))
+                identityComplete: selectedAdmissionEvidence?.identityComplete !== false,
+                bindingVerified: selectedAdmissionEvidence?.bindingVerified === true,
+                bindingContract: selectedAdmissionEvidence?.bindingContract || null,
+                jobs: selectedAdmissionEvidence?.jobs || []
               };
             }
 

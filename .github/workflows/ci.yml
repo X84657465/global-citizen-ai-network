@@ -1431,7 +1431,7 @@ jobs:
 
       - name: Run candidate admission policy regression tests with TAP evidence
         if: steps.applicability.outputs.applicable == 'true'
-        run: node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap"
+        run: node --test --test-reporter=tap tests/factory-candidate-admission-policy.test.mjs > "$RUNNER_TEMP/factory-candidate-policy.tap" || { cat "$RUNNER_TEMP/factory-candidate-policy.tap"; exit 1; }
       - name: Name candidate admission policy TAP
         if: steps.applicability.outputs.applicable == 'true'
         id: tap-name

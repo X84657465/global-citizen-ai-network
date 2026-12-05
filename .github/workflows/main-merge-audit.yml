@@ -41,7 +41,8 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
+            const vm = require('node:vm');
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectStructuredCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun, hasTrustedCandidateAdmissionTopLevelIdentity, candidateAdmissionBindingArtifactName, verifyCandidateAdmissionBindingArtifact } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -53,6 +54,10 @@ jobs:
 
             const prResponse = await github.rest.pulls.get({ owner, repo, pull_number: prNumber });
             const pr = prResponse.data;
+            if (pr.base?.ref !== 'main' || pr.base?.repo?.full_name !== owner + '/' + repo) {
+              core.notice('PR #' + prNumber + ' did not merge into this repository main branch; merge audit is not applicable.');
+              return;
+            }
             if (!pr.merged) {
               core.notice('PR #' + prNumber + ' is not merged; merge audit is not applicable.');
               return;
@@ -64,7 +69,7 @@ jobs:
             }
             const evidenceCutoff = mergedAt;
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
-              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha }) => {
+              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha, verifyAttemptBinding, latestAttemptOnly = false }) => {
               const workflowRuns = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
               })).data.workflow_runs;
@@ -98,7 +103,9 @@ jobs:
               const eligible = [];
               let latestObserved = null;
               for (const run of runs) {
-                for (let attemptNumber = 1; attemptNumber <= run.run_attempt; attemptNumber += 1) {
+                const attemptNumbers = latestAttemptOnly ? [run.run_attempt] :
+                  Array.from({ length: run.run_attempt }, (_, index) => index + 1);
+                for (const attemptNumber of attemptNumbers) {
                   let attempt;
                   let jobs;
                   try {
@@ -130,6 +137,7 @@ jobs:
                     status: attempt.status || 'unknown', conclusion: attempt.conclusion || null,
                     completedAt: attemptCompletionEvidence || null,
                     completionEvidenceSource: attempt.completed_at != null ? 'completed_at' : 'updated_at',
+                    bindingVerified: typeof verifyAttemptBinding === 'function' ? false : null,
                     jobs: []
                   };
                   const selectedJobs = jobs
@@ -163,6 +171,12 @@ jobs:
                     });
                   });
                   if (attemptBeforeMerge && jobsBeforeMerge && completeJobSet && stepsComplete) {
+                    if (event === 'pull_request_target' &&
+                        normalizeWorkflowPath(workflowPath) === '.github/workflows/factory-candidate-admission.yml' &&
+                        typeof verifyAttemptBinding === 'function') {
+                      summary.bindingVerified = await verifyAttemptBinding(run, attemptNumber, attemptStartedAt, attemptCompletedAt);
+                      if (!summary.bindingVerified) continue;
+                    }
                     eligible.push({ summary, completedAt: attemptCompletedAt });
                   }
                 }
@@ -206,6 +220,9 @@ jobs:
             };
             let mergedBaseSha = null;
             let historicalGate = null;
+            let historicalAdmissionPolicy = null;
+            let historicalPolicyReadFailed = false;
+            let historicalPolicy = null;
             let historicalAdmissionDeployed = false;
             const readTrustedFile = async (file, ref) => {
               try {
@@ -223,8 +240,32 @@ jobs:
               mergedBaseSha = await resolveMergedBase();
               if (mergedBaseSha) {
                 historicalGate = await readTrustedFile('.github/workflows/pr-acceptance.yml', mergedBaseSha);
-                // The deployed gate defines applicability even if its required workflow is missing.
+                // The deployed Gate defines applicability even when its workflow policy is missing.
+                // The immutable policy source selects the identity contract that existed at merge time;
+                // never apply today's stricter matcher retroactively to a legacy admission run.
                 historicalAdmissionDeployed = !!historicalGate?.includes('candidateAdmissionApplicable');
+                try {
+                  historicalAdmissionPolicy = await readTrustedFile('scripts/pr-acceptance-policy.cjs', mergedBaseSha);
+                  // The immutable Gate revision determines whether candidate TAP requirements apply.
+                  // Load only trusted policy code from that exact revision and only for that lane.
+                  if (historicalAdmissionPolicy &&
+                      (prNumber === 929 || historicalGate?.includes('candidateAdmissionPolicyApplicable'))) {
+                    const historicalPolicyModule = { exports: {} };
+                    const historicalPolicySource = historicalAdmissionPolicy;
+                    vm.runInNewContext(historicalPolicySource, {
+                      module: historicalPolicyModule,
+                      exports: historicalPolicyModule.exports
+                    }, { timeout: 1000 });
+                    historicalPolicy = historicalPolicyModule.exports;
+                  } else if (!historicalAdmissionPolicy &&
+                      (prNumber === 929 || historicalGate?.includes('candidateAdmissionPolicyApplicable'))) {
+                    historicalPolicyReadFailed = true;
+                    core.warning('Could not load historical TAP requirements from the trusted revision.');
+                  }
+                } catch {
+                  historicalPolicyReadFailed = true;
+                  core.warning('Could not load historical TAP requirements from the trusted revision.');
+                }
               }
             } catch {
               core.warning('Could not retrieve trusted merge base or its deployed policy.');
@@ -255,7 +296,19 @@ jobs:
             const candidateAdmissionPolicyApplicable =
               (prNumber === 929 || !!historicalGate?.includes('candidateAdmissionPolicyApplicable')) &&
               (!admissionFilesComplete || isCandidateAdmissionPolicyApplicable(admissionChangedPaths));
-            const requiredPolicyJobs = candidateAdmissionPolicyApplicable ? REQUIRED_CANDIDATE_ADMISSION_JOBS : [];
+            const historicalCandidateAdmissionJobs = historicalPolicy?.REQUIRED_CANDIDATE_ADMISSION_JOBS;
+            // PR #929 bootstrapped this lane before the policy module exported historical
+            // requirements. Preserve its exact original contract as an explicit frozen exception.
+            const requiredCandidateAdmissionJobs = prNumber === 929
+              ? REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS
+              : historicalCandidateAdmissionJobs;
+            const historicalCandidateAdmissionPolicyAvailable =
+              Array.isArray(requiredCandidateAdmissionJobs) && requiredCandidateAdmissionJobs.length > 0;
+            // Missing historical requirements are a policy failure, not a control-flow exception:
+            // continue through the normal acceptance evaluator so the PR/head incident is persisted.
+            const requiredPolicyJobs = candidateAdmissionPolicyApplicable && historicalCandidateAdmissionPolicyAvailable
+              ? requiredCandidateAdmissionJobs
+              : [];
             const ciAttempt = await selectPreMergeAttempt({
               workflow, workflowPath: '.github/workflows/ci.yml', event: 'pull_request',
               headSha, headBranch: pr.head.ref,
@@ -372,14 +425,103 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
-              const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
+              const bindingContractEnabled = /(?:^|\n)\s*const TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT\s*=\s*"binding-v1"\s*;/.test(historicalAdmissionPolicy || '');
+              const hasExplicitBindingContract = historicalAdmissionPolicy?.includes('TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT');
+              const bindingHelpersAvailable = typeof candidateAdmissionBindingArtifactName === 'function' &&
+                typeof verifyCandidateAdmissionBindingArtifact === 'function';
+              const historicalAdmissionArtifacts = new Map();
+              const verifyHistoricalBinding = bindingContractEnabled && bindingHelpersAvailable
+                ? async (run, attemptNumber, startedAt, completedAt) => {
+                    const identity = { runId: run.id, runAttempt: attemptNumber, prNumber, headSha, baseSha: mergedBaseSha };
+                    const expectedName = candidateAdmissionBindingArtifactName(identity);
+                    try {
+                      if (!historicalAdmissionArtifacts.has(run.id)) {
+                        historicalAdmissionArtifacts.set(run.id, await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                          owner, repo, run_id: run.id, per_page: 100
+                        }));
+                      }
+                      const matches = historicalAdmissionArtifacts.get(run.id).filter(artifact => artifact.name === expectedName);
+                      if (matches.length !== 1) return false;
+                      const artifact = matches[0];
+                      const timestamp = Date.parse(artifact.created_at || '');
+                      return Number.isFinite(timestamp) && startedAt <= timestamp &&
+                        timestamp <= completedAt && timestamp <= evidenceCutoff &&
+                        await verifyCandidateAdmissionBindingArtifact(github, owner, repo, artifact, identity);
+                    } catch {
+                      return false;
+                    }
+                  }
+                : null;
+              const historicalAdmissionIdentityContract = /(?:^|\n)\s*const TRUSTED_ADMISSION_IDENTITY_CONTRACT\s*=\s*"strict-v1"\s*;/.test(historicalAdmissionPolicy || '');
+              const hasExplicitAdmissionIdentityContract = historicalAdmissionPolicy?.includes('TRUSTED_ADMISSION_IDENTITY_CONTRACT');
+              const selectAdmissionRun = historicalAdmissionPolicy &&
+                (!hasExplicitAdmissionIdentityContract || historicalAdmissionIdentityContract) &&
+                (!hasExplicitBindingContract || (bindingContractEnabled && !!verifyHistoricalBinding))
+                ? (historicalAdmissionIdentityContract ? selectStructuredCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun)
+                : null;
+              const admissionIdentity = {
                 prNumber, headSha, baseSha: mergedBaseSha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
-              }, matchingRuns => selectPreMergeAttempt({
-                workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
-                headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
-                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
-              })) : null;
+              };
+              const selectAdmissionAttempt = async matchingRuns => {
+                if (!historicalAdmissionIdentityContract) {
+                  return selectPreMergeAttempt({
+                    workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                    headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                    requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns,
+                    verifyAttemptBinding: verifyHistoricalBinding || undefined
+                  });
+                }
+                // Strict-v1 must preserve the newest structured attempt even when its
+                // top-level repository/ref identity conflicts. Never fall back to an older
+                // successful run or earlier attempt after a newer failure/incomplete result.
+                const ordered = matchingRuns
+                  .filter(run => !isMetadataOnlyTrustedCandidateAdmissionRun(run))
+                  .sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+                for (const run of ordered) {
+                  // A run created after the merge cannot contain any pre-merge attempt.
+                  const runCreatedAt = Date.parse(run.created_at || '');
+                  if (Number.isFinite(runCreatedAt) && runCreatedAt > evidenceCutoff) continue;
+                  const identityComplete = hasTrustedCandidateAdmissionTopLevelIdentity(run, admissionIdentity);
+                  for (let attemptNumber = run.run_attempt; attemptNumber >= 1; attemptNumber -= 1) {
+                    // Do not skip an attempt unless trusted timestamps prove it began after merge.
+                    const unknown = { runId: run.id, runAttempt: attemptNumber, headSha,
+                      identityComplete, bindingVerified: false, status: 'attempt_timing_unverified', jobs: [] };
+                    let metadata;
+                    try {
+                      const response = await github.request(
+                        'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}',
+                        { owner, repo, run_id: run.id, attempt_number: attemptNumber,
+                          headers: { accept: 'application/vnd.github+json' } }
+                      );
+                      metadata = response.data;
+                    } catch {
+                      return unknown;
+                    }
+                    if (!metadata || metadata.id !== run.id || metadata.run_attempt !== attemptNumber ||
+                        metadata.head_sha !== headSha || metadata.event !== 'pull_request_target' ||
+                        normalizeWorkflowPath(metadata.path) !== admissionWorkflow.path ||
+                        metadata.display_title !== run.display_title) return unknown;
+                    // An original run timestamp cannot date a later rerun.
+                    const startedAt = Date.parse(metadata.run_started_at ||
+                      (attemptNumber === 1 ? metadata.created_at : '') || '');
+                    if (!Number.isFinite(startedAt)) return unknown;
+                    if (startedAt > evidenceCutoff) continue;
+                    const attempt = await selectPreMergeAttempt({
+                      workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                      headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                      requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS,
+                      admissionRuns: [{ ...run, run_attempt: attemptNumber }],
+                      verifyAttemptBinding: verifyHistoricalBinding || undefined, latestAttemptOnly: true
+                    });
+                    return { ...attempt, identityComplete };
+                  }
+                }
+                return null;
+              };
+              const selectedAdmissionAttempt = mergedBaseSha && selectAdmissionRun
+                ? await selectAdmissionRun(admissionRuns, admissionIdentity, selectAdmissionAttempt)
+                : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -389,6 +531,8 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionAttempt?.runId ? mergedBaseSha : null,
                 status: selectedAdmissionAttempt?.status ?? 'missing',
                 conclusion: selectedAdmissionAttempt?.conclusion ?? null,
+                identityComplete: selectedAdmissionAttempt?.identityComplete !== false,
+                bindingVerified: !hasExplicitBindingContract || selectedAdmissionAttempt?.bindingVerified === true,
                 jobs: selectedAdmissionAttempt?.jobs ?? []
               };
             }
@@ -518,7 +662,12 @@ jobs:
               mergeable: true,
               draft: false
             });
-            if (!mergedBaseSha || historicalGate === null) {
+            if (candidateAdmissionPolicyApplicable && !historicalCandidateAdmissionPolicyAvailable) {
+              evaluation.accepted = false;
+              evaluation.failures.push({ code: 'HISTORICAL_POLICY_EVIDENCE_REQUIREMENTS_UNAVAILABLE',
+                detail: 'Could not load candidate admission evidence requirements from the immutable pre-merge policy revision.' });
+            }
+            if (!mergedBaseSha || historicalGate === null || historicalPolicyReadFailed) {
               evaluation.accepted = false;
               evaluation.failures.push({ code: 'HISTORICAL_POLICY_UNVERIFIED',
                 detail: 'Could not establish the immutable pre-merge base and its deployed acceptance policy.' });
