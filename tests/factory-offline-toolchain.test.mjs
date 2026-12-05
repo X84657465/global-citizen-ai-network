@@ -47,9 +47,13 @@ test("live Git prerequisite fails before candidate execution can charge a task a
   }
   assert.doesNotMatch(probe, /--mount|--env/);
   assert.doesNotMatch(live, /git --version &&/);
+  const markSystem = live.indexOf("AGENT_FACTORY_FAILURE_SCOPE=system");
   const probeFailure = live.indexOf('throw "Pinned offline Git toolchain check failed');
   const create = live.indexOf("docker create");
   const markTask = live.indexOf("AGENT_FACTORY_FAILURE_SCOPE=task");
+  assert.ok(markSystem >= 0 && markSystem < live.indexOf(probe));
   assert.ok(live.indexOf(probe) < probeFailure && probeFailure < create && create < markTask);
+  assert.match(live, /AGENT_FACTORY_FAILURE_SCOPE=system.*?AppendAllText/s);
+  assert.match(live, /AGENT_FACTORY_FAILURE_SCOPE=task/);
   assert.match(live, /\$gitProbeExitCode = \$LASTEXITCODE\n\s+if \(\$gitProbeExitCode -ne 0\) \{\n\s+throw/);
 });
