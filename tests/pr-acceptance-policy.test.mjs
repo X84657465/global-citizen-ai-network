@@ -38,6 +38,28 @@ test("trusted admission binding contract supports the exact legacy-base cutover 
   assert.equal(classifyTrustedAdmissionBindingContract(legacy + "\nWrite immutable trusted admission base binding"), null);
 });
 
+test("trusted acceptance workflow classifies immutable base admission with an older default-branch policy", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const classifyTrustedAdmissionBindingContract =");
+  const end = source.indexOf(";\n              const admissionBindingContract", start) + 1;
+  assert.ok(start >= 0 && end > start, "workflow must define its local compatibility classifier");
+  const classify = new Function("policy", source.slice(start, end) +
+    "\nreturn classifyTrustedAdmissionBindingContract;")({});
+  const legacy = [
+    "name: Factory Trusted Candidate Admission",
+    "Checkout trusted base policy",
+    "Verify admission policy from trusted base before candidate checkout",
+    "Upload candidate TAP report",
+    "Execute and reopen one SQLite-backed Factory task",
+    "Isolated trusted TAP verification",
+    "Validate candidate TAP using isolated trusted parser"
+  ].join("\\n");
+  assert.equal(classify(legacy), "legacy-v0");
+  assert.equal(classify(legacy + "\\nWrite immutable trusted admission base binding"), null);
+  assert.equal(classify(legacy.replace("Upload candidate TAP report", "Upload TAP")), null);
+});
+
 test("CI declares the canonical RLS job name required by acceptance", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
