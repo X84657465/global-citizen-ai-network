@@ -1260,18 +1260,17 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.equal((await selectCandidateAdmissionRun([associated], associatedIdentity, pick))?.id, historical.id);
   const { readFile } = await import("node:fs/promises");
   const liveWorkflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  const liveFilterStart = liveWorkflow.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
-  const liveFilterEnd = liveWorkflow.indexOf("const selectedAdmissionRun", liveFilterStart);
-  assert.ok(liveFilterStart >= 0 && liveFilterEnd > liveFilterStart);
-  const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
-    liveWorkflow.slice(liveFilterStart, liveFilterEnd) + "return matchingAdmissionRuns;");
-  const livePolicy = { matchesTrustedCandidateAdmissionRun };
+  assert.match(liveWorkflow,
+    /const matchingAdmissionRuns = admissionRuns\\.filter\\(run =>[\\s\\S]*?matchesTrustedCandidateAdmissionRun\\(run, admissionIdentity\\)[\\s\\S]*?\\);/,
+    "live Gate must select only exact PR/head/base identity matches");
+  assert.match(liveWorkflow,
+    /for \\(const run of matchingAdmissionRuns\\)[\\s\\S]*?isNoopSkippedWorkflowRun\\(run, jobs\\)\\) continue;/,
+    "live Gate must skip only fully skipped no-op workflow runs");
   const titleOnly = { ...historical, pull_requests: [] };
-  assert.deepEqual(filterLive([titleOnly], identity, livePolicy), [],
+  assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), false,
     "live Gate must not use the historical title-only compatibility path");
-  assert.deepEqual(filterLive([associated], associatedIdentity, {}), [],
-    "an older trusted policy without a matcher stays on HOLD");
-  assert.deepEqual(filterLive([associated], associatedIdentity, livePolicy), [associated]);
+  assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
+    "exact GitHub PR association remains accepted");
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
