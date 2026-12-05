@@ -613,10 +613,20 @@ jobs:
               let selectedAdmissionRun = null;
               let selectedAdmissionJobs = [];
               for (const run of matchingAdmissionRuns) {
-                const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
-                });
-                const jobs = jobsResponse.data.jobs || [];
+                let jobs = [];
+                try {
+                  const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                    owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                  });
+                  jobs = jobsResponse.data.jobs || [];
+                } catch (error) {
+                  // An unreadable candidate cannot be proven to be a metadata-only no-op.
+                  // Keep it authoritative with no job evidence so the evaluator emits HOLD;
+                  // never fall back to an older successful admission on an API read failure.
+                  selectedAdmissionRun = run;
+                  selectedAdmissionJobs = [];
+                  break;
+                }
                 if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
                     policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
                 selectedAdmissionRun = run;

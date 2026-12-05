@@ -1334,6 +1334,23 @@ test("post-merge audit selects a valid historical admission on page two after 10
   );
   assert.equal(incompleteSelection.selectedAdmissionRun?.id, incompleteRun.id,
     "missing job evidence is not classified as a no-op and remains fail-closed");
+  const unreadableRun = {
+    ...associated, id: 46, created_at: "2026-12-07T03:00:00Z",
+    status: "completed", conclusion: "success"
+  };
+  const unreadableGithub = { rest: { actions: {
+    listJobsForWorkflowRunAttempt: async ({ run_id }) => {
+      if (run_id === unreadableRun.id) throw new Error("404 jobs endpoint unavailable");
+      return { data: { jobs: jobsByRun.get(run_id) || [] } };
+    }
+  } } };
+  const unreadableSelection = await selectLiveAdmission(
+    [unreadableRun, successfulRun], associatedIdentity, policy, unreadableGithub, "owner", "repo"
+  );
+  assert.equal(unreadableSelection.selectedAdmissionRun?.id, unreadableRun.id,
+    "an unreadable newest exact-identity run remains authoritative rather than resurrecting older success");
+  assert.deepEqual(unreadableSelection.selectedAdmissionJobs, [],
+    "an unreadable run carries no fabricated job evidence and therefore remains HOLD");
   assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), true,
     "shared matcher retains title-only compatibility for historical post-merge audits");
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
