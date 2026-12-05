@@ -8,6 +8,7 @@ import acceptancePolicy from "./pr-acceptance-policy.cjs";
 const {
   REQUIRED_CI_JOBS,
   REQUIRED_FACTORY_JOB,
+  REQUIRED_FACTORY_STEPS,
   isFactoryCandidateAdmissionApplicable,
   isMetadataOnlyCiRun,
   matchesPullRequestRun,
@@ -18,6 +19,17 @@ const DAY = 24 * 60 * 60 * 1_000;
 const ACTIVE_RUN_STATES = new Set(["queued", "pending", "in_progress", "waiting", "requested"]);
 const REVIEW_STATES = new Set(["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]);
 const PREFLIGHT_JOB = "Linux offline scratch fixture validation";
+const PRIVILEGED_FACTORY_STEPS = [
+  ...REQUIRED_FACTORY_STEPS,
+  "Authorize exact privileged Factory PR",
+  "Confirm checkout of authorized Factory PR",
+];
+function completePrivilegedSteps(steps) {
+  return Array.isArray(steps) && PRIVILEGED_FACTORY_STEPS.every(name => {
+    const matches = steps.filter(step => step?.name === name);
+    return matches.length === 1 && matches[0].status === "completed" && matches[0].conclusion === "success";
+  });
+}
 function matchesJobIdentity(run, job) {
   // The attempt-specific jobs endpoint scopes records to this attempt. GitHub
   // may omit run_attempt; an explicitly present value must still match.
@@ -57,6 +69,10 @@ function jobState(run, matches) {
   if (!matchesJobIdentity(run, job)) return "WRONG_IDENTITY";
   if (job.status === "completed") {
     if (job.conclusion === "success" && (!Array.isArray(job.steps) || job.steps.length === 0)) return "0_STEPS";
+    if (job.conclusion === "success" && run.privilegedFactoryDispatch) {
+      if (!run.ownerDispatchVerified) return "UNVERIFIED_DISPATCH_ACTOR";
+      if (!completePrivilegedSteps(job.steps)) return "REQUIRED_STEPS_INCOMPLETE";
+    }
     return (job.conclusion ?? "unknown").toUpperCase();
   }
   return (job.status ?? "unknown").toUpperCase();
@@ -208,7 +224,9 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     const jobsValid = jobs.every(job => job !== null && typeof job === "object" &&
       !Array.isArray(job) && typeof job.name === "string" && job.name.trim().length > 0);
     if (!jobsValid) complete = false;
-    return { ...run, jobs, jobsValid };
+    const owner = repository.split("/")[0];
+    return { ...run, jobs, jobsValid, privilegedFactoryDispatch: true,
+      ownerDispatchVerified: run.actor?.login === owner && run.triggering_actor?.login === owner };
   }
 
   try {

@@ -9,7 +9,7 @@ const main = "a".repeat(40);
 const head = "b".repeat(40);
 const created = "2026-11-28T00:00:00Z";
 
-function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = "completed", jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false, dispatchRun = false } = {}) {
+function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = "completed", jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false, dispatchRun = false, dispatchActor = repository.split("/")[0], dispatchTrigger = repository.split("/")[0], dispatchSteps = true } = {}) {
   const called = [];
   const api = { async request(suffix) {
     const url = new URL("https://api.github.com" + suffix);
@@ -76,7 +76,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = 
       if (query.get("event") === "workflow_dispatch") return { workflow_runs: dispatchRun ? [{
         id: 104, run_attempt: 2, head_sha: main, head_branch: "main", event: "workflow_dispatch",
         path: ".github/workflows/factory-local-loop-windows-validation.yml@main",
-        display_title: "Privileged Factory PR #7 HEAD " + head, status: "completed", conclusion: "success",
+        display_title: "Privileged Factory PR #7 HEAD " + head, actor: { login: dispatchActor }, triggering_actor: { login: dispatchTrigger }, status: "completed", conclusion: "success",
         created_at: created,
       }] : [] };
       return { workflow_runs: [{
@@ -96,7 +96,9 @@ function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = 
     ] };
     if (path === "/actions/runs/104/attempts/2/jobs") return { jobs: [
       { id: 78, name: policy.REQUIRED_FACTORY_JOB, status: "completed", conclusion: "success",
-        steps: [{ name: "Windows local Factory validation", status: "completed", conclusion: "success" }],
+        steps: (dispatchSteps ? [...policy.REQUIRED_FACTORY_STEPS,
+          "Authorize exact privileged Factory PR", "Confirm checkout of authorized Factory PR"]
+          : ["Windows local Factory validation"]).map(name => ({ name, status: "completed", conclusion: "success" })),
         run_id: 104, run_attempt: 2, head_sha: main,
         check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/78" },
     ] };
@@ -158,7 +160,7 @@ test("daily report marks zero, skipped, stale and explicitly null attempts witho
   assert.match(report, /過去 24 小時交付[\s\S]*\/pull\/6/);
   assert.doesNotMatch(report, /\/pull\/5/);
   assert.ok(called.every(({ path }) => !/99[5-9]/.test(path)));
-  const factoryRunsRequest = called.find(({ path }) => path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs");
+  const factoryRunsRequest = called.find(({ path, query }) => path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs" && query.get("event") === "pull_request");
   assert.equal(factoryRunsRequest?.query.get("head_sha"), head);
   assert.equal(factoryRunsRequest?.query.get("branch"), "factory/work");
   assert.equal(policy.normalizeWorkflowPath(".github/workflows/ci.yml@factory/work"), ".github/workflows/ci.yml");
@@ -321,7 +323,8 @@ test("daily report scopes Factory E2E history to exact candidate SHA before pagi
   let targetPages = 0;
   api.request = async (suffix) => {
     const url = new URL("https://api.github.com" + suffix);
-    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+    if (url.searchParams.get("event") === "pull_request" &&
+        url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
       targetPages += 1;
       assert.equal(url.searchParams.get("head_sha"), head);
       assert.equal(url.searchParams.get("branch"), "factory/work");
@@ -350,7 +353,8 @@ test("daily report searches newer created windows first and stops at the newest 
       const pull = await request(suffix);
       return { ...pull, created_at: "2026-11-20T00:00:00Z" };
     }
-    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+    if (url.searchParams.get("event") === "pull_request" &&
+        url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
       const createdRange = url.searchParams.get("created");
       targetWindows.push(createdRange);
       const response = await request(suffix);
@@ -378,7 +382,8 @@ test("daily report fails closed when equal-time exact candidates straddle a page
   let targetPages = 0;
   api.request = async (suffix) => {
     const url = new URL("https://api.github.com" + suffix);
-    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+    if (url.searchParams.get("event") === "pull_request" &&
+        url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
       targetPages += 1;
       assert.equal(url.searchParams.get("head_sha"), head);
       assert.ok(url.searchParams.get("created"));
@@ -410,7 +415,8 @@ test("daily report fails closed when matching runs have indistinguishable creati
   const request = api.request.bind(api);
   api.request = async (suffix) => {
     const url = new URL("https://api.github.com" + suffix);
-    if (url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+    if (url.searchParams.get("event") === "pull_request" &&
+        url.pathname === "/repos/" + repository + "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
       const response = await request(suffix);
       const match = response.workflow_runs[0];
       return { workflow_runs: [match, { ...match, id: 104 }] };
@@ -529,4 +535,16 @@ test("daily report retains the latest exact-head Preflight result even when an e
   assert.equal(complete, true, report);
   assert.match(report, /Preflight `FAILURE`.*actions\/runs\/107/);
   assert.ok(called.every(({ path }) => !path.includes("/actions/runs/106/")));
+});
+
+test("report does not mark unverified privileged Factory dispatch evidence successful", async () => {
+  for (const options of [
+    { dispatchActor: null }, { dispatchTrigger: null }, { dispatchActor: "other" },
+    { dispatchTrigger: "other" }, { dispatchSteps: false },
+  ]) {
+    const { api } = fixture({ dispatchRun: true, ...options });
+    const { report } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.match(report, /Factory E2E `REQUIRED_JOBS_INCOMPLETE`.*actions\/runs\/104/);
+    assert.doesNotMatch(report, /Factory E2E `SUCCESS`/);
+  }
 });
