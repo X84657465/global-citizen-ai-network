@@ -657,8 +657,8 @@ jobs:
                 }
                 return null;
               };
-              const selectedAdmissionEvidence = typeof policy.selectCandidateAdmissionRun === 'function'
-                ? await policy.selectCandidateAdmissionRun(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt)
+              const selectedAdmissionEvidence = typeof policy.selectStructuredCandidateAdmissionRun === 'function'
+                ? await policy.selectStructuredCandidateAdmissionRun(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt)
                 : null;
               const selectedAdmissionRun = selectedAdmissionEvidence?.run || null;
               const selectedAdmissionJobs = selectedAdmissionEvidence?.jobs || [];

@@ -430,7 +430,7 @@ function isNoopSkippedWorkflowRun(run, jobs) {
     jobs.every(job => job?.status === "completed" && job?.conclusion === "skipped");
 }
 
-function matchesTrustedCandidateAdmissionRunInternal(run, identity, requireTopLevelIdentity) {
+function matchesTrustedCandidateAdmissionRun(run, identity) {
   const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
   if (typeof run?.display_title === "string" &&
       run.display_title.startsWith("Factory Trusted Candidate Admission metadata-only — ")) return false;
@@ -449,48 +449,18 @@ function matchesTrustedCandidateAdmissionRunInternal(run, identity, requireTopLe
         !Number.isSafeInteger(headRepoId) || !Number.isSafeInteger(baseRepoId) ||
         headRepoId !== baseRepoId) return false;
     const samePull = nestedAssociations.filter(candidate => candidate?.number === prNumber);
-    const associationMatches = samePull.length === 1 &&
+    return samePull.length === 1 &&
       samePull[0].head?.ref === headRef &&
       samePull[0].base?.ref === baseRef &&
       samePull[0].base?.sha === baseSha &&
       samePull[0].head?.repo?.id === headRepoId &&
       samePull[0].base?.repo?.id === baseRepoId;
-    // A structured association identifies the candidate attempt for ordering.
-    // Top-level branch/repository conflicts must remain visible as HOLD evidence,
-    // not be filtered out so an older SUCCESS can be selected.
-    return associationMatches && (!requireTopLevelIdentity ||
-      hasTrustedCandidateAdmissionTopLevelIdentity(run, identity));
   }
 
-  // Live acceptance never falls back to title-only identity. Historical audits
-  // may use the exact legacy run title when structured associations are absent.
-  if (requireTopLevelIdentity) return false;
+  // Older GitHub run payloads may omit nested PR associations; retain the exact
+  // trusted run-name binding only for that metadata-absent compatibility case.
   return run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber +
     " — HEAD " + headSha + " — BASE " + baseSha;
-}
-
-// Structured association matching is used to identify and order every attempt
-// tied to this exact PR/head/base, even if top-level identity is missing or conflicts.
-// The selector then preserves such attempts as HOLD instead of falling back.
-function matchesTrustedCandidateAdmissionAssociationRun(run, identity) {
-  return Array.isArray(run?.pull_requests) && run.pull_requests.length > 0 &&
-    matchesTrustedCandidateAdmissionRunInternal(run, identity, false);
-}
-
-// Live admission additionally requires matching top-level branch and repository identity.
-function matchesTrustedCandidateAdmissionRun(run, identity) {
-  return matchesTrustedCandidateAdmissionRunInternal(run, identity, true);
-}
-
-function matchesHistoricalTrustedCandidateAdmissionRun(run, identity) {
-  return matchesTrustedCandidateAdmissionRunInternal(run, identity, false);
-}
-
-function hasTrustedCandidateAdmissionTopLevelIdentity(run, identity) {
-  const { headRef, baseRepoId } = identity || {};
-  return typeof headRef === "string" && run?.head_branch === headRef &&
-    Number.isSafeInteger(baseRepoId) && Number.isSafeInteger(run?.repository?.id) &&
-    run.repository.id === baseRepoId;
 }
 
 async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
@@ -500,8 +470,47 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
       !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
     throw new TypeError("Complete trusted candidate admission run evidence is required.");
   }
-  const matching = runs.filter(run => matchesHistoricalTrustedCandidateAdmissionRun(run, identity));
+  const matching = runs.filter(run => matchesTrustedCandidateAdmissionRun(run, identity));
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, matchesHistoricalTrustedCandidateAdmissionRun, hasTrustedCandidateAdmissionTopLevelIdentity, isNoopSkippedWorkflowRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+// Additive cutover API: order exact structured attempts before checking
+// top-level identity, so conflicting newer evidence remains visible to the Gate.
+function matchesTrustedCandidateAdmissionAssociationRun(run, identity) {
+  const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
+  if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
+      typeof run.display_title === "string" &&
+        run.display_title.startsWith("Factory Trusted Candidate Admission metadata-only — ") ||
+      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") || !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+      typeof headRef !== "string" || !headRef || typeof baseRef !== "string" || !baseRef ||
+      !Number.isSafeInteger(headRepoId) || headRepoId < 1 ||
+      !Number.isSafeInteger(baseRepoId) || headRepoId !== baseRepoId ||
+      !Array.isArray(run.pull_requests)) return false;
+  const samePull = run.pull_requests.filter(pr => pr?.number === prNumber);
+  return samePull.length === 1 && samePull[0].head?.ref === headRef &&
+    samePull[0].base?.ref === baseRef && samePull[0].base?.sha === baseSha &&
+    samePull[0].head?.repo?.id === headRepoId && samePull[0].base?.repo?.id === baseRepoId;
+}
+
+async function selectStructuredCandidateAdmissionRun(runs, identity, selectAttempt) {
+  const { prNumber, headSha, baseSha } = identity || {};
+  if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") ||
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
+    throw new TypeError("Complete trusted candidate admission run evidence is required.");
+  }
+  const matching = runs.filter(run => matchesTrustedCandidateAdmissionAssociationRun(run, identity));
+  return matching.length ? selectAttempt(matching) : null;
+}
+
+function hasTrustedCandidateAdmissionTopLevelIdentity(run, identity) {
+  const { headRef, baseRepoId } = identity || {};
+  return typeof headRef === "string" && run?.head_branch === headRef &&
+    Number.isSafeInteger(baseRepoId) && Number.isSafeInteger(run?.repository?.id) &&
+    run.repository.id === baseRepoId;
+}
+
+module.exports = { selectStructuredCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, normalizeWorkflowPath, selectCandidateAdmissionRun };

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, matchesHistoricalTrustedCandidateAdmissionRun, hasTrustedCandidateAdmissionTopLevelIdentity, isNoopSkippedWorkflowRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, selectStructuredCandidateAdmissionRun, hasTrustedCandidateAdmissionTopLevelIdentity, isNoopSkippedWorkflowRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -1206,7 +1206,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /Array\.isArray\(run\.pull_requests\) && run\.pull_requests\.length > 0/);
   assert.match(acceptance, /typeof policy\.matchesTrustedCandidateAdmissionAssociationRun === 'function'/);
   assert.match(acceptance, /policy\.matchesTrustedCandidateAdmissionAssociationRun\(run, admissionIdentity\)/);
-  assert.match(acceptance, /policy\.selectCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
+  assert.match(acceptance, /policy\.selectStructuredCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
@@ -1274,21 +1274,21 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const associatedIdentity = { ...identity, baseRef: "main", headRepoId: 11, baseRepoId: 11 };
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
     "exact GitHub PR association is sufficient when run-name metadata is omitted");
-  assert.equal(matchesTrustedCandidateAdmissionRun({ ...associated, head_branch: "other" }, associatedIdentity), false,
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity({ ...associated, head_branch: "other" }, associatedIdentity), false,
     "top-level workflow branch must match the PR head ref");
-  assert.equal(matchesTrustedCandidateAdmissionRun({ ...associated, repository: { id: 12 } }, associatedIdentity), false,
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity({ ...associated, repository: { id: 12 } }, associatedIdentity), false,
     "a workflow run from another repository cannot impersonate the trusted candidate");
   const missingTopLevelRepository = { ...associated, repository: undefined };
   assert.equal(matchesTrustedCandidateAdmissionAssociationRun(missingTopLevelRepository, associatedIdentity), true,
     "structured PR association must keep a missing-identity attempt visible for newest-attempt ordering");
-  assert.equal(matchesTrustedCandidateAdmissionRun(missingTopLevelRepository, associatedIdentity), false,
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(missingTopLevelRepository, associatedIdentity), false,
     "missing top-level repository identity must not qualify as trusted live evidence");
   assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(missingTopLevelRepository, associatedIdentity), false,
     "missing top-level repository identity must remain ineligible for acceptance");
   const malformedTopLevelRepository = { ...associated, repository: {} };
   assert.equal(matchesTrustedCandidateAdmissionAssociationRun(malformedTopLevelRepository, associatedIdentity), true,
     "structured PR association must keep malformed-identity attempts visible for newest-attempt ordering");
-  assert.equal(matchesTrustedCandidateAdmissionRun(malformedTopLevelRepository, associatedIdentity), false,
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(malformedTopLevelRepository, associatedIdentity), false,
     "malformed top-level repository identity must not qualify as trusted live evidence");
   assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(malformedTopLevelRepository, associatedIdentity), false,
     "malformed top-level repository identity must fail the acceptance identity check");
@@ -1343,7 +1343,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const github = { rest: { actions: {
     listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: jobsByRun.get(run_id) || [] } })
   } } };
-  const policy = { matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, isNoopSkippedWorkflowRun, selectCandidateAdmissionRun };
+  const policy = { matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, isNoopSkippedWorkflowRun, selectStructuredCandidateAdmissionRun };
   const selected = await selectLiveAdmission(
     [titleOnly, noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
   );
@@ -1384,9 +1384,9 @@ test("post-merge audit selects a valid historical admission on page two after 10
     "newer structured run with missing top-level repository must remain authoritative over older success");
   assert.equal(missingIdentitySelection.selectedAdmissionEvidence?.identityComplete, false,
     "incomplete top-level identity must be explicitly marked ineligible for acceptance");
-  assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), false,
+  assert.equal(matchesTrustedCandidateAdmissionAssociationRun(titleOnly, identity), false,
     "live matcher rejects historical title-only records without top-level run identity");
-  assert.equal(matchesHistoricalTrustedCandidateAdmissionRun(titleOnly, identity), true,
+  assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), true,
     "historical matcher retains title-only compatibility for post-merge audits");
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
     "exact GitHub PR association remains accepted");
@@ -1836,7 +1836,7 @@ test("live acceptance keeps the newest exact candidate admission authoritative",
   const start = source.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
   const end = source.indexOf("const selectedAdmissionRun = selectedAdmissionEvidence?.run", start);
   assert.ok(start >= 0 && end > start, "live Gate must use the success-aware admission selector");
-  assert.match(source, /policy\.selectCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
+  assert.match(source, /policy\.selectStructuredCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
   const selectLive = new Function("admissionRuns", "admissionIdentity", "policy", "github", "owner", "repo", "headSha",
     "return (async () => { " + source.slice(start, end) + " return selectedAdmissionEvidence; })();");
   const headSha = "a".repeat(40);
@@ -1866,7 +1866,7 @@ test("live acceptance keeps the newest exact candidate admission authoritative",
   } } } };
   const policy = { REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, matchesTrustedCandidateAdmissionRun,
     matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity,
-    isNoopSkippedWorkflowRun, selectCandidateAdmissionRun };
+    isNoopSkippedWorkflowRun, selectStructuredCandidateAdmissionRun };
   const selected = await selectLive([successful, skipped], identity, policy, github, "owner", "repo", headSha);
   assert.deepEqual(selected, { run: skipped, jobs: [], identityComplete: true }, "an unmarked skip must not revive old success");
   const selectedAfterFailure = await selectLive([successful, failed], identity, policy, github, "owner", "repo", headSha);
@@ -1921,7 +1921,7 @@ test("live acceptance keeps the newest exact candidate admission authoritative",
     head_branch: "unexpected-branch",
     repository: { id: 999999 }
   };
-  assert.equal(matchesTrustedCandidateAdmissionRun(conflictingTopLevel, identity), false,
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(conflictingTopLevel, identity), false,
     "conflicting top-level identity must never qualify as trusted evidence");
   const selectedWithConflictingTopLevel = await selectLive(
     [successful, conflictingTopLevel], identity, policy, github, "owner", "repo", headSha

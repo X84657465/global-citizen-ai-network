@@ -18,8 +18,7 @@ const run = {
 
 test("new association helper requires structured evidence without changing historical title matching", () => {
   const legacy = { ...run, pull_requests: [] };
-  assert.equal(policy.matchesHistoricalTrustedCandidateAdmissionRun(legacy, identity), true);
-  assert.equal(policy.matchesTrustedCandidateAdmissionRun(legacy, identity), false);
+  assert.equal(policy.matchesTrustedCandidateAdmissionRun(legacy, identity), true);
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(legacy, identity), false);
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(run, identity), true);
 });
@@ -29,7 +28,7 @@ test("a newer structured attempt with incompatible top-level identity still reac
   for (const newer of [conflicting, { ...run, id: 2, head_branch: undefined, repository: undefined }]) {
     assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(newer, identity), true);
     assert.equal(policy.hasTrustedCandidateAdmissionTopLevelIdentity(newer, identity), false);
-    const result = await policy.selectCandidateAdmissionRun([run, newer], identity, attempts => {
+    const result = await policy.selectStructuredCandidateAdmissionRun([run, newer], identity, attempts => {
       assert.deepEqual(attempts.map(a => a.id), [1, 2]);
       return policy.hasTrustedCandidateAdmissionTopLevelIdentity(attempts.at(-1), identity) ? "eligible" : "hold";
     });
@@ -44,4 +43,11 @@ test("the additive matcher rejects stale base and incorrect workflow source", ()
   } }] };
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(stale, identity), false);
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun({ ...run, path: ".github/workflows/ci.yml" }, identity), false);
+});
+
+test("metadata-only attempts and duplicate PR associations cannot reach structured selection", async () => {
+  const metadata = { ...run, id: 2, display_title: "Factory Trusted Candidate Admission metadata-only — PR #1130" };
+  const duplicate = { ...run, id: 3, pull_requests: [...run.pull_requests, ...run.pull_requests] };
+  const selected = await policy.selectStructuredCandidateAdmissionRun([metadata, duplicate, run], identity, attempts => attempts);
+  assert.deepEqual(selected.map(item => item.id), [1]);
 });

@@ -43,7 +43,7 @@ test("trusted acceptance workflow delegates exact-identity admission selection a
   const { readFile } = await import("node:fs/promises");
   const workflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   assert.match(workflow, /const selectSuccessfulAdmissionAttempt = async runs =>/);
-  assert.match(workflow, /policy\.selectCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
+  assert.match(workflow, /policy\.selectStructuredCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
   assert.match(workflow, /policy\.isNoopSkippedWorkflowRun\(run, skippedJobs\)/);
   assert.match(workflow, /return \{ run, jobs: \[\], identityComplete: true \}/);
   assert.match(workflow, /selectedAdmissionJobs = selectedAdmissionEvidence\?\.jobs \|\| \[\]/);
@@ -61,8 +61,8 @@ test("startup-failure run with zero jobs is not treated as a no-op skip", () => 
 test("newest structured admission attempt with conflicting top-level identity remains selected as HOLD evidence", async () => {
   const {
     matchesTrustedCandidateAdmissionAssociationRun,
-    matchesTrustedCandidateAdmissionRun,
-    selectCandidateAdmissionRun,
+    hasTrustedCandidateAdmissionTopLevelIdentity,
+    selectStructuredCandidateAdmissionRun,
   } = require("../scripts/pr-acceptance-policy.cjs");
   const identity = {
     prNumber: 1130,
@@ -88,8 +88,8 @@ test("newest structured admission attempt with conflicting top-level identity re
   };
 
   assert.equal(matchesTrustedCandidateAdmissionAssociationRun(conflictingAttempt, identity), true);
-  assert.equal(matchesTrustedCandidateAdmissionRun(conflictingAttempt, identity), false);
-  const selected = await selectCandidateAdmissionRun(
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(conflictingAttempt, identity), false);
+  const selected = await selectStructuredCandidateAdmissionRun(
     [conflictingAttempt],
     identity,
     async runs => runs[0]
