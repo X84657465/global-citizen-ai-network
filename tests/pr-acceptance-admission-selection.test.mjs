@@ -56,3 +56,43 @@ test("startup-failure run with zero jobs is not treated as a no-op skip", () => 
     []
   ), false);
 });
+
+
+test("newest structured admission attempt with conflicting top-level identity remains selected as HOLD evidence", async () => {
+  const {
+    matchesTrustedCandidateAdmissionAssociationRun,
+    matchesTrustedCandidateAdmissionRun,
+    selectCandidateAdmissionRun,
+  } = require("../scripts/pr-acceptance-policy.cjs");
+  const identity = {
+    prNumber: 1130,
+    headSha: "1ff40b45355665f29d6edfa40b3fdb071ace502f",
+    baseSha: "b9aa32e5e3063bf94c42336dae96691a15718f9e",
+    headRef: "fix/acceptance-admission-success-selection-current-main-20261205",
+    baseRef: "main",
+    headRepoId: 1460944830,
+    baseRepoId: 1460944830,
+  };
+  const conflictingAttempt = {
+    event: "pull_request_target",
+    head_sha: identity.headSha,
+    path: ".github/workflows/factory-candidate-admission.yml",
+    run_attempt: 1,
+    head_branch: "unexpected-branch",
+    repository: { id: 999999999 },
+    pull_requests: [{
+      number: identity.prNumber,
+      head: { ref: identity.headRef, repo: { id: identity.headRepoId } },
+      base: { ref: identity.baseRef, sha: identity.baseSha, repo: { id: identity.baseRepoId } },
+    }],
+  };
+
+  assert.equal(matchesTrustedCandidateAdmissionAssociationRun(conflictingAttempt, identity), true);
+  assert.equal(matchesTrustedCandidateAdmissionRun(conflictingAttempt, identity), false);
+  const selected = await selectCandidateAdmissionRun(
+    [conflictingAttempt],
+    identity,
+    async runs => runs[0]
+  );
+  assert.equal(selected, conflictingAttempt);
+});
