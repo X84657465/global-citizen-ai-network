@@ -1741,7 +1741,11 @@ test("live acceptance prefers a verified successful candidate admission over new
     steps: required.steps.map(name => ({ name, status: "completed", conclusion }))
   }));
   const byRun = new Map([[100, makeJobs(successful, "success")], [101, makeJobs(skipped, "skipped")], [102, makeJobs(failed, "failure")]]);
-  const github = { rest: { actions: { listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: byRun.get(run_id) } }) } } };
+  const unavailableRuns = new Set();
+  const github = { rest: { actions: { listJobsForWorkflowRunAttempt: async ({ run_id }) => {
+    if (unavailableRuns.has(run_id)) throw new Error("job attempt is no longer available");
+    return { data: { jobs: byRun.get(run_id) } };
+  } } } };
   const policy = { REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, matchesTrustedCandidateAdmissionRun, selectCandidateAdmissionRun };
   const selected = await selectLive([successful, skipped], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selected.run.id, successful.id, "newer SKIPPED must not mask exact-identity SUCCESS");
@@ -1756,6 +1760,17 @@ test("live acceptance prefers a verified successful candidate admission over new
   byRun.set(startupFailure.id, []);
   const selectedWithStartupFailure = await selectLive([skipped, failed, startupFailure], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selectedWithStartupFailure.run.id, startupFailure.id, "a newer zero-job startup_failure must remain visible as non-success evidence");
+  const olderUnavailable = makeRun(104, "failure", "2026-12-05T06:15:00Z");
+  const latestFailure = makeRun(105, "failure", "2026-12-05T06:20:00Z");
+  byRun.set(latestFailure.id, makeJobs(latestFailure, "failure"));
+  unavailableRuns.add(olderUnavailable.id);
+  const selectedAfterOlderLookupFailure = await selectLive([successful, olderUnavailable, latestFailure], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedAfterOlderLookupFailure.run.id, successful.id, "an unavailable older attempt must not prevent finding a verified older success");
+  const latestUnavailable = makeRun(106, "failure", "2026-12-05T06:30:00Z");
+  unavailableRuns.add(latestUnavailable.id);
+  const selectedAfterLatestLookupFailure = await selectLive([successful, latestUnavailable], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedAfterLatestLookupFailure.run.id, latestUnavailable.id, "an unavailable newest attempt must remain the selected HOLD evidence");
+  assert.deepEqual(selectedAfterLatestLookupFailure.jobs, [], "an unavailable newest attempt must not borrow jobs from older attempts");
   const duplicatedAssociation = { ...skipped, pull_requests: [...skipped.pull_requests, { ...skipped.pull_requests[0] }] };
   const selectedWithDuplicateAssociation = await selectLive([duplicatedAssociation], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selectedWithDuplicateAssociation, null, "duplicate structured PR associations must not establish live admission identity");
