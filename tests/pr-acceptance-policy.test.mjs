@@ -1982,6 +1982,6 @@ test("post-merge audit mirrors strict deployed trusted-admission identity policy
   assert.match(audit, /identityComplete: selectedAdmissionAttempt\?\.identityComplete !== false/);
   assert.match(audit, /candidateAdmission\.identityComplete === false/);
   assert.match(audit, /TRUSTED_ADMISSION_IDENTITY_INCOMPLETE/);
-  assert.match(audit, /: await selectCandidateAdmissionRun\\(admissionRuns, admissionIdentity/);
-  assert.match(audit, /const newest = \\[\\.\\.\\.matchingRuns\\]\\.sort/);
+  assert.match(audit, /: await selectCandidateAdmissionRun\(admissionRuns, admissionIdentity/);
+  assert.match(audit, /const newest = \[\.\.\.matchingRuns\]\.sort/);
 });
