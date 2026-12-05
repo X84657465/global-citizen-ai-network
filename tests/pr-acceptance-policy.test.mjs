@@ -1253,7 +1253,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun(requiredSkipped), false);
   assert.equal((await selectCandidateAdmissionRun([requiredSkipped, historical], identity, pick))?.id, requiredSkipped.id,
     "a newer required Admission run skipped for eligibility or workflow failure must remain selected and fail closed");
-  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], [null, "queued"], [null, "in_progress"]]) {
+  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], ["startup_failure", "completed"], [null, "queued"], [null, "in_progress"]]) {
     const requiredNonSuccess = { ...historical, id: historical.id + 3, conclusion, status,
       created_at: "2026-12-05T20:02:00Z" };
     assert.equal((await selectCandidateAdmissionRun([requiredNonSuccess, historical], identity, pick))?.id,
