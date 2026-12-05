@@ -33,9 +33,9 @@ jobs:
     name: Windows local queue, worker and SQLite read-back
     runs-on: [self-hosted, Windows, X64]
     permissions:
-      contents: read
+      contents: write
       id-token: write
-      pull-requests: read
+      pull-requests: write
     timeout-minutes: 25
     defaults:
       run:
@@ -61,6 +61,10 @@ jobs:
               throw new Error('PR identity, trusted main base or authorized candidate SHA has changed.');
             }
             core.setOutput('head', sha);
+            if (typeof pr.head.ref !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/.test(pr.head.ref) || pr.head.ref.includes('..') || pr.head.ref.includes('//')) {
+              throw new Error('Authorized PR base branch name is not safe for Factory publication.');
+            }
+            core.setOutput('head_ref', pr.head.ref);
 
       - name: Checkout exact branch revision
         uses: actions/checkout@v5
@@ -195,6 +199,11 @@ jobs:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
           GCAN_FACTORY_SANDBOX_TESTS: "1"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
+          GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
+          GCAN_FACTORY_COORDINATOR_SCOPE: repo/X84657465/global-citizen-ai-network/factory-smoke/${{ github.run_id }}/${{ github.run_attempt }}
+          AUTHORIZED_BASE_BRANCH: ${{ steps.authorize-pr.outputs.head_ref }}
         run: |
           $ErrorActionPreference = "Stop"
           $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-agent-e2e-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
@@ -221,7 +230,8 @@ jobs:
           $json = $task | ConvertTo-Json -Depth 8
           [System.IO.File]::WriteAllText($taskPath, $json, [System.Text.UTF8Encoding]::new($false))
 
-          $baseBranch = if ($env:GITHUB_HEAD_REF) { $env:GITHUB_HEAD_REF } else { $env:GITHUB_REF_NAME }
+          $baseBranch = if ($env:AUTHORIZED_BASE_BRANCH) { $env:AUTHORIZED_BASE_BRANCH } else { $env:GITHUB_REF_NAME }
+          if (-not $baseBranch) { throw "An authorized publication base branch is required." }
           $addOutput = & node scripts/factory-local.mjs task add-agent --file $taskPath --oracle-file tests/factory-local-loop-e2e-oracle.test.mjs --repository $env:GITHUB_REPOSITORY --base-branch $baseBranch
           if ($LASTEXITCODE -ne 0) { throw "Local agent task intake failed." }
           $added = ($addOutput -join [Environment]::NewLine) | ConvertFrom-Json
@@ -251,7 +261,7 @@ jobs:
               if ($null -eq $candidate -or $null -eq $candidate.task -or [string]$candidate.task.id -cne $taskId) {
                 throw "Local agent run-once returned missing or mismatched task identity."
               }
-              if ($runExitCode -eq 0 -and $candidate.claimed -eq $true -and $candidate.completed -eq $true -and $candidate.task.status -ceq "succeeded" -and $candidate.publication.state -ceq "deferred_local_only") {
+              if ($runExitCode -eq 0 -and $candidate.claimed -eq $true -and $candidate.completed -eq $true -and $candidate.task.status -ceq "succeeded" -and $candidate.publication.state -ceq "draft_pr_created") {
                 $runResult = $candidate
                 break
               }
@@ -277,6 +287,7 @@ jobs:
           }
 
           $agentResult = $runResult.task.result
+          $publication = $runResult.publication
           if (-not $runResult.claimed -or -not $runResult.completed -or
               $runResult.task.status -ne "succeeded" -or
               $agentResult.outcome -ne "accepted" -or
@@ -289,10 +300,370 @@ jobs:
               $agentResult.acceptance_evidence.contract_sha256 -ne $contractSha -or
               $agentResult.acceptance_evidence.exit_code -ne 0 -or
               $agentResult.acceptance_evidence.passed_tests -lt 1 -or
-              $runResult.publication.state -ne "deferred_local_only" -or
-              -not $runResult.publication.reason -or
-              $runResult.publication.pull_request_number -or
-              $runResult.publication.pull_request_url) {
+              $publication.state -ne "draft_pr_created" -or
+              [int]$publication.pull_request_number -lt 1 -or
+              [string]$publication.pull_request_url -cne ("https://github.com/" + $env:GITHUB_REPOSITORY + "/pull/" + [string]$publication.pull_request_number) -or
+              [string]$publication.branch -cne ("factory/local-task/" + $taskId) -or
+              [string]$publication.commit_sha -notmatch '^[0-9a-f]{40}
+            throw "Real Ollama → generated tests → trusted Oracle → ACCEPTED evidence is incomplete."
+          }
+          if (-not $agentResult.plan_artifact.model -or -not $agentResult.patch_artifact.model) {
+            throw "The actual Ollama model identity was not persisted."
+          }
+          Write-Host ("FACTORY_OLLAMA_MODEL=" + $agentResult.plan_artifact.model)
+          Write-Host "FACTORY_OLLAMA_AND_TRUSTED_ORACLE_ACCEPTED"
+
+          # Re-open the existing SQLite publication checkpoint and reconcile its immutable
+          # branch/commit/Draft PR against GitHub. A second publish must be idempotent.
+          $publicationOutput = & node scripts/factory-local.mjs publish $taskId
+          if ($LASTEXITCODE -ne 0) { throw "SQLite publication checkpoint recovery failed." }
+          $publicationReadback = ($publicationOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if (-not $publicationReadback -or
+              $publicationReadback.state -cne "draft_pr_created" -or
+              [int]$publicationReadback.pull_request_number -ne [int]$publication.pull_request_number -or
+              [string]$publicationReadback.pull_request_url -cne [string]$publication.pull_request_url -or
+              [string]$publicationReadback.commit_sha -cne [string]$publication.commit_sha) {
+            throw "SQLite-recovered publication does not match the verified remote Draft PR."
+          }
+          Write-Host "FACTORY_REMOTE_DRAFT_PR_PERSISTED_READBACK_PASSED"
+
+          $statusOutput = & node scripts/factory-local.mjs status
+          if ($LASTEXITCODE -ne 0) { throw "Agent task SQLite read-back failed." }
+          # Windows PowerShell 5.1 emits a JSON array as a single pipeline object.
+          # Assign it first, then enumerate its items when filtering.
+          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })
+          if ($matchingRows.Count -ne 1) { throw "Expected exactly one matching persisted agent task." }
+          $restored = $matchingRows[0]
+          if (-not $restored -or $restored.status -ne "succeeded" -or
+              $restored.result.outcome -ne "accepted" -or
+              $restored.result.acceptance_status -ne "ACCEPTED" -or
+              $restored.result.acceptance_evidence.contract_sha256 -ne $contractSha -or
+              $restored.result.acceptance_evidence.exit_code -ne 0 -or
+              $restored.result.scratch_evidence.sandbox_evidence.exit_code -ne 0) {
+            throw "Complete Ollama and Trusted Oracle evidence did not survive SQLite reopen."
+          }
+
+          $logsOutput = & node scripts/factory-local.mjs logs $taskId
+          if ($LASTEXITCODE -ne 0) { throw "Agent task event read-back failed." }
+          $events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingEvents = @($events | Where-Object { [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded" })
+          if ($matchingEvents.Count -ne 1) {
+            throw "Persisted agent task_succeeded event is missing."
+          }
+
+          Write-Host "FACTORY_OLLAMA_SQLITE_REOPEN_READBACK_PASSED"
+          Write-Host "FACTORY_LOCAL_AGENT_LOOP_WINDOWS_E2E_PASSED"
+
+          if ($publicationReadback.state -cne "draft_pr_created" -or
+              [int]$publicationReadback.pull_request_number -ne [int]$publication.pull_request_number -or
+              [string]$publicationReadback.pull_request_url -cne [string]$publication.pull_request_url) {
+            throw "The remote Draft PR and its SQLite read-back do not share one exact publication identity."
+          }
+          Write-Host "FACTORY_REMOTE_DRAFT_PR_HANDOFF_PASSED"
+          Write-Host "FACTORY_OLLAMA_SQLITE_RESTART_AND_ORACLE_E2E_PASSED"
+
+  windows-local-loop-pr981-validation:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 981 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
+    name: Windows local Factory regression and SQLite read-back (PR #981, no OIDC)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+    steps:
+      - name: Checkout exact PR #981 candidate revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Verify exact PR #981 candidate SHA
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actualSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualSha -cne $env:EXPECTED_SHA) {
+            throw "Candidate checkout SHA mismatch: expected=$($env:EXPECTED_SHA) actual=$actualSha"
+          }
+          Write-Host "FACTORY_WINDOWS_EXACT_HEAD=$actualSha"
+
+      - name: Validate Factory source syntax
+        run: |
+          $ErrorActionPreference = "Stop"
+          $paths = @(
+            "scripts/factory-local.mjs",
+            "lib/agent-factory-local-adapter.mjs",
+            "lib/agent-factory-local-queue.mjs",
+            "lib/agent-factory-local-worker.mjs",
+            "lib/agent-patch-validation.mjs",
+            "lib/ollama-patch-batches.mjs"
+          )
+          foreach ($path in $paths) {
+            node --check $path
+            if ($LASTEXITCODE -ne 0) { throw "Node syntax validation failed: $path" }
+          }
+
+      - name: Run Windows-compatible Factory queue, worker, lease, intake and publication regression tests
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-patch-validation.test.mjs tests/ollama-patch-batches.test.mjs tests/agent-factory-local-supervisor.test.mjs tests/factory-local-loop-workflow-policy.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Windows Factory regression suite failed." }
+
+      - name: Execute one local Factory task and verify SQLite close-reopen evidence
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-pr981-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
+          $addOutput = & node scripts/factory-local.mjs task add --title "PR981 Windows local Factory regression"
+          if ($LASTEXITCODE -ne 0) { throw "Factory task intake failed." }
+          $added = ($addOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if (-not $added.accepted -or -not $added.task.id) { throw "Factory task intake evidence is invalid." }
+          $taskId = [string]$added.task.id
+          $runOutput = & node scripts/factory-local.mjs run-once
+          if ($LASTEXITCODE -ne 0) { throw "Factory run-once failed." }
+          $runResult = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if ([string]$runResult.task.id -cne $taskId -or $runResult.claimed -ne $true -or $runResult.completed -ne $true -or $runResult.task.status -cne "succeeded" -or $null -eq $runResult.task.result.exit_code -or $runResult.task.result.exit_code -ne 0) {
+            throw "Factory worker did not persist a successful result for the exact task."
+          }
+          $statusOutput = & node scripts/factory-local.mjs status
+          if ($LASTEXITCODE -ne 0) { throw "Factory SQLite status read-back failed." }
+          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })
+          if ($matchingRows.Count -ne 1 -or $matchingRows[0].status -cne "succeeded" -or $matchingRows[0].result.exit_code -ne 0) {
+            throw "SQLite reopen did not preserve exactly one successful task result."
+          }
+          $logsOutput = & node scripts/factory-local.mjs logs $taskId
+          if ($LASTEXITCODE -ne 0) { throw "Factory event read-back failed." }
+          $events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingEvents = @($events | Where-Object { [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded" })
+          if ($matchingEvents.Count -ne 1) { throw "Persisted task_succeeded event is missing or ambiguous." }
+          Write-Host "FACTORY_PR981_WINDOWS_SQLITE_REOPEN_READBACK_PASSED"
+          Write-Host "FACTORY_PR981_WINDOWS_LOCAL_E2E_PASSED"
+
+  windows-local-loop-pr789-validation:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 789 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
+    name: Windows local Factory regression and SQLite read-back (PR #789, no OIDC)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+    steps:
+      - name: Checkout exact PR #789 candidate revision
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify exact PR #789 candidate SHA
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actualSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualSha -cne $env:EXPECTED_SHA) {
+            throw "Candidate checkout SHA mismatch: expected=$($env:EXPECTED_SHA) actual=$actualSha"
+          }
+          Write-Host "FACTORY_WINDOWS_EXACT_HEAD=$actualSha"
+
+      - name: Validate Factory source syntax
+        run: |
+          $ErrorActionPreference = "Stop"
+          $paths = @(
+            "scripts/factory-local.mjs",
+            "lib/agent-factory-local-adapter.mjs",
+            "lib/agent-factory-local-queue.mjs",
+            "lib/agent-factory-local-worker.mjs",
+            "lib/agent-patch-validation.mjs",
+            "lib/ollama-generate-stream.mjs",
+            "lib/ollama-patch-batches.mjs"
+          )
+          foreach ($path in $paths) {
+            node --check $path
+            if ($LASTEXITCODE -ne 0) { throw "Node syntax validation failed: $path" }
+          }
+
+      - name: Run Windows-compatible Factory queue, worker, lease, intake and publication regression tests
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-patch-validation.test.mjs tests/ollama-generate-stream.test.mjs tests/ollama-patch-batches.test.mjs tests/agent-factory-local-supervisor.test.mjs tests/factory-local-loop-workflow-policy.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Windows Factory regression suite failed." }
+
+      - name: Execute one local Factory task and verify SQLite close-reopen evidence
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-pr789-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
+          $addOutput = & node scripts/factory-local.mjs task add --title "PR789 Windows local Factory regression"
+          if ($LASTEXITCODE -ne 0) { throw "Factory task intake failed." }
+          $added = ($addOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if (-not $added.accepted -or -not $added.task.id) { throw "Factory task intake evidence is invalid." }
+          $taskId = [string]$added.task.id
+          $runOutput = & node scripts/factory-local.mjs run-once
+          if ($LASTEXITCODE -ne 0) { throw "Factory run-once failed." }
+          $runResult = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if ([string]$runResult.task.id -cne $taskId -or $runResult.claimed -ne $true -or $runResult.completed -ne $true -or $runResult.task.status -cne "succeeded" -or $null -eq $runResult.task.result.exit_code -or $runResult.task.result.exit_code -ne 0) {
+            throw "Factory worker did not persist a successful result for the exact task."
+          }
+          $statusOutput = & node scripts/factory-local.mjs status
+          if ($LASTEXITCODE -ne 0) { throw "Factory SQLite status read-back failed." }
+          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })
+          if ($matchingRows.Count -ne 1 -or $matchingRows[0].status -cne "succeeded" -or $matchingRows[0].result.exit_code -ne 0) {
+            throw "SQLite reopen did not preserve exactly one successful task result."
+          }
+          $logsOutput = & node scripts/factory-local.mjs logs $taskId
+          if ($LASTEXITCODE -ne 0) { throw "Factory event read-back failed." }
+          $events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingEvents = @($events | Where-Object { [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded" })
+          if ($matchingEvents.Count -ne 1) { throw "Persisted task_succeeded event is missing or ambiguous." }
+          Write-Host "FACTORY_PR789_WINDOWS_SQLITE_REOPEN_READBACK_PASSED"
+          Write-Host "FACTORY_PR789_WINDOWS_LOCAL_E2E_PASSED"
+
+  windows-supervisor-ipc-pr995:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 995 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
+    name: Windows supervisor IPC shutdown regression (PR #995)
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: Verify exact candidate SHA and supervisor syntax
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actualSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualSha -cne $env:EXPECTED_SHA) {
+            throw "Candidate checkout SHA mismatch: expected=$($env:EXPECTED_SHA) actual=$actualSha"
+          }
+          node --check scripts/factory-local-supervisor.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Supervisor syntax validation failed." }
+          Write-Host "FACTORY_SUPERVISOR_WINDOWS_EXACT_HEAD=$actualSha"
+
+      - name: Run Windows supervisor IPC and lifecycle regression tests
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/agent-factory-local-supervisor.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Windows supervisor IPC regression suite failed." }
+          Write-Host "FACTORY_SUPERVISOR_WINDOWS_IPC_REGRESSION_PASSED"
+
+  windows-local-loop-pr993-validation:
+    if: github.event_name == 'pull_request' && github.event.pull_request.number == 993 && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
+    name: "Windows local Factory regression and SQLite read-back (PR #993, no OIDC)"
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+    steps:
+      - name: "Checkout exact PR #993 candidate revision"
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22.13.0"
+
+      - name: "Verify exact PR #993 candidate SHA"
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $actualSha = (git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actualSha -cne $env:EXPECTED_SHA) {
+            throw "Candidate checkout SHA mismatch: expected=$($env:EXPECTED_SHA) actual=$actualSha"
+          }
+          Write-Host "FACTORY_WINDOWS_EXACT_HEAD=$actualSha"
+
+      - name: Validate Factory source syntax
+        run: |
+          $ErrorActionPreference = "Stop"
+          $paths = @(
+            "scripts/factory-local.mjs",
+            "lib/agent-factory-local-adapter.mjs",
+            "lib/agent-factory-local-queue.mjs",
+            "lib/agent-factory-local-worker.mjs",
+            "lib/agent-patch-validation.mjs",
+            "lib/ollama-patch-batches.mjs"
+          )
+          foreach ($path in $paths) {
+            node --check $path
+            if ($LASTEXITCODE -ne 0) { throw "Node syntax validation failed: $path" }
+          }
+
+      - name: Run Windows-compatible Factory queue, worker, lease, intake and publication regression tests
+        run: |
+          $ErrorActionPreference = "Stop"
+          node --test tests/agent-factory-local-adapter.test.mjs tests/agent-factory-local-cli.test.mjs tests/agent-factory-local-queue.test.mjs tests/agent-factory-local-queue-regression.test.mjs tests/agent-factory-local-queue-multiprocess.test.mjs tests/agent-factory-local-worker.test.mjs tests/agent-factory-local-publisher.test.mjs tests/agent-factory-publication-fencing.test.mjs tests/agent-factory-local-issue-intake.test.mjs tests/agent-factory-issue-intake-reservation.test.mjs tests/agent-factory-cross-executor-coordinator.test.mjs tests/agent-patch-validation.test.mjs tests/ollama-patch-batches.test.mjs tests/agent-factory-local-supervisor.test.mjs tests/factory-local-loop-workflow-policy.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Windows Factory regression suite failed." }
+
+      - name: Execute one local Factory task and verify SQLite close-reopen evidence
+        run: |
+          $ErrorActionPreference = "Stop"
+          $env:GCAN_FACTORY_DB = Join-Path $env:RUNNER_TEMP ("factory-pr993-" + $env:GITHUB_RUN_ID + "-" + $env:GITHUB_RUN_ATTEMPT + ".sqlite")
+          $addOutput = & node scripts/factory-local.mjs task add --title "PR993 Windows local Factory regression"
+          if ($LASTEXITCODE -ne 0) { throw "Factory task intake failed." }
+          $added = ($addOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if (-not $added.accepted -or -not $added.task.id) { throw "Factory task intake evidence is invalid." }
+          $taskId = [string]$added.task.id
+          $runOutput = & node scripts/factory-local.mjs run-once
+          if ($LASTEXITCODE -ne 0) { throw "Factory run-once failed." }
+          $runResult = ($runOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          if ([string]$runResult.task.id -cne $taskId -or $runResult.claimed -ne $true -or $runResult.completed -ne $true -or $runResult.task.status -cne "succeeded" -or $null -eq $runResult.task.result.exit_code -or $runResult.task.result.exit_code -ne 0) {
+            throw "Factory worker did not persist a successful result for the exact task."
+          }
+          $statusOutput = & node scripts/factory-local.mjs status
+          if ($LASTEXITCODE -ne 0) { throw "Factory SQLite status read-back failed." }
+          $statusRows = ($statusOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingRows = @($statusRows | Where-Object { [string]$_.id -ceq $taskId })
+          if ($matchingRows.Count -ne 1 -or $matchingRows[0].status -cne "succeeded" -or $matchingRows[0].result.exit_code -ne 0) {
+            throw "SQLite reopen did not preserve exactly one successful task result."
+          }
+          $logsOutput = & node scripts/factory-local.mjs logs $taskId
+          if ($LASTEXITCODE -ne 0) { throw "Factory event read-back failed." }
+          $events = ($logsOutput -join [Environment]::NewLine) | ConvertFrom-Json
+          $matchingEvents = @($events | Where-Object { [string]$_.task_id -ceq $taskId -and $_.event_type -ceq "task_succeeded" })
+          if ($matchingEvents.Count -ne 1) { throw "Persisted task_succeeded event is missing or ambiguous." }
+          Write-Host "FACTORY_PR993_WINDOWS_SQLITE_REOPEN_READBACK_PASSED"
+          Write-Host "FACTORY_PR993_WINDOWS_LOCAL_E2E_PASSED"
+) {
             throw "Real Ollama → generated tests → trusted Oracle → ACCEPTED evidence is incomplete."
           }
           if (-not $agentResult.plan_artifact.model -or -not $agentResult.patch_artifact.model) {

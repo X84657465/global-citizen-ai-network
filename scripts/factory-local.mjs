@@ -10,13 +10,14 @@ import { createTrustedAcceptanceOracle } from "../lib/agent-factory-trusted-orac
 import { createLocalFactoryPublicationTarget } from "../lib/agent-factory-local-publication-contract.mjs";
 import { publishAcceptedLocalFactoryTask } from "../lib/agent-factory-local-publisher.mjs";
 import { createLocalFactorySpool } from "../lib/agent-factory-local-spool.mjs";
-import { createGitHubActionsFactoryCoordinator, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { createGitHubActionsFactoryCoordinator, resolveFactoryCoordinatorScope, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { summarizePublicationOutcomes, classifyUnclaimedRun, classifyPublicationAttempt, hasIncompletePublicationRecovery, runOnceNeedsRetry } from "../lib/agent-factory-local-run-summary.mjs";
 
 const args = process.argv.slice(2);
 const databasePath = resolve(process.env.GCAN_FACTORY_DB ?? ".factory/factory-local.sqlite");
 const workerId = "local-worker-" + process.pid;
 const coordinator = createGitHubActionsFactoryCoordinator();
+const coordinatorScope = resolveFactoryCoordinatorScope(process.env);
 
 function usage() {
   console.log([
@@ -215,7 +216,7 @@ async function runNextTask(queue, { excludeTaskIds = [], coordinatorClient = coo
     });
   };
   if (coordinatorClient) {
-    lease = await coordinatorClient.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
+    lease = await coordinatorClient.acquireLease(coordinatorScope, 300_000);
     if (!lease?.acquired) {
       return {
         claimed: false,
@@ -532,7 +533,7 @@ try {
       print(publication);
     } else {
       if (!coordinator) throw new Error("Remote publication requires the authenticated cross-executor Factory coordinator.");
-      const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
+      const lease = await coordinator.acquireLease(coordinatorScope, 300_000);
       if (!lease?.acquired) throw new Error("Another executor currently owns the durable Factory worker lease.");
       try {
         if (!await coordinator.assertLease(lease)) throw new Error("Factory worker lease is not current.");
@@ -552,7 +553,7 @@ try {
     const recoveredLeases = queue.recoverExpiredLeases();
     let recoveredPublications = [];
     if (coordinator) {
-      const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE, 300_000);
+      const lease = await coordinator.acquireLease(coordinatorScope, 300_000);
       if (lease?.acquired) {
         try {
           await flushFactoryCoordinatorOutbox({ queue, coordinator, lease });
