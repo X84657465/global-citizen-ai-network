@@ -84,7 +84,7 @@ export default function HomePage() {
      <div className={styles.executionLiveGrid}>
       <article><span>01 · WINDOWS 驗證</span><b>已通過</b><p>真實模型完成任務、隔離測試與 SQLite 重開讀回。這是受保護的測試，不是正式排程領件。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622" target="_blank" rel="noreferrer">查看 Windows 驗證 <ArrowUpRight size={13}/></a></article>
       <article><span>02 · 狀態持久化</span><b>已通過</b><p>工廠狀態已成功寫入並讀回；這不等於已領取試跑任務。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/47496573702" target="_blank" rel="noreferrer">查看狀態寫入紀錄 <ArrowUpRight size={13}/></a></article>
-      <article><span>03 · 原生排程試跑</span><b>尚待自動領件</b><p>本次查證時，首件試跑尚未由 GitHub 排程領取。手動執行不計入上線驗收。</p><a href="https://github.com/X84657465/global-citizen-ai-network/issues/1134" target="_blank" rel="noreferrer">追蹤試跑 #1134 <ArrowUpRight size={13}/></a></article>
+      <article><span>03 · 原生排程試跑</span><b>事件試跑已領件，排程待驗收</b><p>#1134 已由 GitHub Issue 事件觸發並開始規劃。這是實際試跑，但不是原生排程驗收。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534355509" target="_blank" rel="noreferrer">查看 #1134 試跑 <ArrowUpRight size={13}/></a></article>
       <article><span>下一步 · 限量開放</span><b>一次一件</b><p>自動領件後，須完成執行、測試、草稿 PR、獨立審查與狀態寫回，才開放單件協作試運轉。</p><a href="https://github.com/X84657465/global-citizen-ai-network/issues/682" target="_blank" rel="noreferrer">查看工廠主線 <ArrowUpRight size={13}/></a></article>
      </div>
      <small>這是有日期的驗收快照，不是即時監控，也不等同網站或工廠已正式上線。</small>

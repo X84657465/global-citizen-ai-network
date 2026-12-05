@@ -93,10 +93,11 @@ test("the dated public Factory snapshot separates verified tests from pilot and 
   assert.match(homepage, /href="#factory-status"/);
   const status = /<section[^\n]*id="factory-status"[\s\S]*?<\/section>/.exec(homepage)?.[0] ?? "";
   assert.match(status, /尚未開放共同開發/);
-  for (const evidence of ["/actions/runs/47501002622", "/actions/runs/47496573702", "/issues/1134"]) {
+  for (const evidence of ["/actions/runs/47501002622", "/actions/runs/47496573702", "/actions/runs/47534355509"]) {
     assert.ok(status.includes(evidence) && readme.includes(evidence));
   }
-  assert.match(status, /手動執行不計入上線驗收/);
+  assert.match(status, /GitHub Issue 事件觸發/);
+  assert.match(status, /不是原生排程驗收/);
   assert.doesNotMatch(homepage, /2026-11-23 10:59|480f22e4|45100393869/);
   assert.doesNotMatch(readme, /PR #(?:134|137|139|140|141)（Draft）/);
 });

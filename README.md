@@ -29,7 +29,7 @@
 |---|---|
 | 受保護的 Windows 執行測試 | [通過](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622)：完成真實模型任務、隔離測試與 SQLite 重開讀回。這是驗證執行，不是正式排程領件。 |
 | 工廠狀態持久化 | [通過](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47496573702)：狀態已成功寫入並讀回。 |
-| 原生排程全流程試跑 | [待驗收 #1134](https://github.com/X84657465/global-citizen-ai-network/issues/1134)：本次查證尚未領件。須由 GitHub 排程自動領件，完成執行、測試、草稿 PR、獨立審查與狀態寫回，才開放一次一件的協作試運轉。 |
+| 原生排程全流程試跑 | [#1134](https://github.com/X84657465/global-citizen-ai-network/issues/1134) 已由 [GitHub Issue 事件觸發的試跑](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534355509) 領件並開始規劃；這不是原生排程。正式驗收仍需由 GitHub 排程觸發，並完成執行、測試、草稿 PR、獨立審查與狀態寫回。 |
 
 這是定期查證的進度快照，不是即時狀態。另見[官網進度](https://global-citizen-ai-network.vercel.app/#factory-status)與[工廠主線 #682](https://github.com/X84657465/global-citizen-ai-network/issues/682)。
 
