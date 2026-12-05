@@ -594,9 +594,36 @@ jobs:
                 trustedAdmissionWorkflowSourceResponse.data.encoding === 'base64'
                 ? Buffer.from(trustedAdmissionWorkflowSourceResponse.data.content, 'base64').toString('utf8')
                 : null;
-              const admissionBindingContract = typeof policy.classifyTrustedAdmissionBindingContract === 'function'
-                ? policy.classifyTrustedAdmissionBindingContract(trustedAdmissionWorkflowSource)
-                : null;
+              // The Gate checks out the trusted default-branch policy module, which may
+              // predate this additive classifier export. Keep the compatibility classifier
+              // in the trusted workflow itself and classify only the immutable PR-base source.
+              const classifyTrustedAdmissionBindingContract =
+                typeof policy.classifyTrustedAdmissionBindingContract === 'function'
+                  ? policy.classifyTrustedAdmissionBindingContract
+                  : source => {
+                      if (typeof source !== 'string' || source.length === 0 || source.length > 131072) return null;
+                      const legacyAnchors = [
+                        'name: Factory Trusted Candidate Admission',
+                        'Checkout trusted base policy',
+                        'Verify admission policy from trusted base before candidate checkout',
+                        'Upload candidate TAP report',
+                        'Execute and reopen one SQLite-backed Factory task',
+                        'Isolated trusted TAP verification',
+                        'Validate candidate TAP using isolated trusted parser'
+                      ];
+                      if (!legacyAnchors.every(anchor => source.includes(anchor))) return null;
+                      const bindingMarkers = [
+                        'Write immutable trusted admission base binding',
+                        'Upload immutable trusted admission base binding',
+                        'gcan.trusted-candidate-admission-binding.v1',
+                        'factory-admission-binding-run-'
+                      ];
+                      const present = bindingMarkers.filter(marker => source.includes(marker)).length;
+                      if (present === bindingMarkers.length) return 'binding-v1';
+                      if (present === 0) return 'legacy-v0';
+                      return null;
+                    };
+              const admissionBindingContract = classifyTrustedAdmissionBindingContract(trustedAdmissionWorkflowSource);
               if (!admissionBindingContract) {
                 throw new Error('Trusted admission workflow at the immutable PR base SHA has an unknown binding contract; refusing evidence downgrade.');
               }
