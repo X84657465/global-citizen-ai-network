@@ -1416,23 +1416,25 @@ test("post-merge audit selects a valid historical admission on page two after 10
     display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + baseSha,
     pull_requests: []
   };
-  assert.equal(matchesTrustedCandidateAdmissionAssociationRun(titleBound, associatedIdentity), true,
-    "live identity may use the trusted workflow-generated exact PR/HEAD/BASE title when GitHub omits pull_requests");
-  assert.deepEqual(filterLive([titleBound], associatedIdentity, livePolicy), [titleBound],
-    "live Gate must accept only the strict title-bound fallback with matching top-level branch and repository identity");
-  assert.equal(matchesTrustedCandidateAdmissionAssociationRun({
+  assert.equal(matchesTrustedCandidateAdmissionRun(titleBound, associatedIdentity), true,
+    "the separate strict matcher retains exact-title compatibility");
+  assert.equal(matchesTrustedCandidateAdmissionAssociationRun(titleBound, associatedIdentity), false,
+    "live selection must require structured PR association");
+  assert.deepEqual(filterLive([titleBound], associatedIdentity, livePolicy), [],
+    "a title-only run must not enter the live Gate");
+  assert.equal(matchesTrustedCandidateAdmissionRun({
     ...titleBound, display_title: "Factory Trusted Candidate Admission — PR #930 — HEAD " + sha + " — BASE " + baseSha
   }, associatedIdentity), false, "the trusted run title must bind the exact PR number");
-  assert.equal(matchesTrustedCandidateAdmissionAssociationRun({
+  assert.equal(matchesTrustedCandidateAdmissionRun({
     ...titleBound, display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + "c".repeat(40) + " — BASE " + baseSha
   }, associatedIdentity), false, "the trusted run title must bind the exact candidate HEAD");
-  assert.equal(matchesTrustedCandidateAdmissionAssociationRun({
+  assert.equal(matchesTrustedCandidateAdmissionRun({
     ...titleBound, display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + "d".repeat(40)
   }, associatedIdentity), false, "the trusted run title must bind the immutable event base SHA");
-  assert.equal(matchesTrustedCandidateAdmissionAssociationRun({
+  assert.equal(matchesTrustedCandidateAdmissionRun({
     ...titleBound, head_branch: "unrelated-branch"
   }, associatedIdentity), false, "the title fallback must still bind the top-level head branch");
-  assert.equal(matchesTrustedCandidateAdmissionAssociationRun({
+  assert.equal(matchesTrustedCandidateAdmissionRun({
     ...titleBound, repository: { id: 12 }
   }, associatedIdentity), false, "the title fallback must still bind the top-level repository identity");
   assert.deepEqual(filterLive([associated], associatedIdentity, {}), [],
@@ -1455,8 +1457,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.deepEqual(filterLive([newerMetadataOnlyLive, associated, newerRequiredSkippedLive], associatedIdentity, matcherOnlyPolicy)
     .map(run => run.id), [newerRequiredSkippedLive.id, associated.id],
     "a matcher-only policy must exclude the marked run and still surface the newer required skip");
-  assert.deepEqual(filterLive([newerMetadataOnlyLive, titleBound], associatedIdentity, matcherOnlyPolicy), [titleBound],
-    "the strict title-bound fallback remains eligible while metadata-only runs stay excluded");
+  assert.deepEqual(filterLive([newerMetadataOnlyLive, titleBound], associatedIdentity, matcherOnlyPolicy), [],
+    "neither metadata-only runs nor title-only fallback are eligible in live selection");
   for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], ["startup_failure", "completed"], [null, "queued"], [null, "in_progress"]]) {
     const newerRequiredNonSuccessLive = { ...associated, id: associated.id + 3, conclusion, status,
       created_at: "2026-12-05T20:02:00Z" };
