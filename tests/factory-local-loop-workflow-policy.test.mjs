@@ -69,10 +69,10 @@ test("live fencing remains a hard gate while independent local evidence can stil
 });
 
 test("Windows E2E admission is limited to trusted same-repository PRs without hard-coded numbers", () => {
-  assert.doesNotMatch(workflow, /pull_request\\.number\\s*==\\s*(?:706|710)/);
-  assert.doesNotMatch(workflow, /github\\.event\\.pull_request\\.head\\.ref == 'codex\\/factory-worker-windows-cleanup-diagnostics'/, "branch-name reuse must not grant privileged Runner admission");
-  assert.match(workflow, /github\\.event\\.pull_request\\.head\\.repo\\.full_name == github\\.repository/);
-  assert.match(workflow, /github\\.event\\.pull_request\\.user\\.login == github\\.repository_owner/);
+  assert.doesNotMatch(workflow, /pull_request\.number\s*==\s*(?:706|710)/);
+  assert.doesNotMatch(workflow, /github\.event\.pull_request\.head\.ref == 'codex\/factory-worker-windows-cleanup-diagnostics'/, "branch-name reuse must not grant privileged Runner admission");
+  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+  assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
 });
 
 test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {
