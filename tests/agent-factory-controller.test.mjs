@@ -616,9 +616,10 @@ test("check mode supersedes closed queued tasks but preserves open untrusted que
   const titles = {42:"[AI Task] Closed source",43:"Not an AI Task",44:"[AI Task] Trusted open source"};
   const states = {42:"closed",43:"open",44:"open"};
   const api = { async request(path) {
-    const match = /\\/issues\\/([1-9][0-9]*)$/.exec(path);
-    assert.ok(match, "queued reconciliation must fetch the exact source Issue");
-    const number = Number(match[1]);
+    const issueNumber = path.split("/").at(-1);
+    assert.match(issueNumber, /^[1-9][0-9]*$/, "queued reconciliation must fetch the exact source Issue");
+    assert.ok(path.endsWith(`/issues/${issueNumber}`), "queued reconciliation must use the Issue endpoint");
+    const number = Number(issueNumber);
     return {number,state:states[number],title:titles[number],user:{login:"owner"}};
   }};
   const store = fakeStore(initial);
