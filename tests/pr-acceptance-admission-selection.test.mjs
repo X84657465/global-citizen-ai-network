@@ -39,13 +39,15 @@ test("missing, empty, or incomplete job evidence fails closed", () => {
   assert.equal(isNoopSkippedWorkflowRun(skipped, [{ status: "queued", conclusion: null }]), false);
 });
 
-test("trusted acceptance workflow walks matching runs and excludes only exact no-op skips", async () => {
+test("trusted acceptance workflow delegates exact-identity admission selection and keeps unreadable evidence on HOLD", async () => {
   const { readFile } = await import("node:fs/promises");
   const workflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(workflow, /for \(const run of matchingAdmissionRuns\)/);
-  assert.match(workflow, /policy\.isNoopSkippedWorkflowRun\(run, jobs\)/);
-  assert.match(workflow, /selectedAdmissionJobs = jobs/);
-  assert.match(workflow, /genuine admission failures continue to block acceptance/);
+  assert.match(workflow, /const selectSuccessfulAdmissionAttempt = async runs =>/);
+  assert.match(workflow, /policy\.selectCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
+  assert.match(workflow, /policy\.isNoopSkippedWorkflowRun\(run, skippedJobs\)/);
+  assert.match(workflow, /return \{ run, jobs: \[\], identityComplete: true \}/);
+  assert.match(workflow, /selectedAdmissionJobs = selectedAdmissionEvidence\?\.jobs \|\| \[\]/);
+  assert.match(workflow, /run\.status !== 'completed' \|\| run\.conclusion !== 'success'/);
 });
 
 test("startup-failure run with zero jobs is not treated as a no-op skip", () => {

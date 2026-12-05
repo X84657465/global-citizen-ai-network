@@ -601,28 +601,67 @@ jobs:
                 prNumber, headSha, baseSha: pr.base.sha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
+              // Live acceptance requires GitHub's structured PR association. The policy helper
+              // also supports title-only compatibility for historical audit, which is not trusted here.
               const matchingAdmissionRuns = admissionRuns.filter(run =>
                 Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
-                typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
-                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
+                typeof policy.matchesTrustedCandidateAdmissionAssociationRun === 'function' &&
+                policy.matchesTrustedCandidateAdmissionAssociationRun(run, admissionIdentity)
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              // A metadata-only edited event can create a newer pull_request_target run whose
-              // entire workflow is skipped. It is not an admission attempt and must not mask
-              // an earlier exact-identity result. A run with any executed/failed job remains
-              // authoritative so genuine admission failures continue to block acceptance.
-              let selectedAdmissionRun = null;
-              let selectedAdmissionJobs = [];
-              for (const run of matchingAdmissionRuns) {
-                const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
-                });
-                const jobs = jobsResponse.data.jobs || [];
-                if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
-                    policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
-                selectedAdmissionRun = run;
-                selectedAdmissionJobs = jobs;
-                break;
-              }
+              // Ignore only a completed all-skipped no-op. Any real failed, skipped,
+              // cancelled, in-progress, or unreadable attempt remains authoritative.
+              const selectSuccessfulAdmissionAttempt = async runs => {
+                const ordered = [...runs].sort((a, b) =>
+                  new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+                const normalizeJobs = jobs => Array.isArray(jobs) ? jobs.map(job => ({
+                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                    name: step.name, status: step.status, conclusion: step.conclusion
+                  })) : []
+                })) : [];
+                for (const run of ordered) {
+                  // Preserve the newest structured-PR run when top-level identity is
+                  // missing, but never accept it as trusted evidence.
+                  if (typeof policy.hasTrustedCandidateAdmissionTopLevelIdentity !== 'function' ||
+                      !policy.hasTrustedCandidateAdmissionTopLevelIdentity(run, admissionIdentity)) {
+                    return { run, jobs: [], identityComplete: false };
+                  }
+                  if (run.status !== 'completed' || run.conclusion !== 'success') {
+                    if (run.status !== 'completed' || run.conclusion !== 'skipped') {
+                      return { run, jobs: [], identityComplete: true };
+                    }
+                    let skippedJobs;
+                    try {
+                      const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                        owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                      });
+                      skippedJobs = response.data.jobs;
+                    } catch {
+                      return { run, jobs: [], identityComplete: true };
+                    }
+                    if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
+                        policy.isNoopSkippedWorkflowRun(run, skippedJobs)) continue;
+                    return { run, jobs: normalizeJobs(skippedJobs), identityComplete: true };
+                  }
+                  let jobs = [];
+                  try {
+                    const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                      owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                    });
+                    jobs = normalizeJobs(response.data.jobs);
+                  } catch {
+                    // Keep the newest success metadata with empty jobs; the evaluator holds.
+                  }
+                  return { run, jobs, identityComplete: true };
+                }
+                return null;
+              };
+              const selectedAdmissionEvidence = typeof policy.selectCandidateAdmissionRun === 'function'
+                ? await policy.selectCandidateAdmissionRun(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt)
+                : null;
+              const selectedAdmissionRun = selectedAdmissionEvidence?.run || null;
+              const selectedAdmissionJobs = selectedAdmissionEvidence?.jobs || [];
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -633,13 +672,8 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionRun ? pr.base.sha : null,
                 status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
-                jobs: selectedAdmissionJobs.map(job => ({
-                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
-                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
-                    name: step.name, status: step.status, conclusion: step.conclusion
-                  })) : []
-                }))
+                identityComplete: selectedAdmissionEvidence?.identityComplete !== false,
+                jobs: selectedAdmissionJobs
               };
             }
 
@@ -689,6 +723,12 @@ jobs:
               mergeable: pr.mergeable,
               draft: pr.draft
             });
+
+            if (candidateAdmission.applicable && candidateAdmission.identityComplete === false) {
+              evaluation.accepted = false;
+              evaluation.failures.push({ code: 'TRUSTED_ADMISSION_IDENTITY_INCOMPLETE',
+                detail: 'Newest structured Trusted Admission run is missing complete top-level branch/repository identity.' });
+            }
 
             if (bootstrapDispatchUnavailable) {
               evaluation.accepted = false;
