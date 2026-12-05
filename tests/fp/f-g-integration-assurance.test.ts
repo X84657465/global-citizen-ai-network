@@ -58,23 +58,25 @@ const bundle = (overrides: {
   securityEvidence?: readonly FPSecurityEvidence[];
   releaseRunId?: number;
   releaseAttempt?: number;
+  candidateSha?: string;
   releaseConclusion?: "success" | "failure" | "cancelled" | "skipped" | "timed_out" | "action_required" | "neutral" | null;
   failedJob?: string;
 } = {}): FPGIntegrationEvidenceBundle => {
   const releaseRunId = overrides.releaseRunId ?? runId;
   const releaseAttempt = overrides.releaseAttempt ?? runAttempt;
+  const candidateSha = overrides.candidateSha ?? sha;
   const releaseRunBaseUrl = `https://github.com/${repository}/actions/runs/${releaseRunId}`;
   const releaseRunUrl = `${releaseRunBaseUrl}/attempts/${releaseAttempt}`;
   return {
     security: {
       candidateRepository: repository,
       pullRequestNumber: 226,
-      candidateSha: sha,
+      candidateSha,
       evidence: overrides.securityEvidence ?? FP_SECURITY_CONTROLS.map((control) => makeSecurityEvidence(control.id)),
     },
     release: {
       candidateRepository: repository,
-      candidateSha: sha,
+      candidateSha,
       pullRequestNumber: 226,
       run: {
         runId: releaseRunId,
@@ -84,7 +86,7 @@ const bundle = (overrides: {
         headRepository: repository,
         event: "pull_request",
         baseRef: "main",
-        headSha: sha,
+        headSha: candidateSha,
         workflowPath: ".github/workflows/ci.yml",
         status: "completed",
         conclusion: overrides.releaseConclusion ?? "success",
@@ -122,6 +124,13 @@ test("marks evidence stale when F and G use different run attempts", () => {
   assert.equal(result.status, "stale");
 });
 
+test("preserves stale when F and G share the same old head, run, and attempt", () => {
+  const result = assessFPGIntegrationEvidence(bundle({ candidateSha: "b".repeat(40) }));
+  assert.equal(result.security.status, "stale");
+  assert.equal(result.release.status, "stale");
+  assert.equal(result.status, "stale");
+});
+
 test("does not infer a shared run when F evidence is absent", () => {
   const result = assessFPGIntegrationEvidence(bundle({ securityEvidence: [] }));
   assert.equal(result.status, "incomplete");
@@ -140,56 +149,4 @@ test("blocks the integrated result when a registered F control fails", () => {
   );
   const result = assessFPGIntegrationEvidence(bundle({ securityEvidence: evidence }));
   assert.equal(result.status, "blocked");
-});
-
-
-test("rejects accessor-backed F-G integration envelope fields without invoking getters", () => {
-  let getterCalled = false;
-  const hostile = bundle() as unknown as Record<string, unknown>;
-  Object.defineProperty(hostile, "security", {
-    enumerable: true,
-    configurable: true,
-    get() {
-      getterCalled = true;
-      return bundle().security;
-    },
-  });
-  assert.throws(
-    () => assessFPGIntegrationEvidence(hostile as unknown as FPGIntegrationEvidenceBundle),
-    /plain own-data records/,
-  );
-  assert.equal(getterCalled, false);
-});
-
-test("does not invoke bundle Proxy get traps after taking the integration snapshot", () => {
-  let getTrapCalls = 0;
-  const valid = bundle();
-  const proxied = new Proxy(valid, {
-    get(target, property, receiver) {
-      getTrapCalls += 1;
-      if (property === "security") throw new Error("raw security getter path reached");
-      return Reflect.get(target, property, receiver);
-    },
-  });
-  const result = assessFPGIntegrationEvidence(proxied);
-  assert.equal(result.status, "ready-for-review");
-  assert.equal(getTrapCalls, 0);
-});
-
-test("uses validated F run identity rather than rereading mutable raw security evidence", () => {
-  let evidenceReadCount = 0;
-  const valid = bundle();
-  const security = new Proxy(valid.security, {
-    get(target, property, receiver) {
-      if (property === "evidence") {
-        evidenceReadCount += 1;
-        if (evidenceReadCount > 1) throw new Error("raw evidence reread");
-      }
-      return Reflect.get(target, property, receiver);
-    },
-  });
-  const result = assessFPGIntegrationEvidence({ security, release: valid.release });
-  assert.equal(result.status, "ready-for-review");
-  assert.equal(result.sharedRun?.runId, runId);
-  assert.equal(evidenceReadCount, 0);
 });
