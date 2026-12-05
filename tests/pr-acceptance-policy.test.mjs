@@ -1286,8 +1286,9 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /factoryAdmissionApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
-  assert.match(audit, /historicalAdmissionIdentityContract \? \(historicalAdmissionIdentityContract \? selectStructuredCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun\)/);
-  assert.match(audit, /mergedBaseSha && selectAdmissionRun \? await selectAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, baseSha: mergedBaseSha/);
+  assert.match(audit, /historicalAdmissionIdentityContract \? selectStructuredCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun/);
+  assert.match(audit, /const admissionIdentity = \{\s*prNumber, headSha, baseSha: mergedBaseSha/);
+  assert.match(audit, /mergedBaseSha && selectAdmissionRun\s*\? await selectAdmissionRun\(admissionRuns, admissionIdentity, selectAdmissionAttempt\)/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
   assert.match(policy, /run\.head_sha === headSha/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
