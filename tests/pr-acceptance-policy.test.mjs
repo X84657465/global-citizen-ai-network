@@ -467,7 +467,7 @@ test("merge audit uses merged_at as a strict cutoff for historical CI and Prefli
 test("merge audit does not select a post-merge retry over an earlier eligible attempt", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
-  assert.match(source, /for \(let attemptNumber = 1; attemptNumber <= run\.run_attempt; attemptNumber \+= 1\)/);
+  assert.match(source, /latestAttemptOnly \? \[run\.run_attempt\]/);
   assert.match(source, /eligible\.sort\(\(a, b\) => b\.completedAt - a\.completedAt\)/);
   assert.match(source, /if \(eligible\.length\) return eligible\[0\]\.summary/);
   assert.match(source, /status: 'not_completed_by_merge'/);
@@ -1286,7 +1286,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /factoryAdmissionApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
-  assert.match(audit, /historicalAdmissionIdentityContract \? selectCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun/);
+  assert.match(audit, /historicalAdmissionIdentityContract \? \(historicalAdmissionIdentityContract \? selectStructuredCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun\)/);
   assert.match(audit, /mergedBaseSha && selectAdmissionRun \? await selectAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, baseSha: mergedBaseSha/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
   assert.match(policy, /run\.head_sha === headSha/);
@@ -2020,7 +2020,7 @@ test("merge audit refuses unknown or malformed explicit admission identity contr
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   const start = source.indexOf("const bindingContractEnabled =");
-  const end = source.indexOf("const selectedAdmissionAttempt =", start);
+  const end = source.indexOf("const admissionIdentity =", start);
   assert.ok(start >= 0 && end > start);
   const strict = () => "strict", legacy = () => "legacy";
   const choose = new Function("historicalAdmissionPolicy", "selectStructuredCandidateAdmissionRun", "selectHistoricalCandidateAdmissionRun", "candidateAdmissionBindingArtifactName", "verifyCandidateAdmissionBindingArtifact", source.slice(start, end) + "return selectAdmissionRun;");
