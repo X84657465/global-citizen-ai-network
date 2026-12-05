@@ -603,6 +603,35 @@ test("check mode requeues retry-wait tasks only after their backoff expires", as
 });
 
 
+
+test("check mode supersedes closed queued tasks but preserves open untrusted queued tasks", async () => {
+  const initial = createInitialFactoryState(1000);
+  const queued = {
+    status: "queued", attempts: 1, failures: 0, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null, last_error: null, last_success_at: null,
+  };
+  initial.tasks["42"] = { ...queued };
+  initial.tasks["43"] = { ...queued };
+  initial.tasks["44"] = { ...queued };
+  const titles = {42:"[AI Task] Closed source",43:"Not an AI Task",44:"[AI Task] Trusted open source"};
+  const states = {42:"closed",43:"open",44:"open"};
+  const api = { async request(path) {
+    const match = /\\/issues\\/([1-9][0-9]*)$/.exec(path);
+    assert.ok(match, "queued reconciliation must fetch the exact source Issue");
+    const number = Number(match[1]);
+    return {number,state:states[number],title:titles[number],user:{login:"owner"}};
+  }};
+  const store = fakeStore(initial);
+  const controller = createAgentFactoryController({store,repository:"owner/repo",now:()=>2000,api});
+  const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(result.state.tasks["42"].status,"superseded");
+  assert.equal(result.state.tasks["43"].status,"queued");
+  assert.equal(result.state.tasks["44"].status,"queued");
+  assert.equal(result.outputs.superseded_tasks,1);
+  assert.equal(result.outputs.requeued_tasks,0);
+  assert.equal(result.outputs.retry_lookup_blocked_issues,"43");
+});
+
 test("check mode supersedes retry-ready tasks when their source Issue is closed", async () => {
   let state = reserveTask(createInitialFactoryState(1000), {
     issue_number: 42, lease_id: "lease-closed-retry", lease_owner: "runner",
