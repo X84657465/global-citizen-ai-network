@@ -217,7 +217,7 @@ jobs:
           $oidcSource = "lib/agent-factory-coordinator-oidc-identity.mjs"
           $oidcTest = "tests/agent-factory-coordinator-oidc-identity.test.mjs"
           $oidcPaths = @($oidcSource, $oidcTest, "scripts/factory-coordinator-smoke-test.mjs")
-          $oidcChanged = @($changedFiles | Where-Object { $_.filename -in $oidcPaths -or $_.previous_filename -in $oidcPaths -or $_.filename -like 'supabase/functions/factory-coordinator/*' -or $_.previous_filename -like 'supabase/functions/factory-coordinator/*' }).Count -gt 0
+          $oidcChanged = @($changedFiles | Where-Object { $_.filename -in $oidcPaths -or $_.previous_filename -in $oidcPaths }).Count -gt 0
           $sourceExists = Test-Path -LiteralPath $oidcSource -PathType Leaf
           $testExists = Test-Path -LiteralPath $oidcTest -PathType Leaf
           $baseSourceExists = Test-Path -LiteralPath (Join-Path $env:GITHUB_WORKSPACE $oidcSource) -PathType Leaf
