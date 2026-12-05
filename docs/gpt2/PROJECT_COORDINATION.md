@@ -1752,3 +1752,40 @@ All listed HEADs were re-read from the live open-PR inventory. CI SUCCESS above 
 - 共用 CI owner：修正 Codacy checkout credential persistence policy；處理 Codacy SARIF、CodeQL Default／Advanced 衝突與掃描流程。
 - Secrets owner：Debricked 授權；部署 owner：Vercel rate limit；GPT3：對同一 exact HEAD 提供獨立審核。
 - 在 required checks、external checks、正式獨立 review、owner gate 及 branch protection 證據全部滿足前，不解除 Draft、不合併、不繞過規則。
+
+
+## 6.28 即時主線／OPEN PR 與 F-line 交付稽核 — 2026-12-05 20:28 Taiwan
+
+**查核基準：** main `abb332ae02162a900534f1ccaa7e3003cc9f4ea1`；以本輪即時 GitHub refs、OPEN PR REST 清單、各 exact HEAD workflow runs/jobs、combined statuses、changed-file lists、正式 reviews 與 coordination policy 為準。這是 GPT2 F–P 交接快照；不代表其他角色已被啟動或替代 GPT3 獨立審查。
+
+### Main 與最近 F-line 交付
+
+- Main：`abb332ae02162a900534f1ccaa7e3003cc9f4ea1`；最新提交 `fix(security): freeze F security assessment results (#1140)`。
+- PR #1140 已合併，merge commit 即目前 main SHA。變更僅限 `lib/fp/security-assurance.ts` 與 `tests/fp/security-assurance.test.ts`：逐筆凍結回傳的 F security control result，並新增下游不可修改控制項狀態的 regression test。
+- PR #1140 exact HEAD `e63cb98ad713b5b5210672f87c5a68728f1d242d` 的 Core CI run `47517786295` SUCCESS、Clippy run `47517786254` SUCCESS；Factory Local Loop Windows Validation SKIPPED，未宣稱該項通過。Acceptance Gate run `47518020044` 最終只回報 `APPROVAL_MISSING`；依專案負責人既有低風險合併授權完成此局部 F-line immutable-output 修補，Gate 並未被宣稱 PASS。Vercel `build-rate-limit` 為外部配額訊號。
+- 合併後 main push Core CI run `47518339181` COMPLETED / SUCCESS；Windows quality gates 與 Supabase/PostgreSQL/RLS integration SUCCESS。該 main push run 中 Windows Ollama real Planner-Patch-Sandbox-Oracle step 為 SKIPPED；不得把 main push CI 成功擴張成 mainline real Ollama E2E 已執行。Clippy run `47518339194` 的 Clippy job SKIPPED；Dependency vulnerability scan run `47518339137` SUCCESS（Debricked step SKIPPED）。
+
+### 本輪 OPEN PR 清單（4 件）
+
+| PR | Exact HEAD | Base SHA | 本輪 exact-head 執行證據 | 判定 |
+|---|---|---|---|---|
+| #1131 B receipt contract docs | `dd73ac7ab79f66a7266d73bbf68559c2f7fc332f` | `7206ba05f4690666d1a3f852f780e024fad4e23f` | Core CI run `47518618527` SUCCESS；Clippy `47518618634` SUCCESS；Factory Local Loop Windows Validation `47518618635` SKIPPED；Vercel build-rate-limit FAILURE | Draft + merge-hold；Acceptance Gate HOLD／APPROVAL_MISSING；不解除 Draft |
+| #1130 PR Acceptance Admission selector | `b61f45d3e5323e615022c8ea29665a4aff4d7dc3` | `b9aa32e5e3063bf94c42336dae96691a15718f9e` | Core CI run `47511967386` SUCCESS；Clippy `47511967351` 中 Clippy job SKIPPED；Factory Local Loop Windows Validation run `47511967370` 全部相關 jobs SKIPPED；Vercel FAILURE | Draft=false 但 merge-hold；分支落後 main 2 commits；屬 Acceptance workflow／policy 高風險，不合併 |
+| #1076 Trusted Candidate Admission identity binding | `cc1fb118045ce2d7553b9cb29c90a957e940f0f0` | `b9aa32e5e3063bf94c42336dae96691a15718f9e` | Core CI run `47514517853` SUCCESS；Factory regression `47514517832` SUCCESS；Preflight `47514517875` SUCCESS；Factory Local Loop Windows Validation `47514517810` SKIPPED；Clippy job SKIPPED；Vercel FAILURE | merge-hold；compare current main 顯示 107 ahead / 2 behind；修改 admission、merge audit、acceptance workflow 與 policy，高風險，不合併 |
+| #1025 Factory candidate recovery dispatch | `9b55bdcbdd3ce6bd452d904c9dc5f506950737c6` | `abb332ae02162a900534f1ccaa7e3003cc9f4ea1` | Core CI run `47518841513` SUCCESS；Factory regression `47518841499` SUCCESS；Preflight `47518841487` SUCCESS（Linux offline fixture SUCCESS，Windows dispatch／publication jobs SKIPPED）；Windows Ollama integration job `145671479660` SUCCESS，真實 Planner-Patch-Sandbox-Oracle task step SUCCESS；Factory Local Loop Windows Validation run `47518841443` SKIPPED；Vercel FAILURE | merge-hold；12 個 Factory／workflow／state-machine 路徑，100 commits；沒有非作者 exact-HEAD APPROVED；保持 HOLD |
+
+### 風險與處置依據
+
+- #1131 的實際 changed-file list 是三個 B 文件（contract、schema、validation vectors），不只是 PR body 所稱的一個文件／一列。內容仍是 PROPOSED、NOT IMPLEMENTED、NOT ACCEPTED；PR body 明確要求僅 Draft review，未要求 merge 或啟動契約，因此不解除 Draft、不合併。
+- #1130 與 #1076 都修改 acceptance/admission workflow 與 policy selector。即使 Core CI SUCCESS，Factory E2E SKIPPED、Vercel 為外部 FAILURE，且兩分支都落後目前 main 2 commits；任何 selector／trusted identity 錯誤會改變 gate 對候選的採信與放行，屬控制平面高風險，不因非核心測試 SKIPPED 就視為低風險。
+- #1025 是 GPT1 的 Factory 核心工作線，修改 controller、state machine、dispatch workflow 與多組 regression tests。最新 exact HEAD 的 Core CI、Factory regression、Windows real Ollama E2E 均有 SUCCESS，是本輪重要進展；但 Windows Local Loop validation 仍 SKIPPED、Vercel build-rate-limit 仍 FAILURE，且正式 review submissions 沒有非作者 APPROVED。依 owner handoff／Factory acceptance 邊界，GPT2 不接管 Factory owner，也不以自審或舊 SHA 證據代替 GPT3；保持 merge-hold。
+- #1131/#1130/#1076/#1025 的 GitHub mergeable metadata 不是接受或授權。未觀察到正式 APPROVED review；COMMENTED、自我審查、CodeRabbit 摘要均不算獨立 APPROVED。
+- Main combined status 的 Vercel context 仍 FAILURE，target 為 `build-rate-limit`；此為外部 Preview/deployment quota，不是 GitHub source CI 的程式失敗。不得用反覆部署或權限／規則變更規避配額。
+
+### GPT2 本輪實際交付與後續
+
+- GPT2 F-line 已完成 #1140 的小範圍安全結果不可變性修補並合併至 main；合併後 main push Core CI 已取得 SUCCESS 終態。此為可驗證的程式與測試交付，不是 F–P 全面接受或生產認證。
+- 本輪只新增此 GPT2 自有協調文件的即時證據快照；沒有修改 A–E／Factory 核心、B Product 契約、workflow、Runner、Secrets、DB/RLS、branch protection 或正式資料。
+- 下一步：GPT2 持續 F–P；F-line 針對已合併 immutable assessment 與 F–G consumer compatibility 做精確 SHA 回歸；G/H/P 工作不得把 #1025/#1076/#1130 的 Factory／Acceptance owner 工作接管。GPT3 對 #1025/#1076/#1130 的最新候選 SHA 獨立審查；GPT4 決定 #1131 B contract proposal 是否續行。Vercel 配額恢復前繼續不依賴 Preview 的測試與文件工作。
+
+**限制：** 本節記錄的查核時間為 2026-12-05 20:28 Taiwan。後續 main 或 PR HEAD 一旦移動，本快照即為歷史證據，必須重新查核；不得沿用本節狀態宣稱後續 SHA 通過。
