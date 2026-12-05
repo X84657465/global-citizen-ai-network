@@ -2265,3 +2265,48 @@ test("strict post-merge admission audit preserves newest structured identity con
   assert.match(source, /bindingVerified: !hasExplicitBindingContract \|\| selectedAdmissionAttempt\?\.bindingVerified === true/);
   assert.match(source, /const attemptNumbers = latestAttemptOnly \? \[run\.run_attempt\]/);
 });
+
+test("strict historical audit ignores proven post-merge reruns but retains a newer pre-merge conflict", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const begin = source.indexOf("const selectAdmissionAttempt = async");
+  const end = source.indexOf("const selectedAdmissionAttempt =", begin);
+  assert.ok(begin >= 0 && end > begin);
+  const choose = new Function("github", "owner", "repo", "historicalAdmissionIdentityContract", "admissionWorkflow",
+    "headSha", "REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS", "verifyHistoricalBinding",
+    "isMetadataOnlyTrustedCandidateAdmissionRun", "hasTrustedCandidateAdmissionTopLevelIdentity", "admissionIdentity",
+    "selectPreMergeAttempt", "evidenceCutoff", "normalizeWorkflowPath",
+    source.slice(begin, end) + "return selectAdmissionAttempt;");
+  const path = ".github/workflows/factory-candidate-admission.yml";
+  const before = "2026-12-05T10:00:00Z", after = "2026-12-05T12:00:00Z";
+  const cutoff = Date.parse("2026-12-05T11:00:00Z");
+  const run = { id: 42, run_attempt: 2, created_at: before, display_title: "Admission" };
+  const requests = [];
+  let laterStartedAt = after;
+  const github = { request: async (_, { run_id, attempt_number }) => {
+    requests.push(attempt_number);
+    return { data: { id: run_id, run_attempt: attempt_number, head_sha: sha,
+      event: "pull_request_target", path, display_title: run.display_title,
+      created_at: before, run_started_at: attempt_number === 2 ? laterStartedAt : before } };
+  } };
+  const audit = choose(github, "owner", "repo", "strict-v1", { path }, sha, [], null, () => false, () => true, {},
+    async ({ admissionRuns: [selected] }) => ({ runId: selected.id, runAttempt: selected.run_attempt,
+      status: "completed", conclusion: selected.run_attempt === 1 ? "success" : "failure",
+      bindingVerified: selected.run_attempt === 1, jobs: [] }), cutoff, value => value);
+  let selected = await audit([run]);
+  assert.equal(selected.runAttempt, 1, "post-merge rerun must not hide prior evidence");
+  assert.equal(selected.conclusion, "success");
+  assert.deepEqual(requests, [2, 1]);
+  requests.length = 0;
+  laterStartedAt = before;
+  selected = await audit([run]);
+  assert.equal(selected.runAttempt, 2, "newer pre-merge failure must stay authoritative");
+  assert.equal(selected.conclusion, "failure");
+  assert.deepEqual(requests, [2]);
+  requests.length = 0;
+  laterStartedAt = null;
+  selected = await audit([run]);
+  assert.equal(selected.status, "attempt_timing_unverified");
+  assert.equal(selected.bindingVerified, false);
+  assert.deepEqual(requests, [2], "unknown rerun timing must not fall back");
+});

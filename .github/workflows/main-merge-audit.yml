@@ -478,18 +478,46 @@ jobs:
                 const ordered = matchingRuns
                   .filter(run => !isMetadataOnlyTrustedCandidateAdmissionRun(run))
                   .sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-                const newestRun = ordered[0];
-                if (!newestRun) return null;
-                const attempt = await selectPreMergeAttempt({
-                  workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
-                  headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
-                  requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: [newestRun],
-                  verifyAttemptBinding: verifyHistoricalBinding || undefined, latestAttemptOnly: true
-                });
-                return {
-                  ...attempt,
-                  identityComplete: hasTrustedCandidateAdmissionTopLevelIdentity(newestRun, admissionIdentity)
-                };
+                for (const run of ordered) {
+                  // A run created after the merge cannot contain any pre-merge attempt.
+                  const runCreatedAt = Date.parse(run.created_at || '');
+                  if (Number.isFinite(runCreatedAt) && runCreatedAt > evidenceCutoff) continue;
+                  const identityComplete = hasTrustedCandidateAdmissionTopLevelIdentity(run, admissionIdentity);
+                  for (let attemptNumber = run.run_attempt; attemptNumber >= 1; attemptNumber -= 1) {
+                    // Do not skip an attempt unless trusted timestamps prove it began after merge.
+                    const unknown = { runId: run.id, runAttempt: attemptNumber, headSha,
+                      identityComplete, bindingVerified: false, status: 'attempt_timing_unverified', jobs: [] };
+                    let metadata;
+                    try {
+                      const response = await github.request(
+                        'GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt_number}',
+                        { owner, repo, run_id: run.id, attempt_number: attemptNumber,
+                          headers: { accept: 'application/vnd.github+json' } }
+                      );
+                      metadata = response.data;
+                    } catch {
+                      return unknown;
+                    }
+                    if (!metadata || metadata.id !== run.id || metadata.run_attempt !== attemptNumber ||
+                        metadata.head_sha !== headSha || metadata.event !== 'pull_request_target' ||
+                        normalizeWorkflowPath(metadata.path) !== admissionWorkflow.path ||
+                        metadata.display_title !== run.display_title) return unknown;
+                    // An original run timestamp cannot date a later rerun.
+                    const startedAt = Date.parse(metadata.run_started_at ||
+                      (attemptNumber === 1 ? metadata.created_at : '') || '');
+                    if (!Number.isFinite(startedAt)) return unknown;
+                    if (startedAt > evidenceCutoff) continue;
+                    const attempt = await selectPreMergeAttempt({
+                      workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                      headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                      requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS,
+                      admissionRuns: [{ ...run, run_attempt: attemptNumber }],
+                      verifyAttemptBinding: verifyHistoricalBinding || undefined, latestAttemptOnly: true
+                    });
+                    return { ...attempt, identityComplete };
+                  }
+                }
+                return null;
               };
               const selectedAdmissionAttempt = mergedBaseSha && selectAdmissionRun
                 ? await selectAdmissionRun(admissionRuns, admissionIdentity, selectAdmissionAttempt)
