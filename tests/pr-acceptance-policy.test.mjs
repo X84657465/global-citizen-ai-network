@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -1239,6 +1239,26 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const identity = { prNumber: 929, headSha: sha, headRef: "factory/candidate", baseSha, headRepoId: 1460944830, baseRepoId: 1460944830 };
   const pick = runs => runs[0];
   assert.equal((await selectCandidateAdmissionRun(allPaginatedRuns, identity, pick))?.id, historical.id);
+  const newerMetadataOnly = { ...historical, id: historical.id + 1, conclusion: "skipped",
+    display_title: "METADATA-ONLY — " + historical.display_title,
+    created_at: "2026-12-05T20:00:00Z" };
+  assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun(newerMetadataOnly), true);
+  assert.equal((await selectCandidateAdmissionRun([newerMetadataOnly, historical], identity, pick))?.id, historical.id,
+    "a marked metadata-only run must not shadow valid exact-identity evidence");
+  assert.equal(await selectCandidateAdmissionRun([newerMetadataOnly], identity, pick), null,
+    "metadata-only evidence alone remains missing and cannot satisfy acceptance");
+
+  const requiredSkipped = { ...historical, id: historical.id + 2, conclusion: "skipped",
+    created_at: "2026-12-05T20:01:00Z" };
+  assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun(requiredSkipped), false);
+  assert.equal((await selectCandidateAdmissionRun([requiredSkipped, historical], identity, pick))?.id, requiredSkipped.id,
+    "a newer required Admission run skipped for eligibility or workflow failure must remain selected and fail closed");
+  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], [null, "queued"], [null, "in_progress"]]) {
+    const requiredNonSuccess = { ...historical, id: historical.id + 3, conclusion, status,
+      created_at: "2026-12-05T20:02:00Z" };
+    assert.equal((await selectCandidateAdmissionRun([requiredNonSuccess, historical], identity, pick))?.id,
+      requiredNonSuccess.id, "newer non-success evidence must not fall back to stale success");
+  }
   assert.equal(await selectCandidateAdmissionRun([historical], { ...identity, baseSha: "e".repeat(40) }, pick), null);
   assert.equal(await selectCandidateAdmissionRun([{ ...historical, head_sha: baseSha }], identity, pick), null);
   const staleBase = { ...historical, display_title: historical.display_title.replace(baseSha, "e".repeat(40)) };
@@ -1265,13 +1285,39 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.ok(liveFilterStart >= 0 && liveFilterEnd > liveFilterStart);
   const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
     liveWorkflow.slice(liveFilterStart, liveFilterEnd) + "return matchingAdmissionRuns;");
-  const livePolicy = { matchesTrustedCandidateAdmissionRun };
+  const livePolicy = { matchesTrustedCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun };
   const titleOnly = { ...historical, pull_requests: [] };
   assert.deepEqual(filterLive([titleOnly], identity, livePolicy), [],
     "live Gate must not use the historical title-only compatibility path");
   assert.deepEqual(filterLive([associated], associatedIdentity, {}), [],
     "an older trusted policy without a matcher stays on HOLD");
   assert.deepEqual(filterLive([associated], associatedIdentity, livePolicy), [associated]);
+  const newerMetadataOnlyLive = { ...associated, id: associated.id + 1, conclusion: "skipped",
+    display_title: "METADATA-ONLY — Factory Trusted Candidate Admission — PR #929",
+    created_at: "2026-12-05T20:00:00Z" };
+  const livePolicyWithMarker = livePolicy;
+  assert.deepEqual(filterLive([newerMetadataOnlyLive, associated], associatedIdentity, livePolicyWithMarker), [associated],
+    "live Acceptance Gate must ignore only explicitly marked metadata-only runs");
+  assert.deepEqual(filterLive([newerMetadataOnlyLive], associatedIdentity, livePolicyWithMarker), [],
+    "live Acceptance Gate must stay on HOLD when only metadata-only runs exist");
+  const newerRequiredSkippedLive = { ...associated, id: associated.id + 2, conclusion: "skipped",
+    created_at: "2026-12-05T20:01:00Z" };
+  assert.deepEqual(filterLive([newerRequiredSkippedLive, associated], associatedIdentity, livePolicyWithMarker),
+    [newerRequiredSkippedLive, associated],
+    "live Acceptance Gate must not hide a newer required Admission run that was skipped");
+  const matcherOnlyPolicy = { matchesTrustedCandidateAdmissionRun };
+  assert.deepEqual(filterLive([newerMetadataOnlyLive, associated, newerRequiredSkippedLive], associatedIdentity, matcherOnlyPolicy)
+    .map(run => run.id), [newerRequiredSkippedLive.id, associated.id],
+    "a matcher-only policy must exclude the marked run and still surface the newer required skip");
+  assert.deepEqual(filterLive([newerMetadataOnlyLive, titleOnly], associatedIdentity, matcherOnlyPolicy), [],
+    "the compatibility path must still require unmarked evidence with structured PR association");
+  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], [null, "queued"], [null, "in_progress"]]) {
+    const newerRequiredNonSuccessLive = { ...associated, id: associated.id + 3, conclusion, status,
+      created_at: "2026-12-05T20:02:00Z" };
+    const latestNonSuccess = filterLive([newerRequiredNonSuccessLive, associated], associatedIdentity, livePolicyWithMarker);
+    assert.equal(latestNonSuccess[0], newerRequiredNonSuccessLive,
+      "live Acceptance Gate must select newer " + status + "/" + (conclusion || "UNKNOWN") + " evidence and fail closed");
+  }
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
@@ -1297,36 +1343,6 @@ test("post-merge audit selects a valid historical admission on page two after 10
 
 });
 
-
-test("live trusted admission selector ignores only non-executed skipped and startup-failure runs", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  const start = source.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
-  const end = source.indexOf("const selectedAdmissionRun", start);
-  assert.ok(start >= 0 && end > start);
-  const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
-    source.slice(start, end) + "return matchingAdmissionRuns;");
-  const baseSha = "b".repeat(40);
-  const identity = { prNumber: 1092, headSha: sha, baseSha, headRef: "candidate",
-    baseRef: "main", headRepoId: 1460944830, baseRepoId: 1460944830 };
-  const associated = { id: 1, event: "pull_request_target", head_sha: sha,
-    path: ".github/workflows/factory-candidate-admission.yml", run_attempt: 1,
-    conclusion: "success", created_at: "2026-12-05T00:00:00Z",
-    pull_requests: [{ number: 1092, head: { ref: "candidate", repo: { id: 1460944830 } },
-      base: { ref: "main", sha: baseSha, repo: { id: 1460944830 } } }] };
-  const policy = { matchesTrustedCandidateAdmissionRun };
-  const laterSkipped = { ...associated, id: 2, conclusion: "skipped", created_at: "2026-12-05T00:01:00Z" };
-  assert.deepEqual(filterLive([associated, laterSkipped], identity, policy), [associated]);
-  assert.deepEqual(filterLive([laterSkipped], identity, policy), []);
-  const laterStartupFailure = { ...associated, id: 3, conclusion: "startup_failure", created_at: "2026-12-05T00:02:00Z" };
-  assert.deepEqual(filterLive([associated, laterStartupFailure], identity, policy), [associated]);
-  assert.deepEqual(filterLive([laterStartupFailure], identity, policy), []);
-  for (const conclusion of ["failure", "cancelled", null]) {
-    const newer = { ...associated, id: 4, conclusion, created_at: "2026-12-05T00:03:00Z" };
-    assert.equal(filterLive([associated, newer], identity, policy)[0]?.id, newer.id,
-      conclusion + " must remain eligible and must not fall back to stale success");
-  }
-});
 
 test("malformed null CI, Preflight, and Factory jobs fail closed without throwing", () => {
   const ciInput = valid();
@@ -1738,4 +1754,30 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
   input.ci.jobs.pop();
   job.name += " lookalike";
   assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_MISSING"));
+});
+
+test("trusted admission metadata-only marker distinguishes PR metadata edits from candidate-changing events", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8");
+  const runName = source.split("\n").find(line => line.startsWith("run-name:"));
+  assert.ok(runName, "trusted admission must define an explicit run name");
+  assert.match(runName,
+    /github\.event\.action == 'edited' && !github\.event\.changes\.base\.ref\.from && 'METADATA-ONLY/,
+    "only edited events without a base-ref change may receive the metadata-only marker");
+  assert.ok(runName.includes("github.event.changes.base.ref.from"),
+    "base-ref edits must not receive the metadata-only marker");
+
+  const isMetadataOnlyEdit = event =>
+    event.action === "edited" && !event.changes?.base?.ref?.from;
+  const cases = [
+    ["title edit", { action: "edited", changes: { title: { from: "old title" } } }, true],
+    ["body edit", { action: "edited", changes: { body: { from: "old body" } } }, true],
+    ["base-ref edit", { action: "edited", changes: { base: { ref: { from: "develop" } } } }, false],
+    ["synchronize", { action: "synchronize" }, false],
+    ["reopened", { action: "reopened" }, false],
+    ["ready for review", { action: "ready_for_review" }, false],
+  ];
+  for (const [name, event, expected] of cases) {
+    assert.equal(isMetadataOnlyEdit(event), expected, name);
+  }
 });
