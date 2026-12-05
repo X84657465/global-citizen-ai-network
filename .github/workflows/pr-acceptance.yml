@@ -625,16 +625,29 @@ jobs:
                   new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
                 let latestEvidence = null;
                 for (const run of ordered) {
-                  const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                    owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
-                  });
-                  const jobs = response.data.jobs.map(job => ({
-                    name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                    headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
-                    steps: Array.isArray(job.steps) ? job.steps.map(step => ({
-                      name: step.name, status: step.status, conclusion: step.conclusion
-                    })) : []
-                  }));
+                  let jobs = [];
+                  try {
+                    const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                      owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                    });
+                    jobs = response.data.jobs.map(job => ({
+                      name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                      headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                      steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                        name: step.name, status: step.status, conclusion: step.conclusion
+                      })) : []
+                    }));
+                  } catch (error) {
+                    // A missing latest attempt must remain visible as HOLD evidence;
+                    // never borrow jobs from an older run when the newest lookup fails.
+                    if (!latestEvidence) {
+                      latestEvidence = { run, jobs: [] };
+                      return latestEvidence;
+                    }
+                    // An unavailable older attempt is not proof of success or failure;
+                    // continue looking for a complete exact-identity successful attempt.
+                    continue;
+                  }
                   const exactSuccessfulAttempt = run.status === 'completed' && run.conclusion === 'success' &&
                     Array.isArray(requiredAdmissionJobs) && requiredAdmissionJobs.length > 0 &&
                     requiredAdmissionJobs.every(required => {
