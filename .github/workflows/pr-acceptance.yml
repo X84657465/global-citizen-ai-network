@@ -625,6 +625,13 @@ jobs:
                   new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
                 let latestEvidence = null;
                 for (const run of ordered) {
+                  // Only a completed-success run can supply positive admission evidence.
+                  // Preserve the newest non-success run as HOLD fallback without spending
+                  // an Actions API lookup on jobs that cannot possibly qualify.
+                  if (run.status !== 'completed' || run.conclusion !== 'success') {
+                    if (!latestEvidence) latestEvidence = { run, jobs: [] };
+                    continue;
+                  }
                   let jobs = [];
                   try {
                     const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
