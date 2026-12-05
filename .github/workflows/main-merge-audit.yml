@@ -98,6 +98,7 @@ jobs:
               const eligible = [];
               let latestObserved = null;
               for (const run of runs) {
+                let latestPreMerge = null;
                 for (let attemptNumber = 1; attemptNumber <= run.run_attempt; attemptNumber += 1) {
                   let attempt;
                   let jobs;
@@ -115,7 +116,11 @@ jobs:
                   } catch (error) {
                     core.warning('Unable to retrieve historical attempt ' + run.id + '/' + attemptNumber +
                       ': ' + (error && error.message ? error.message : String(error)));
-                    continue;
+                    const unreadable = { runId: run.id, runAttempt: attemptNumber, headSha,
+                      status: 'attempt_unreadable', conclusion: null, completedAt: null, jobs: [] };
+                    latestObserved = unreadable;
+                    latestPreMerge = { summary: unreadable, accepted: false, completedAt: NaN };
+                    break;
                   }
                   if (attempt.head_sha !== evidenceSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
                       attempt.event !== event || attempt.run_attempt !== attemptNumber ||
@@ -162,8 +167,29 @@ jobs:
                       return steps.length === 1 && steps[0].status === 'completed' && steps[0].conclusion === 'success';
                     });
                   });
-                  if (attemptBeforeMerge && jobsBeforeMerge && completeJobSet && stepsComplete) {
-                    eligible.push({ summary, completedAt: attemptCompletedAt });
+                  // The highest-numbered attempt that began before merge is authoritative.
+                  // A later failed/incomplete pre-merge retry must never fall back to an
+                  // earlier successful attempt. Retries that began after merge are ignored.
+                  if (!Number.isFinite(attemptStartedAt)) {
+                    latestPreMerge = { summary: { ...summary, status: 'attempt_start_time_unknown',
+                      conclusion: null }, accepted: false, completedAt: NaN };
+                  } else if (attemptStartedAt <= evidenceCutoff) {
+                    latestPreMerge = { summary, accepted: attemptBeforeMerge && jobsBeforeMerge &&
+                      completeJobSet && stepsComplete, completedAt: attemptCompletedAt };
+                  }
+                }
+                if (latestPreMerge) {
+                  if (latestPreMerge.accepted) {
+                    eligible.push({ summary: latestPreMerge.summary, completedAt: latestPreMerge.completedAt });
+                  } else if (latestPreMerge.summary.status === 'completed' &&
+                      Number.isFinite(latestPreMerge.completedAt) && latestPreMerge.completedAt > evidenceCutoff) {
+                    latestObserved = { ...latestPreMerge.summary, status: 'not_completed_by_merge',
+                      conclusion: null, jobs: latestPreMerge.summary.jobs.map(job => ({ ...job,
+                        status: job.status === 'completed' && Date.parse(job.completedAt || '') > evidenceCutoff
+                          ? 'completed_after_merge' : job.status
+                      })) };
+                  } else {
+                    latestObserved = latestPreMerge.summary;
                   }
                 }
               }
