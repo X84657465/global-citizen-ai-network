@@ -25,7 +25,7 @@ const smokeScope = "repo/" + repo + "/factory-smoke/123/2";
 function claims(workflow, ref, event_name, extra = {}) {
   return { repository: repo, workflow_ref: repo + "/.github/workflows/" + workflow + "@" + ref, ref, event_name, run_id: "123", run_attempt: "2", ...extra };
 }
-const smoke = claims("factory-local-loop-windows-validation.yml", "refs/pull/706/merge", "pull_request");
+const smoke = claims("factory-local-loop-windows-validation.yml", "refs/heads/main", "workflow_dispatch");
 const worker = claims("agent-task-preflight.yml", "refs/heads/main", "schedule");
 
 test("validation can exercise all existing smoke RPCs only in its own run/attempt", () => {
@@ -54,10 +54,15 @@ test("PR preflight cannot obtain production scope", () => {
 test("workflow reference must match exact repository, path, ref and event", () => {
   for (const c of [{ ...smoke, repository: "other/repo" }, { ...smoke, workflow_ref: "other/repo/.github/workflows/factory-local-loop-windows-validation.yml@refs/pull/706/merge" }, { ...smoke, ref: "refs/pull/707/merge" }, { ...smoke, event_name: "workflow_dispatch" }, { ...worker, ref: "refs/heads/other" }]) assert.equal(factoryWorkflowRole(c), null);
 });
-test("legacy push and explicit branch dispatch remain smoke-only", () => {
-  for (const c of [claims("factory-local-loop-windows-validation.yml", "refs/heads/feat/factory-local-loop-v1", "push"), claims("factory-local-loop-windows-validation.yml", "refs/heads/codex/factory-p0-local-loop-682", "workflow_dispatch")]) {
-    assert.equal(factoryWorkflowRole(c), "smoke");
-    assert.equal(factoryActionAuthorized(c, "acquire", smokeScope), true);
-    assert.equal(factoryActionAuthorized(c, "acquire", workerScope), false);
+test("only owner-dispatched trusted main workflow can obtain smoke scope", () => {
+  assert.equal(factoryWorkflowRole(smoke), "smoke");
+  assert.equal(factoryActionAuthorized(smoke, "acquire", smokeScope), true);
+  for (const c of [
+    claims("factory-local-loop-windows-validation.yml", "refs/pull/706/merge", "pull_request"),
+    claims("factory-local-loop-windows-validation.yml", "refs/heads/feat/factory-local-loop-v1", "push"),
+    claims("factory-local-loop-windows-validation.yml", "refs/heads/codex/factory-p0-local-loop-682", "workflow_dispatch"),
+  ]) {
+    assert.equal(factoryWorkflowRole(c), null);
+    assert.equal(factoryActionAuthorized(c, "acquire", smokeScope), false);
   }
 });
