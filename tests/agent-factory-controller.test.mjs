@@ -2704,3 +2704,64 @@ test("check recovers an unstarted candidate when the publication workflow skips 
   assert.equal(store.state.tasks["42"].status,"awaiting_ci");
   assert.equal(store.state.tasks["42"].candidate_dispatch_retry_at,new Date(clock).toISOString());
 });
+
+
+test("check resumes the same durably recorded draft PR after publication confirmation is lost", async () => {
+  const repository = "owner/repo";
+  const now = 2_000_000;
+  const leaseId = "lease-candidate-42";
+  let state = reserveTask(createInitialFactoryState(now - 20 * 60 * 1000), {
+    issue_number: 42, lease_id: leaseId, lease_owner: "runner",
+    workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  }, now - 20 * 60 * 1000);
+  for (const [next, at] of [
+    ["preparing", now - 19 * 60 * 1000],
+    ["planning", now - 18 * 60 * 1000],
+    ["patching", now - 17 * 60 * 1000],
+    ["sandbox_testing", now - 16 * 60 * 1000],
+    ["publishing", now - 15 * 60 * 1000],
+    ["draft_pr_created", now - 14 * 60 * 1000],
+  ]) {
+    state = transitionTask(state, 42, leaseId, next,
+      next === "draft_pr_created" ? {head_sha:"b".repeat(40), pull_request_number:88} : {}, at);
+  }
+  const store = fakeStore(state);
+  const calls = [];
+  let currentHead = "c".repeat(40);
+  const api = { async request(path) {
+    calls.push(path);
+    if (path === "/repos/owner/repo/actions/runs/123456") return {
+      id:123456, run_attempt:1, path:".github/workflows/agent-task-preflight.yml",
+      head_sha:"a".repeat(40), status:"completed", conclusion:"failure",
+      updated_at:new Date(now - 16 * 60 * 1000).toISOString(),
+    };
+    if (path === "/repos/owner/repo/pulls/88") return {
+      number:88, state:"open", body:"<!-- ai-task:42 -->", user:{login:"owner"},
+      base:{ref:"main",repo:{full_name:repository}},
+      head:{ref:"ai-task/issue-42-abcdef123456",sha:currentHead,repo:{full_name:repository}},
+    };
+    throw new Error("unexpected request " + path);
+  }};
+  const controller = createAgentFactoryController({store,api,repository,now:()=>now});
+  const rejected = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(rejected.outputs.recovery_candidate_pr_number,"");
+  assert.equal(store.state.tasks["42"].status,"draft_pr_created");
+  assert.equal(store.state.active_task.state,"draft_pr_created");
+
+  currentHead = "b".repeat(40);
+  calls.length = 0;
+  const recovered = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(recovered.outputs.recovery_candidate_pr_number,88);
+  assert.equal(recovered.outputs.recovery_candidate_head_sha,currentHead);
+  assert.equal(recovered.outputs.recovery_candidate_head_ref,"ai-task/issue-42-abcdef123456");
+  assert.equal(store.state.tasks["42"].status,"awaiting_ci");
+  assert.equal(store.state.active_task,null);
+  assert.deepEqual(calls,[
+    "/repos/owner/repo/actions/runs/123456",
+    "/repos/owner/repo/pulls/88",
+  ]);
+  calls.length = 0;
+  const replay = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(replay.outputs.recovery_candidate_pr_number,"");
+  assert.equal(calls.length,0);
+});
