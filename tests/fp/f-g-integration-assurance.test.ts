@@ -191,5 +191,5 @@ test("uses validated F run identity rather than rereading mutable raw security e
   const result = assessFPGIntegrationEvidence({ security, release: valid.release });
   assert.equal(result.status, "ready-for-review");
   assert.equal(result.sharedRun?.runId, runId);
-  assert.equal(evidenceReadCount, 1);
+  assert.equal(evidenceReadCount, 0);
 });
