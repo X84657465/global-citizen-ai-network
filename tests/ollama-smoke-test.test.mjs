@@ -98,6 +98,20 @@ test("fails when no Ollama model is installed", async () => {
   );
 });
 
+test("retries one transient HTTP 500 and still requires a valid generation", async () => {
+  let generationCalls = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) return response({ models: [{ name: "small", size: 1 }] });
+    generationCalls += 1;
+    return generationCalls === 1
+      ? response({}, 500)
+      : response({ done: true, response: '{"status":"ok"}' });
+  };
+  const result = await runOllamaSmokeTest({ fetchImpl });
+  assert.equal(result.model, "small");
+  assert.equal(generationCalls, 2);
+});
+
 test("fails on HTTP errors from the Ollama generation endpoint", async () => {
   let calls = 0;
   await assert.rejects(
