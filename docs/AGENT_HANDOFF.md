@@ -7610,3 +7610,14 @@ All five PRs are OPEN / unmerged. GitHub `mergeable=true` is metadata only, not 
 - Main run job listing contained four jobs only: resolver `145681999101` SUCCESS; Windows quality gates `145682074104` SUCCESS; TAP producer `145682076078` SKIPPED; TAP regression `145682077033` SKIPPED. No PostgreSQL/RLS or Windows Ollama/local-execution job appeared in that run's returned job inventory. Do not infer those jobs ran or were queued.
 - Main Core CI workflow-level state remained QUEUED at last poll despite the Windows quality-gates job being SUCCESS. Dependency scan and Clippy were SUCCESS; Vercel FAILURE.
 - Corrected the corresponding Round 172 Issue #1133 comment in place (comment `7438462005`). PR #1025's PostgreSQL/RLS and Ollama job states listed above remain accurate and are separate PR workflow evidence.
+
+
+### Round 172 terminal update — #1025 real local Ollama E2E passed (2026-12-05 21:09 Asia/Taipei)
+- PR #1025 exact HEAD `d4e6881238c5e7ed9762eb005b9bb4d66228c107`, run `47522348634`: workflow COMPLETED / SUCCESS.
+- Windows Ollama/local execution job `145682377653`: COMPLETED / SUCCESS. Actual task ID `d0176cbe-6776-4ca0-9618-42a74ca0c627`, model `qwen3:8b`.
+- Retrieved completed raw job log. It contains `FACTORY_LOCAL_OLLAMA_PLANNER_PATCH_SANDBOX_ORACLE_PASSED`, `FACTORY_LOCAL_AGENT_SQLITE_REOPEN_ACCEPTANCE_PASSED`, and `FACTORY_RUN_SCOPED_CLEANUP_PASSED`.
+- Log checks require result acceptance_status ACCEPTED, sandbox exit_code 0, Trusted Oracle evidence valid=true and exit_code 0; then close/reopen SQLite, read back the accepted result, and require exactly one matching `task_succeeded` event. This is a genuine Windows Ollama → Planner → Patch → sandbox → Trusted Oracle task and SQLite reopen/read-back milestone on this exact HEAD.
+- Remaining: separate Windows Docker/Ollama validation, separate Factory Local Loop Windows Validation, and candidate success/reset persistence jobs were SKIPPED. One successful task does not prove repeatability, complete task/system failure recovery and quarantine, cross-executor lease lifecycle, safe publication to Draft PR, or whole Issue #682 autonomy.
+- PR #1025 remains OPEN, base `71273015c29d20cbcbeff3bd5eb2e5a7b16321e7` behind current main `c622707cfe9277f661f4c895317f2421f573ad46`; 60 COMMENTED reviews, zero APPROVED. GPT3 independent review remains NOT RUN / NOT APPROVED.
+- GPT5 updated PR #1025 owner handoff comment `7438450538` with terminal evidence and updated Issue #1133 Round 172 record comment `7438462005`. Earlier log retrieval 404 was transient while job was running; after terminal completion the raw log became available.
+- New main `c622707cfe9277f661f4c895317f2421f573ad46`: Core CI `47523191061` IN_PROGRESS; Clippy `47523191089` SUCCESS; Dependency Scan `47523191111` SUCCESS; Vercel FAILURE. This new main commit's CI is not terminal green.
