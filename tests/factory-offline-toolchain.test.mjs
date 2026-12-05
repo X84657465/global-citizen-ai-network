@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const workflow = readFileSync(new URL("../.github/workflows/agent-task-preflight.yml", import.meta.url), "utf8");
+const workflowText = readFileSync(new URL("../.github/workflows/agent-task-preflight.yml", import.meta.url), "utf8");
+const workflow = workflowText.replace(/\r\n/g, "\n");
 const generator = readFileSync(new URL("../scripts/generate-agent-patch.mjs", import.meta.url), "utf8");
 const image = "node@sha256:01b8b70140312dbece7b4b0a802eee55558165fbc2086ca3fd4dce66a5401c38";
 
@@ -26,4 +27,12 @@ test("patch generation asks for executable ESM test imports rather than bare req
   assert.ok(guard.includes("import test from 'node:test'"));
   assert.ok(guard.includes("import assert from 'node:assert/strict'"));
   assert.ok(guard.includes("Do not use bare require()"));
+});
+
+test("offline step parsing is identical for LF and Windows CRLF checkouts", () => {
+  const blocks = text => [...text.replace(/\r\n/g, "\n").matchAll(
+    /^      - name: Test patched candidate offline inside restricted container\n([\s\S]*?)(?=^      - name:|(?![\s\S]))/gm,
+  )].map(match => match[1]);
+  assert.equal(blocks(workflow).length, 2);
+  assert.deepEqual(blocks(workflow.replace(/\n/g, "\r\n")), blocks(workflow));
 });
