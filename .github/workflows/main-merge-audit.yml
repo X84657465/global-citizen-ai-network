@@ -42,7 +42,7 @@ jobs:
           script: |
             const path = require('path');
             const vm = require('node:vm');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun, candidateAdmissionBindingArtifactName, verifyCandidateAdmissionBindingArtifact } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectStructuredCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun, hasTrustedCandidateAdmissionTopLevelIdentity, candidateAdmissionBindingArtifactName, verifyCandidateAdmissionBindingArtifact } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -69,7 +69,7 @@ jobs:
             }
             const evidenceCutoff = mergedAt;
             const selectPreMergeAttempt = async ({ workflow, workflowPath, event, headSha, headBranch,
-              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha, verifyAttemptBinding }) => {
+              requiredJobNames, requiredSteps = [], admissionRuns, evidenceBaseSha, verifyAttemptBinding, latestAttemptOnly = false }) => {
               const workflowRuns = admissionRuns ?? (await github.rest.actions.listWorkflowRuns({
                 owner, repo, workflow_id: workflow.id, head_sha: headSha, event, per_page: 100
               })).data.workflow_runs;
@@ -103,7 +103,9 @@ jobs:
               const eligible = [];
               let latestObserved = null;
               for (const run of runs) {
-                for (let attemptNumber = 1; attemptNumber <= run.run_attempt; attemptNumber += 1) {
+                const attemptNumbers = latestAttemptOnly ? [run.run_attempt] :
+                  Array.from({ length: run.run_attempt }, (_, index) => index + 1);
+                for (const attemptNumber of attemptNumbers) {
                   let attempt;
                   let jobs;
                   try {
@@ -135,6 +137,7 @@ jobs:
                     status: attempt.status || 'unknown', conclusion: attempt.conclusion || null,
                     completedAt: attemptCompletionEvidence || null,
                     completionEvidenceSource: attempt.completed_at != null ? 'completed_at' : 'updated_at',
+                    bindingVerified: typeof verifyAttemptBinding === 'function' ? false : null,
                     jobs: []
                   };
                   const selectedJobs = jobs
@@ -170,8 +173,10 @@ jobs:
                   if (attemptBeforeMerge && jobsBeforeMerge && completeJobSet && stepsComplete) {
                     if (event === 'pull_request_target' &&
                         normalizeWorkflowPath(workflowPath) === '.github/workflows/factory-candidate-admission.yml' &&
-                        typeof verifyAttemptBinding === 'function' &&
-                        !await verifyAttemptBinding(run, attemptNumber, attemptStartedAt, attemptCompletedAt)) continue;
+                        typeof verifyAttemptBinding === 'function') {
+                      summary.bindingVerified = await verifyAttemptBinding(run, attemptNumber, attemptStartedAt, attemptCompletedAt);
+                      if (!summary.bindingVerified) continue;
+                    }
                     eligible.push({ summary, completedAt: attemptCompletedAt });
                   }
                 }
@@ -452,17 +457,43 @@ jobs:
               const selectAdmissionRun = historicalAdmissionPolicy &&
                 (!hasExplicitAdmissionIdentityContract || historicalAdmissionIdentityContract) &&
                 (!hasExplicitBindingContract || (bindingContractEnabled && !!verifyHistoricalBinding))
-                ? (historicalAdmissionIdentityContract ? selectCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun)
+                ? (historicalAdmissionIdentityContract ? selectStructuredCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun)
                 : null;
-              const selectedAdmissionAttempt = mergedBaseSha && selectAdmissionRun ? await selectAdmissionRun(admissionRuns, {
+              const admissionIdentity = {
                 prNumber, headSha, baseSha: mergedBaseSha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
-              }, matchingRuns => selectPreMergeAttempt({
-                workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
-                headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
-                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns,
-                verifyAttemptBinding: verifyHistoricalBinding || undefined
-              })) : null;
+              };
+              const selectAdmissionAttempt = async matchingRuns => {
+                if (!historicalAdmissionIdentityContract) {
+                  return selectPreMergeAttempt({
+                    workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                    headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                    requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns,
+                    verifyAttemptBinding: verifyHistoricalBinding || undefined
+                  });
+                }
+                // Strict-v1 must preserve the newest structured attempt even when its
+                // top-level repository/ref identity conflicts. Never fall back to an older
+                // successful run or earlier attempt after a newer failure/incomplete result.
+                const ordered = matchingRuns
+                  .filter(run => !isMetadataOnlyTrustedCandidateAdmissionRun(run))
+                  .sort((a, b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+                const newestRun = ordered[0];
+                if (!newestRun) return null;
+                const attempt = await selectPreMergeAttempt({
+                  workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                  headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                  requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: [newestRun],
+                  verifyAttemptBinding: verifyHistoricalBinding || undefined, latestAttemptOnly: true
+                });
+                return {
+                  ...attempt,
+                  identityComplete: hasTrustedCandidateAdmissionTopLevelIdentity(newestRun, admissionIdentity)
+                };
+              };
+              const selectedAdmissionAttempt = mergedBaseSha && selectAdmissionRun
+                ? await selectAdmissionRun(admissionRuns, admissionIdentity, selectAdmissionAttempt)
+                : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -472,6 +503,8 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionAttempt?.runId ? mergedBaseSha : null,
                 status: selectedAdmissionAttempt?.status ?? 'missing',
                 conclusion: selectedAdmissionAttempt?.conclusion ?? null,
+                identityComplete: selectedAdmissionAttempt?.identityComplete !== false,
+                bindingVerified: !hasExplicitBindingContract || selectedAdmissionAttempt?.bindingVerified === true,
                 jobs: selectedAdmissionAttempt?.jobs ?? []
               };
             }
