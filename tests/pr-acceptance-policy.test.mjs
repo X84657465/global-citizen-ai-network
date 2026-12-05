@@ -1504,7 +1504,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const start = source.indexOf("const selectPreMergeAttempt =");
   const end = source.indexOf("const mergeSha =", start);
   assert.ok(start >= 0 && end > start);
-  const { REQUIRED_CANDIDATE_ADMISSION_JOBS, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
+  const { REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, evaluateAcceptance, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
   const workflowPath = ".github/workflows/ci.yml";
   const run = { id: 42, head_sha: sha, head_branch: "candidate", event: "pull_request", path: workflowPath,
     run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate", repo: { id: 42 } }, base: { ref: "main", repo: { id: 42 } } }] };
@@ -1581,7 +1581,19 @@ test("merge audit selects one historical attempt with the Linux quality alias an
 
   firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
   const duplicateResult = await select(input);
-  assert.notEqual(duplicateResult.conclusion, "success", "two names for the same gate must not be accepted");
+  const duplicateAcceptance = evaluateAcceptance({
+    currentHeadSha: sha,
+    ci: {
+      headSha: sha, runId: duplicateResult.runId, runAttempt: duplicateResult.runAttempt,
+      workflowId: 7, workflowPath: ".github/workflows/ci.yml", event: "pull_request",
+      status: duplicateResult.status, conclusion: duplicateResult.conclusion,
+      jobs: [...duplicateResult.jobs, job(1, REQUIRED_CI_JOBS[2]), job(1, REQUIRED_CI_JOBS[3])]
+    },
+    hasCurrentHeadApproval: true, mergeable: true, draft: false
+  });
+  assert.equal(duplicateAcceptance.accepted, false);
+  assert.ok(duplicateAcceptance.failures.some(failure => failure.code === "REQUIRED_JOB_DUPLICATE"),
+    "two names for the same logical quality gate must be rejected by final acceptance");
 });
 
 test("historical base distinguishes merge, squash, and single or multi-commit rebase", async () => {
