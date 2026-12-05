@@ -97,6 +97,7 @@ jobs:
               const evidenceSha = evidenceBaseSha || headSha;
               const eligible = [];
               let latestObserved = null;
+              let latestObservedIsPreMerge = false;
               for (const run of runs) {
                 let latestPreMerge = null;
                 for (let attemptNumber = 1; attemptNumber <= run.run_attempt; attemptNumber += 1) {
@@ -119,6 +120,7 @@ jobs:
                     const unreadable = { runId: run.id, runAttempt: attemptNumber, headSha,
                       status: 'attempt_unreadable', conclusion: null, completedAt: null, jobs: [] };
                     latestObserved = unreadable;
+                    latestObservedIsPreMerge = true;
                     latestPreMerge = { summary: unreadable, accepted: false, completedAt: NaN };
                     break;
                   }
@@ -146,6 +148,7 @@ jobs:
                       })) : [] }));
                   summary.jobs = selectedJobs;
                   latestObserved = summary;
+                  latestObservedIsPreMerge = false;
                   const attemptBeforeMerge = attempt.status === 'completed' &&
                     attempt.conclusion === 'success' && Number.isFinite(attemptStartedAt) &&
                     Number.isFinite(attemptCompletedAt) && attemptStartedAt <= attemptCompletedAt &&
@@ -190,11 +193,13 @@ jobs:
                       })) };
                   } else {
                     latestObserved = latestPreMerge.summary;
+                    latestObservedIsPreMerge = true;
                   }
                 }
               }
               eligible.sort((a, b) => b.completedAt - a.completedAt);
               if (eligible.length) return eligible[0].summary;
+              if (latestObservedIsPreMerge) return latestObserved;
               if (latestObserved) {
                 return { ...latestObserved, status: 'not_completed_by_merge', conclusion: null,
                   jobs: latestObserved.jobs.map(job => ({ ...job,
