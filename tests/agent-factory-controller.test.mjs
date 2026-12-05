@@ -703,7 +703,7 @@ test("check mode processes due retries in bounded batches without starving recor
 
   const second = await controller.run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(second.outputs.requeued_tasks, 5);
-  assert.equal(lookups, 105);
+  assert.equal(lookups, 200);
   assert.equal(Object.values(second.state.tasks).filter(task => task.status === "retry_wait").length, 0);
 });
 
@@ -812,7 +812,9 @@ test("check mode recovers an expired lease only after the workflow is confirmed 
   const store = fakeStore(state);
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
   });
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(result.outputs.lease_recovered, true);
@@ -851,6 +853,9 @@ test("restart recovers one durable reservation when the shared lease expires aft
   const createController = () => createAgentFactoryController({
     store: restarted, repository, now: () => now,
     api: { async request(path) {
+      if (path.endsWith("/issues/42")) {
+        return { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } };
+      }
       assert.equal(path, "/repos/owner/repo/actions/runs/123456");
       observed.push(path);
       return workflow;
@@ -921,7 +926,9 @@ test("check mode retries lease recovery after the durable state write fails", as
   const store = fakeStore(state, { failWriteAt: 1 });
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
   });
 
   await assert.rejects(controller.run({ AGENT_FACTORY_MODE: "check" }), /injected state write failure/);
@@ -966,7 +973,9 @@ test("check mode recovers an expired lease after a later workflow attempt is con
   const store = fakeStore(state);
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 2 }) },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 2 }) },
   });
 
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
@@ -1004,7 +1013,9 @@ test("check mode fails closed when GitHub reports an attempt older than the acti
   const store = fakeStore(state);
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
   });
 
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
@@ -1619,7 +1630,9 @@ test("check mode keeps an expired lease while a newer rerun attempt is active, t
   let workflow = { id: 123456, status: "in_progress", conclusion: null, run_attempt: 2 };
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => workflow },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : workflow },
   });
 
   const running = await controller.run({ AGENT_FACTORY_MODE: "check" });
