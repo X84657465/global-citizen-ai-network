@@ -7,29 +7,27 @@ const workflow = readFileSync(
   "utf8",
 ).replace(/\r\n/g, "\n");
 
-test("Factory Windows E2E cancels stale synchronize runs only within the matching PR group", () => {
+test("Factory Windows E2E requires an explicit trusted owner dispatch for privileged execution", () => {
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
-  assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"),
-    "a synchronize event must supersede the obsolete SHA within that PR's isolated concurrency group");
+  assert.ok(concurrency.includes("factory-local-loop-windows-validation-pr-{0}"));
+  assert.doesNotMatch(concurrency, /pull_request\.number\s*!=\s*\d+/);
   const admission = /^    if: >-\n([\s\S]+?)\n    name: Windows local queue/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
   const expression = admission[1].replace(/\s+/g, " ");
-  assert.ok(expression.includes("(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))"),
-    "only the two explicitly authorized PR events may acquire the self-hosted worker");
-  assert.ok(expression.includes("github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.pr_number != '' && inputs.expected_head != ''"));
-  assert.equal(/^\s*queue:/m.test(concurrency), false,
-    "default single-pending policy must not retain stale queued revisions");
-  assert.equal(concurrency.includes("global-citizen-ai-network-self-hosted-runner"), false);
-  assert.ok(workflow.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(workflow.includes("tests/factory-local-loop-workflow-policy.test.mjs"),
-    "the Windows E2E run must execute its own queue-policy regression");
-  assert.ok(workflow.includes(".github/workflows/ci.yml"),
-    "changes to the core CI dispatch and concurrency policy must trigger the Windows E2E regression");
+  assert.ok(expression.includes("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"));
+  assert.ok(expression.includes("github.actor == github.repository_owner && github.triggering_actor == github.repository_owner"));
+  assert.doesNotMatch(expression, /pull_request|push/);
+  assert.ok(expression.includes("inputs.pr_number == '' && inputs.expected_head == ''"));
+  assert.ok(expression.includes("inputs.pr_number != '' && inputs.expected_head != ''"));
+  const privilegedJob = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  windows-local-loop-pr981-validation:)/m.exec(workflow);
+  assert.ok(privilegedJob, "privileged self-hosted job must be isolated from hosted PR jobs");
+  assert.ok(privilegedJob[1].includes("ref: \${{ steps.authorize-pr.outputs.head || github.sha }}"));
+  assert.doesNotMatch(privilegedJob[1], /github\.event\.pull_request\.head\.sha/);
+  assert.ok(privilegedJob[1].includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(privilegedJob[1].includes("id-token: write"));
 });
-
 
 test("local-only Windows validation has no repository write permissions", () => {
   const job = /^  windows-local-loop-validation:\n([\s\S]*?)^    steps:/m.exec(workflow);
@@ -66,11 +64,14 @@ test("live fencing remains a hard gate while independent local evidence can stil
   assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
 });
 
-test("Windows E2E admission is pinned to the exact Factory PR identities", () => {
-  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710/);
-  assert.doesNotMatch(workflow, /github\.event\.pull_request\.head\.ref == 'codex\/factory-worker-windows-cleanup-diagnostics'/, "branch-name reuse must not grant privileged Runner admission");
-  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
-  assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
+test("privileged Windows E2E cannot execute automatically on pull_request or push events", () => {
+  const admission = /^    if: >-\n([\s\S]+?)\n    name: Windows local queue/m.exec(workflow);
+  assert.ok(admission);
+  assert.doesNotMatch(admission[1], /pull_request|push/);
+  assert.match(admission[1], /workflow_dispatch/);
+  assert.match(admission[1], /refs\/heads\/main/);
+  assert.match(admission[1], /github\.triggering_actor == github\.repository_owner/);
+  assert.match(workflow, /runs-on: \[self-hosted, Windows, X64\]/);
 });
 
 test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {
@@ -229,4 +230,16 @@ test("PR #789 receives a dedicated Windows local E2E job without OIDC permission
   assert.match(job[1], /node --test[\s\S]*agent-factory-local-queue-multiprocess\.test\.mjs[\s\S]*agent-factory-publication-fencing\.test\.mjs/);
   assert.match(job[1], /FACTORY_PR789_WINDOWS_SQLITE_REOPEN_READBACK_PASSED/);
   assert.doesNotMatch(job[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)|factory-coordinator-smoke-test|secrets\.|self-hosted|live_fencing/);
+});
+
+
+test("candidate admission validates the Edge Function authorization pair independently from the optional OIDC identity module", () => {
+  const admission = readFileSync(
+    new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url),
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  assert.match(admission, /\$oidcChanged = @\(\$changedFiles \| Where-Object \{ \$_\.filename -in \$oidcPaths -or \$_\.previous_filename -in \$oidcPaths \}\)/);
+  assert.doesNotMatch(admission, /^\s*\$oidcChanged = .*supabase\/functions\/factory-coordinator/m);
+  assert.match(admission, /"tests\/factory-coordinator-authorization\.test\.mjs"/,
+    "the TypeScript Edge Function authorization regression must run in the standard trusted admission suite");
 });
