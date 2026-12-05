@@ -584,6 +584,34 @@ function candidateAdmissionBindingArtifactName({ runId, runAttempt, prNumber, he
   return `factory-admission-binding-run-${runId}-attempt-${runAttempt}-pr-${prNumber}-head-${headSha}-base-${baseSha}`;
 }
 
+// Classify only the workflow source fetched from the immutable PR base SHA.
+// The legacy contract is narrowly recognized by its complete trusted TAP + SQLite
+// evidence path and absence of every binding-v1 producer marker. Unknown or partial
+// workflow shapes fail closed instead of silently downgrading the evidence contract.
+function classifyTrustedAdmissionBindingContract(source) {
+  if (typeof source !== "string" || source.length === 0 || source.length > 131072) return null;
+  const legacyAnchors = [
+    "name: Factory Trusted Candidate Admission",
+    "Checkout trusted base policy",
+    "Verify admission policy from trusted base before candidate checkout",
+    "Upload candidate TAP report",
+    "Execute and reopen one SQLite-backed Factory task",
+    "Isolated trusted TAP verification",
+    "Validate candidate TAP using isolated trusted parser",
+  ];
+  if (!legacyAnchors.every(anchor => source.includes(anchor))) return null;
+  const bindingMarkers = [
+    "Write immutable trusted admission base binding",
+    "Upload immutable trusted admission base binding",
+    "gcan.trusted-candidate-admission-binding.v1",
+    "factory-admission-binding-run-",
+  ];
+  const present = bindingMarkers.filter(marker => source.includes(marker)).length;
+  if (present === bindingMarkers.length) return "binding-v1";
+  if (present === 0) return "legacy-v0";
+  return null;
+}
+
 // The name is an index, not the binding itself. Validate the immutable manifest.
 function matchesCandidateAdmissionBindingManifest(text, repository, identity) {
   try {
@@ -695,6 +723,7 @@ function hasTrustedCandidateAdmissionTopLevelIdentity(run, identity) {
 module.exports = {
   TRUSTED_ADMISSION_IDENTITY_CONTRACT,
   TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT,
+  classifyTrustedAdmissionBindingContract,
   candidateAdmissionBindingArtifactName,
   matchesCandidateAdmissionBindingManifest,
   verifyCandidateAdmissionBindingArtifact,
