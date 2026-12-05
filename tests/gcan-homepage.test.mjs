@@ -75,7 +75,7 @@ test("public status snapshot is dated, exact-SHA bound and discloses the product
   assert.match(readme, /最新公開狀態｜2026-12-05/);
   assert.ok(homepage.includes("docs/PUBLIC_STATUS.md"));
   assert.doesNotMatch(homepage, /2026-11-23 10:59|PR #440|45100393869/);
-  assert.doesNotMatch(readme.slice(0, 2500), /pull\\/200|branch=feat%2Fagent-factory-v2/);
+  assert.doesNotMatch(readme.slice(0, 2500), /pull\/200|branch=feat%2Fagent-factory-v2/);
 });
 
 test("version manifest registers every A-P workstream with a valid numeric version", () => {
