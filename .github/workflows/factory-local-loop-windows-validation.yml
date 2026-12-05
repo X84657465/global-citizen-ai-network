@@ -16,9 +16,9 @@ on:
 permissions:
   contents: read
 
-# Factory E2E evidence is bound to one exact PR head. On any PR synchronize,
-# cancel the obsolete SHA run within that PR's isolated concurrency group so the
-# single Windows Runner validates the latest revision; manual dispatches do not cancel a running diagnostic attempt.
+# Factory E2E evidence is bound to one exact PR head. PR synchronize events cancel
+# only obsolete PR-event runs in that PR's isolated concurrency group. Privileged
+# workflow_dispatch runs use the shared group and are not cancelled by PR updates.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}
