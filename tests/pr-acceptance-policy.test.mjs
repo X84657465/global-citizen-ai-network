@@ -1710,7 +1710,7 @@ test("historical admission survives a later rerun but never uses post-merge or i
       jobs: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => ({
         name: job.name, head_sha: sha, run_id: run.id, run_attempt: attempt_number, status: "completed", conclusion: "success",
         completed_at: attempt_number === 1 ? "2026-12-02T02:20:00Z" : "2026-12-02T03:20:00Z",
-        steps: job.steps.map(name => ({ name, status: "completed", conclusion: skipStep && attempt_number === 1 ? "skipped" : "success" }))
+        steps: job.steps.map(name => ({ name, status: "completed", conclusion: skipStep && attempt_number === 2 ? "skipped" : "success" }))
       }))
     } }) } },
   };
