@@ -361,7 +361,7 @@ export function assessFPSecurityEvidence(
     pullRequestNumber: candidate.pullRequestNumber as number,
     candidateSha: candidate.candidateSha as string,
     status,
-    controls: Object.freeze(controls),
+    controls: Object.freeze(controls.map((control) => Object.freeze(control))),
     passed,
     failed,
     missing,
