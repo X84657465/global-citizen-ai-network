@@ -1538,7 +1538,8 @@ test("merge audit selects one historical attempt with the Linux quality alias an
       return (await method()).data;
     },
     request: async (_, { attempt_number }) => ({ data: { ...run, run_attempt: attempt_number, status: "completed",
-      conclusion: "success", run_started_at: started, updated_at: `2026-12-02T0${attempt_number + 1}:30:00Z` } }),
+      conclusion: "success", run_started_at: attempt_number === 1 ? started : "2026-12-02T04:30:00Z",
+      updated_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" : "2026-12-02T04:45:00Z" } }),
     rest: {
       repos: { listPullRequestsAssociatedWithCommit: listAssociatedPulls },
       actions: {
