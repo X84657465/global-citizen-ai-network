@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, selectStructuredCandidateAdmissionRun } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, selectStructuredCandidateAdmissionRun, isNoopSkippedWorkflowRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -431,22 +431,48 @@ jobs:
                 typeof matchesTrustedCandidateAdmissionAssociationRun === 'function' &&
                 typeof hasTrustedCandidateAdmissionTopLevelIdentity === 'function' &&
                 typeof selectStructuredCandidateAdmissionRun === 'function';
+              const selectStrictAdmissionAttempt = async matchingRuns => {
+                const orderedRuns = [...matchingRuns].sort((a, b) =>
+                  Date.parse(b.created_at || '') - Date.parse(a.created_at || '') || b.id - a.id
+                );
+                for (const newest of orderedRuns) {
+                  const identityComplete = hasTrustedCandidateAdmissionTopLevelIdentity(newest, admissionIdentity);
+                  if (!identityComplete) {
+                    const attempt = await selectPreMergeAttempt({
+                      workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                      headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                      requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: [newest]
+                    });
+                    return { ...attempt, identityComplete: false };
+                  }
+                  let latestJobs;
+                  try {
+                    const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                      owner, repo, run_id: newest.id, attempt_number: newest.run_attempt, per_page: 100
+                    });
+                    latestJobs = jobsResponse.data.jobs;
+                  } catch (error) {
+                    core.warning('Unable to verify historical admission no-op for run ' + newest.id +
+                      ': ' + (error && error.message ? error.message : String(error)));
+                    return { runId: newest.id, runAttempt: newest.run_attempt, headSha,
+                      status: 'attempt_unreadable', conclusion: null, completedAt: null, jobs: [],
+                      identityComplete: true };
+                  }
+                  // Match live Gate semantics: skip only a proven all-jobs-skipped no-op.
+                  // Empty, partial, failed, or unreadable evidence remains authoritative HOLD.
+                  if (isNoopSkippedWorkflowRun(newest, latestJobs)) continue;
+                  const attempt = await selectPreMergeAttempt({
+                    workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                    headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                    requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: [newest]
+                  });
+                  return { ...attempt, identityComplete: true };
+                }
+                return null;
+              };
               const selectedAdmissionAttempt = mergedBaseSha
                 ? strictAdmissionAudit
-                  ? await selectStructuredCandidateAdmissionRun(admissionRuns, admissionIdentity, async matchingRuns => {
-                      const newest = [...matchingRuns].sort((a, b) =>
-                        Date.parse(b.created_at || '') - Date.parse(a.created_at || '') || b.id - a.id
-                      )[0];
-                      if (!newest) return null;
-                      const identityComplete = hasTrustedCandidateAdmissionTopLevelIdentity(newest, admissionIdentity);
-                      const attempt = await selectPreMergeAttempt({
-                        workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
-                        headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
-                        requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS,
-                        admissionRuns: [newest]
-                      });
-                      return { ...attempt, identityComplete };
-                    })
+                  ? await selectStructuredCandidateAdmissionRun(admissionRuns, admissionIdentity, selectStrictAdmissionAttempt)
                   : await selectCandidateAdmissionRun(admissionRuns, admissionIdentity, matchingRuns =>
                       selectPreMergeAttempt({
                         workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
