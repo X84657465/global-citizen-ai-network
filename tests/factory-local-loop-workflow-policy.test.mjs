@@ -11,7 +11,9 @@ test("Factory Windows E2E cancels stale synchronize runs only within the matchin
   const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
-  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && github.event.pull_request.number != 706 && format('factory-local-loop-windows-validation-excluded-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
+  assert.ok(concurrency.includes("group: ${{ github.event_name == 'pull_request' && format('factory-local-loop-windows-validation-pr-{0}', github.event.pull_request.number) || 'factory-local-loop-windows-validation' }}"));
+  assert.doesNotMatch(concurrency, /pull_request\.number\s*!=\s*\d+/,
+    "concurrency isolation must not retain hard-coded PR-number exceptions");
   assert.ok(concurrency.includes("cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.action == 'synchronize' }}"),
     "a synchronize event must supersede the obsolete SHA within that PR's isolated concurrency group");
   const admission = /^    if: >-\n([\s\S]+?)\n    name: Windows local queue/m.exec(workflow);
