@@ -53,7 +53,7 @@ export default function HomePage() {
   <a className={styles.skipLink} href="#main-content">跳至主要內容</a>
   <header className={styles.header}><div className={styles.headerInner}>
    <Link href="/" className={styles.brand} aria-label="Global Citizen AI Network 首頁"><span className={styles.brandMark}><Globe2 size={22}/></span><span className={styles.brandText}><strong>GLOBAL CITIZEN</strong><small>AI NETWORK</small></span></Link>
-   <nav className={styles.nav} aria-label="主要導覽"><Link href="/workspace">AI 工作空間</Link><Link href="/factory">A 線工廠</Link><a href="#pillars">平台價值</a><a href="#evolution-roadmap">進化路線</a><a href="#workstreams">A–O 工作線</a><a href="#execution-command">最高執行總綱</a><a href="#neural-intelligence">神經智慧體</a><a href="#learning-loop">協作閉環</a><a href="#p-governance">P 治理</a><a href="#documentation">技術文件</a></nav>
+   <nav className={styles.nav} aria-label="主要導覽"><Link href="/workspace">AI 工作空間</Link><Link href="/factory">A 線工廠</Link><a href="#pillars">平台價值</a><a href="#evolution-roadmap">進化路線</a><a href="#workstreams">A–O 工作線</a><a href="#factory-status">工廠進度</a><a href="#execution-command">最高執行總綱</a><a href="#neural-intelligence">神經智慧體</a><a href="#learning-loop">協作閉環</a><a href="#p-governance">P 治理</a><a href="#documentation">技術文件</a></nav>
    <div className={styles.headerActions}><Link href="/login" className={styles.loginLink}>會員登入</Link><Link href="/workspace" className={styles.headerCta}>進入平台 <ArrowUpRight size={15}/></Link></div>
   </div></header>
   <main id="main-content" tabIndex={-1}>
@@ -79,16 +79,16 @@ export default function HomePage() {
      <div><span>RELEASE REGISTRY</span><b>{releaseManifest.overall}</b><small>A {releaseManifest.tracks.A.version} · B {releaseManifest.tracks.B.version}</small></div>
      <div><span>LIVE CI / DEPLOYMENT</span><b>即時狀態以 GitHub 為準</b><small>本頁不快取或冒充 CI PASS／Production READY</small></div>
     </div>
-    <div className={styles.executionLiveSnapshot}>
-     <div className={styles.executionLiveHeading}><b>最新工程快照 · 2026-11-23 10:59（Asia/Taipei）</b><span>以下是本次查證紀錄，不是即時串流</span></div>
+    <section className={styles.executionLiveSnapshot} id="factory-status" aria-labelledby="factory-status-title">
+     <div className={styles.executionLiveHeading}><b id="factory-status-title">工廠最新進度 · 2026-12-05（台灣時間）</b><span>驗收中 · 2 / 3 · 尚未開放共同開發</span></div>
      <div className={styles.executionLiveGrid}>
-      <article><span>MAIN · 480f22e4</span><b>CI IN_PROGRESS</b><p>Windows Runner quality gates 已 SUCCESS；Supabase/PostgreSQL/RLS 與 Ollama/local execution 仍 PENDING。System Health Recovery 為 SKIPPED，不代表健康恢復成功。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/45100393869" target="_blank" rel="noreferrer">查看 main CI #45100393869 <ArrowUpRight size={13}/></a></article>
-      <article><span>GOVERNANCE PR · #440</span><b>OPEN · NOT MERGED</b><p>提案分支最後查證 HEAD：c1522e33。GPT3 獨立 Review 尚未出現。</p><a href="https://github.com/X84657465/global-citizen-ai-network/pull/440" target="_blank" rel="noreferrer">查看 PR #440 <ArrowUpRight size={13}/></a></article>
-      <article><span>PR EXACT-HEAD CI</span><b>0 JOBS · NOT PASS</b><p>目前 HEAD check-runs 回傳 0 checks；較早的 Run #45102694706 亦回傳 0 jobs。不得標示 CI 通過。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/45102694706" target="_blank" rel="noreferrer">查看候選 CI #45102694706 <ArrowUpRight size={13}/></a></article>
-      <article><span>VERCEL PREVIEW</span><b>NOT FOUND · RATE LIMITED</b><p>此分支尚未找到 Preview deployment；Vercel provider 回報 build-rate-limit，與 GitHub Actions CI 分開判定。</p><a href="https://vercel.com/acmes-projects-3dfbdf35?upgradeToPro=build-rate-limit" target="_blank" rel="noreferrer">查看 Vercel 專案配額 <ArrowUpRight size={13}/></a></article>
+      <article><span>01 · WINDOWS 驗證</span><b>已通過</b><p>真實模型完成任務、隔離測試與 SQLite 重開讀回。這是受保護的測試，不是正式排程領件。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622" target="_blank" rel="noreferrer">查看 Windows 驗證 <ArrowUpRight size={13}/></a></article>
+      <article><span>02 · 狀態持久化</span><b>已通過</b><p>工廠狀態已成功寫入並讀回；這不等於已領取試跑任務。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/47496573702" target="_blank" rel="noreferrer">查看狀態寫入紀錄 <ArrowUpRight size={13}/></a></article>
+      <article><span>03 · 原生排程試跑</span><b>尚待自動領件</b><p>本次查證時，首件試跑尚未由 GitHub 排程領取。手動執行不計入上線驗收。</p><a href="https://github.com/X84657465/global-citizen-ai-network/issues/1134" target="_blank" rel="noreferrer">追蹤試跑 #1134 <ArrowUpRight size={13}/></a></article>
+      <article><span>下一步 · 限量開放</span><b>一次一件</b><p>自動領件後，須完成執行、測試、草稿 PR、獨立審查與狀態寫回，才開放單件協作試運轉。</p><a href="https://github.com/X84657465/global-citizen-ai-network/issues/682" target="_blank" rel="noreferrer">查看工廠主線 <ArrowUpRight size={13}/></a></article>
      </div>
-     <small>快照來源：GitHub exact-SHA check-runs／workflow jobs／PR metadata 與 Vercel preview lookup。主線或 PR HEAD 前進後，必須重新查證；歷史快照不自動代表最新狀態。</small>
-    </div>
+     <small>這是有日期的驗收快照，不是即時監控，也不等同網站或工廠已正式上線。</small>
+    </section>
     <div className={styles.executionPriority}>
      <article><span>P0 · FIRST</span><h3>A｜Agent Factory V2</h3><p>Scheduler、task state、lease/fencing、Runner、sandbox、preflight、retry/recovery、task/global breaker 隔離，以及自動實作→測試→修復→候選 PR。</p></article>
      <article><span>P1 · HANDOFF</span><h3>A → B｜必要銜接</h3><p>只處理公開介面、版本相容、資料契約、安全邊界與驗收阻塞；B 持續準備需求、UX、API 與測試規格。</p></article>

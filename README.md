@@ -6,9 +6,9 @@
 
 **一個結合 AI 服務、全球知識協作、透明貢獻帳本與自願式運算願景的長期平台。**
 
-[產品網站](https://global-citizen-ai-network.vercel.app) · [GitHub 專案](https://github.com/X84657465/global-citizen-ai-network) · [Agent Factory V2（A 線 2.0.84）](https://github.com/X84657465/global-citizen-ai-network/pull/200) · [CI 工作流程](https://github.com/X84657465/global-citizen-ai-network/actions)
+[產品網站](https://global-citizen-ai-network.vercel.app) · [GitHub 專案](https://github.com/X84657465/global-citizen-ai-network) · [Agent Factory V2（A 線 2.0.84）](https://github.com/X84657465/global-citizen-ai-network/issues/682) · [CI 工作流程](https://github.com/X84657465/global-citizen-ai-network/actions)
 
-![CI](https://github.com/X84657465/global-citizen-ai-network/actions/workflows/ci.yml/badge.svg?branch=feat%2Fagent-factory-v2)
+![CI](https://github.com/X84657465/global-citizen-ai-network/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Next.js](https://img.shields.io/badge/Next.js-App%20Platform-111827?logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict%20Engineering-3178C6?logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%7C%20RLS-3FCF8E?logo=supabase&logoColor=white)
@@ -20,6 +20,20 @@
 
 ---
 
+
+## 工廠最新進度｜2026-12-05（台灣時間）
+
+**驗收中：3 道上線關卡已通過 2 道，尚未開放工廠共同開發。**
+
+| 驗收項目 | 本次確認 |
+|---|---|
+| 受保護的 Windows 執行測試 | [通過](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622)：完成真實模型任務、隔離測試與 SQLite 重開讀回。這是驗證執行，不是正式排程領件。 |
+| 工廠狀態持久化 | [通過](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47496573702)：狀態已成功寫入並讀回。 |
+| 原生排程全流程試跑 | [待驗收 #1134](https://github.com/X84657465/global-citizen-ai-network/issues/1134)：本次查證尚未領件。須由 GitHub 排程自動領件，完成執行、測試、草稿 PR、獨立審查與狀態寫回，才開放一次一件的協作試運轉。 |
+
+這是定期查證的進度快照，不是即時狀態。另見[官網進度](https://global-citizen-ai-network.vercel.app/#factory-status)與[工廠主線 #682](https://github.com/X84657465/global-citizen-ai-network/issues/682)。
+
+---
 
 ## ⚙️ GCAN 最高執行總綱｜Factory-first × 五 GPT 交付閉環
 
