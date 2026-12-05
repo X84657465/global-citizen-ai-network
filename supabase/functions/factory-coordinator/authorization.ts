@@ -8,7 +8,9 @@ export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | 
   if (claims.repository !== EXPECTED_REPOSITORY || typeof claims.ref !== "string" ||
       typeof claims.event_name !== "string") return null;
   if (claims.workflow_ref === workflowPrefix + "factory-local-loop-windows-validation.yml@" + claims.ref) {
-    if (claims.event_name === "workflow_dispatch" && claims.ref === "refs/heads/main") return "smoke";
+    if (claims.event_name === "pull_request" && claims.ref === "refs/pull/706/merge") return "smoke";
+    if (claims.event_name === "push" && claims.ref === "refs/heads/feat/factory-local-loop-v1") return "smoke";
+    if (claims.event_name === "workflow_dispatch" && ["refs/heads/main", "refs/heads/feat/factory-local-loop-v1", "refs/heads/codex/factory-p0-local-loop-682"].includes(claims.ref)) return "smoke";
   }
   if (claims.workflow_ref === workflowPrefix + "agent-task-preflight.yml@refs/heads/main" &&
       claims.ref === "refs/heads/main" &&
