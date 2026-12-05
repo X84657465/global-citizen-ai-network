@@ -52,7 +52,7 @@ test("the real Ollama E2E uses per-run OIDC fencing and the authorized candidate
     "publication.pull_request_number",
     "publication.pull_request_url",
   ]) assert.ok(step[1].includes(required), "missing privileged publication binding: " + required);
-  assert.match(step[1], /--base-branch \\$baseBranch/);
+  assert.match(step[1], /--base-branch \$baseBranch/);
 });
 
 test("Windows E2E artifacts are isolated by run and attempt", () => {
