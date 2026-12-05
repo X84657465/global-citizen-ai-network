@@ -75,19 +75,19 @@ export default function HomePage() {
      <p>工程順序固定為 A Factory 優先、必要 A→B 銜接、B 產品準備與接棒。其他工作線只處理直接阻擋 A 穩定或 A→B 的卡點；不平均灑資源，不以文件更新冒充功能完成。</p>
     </div>
     <div className={styles.executionStatus}>
-     <div><span>REPOSITORY BASELINE</span><b>480f22e4</b><small>治理提案建立時 main SHA · 非即時 main 狀態</small></div>
+     <div><span>REPOSITORY BASELINE</span><b>c05f0722</b><small>2026-12-05 查核的 main SHA · <a href="https://github.com/X84657465/global-citizen-ai-network/commit/c05f0722c3a15bcb180544faec4179ba4c0f4bba" target="_blank" rel="noreferrer">查看精確 commit</a></small></div>
      <div><span>RELEASE REGISTRY</span><b>{releaseManifest.overall}</b><small>A {releaseManifest.tracks.A.version} · B {releaseManifest.tracks.B.version}</small></div>
      <div><span>LIVE CI / DEPLOYMENT</span><b>即時狀態以 GitHub 為準</b><small>本頁不快取或冒充 CI PASS／Production READY</small></div>
     </div>
     <div className={styles.executionLiveSnapshot}>
-     <div className={styles.executionLiveHeading}><b>最新工程快照 · 2026-11-23 10:59（Asia/Taipei）</b><span>以下是本次查證紀錄，不是即時串流</span></div>
+     <div className={styles.executionLiveHeading}><b>最新工程快照 · 2026-12-05（Asia/Taipei）</b><span>靜態查核快照；請以連結中的最新 Run／HEAD 為準</span></div>
      <div className={styles.executionLiveGrid}>
-      <article><span>MAIN · 480f22e4</span><b>CI IN_PROGRESS</b><p>Windows Runner quality gates 已 SUCCESS；Supabase/PostgreSQL/RLS 與 Ollama/local execution 仍 PENDING。System Health Recovery 為 SKIPPED，不代表健康恢復成功。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/45100393869" target="_blank" rel="noreferrer">查看 main CI #45100393869 <ArrowUpRight size={13}/></a></article>
-      <article><span>GOVERNANCE PR · #440</span><b>OPEN · NOT MERGED</b><p>提案分支最後查證 HEAD：c1522e33。GPT3 獨立 Review 尚未出現。</p><a href="https://github.com/X84657465/global-citizen-ai-network/pull/440" target="_blank" rel="noreferrer">查看 PR #440 <ArrowUpRight size={13}/></a></article>
-      <article><span>PR EXACT-HEAD CI</span><b>0 JOBS · NOT PASS</b><p>目前 HEAD check-runs 回傳 0 checks；較早的 Run #45102694706 亦回傳 0 jobs。不得標示 CI 通過。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/45102694706" target="_blank" rel="noreferrer">查看候選 CI #45102694706 <ArrowUpRight size={13}/></a></article>
-      <article><span>VERCEL PREVIEW</span><b>NOT FOUND · RATE LIMITED</b><p>此分支尚未找到 Preview deployment；Vercel provider 回報 build-rate-limit，與 GitHub Actions CI 分開判定。</p><a href="https://vercel.com/acmes-projects-3dfbdf35?upgradeToPro=build-rate-limit" target="_blank" rel="noreferrer">查看 Vercel 專案配額 <ArrowUpRight size={13}/></a></article>
+      <article><span>MAIN · c05f0722</span><b>GITHUB CI · SUCCESS</b><p>Main Core CI、Rust Clippy 與 Dependency Scan 均已針對同一個 main SHA 完成 SUCCESS。這只代表 Repository 檢查通過，不代表 Vercel 已完成新部署。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838575" target="_blank" rel="noreferrer">查看 Main Core CI #47532838575 <ArrowUpRight size={13}/></a></article>
+      <article><span>FACTORY CANDIDATE · PR #1025</span><b>OPEN · EXACT-HEAD CHECKS RUNNING</b><p>目前 HEAD：6240707e。Factory regression 與 Clippy SUCCESS；Core CI 及 Trusted Candidate Admission 尚在執行。Factory Local Loop companion workflow 為 SKIPPED，不列為通過。</p><a href="https://github.com/X84657465/global-citizen-ai-network/pull/1025" target="_blank" rel="noreferrer">查看 Factory PR #1025 <ArrowUpRight size={13}/></a></article>
+      <article><span>INDEPENDENT ACCEPTANCE</span><b>HOLD · APPROVAL REQUIRED</b><p>最近一次 Acceptance Gate #47533598235 在 CI／Admission 尚未完成時回報 HOLD。PR #1025 最近查核為 61 COMMENTED、0 APPROVED，另有 5 個未解 Review Threads；仍需 GPT3 對最終 exact HEAD 獨立審查。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533598235" target="_blank" rel="noreferrer">查看 Acceptance Gate #47533598235 <ArrowUpRight size={13}/></a></article>
+      <article><span>OFFICIAL SITE DEPLOYMENT</span><b>VERCEL · RATE LIMITED</b><p>Vercel 回報 Deployment rate limited（retry in 24 hours）。因此 Repository 的最新內容尚不能宣稱已部署到官網；待配額恢復後仍須取得成功 Deployment 證據。</p><a href="https://vercel.com/acmes-projects-3dfbdf35?upgradeToPro=build-rate-limit" target="_blank" rel="noreferrer">查看 Vercel Provider 狀態 <ArrowUpRight size={13}/></a></article>
      </div>
-     <small>快照來源：GitHub exact-SHA check-runs／workflow jobs／PR metadata 與 Vercel preview lookup。主線或 PR HEAD 前進後，必須重新查證；歷史快照不自動代表最新狀態。</small>
+     <small>查核來源：GitHub main SHA、workflow run／job、PR metadata、formal reviews、review threads 與 Vercel commit status。若 HEAD 前進或 Run 結束，必須重新查核；此區不是即時串流。</small>
     </div>
     <div className={styles.executionPriority}>
      <article><span>P0 · FIRST</span><h3>A｜Agent Factory V2</h3><p>Scheduler、task state、lease/fencing、Runner、sandbox、preflight、retry/recovery、task/global breaker 隔離，以及自動實作→測試→修復→候選 PR。</p></article>
