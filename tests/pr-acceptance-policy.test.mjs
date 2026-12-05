@@ -42,7 +42,8 @@ test("trusted acceptance workflow classifies immutable base admission with an ol
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const start = source.indexOf("const classifyTrustedAdmissionBindingContract =");
-  const end = source.indexOf(";\n              const admissionBindingContract", start) + 1;
+  const call = source.indexOf("const admissionBindingContract", start);
+  const end = call > start ? source.lastIndexOf(";", call) + 1 : -1;
   assert.ok(start >= 0 && end > start, "workflow must define its local compatibility classifier");
   const classify = new Function("policy", source.slice(start, end) +
     "\nreturn classifyTrustedAdmissionBindingContract;")({});
@@ -54,9 +55,9 @@ test("trusted acceptance workflow classifies immutable base admission with an ol
     "Execute and reopen one SQLite-backed Factory task",
     "Isolated trusted TAP verification",
     "Validate candidate TAP using isolated trusted parser"
-  ].join("\\n");
+  ].join("\n");
   assert.equal(classify(legacy), "legacy-v0");
-  assert.equal(classify(legacy + "\\nWrite immutable trusted admission base binding"), null);
+  assert.equal(classify(legacy + "\nWrite immutable trusted admission base binding"), null);
   assert.equal(classify(legacy.replace("Upload candidate TAP report", "Upload TAP")), null);
 });
 
@@ -1274,7 +1275,7 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /policy\.matchesTrustedCandidateAdmissionAssociationRun\(run, admissionIdentity\)/);
   assert.match(acceptance, /policy\.selectStructuredCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity/);
   assert.match(acceptance, /github\.rest\.repos\.getContent\(\{\s*owner, repo, path: admissionWorkflow\.path, ref: pr\.base\.sha/);
-  assert.match(acceptance, /policy\.classifyTrustedAdmissionBindingContract\(trustedAdmissionWorkflowSource\)/);
+  assert.match(acceptance, /classifyTrustedAdmissionBindingContract\(trustedAdmissionWorkflowSource\)/);
   assert.match(acceptance, /admissionBindingContract === 'legacy-v0'/);
   assert.match(acceptance, /admissionBindingContract === 'binding-v1'/);
   assert.match(acceptance, /unknown binding contract; refusing evidence downgrade/);
