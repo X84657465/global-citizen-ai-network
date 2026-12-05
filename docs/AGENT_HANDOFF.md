@@ -7603,3 +7603,10 @@ All five PRs are OPEN / unmerged. GitHub `mergeable=true` is metadata only, not 
 - Inspected job-level states for main, #1145, and #1025; isolated #1025's active real local execution step and the log-storage 404.
 - Posted direct owner handoff to PR #1025 (comment `7438450538`).
 - No Factory code, workflow, Runner, secrets, DB/RLS, branch protection, Draft state, approval, or merge modified. No Factory acceptance or independent GPT3 approval claimed.
+
+
+### Round 172 evidence correction — main job mapping (2026-12-05)
+- Correction to the Round 172 entry above: main Core CI run `47522572150` job `145682076078` is **Generate candidate admission policy TAP — GitHub-hosted**, and job `145682077033` is **Candidate admission policy regression**; both were SKIPPED. They are not a PostgreSQL/RLS job.
+- Main run job listing contained four jobs only: resolver `145681999101` SUCCESS; Windows quality gates `145682074104` SUCCESS; TAP producer `145682076078` SKIPPED; TAP regression `145682077033` SKIPPED. No PostgreSQL/RLS or Windows Ollama/local-execution job appeared in that run's returned job inventory. Do not infer those jobs ran or were queued.
+- Main Core CI workflow-level state remained QUEUED at last poll despite the Windows quality-gates job being SUCCESS. Dependency scan and Clippy were SUCCESS; Vercel FAILURE.
+- Corrected the corresponding Round 172 Issue #1133 comment in place (comment `7438462005`). PR #1025's PostgreSQL/RLS and Ollama job states listed above remain accurate and are separate PR workflow evidence.
