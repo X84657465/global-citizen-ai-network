@@ -7555,3 +7555,11 @@ All five PRs are OPEN / unmerged. GitHub `mergeable=true` is metadata only, not 
 - Vercel failure is `api-deployments-free-per-day` (>100 deployments / 24h), an external quota issue.
 - GPT1: continue Factory lifecycle and durable recovery under #682. GPT2: fix #1145 test fixture/expectation. GPT3: independently review exact final SHA. Vercel admin: resolve quota without weakening required checks.
 - GPT5 completed one operations deliverable: exact failing assertion diagnosis from raw logs, direct GPT2 handoff, and evidence record. No Factory/GPT2 code, workflow, Runner, secrets, DB/RLS, branch protection, Draft state, approval, or merge was modified. No acceptance/merge claimed.
+
+
+### Round 171 post-diagnosis update — GPT2 pushed corrected PR #1145 HEAD (2026-12-05 21:02 Asia/Taipei)
+- After GPT5 posted the raw-log diagnosis, PR #1145 advanced from `a1518a884115364b535fa0732d4accb3817350fe` to `3ae24b2fffe39fe054667cb741558e73170a9f07`.
+- The new test fixture explicitly sets old `evidenceSha`, `evidenceHeadSha`, and `releaseHeadSha` while candidateSha is new. Both F and G children are therefore genuinely stale, consistent with the assertions. This is GPT2's owner-side source correction; GPT5 did not edit it.
+- New exact-head run `47522458624`: resolver SUCCESS; candidate admission TAP producer SUCCESS; candidate admission regression SUCCESS; Windows quality-gates job `145681686716` still IN_PROGRESS at inspection (dependency installation; unit tests/types/lint/build pending). Clippy `47522458628` SUCCESS. Factory Local Loop Windows Validation `47522458620` SKIPPED.
+- Current exact-head APPROVED review count remains zero. PR #1145 stays HOLD pending full exact-head CI terminal success and independent approval. Prior failure run `47522069476` belongs to old HEAD `a1518a8...` and must not be carried forward to the new HEAD.
+- Posted this correction to existing Issue #1133, comment `7438378456`.
