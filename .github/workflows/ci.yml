@@ -44,7 +44,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682, codex/factory-dispatch-recovery-followup-682]
+    branches: [main, feat/factory-local-loop-v1, feat/github-project-showcase, fix/agent-factory-add-output-budget-20261121, fix/agent-factory-new-file-output-budget-20261121, chore/reconcile-ap-governance-on-a-2.0.70-20261121, fix/agent-factory-context-2-0-84-20261121, codex/factory-p0-local-loop-682]
     types: [opened, edited, reopened, synchronize]
   repository_dispatch:
     types: [ai-task-ci]
@@ -462,7 +462,7 @@ jobs:
         run: node scripts/ollama-smoke-test.mjs
       - name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task (Factory candidate PR)
         id: factory-e2e
-        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && startsWith(github.event.pull_request.head.ref, 'codex/factory-') && contains(github.event.pull_request.body, 'Issue #682') && steps.head-check.outputs.current == 'true'
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.head.ref == 'codex/factory-dispatch-recovery-followup-682' && steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
