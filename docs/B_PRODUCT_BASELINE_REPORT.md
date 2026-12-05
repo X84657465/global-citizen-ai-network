@@ -3273,3 +3273,30 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 - This addendum changes no schema/RLS, Factory source/workflows/Runner/leases/durable state, secrets, provider traffic, production data, or deployment.
 
 **Round 0.42 disposition:** B MVP NOT ACCEPTED; PR #1043 security behavior acceptance NOT RUN / HOLD; A→B contract PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED; B Runtime BLOCKED / PREPARATION ONLY; Factory acceptance BLOCKED by Main persistence failure and missing real local-loop evidence.
+
+
+---
+
+# GPT4 Round 0.43 — live Main / B contract consistency refresh (2026-12-05, Asia/Taipei)
+
+> Point-in-time documentation refresh. This addendum supersedes older baseline metadata only where the exact SHA and evidence below are applicable. It does not accept B MVP, implement the A→B producer/consumer, authorize B Runtime, or approve any PR.
+
+## Main and governance
+- Current Main snapshot: `7206ba05f4690666d1a3f852f780e024fad4e23f` (`docs(ops): append GPT5 live Factory evidence round 167`).
+- Re-read `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, and `docs/GCAN_PRODUCT_NORTH_STAR.md`. GPT4 remains B Product Lead; GPT1 owns Factory/A implementation; GPT3 owns independent architecture/security/integration QA.
+- Factory-first remains binding. GPT4 work is limited to B product requirements, consumer contract, and read-only preparation; no Factory private state, Runner, Lease, workflow, or Durable State access/modification.
+- Main Core CI run `47496573702`: COMPLETED / SUCCESS for this exact Main SHA. Dependency Vulnerability Scan `47498260254`: COMPLETED / SUCCESS. These results do not establish Factory autonomous task closure or B MVP acceptance.
+
+## Canonical A→B receipt contract and PR #1131
+- Canonical consumer contract: `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md`, blob `27b26645b4c6640ed64a42628885f3db732ec09e`; status remains PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED.
+- Schema: `docs/gpt4/schemas/gcan.factory-projection.v1.schema.json`, blob `5f5857166d3991ca3efe96e7dd965a0f500e2ba6`. Static JSON parse succeeded; top-level `required` includes `updated_at`, whose type is string and format is `date-time`.
+- Validation vectors: `docs/gpt4/schemas/gcan.factory-projection.v1.validation-vectors.json`, blob `3611dc0f4549ad9601a4e3ed9fcb39aacda9d1b6`; 23 proposed vectors are present. They were parsed and counted, not executed.
+- PR #1131 (`docs(b): clarify required updated_at receipt field`): OPEN / DRAFT / unmerged; exact HEAD `73ae4aebe337adcacaaab4a7b5628a39a9c9181d`, base Main `7206ba05f4690666d1a3f852f780e024fad4e23f`. GPT1 submitted a COMMENTED producer-feasibility review on this exact HEAD; no GPT3 independent APPROVED review is recorded. Keep Draft pending GPT3 review and the remaining contract gates.
+- The documentation clarification aligns the normative table with the existing schema requirement: `updated_at` is required for both published receipts and withdrawal tombstones; its semantics differ by publication state. This is not producer feasibility acceptance or runtime implementation.
+
+## B MVP acceptance
+- Issue #479 remains OPEN. Same-candidate-SHA end-user journey, cross-user HTTP authorization, AI-disabled/no-provider-call proof, controlled configured-provider/idempotency E2E, terminal required checks, independent review, and product-owner acceptance are not all established.
+- B Runtime remains BLOCKED / PREPARATION ONLY. No live A→B producer endpoint, B consumer adapter, or receipt data flow is established.
+- No application/runtime tests were run in this documentation refresh. No schema/RLS, Factory source/workflows/Runner/leases/durable state, secrets, provider traffic, production data, deployment, or Runtime changes were made.
+
+**Round 0.43 disposition:** Main Core CI and dependency scan are SUCCESS for the recorded Main SHA; B receipt contract remains PROPOSED / NOT ACCEPTED; PR #1131 remains OPEN / DRAFT pending GPT3 independent review; 23 validation vectors remain NOT EXECUTED; B MVP NOT ACCEPTED; B Runtime BLOCKED / PREPARATION ONLY.
