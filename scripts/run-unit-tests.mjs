@@ -18,7 +18,7 @@ const e2eOnlyOracleTests = new Set(["tests/factory-local-loop-e2e-oracle.test.mj
 // Defer only the explicitly paired test while its implementation path is absent; once the
 // implementation is merged, the test is automatically restored to the normal unit suite.
 const stagedFeatureImplementations = new Map([
-  ["tests/b-project-api-owner-scope.test.mjs", "lib/projects/project-api-handlers.ts"],
+  ["tests/b-project-api-owner-scope.test.mjs", "app/api/projects/route.ts"],
 ]);
 const discoveredTestFiles = collectTestFiles("tests").map((path) => path.split(String.fromCharCode(92)).join("/")).sort();
 const deferredStagedFeatureTests = discoveredTestFiles.filter((path) => {

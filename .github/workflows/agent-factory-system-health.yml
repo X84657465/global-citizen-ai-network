@@ -1,4 +1,8 @@
 name: Agent Factory System Health Recovery
+env:
+  # The repository owner may opt in only after compatible readers are on main,
+  # all old writer runs are terminal, and the exact state version has been previewed.
+  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: ${{ vars.AGENT_FACTORY_ALLOW_COMPRESSED_WRITES == 'true' && 'true' || 'false' }}
 
 on:
   workflow_run:

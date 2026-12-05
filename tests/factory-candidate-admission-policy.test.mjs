@@ -140,7 +140,7 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
   // JSON string syntax is the YAML double-quoted scalar subset used here. This
   // test also runs in a TAP job without npm dependencies.
   assert.equal(JSON.parse(scalar),
-    "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}");
+    "${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('Factory Trusted Candidate Admission metadata-only — PR #{0} — HEAD {1} — BASE {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha) || format('Factory Trusted Candidate Admission — PR #{0} — HEAD {1} — BASE {2}', github.event.pull_request.number, github.event.pull_request.head.sha, github.sha) }}");
 });
 
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {

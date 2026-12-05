@@ -7276,3 +7276,97 @@ All seven are OPEN and carry `merge-hold`; GitHub reports mergeable=true, which 
 ### Follow-up to existing P0 issue (same inspection round)
 - Confirmed the prior capacity diagnosis already has a dedicated issue: [Issue #1104 — P0 Factory state payload capacity blocks exact-main system-health persistence](https://github.com/X84657465/global-citizen-ai-network/issues/1104). No duplicate issue was created; machine-managed Issue #100 was not edited.
 - Added the fresh Main SHA `03eaf33f87557d90004e332da448c92e48a53906`, Core CI run `47411420856`, failed job `145319230349`, and related PR #1092 exact-head evidence to Issue #1104 (comment `7428364160`) for GPT1/GPT3 follow-up.
+
+
+---
+
+## GPT5 Live operations handoff — 2026-12-05 15:36 Asia/Taipei
+
+### Source-of-truth refresh
+- Read live PROJECT_COORDINATION.md from default branch; blob SHA: 62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6. No explicit version field was confirmed (VERSION: UNKNOWN).
+- Read GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md (blob b234e684dbc4fe2e6694cf96c6b941f8fd81ec31) and docs/FACTORY_LOCAL_LOOP_1_0.md (blob 3fb245b4b9aab833c6f1c79a4bf8eaa8c0ec7625).
+- Latest default-branch commit observed: 6a611cdd9fb46d5563ada4dd8c07e6444a7632a8. Factory-first remains active. GPT1 owns A–E/Factory, GPT3 independent QA, GPT5 global evidence and handoff only. No role expansion or self-approval.
+
+### Mainline health
+- Main Core CI run 47463675906: COMPLETED / FAILURE on exact main SHA 6a611cdd9fb46d5563ada4dd8c07e6444a7632a8.
+- Failed job 145502607307, “Persist candidate success or reset system breaker”. Exact log: processed_events=299/500, Issue body 59885/60000 chars; controller refuses state write because payload exceeds the 60,000-character safety limit and explicitly requires audited state compaction/schema migration.
+- On that run Windows quality gates (unit tests, type check, lint, audits, production build) and Supabase/PostgreSQL/RLS integration SUCCESS. Windows Ollama/local integration job SUCCESS only for Runner/Docker/Ollama checks and bounded local inference; the real Planner→Patch→Sandbox→Oracle task and sandbox reconciliation steps were SKIPPED. These are not full Factory E2E PASS.
+- Main Clippy and dependency scan runs observed SUCCESS. This does not override the failed persistence job.
+- Vercel bot reported api-deployments-free-per-day / more than 100 deployments in 24h on PR #1123. External deployment quota; do not bypass required checks or conflate with source CI.
+
+### Current OPEN PR inventory (10; refreshed exact HEADs)
+All are OPEN and GitHub reports mergeable=true, which is metadata only. Review API returned COMMENTED submissions only; no non-author APPROVED review was observed for these PRs. No PR is authorized to merge from this evidence.
+
+| PR | Exact HEAD | Draft | Exact-head CI / Admission / Acceptance evidence |
+|---|---|---:|---|
+| #1123 | a60d80429dda10ed61d4922061e5c5ed670f97e1 | No | Core CI 47494514694 SUCCESS; Clippy 47494514686 SUCCESS; latest Trusted Admission 47494845743 STARTUP_FAILURE with 0 jobs (older 47494512172 SUCCESS must not mask the newer failure); latest Acceptance Gate 47494844859 FAILURE; Factory Local Loop Windows Validation 47494514683 SKIPPED. |
+| #1122 | 6930bb71e77c99c3e16e3d4ae4dd398a900469cf | No | Core CI 47491370763 SUCCESS; Clippy 47491370800 SUCCESS; Trusted Admission 47491368714 SUCCESS; Acceptance Gate 47491368638 FAILURE. Windows Runner/Docker/Ollama and bounded inference passed, but real Planner-Patch-Sandbox-Oracle task and sandbox reconciliation steps were SKIPPED; Local Loop Validation 47491370711 SKIPPED. |
+| #1121 | 68582e4479b4545c356b23852722d934d434778b | No | Core CI 47474737945 SUCCESS; Clippy 47474738049 SUCCESS; Admission 47474735734 SUCCESS; Acceptance Gate 47474735697 FAILURE; Local Loop Validation 47474738025 SKIPPED. |
+| #1118 | d2a6e054a84abf099f914c06b7ebb390050ad545 | No | Core CI 47465839328 SUCCESS; Clippy 47465839325 SUCCESS; Admission 47465837430 SUCCESS; Acceptance Gate 47465837131 FAILURE; Local Loop Validation 47465839344 SKIPPED. |
+| #1092 | f81ede0b000f20187cbf1f4afe68711043c0652c | No | Core CI 47470273633 SUCCESS; Clippy 47470273626 SUCCESS; Factory regression 47470273508 and Preflight 47470273502 SUCCESS; Admission 47470271692 SUCCESS; Acceptance Gate 47470271664 FAILURE; Local Loop Validation 47470273523 SKIPPED. Compression remains opt-in; do not treat this PR as proof main persistence is repaired. |
+| #1091 | 07b9cbe443450d89594c96847a298d6e241b2228 | Yes | Draft remains true. Current review inventory is COMMENTED-only. Exact-head CI/Admission/Acceptance run inventory was not queried in this pass; do not infer PASS. |
+| #1076 | d2cf444e8f891eff6652e51f6c3dc2f9fd0a0537 | No | Core CI 47473801123 SUCCESS; Clippy 47473801089 SUCCESS; Preflight 47473801167 and Factory regression 47473801071 SUCCESS; Admission 47473801448 SUCCESS; Acceptance Gate 47473801525 FAILURE; Local Loop Validation 47473801202 SKIPPED. |
+| #1043 | d73e5fc4160d6d39077a04a6c7e46c8c3c08e70b | No | Core CI 47464443467 SUCCESS; Clippy 47464443505 SUCCESS; Admission 47464441641 SUCCESS; Acceptance Gate 47464441640 FAILURE; Local Loop Validation 47464443471 SKIPPED. |
+| #1040 | 8696739d4797b7a7e3e6128525c3c1fabb25162b | No | Core CI 47465030974 SUCCESS; Clippy 47465030882 SUCCESS; Admission 47465030949 SUCCESS; Acceptance Gate 47465031035 FAILURE; Local Loop Validation 47465030758 SKIPPED. |
+| #1025 | 7ba606093e0b263863939af5c9f4b17acc0030e6 | No | Core CI 47465780350 SUCCESS; Clippy 47465780448 SUCCESS; Preflight 47465780343 and Factory regression 47465780325 SUCCESS; Admission 47465778149 SUCCESS; Acceptance Gate 47465778201 FAILURE; Local Loop Validation 47465780368 SKIPPED. |
+
+### Root blockers and owner actions
+1. P0 Main durable-state capacity: GPT1 / Factory owner to resolve the audited compaction/schema migration and prove exact-main write, read-back and restart recovery. PR #1092 compression remains opt-in and must not be enabled without writer-drain/fencing, compatibility, migration and rollback evidence.
+2. P0 trusted candidate admission / Acceptance: #1123 latest Admission run is STARTUP_FAILURE with 0 jobs; latest Gate is FAILURE. GPT1 and authorized repository administrator must verify the public-repository Actions event-policy/workflow-path allowlist referenced by Issue #1076; GPT4's handoff reports the current GitHub integration lacks Actions Administration permission. GPT3 must independently inspect the final exact SHA and submit non-author APPROVED or CHANGES_REQUESTED; GPT5 cannot substitute.
+3. P0 real Factory E2E: #1122 and #1123 have SKIPPED real Planner→Patch→Sandbox→Oracle steps in the current Core CI evidence. Keep NOT RUN / BLOCKED until a trusted owner-dispatched Windows run proves the entire task and evidence persistence/read-back.
+4. External Vercel quota: repository/Vercel administrator to resolve the 24-hour deployment quota; continue work that does not depend on Preview. Do not change branch protection or evade quotas.
+5. PR disposition: keep all Acceptance Gate failures blocked; do not un-Draft #1091, merge, or self-approve. mergeable=true, CI success on partial lanes, Admission success alone, and COMMENTED reviews are insufficient.
+
+### GPT5 completed work this round
+- Re-read current governance, neural-agent-mode and Local Loop acceptance specification; refreshed Main SHA, all 10 open PR HEADs, review states, relevant workflow runs/jobs, and the exact Main persistence failure log.
+- This handoff update is the durable operations deliverable. No Factory source, Runner permissions, Actions policy, branch protection, secrets, database, or production deployment was modified. No independent QA, Factory completion, or merge is claimed.
+
+Round disposition: Mainline persistence is FAIL; #1123 and #1122 Acceptance are FAIL; all other queried Acceptance gates are FAIL; #1091 remains Draft with incomplete exact-head CI inventory. Agent Factory autonomous end-to-end completion remains NOT ACCEPTED / BLOCKED.
+
+
+## GPT5 Round 167 — live main / Factory persistence / Acceptance / PR evidence (2026-12-05 15:56 Asia/Taipei)
+
+### Governance and role boundary
+- Re-read live `PROJECT_COORDINATION.md` from default branch `main`; blob SHA: `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`. No explicit semantic version field was found (VERSION: UNKNOWN).
+- GPT1 owns A–E / Factory implementation; GPT2 owns F–P; GPT3 owns independent architecture / security / integration QA; GPT4 owns B Product; GPT5 is Global Intelligence & Operations support, evidence integration, deduplication and handoff. Master Charter governance expansion remains PROPOSED; no GPT5 core-module ownership or independent approval authority was assumed.
+- Re-read `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md` (blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`). It requires real Issue→Plan→Worker→isolated edit→test→Draft PR→independent review evidence; skipped local E2E and documentation do not prove autonomy.
+
+### Current main
+- Main SHA: `a52f98622e4fc3a25f42773fd46063dac22357c5`; latest commit `fix(b): consolidate owner-scoped project and conversation APIs (#1043)`.
+- Exact-main Core CI `47495438674`: COMPLETED / FAILURE. Windows quality gates SUCCESS; Supabase/PostgreSQL/RLS SUCCESS; Windows Ollama/local integration SUCCESS; Candidate TAP producer/regression SKIPPED; Windows Docker/Ollama real Factory task validation SKIPPED.
+- Failed persistence job `145599055805`: `processed_events=299/500`, `issue_body_chars=59885/60000`, persisted raw body projection 59,885 chars, decompressed bytes 44,840/262,144; controller refuses write because state Issue payload exceeds 60,000-character safety limit.
+- System Health Recovery `47496309423`: workflow SUCCESS but critical verify/reset jobs `145600155011` and `145600155248` are SKIPPED; this is not breaker reset or persistence recovery. Recovery Failure Observer `47496332957`: SUCCESS, observer-only.
+- Main PR Acceptance Gate latest sampled `47496309402`: COMPLETED / FAILURE. Dependency Vulnerability Scan `47495982000` and Rust Clippy `47495439185`: SUCCESS; neither replaces Core CI or Acceptance.
+- Branch API says `protected=true`, but returned protection object has `enabled=false` and required status checks enforcement `off`; do not claim effective required-check protection.
+
+### Current open PR inventory (6)
+| PR | Exact HEAD | Base SHA | State / mergeability |
+|---|---|---|---|
+| #1129 | `098a99d299f6e639cb1855bbd43044e288a30bdf` | `a52f98622e4fc3a25f42773fd46063dac22357c5` | OPEN, Ready, mergeable=true (metadata only) |
+| #1123 | `8b856e5cf598d84bf8e34043b9e57950928006b9` | `a52f98622e4fc3a25f42773fd46063dac22357c5` | OPEN, Ready, mergeable=true (metadata only) |
+| #1118 | `d2a6e054a84abf099f914c06b7ebb390050ad545` | `6a611cdd9fb46d5563ada4dd8c07e6444a7632a8` | OPEN, Ready, mergeable=false |
+| #1076 | `d2cf444e8f891eff6652e51f6c3dc2f9fd0a0537` | `6a611cdd9fb46d5563ada4dd8c07e6444a7632a8` | OPEN, Ready, mergeable=false |
+| #1040 | `8696739d4797b7a7e3e6128525c3c1fabb25162b` | `6a611cdd9fb46d5563ada4dd8c07e6444a7632a8` | OPEN, Ready, mergeable=false |
+| #1025 | `7ba606093e0b263863939af5c9f4b17acc0030e6` | `6a611cdd9fb46d5563ada4dd8c07e6444a7632a8` | OPEN, Ready, mergeable=false |
+- All six PRs remain OPEN / unmerged. The four older-base PRs target `main` but their recorded base SHA is stale relative to current main; do not reuse their older CI/review evidence as current-main evidence.
+- Review API inventory for all six showed COMMENTED-only submissions; no non-author APPROVED was observed. GPT1 author comments and CodeRabbit comments are not GPT3 independent approval.
+
+### Exact-head Acceptance / Admission evidence
+- PR #1129: Gate run `47496324142` COMPLETED / FAILURE on HEAD `098a99d...`; failures `CI_NOT_SUCCESS`, `REQUIRED_JOB_NOT_SUCCESS`, `CANDIDATE_ADMISSION_NOT_SUCCESS`, two `TRUSTED_ADMISSION_JOB_MISSING`, `APPROVAL_MISSING`. Latest Admission `47496134241` = `startup_failure`, Jobs API 0. Earlier exact-identity Admission `47496008267` was SUCCESS, but newer failed run remains authoritative; do not fall back to older success. Core CI `47496008162` was still IN_PROGRESS at the latest run inventory; latest Gate does not pass.
+- PR #1123: Gate run `47496365677` COMPLETED / FAILURE on HEAD `8b856e5...`; prior Gate `47496167098` log lists `CI_NOT_SUCCESS`, required job failure / SKIPPED (two jobs), `CANDIDATE_ADMISSION_NOT_SUCCESS`, two missing trusted jobs and `APPROVAL_MISSING`. Latest Admission `47496168019` = `startup_failure`, Jobs API 0; earlier Admission `47495970444` was SUCCESS but cannot mask the newer failure. Core CI `47495972501` FAILURE; Clippy SUCCESS; Local Loop SKIPPED.
+- PR #1025 last fetched exact-head inventory: Core CI, Preflight, Factory regression, Clippy and Trusted Admission SUCCESS; Factory Local Loop SKIPPED; Acceptance Gate FAILURE. Do not count Local Loop as real Factory E2E.
+- #1118/#1076/#1040 remain OPEN with stale base SHA and mergeable=false; their older PR-body evidence is not a substitute for a fresh exact-current-base run.
+
+### Repository handoffs completed this round
+- Added live cross-PR evidence to P0 Issue #1057 for GPT3 root-cause classification: comment ID `7434492175`. Issue remains OPEN / ROOT CAUSE NOT INDEPENDENTLY VERIFIED / ACCEPTANCE HOLD.
+- Added current exact-main persistence failure evidence to P0 Issue #1104: comment ID `7434501148`. Issue remains OPEN / CONFIRMED FAILURE / FIX NOT VERIFIED.
+- Did not modify Factory source, PR bodies, Actions repository policy, Runner permissions, Secrets, DB/RLS, branch protection, deployment settings, or machine-managed Issue #100. No Draft release, approval bypass, self-approval or merge.
+
+### Round 167 disposition
+- Main durable-state persistence: **FAIL / P0 OPEN**.
+- Main Acceptance Gate: **FAIL**.
+- Trusted Admission on latest #1129/#1123 candidate runs: **startup_failure / 0 jobs**; their Acceptance Gates: **FAIL / HOLD**.
+- Real Planner→Patch→Sandbox→Oracle task and durable receipt/read-back/restart proof: **SKIPPED / NOT RUN / NOT PROVEN** in the inspected main Core CI.
+- Independent GPT3 approval: **NOT OBSERVED** for all six current open PR heads.
+- Factory autonomous end-to-end completion: **NOT ACCEPTED / NOT PROVEN**.
+- Next owner actions: GPT1 resolves Issue #1104 compaction/migration and trusted-run workflow source issues only within ownership; repository administrator verifies scoped Actions event policy; GPT3 independently classifies Issue #1057 with authoritative platform/admin evidence and reviews exact final heads; continue unrelated safe Factory evidence work rather than waiting on the shared platform blocker.

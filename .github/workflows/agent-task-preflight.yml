@@ -1,4 +1,8 @@
 name: AI Agent Task Preflight
+env:
+  # The repository owner may opt in only after compatible readers are on main,
+  # all old writer runs are terminal, and the exact state version has been previewed.
+  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: ${{ vars.AGENT_FACTORY_ALLOW_COMPRESSED_WRITES == 'true' && 'true' || 'false' }}
 
 on:
   push:
@@ -641,9 +645,20 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 60
     steps:
-      - name: Checkout
+      - name: Checkout exact workflow SHA
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Checkout trusted mainline Factory controller
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: .factory-controller
+          sparse-checkout: |
+            scripts
+            lib
           persist-credentials: false
 
       - name: Set up Node.js
@@ -665,7 +680,7 @@ jobs:
           # A configured Issue is validated by the state store before any write.
           AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
-        run: node scripts/agent-factory-v2-controller.mjs
+        run: node .factory-controller/scripts/agent-factory-v2-controller.mjs
       - name: Select one queued task for every queue trigger
         id: select-task
         if: >-
@@ -679,7 +694,7 @@ jobs:
           AGENT_FACTORY_SKIPPED_ISSUES: ${{ steps.factory-gate.outputs.skipped_issues }}
           AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ steps.factory-gate.outputs.state_issue_number }}
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
-        run: node scripts/select-agent-task.mjs
+        run: node .factory-controller/scripts/select-agent-task.mjs
 
       - name: Generate one bounded roadmap task when the queue is truly empty
         id: create-roadmap-task
@@ -698,7 +713,7 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           AGENT_FACTORY_MODE: plan
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
-        run: node scripts/agent-factory-v2-controller.mjs
+        run: node .factory-controller/scripts/agent-factory-v2-controller.mjs
 
       - name: Reserve durable V2 worker lease
         id: reserve-task
@@ -715,7 +730,7 @@ jobs:
           BASE_SHA: ${{ github.sha }}
           AGENT_FACTORY_LEASE_OWNER: ${{ runner.name }}
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
-        run: node scripts/agent-factory-v2-controller.mjs
+        run: node .factory-controller/scripts/agent-factory-v2-controller.mjs
 
       - name: Transition task to preparing
         if: steps.reserve-task.outcome == 'success'
@@ -726,7 +741,7 @@ jobs:
           ISSUE_NUMBER: ${{ steps.select-task.outputs.issue_number || inputs.issue_number }}
           NEXT_TASK_STATE: preparing
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
-        run: node scripts/agent-factory-v2-controller.mjs
+        run: node .factory-controller/scripts/agent-factory-v2-controller.mjs
 
       - name: Validate task and create a safe handoff bundle
         id: prepare-task
@@ -749,7 +764,7 @@ jobs:
           ISSUE_NUMBER: ${{ steps.select-task.outputs.issue_number || inputs.issue_number }}
           NEXT_TASK_STATE: planning
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
-        run: node scripts/agent-factory-v2-controller.mjs
+        run: node .factory-controller/scripts/agent-factory-v2-controller.mjs
 
       - name: Generate and validate a read-only plan with local Ollama
         if: >-
@@ -767,7 +782,7 @@ jobs:
           ISSUE_NUMBER: ${{ steps.select-task.outputs.issue_number || inputs.issue_number }}
           NEXT_TASK_STATE: patching
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
-        run: node scripts/agent-factory-v2-controller.mjs
+        run: node .factory-controller/scripts/agent-factory-v2-controller.mjs
 
       - name: Generate and validate a bounded patch proposal
         if: >-
@@ -782,6 +797,7 @@ jobs:
           (github.event_name == 'workflow_dispatch' && inputs.issue_number != '' && steps.factory-gate.outputs.cooldown_active != 'true' && steps.factory-gate.outputs.active_task_issue_number == '') ||
           steps.select-task.outputs.issue_number != ''
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
+        working-directory: .
         run: node scripts/apply-agent-patch-to-scratch.mjs
 
       - name: Restore npm cache for isolated candidate installs
@@ -1012,7 +1028,7 @@ jobs:
             $env:AGENT_FACTORY_FAILURE_SCOPE = "system"
             Write-Host "Scratch cleanup failed; overriding failure scope to system."
           }
-          node scripts/agent-factory-v2-controller.mjs
+          node .factory-controller/scripts/agent-factory-v2-controller.mjs
 
       - name: Upload validated task, plan, and patch proposal
         if: always()
@@ -1060,10 +1076,10 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 10
     steps:
-      - name: Checkout exact workflow SHA
+      - name: Checkout trusted mainline Factory controller
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: main
           persist-credentials: false
 
       - name: Set up Node.js
@@ -1182,10 +1198,10 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 15
     steps:
-      - name: Checkout exact workflow SHA
+      - name: Checkout trusted mainline Factory controller
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: main
           persist-credentials: false
 
       - name: Set up Node.js

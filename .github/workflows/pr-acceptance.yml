@@ -496,14 +496,13 @@ jobs:
             }
             }
             // All Factory runtime changes require the isolated hosted candidate-admission lane.
-            // Only live Coordinator/OIDC and privileged workflow changes require the legacy
-            // self-hosted Windows + OIDC lane; never widen that runner's PR allowlist.
+            // Privileged Windows validation is available only through explicit owner dispatch
+            // from trusted main; never accept pull_request events as self-hosted E2E evidence.
             const changedPaths = changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean));
             const factoryCandidateApplicable = inventoryComplete && isFactoryCandidateAdmissionApplicable(changedPaths);
             // Migration-only owner PRs still require database CI and hosted admission. The
             // privileged live Coordinator lane remains required for other classified changes.
             const migrationOnlyOwnerPr = inventoryComplete && changedPaths.length > 0 &&
-              prNumber !== 706 && prNumber !== 710 &&
               pr.head.repo?.full_name === owner + '/' + repo &&
               pr.user?.login === owner && changedPaths.every(file => /^supabase\/migrations\/[^/]+\.sql$/.test(file));
             const factoryApplicable = inventoryComplete &&
@@ -527,17 +526,10 @@ jobs:
                   .catch(() => false);
                 bootstrapDispatchUnavailable = !deployed;
               }
-              const factoryRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
-                owner, repo, workflow_id: factoryWorkflow.id, head_sha: headSha,
-                event: 'pull_request', per_page: 100
-              });
-              const pullRequestE2EEligible = [706, 710].includes(prNumber) &&
-                pr.head.repo?.full_name === owner + '/' + repo && pr.user?.login === owner;
-              const matchingFactoryRuns = (pullRequestE2EEligible ? factoryRuns : [])
-                .filter(run => matchesPullRequestRun(run, pr) &&
-                  normalizeWorkflowPath(run.path) === '.github/workflows/factory-local-loop-windows-validation.yml')
-                .sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              let selectedFactoryRun = matchingFactoryRuns[0] || null;
+              // Privileged Windows E2E is accepted only from an owner-triggered
+              // workflow_dispatch on trusted main, bound below to this PR and exact HEAD.
+              // PR-event runs are never eligible evidence for the self-hosted OIDC runner.
+              let selectedFactoryRun = null;
               if (!bootstrapDispatchUnavailable && pr.base.ref === 'main' && pr.head.repo?.full_name === owner + '/' + repo && pr.user?.login === owner) {
                 const dispatchRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                   owner, repo, workflow_id: factoryWorkflow.id, head_sha: pr.base.sha,
@@ -554,7 +546,7 @@ jobs:
               }
               factory = {
                 applicable: true, workflowId: factoryWorkflow.id,
-                workflowPath: factoryWorkflow.path, event: selectedFactoryRun?.event || 'pull_request',
+                workflowPath: factoryWorkflow.path, event: selectedFactoryRun?.event || 'missing',
                 trustedBaseSha: selectedFactoryRun?.event === 'workflow_dispatch' ? selectedFactoryRun.head_sha : null,
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
@@ -606,7 +598,23 @@ jobs:
                 typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
                 policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
+              // A metadata-only edited event can create a newer pull_request_target run whose
+              // entire workflow is skipped. It is not an admission attempt and must not mask
+              // an earlier exact-identity result. A run with any executed/failed job remains
+              // authoritative so genuine admission failures continue to block acceptance.
+              let selectedAdmissionRun = null;
+              let selectedAdmissionJobs = [];
+              for (const run of matchingAdmissionRuns) {
+                const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                });
+                const jobs = jobsResponse.data.jobs || [];
+                if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
+                    policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
+                selectedAdmissionRun = run;
+                selectedAdmissionJobs = jobs;
+                break;
+              }
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -617,21 +625,14 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionRun ? pr.base.sha : null,
                 status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
-                jobs: []
-              };
-              if (selectedAdmissionRun) {
-                const admissionJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: selectedAdmissionRun.id,
-                  attempt_number: selectedAdmissionRun.run_attempt, per_page: 100
-                });
-                candidateAdmission.jobs = admissionJobsResponse.data.jobs.map(job => ({
+                jobs: selectedAdmissionJobs.map(job => ({
                   name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
                   headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
                   steps: Array.isArray(job.steps) ? job.steps.map(step => ({
                     name: step.name, status: step.status, conclusion: step.conclusion
                   })) : []
-                }));
-              }
+                }))
+              };
             }
 
             const reviews = await github.paginate(github.rest.pulls.listReviews, {

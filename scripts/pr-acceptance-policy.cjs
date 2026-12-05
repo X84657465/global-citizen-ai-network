@@ -452,8 +452,18 @@ function matchesPullRequestRun(run, pull, associatedPulls) {
   return samePull.length === 1 && matchesIdentity(samePull[0]);
 }
 
+function isNoopSkippedWorkflowRun(run, jobs) {
+  return run?.status === "completed" &&
+    run?.conclusion === "skipped" &&
+    Array.isArray(jobs) &&
+    jobs.length > 0 &&
+    jobs.every(job => job?.status === "completed" && job?.conclusion === "skipped");
+}
+
 function matchesTrustedCandidateAdmissionRun(run, identity) {
   const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
+  if (typeof run?.display_title === "string" &&
+      run.display_title.startsWith("Factory Trusted Candidate Admission metadata-only — ")) return false;
   if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
       normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
       !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) return false;
@@ -494,4 +504,4 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
