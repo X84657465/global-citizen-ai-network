@@ -1742,7 +1742,7 @@ test("live acceptance prefers a verified successful candidate admission over new
   }));
   const byRun = new Map([[100, makeJobs(successful, "success")], [101, makeJobs(skipped, "skipped")], [102, makeJobs(failed, "failure")]]);
   const github = { rest: { actions: { listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: byRun.get(run_id) } }) } } };
-  const policy = { REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, selectCandidateAdmissionRun };
+  const policy = { REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, matchesTrustedCandidateAdmissionRun, selectCandidateAdmissionRun };
   const selected = await selectLive([successful, skipped], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selected.run.id, successful.id, "newer SKIPPED must not mask exact-identity SUCCESS");
   const selectedAfterFailure = await selectLive([successful, failed], identity, policy, github, "owner", "repo", headSha);
