@@ -4,10 +4,10 @@ import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 
 const repository = process.env.GITHUB_REPOSITORY ?? "";
 const token = process.env.GITHUB_TOKEN ?? "";
-const apiBase = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\\/+$/, "");
+const apiBase = (process.env.GITHUB_API_URL || "https://api.github.com").replace(/\/+$/, "");
 
 async function main() {
-  if (!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repository) || !token) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository) || !token) {
     throw new Error("GITHUB_REPOSITORY and GITHUB_TOKEN are required.");
   }
   const api = createGitHubApiClient({
@@ -31,7 +31,7 @@ async function main() {
     migrated: snapshot.migrated,
     compressed: snapshot.compressed === true,
     projection,
-  }, null, 2) + "\\n");
+  }, null, 2) + "\n");
 }
 
 main().catch((error) => {
