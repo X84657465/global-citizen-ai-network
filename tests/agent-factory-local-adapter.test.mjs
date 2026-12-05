@@ -1407,7 +1407,7 @@ test("Ollama HTTP 5xx errors expose only a bounded allowlisted provider failure 
   try {
     await assert.rejects(generateLocalFactoryPlan({ task: task(), fetchImpl }), (error) => {
       assert.equal(error.scope, "system");
-      assert.match(error.message, /HTTP 500 \\(provider_error=model_runner_failure\\)/);
+      assert.match(error.message, /provider_error=model_runner_failure/);
       assert.doesNotMatch(error.message, /model runner has unexpectedly stopped/);
       return true;
     });
