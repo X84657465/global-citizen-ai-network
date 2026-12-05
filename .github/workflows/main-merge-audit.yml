@@ -95,9 +95,9 @@ jobs:
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
               );
               const evidenceSha = evidenceBaseSha || headSha;
-              const eligible = [];
               let latestObserved = null;
               let latestObservedIsPreMerge = false;
+              let authoritativePreMerge = null;
               for (const run of runs) {
                 let latestPreMerge = null;
                 for (let attemptNumber = 1; attemptNumber <= run.run_attempt; attemptNumber += 1) {
@@ -121,7 +121,7 @@ jobs:
                       status: 'attempt_unreadable', conclusion: null, completedAt: null, jobs: [] };
                     latestObserved = unreadable;
                     latestObservedIsPreMerge = true;
-                    latestPreMerge = { summary: unreadable, accepted: false, completedAt: NaN };
+                    latestPreMerge = { summary: unreadable, accepted: false, completedAt: NaN, startedAt: Infinity };
                     break;
                   }
                   if (attempt.head_sha !== evidenceSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
@@ -175,30 +175,46 @@ jobs:
                   // earlier successful attempt. Retries that began after merge are ignored.
                   if (!Number.isFinite(attemptStartedAt)) {
                     latestPreMerge = { summary: { ...summary, status: 'attempt_start_time_unknown',
-                      conclusion: null }, accepted: false, completedAt: NaN };
+                      conclusion: null }, accepted: false, completedAt: NaN, startedAt: Infinity };
                   } else if (attemptStartedAt <= evidenceCutoff) {
                     latestPreMerge = { summary, accepted: attemptBeforeMerge && jobsBeforeMerge &&
-                      completeJobSet && stepsComplete, completedAt: attemptCompletedAt };
+                      completeJobSet && stepsComplete, completedAt: attemptCompletedAt, startedAt: attemptStartedAt };
                   }
                 }
                 if (latestPreMerge) {
-                  if (latestPreMerge.accepted) {
-                    eligible.push({ summary: latestPreMerge.summary, completedAt: latestPreMerge.completedAt });
-                  } else if (latestPreMerge.summary.status === 'completed' &&
-                      Number.isFinite(latestPreMerge.completedAt) && latestPreMerge.completedAt > evidenceCutoff) {
-                    latestObserved = { ...latestPreMerge.summary, status: 'not_completed_by_merge',
-                      conclusion: null, jobs: latestPreMerge.summary.jobs.map(job => ({ ...job,
+                  // Select the newest pre-merge attempt across ALL workflow runs, not merely
+                  // the newest successful run. Unknown/unreadable start times fail closed.
+                  const candidate = { ...latestPreMerge,
+                    startedAt: Number.isFinite(latestPreMerge.startedAt) ? latestPreMerge.startedAt : Infinity };
+                  if (!authoritativePreMerge || candidate.startedAt > authoritativePreMerge.startedAt) {
+                    authoritativePreMerge = candidate;
+                  }
+                  if (!candidate.accepted && candidate.summary.status === 'completed' &&
+                      Number.isFinite(candidate.completedAt) && candidate.completedAt > evidenceCutoff) {
+                    latestObserved = { ...candidate.summary, status: 'not_completed_by_merge',
+                      conclusion: null, jobs: candidate.summary.jobs.map(job => ({ ...job,
                         status: job.status === 'completed' && Date.parse(job.completedAt || '') > evidenceCutoff
                           ? 'completed_after_merge' : job.status
                       })) };
-                  } else {
-                    latestObserved = latestPreMerge.summary;
+                  } else if (!candidate.accepted) {
+                    latestObserved = candidate.summary;
                     latestObservedIsPreMerge = true;
                   }
                 }
               }
-              eligible.sort((a, b) => b.completedAt - a.completedAt);
-              if (eligible.length) return eligible[0].summary;
+              if (authoritativePreMerge) {
+                if (authoritativePreMerge.accepted) return authoritativePreMerge.summary;
+                if (authoritativePreMerge.summary.status === 'completed' &&
+                    Number.isFinite(authoritativePreMerge.completedAt) &&
+                    authoritativePreMerge.completedAt > evidenceCutoff) {
+                  return { ...authoritativePreMerge.summary, status: 'not_completed_by_merge',
+                    conclusion: null, jobs: authoritativePreMerge.summary.jobs.map(job => ({ ...job,
+                      status: job.status === 'completed' && Date.parse(job.completedAt || '') > evidenceCutoff
+                        ? 'completed_after_merge' : job.status
+                    })) };
+                }
+                return authoritativePreMerge.summary;
+              }
               if (latestObservedIsPreMerge) return latestObserved;
               if (latestObserved) {
                 return { ...latestObserved, status: 'not_completed_by_merge', conclusion: null,
