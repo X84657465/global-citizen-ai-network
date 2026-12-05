@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:gcan:factory-projection:v1",
   "title": "GCAN Factory Published Work Receipt v1 (proposal)",
-  "description": "Proposed B-consumer allowlist schema only. Not an implementation, producer commitment, or authorization to enable live data flow. Bounds remain proposals pending GPT1 producer confirmation and GPT3 independent review; v1 requires an explicit non-null expiry. Withdrawn receipts are minimal tombstones and cannot carry former content.",
+  "description": "Proposed B-consumer allowlist schema only. Not an implementation, producer commitment, or authorization to enable live data flow. Bounds remain proposals pending GPT1 producer confirmation and GPT3 independent review; published v1 receipts require an explicit non-null expiry, while withdrawn tombstones must omit expiry. Withdrawn receipts are minimal tombstones and cannot carry former content.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -66,7 +66,7 @@
     "expires_at": {
       "type": "string",
       "format": "date-time",
-      "description": "Required finite expiry. Must be later than published_at; updated_at must not exceed it. Consumer validation must assert date-time format."
+      "description": "Required finite expiry for published receipts only. Must be later than published_at; updated_at must not exceed it. Withdrawn tombstones must omit this field. Consumer validation must assert date-time format."
     },
     "provenance": {
       "type": "object",
