@@ -1709,3 +1709,43 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
   job.name += " lookalike";
   assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_MISSING"));
 });
+
+
+test("live acceptance prefers a verified successful candidate admission over newer non-success runs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const requiredAdmissionJobs = policy.REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS;");
+  const end = source.indexOf("const selectedAdmissionRun = selectedAdmissionEvidence?.run", start);
+  assert.ok(start >= 0 && end > start, "live Gate must use the success-aware admission selector");
+  assert.match(source, /policy\.selectCandidateAdmissionRun\(admissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
+  const selectLive = new Function("admissionRuns", "admissionIdentity", "policy", "github", "owner", "repo", "headSha",
+    "return (async () => { " + source.slice(start, end) + " return selectedAdmissionEvidence; })();");
+  const headSha = "a".repeat(40);
+  const baseSha = "b".repeat(40);
+  const identity = { prNumber: 1122, headSha, baseSha, headRef: "candidate", baseRef: "main",
+    headRepoId: 1460944830, baseRepoId: 1460944830 };
+  const makeRun = (id, conclusion, created_at) => ({
+    id, event: "pull_request_target", path: ".github/workflows/factory-candidate-admission.yml",
+    head_sha: headSha, head_branch: "candidate", run_attempt: 1, status: "completed", conclusion, created_at,
+    pull_requests: [{ number: 1122, head: { ref: "candidate", repo: { id: 1460944830 } },
+      base: { ref: "main", sha: baseSha, repo: { id: 1460944830 } } }]
+  });
+  const successful = makeRun(100, "success", "2026-12-05T06:00:00Z");
+  const skipped = makeRun(101, "skipped", "2026-12-05T06:10:00Z");
+  const failed = makeRun(102, "failure", "2026-12-05T06:20:00Z");
+  const makeJobs = (run, conclusion) => REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(required => ({
+    name: required.name, run_id: run.id, run_attempt: run.run_attempt, head_sha: headSha,
+    status: "completed", conclusion,
+    steps: required.steps.map(name => ({ name, status: "completed", conclusion }))
+  }));
+  const byRun = new Map([[100, makeJobs(successful, "success")], [101, makeJobs(skipped, "skipped")], [102, makeJobs(failed, "failure")]]);
+  const github = { rest: { actions: { listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: byRun.get(run_id) } }) } } };
+  const policy = { REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, selectCandidateAdmissionRun };
+  const selected = await selectLive([successful, skipped], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selected.run.id, successful.id, "newer SKIPPED must not mask exact-identity SUCCESS");
+  const selectedAfterFailure = await selectLive([successful, failed], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedAfterFailure.run.id, successful.id, "newer FAILURE must not mask exact-identity SUCCESS");
+  const wrongBase = { ...skipped, pull_requests: [{ ...skipped.pull_requests[0], base: { ...skipped.pull_requests[0].base, sha: "c".repeat(40) } }] };
+  const selectedWithWrongBase = await selectLive([successful, wrongBase], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedWithWrongBase.run.id, successful.id, "different base SHA cannot replace or borrow evidence");
+});
