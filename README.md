@@ -1,45 +1,41 @@
-<div align="center">
+<p align="center"><img src="docs/assets/gcan-hero.svg" alt="Global Citizen AI Network 品牌主視覺" width="680" /></p>
 
-<img src="docs/assets/gcan-hero.svg" alt="Global Citizen AI Network — 全球公民 AI 網路" width="100%" />
+<h1 align="center">全球公民 AI 網路</h1>
 
-### 把 AI 的力量，變成每個人都能參與的公共能力。
+<p align="center"><strong>讓每一項 AI 協作成果，都有來源、有測試、有人負責。</strong><br />Global Citizen AI Network · GCAN</p>
 
-**一個結合 AI 服務、全球知識協作、透明貢獻帳本與自願式運算願景的長期平台。**
-
-[產品網站](https://global-citizen-ai-network.vercel.app) · [GitHub 專案](https://github.com/X84657465/global-citizen-ai-network) · [Agent Factory V2（A 線 2.0.84；目前候選 PR #1025）](https://github.com/X84657465/global-citizen-ai-network/pull/1025) · [CI 工作流程](https://github.com/X84657465/global-citizen-ai-network/actions)
-
-![CI](https://github.com/X84657465/global-citizen-ai-network/actions/workflows/ci.yml/badge.svg?branch=main)
-![Next.js](https://img.shields.io/badge/Next.js-App%20Platform-111827?logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-Strict%20Engineering-3178C6?logo=typescript&logoColor=white)
-![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%7C%20RLS-3FCF8E?logo=supabase&logoColor=white)
-![Stage](https://img.shields.io/badge/Stage-Early%20Development-orange)
-
-**Release:** `0.3.139` · A 線 Agent Factory V2 `2.0.84` · B 線 GCAN Product `0.1.20` · H 線 Observability `0.1.5` · K 線 Knowledge Base `0.1.2` · P 線 Governance `0.1.5` · [版本紀錄](CHANGELOG.md) · [A–P 工程治理](docs/engineering-governance.md) · [A–P 線別架構與責任](docs/engineering-workstreams.md)
-
-</div>
-
-## 專案導覽｜現在能做什麼？
-
-**GCAN 是全球公民 AI 協作平台。** 我們先驗證可追蹤、可審查的開發工廠，再把可靠的成果接到公開產品工作區。網站目前仍是早期預覽，不代表所有功能或工廠已正式開放。
-
-[查看官網](https://global-citizen-ai-network.vercel.app) · [讀取完整進度](docs/PUBLIC_STATUS.md) · [查看正在做的任務](https://github.com/X84657465/global-citizen-ai-network/issues) · [了解 A–P 工作線](docs/engineering-workstreams.md)
-
-### 工廠上線看板｜2026-12-05（台灣時間）
-
-> **尚未開放共同開發。** Windows 與狀態持久化已有驗證證據；原生排程全流程仍待通過。以下是有日期的查證紀錄，不是即時監控。
-
-| 關卡 | 已確認的結果 | 證據 |
-|---|---|---|
-| Windows 隔離執行 | 受保護 runner 完成真實模型任務、隔離測試與 SQLite 重開讀回。 | [Windows 驗證](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622) |
-| 狀態持久化 | 工廠狀態成功寫入並讀回，和正式任務是否完成分開計算。 | [寫入紀錄](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47496573702) |
-| 首件事件試跑 | #1134 自動領件並完成規劃、補丁及依賴安裝；離線測試未過，沒有發出草稿 PR。 | [試跑紀錄](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534355509) · [修補 #1154](https://github.com/X84657465/global-citizen-ai-network/pull/1154) |
-| 原生排程與協作開放 | 等 GitHub 定時觸發後，完成領件、測試、草稿 PR、獨立審查與狀態寫回。驗收通過才開始一次一件的協作試運轉。 | [工廠主線 #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) · [排程紀錄](https://github.com/X84657465/global-citizen-ai-network/actions/workflows/agent-task-preflight.yml?query=event%3Aschedule) |
-
-**想參與？** 可以先到 [GitHub Issues](https://github.com/X84657465/global-citizen-ai-network/issues) 提報問題、補重現步驟或討論設計。請附上受影響的版本和證據；不要把測試環境、CI 綠燈或候選 PR 當作正式發布。
-
+<p align="center"><a href="https://global-citizen-ai-network.vercel.app">官網與產品入口</a> · <a href="docs/PUBLIC_STATUS.md">進度與驗收證據</a> · <a href="docs/engineering-workstreams.md">工程架構</a> · <a href="https://github.com/X84657465/global-citizen-ai-network/issues">參與討論</a></p>
 
 ---
 
+## 01｜選一個入口開始
+
+| 入口 | 可做什麼 | 目前狀態 |
+|:--|:--|:--|
+| [產品工作區](https://global-citizen-ai-network.vercel.app/workspace) | 探索 AI 工作區與知識協作的使用方式。 | 早期預覽，功能可用範圍以介面說明為準。 |
+| [Agent Factory V2](https://github.com/X84657465/global-citizen-ai-network/issues/682) | 追蹤工廠如何領件、隔離開發、測試並交付候選 PR。 | 試跑驗收中，尚未開放工廠共同開發。 |
+| [工程文件](docs/engineering-workstreams.md) | 查看 A–P 工作線、相依關係與每一線的責任。 | 規劃與實測分開標示，關鍵進度附證據。 |
+
+## 02｜工廠怎麼交付？
+
+**Issue → Worker 領件 → 隔離產生補丁 → 離線測試 → 草稿 PR → 獨立審查 → 狀態寫回**
+
+先定義一件小而可驗收的任務，Worker 只在獲准的範圍內工作。測試失敗就不發布草稿 PR；測試通過也不代表已核准合併。每一步都能回查證據。
+
+> [!IMPORTANT]
+> **2026-12-05（台灣時間）｜3 道上線關卡已驗證 2 道，工廠尚未開放。** [受保護的 Windows 隔離執行](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622)及[狀態寫入讀回](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47496573702)已驗證。最後一關是 GitHub 原生定時排程帶動一件任務走完全流程；通過後才開放一次一件的試運轉。
+
+**實際試跑 #1134：** 由 Issue 事件觸發，已領件、產生並套用補丁，但[離線測試未通過](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534355509)，沒有發出草稿 PR。已查到容器缺 Git，另有一個生成測試誤用 CommonJS 匯入；目前追蹤[修補 #1154](https://github.com/X84657465/global-citizen-ai-network/pull/1154)。這不是定時排程驗收的通過證據。
+
+## 03｜怎麼參與？
+
+1. **提問題或建議：** 到 [GitHub Issues](https://github.com/X84657465/global-citizen-ai-network/issues) 搜尋現有議題，再附上受影響的版本、重現步驟及預期結果。
+2. **準備貢獻：** 先讀 [工作線責任](docs/engineering-workstreams.md)，在議題說明要處理的範圍與驗收方式。工廠未開放前，仍可以先討論設計、補重現資訊或協助文件。
+3. **追蹤是否發布：** 查 [GitHub CI](https://github.com/X84657465/global-citizen-ai-network/actions) 與 [公開進度](docs/PUBLIC_STATUS.md)。程式碼合併、官網部署和工廠上線是三件不同的事。
+
+**版本資料：** [版本清單](versions/manifest.json) · [變更紀錄](CHANGELOG.md) · [治理規範](docs/engineering-governance.md)
+
+---
 
 ## 最新公開狀態｜2026-12-05（台灣時間）
 
