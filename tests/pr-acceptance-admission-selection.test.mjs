@@ -47,3 +47,10 @@ test("trusted acceptance workflow walks matching runs and excludes only exact no
   assert.match(workflow, /selectedAdmissionJobs = jobs/);
   assert.match(workflow, /genuine admission failures continue to block acceptance/);
 });
+
+test("startup-failure run with zero jobs is not treated as a no-op skip", () => {
+  assert.equal(isNoopSkippedWorkflowRun(
+    { status: "completed", conclusion: "startup_failure" },
+    []
+  ), false);
+});
