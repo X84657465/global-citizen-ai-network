@@ -35,7 +35,7 @@ export const FP_SECURITY_CONTROLS = Object.freeze([
     evidencePath: "tests/security/messages-route-query.test.mjs",
     requiredJob: "quality",
   }),
-] as const;
+] as const);
 
 export type FPSecurityControlId = (typeof FP_SECURITY_CONTROLS)[number]["id"];
 export type FPSecurityEvidenceStatus = "passed" | "failed" | "not-run";
