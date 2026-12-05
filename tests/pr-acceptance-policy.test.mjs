@@ -1572,10 +1572,10 @@ test("migration-only privileged E2E exemption is limited to complete owner PR in
   const pr = { head: { repo: { full_name: "owner/repo" } }, user: { login: "owner" } };
   const paths = ["supabase/migrations/1.sql"];
   const evaluate = (complete, paths, number, pr) => classify(complete, paths, number, pr, "owner", "repo", isFactoryAcceptanceApplicable);
-  assert.equal(evaluate(true, paths, 999, pr), true, "migration-only owner PR exemption is semantic, not PR-number based");
+  for (const number of [999, 706, 710]) {
+    assert.equal(evaluate(true, paths, number, pr), false, "the complete owner-only migration exemption is independent of PR number");
+  }
   assert.equal(evaluate(false, paths, 999, pr), false, "the explicit inventory HOLD handles unknown applicability");
-  assert.equal(evaluate(true, paths, 706, pr), true);
-  assert.equal(evaluate(true, paths, 710, pr), true);
   assert.equal(evaluate(true, [...paths, "lib/agent-factory-cross-executor-coordinator.mjs"], 999, pr), true);
   assert.equal(evaluate(true, paths, 999, { ...pr, head: { repo: { full_name: "fork/repo" } } }), true);
 });
