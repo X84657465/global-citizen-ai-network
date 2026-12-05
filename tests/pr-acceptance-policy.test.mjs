@@ -1320,7 +1320,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
     "a matcher-only policy must exclude the marked run and still surface the newer required skip");
   assert.deepEqual(filterLive([newerMetadataOnlyLive, titleOnly], associatedIdentity, matcherOnlyPolicy), [],
     "the compatibility path must still require unmarked evidence with structured PR association");
-  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], [null, "queued"], [null, "in_progress"]]) {
+  for (const [conclusion, status] of [["failure", "completed"], ["cancelled", "completed"], ["startup_failure", "completed"], [null, "queued"], [null, "in_progress"]]) {
     const newerRequiredNonSuccessLive = { ...associated, id: associated.id + 3, conclusion, status,
       created_at: "2026-12-05T20:02:00Z" };
     const latestNonSuccess = filterLive([newerRequiredNonSuccessLive, associated], associatedIdentity, livePolicyWithMarker);
