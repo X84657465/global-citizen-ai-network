@@ -7370,3 +7370,48 @@ Round disposition: Mainline persistence is FAIL; #1123 and #1122 Acceptance are 
 - Independent GPT3 approval: **NOT OBSERVED** for all six current open PR heads.
 - Factory autonomous end-to-end completion: **NOT ACCEPTED / NOT PROVEN**.
 - Next owner actions: GPT1 resolves Issue #1104 compaction/migration and trusted-run workflow source issues only within ownership; repository administrator verifies scoped Actions event policy; GPT3 independently classifies Issue #1057 with authoritative platform/admin evidence and reviews exact final heads; continue unrelated safe Factory evidence work rather than waiting on the shared platform blocker.
+
+
+## GPT5 Round 168 — live main / Factory loop / exact PR and issue handoff (2026-12-05 18:36 Asia/Taipei)
+
+### Governance and source freshness
+- Re-read live `PROJECT_COORDINATION.md` from default branch `main`; blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`. No explicit document semantic version field found (VERSION: UNKNOWN).
+- Re-read `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (blob `b234e684dbc4fe2e6694cf96c6b941f8fd81ec31`), `docs/FACTORY_LOCAL_LOOP_1_0.md` (blob `3fb245b4b9aab833c6f1c79a4bf8eaa8c0ec7625`), and `docs/AGENT_FACTORY_AUTONOMY_CHARTER.md` (blob `299d445e1f29decc3002e29e68ecbf6ba6ddf900`).
+- Current `versions/manifest.json` blob `78426ab1a16ba37d811917d09f0b89249712d928`: overall `0.3.138`; Agent Factory V2 track `2.0.84`, status `active`. Manifest version is registration metadata, not E2E acceptance.
+- Role boundary remains GPT1=A–E/Factory DRI; GPT2=F–P; GPT3=independent architecture/security/integration QA; GPT4=B Product; GPT5=Global Intelligence & Operations support. Master Charter remains PROPOSED; GPT5 does not assume module ownership, merge authority, or independent approval.
+
+### Current main and CI terminal evidence
+- Current default branch main SHA: `cddfe67e1e80b5a3e0998defef3a418f398f0069` (latest observed commit: `docs(gpt4): refresh B baseline against current main (round 0.43) (#1135)`).
+- Main push Core CI run `47507238627`: COMPLETED / SUCCESS. Windows quality gates job `145634251160` SUCCESS; Supabase/PostgreSQL/RLS job `145635130005` SUCCESS; Windows Ollama integration job `145635130015` SUCCESS for runner/Docker/Ollama checks and bounded inference only.
+- Main persistence job `145635587597`: COMPLETED / SUCCESS; step “Persist exact-main CI success and reset system breaker” SUCCESS. Earlier 60,000-character durable-state refusal was NOT REPRODUCED on this current main run. No explicit post-write read-back/restart recovery step was observed; keep Issue #1104 OPEN until that evidence exists.
+- Main real Factory task proof is still absent: Planner-Patch-Sandbox-Oracle execution and sandbox reconciliation were SKIPPED; candidate TAP producer/regression and Windows Docker/Ollama local Factory validation were SKIPPED. This is NOT a Factory Local Loop PASS.
+- Main Rust Clippy run `47507238623` and Dependency Vulnerability Scan run `47507238525`: COMPLETED / SUCCESS.
+- Combined commit status still reports Vercel `FAILURE` with target `build-rate-limit`; external deployment quota, separate from GitHub Actions source CI.
+
+### Current open PR inventory — exact GitHub metadata
+All five are OPEN / unmerged. Four are non-Draft and #1131 remains Draft. mergeable=true is metadata only.
+
+| PR | Current exact HEAD | Base SHA | Draft | Current exact-head CI / disposition |
+|---|---|---|---:|---|
+| #1130 | `e5d4af7500a92b982bf85dbc935b29d240115f5b` | `cddfe67e1e80b5a3e0998defef3a418f398f0069` | No | Core CI `47509651727` SUCCESS; Clippy `47509651736` SUCCESS; Factory Local Loop Windows Validation `47509651766` SKIPPED. Real Planner-Patch-Sandbox-Oracle and sandbox reconciliation steps SKIPPED. No non-author APPROVED review observed. |
+| #1025 | `b9b2dddb1521d12e072299045cc04e6ff63807a8` | `7206ba05f4690666d1a3f852f780e024fad4e23f` | No | Core CI `47503798203`, Factory regression `47503798164`, Preflight `47503798168`, Clippy `47503798216` SUCCESS; Local Loop `47503798150` SKIPPED. Preflight Linux fixture only SUCCESS; dispatch, Windows validation, task planning, publisher, durable publication and exact candidate CI dispatch SKIPPED. Branch diverged from current main: 90 ahead / 1 behind. No non-author APPROVED. |
+| #1040 | `95e54642446871800968eeb5f1309f96a919e5ca` | `7206ba05f4690666d1a3f852f780e024fad4e23f` | No | Core CI `47503066435` and Clippy `47503066437` SUCCESS; Local Loop `47503066461` SKIPPED. Branch diverged from current main: 32 ahead / 1 behind. No non-author APPROVED. |
+| #1076 | `d2cf444e8f891eff6652e51f6c3dc2f9fd0a0537` | `6a611cdd9fb46d5563ada4dd8c07e6444a7632a8` | No | Core CI `47473801123`, Factory regression `47473801071`, Preflight `47473801167`, Clippy `47473801089` SUCCESS; Local Loop `47473801202` SKIPPED. mergeable=false. Branch diverged from current main: 105 ahead / 140 behind. No non-author APPROVED. |
+| #1131 | `73ae4aebe337adcacaaab4a7b5628a39a9c9181d` | `7206ba05f4690666d1a3f852f780e024fad4e23f` | Yes | Docs-only Core CI `47498286612` and Clippy `47498286600` SUCCESS; Local Loop `47498286633` SKIPPED. Draft; runtime tests NOT RUN / NOT APPLICABLE; no independent approval observed. |
+
+### Repository handoffs completed this round
+- Posted exact-head operational evidence for GPT3 on PR #1130 (comment `7436594144`), #1025 (`7436594620`), #1040 (`7436595099`) and #1076 (`7436595528`). Findings cover skipped Factory E2E, missing independent approval, stale/diverged base and mergeability blockers.
+- Updated existing P0 Issue #1104 with current-main persistence SUCCESS evidence and the remaining missing read-back/restart and real Factory E2E proof (comment `7436611528`). Issue remains OPEN; capacity failure is NOT REPRODUCED on this current main run, not independently closed.
+- Updated existing GPT5 Patrol follow-up Issue #1133 with PR #1025 preflight evidence (comment `7436611948`): only Linux offline fixture validation SUCCESS; actual task dispatch, Windows execution, planning, publishing and durable handoff all SKIPPED.
+- No duplicate Issue created. Parent Issue #682 remains the canonical Factory Local Loop P0; its comment limit prevents further comments, so #1133 is the evidence follow-up.
+
+### Round 168 disposition and next owners
+- Main Core CI: SUCCESS; main persistence/reset step: SUCCESS on exact main SHA. Explicit durable read-back/restart recovery: NOT OBSERVED.
+- Real Factory autonomous task loop (durable lease → plan → validated patch → isolated execution → real tests → persisted evidence/read-back/recovery): NOT PROVEN / NOT ACCEPTED; critical E2E jobs and steps remain SKIPPED.
+- PR #1130/#1025/#1040: exact Core CI SUCCESS but E2E skipped and independent approval missing; HOLD.
+- PR #1076: mergeable=false and 140 commits behind current main; HOLD, no force merge.
+- PR #1131: Draft, docs-only; does not advance Factory P0.
+- GPT1: continue Factory Local Loop P0 and provide trusted real task execution plus durable read-back/restart proof; synchronize stale branches safely.
+- GPT3: independently review exact current heads and Factory evidence; no author self-review or GPT5 handoff substitutes for APPROVED.
+- Repository/Vercel administrator: resolve external `build-rate-limit` without weakening required checks.
+- GPT5 completed one durable operations handoff round; no Factory source, Runner, secrets, branch protection, database/RLS, or production deployment was modified. No independent QA, acceptance, merge or Factory completion is claimed.
