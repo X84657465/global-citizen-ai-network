@@ -32,7 +32,7 @@
 | Acceptance selector PR #1130 | OPEN；HEAD `2c4e14d970be7328fc1da67d38655d161cfcdd1e`；Core CI 與 Trusted Admission SUCCESS；既有 Gate 是上游 CI 完成前的 HOLD，仍待新一輪 Gate 與獨立審查 | [PR #1130](https://github.com/X84657465/global-citizen-ai-network/pull/1130) · [CI #47533165738](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533165738) · [Admission #47533163749](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533163749) · [Gate #47533163750](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533163750) |
 | 官方網站 Production | **NOT READY**；最近查得部署為 ERROR，尚未確認 READY 的 Production deployment | [Vercel deployment #dpl_8knhQLJT9Wpj4ocRwDyb7cNYGMxT](https://vercel.com/acmes-projects-3dfbdf35/global-citizen-ai-network/8knhQLJT9Wpj4ocRwDyb7cNYGMxT) |
 
-完整證據、限制與更新時間見 [公開狀態紀錄](docs/PUBLIC_STATUS.md)。網站原始碼更新或 Preview 建置成功，都不等於 Production 已更新；Production 必須另以 Vercel READY 部署確認。
+完整證據、限制與更新時間見 [公開狀態紀錄](docs/PUBLIC_STATUS.md)。本 PR 的 Preview 請求目前受 Vercel 當日部署 API 配額限制（402）阻擋；Production 最新部署亦非 READY。網站原始碼更新或 Preview 建置成功，都不等於 Production 已更新；Production 必須另以 Vercel READY 部署確認。
 
 
 ## ⚙️ GCAN 最高執行總綱｜Factory-first × 五 GPT 交付閉環

@@ -43,6 +43,7 @@
 - 最近查得的 Production deployment：[dpl_8knhQLJT9Wpj4ocRwDyb7cNYGMxT](https://vercel.com/acmes-projects-3dfbdf35/global-citizen-ai-network/8knhQLJT9Wpj4ocRwDyb7cNYGMxT)
 - 該部署對應 Main commit `e0b943270cfdf99937f2c25f4c00e654bfbc93da`，狀態 **ERROR**，錯誤代碼 `BUILD_FAILED`，錯誤訊息 `Resource provisioning failed`。
 - Vercel 專案資訊回報 `live=false`；本次查證未取得 READY 的 Production deployment。因此本次 README／首頁原始碼更新，不代表正式網站已更新或已恢復服務。
+- 本次嘗試為此 PR 建立 Preview 時，Vercel API 回傳 `402 payment_required`，資源代碼 `api-deployments-free-per-day`（當日部署建立量已超過 100 次）。這是 Vercel 部署配額阻塞，不是 Next.js build 的失敗結果；本次尚未取得此 PR 的 Preview deployment。
 - Production 是否更新，必須以新的 Production deployment 達到 **READY** 並核對其 commit SHA 為準。Preview 成功也不能替代 Production 驗收。
 
 ## 公開資訊更新原則

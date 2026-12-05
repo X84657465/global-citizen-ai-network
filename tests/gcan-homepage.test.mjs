@@ -65,6 +65,8 @@ test("public status snapshot is dated, exact-SHA bound and discloses the product
     "47533163750",
     "dpl_8knhQLJT9Wpj4ocRwDyb7cNYGMxT",
     "Resource provisioning failed",
+    "402 payment_required",
+    "api-deployments-free-per-day",
     "SKIPPED",
     "APPROVAL_MISSING",
   ]) assert.ok(publicStatus.includes(evidence), "public status missing evidence: " + evidence);
