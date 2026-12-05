@@ -8,6 +8,7 @@ function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
   return {
     currentHeadSha: sha,
+    currentBaseSha: "b".repeat(40),
     ci: { workflowId: 987, workflowPath: ".github/workflows/ci.yml", event: "pull_request",
       runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
       jobs: REQUIRED_CI_JOBS.map(name => ({ name, runId, runAttempt, status: "completed", conclusion: "success" })) },
@@ -37,17 +38,19 @@ const factoryStepNames = [
   "Verify cross-executor lease fencing against the live Factory control plane",
   "Run local Factory queue, adapter, worker and process-tree tests",
   "Execute one real SQLite-backed local queue task and reopen evidence",
-  "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+  "Execute one real Ollama-to-sandbox agent task and reopen evidence",
+  "Authorize exact privileged Factory PR",
+  "Confirm checkout of authorized Factory PR"
 ];
 function validFactory(overrides = {}) {
   const runId = 54321, runAttempt = 4;
   return {
     applicable: true, workflowId: 765,
     workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
-    event: "pull_request", runId, runAttempt, headSha: sha,
+    event: "workflow_dispatch", trustedBaseSha: "b".repeat(40), runId, runAttempt, headSha: sha,
     status: "completed", conclusion: "success",
     jobs: [{ name: "Windows local queue, worker and SQLite read-back",
-      runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
+      runId, runAttempt, headSha: "b".repeat(40), status: "completed", conclusion: "success",
       steps: factoryStepNames.map(name => ({ name, status: "completed", conclusion: "success" })) }],
     ...overrides,
   };
