@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GCAN Factory projection v1 consumer validation vectors",
   "status": "PROPOSED_FIXTURES_NOT_EXECUTED",
-  "description": "Deterministic input catalog for future B consumer validator tests. These fixtures are not implementation or CI evidence. Temporal comparisons use parsed instants. Authorization and cache expectations require consumer integration tests. V-15 confirms provenance is optional and omission is valid when disclosure is not approved. V-16 requires fail-closed validator initialization when strict date-time format checking is not actually registered. V-09 explicitly asserts expiry cache purge and non-resurrection; V-13 uses workspace audience and trusted server-side grant revocation.",
+  "description": "Deterministic input catalog for future B consumer validator tests. These fixtures are not implementation or CI evidence. Temporal comparisons use parsed instants. Authorization and cache expectations require consumer integration tests. V-15 confirms provenance is optional and omission is valid when disclosure is not approved. V-16 requires fail-closed validator initialization when strict date-time format checking is not actually registered. V-09 explicitly asserts expiry cache purge and non-resurrection; V-13 uses workspace audience and trusted server-side grant revocation. V-20 covers an already-rendered browser view: revalidate on tab resume/focus and before artifact access, clear client state on revocation or authorization uncertainty, and explicitly avoid claiming instantaneous invalidation for a continuously visible tab without a tested bounded push channel.",
   "clock_policy": "Inject the clock; do not sleep or depend on wall-clock time.",
   "expected_results": [
     "ACCEPT",
@@ -452,6 +452,49 @@
         "matching_full_receipt_cache_entry_absent_after_invalidation",
         "subsequent_read_returns_not_available_without_resurrection"
       ]
+    },
+    {
+      "id": "V-20",
+      "scope": "client-authorization-lifecycle",
+      "description": "Previously rendered workspace receipt after membership or producer grant revocation while browser tab is idle",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_client_lifecycle",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "audience": "workspace"
+      },
+      "initial_authorization": {
+        "b_membership_state": "valid",
+        "producer_publication_grant_state": "valid"
+      },
+      "lifecycle": {
+        "initial_render": "authorized",
+        "revocation_while_tab_idle": [
+          "b_membership_revoked",
+          "producer_publication_grant_revoked"
+        ],
+        "next_client_event": [
+          "tab_visibility_resumed",
+          "tab_focused",
+          "protected_artifact_opened"
+        ]
+      },
+      "expected": "CLEAR_CLIENT_CONTENT_AND_DENY",
+      "postconditions": [
+        "authorization_rechecked_before_render_or_artifact_access",
+        "rendering_blocked_after_revocation_or_authority_uncertainty",
+        "in_memory_receipt_view_cleared",
+        "client_full_receipt_cache_entry_absent",
+        "artifact_references_discarded",
+        "subsequent_read_cannot_resurrect_stale_content"
+      ],
+      "guarantee_boundary": "Does_not_assert_instant_invalidation_while_tab_remains_continuously_visible; that requires a separately specified and tested bounded push_invalidation_channel"
     }
   ]
 }
