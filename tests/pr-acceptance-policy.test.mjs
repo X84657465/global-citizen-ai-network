@@ -38,7 +38,9 @@ const factoryStepNames = [
   "Verify cross-executor lease fencing against the live Factory control plane",
   "Run local Factory queue, adapter, worker and process-tree tests",
   "Execute one real SQLite-backed local queue task and reopen evidence",
-  "Execute one real Ollama-to-sandbox agent task and reopen evidence",
+  "Execute one real Ollama-to-sandbox agent task and reopen evidence"
+];
+const privilegedFactoryStepNames = [
   "Authorize exact privileged Factory PR",
   "Confirm checkout of authorized Factory PR"
 ];
@@ -122,7 +124,7 @@ test("rejects incomplete, ambiguous or unsuccessful Factory critical step eviden
     [job => { job.steps[0].conclusion = "failure"; }, "FACTORY_STEP_NOT_SUCCESS"],
     [job => { job.steps[0].status = "in_progress"; }, "FACTORY_STEP_NOT_SUCCESS"],
     [job => { job.steps[0].conclusion = null; }, "FACTORY_STEP_NOT_SUCCESS"],
-    [job => { job.headSha = "b".repeat(40); }, "FACTORY_JOB_NOT_SUCCESS"],
+    [job => { job.headSha = "c".repeat(40); }, "FACTORY_JOB_NOT_SUCCESS"],
     [job => delete job.headSha, "FACTORY_JOB_NOT_SUCCESS"],
   ]) {
     const factory = validFactory();
@@ -141,7 +143,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.match(source, /factory\.jobs = factoryJobsResponse\.data\.jobs\.map/);
   assert.match(source, /headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,\s*steps: Array\.isArray\(job\.steps\)/);
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
-  for (const name of factoryStepNames) assert.ok(localWorkflow.includes("- name: " + name), name);
+  for (const name of [...factoryStepNames, ...privilegedFactoryStepNames]) assert.ok(localWorkflow.includes("- name: " + name), name);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
 });
 test("rejects a required job with SKIPPED", () => {
@@ -1514,7 +1516,7 @@ test("privileged dispatch requires successful exact checkout evidence and the cu
   job.headSha = baseSha;
   const input = valid({ currentBaseSha: baseSha, factory });
   assert.equal(evaluateAcceptance(input).accepted, false);
-  for (const name of ["Authorize exact privileged Factory PR", "Confirm checkout of authorized Factory PR"]) {
+  for (const name of privilegedFactoryStepNames) {
     job.steps.push({ name, status: "completed", conclusion: "success" });
   }
   assert.equal(evaluateAcceptance(input).accepted, true);
