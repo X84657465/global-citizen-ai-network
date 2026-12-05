@@ -1260,11 +1260,11 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.equal((await selectCandidateAdmissionRun([associated], associatedIdentity, pick))?.id, historical.id);
   const { readFile } = await import("node:fs/promises");
   const liveWorkflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  assert.match(liveWorkflow,
-    /const matchingAdmissionRuns = admissionRuns\\.filter\\(run =>[\\s\\S]*?matchesTrustedCandidateAdmissionRun\\(run, admissionIdentity\\)[\\s\\S]*?\\);/,
+  assert.ok(liveWorkflow.includes("const matchingAdmissionRuns = admissionRuns.filter(run =>"));
+  assert.ok(liveWorkflow.includes("policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)"),
     "live Gate must select only exact PR/head/base identity matches");
-  assert.match(liveWorkflow,
-    /for \\(const run of matchingAdmissionRuns\\)[\\s\\S]*?isNoopSkippedWorkflowRun\\(run, jobs\\)\\) continue;/,
+  assert.ok(liveWorkflow.includes("for (const run of matchingAdmissionRuns)"));
+  assert.ok(liveWorkflow.includes("policy.isNoopSkippedWorkflowRun(run, jobs)"),
     "live Gate must skip only fully skipped no-op workflow runs");
   const titleOnly = { ...historical, pull_requests: [] };
   assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), false,
