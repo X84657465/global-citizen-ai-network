@@ -2012,7 +2012,7 @@ test("merge audit selects the identity matcher from the immutable merged-base po
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /readTrustedFile\('scripts\/pr-acceptance-policy\.cjs', mergedBaseSha\)/);
-  assert.match(source, /historicalAdmissionIdentityContract \? selectCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun/);
+  assert.match(source, /historicalAdmissionIdentityContract \? selectStructuredCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun/);
   assert.match(source, /pr\.base\?\.ref !== 'main'/);
 });
 
@@ -2023,7 +2023,7 @@ test("merge audit refuses unknown or malformed explicit admission identity contr
   const end = source.indexOf("const selectedAdmissionAttempt =", start);
   assert.ok(start >= 0 && end > start);
   const strict = () => "strict", legacy = () => "legacy";
-  const choose = new Function("historicalAdmissionPolicy", "selectCandidateAdmissionRun", "selectHistoricalCandidateAdmissionRun", "candidateAdmissionBindingArtifactName", "verifyCandidateAdmissionBindingArtifact", source.slice(start, end) + "return selectAdmissionRun;");
+  const choose = new Function("historicalAdmissionPolicy", "selectStructuredCandidateAdmissionRun", "selectHistoricalCandidateAdmissionRun", "candidateAdmissionBindingArtifactName", "verifyCandidateAdmissionBindingArtifact", source.slice(start, end) + "return selectAdmissionRun;");
   assert.equal(choose("legacy policy source", strict, legacy), legacy);
   assert.equal(choose('const TRUSTED_ADMISSION_IDENTITY_CONTRACT = "strict-v1";', strict, legacy), strict);
   assert.equal(choose(null, strict, legacy), null);
