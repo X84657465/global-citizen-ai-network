@@ -30,12 +30,12 @@ test("trusted admission binding contract supports the exact legacy-base cutover 
     "Execute and reopen one SQLite-backed Factory task",
     "Isolated trusted TAP verification",
     "Validate candidate TAP using isolated trusted parser",
-  ].join("\\n");
-  const bindingV1 = legacy + "\\nWrite immutable trusted admission base binding\\nUpload immutable trusted admission base binding\\ngcan.trusted-candidate-admission-binding.v1";
+  ].join("\n");
+  const bindingV1 = legacy + "\nWrite immutable trusted admission base binding\nUpload immutable trusted admission base binding\ngcan.trusted-candidate-admission-binding.v1";
   assert.equal(classifyTrustedAdmissionBindingContract(legacy), "legacy-v0");
   assert.equal(classifyTrustedAdmissionBindingContract(bindingV1), "binding-v1");
   assert.equal(classifyTrustedAdmissionBindingContract(legacy.replace("Upload candidate TAP report", "Upload TAP")), null);
-  assert.equal(classifyTrustedAdmissionBindingContract(legacy + "\\nWrite immutable trusted admission base binding"), null);
+  assert.equal(classifyTrustedAdmissionBindingContract(legacy + "\nWrite immutable trusted admission base binding"), null);
 });
 
 test("CI declares the canonical RLS job name required by acceptance", async () => {
