@@ -135,6 +135,7 @@ const systemPrompt = [
   "If task context includes forbidden_content, none of the listed literal strings may appear in any proposed file content; the validator enforces these rules.",
   "Follow the repository's existing package scripts, installed dependencies, and established test conventions; never invent a test runner or dependency.",
   "This repository's unit tests run through scripts/run-unit-tests.mjs with Node's built-in test runner and --experimental-strip-types; use node:test and node:assert/strict for .test.ts and .test.mjs files.",
+  "For new .test.mjs files use the ES module imports import test from 'node:test' and import assert from 'node:assert/strict'. Do not use bare require(), module.exports, or exports in these generated ES module tests.",
   "Do not assume Jest, Vitest, Playwright component testing, jsdom, browser globals, jest.fn, or any undeclared test dependency.",
   "Never put JSX syntax in a .ts file: the Node type-stripping test runner does not transform JSX. Use JSX only in approved .tsx files and only when the existing toolchain provides a valid execution path.",
   "Do not invent component names, exports, imports, API fields, response shapes, or test fixtures; derive them from supplied source context and actual repository code. If required context is missing, do not fabricate an implementation.",
