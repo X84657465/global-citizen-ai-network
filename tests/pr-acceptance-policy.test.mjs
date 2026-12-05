@@ -1251,6 +1251,11 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /typeof policy\.matchesTrustedCandidateAdmissionAssociationRun === 'function'/);
   assert.match(acceptance, /policy\.matchesTrustedCandidateAdmissionAssociationRun\(run, admissionIdentity\)/);
   assert.match(acceptance, /policy\.selectStructuredCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity/);
+  assert.match(acceptance, /github\.rest\.repos\.getContent\(\{\s*owner, repo, path: admissionWorkflow\.path, ref: pr\.base\.sha/);
+  assert.match(acceptance, /policy\.classifyTrustedAdmissionBindingContract\(trustedAdmissionWorkflowSource\)/);
+  assert.match(acceptance, /admissionBindingContract === 'legacy-v0'/);
+  assert.match(acceptance, /admissionBindingContract === 'binding-v1'/);
+  assert.match(acceptance, /unknown binding contract; refusing evidence downgrade/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
