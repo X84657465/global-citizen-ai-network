@@ -586,6 +586,20 @@ jobs:
               if (admissionWorkflow.path !== '.github/workflows/factory-candidate-admission.yml') {
                 throw new Error('Trusted candidate admission workflow path did not match the required workflow.');
               }
+              const trustedAdmissionWorkflowSourceResponse = await github.rest.repos.getContent({
+                owner, repo, path: admissionWorkflow.path, ref: pr.base.sha
+              });
+              const trustedAdmissionWorkflowSource = trustedAdmissionWorkflowSourceResponse.data &&
+                trustedAdmissionWorkflowSourceResponse.data.type === 'file' &&
+                trustedAdmissionWorkflowSourceResponse.data.encoding === 'base64'
+                ? Buffer.from(trustedAdmissionWorkflowSourceResponse.data.content, 'base64').toString('utf8')
+                : null;
+              const admissionBindingContract = typeof policy.classifyTrustedAdmissionBindingContract === 'function'
+                ? policy.classifyTrustedAdmissionBindingContract(trustedAdmissionWorkflowSource)
+                : null;
+              if (!admissionBindingContract) {
+                throw new Error('Trusted admission workflow at the immutable PR base SHA has an unknown binding contract; refusing evidence downgrade.');
+              }
               const admissionRuns = await github.paginate(github.rest.actions.listWorkflowRuns, {
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha, per_page: 100
               });
@@ -642,11 +656,14 @@ jobs:
                     }
                     if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
                         policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
-                    const bindingVerified = run.status === 'completed' && run.conclusion === 'success' &&
-                      typeof policy.candidateAdmissionBindingArtifactName === 'function' &&
-                      typeof policy.verifyCandidateAdmissionBindingArtifact === 'function' &&
-                      await verifyLatestAdmissionBinding(run, admissionIdentity);
-                    return { run, jobs, identityComplete: true, bindingVerified };
+                    const bindingVerified = run.status === 'completed' && run.conclusion === 'success' && (
+                      admissionBindingContract === 'legacy-v0' ||
+                      (admissionBindingContract === 'binding-v1' &&
+                        typeof policy.candidateAdmissionBindingArtifactName === 'function' &&
+                        typeof policy.verifyCandidateAdmissionBindingArtifact === 'function' &&
+                        await verifyLatestAdmissionBinding(run, admissionIdentity))
+                    );
+                    return { run, jobs, identityComplete: true, bindingVerified, bindingContract: admissionBindingContract };
                   }
                   return null;
                 })
@@ -664,6 +681,7 @@ jobs:
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
                 identityComplete: selectedAdmissionEvidence?.identityComplete !== false,
                 bindingVerified: selectedAdmissionEvidence?.bindingVerified === true,
+                bindingContract: selectedAdmissionEvidence?.bindingContract || null,
                 jobs: selectedAdmissionEvidence?.jobs || []
               };
             }
