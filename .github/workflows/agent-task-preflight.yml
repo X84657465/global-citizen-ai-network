@@ -870,7 +870,13 @@ jobs:
           if (-not (Test-Path $scratch -PathType Container)) { throw "Disposable scratch workspace is missing." }
           $imageDigest = "node@sha256:01b8b70140312dbece7b4b0a802eee55558165fbc2086ca3fd4dce66a5401c38"
           $workspaceMount = "type=bind,source=$scratch,target=/workspace"
-          $checks = "git --version && npm run test:unit && npx --no-install tsc --noEmit && npm run lint"
+          # A broken operator-owned image is infrastructure failure, not candidate test failure.
+          & docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 256m --user 1000:1000 $imageDigest git --version
+          $gitProbeExitCode = $LASTEXITCODE
+          if ($gitProbeExitCode -ne 0) {
+            throw "Pinned offline Git toolchain check failed (exit $gitProbeExitCode); candidate tests did not run."
+          }
+          $checks = "npm run test:unit && npx --no-install tsc --noEmit && npm run lint"
           $testLog = Join-Path $env:RUNNER_TEMP "agent-preflight-offline-test.log"
           $containerId = $null
           try {

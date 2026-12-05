@@ -12,7 +12,7 @@ test("Factory offline candidate suites use a pinned Git-capable Node image witho
   assert.equal(offline.length, 2);
   for (const [, step] of offline) {
     assert.ok(step.includes(image));
-    assert.match(step, /git --version && npm run test:unit && npx --no-install tsc --noEmit && npm run lint/);
+    assert.match(step, /npm run test:unit && npx --no-install tsc --noEmit && npm run lint/);
     for (const guard of ["--network none", "--cap-drop ALL", "--read-only", "--user 1000:1000", "--security-opt no-new-privileges"]) {
       assert.ok(step.includes(guard), guard);
     }
@@ -35,4 +35,21 @@ test("offline step parsing is identical for LF and Windows CRLF checkouts", () =
   )].map(match => match[1]);
   assert.equal(blocks(workflow).length, 2);
   assert.deepEqual(blocks(workflow.replace(/\n/g, "\r\n")), blocks(workflow));
+});
+
+test("live Git prerequisite fails before candidate execution can charge a task attempt", () => {
+  const live = workflow.match(/^        id: candidate-tests\n([\s\S]*?)(?=^      - name:)/m)?.[1];
+  assert.ok(live);
+  const probe = live.split("\n").find(line => line.includes("$imageDigest git --version"));
+  assert.ok(probe);
+  for (const guard of ["--pull never", "--network none", "--cap-drop ALL", "--read-only", "--user 1000:1000", "--security-opt no-new-privileges"]) {
+    assert.ok(probe.includes(guard), guard);
+  }
+  assert.doesNotMatch(probe, /--mount|--env/);
+  assert.doesNotMatch(live, /git --version &&/);
+  const probeFailure = live.indexOf('throw "Pinned offline Git toolchain check failed');
+  const create = live.indexOf("docker create");
+  const markTask = live.indexOf("AGENT_FACTORY_FAILURE_SCOPE=task");
+  assert.ok(live.indexOf(probe) < probeFailure && probeFailure < create && create < markTask);
+  assert.match(live, /\$gitProbeExitCode = \$LASTEXITCODE\n\s+if \(\$gitProbeExitCode -ne 0\) \{\n\s+throw/);
 });
