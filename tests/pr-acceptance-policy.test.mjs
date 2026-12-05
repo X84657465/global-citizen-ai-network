@@ -1752,4 +1752,7 @@ test("live acceptance prefers a verified successful candidate admission over new
   assert.equal(selectedWithWrongBase.run.id, successful.id, "different base SHA cannot replace or borrow evidence");
   const selectedWithoutSuccess = await selectLive([skipped, failed], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selectedWithoutSuccess.run.id, failed.id, "when no verified success exists, retain the newest failure and never fail open");
+  const duplicatedAssociation = { ...skipped, pull_requests: [...skipped.pull_requests, { ...skipped.pull_requests[0] }] };
+  const selectedWithDuplicateAssociation = await selectLive([duplicatedAssociation], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedWithDuplicateAssociation, null, "duplicate structured PR associations must not establish live admission identity");
 });
