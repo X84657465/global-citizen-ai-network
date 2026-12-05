@@ -18,6 +18,26 @@
 
 </div>
 
+## 專案導覽｜現在能做什麼？
+
+**GCAN 是全球公民 AI 協作平台。** 我們先驗證可追蹤、可審查的開發工廠，再把可靠的成果接到公開產品工作區。網站目前仍是早期預覽，不代表所有功能或工廠已正式開放。
+
+[查看官網](https://global-citizen-ai-network.vercel.app) · [讀取完整進度](docs/PUBLIC_STATUS.md) · [查看正在做的任務](https://github.com/X84657465/global-citizen-ai-network/issues) · [了解 A–P 工作線](docs/engineering-workstreams.md)
+
+### 工廠上線看板｜2026-12-05（台灣時間）
+
+> **尚未開放共同開發。** Windows 與狀態持久化已有驗證證據；原生排程全流程仍待通過。以下是有日期的查證紀錄，不是即時監控。
+
+| 關卡 | 已確認的結果 | 證據 |
+|---|---|---|
+| Windows 隔離執行 | 受保護 runner 完成真實模型任務、隔離測試與 SQLite 重開讀回。 | [Windows 驗證](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622) |
+| 狀態持久化 | 工廠狀態成功寫入並讀回，和正式任務是否完成分開計算。 | [寫入紀錄](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47496573702) |
+| 首件事件試跑 | #1134 自動領件並完成規劃、補丁及依賴安裝；離線測試未過，沒有發出草稿 PR。 | [試跑紀錄](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534355509) · [修補 #1154](https://github.com/X84657465/global-citizen-ai-network/pull/1154) |
+| 原生排程與協作開放 | 等 GitHub 定時觸發後，完成領件、測試、草稿 PR、獨立審查與狀態寫回。驗收通過才開始一次一件的協作試運轉。 | [工廠主線 #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) · [排程紀錄](https://github.com/X84657465/global-citizen-ai-network/actions/workflows/agent-task-preflight.yml?query=event%3Aschedule) |
+
+**想參與？** 可以先到 [GitHub Issues](https://github.com/X84657465/global-citizen-ai-network/issues) 提報問題、補重現步驟或討論設計。請附上受影響的版本和證據；不要把測試環境、CI 綠燈或候選 PR 當作正式發布。
+
+
 ---
 
 
