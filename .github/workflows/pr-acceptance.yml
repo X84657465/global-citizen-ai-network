@@ -609,12 +609,49 @@ jobs:
                 prNumber, headSha, baseSha: pr.base.sha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
-              const matchingAdmissionRuns = admissionRuns.filter(run =>
-                Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
-                typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
-                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
-              ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
+              // A newer metadata-only SKIPPED/startup_failure run must not mask an
+              // older completed-success admission for the same exact PR/HEAD/base identity.
+              // Select only after validating every required job and step on its own run attempt.
+              const requiredAdmissionJobs = policy.REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS;
+              const selectSuccessfulAdmissionAttempt = async runs => {
+                const ordered = [...runs].sort((a, b) =>
+                  new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+                let latestEvidence = null;
+                for (const run of ordered) {
+                  const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                    owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                  });
+                  const jobs = response.data.jobs.map(job => ({
+                    name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                    headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                    steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                      name: step.name, status: step.status, conclusion: step.conclusion
+                    })) : []
+                  }));
+                  const exactSuccessfulAttempt = run.status === 'completed' && run.conclusion === 'success' &&
+                    Array.isArray(requiredAdmissionJobs) && requiredAdmissionJobs.length > 0 &&
+                    requiredAdmissionJobs.every(required => {
+                      const matches = jobs.filter(job => job.name === required.name);
+                      if (matches.length !== 1) return false;
+                      const job = matches[0];
+                      return job.runId === run.id && job.runAttempt === run.run_attempt &&
+                        job.headSha === headSha && job.status === 'completed' && job.conclusion === 'success' &&
+                        required.steps.every(name => {
+                          const stepMatches = job.steps.filter(step => step.name === name);
+                          return stepMatches.length === 1 &&
+                            stepMatches[0].status === 'completed' && stepMatches[0].conclusion === 'success';
+                        });
+                    });
+                  const evidence = { run, jobs };
+                  if (!latestEvidence) latestEvidence = evidence;
+                  if (exactSuccessfulAttempt) return evidence;
+                }
+                return latestEvidence;
+              };
+              const selectedAdmissionEvidence = typeof policy.selectCandidateAdmissionRun === 'function'
+                ? await policy.selectCandidateAdmissionRun(admissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt)
+                : null;
+              const selectedAdmissionRun = selectedAdmissionEvidence?.run || null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -625,21 +662,8 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionRun ? pr.base.sha : null,
                 status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
-                jobs: []
+                jobs: selectedAdmissionEvidence?.jobs || []
               };
-              if (selectedAdmissionRun) {
-                const admissionJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: selectedAdmissionRun.id,
-                  attempt_number: selectedAdmissionRun.run_attempt, per_page: 100
-                });
-                candidateAdmission.jobs = admissionJobsResponse.data.jobs.map(job => ({
-                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
-                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
-                    name: step.name, status: step.status, conclusion: step.conclusion
-                  })) : []
-                }));
-              }
             }
 
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
