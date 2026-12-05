@@ -8,23 +8,25 @@ const workflow = readFileSync(
 ).replace(/\r\n/g, "\n");
 
 test("Factory Windows E2E requires an explicit trusted owner dispatch for privileged execution", () => {
-  const match = /^concurrency:\\n([\\s\\S]*?)^jobs:\\n/m.exec(workflow);
+  const match = /^concurrency:\n([\s\S]*?)^jobs:\n/m.exec(workflow);
   assert.ok(match, "workflow-level concurrency block must exist");
   const concurrency = match[0];
   assert.ok(concurrency.includes("factory-local-loop-windows-validation-pr-{0}"));
-  assert.doesNotMatch(concurrency, /pull_request\\.number\\s*!=\\s*\\d+/);
-  const admission = /^    if: >-\\n([\\s\\S]+?)\\n    name: Windows local queue/m.exec(workflow);
+  assert.doesNotMatch(concurrency, /pull_request\.number\s*!=\s*\d+/);
+  const admission = /^    if: >-\n([\s\S]+?)\n    name: Windows local queue/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
-  const expression = admission[1].replace(/\\s+/g, " ");
+  const expression = admission[1].replace(/\s+/g, " ");
   assert.ok(expression.includes("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'"));
   assert.ok(expression.includes("github.actor == github.repository_owner && github.triggering_actor == github.repository_owner"));
   assert.doesNotMatch(expression, /pull_request|push/);
   assert.ok(expression.includes("inputs.pr_number == '' && inputs.expected_head == ''"));
   assert.ok(expression.includes("inputs.pr_number != '' && inputs.expected_head != ''"));
-  assert.ok(workflow.includes("ref: ${{ steps.authorize-pr.outputs.head || github.sha }}"));
-  assert.doesNotMatch(workflow, /github\\.event\\.pull_request\\.head\\.sha/);
-  assert.ok(workflow.includes("runs-on: [self-hosted, Windows, X64]"));
-  assert.ok(workflow.includes("id-token: write"));
+  const privilegedJob = /^  windows-local-loop-validation:\n([\s\S]*?)(?=^  windows-local-loop-pr981-validation:)/m.exec(workflow);
+  assert.ok(privilegedJob, "privileged self-hosted job must be isolated from hosted PR jobs");
+  assert.ok(privilegedJob[1].includes("ref: \${{ steps.authorize-pr.outputs.head || github.sha }}"));
+  assert.doesNotMatch(privilegedJob[1], /github\.event\.pull_request\.head\.sha/);
+  assert.ok(privilegedJob[1].includes("runs-on: [self-hosted, Windows, X64]"));
+  assert.ok(privilegedJob[1].includes("id-token: write"));
 });
 
 test("local-only Windows validation has no repository write permissions", () => {
@@ -63,13 +65,13 @@ test("live fencing remains a hard gate while independent local evidence can stil
 });
 
 test("privileged Windows E2E cannot execute automatically on pull_request or push events", () => {
-  const admission = /^    if: >-\\n([\\s\\S]+?)\\n    name: Windows local queue/m.exec(workflow);
+  const admission = /^    if: >-\n([\s\S]+?)\n    name: Windows local queue/m.exec(workflow);
   assert.ok(admission);
   assert.doesNotMatch(admission[1], /pull_request|push/);
   assert.match(admission[1], /workflow_dispatch/);
-  assert.match(admission[1], /refs\\/heads\\/main/);
-  assert.match(admission[1], /github\\.triggering_actor == github\\.repository_owner/);
-  assert.match(workflow, /runs-on: \\[self-hosted, Windows, X64\\]/);
+  assert.match(admission[1], /refs\/heads\/main/);
+  assert.match(admission[1], /github\.triggering_actor == github\.repository_owner/);
+  assert.match(workflow, /runs-on: \[self-hosted, Windows, X64\]/);
 });
 
 test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {
