@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, selectStructuredCandidateAdmissionRun, hasTrustedCandidateAdmissionTopLevelIdentity, isNoopSkippedWorkflowRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -428,8 +428,9 @@ test("merge audit does not select a post-merge retry over an earlier eligible at
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(source, /for \(let attemptNumber = 1; attemptNumber <= run\.run_attempt; attemptNumber \+= 1\)/);
-  assert.match(source, /eligible\.sort\(\(a, b\) => b\.completedAt - a\.completedAt\)/);
-  assert.match(source, /if \(eligible\.length\) return eligible\[0\]\.summary/);
+  assert.match(source, /let authoritativePreMerge = null/);
+  assert.match(source, /candidate\.startedAt > authoritativePreMerge\.startedAt/);
+  assert.match(source, /if \(authoritativePreMerge\.accepted\) return authoritativePreMerge\.summary/);
   assert.match(source, /status: 'not_completed_by_merge'/);
 });
 
@@ -1203,8 +1204,10 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /event: 'pull_request_target'/);
   assert.match(acceptance, /run\.head_sha === headSha/);
   assert.match(acceptance, /baseSha: pr\.base\.sha, headRef: pr\.head\.ref, baseRef: pr\.base\.ref/);
-  assert.match(acceptance, /typeof policy\.matchesTrustedCandidateAdmissionRun === 'function'/);
-  assert.match(acceptance, /policy\.matchesTrustedCandidateAdmissionRun\(run, admissionIdentity\)/);
+  assert.match(acceptance, /Array\.isArray\(run\.pull_requests\) && run\.pull_requests\.length > 0/);
+  assert.match(acceptance, /typeof policy\.matchesTrustedCandidateAdmissionAssociationRun === 'function'/);
+  assert.match(acceptance, /policy\.matchesTrustedCandidateAdmissionAssociationRun\(run, admissionIdentity\)/);
+  assert.match(acceptance, /policy\.selectStructuredCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
@@ -1212,7 +1215,9 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(audit, /factoryAdmissionApplicable \|\| candidateAdmissionPolicyApplicable/);
   assert.match(audit, /isCandidateAdmissionPolicyApplicable/);
   const policy = await readFile(new URL("../scripts/pr-acceptance-policy.cjs", import.meta.url), "utf8");
-  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns,\s*\{\s*prNumber, headSha, baseSha: mergedBaseSha/);
+  assert.match(audit, /const admissionIdentity = \{\s*prNumber, headSha, baseSha: mergedBaseSha/);
+  assert.match(audit, /selectStructuredCandidateAdmissionRun\(admissionRuns, admissionIdentity,/);
+  assert.match(audit, /selectCandidateAdmissionRun\(admissionRuns, admissionIdentity,/);
   assert.doesNotMatch(policy, /Date\.parse\(run\.updated_at\)/);
   assert.match(policy, /run\.head_sha === headSha/);
   assert.match(audit, /candidateAdmissionApplicable,\s*candidateAdmission,/);
@@ -1261,6 +1266,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const associated = {
     ...historical,
     display_title: "Factory Trusted Candidate Admission",
+    head_branch: "factory/candidate",
+    repository: { id: 11 },
     pull_requests: [{
       number: 929,
       head: { ref: "factory/candidate", repo: { id: 11 } },
@@ -1270,6 +1277,26 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const associatedIdentity = { ...identity, baseRef: "main", headRepoId: 11, baseRepoId: 11 };
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
     "exact GitHub PR association is sufficient when run-name metadata is omitted");
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity({ ...associated, head_branch: "other" }, associatedIdentity), false,
+    "top-level workflow branch must match the PR head ref");
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity({ ...associated, repository: { id: 12 } }, associatedIdentity), false,
+    "a workflow run from another repository cannot impersonate the trusted candidate");
+  const missingTopLevelRepository = { ...associated, repository: undefined };
+  assert.equal(matchesTrustedCandidateAdmissionAssociationRun(missingTopLevelRepository, associatedIdentity), true,
+    "structured PR association must keep a missing-identity attempt visible for newest-attempt ordering");
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(missingTopLevelRepository, associatedIdentity), false,
+    "missing top-level repository identity must not qualify as trusted live evidence");
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(missingTopLevelRepository, associatedIdentity), false,
+    "missing top-level repository identity must remain ineligible for acceptance");
+  const malformedTopLevelRepository = { ...associated, repository: {} };
+  assert.equal(matchesTrustedCandidateAdmissionAssociationRun(malformedTopLevelRepository, associatedIdentity), true,
+    "structured PR association must keep malformed-identity attempts visible for newest-attempt ordering");
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(malformedTopLevelRepository, associatedIdentity), false,
+    "malformed top-level repository identity must not qualify as trusted live evidence");
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(malformedTopLevelRepository, associatedIdentity), false,
+    "malformed top-level repository identity must fail the acceptance identity check");
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(associated, associatedIdentity), true,
+    "complete top-level branch and repository identity remains eligible");
   const metadataOnly = {
     ...associated,
     display_title: "Factory Trusted Candidate Admission metadata-only — PR #929 — HEAD " + sha + " — BASE " + baseSha
@@ -1288,9 +1315,21 @@ test("post-merge audit selects a valid historical admission on page two after 10
     "admissionRuns", "admissionIdentity", "policy", "github", "owner", "repo",
     `return (async () => {
       ${liveWorkflow.slice(selectionStart, selectionEnd)}
-      return { selectedAdmissionRun, selectedAdmissionJobs };
+      return { selectedAdmissionEvidence, selectedAdmissionRun, selectedAdmissionJobs };
     })();`
   );
+  const liveFilterStart = liveWorkflow.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
+  const liveFilterEnd = liveWorkflow.indexOf("const selectSuccessfulAdmissionAttempt", liveFilterStart);
+  assert.ok(liveFilterStart >= 0 && liveFilterEnd > liveFilterStart);
+  const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
+    liveWorkflow.slice(liveFilterStart, liveFilterEnd) + "return matchingAdmissionRuns;");
+  const livePolicy = { matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity };
+  const titleOnlyForFilter = { ...historical, pull_requests: [] };
+  assert.deepEqual(filterLive([titleOnlyForFilter], identity, livePolicy), [],
+    "live Gate must not use the historical title-only compatibility path");
+  assert.deepEqual(filterLive([associated], associatedIdentity, {}), [],
+    "an older trusted policy without a matcher stays on HOLD");
+  assert.deepEqual(filterLive([associated], associatedIdentity, livePolicy), [associated]);
   const titleOnly = { ...historical, pull_requests: [], created_at: "2026-12-04T03:00:00Z" };
   const noOpRun = {
     ...associated, id: 43, created_at: "2026-12-03T03:00:00Z",
@@ -1307,13 +1346,16 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const github = { rest: { actions: {
     listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: jobsByRun.get(run_id) || [] } })
   } } };
-  const policy = { matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun };
+  const policy = { matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, isNoopSkippedWorkflowRun, selectStructuredCandidateAdmissionRun };
   const selected = await selectLiveAdmission(
     [titleOnly, noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
   );
-  assert.equal(selected.selectedAdmissionRun?.id, successfulRun.id,
+  assert.equal(selected.selectedAdmissionEvidence?.run.id, successfulRun.id,
     "live Gate rejects title-only records and skips a fully skipped no-op before selecting the prior exact-identity success");
   assert.equal(selected.selectedAdmissionJobs[0]?.conclusion, "success");
+  const withoutMatcher = await selectLiveAdmission([associated], associatedIdentity, {}, github, "owner", "repo");
+  assert.equal(withoutMatcher.selectedAdmissionRun, null,
+    "a trusted workflow without the strict association matcher stays on HOLD");
   const failedRun = {
     ...associated, id: 44, created_at: "2026-12-05T03:00:00Z",
     status: "completed", conclusion: "failure"
@@ -1322,7 +1364,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const failedSelection = await selectLiveAdmission(
     [failedRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
   );
-  assert.equal(failedSelection.selectedAdmissionRun?.id, failedRun.id,
+  assert.equal(failedSelection.selectedAdmissionEvidence?.run.id, failedRun.id,
     "a real failed admission remains authoritative and must not fall back to older success");
   const incompleteRun = {
     ...associated, id: 45, created_at: "2026-12-06T03:00:00Z",
@@ -1332,10 +1374,23 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const incompleteSelection = await selectLiveAdmission(
     [incompleteRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
   );
-  assert.equal(incompleteSelection.selectedAdmissionRun?.id, incompleteRun.id,
+  assert.equal(incompleteSelection.selectedAdmissionEvidence?.run.id, incompleteRun.id,
     "missing job evidence is not classified as a no-op and remains fail-closed");
+  const missingIdentityRun = {
+    ...associated, id: 46, created_at: "2026-12-07T03:00:00Z",
+    repository: undefined, status: "completed", conclusion: "success"
+  };
+  const missingIdentitySelection = await selectLiveAdmission(
+    [missingIdentityRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
+  );
+  assert.equal(missingIdentitySelection.selectedAdmissionEvidence?.run.id, missingIdentityRun.id,
+    "newer structured run with missing top-level repository must remain authoritative over older success");
+  assert.equal(missingIdentitySelection.selectedAdmissionEvidence?.identityComplete, false,
+    "incomplete top-level identity must be explicitly marked ineligible for acceptance");
+  assert.equal(matchesTrustedCandidateAdmissionAssociationRun(titleOnly, identity), false,
+    "live matcher rejects historical title-only records without top-level run identity");
   assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), true,
-    "shared matcher retains title-only compatibility for historical post-merge audits");
+    "historical matcher retains title-only compatibility for post-merge audits");
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
     "exact GitHub PR association remains accepted");
 
@@ -1450,7 +1505,7 @@ test("merge audit selects one historical attempt with the Linux quality alias an
   const start = source.indexOf("const selectPreMergeAttempt =");
   const end = source.indexOf("const mergeSha =", start);
   assert.ok(start >= 0 && end > start);
-  const { REQUIRED_CANDIDATE_ADMISSION_JOBS, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
+  const { REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, evaluateAcceptance, matchesRequiredJobName } = require("../scripts/pr-acceptance-policy.cjs");
   const workflowPath = ".github/workflows/ci.yml";
   const run = { id: 42, head_sha: sha, head_branch: "candidate", event: "pull_request", path: workflowPath,
     run_attempt: 2, pull_requests: [{ number: 1000, head: { ref: "candidate", repo: { id: 42 } }, base: { ref: "main", repo: { id: 42 } } }] };
@@ -1484,7 +1539,8 @@ test("merge audit selects one historical attempt with the Linux quality alias an
       return (await method()).data;
     },
     request: async (_, { attempt_number }) => ({ data: { ...run, run_attempt: attempt_number, status: "completed",
-      conclusion: "success", run_started_at: started, updated_at: `2026-12-02T0${attempt_number + 1}:30:00Z` } }),
+      conclusion: "success", run_started_at: attempt_number === 1 ? started : "2026-12-02T04:30:00Z",
+      updated_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" : "2026-12-02T04:45:00Z" } }),
     rest: {
       repos: { listPullRequestsAssociatedWithCommit: listAssociatedPulls },
       actions: {
@@ -1526,7 +1582,19 @@ test("merge audit selects one historical attempt with the Linux quality alias an
 
   firstAttemptJobs = [...firstAttemptJobs, job(1, quality)];
   const duplicateResult = await select(input);
-  assert.notEqual(duplicateResult.conclusion, "success", "two names for the same gate must not be accepted");
+  const duplicateAcceptance = evaluateAcceptance({
+    currentHeadSha: sha,
+    ci: {
+      headSha: sha, runId: duplicateResult.runId, runAttempt: duplicateResult.runAttempt,
+      workflowId: 7, workflowPath: ".github/workflows/ci.yml", event: "pull_request",
+      status: duplicateResult.status, conclusion: duplicateResult.conclusion,
+      jobs: [...duplicateResult.jobs, job(1, REQUIRED_CI_JOBS[2]), job(1, REQUIRED_CI_JOBS[3])]
+    },
+    hasCurrentHeadApproval: true, mergeable: true, draft: false
+  });
+  assert.equal(duplicateAcceptance.accepted, false);
+  assert.ok(duplicateAcceptance.failures.some(failure => failure.code === "REQUIRED_JOB_DUPLICATE"),
+    "two names for the same logical quality gate must be rejected by final acceptance");
 });
 
 test("historical base distinguishes merge, squash, and single or multi-commit rebase", async () => {
@@ -1641,17 +1709,22 @@ test("historical admission survives a later rerun but never uses post-merge or i
     display_title: "Factory Trusted Candidate Admission — PR #123 — HEAD " + sha + " — BASE " + baseSha,
     pull_requests: [{ number: 123, head: { sha, ref: "candidate", repo: { id: 1460944830 } }, base: { sha: baseSha, ref: "main", repo: { id: 1460944830 } } }] };
   let skipStep = false;
+  let secondAttemptStartedBeforeMerge = false;
+  let secondAttemptConclusion = "success";
   const github = {
     request: async (_, { attempt_number }) => ({ data: {
-      ...run, run_attempt: attempt_number, status: "completed", conclusion: "success",
-      run_started_at: attempt_number === 1 ? "2026-12-02T02:00:00Z" : "2026-12-02T03:01:00Z",
-      updated_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" : "2026-12-02T03:30:00Z"
+      ...run, run_attempt: attempt_number, status: "completed",
+      conclusion: attempt_number === 2 ? secondAttemptConclusion : "success",
+      run_started_at: attempt_number === 1 ? "2026-12-02T02:00:00Z" :
+        (secondAttemptStartedBeforeMerge ? "2026-12-02T02:40:00Z" : "2026-12-02T03:01:00Z"),
+      updated_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" :
+        (secondAttemptStartedBeforeMerge ? "2026-12-02T02:50:00Z" : "2026-12-02T03:30:00Z")
     } }),
     rest: { actions: { listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
       jobs: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => ({
         name: job.name, head_sha: sha, run_id: run.id, run_attempt: attempt_number, status: "completed", conclusion: "success",
         completed_at: attempt_number === 1 ? "2026-12-02T02:20:00Z" : "2026-12-02T03:20:00Z",
-        steps: job.steps.map(name => ({ name, status: "completed", conclusion: skipStep && attempt_number === 1 ? "skipped" : "success" }))
+        steps: job.steps.map(name => ({ name, status: "completed", conclusion: skipStep && attempt_number === 2 ? "skipped" : "success" }))
       }))
     } }) } },
   };
@@ -1663,9 +1736,18 @@ test("historical admission survives a later rerun but never uses post-merge or i
     admissionRuns => select({ workflowPath: path, event, headSha: sha,
       requiredJobNames: requiredSteps.map(job => job.name), requiredSteps, admissionRuns }));
   assert.equal((await pick([{ ...run, run_attempt: 1 }])).runAttempt, 1);
-  assert.equal((await pick([run])).runAttempt, 1);
+  assert.equal((await pick([run])).runAttempt, 1, "a retry started after merge cannot replace pre-merge success");
+  secondAttemptStartedBeforeMerge = true;
+  secondAttemptConclusion = "failure";
+  const failedRetry = await pick([run]);
+  assert.equal(failedRetry.runAttempt, 2, "the latest pre-merge retry is authoritative");
+  assert.equal(failedRetry.conclusion, "failure", "a failed retry must not fall back to attempt 1 success");
+  secondAttemptConclusion = "success";
   skipStep = true;
-  assert.notEqual((await pick([run])).conclusion, "success");
+  const incompleteRetry = await pick([run]);
+  assert.equal(incompleteRetry.runAttempt, 2);
+  assert.ok(incompleteRetry.jobs.some(job => job.steps.some(step => step.conclusion === "skipped")),
+    "an incomplete latest pre-merge retry must remain visible instead of falling back");
 });
 
 test("complete Git trees recover the capped comparison inventory and reject ambiguous evidence", async () => {
@@ -1778,6 +1860,122 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
 });
 
 
+test("live acceptance keeps the newest exact candidate admission authoritative", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
+  const end = source.indexOf("const selectedAdmissionRun = selectedAdmissionEvidence?.run", start);
+  assert.ok(start >= 0 && end > start, "live Gate must use the success-aware admission selector");
+  assert.match(source, /policy\.selectStructuredCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
+  const selectLive = new Function("admissionRuns", "admissionIdentity", "policy", "github", "owner", "repo", "headSha",
+    "return (async () => { " + source.slice(start, end) + " return selectedAdmissionEvidence; })();");
+  const headSha = "a".repeat(40);
+  const baseSha = "b".repeat(40);
+  const identity = { prNumber: 1122, headSha, baseSha, headRef: "candidate", baseRef: "main",
+    headRepoId: 1460944830, baseRepoId: 1460944830 };
+  const makeRun = (id, conclusion, created_at) => ({
+    id, event: "pull_request_target", path: ".github/workflows/factory-candidate-admission.yml",
+    head_sha: headSha, head_branch: "candidate", repository: { id: 1460944830 },
+    run_attempt: 1, status: "completed", conclusion, created_at,
+    pull_requests: [{ number: 1122, head: { ref: "candidate", repo: { id: 1460944830 } },
+      base: { ref: "main", sha: baseSha, repo: { id: 1460944830 } } }]
+  });
+  const successful = makeRun(100, "success", "2026-12-05T06:00:00Z");
+  const skipped = makeRun(101, "skipped", "2026-12-05T06:10:00Z");
+  const failed = makeRun(102, "failure", "2026-12-05T06:20:00Z");
+  const makeJobs = (run, conclusion) => REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(required => ({
+    name: required.name, run_id: run.id, run_attempt: run.run_attempt, head_sha: headSha,
+    status: "completed", conclusion,
+    steps: required.steps.map(name => ({ name, status: "completed", conclusion }))
+  }));
+  const byRun = new Map([[100, makeJobs(successful, "success")], [101, []], [102, makeJobs(failed, "failure")]]);
+  const unavailableRuns = new Set();
+  const jobLookups = [];
+  const github = { rest: { actions: { listJobsForWorkflowRunAttempt: async ({ run_id, attempt_number }) => {
+    jobLookups.push({ run_id, attempt_number });
+    if (unavailableRuns.has(run_id)) throw new Error("job attempt is no longer available");
+    return { data: { jobs: byRun.get(run_id) } };
+  } } } };
+  const policy = { REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, matchesTrustedCandidateAdmissionRun,
+    matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity,
+    isNoopSkippedWorkflowRun, selectStructuredCandidateAdmissionRun };
+  const selected = await selectLive([successful, skipped], identity, policy, github, "owner", "repo", headSha);
+  assert.deepEqual(selected, { run: skipped, jobs: [], identityComplete: true }, "an unmarked skip must not revive old success");
+  assert.deepEqual(jobLookups, [{ run_id: skipped.id, attempt_number: skipped.run_attempt }],
+    "completed/skipped evidence must fetch exactly that run's jobs once");
+  const selectedAfterFailure = await selectLive([successful, failed], identity, policy, github, "owner", "repo", headSha);
+  assert.deepEqual(selectedAfterFailure, { run: failed, jobs: [], identityComplete: true }, "a failure must not revive old success");
+  assert.equal(jobLookups.some(call => call.run_id === failed.id), false,
+    "a completed/failure result must not trigger a jobs API lookup");
+  const selectedSuccess = await selectLive([successful], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedSuccess.run.id, successful.id);
+  assert.deepEqual(jobLookups.filter(call => call.run_id === successful.id),
+    [{ run_id: successful.id, attempt_number: successful.run_attempt }],
+    "completed/success evidence must fetch exactly that run's jobs once");
+  const wrongBase = { ...skipped, pull_requests: [{ ...skipped.pull_requests[0], base: { ...skipped.pull_requests[0].base, sha: "c".repeat(40) } }] };
+  const selectedWithWrongBase = await selectLive([successful, wrongBase], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedWithWrongBase.run.id, successful.id, "different base SHA cannot replace or borrow evidence");
+  const selectedWithoutSuccess = await selectLive([skipped, failed], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedWithoutSuccess.run.id, failed.id, "when no verified success exists, retain the newest failure and never fail open");
+  const startupFailure = makeRun(103, "startup_failure", "2026-12-05T06:30:00Z");
+  byRun.set(startupFailure.id, []);
+  const selectedWithStartupFailure = await selectLive([successful, skipped, failed, startupFailure], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedWithStartupFailure.run.id, startupFailure.id, "a newer zero-job startup_failure must remain visible as non-success evidence");
+  const skippedLookupUnavailable = makeRun(109, "skipped", "2026-12-05T06:35:00Z");
+  unavailableRuns.add(skippedLookupUnavailable.id);
+  const selectedWithSkippedLookupUnavailable = await selectLive([successful, skippedLookupUnavailable], identity, policy, github, "owner", "repo", headSha);
+  assert.deepEqual(selectedWithSkippedLookupUnavailable,
+    { run: skippedLookupUnavailable, jobs: [], identityComplete: true },
+    "a failed jobs lookup for the newest skipped run must retain verified identity and cannot revive older success");
+  const olderUnavailable = makeRun(104, "success", "2026-12-05T06:15:00Z");
+  const latestFailure = makeRun(105, "failure", "2026-12-05T06:20:00Z");
+  byRun.set(latestFailure.id, makeJobs(latestFailure, "failure"));
+  unavailableRuns.add(olderUnavailable.id);
+  const selectedAfterOlderLookupFailure = await selectLive([successful, olderUnavailable, latestFailure], identity, policy, github, "owner", "repo", headSha);
+  assert.deepEqual(selectedAfterOlderLookupFailure, { run: latestFailure, jobs: [], identityComplete: true }, "older unreadable attempts cannot override the latest failure");
+  const selectedWithoutReadableSuccess = await selectLive([olderUnavailable, latestFailure], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedWithoutReadableSuccess.run.id, latestFailure.id, "unreadable older success metadata must not replace the latest failure evidence");
+  const latestUnavailable = makeRun(106, "failure", "2026-12-05T06:30:00Z");
+  unavailableRuns.add(latestUnavailable.id);
+  const selectedAfterLatestLookupFailure = await selectLive([successful, latestUnavailable], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedAfterLatestLookupFailure.run.id, latestUnavailable.id, "retain newest failure even when jobs are unavailable");
+  assert.deepEqual(selectedAfterLatestLookupFailure.jobs, [], "an unavailable newest attempt must not borrow jobs from older attempts");
+  const latestUnavailableSuccess = { ...latestUnavailable, conclusion: "success" };
+  const selectedWithoutLatestJobs = await selectLive([successful, latestUnavailableSuccess], identity, policy, github, "owner", "repo", headSha);
+  assert.deepEqual(selectedWithoutLatestJobs, { run: latestUnavailableSuccess, jobs: [], identityComplete: true },
+    "newest success metadata without job evidence must still produce HOLD evidence");
+  const duplicatedAssociation = { ...skipped, pull_requests: [...skipped.pull_requests, { ...skipped.pull_requests[0] }] };
+  const selectedWithDuplicateAssociation = await selectLive([duplicatedAssociation], identity, policy, github, "owner", "repo", headSha);
+  assert.equal(selectedWithDuplicateAssociation, null, "duplicate structured PR associations must not establish live admission identity");
+
+  const cancelled = { ...makeRun(107, "cancelled", "2026-12-05T06:40:00Z"), status: "completed" };
+  const selectedWithCancelled = await selectLive([successful, cancelled], identity, policy, github, "owner", "repo", headSha);
+  assert.deepEqual(selectedWithCancelled, { run: cancelled, jobs: [], identityComplete: true },
+    "a newer cancelled admission must remain authoritative and cannot revive an older success");
+  const inProgress = { ...makeRun(108, null, "2026-12-05T06:50:00Z"), status: "in_progress", conclusion: null };
+  const lookupsBeforeInProgress = jobLookups.length;
+  const selectedWithInProgress = await selectLive([successful, inProgress], identity, policy, github, "owner", "repo", headSha);
+  assert.deepEqual(selectedWithInProgress, { run: inProgress, jobs: [], identityComplete: true },
+    "a newer in-progress admission must remain authoritative until terminal evidence exists");
+  assert.equal(jobLookups.length, lookupsBeforeInProgress,
+    "an in-progress result must not trigger a jobs API lookup");
+
+  const conflictingTopLevel = {
+    ...makeRun(110, "startup_failure", "2026-12-05T07:00:00Z"),
+    head_branch: "unexpected-branch",
+    repository: { id: 999999 }
+  };
+  assert.equal(hasTrustedCandidateAdmissionTopLevelIdentity(conflictingTopLevel, identity), false,
+    "conflicting top-level identity must never qualify as trusted evidence");
+  const selectedWithConflictingTopLevel = await selectLive(
+    [successful, conflictingTopLevel], identity, policy, github, "owner", "repo", headSha
+  );
+  assert.deepEqual(selectedWithConflictingTopLevel,
+    { run: conflictingTopLevel, jobs: [], identityComplete: false },
+    "a newer structured-associated attempt with conflicting top-level identity must remain HOLD and block older success");
+});
+
+
 test("Main Merge Audit preserves legacy PR-event E2E only when the recorded historical gate allowed it", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
@@ -1802,4 +2000,183 @@ test("Main Merge Audit preserves legacy PR-event E2E only when the recorded hist
     legacyFactoryPR: false, historicalPullRequestFactoryEvidenceAllowed: false
   });
   assert.match(source, /if \(sameRepoOwner && historicalPullRequestFactoryEvidenceAllowed\)/);
+});
+
+
+test("post-merge audit mirrors strict deployed trusted-admission identity policy", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+
+  assert.match(audit, /matchesTrustedCandidateAdmissionAssociationRun/);
+  assert.match(audit, /hasTrustedCandidateAdmissionTopLevelIdentity/);
+  assert.match(audit, /selectStructuredCandidateAdmissionRun\(admissionRuns, admissionIdentity/);
+  assert.match(audit, /const strictAdmissionAudit = historicalGate\?\.includes\('matchesTrustedCandidateAdmissionAssociationRun'\)/);
+  assert.match(audit, /identityComplete: selectedAdmissionAttempt\?\.identityComplete !== false/);
+  assert.match(audit, /candidateAdmission\.identityComplete === false/);
+  assert.match(audit, /TRUSTED_ADMISSION_IDENTITY_INCOMPLETE/);
+  assert.match(audit, /: await selectCandidateAdmissionRun\(admissionRuns, admissionIdentity/);
+  assert.match(audit, /const orderedRuns = \[\.\.\.matchingRuns\]\.sort/);
+});
+
+test("strict merge audit ignores only complete all-skipped Admission no-op runs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const selectStrictAdmissionAttempt = async matchingRuns =>");
+  const end = source.indexOf("const selectedAdmissionAttempt =", start);
+  assert.ok(start >= 0 && end > start, "strict historical selector must be independently testable");
+  const identity = { headRef: "candidate", baseRepoId: 1460944830 };
+  const workflow = { path: ".github/workflows/factory-candidate-admission.yml" };
+  const makeRun = (id, created_at, conclusion = "success", overrides = {}) => ({
+    id, created_at, run_attempt: 1, status: "completed", conclusion,
+    head_branch: "candidate", repository: { id: 1460944830 }, ...overrides
+  });
+  const noOp = makeRun(3, "2026-12-02T03:00:00Z", "skipped");
+  const success = makeRun(2, "2026-12-02T02:00:00Z", "success");
+  const partialSkip = makeRun(4, "2026-12-02T04:00:00Z", "skipped");
+  const unreadable = makeRun(5, "2026-12-02T05:00:00Z", "skipped");
+  const conflictingIdentity = makeRun(6, "2026-12-02T06:00:00Z", "skipped", {
+    repository: { id: 999999 }
+  });
+  const jobsByRun = new Map([
+    [noOp.id, [{ status: "completed", conclusion: "skipped" }]],
+    [success.id, [{ status: "completed", conclusion: "success" }]],
+    [partialSkip.id, [
+      { status: "completed", conclusion: "skipped" },
+      { status: "completed", conclusion: "failure" }
+    ]],
+    [conflictingIdentity.id, [{ status: "completed", conclusion: "skipped" }]]
+  ]);
+  const unreadableRuns = new Set([unreadable.id]);
+  const calls = [];
+  const github = { rest: { actions: { listJobsForWorkflowRunAttempt: async ({ run_id }) => {
+    if (unreadableRuns.has(run_id)) throw new Error("jobs API unavailable");
+    return { data: { jobs: jobsByRun.get(run_id) || [] } };
+  } } } };
+  const selectPreMergeAttempt = async ({ admissionRuns }) => {
+    const run = admissionRuns[0];
+    calls.push(run.id);
+    return { runId: run.id, runAttempt: run.run_attempt, headSha: "a".repeat(40),
+      status: "completed", conclusion: run.id === partialSkip.id ? "failure" : run.conclusion,
+      completedAt: "2026-12-02T02:30:00Z", jobs: [] };
+  };
+  const buildSelector = new Function("github", "owner", "repo", "admissionWorkflow",
+    "admissionIdentity", "headSha", "REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS",
+    "hasTrustedCandidateAdmissionTopLevelIdentity", "isNoopSkippedWorkflowRun",
+    "selectPreMergeAttempt", "core",
+    source.slice(start, end) + "return selectStrictAdmissionAttempt;");
+  const select = buildSelector(github, "owner", "repo", workflow, identity, "a".repeat(40),
+    REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, hasTrustedCandidateAdmissionTopLevelIdentity,
+    isNoopSkippedWorkflowRun, selectPreMergeAttempt, { warning() {} });
+
+  const afterNoop = await select([noOp, success]);
+  assert.equal(afterNoop.runId, success.id,
+    "a fully skipped metadata-only run must not mask the earlier valid admission");
+  assert.deepEqual(calls, [success.id]);
+
+  calls.length = 0;
+  const afterPartialSkip = await select([partialSkip, success]);
+  assert.equal(afterPartialSkip.runId, partialSkip.id,
+    "a partially skipped/failed run is not a no-op and remains authoritative");
+  assert.equal(afterPartialSkip.conclusion, "failure");
+  assert.deepEqual(calls, [partialSkip.id], "do not fall back to older success after a real failure");
+
+  calls.length = 0;
+  const afterUnreadable = await select([unreadable, success]);
+  assert.equal(afterUnreadable.runId, unreadable.id);
+  assert.equal(afterUnreadable.status, "attempt_unreadable");
+  assert.deepEqual(calls, [], "unreadable jobs evidence must not fall back to older success");
+
+  calls.length = 0;
+  const afterIdentityConflict = await select([conflictingIdentity, success]);
+  assert.equal(afterIdentityConflict.runId, conflictingIdentity.id);
+  assert.equal(afterIdentityConflict.identityComplete, false,
+    "identity conflicts remain HOLD even when the workflow appears all-skipped");
+  assert.deepEqual(calls, [conflictingIdentity.id]);
+});
+
+
+test("merge audit keeps the newest failed pre-merge run authoritative over an older success", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const selectPreMergeAttempt =");
+  const end = source.indexOf("const mergeSha =", start);
+  assert.ok(start >= 0 && end > start);
+  const head = "a".repeat(40);
+  const older = { id: 42, head_sha: head, head_branch: "candidate", event: "pull_request",
+    path: ".github/workflows/ci.yml", run_attempt: 1,
+    pull_requests: [{ number: 1000, head: { ref: "candidate", repo: { id: 42 } },
+      base: { ref: "main", repo: { id: 42 } } }] };
+  const newer = { ...older, id: 43, created_at: "2026-12-03T03:00:00Z" };
+  const workflowRuns = [newer, older];
+  const job = (runId, conclusion) => ({ name: "quality", run_id: runId, run_attempt: 1,
+    head_sha: head, status: "completed", conclusion, completed_at: "2026-12-02T03:30:00Z", steps: [] });
+  const github = {
+    rest: {
+      actions: {
+        listWorkflowRuns: async () => ({ data: { workflow_runs: workflowRuns } }),
+        listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: {
+          jobs: [job(run_id, run_id === newer.id ? "failure" : "success")]
+        } }),
+      },
+    },
+    request: async (_, { run_id }) => ({ data: {
+      id: run_id, head_sha: head, path: ".github/workflows/ci.yml", event: "pull_request",
+      run_attempt: 1, status: "completed", conclusion: run_id === newer.id ? "failure" : "success",
+      run_started_at: run_id === newer.id ? "2026-12-02T03:00:00Z" : "2026-12-02T02:00:00Z",
+      updated_at: run_id === newer.id ? "2026-12-02T03:40:00Z" : "2026-12-02T02:30:00Z",
+    } }),
+  };
+  const select = new Function("github", "owner", "repo", "pr", "evidenceCutoff",
+    "matchesRequiredJobName", "matchesPullRequestRun", "isMetadataOnlyCiRun",
+    "normalizeWorkflowPath", "core", source.slice(start, end) + "return selectPreMergeAttempt;")(
+      github, "owner", "repo",
+      { number: 1000, head: { sha: head, ref: "candidate", repo: { id: 42 } },
+        base: { ref: "main", repo: { id: 42 } } },
+      Date.parse("2026-12-02T04:00:00Z"),
+      (expected, actual) => expected === actual,
+      () => true, () => false, value => value, { warning() {} });
+  const result = await select({ workflow: { id: 7 }, workflowPath: ".github/workflows/ci.yml",
+    event: "pull_request", headSha: head, headBranch: "candidate", requiredJobNames: ["quality"] });
+  assert.equal(result.runId, newer.id);
+  assert.equal(result.conclusion, "failure");
+
+  // A retry is another attempt of the same workflow run, not a new run.
+  // Attempt 2 started before merge and failed, so attempt 1 SUCCESS must not be revived.
+  const retriedRun = { ...older, id: 44, run_attempt: 2, created_at: "2026-12-02T02:00:00Z" };
+  const retryGithub = {
+    rest: {
+      actions: {
+        listWorkflowRuns: async () => ({ data: { workflow_runs: [retriedRun] } }),
+        listJobsForWorkflowRunAttempt: async ({ run_id, attempt_number }) => ({ data: {
+          jobs: [{
+            name: "quality", run_id, run_attempt: attempt_number, head_sha: head,
+            status: "completed", conclusion: attempt_number === 1 ? "success" : "failure",
+            completed_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" : "2026-12-02T03:40:00Z",
+            steps: []
+          }]
+        } })
+      }
+    },
+    request: async (_, { run_id, attempt_number }) => ({ data: {
+      id: run_id, head_sha: head, path: ".github/workflows/ci.yml", event: "pull_request",
+      run_attempt: attempt_number, status: "completed",
+      conclusion: attempt_number === 1 ? "success" : "failure",
+      run_started_at: attempt_number === 1 ? "2026-12-02T02:00:00Z" : "2026-12-02T03:00:00Z",
+      updated_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" : "2026-12-02T03:40:00Z"
+    } })
+  };
+  const retrySelect = new Function("github", "owner", "repo", "pr", "evidenceCutoff",
+    "matchesRequiredJobName", "matchesPullRequestRun", "isMetadataOnlyCiRun",
+    "normalizeWorkflowPath", "core", source.slice(start, end) + "return selectPreMergeAttempt;")(
+      retryGithub, "owner", "repo",
+      { number: 1000, head: { sha: head, ref: "candidate", repo: { id: 42 } },
+        base: { ref: "main", repo: { id: 42 } } },
+      Date.parse("2026-12-02T04:00:00Z"),
+      (expected, actual) => expected === actual,
+      () => true, () => false, value => value, { warning() {} });
+  const retryResult = await retrySelect({ workflow: { id: 7 }, workflowPath: ".github/workflows/ci.yml",
+    event: "pull_request", headSha: head, headBranch: "candidate", requiredJobNames: ["quality"] });
+  assert.equal(retryResult.runId, retriedRun.id);
+  assert.equal(retryResult.runAttempt, 2);
+  assert.equal(retryResult.conclusion, "failure");
 });

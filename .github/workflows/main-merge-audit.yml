@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, selectStructuredCandidateAdmissionRun, isNoopSkippedWorkflowRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -95,9 +95,11 @@ jobs:
                 Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0
               );
               const evidenceSha = evidenceBaseSha || headSha;
-              const eligible = [];
               let latestObserved = null;
+              let latestObservedIsPreMerge = false;
+              let authoritativePreMerge = null;
               for (const run of runs) {
+                let latestPreMerge = null;
                 for (let attemptNumber = 1; attemptNumber <= run.run_attempt; attemptNumber += 1) {
                   let attempt;
                   let jobs;
@@ -115,7 +117,12 @@ jobs:
                   } catch (error) {
                     core.warning('Unable to retrieve historical attempt ' + run.id + '/' + attemptNumber +
                       ': ' + (error && error.message ? error.message : String(error)));
-                    continue;
+                    const unreadable = { runId: run.id, runAttempt: attemptNumber, headSha,
+                      status: 'attempt_unreadable', conclusion: null, completedAt: null, jobs: [] };
+                    latestObserved = unreadable;
+                    latestObservedIsPreMerge = true;
+                    latestPreMerge = { summary: unreadable, accepted: false, completedAt: NaN, startedAt: Infinity };
+                    break;
                   }
                   if (attempt.head_sha !== evidenceSha || normalizeWorkflowPath(attempt.path) !== workflowPath ||
                       attempt.event !== event || attempt.run_attempt !== attemptNumber ||
@@ -141,6 +148,7 @@ jobs:
                       })) : [] }));
                   summary.jobs = selectedJobs;
                   latestObserved = summary;
+                  latestObservedIsPreMerge = false;
                   const attemptBeforeMerge = attempt.status === 'completed' &&
                     attempt.conclusion === 'success' && Number.isFinite(attemptStartedAt) &&
                     Number.isFinite(attemptCompletedAt) && attemptStartedAt <= attemptCompletedAt &&
@@ -162,13 +170,52 @@ jobs:
                       return steps.length === 1 && steps[0].status === 'completed' && steps[0].conclusion === 'success';
                     });
                   });
-                  if (attemptBeforeMerge && jobsBeforeMerge && completeJobSet && stepsComplete) {
-                    eligible.push({ summary, completedAt: attemptCompletedAt });
+                  // The highest-numbered attempt that began before merge is authoritative.
+                  // A later failed/incomplete pre-merge retry must never fall back to an
+                  // earlier successful attempt. Retries that began after merge are ignored.
+                  if (!Number.isFinite(attemptStartedAt)) {
+                    latestPreMerge = { summary: { ...summary, status: 'attempt_start_time_unknown',
+                      conclusion: null }, accepted: false, completedAt: NaN, startedAt: Infinity };
+                  } else if (attemptStartedAt <= evidenceCutoff) {
+                    latestPreMerge = { summary, accepted: attemptBeforeMerge && jobsBeforeMerge &&
+                      completeJobSet && stepsComplete, completedAt: attemptCompletedAt, startedAt: attemptStartedAt };
+                  }
+                }
+                if (latestPreMerge) {
+                  // Select the newest pre-merge attempt across ALL workflow runs, not merely
+                  // the newest successful run. Unknown/unreadable start times fail closed.
+                  const candidate = { ...latestPreMerge,
+                    startedAt: Number.isFinite(latestPreMerge.startedAt) ? latestPreMerge.startedAt : Infinity };
+                  if (!authoritativePreMerge || candidate.startedAt > authoritativePreMerge.startedAt) {
+                    authoritativePreMerge = candidate;
+                  }
+                  if (!candidate.accepted && candidate.summary.status === 'completed' &&
+                      Number.isFinite(candidate.completedAt) && candidate.completedAt > evidenceCutoff) {
+                    latestObserved = { ...candidate.summary, status: 'not_completed_by_merge',
+                      conclusion: null, jobs: candidate.summary.jobs.map(job => ({ ...job,
+                        status: job.status === 'completed' && Date.parse(job.completedAt || '') > evidenceCutoff
+                          ? 'completed_after_merge' : job.status
+                      })) };
+                  } else if (!candidate.accepted) {
+                    latestObserved = candidate.summary;
+                    latestObservedIsPreMerge = true;
                   }
                 }
               }
-              eligible.sort((a, b) => b.completedAt - a.completedAt);
-              if (eligible.length) return eligible[0].summary;
+              if (authoritativePreMerge) {
+                if (authoritativePreMerge.accepted) return authoritativePreMerge.summary;
+                if (authoritativePreMerge.summary.status === 'completed' &&
+                    Number.isFinite(authoritativePreMerge.completedAt) &&
+                    authoritativePreMerge.completedAt > evidenceCutoff) {
+                  return { ...authoritativePreMerge.summary, status: 'not_completed_by_merge',
+                    conclusion: null, jobs: authoritativePreMerge.summary.jobs.map(job => ({ ...job,
+                      status: job.status === 'completed' && Date.parse(job.completedAt || '') > evidenceCutoff
+                        ? 'completed_after_merge' : job.status
+                    })) };
+                }
+                return authoritativePreMerge.summary;
+              }
+              if (latestObservedIsPreMerge) return latestObserved;
               if (latestObserved) {
                 return { ...latestObserved, status: 'not_completed_by_merge', conclusion: null,
                   jobs: latestObserved.jobs.map(job => ({ ...job,
@@ -372,14 +419,67 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
-              const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
+              const admissionIdentity = {
                 prNumber, headSha, baseSha: mergedBaseSha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
-              }, matchingRuns => selectPreMergeAttempt({
-                workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
-                headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
-                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
-              })) : null;
+              };
+              // When the deployed pre-merge Gate uses strict structured admission identity,
+              // the post-merge audit must apply the same top-level branch/repository binding.
+              // Keep the legacy selector only for PRs whose recorded Gate predates that cutover.
+              const strictAdmissionAudit = historicalGate?.includes('matchesTrustedCandidateAdmissionAssociationRun') &&
+                historicalGate?.includes('hasTrustedCandidateAdmissionTopLevelIdentity') &&
+                typeof matchesTrustedCandidateAdmissionAssociationRun === 'function' &&
+                typeof hasTrustedCandidateAdmissionTopLevelIdentity === 'function' &&
+                typeof selectStructuredCandidateAdmissionRun === 'function';
+              const selectStrictAdmissionAttempt = async matchingRuns => {
+                const orderedRuns = [...matchingRuns].sort((a, b) =>
+                  Date.parse(b.created_at || '') - Date.parse(a.created_at || '') || b.id - a.id
+                );
+                for (const newest of orderedRuns) {
+                  const identityComplete = hasTrustedCandidateAdmissionTopLevelIdentity(newest, admissionIdentity);
+                  if (!identityComplete) {
+                    const attempt = await selectPreMergeAttempt({
+                      workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                      headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                      requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: [newest]
+                    });
+                    return { ...attempt, identityComplete: false };
+                  }
+                  let latestJobs;
+                  try {
+                    const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                      owner, repo, run_id: newest.id, attempt_number: newest.run_attempt, per_page: 100
+                    });
+                    latestJobs = jobsResponse.data.jobs;
+                  } catch (error) {
+                    core.warning('Unable to verify historical admission no-op for run ' + newest.id +
+                      ': ' + (error && error.message ? error.message : String(error)));
+                    return { runId: newest.id, runAttempt: newest.run_attempt, headSha,
+                      status: 'attempt_unreadable', conclusion: null, completedAt: null, jobs: [],
+                      identityComplete: true };
+                  }
+                  // Match live Gate semantics: skip only a proven all-jobs-skipped no-op.
+                  // Empty, partial, failed, or unreadable evidence remains authoritative HOLD.
+                  if (isNoopSkippedWorkflowRun(newest, latestJobs)) continue;
+                  const attempt = await selectPreMergeAttempt({
+                    workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                    headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                    requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: [newest]
+                  });
+                  return { ...attempt, identityComplete: true };
+                }
+                return null;
+              };
+              const selectedAdmissionAttempt = mergedBaseSha
+                ? strictAdmissionAudit
+                  ? await selectStructuredCandidateAdmissionRun(admissionRuns, admissionIdentity, selectStrictAdmissionAttempt)
+                  : await selectCandidateAdmissionRun(admissionRuns, admissionIdentity, matchingRuns =>
+                      selectPreMergeAttempt({
+                        workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                        headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                        requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
+                      }))
+                : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -389,6 +489,7 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionAttempt?.runId ? mergedBaseSha : null,
                 status: selectedAdmissionAttempt?.status ?? 'missing',
                 conclusion: selectedAdmissionAttempt?.conclusion ?? null,
+                identityComplete: selectedAdmissionAttempt?.identityComplete !== false,
                 jobs: selectedAdmissionAttempt?.jobs ?? []
               };
             }
@@ -518,6 +619,11 @@ jobs:
               mergeable: true,
               draft: false
             });
+            if (candidateAdmission.applicable && candidateAdmission.identityComplete === false) {
+              evaluation.accepted = false;
+              evaluation.failures.push({ code: 'TRUSTED_ADMISSION_IDENTITY_INCOMPLETE',
+                detail: 'The newest structured Trusted Admission run is missing the deployed Gate required top-level branch/repository identity.' });
+            }
             if (!mergedBaseSha || historicalGate === null) {
               evaluation.accepted = false;
               evaluation.failures.push({ code: 'HISTORICAL_POLICY_UNVERIFIED',
