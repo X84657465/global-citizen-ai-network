@@ -1719,7 +1719,7 @@ test("live acceptance prefers a verified successful candidate admission over new
   const start = source.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
   const end = source.indexOf("const selectedAdmissionRun = selectedAdmissionEvidence?.run", start);
   assert.ok(start >= 0 && end > start, "live Gate must use the success-aware admission selector");
-  assert.match(source, /policy\.selectCandidateAdmissionRun\(admissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
+  assert.match(source, /policy\.selectCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
   const selectLive = new Function("admissionRuns", "admissionIdentity", "policy", "github", "owner", "repo", "headSha",
     "return (async () => { " + source.slice(start, end) + " return selectedAdmissionEvidence; })();");
   const headSha = "a".repeat(40);
