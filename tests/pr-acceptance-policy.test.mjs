@@ -31,7 +31,7 @@ test("trusted admission binding contract supports the exact legacy-base cutover 
     "Isolated trusted TAP verification",
     "Validate candidate TAP using isolated trusted parser",
   ].join("\n");
-  const bindingV1 = legacy + "\nWrite immutable trusted admission base binding\nUpload immutable trusted admission base binding\ngcan.trusted-candidate-admission-binding.v1";
+  const bindingV1 = legacy + "\nWrite immutable trusted admission base binding\nUpload immutable trusted admission base binding\ngcan.trusted-candidate-admission-binding.v1\nfactory-admission-binding-run-123-attempt-1-pr-1";
   assert.equal(classifyTrustedAdmissionBindingContract(legacy), "legacy-v0");
   assert.equal(classifyTrustedAdmissionBindingContract(bindingV1), "binding-v1");
   assert.equal(classifyTrustedAdmissionBindingContract(legacy.replace("Upload candidate TAP report", "Upload TAP")), null);
