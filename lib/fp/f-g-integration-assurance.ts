@@ -71,7 +71,7 @@ export function assessFPGIntegrationEvidence(
 
   const status = security.status === "blocked" || release.status === "blocked"
     ? "blocked"
-    : !candidateMatches || (sharedRun !== null && !runMatches)
+    : security.status === "stale" || release.status === "stale" || !candidateMatches || (sharedRun !== null && !runMatches)
       ? "stale"
       : security.status !== "ready-for-review" || release.status !== "ready-for-review" || !runMatches
         ? "incomplete"
