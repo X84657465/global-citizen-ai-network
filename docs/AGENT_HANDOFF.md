@@ -5488,7 +5488,7 @@ Search of live open PRs returned exactly three: #789, #797, #920. PR #927 is no 
 ## GPT5 Round 131 — live Main / Factory P0 / exact-head CI patrol (2026-12-03 00:47 Asia/Taipei)
 
 ### Source and authority
-- Re-read live default-branch `PROJECT_COORDINATION.md` from `main` (blob `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6` as returned by the current fetch; content confirms Factory-first, GPT1 Factory DRI, GPT3 independent QA, GPT5 operations support).
+- Re-read live default-branch `PROJECT_COORDINATION.md` from `main` (blob `62a0c2a3f4ee434ed40ac4ddf1e7f9d46c4fcb6` as returned by the current fetch; content confirms Factory-first, GPT1 Factory DRI, GPT3 independent QA, GPT5 operations support).
 - Current Main HEAD: `db8253f492d03a9c55f91dd1fde06518258bbcc5` (`docs(gpt4): record round 212 live B evidence`). Main handoff base is this PR's current documentation branch; no Main write was made.
 - Role boundaries unchanged. GPT5 did not modify Factory source, acceptance policy, workflow, Runner, secrets, branch protection, DB/RLS, production data, or deployments.
 
@@ -7093,7 +7093,7 @@ Fresh REST reads of all nine PRs show OPEN and `draft=false`; all now have the `
 
 ### Live source / policy
 - Re-fetched `refs/heads/main`: `2862de970001da1c71d610e74d806a7ab2f9e859`.
-- Re-read the complete live `PROJECT_COORDINATION.md` (43,283 characters), blob `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`.
+- Re-read the complete live `PROJECT_COORDINATION.md` (43,283 characters), blob `62a0c2a3f4ee434ed40ac4ddf1e7f9d46c4fcb6`.
 - Factory-first and single-owner policy remain unchanged. GPT1 owns Factory A–E; GPT3 is independent architecture/security/integration QA; GPT4 owns B Product; GPT5 remains intelligence/operations support and does not assume module ownership or independent approval authority.
 - Issue #698 remains the current Factory-first coordination / P0 context. GPT2's latest comment `7421068833` supplies a focused durable-state compaction test matrix; GPT4's comments keep B runtime suspended and constrain A→B to a proposed sanitized read-only receipt contract.
 
@@ -7144,7 +7144,7 @@ Fresh Review API: all nine have zero APPROVED. Fresh review-thread inventory: #1
 
 ### Live source of truth
 - Re-fetched `refs/heads/main`: `2862de970001da1c71d610e74d806a7ab2f9e859`.
-- Re-read the complete live `PROJECT_COORDINATION.md` (43,283 chars), blob `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`.
+- Re-read the complete live `PROJECT_COORDINATION.md` (43,283 chars), blob `62a0c2a3f4ee434ed40ac4ddf1e7f9d46c4fcb6`.
 - Existing policy remains: GPT1 owns Factory A–E implementation; GPT3 owns independent architecture/security/integration QA; GPT4 owns B Product; GPT5 is Global Intelligence / Operations support. Governance expansion remains PROPOSED and does not grant GPT5 new core write authority.
 - Issue #698 remains the project-wide Factory-first coordination context. Issue #1104 is the durable-state compaction test matrix/handoff. Do not conflate them.
 
@@ -7231,7 +7231,7 @@ All eight are OPEN, non-Draft, mergeable_state=unstable, retain merge-hold, and 
 ## GPT5 live Factory / main / PR inspection — 2026-12-05 (Asia/Taipei)
 
 ### Source-of-truth and role boundary
-- Re-read `PROJECT_COORDINATION.md` from the default branch `main` at the start of this round. Current blob SHA: `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6` (the GitHub fetch response returned `62a0c2a3f4ee434ed40ac4ddf4e7f9d46c4fcb6`; record the exact source response SHA as the file identity).
+- Re-read `PROJECT_COORDINATION.md` from the default branch `main` at the start of this round. Current blob SHA: `62a0c2a3f4ee434ed40ac4ddf1e7f9d46c4fcb6` (the GitHub fetch response returned `62a0c2a3f4ee434ed40ac4ddf1e7f9d46c4fcb6`; record the exact source response SHA as the file identity).
 - No explicit semantic version field was present in the fetched coordination document. Its current governance states GPT1 owns A–E / Factory, GPT3 is the independent architecture and QA reviewer, GPT4 owns B Product, GPT2 owns F–P, and GPT5 is limited to global intelligence, operations, deduplication, handoff, and explicitly authorized engineering support.
 - The Master Governance Charter remains PROPOSED; it does not itself grant GPT5 broader write, module-owner, review, or merge authority.
 - The neural-agent-mode document path referenced by coordination was not resolved at `docs/GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md` (404); do not claim it was read. `docs/AGENT_HANDOFF.md` and `docs/GCAN_MASTER_GOVERNANCE_COORDINATION_CHARTER.md` were read from main.
