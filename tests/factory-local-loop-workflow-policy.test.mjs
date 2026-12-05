@@ -29,12 +29,30 @@ test("Factory Windows E2E requires an explicit trusted owner dispatch for privil
   assert.ok(privilegedJob[1].includes("id-token: write"));
 });
 
-test("local-only Windows validation has no repository write permissions", () => {
+test("owner-authorized Windows E2E grants publication permissions only to its isolated job", () => {
   const job = /^  windows-local-loop-validation:\n([\s\S]*?)^    steps:/m.exec(workflow);
   assert.ok(job);
-  assert.match(job[1], /^    permissions:\n      contents: read\n      id-token: write$/m);
-  assert.doesNotMatch(workflow, /^\s*(?:contents|pull-requests): write\s*$/m);
-  assert.match(workflow, /publication\.state -ne "deferred_local_only"/);
+  assert.match(job[1], /^    permissions:\n      contents: write\n      id-token: write\n      pull-requests: write$/m);
+  const hosted = workflow.slice(workflow.indexOf("  windows-local-loop-pr981-validation:"));
+  assert.doesNotMatch(hosted, /^      (?:contents|pull-requests): write$/m);
+  assert.match(workflow, /publication\.state -ne "draft_pr_created"/);
+});
+
+test("the real Ollama E2E uses per-run OIDC fencing and the authorized candidate base ref", () => {
+  assert.match(workflow, /core\.setOutput\('head_ref', pr\.head\.ref\)/);
+  const step = /- name: Execute one real Ollama-to-sandbox agent task and reopen evidence\n([\s\S]*?)(?=\n      - name:|$)/.exec(workflow);
+  assert.ok(step);
+  for (const required of [
+    "GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}",
+    "GCAN_FACTORY_COORDINATOR_URL:",
+    "GCAN_FACTORY_COORDINATOR_ANON_KEY:",
+    "GCAN_FACTORY_COORDINATOR_SCOPE: repo/X84657465/global-citizen-ai-network/factory-smoke/",
+    "AUTHORIZED_BASE_BRANCH: \${{ steps.authorize-pr.outputs.head_ref }}",
+    "publication.state -ne \"draft_pr_created\"",
+    "publication.pull_request_number",
+    "publication.pull_request_url",
+  ]) assert.ok(step[1].includes(required), "missing privileged publication binding: " + required);
+  assert.match(step[1], /--base-branch \\$baseBranch/);
 });
 
 test("Windows E2E artifacts are isolated by run and attempt", () => {
