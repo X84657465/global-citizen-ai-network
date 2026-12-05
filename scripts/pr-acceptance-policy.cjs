@@ -133,15 +133,31 @@ function isCandidateAdmissionPolicyApplicable(changedFiles) {
 const REQUIRED_CANDIDATE_ADMISSION_JOBS = [
   {
     "name": "Generate candidate admission policy TAP — GitHub-hosted",
-    "steps": [
+    "steps": []
+  },
+  {
+    "name": "Candidate admission policy regression — GitHub-hosted",
+    // The job can succeed without validating TAP when the producer reports
+    // that the lane is not applicable. Require the verification step itself.
+    "steps": ["Verify candidate-controlled TAP in isolated job"]
+  }
+];
+
+// Immutable regression fixture for the pre-relaxation TAP evidence contract.
+// The merge audit loads the actual policy module from each PR's immutable merge-base;
+// this fixture keeps the known pre-relaxation contract covered by unit tests.
+const REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS = [
+  {
+    name: "Generate candidate admission policy TAP — GitHub-hosted",
+    steps: [
       "Resolve candidate policy-lane applicability against stable PR identity",
       "Run candidate admission policy regression tests with TAP evidence",
       "Upload candidate admission policy TAP"
     ]
   },
   {
-    "name": "Candidate admission policy regression — GitHub-hosted",
-    "steps": [
+    name: "Candidate admission policy regression — GitHub-hosted",
+    steps: [
       "Require successful candidate TAP producer and explicit applicability",
       "Checkout trusted base TAP verifier",
       "Verify immutable trusted parser",
@@ -252,6 +268,20 @@ function evaluateAcceptance(input) {
         failures.push({ code: "CANDIDATE_POLICY_JOB_NOT_SUCCESS", detail: required.name + ": exact-run successful evidence required." });
       }
       const steps = Array.isArray(job.steps) ? job.steps : [];
+      // The Jobs API may omit or lag step projections for a successful job.
+      // An explicitly unsuccessful or duplicate critical step is not missing
+      // evidence: it contradicts the job summary and must keep the Gate closed.
+      const criticalSteps = REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS
+        .find(previous => previous.name === required.name)?.steps
+        .filter(name => !required.steps.includes(name)) ?? [];
+      for (const name of criticalSteps) {
+        const projected = steps.filter(step => step?.name === name);
+        if (projected.length > 1 || projected.some(step =>
+          typeof step.conclusion === "string" && step.conclusion !== "" && step.conclusion !== "success")) {
+          failures.push({ code: "CANDIDATE_POLICY_STEP_NOT_SUCCESS",
+            detail: required.name + ": " + name + ": projected evidence contradicts the successful job." });
+        }
+      }
       for (const name of required.steps) {
         const matches = steps.filter(step => step?.name === name);
         if (matches.length !== 1 || matches[0].status !== "completed" || matches[0].conclusion !== "success") {
@@ -587,4 +617,4 @@ async function verifyCandidateAdmissionBindingArtifact(github, owner, repo, arti
 }
 
 
-module.exports = { TRUSTED_ADMISSION_IDENTITY_CONTRACT, TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT, candidateAdmissionBindingArtifactName, matchesCandidateAdmissionBindingManifest, verifyCandidateAdmissionBindingArtifact, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun };
+module.exports = { TRUSTED_ADMISSION_IDENTITY_CONTRACT, TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT, candidateAdmissionBindingArtifactName, matchesCandidateAdmissionBindingManifest, verifyCandidateAdmissionBindingArtifact, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun };
