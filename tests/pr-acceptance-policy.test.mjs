@@ -607,11 +607,12 @@ test("trusted PR acceptance uses one immutable base/head changed-file inventory"
   assert.doesNotMatch(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
   assert.match(source, /isFactoryCandidateAdmissionApplicable\(/);
   assert.match(source, /isFactoryAcceptanceApplicable\(/);
-  assert.doesNotMatch(source, /pullRequestE2EEligible|const factoryRuns = await github\\.paginate/);
-  assert.match(source, /Privileged Windows E2E is accepted only from an owner-triggered/);
-  assert.match(source, /run\\.event === 'workflow_dispatch'/);
-  assert.match(source, /run\\.actor\\?\\.login === owner && run\\.triggering_actor\\?\\.login === owner/);
-  assert.match(source, /'Privileged Factory PR #' \\+ prNumber \\+ ' HEAD ' \\+ headSha/);
+  assert.doesNotMatch(source, /pullRequestE2EEligible/);
+  assert.ok(!source.includes("const factoryRuns = await github.paginate"));
+  assert.ok(source.includes("Privileged Windows E2E is accepted only from an owner-triggered"));
+  assert.ok(source.includes("run.event === 'workflow_dispatch'"));
+  assert.ok(source.includes("run.actor?.login === owner && run.triggering_actor?.login === owner"));
+  assert.ok(source.includes("run.display_title === 'Privileged Factory PR #' + prNumber + ' HEAD ' + headSha"));
 });
 
 test("PR acceptance github-script compiles and shares one changed-file snapshot", async () => {
