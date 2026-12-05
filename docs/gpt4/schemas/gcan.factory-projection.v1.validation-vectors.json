@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "GCAN Factory projection v1 consumer validation vectors",
   "status": "PROPOSED_FIXTURES_NOT_EXECUTED",
-  "description": "Deterministic input catalog for future B consumer validator tests. These fixtures are not implementation or CI evidence. Temporal comparisons use parsed instants. Authorization and cache expectations require consumer integration tests. V-15 confirms provenance is optional and omission is valid when disclosure is not approved. V-16 requires fail-closed validator initialization when strict date-time format checking is not actually registered. V-09 explicitly asserts expiry cache purge and non-resurrection; V-13 uses workspace audience and trusted server-side grant revocation. V-20 covers an already-rendered browser view: revalidate on tab resume/focus and before artifact access, clear client state on revocation or authorization uncertainty, and explicitly avoid claiming instantaneous invalidation for a continuously visible tab without a tested bounded push channel.",
+  "description": "Deterministic input catalog for future B consumer validator tests. These fixtures are not implementation or CI evidence. Temporal comparisons use parsed instants. Authorization and cache expectations require consumer integration tests. V-15 confirms provenance is optional and omission is valid when disclosure is not approved. V-16 requires fail-closed validator initialization when strict date-time format checking is not actually registered. V-09 explicitly asserts expiry cache purge and non-resurrection; V-13 uses workspace audience and trusted server-side grant revocation. V-20 covers an already-rendered browser view: revalidate on tab resume/focus and before artifact access, clear client state on revocation or authorization uncertainty, and explicitly avoid claiming instantaneous invalidation for a continuously visible tab without a tested bounded push channel. V-24 rejects updated_at before published_at; V-25 accepts equality at publication when expiry is later and the injected clock is before expiry.",
   "clock_policy": "Inject the clock; do not sleep or depend on wall-clock time.",
   "expected_results": [
     "ACCEPT",
@@ -621,6 +621,52 @@
         "subsequent_read_cannot_resurrect_stale_content"
       ],
       "guarantee_boundary": "Does_not_assert_instant_invalidation_while_tab_remains_continuously_visible; that requires a separately specified and tested bounded push_invalidation_channel"
+    },
+    {
+      "id": "V-24",
+      "scope": "temporal",
+      "description": "Published receipt update timestamp predates publication",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:30:00+02:00",
+        "updated_at": "2026-12-04T10:00:00+02:00",
+        "expires_at": "2026-12-05T10:00:00+02:00",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "clock": "2026-12-04T12:00:00Z",
+      "expected": "REJECT"
+    },
+    {
+      "id": "V-25",
+      "scope": "temporal",
+      "description": "Published receipt update timestamp equals publication timestamp",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_7f3a",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00+02:00",
+        "updated_at": "2026-12-04T10:00:00+02:00",
+        "expires_at": "2026-12-05T10:00:00+02:00",
+        "provenance": {
+          "producer_release": "fixture-1",
+          "source_commit_sha": "0123456789abcdef0123456789abcdef01234567"
+        },
+        "audience": "member"
+      },
+      "clock": "2026-12-04T12:00:00Z",
+      "expected": "ACCEPT"
     }
   ]
 }
