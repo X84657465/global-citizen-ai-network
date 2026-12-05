@@ -38,6 +38,7 @@ const rules = [
  { title:"展示資料不冒充真實營運", text:"示範數據、尚未連接的 AI／搜尋服務、尚未啟用的獎勵支付與分散式運算都會清楚標示。", icon:ClipboardCheck },
 ];
 const docs = [
+ { title:"最新公開狀態", text:"Main、Factory PR、CI／Admission／Gate 與 Production deployment 的有日期證據快照。", href:"https://github.com/X84657465/global-citizen-ai-network/blob/main/docs/PUBLIC_STATUS.md", icon:Activity },
  { title:"神經智慧體協作模式", text:"六層自主工程閉環、五 GPT 責任邊界、Factory-first、授權執行與驗收標準。", href:"https://github.com/X84657465/global-citizen-ai-network/blob/main/GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md", icon:BrainCircuit },
  { title:"A–P 工程治理規範", text:"A–O 工作線責任、P 橫向治理、版本制度、相容性測試與接收線審核。", href:"https://github.com/X84657465/global-citizen-ai-network/blob/main/docs/engineering-governance.md", icon:GitBranch },
  { title:"版本清單與變更紀錄", text:"查看平台版本、各主線版本、治理狀態與可追溯變更。", href:"https://github.com/X84657465/global-citizen-ai-network/blob/main/versions/manifest.json", icon:Layers3 },
@@ -75,19 +76,19 @@ export default function HomePage() {
      <p>工程順序固定為 A Factory 優先、必要 A→B 銜接、B 產品準備與接棒。其他工作線只處理直接阻擋 A 穩定或 A→B 的卡點；不平均灑資源，不以文件更新冒充功能完成。</p>
     </div>
     <div className={styles.executionStatus}>
-     <div><span>REPOSITORY BASELINE</span><b>480f22e4</b><small>治理提案建立時 main SHA · 非即時 main 狀態</small></div>
+     <div><span>REPOSITORY BASELINE</span><b>c05f0722</b><small>2026-12-05 查證的 Main SHA · 有日期快照</small></div>
      <div><span>RELEASE REGISTRY</span><b>{releaseManifest.overall}</b><small>A {releaseManifest.tracks.A.version} · B {releaseManifest.tracks.B.version}</small></div>
-     <div><span>LIVE CI / DEPLOYMENT</span><b>即時狀態以 GitHub 為準</b><small>本頁不快取或冒充 CI PASS／Production READY</small></div>
+     <div><span>PRODUCTION DEPLOYMENT</span><b>VERCEL · ERROR</b><small>尚未查得 READY 的 Production deployment；詳見下方快照</small></div>
     </div>
     <div className={styles.executionLiveSnapshot}>
-     <div className={styles.executionLiveHeading}><b>最新工程快照 · 2026-11-23 10:59（Asia/Taipei）</b><span>以下是本次查證紀錄，不是即時串流</span></div>
+     <div className={styles.executionLiveHeading}><b>最新工程快照 · 2026-12-05（Asia/Taipei）</b><span>有日期的查證紀錄 · 不是即時串流</span></div>
      <div className={styles.executionLiveGrid}>
-      <article><span>MAIN · 480f22e4</span><b>CI IN_PROGRESS</b><p>Windows Runner quality gates 已 SUCCESS；Supabase/PostgreSQL/RLS 與 Ollama/local execution 仍 PENDING。System Health Recovery 為 SKIPPED，不代表健康恢復成功。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/45100393869" target="_blank" rel="noreferrer">查看 main CI #45100393869 <ArrowUpRight size={13}/></a></article>
-      <article><span>GOVERNANCE PR · #440</span><b>OPEN · NOT MERGED</b><p>提案分支最後查證 HEAD：c1522e33。GPT3 獨立 Review 尚未出現。</p><a href="https://github.com/X84657465/global-citizen-ai-network/pull/440" target="_blank" rel="noreferrer">查看 PR #440 <ArrowUpRight size={13}/></a></article>
-      <article><span>PR EXACT-HEAD CI</span><b>0 JOBS · NOT PASS</b><p>目前 HEAD check-runs 回傳 0 checks；較早的 Run #45102694706 亦回傳 0 jobs。不得標示 CI 通過。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/45102694706" target="_blank" rel="noreferrer">查看候選 CI #45102694706 <ArrowUpRight size={13}/></a></article>
-      <article><span>VERCEL PREVIEW</span><b>NOT FOUND · RATE LIMITED</b><p>此分支尚未找到 Preview deployment；Vercel provider 回報 build-rate-limit，與 GitHub Actions CI 分開判定。</p><a href="https://vercel.com/acmes-projects-3dfbdf35?upgradeToPro=build-rate-limit" target="_blank" rel="noreferrer">查看 Vercel 專案配額 <ArrowUpRight size={13}/></a></article>
+      <article><span>MAIN · c05f0722</span><b>CORE CI · SUCCESS</b><p>Windows 品質關卡與 PostgreSQL／RLS 整合通過。Main CI 的真實 Ollama→Patch→Sandbox→Oracle 任務步驟及額外 Factory Docker／Ollama 工作被 SKIPPED，因此不代表完整 Factory E2E 通過。</p><a href="https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838575" target="_blank" rel="noreferrer">查看 Main Core CI #47532838575 <ArrowUpRight size={13}/></a></article>
+      <article><span>FACTORY PR · #1025</span><b>OPEN · ACCEPTANCE HOLD</b><p>HEAD 6240707e；Factory regression、Preflight、Trusted Admission 已成功；Core CI 尚在執行。Windows Local Loop 為 SKIPPED；既有 Gate 在上游完成前失敗，且尚無獨立 APPROVED。</p><a href="https://github.com/X84657465/global-citizen-ai-network/pull/1025" target="_blank" rel="noreferrer">查看 PR #1025 與最新證據 <ArrowUpRight size={13}/></a></article>
+      <article><span>ACCEPTANCE PR · #1130</span><b>CI / ADMISSION · SUCCESS</b><p>HEAD 2c4e14d9；Core CI 與 Trusted Admission 成功。既有 Gate 在 Core CI 完成前執行，仍需重新評估；目前 0 筆獨立 APPROVED。</p><a href="https://github.com/X84657465/global-citizen-ai-network/pull/1130" target="_blank" rel="noreferrer">查看 PR #1130 與最新證據 <ArrowUpRight size={13}/></a></article>
+      <article><span>VERCEL · PRODUCTION</span><b>ERROR · NOT READY</b><p>最新 Production 部署 dpl_8knhQLJT9Wpj4ocRwDyb7cNYGMxT 指向舊 Main e0b9432，錯誤為 BUILD_FAILED／Resource provisioning failed。新內容尚未代表已上線。</p><a href="https://vercel.com/acmes-projects-3dfbdf35/global-citizen-ai-network/8knhQLJT9Wpj4ocRwDyb7cNYGMxT" target="_blank" rel="noreferrer">查看 Vercel Production 部署 <ArrowUpRight size={13}/></a></article>
      </div>
-     <small>快照來源：GitHub exact-SHA check-runs／workflow jobs／PR metadata 與 Vercel preview lookup。主線或 PR HEAD 前進後，必須重新查證；歷史快照不自動代表最新狀態。</small>
+     <small>證據來源：GitHub Main／PR exact-SHA Actions、workflow jobs、Review API 與 Vercel Production deployment。SKIPPED、上游完成前的 Gate 結果、缺少獨立審查及 Vercel ERROR 均不會標示為驗收通過。</small>
     </div>
     <div className={styles.executionPriority}>
      <article><span>P0 · FIRST</span><h3>A｜Agent Factory V2</h3><p>Scheduler、task state、lease/fencing、Runner、sandbox、preflight、retry/recovery、task/global breaker 隔離，以及自動實作→測試→修復→候選 PR。</p></article>
@@ -255,6 +256,6 @@ export default function HomePage() {
    <section className={styles.docsSection} id="documentation"><div className={styles.docsHeading}><div><div className={styles.sectionEyebrow}>DOCUMENTATION & EVIDENCE</div><h2>網站說明與 GitHub 文件使用同一套定義</h2><p>架構、工作線責任、版本與技術細節以專案文件為準；首頁只呈現易讀摘要與各線入口。</p></div><a className={styles.textLink} href="https://github.com/X84657465/global-citizen-ai-network" target="_blank" rel="noreferrer">前往 GitHub 專案 <ArrowUpRight size={15}/></a></div><div className={styles.docsGrid}>{docs.map(({title,text,href,icon:Icon})=><a href={href} className={styles.docCard} key={title} target="_blank" rel="noreferrer"><span><Icon size={18}/></span><div><b>{title}</b><p>{text}</p></div><ArrowUpRight size={15}/></a>)}</div></section>
    <section className={styles.finalCta}><div className={styles.finalCtaMark}><Globe2 size={23}/></div><div><div className={styles.sectionEyebrow}>BUILD TOGETHER · LEARN TOGETHER</div><h2>讓每一份貢獻，都成為可驗證的進步</h2><p>GCAN 正在持續建置。歡迎先了解產品、檢視 A–O 工作線、P 治理與公開開發紀錄。</p></div><a href="https://github.com/X84657465/global-citizen-ai-network" className={styles.finalCtaButton} target="_blank" rel="noreferrer">查看 GitHub <ArrowRight size={16}/></a></section>
   </main>
-  <footer className={styles.footer}><div className={styles.footerTop}><Link href="/" className={styles.footerBrand}><span><Globe2 size={18}/></span><b>GLOBAL CITIZEN AI NETWORK</b></Link><p>Build Together. Learn Together. Make AI Useful for Everyone.</p></div><div className={styles.footerBottom}><span>© {new Date().getFullYear()} GCAN · Early Development / MVP</span><div><Link href="/workspace">AI 工作空間</Link><Link href="/factory">A 線工廠</Link><Link href="/contribute">全球貢獻中心</Link><a href="https://github.com/X84657465/global-citizen-ai-network" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/X84657465/global-citizen-ai-network/blob/feat/agent-factory-v2/CHANGELOG.md" target="_blank" rel="noreferrer">版本紀錄</a></div></div></footer>
+  <footer className={styles.footer}><div className={styles.footerTop}><Link href="/" className={styles.footerBrand}><span><Globe2 size={18}/></span><b>GLOBAL CITIZEN AI NETWORK</b></Link><p>Build Together. Learn Together. Make AI Useful for Everyone.</p></div><div className={styles.footerBottom}><span>© {new Date().getFullYear()} GCAN · Early Development / MVP</span><div><Link href="/workspace">AI 工作空間</Link><Link href="/factory">A 線工廠</Link><Link href="/contribute">全球貢獻中心</Link><a href="https://github.com/X84657465/global-citizen-ai-network" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/X84657465/global-citizen-ai-network/blob/main/CHANGELOG.md" target="_blank" rel="noreferrer">版本紀錄</a></div></div></footer>
  </div>;
 }

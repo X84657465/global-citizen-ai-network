@@ -6,19 +6,33 @@
 
 **一個結合 AI 服務、全球知識協作、透明貢獻帳本與自願式運算願景的長期平台。**
 
-[產品網站](https://global-citizen-ai-network.vercel.app) · [GitHub 專案](https://github.com/X84657465/global-citizen-ai-network) · [Agent Factory V2（A 線 2.0.84）](https://github.com/X84657465/global-citizen-ai-network/pull/200) · [CI 工作流程](https://github.com/X84657465/global-citizen-ai-network/actions)
+[產品網站](https://global-citizen-ai-network.vercel.app) · [GitHub 專案](https://github.com/X84657465/global-citizen-ai-network) · [Agent Factory V2（A 線 2.0.84；目前候選 PR #1025）](https://github.com/X84657465/global-citizen-ai-network/pull/1025) · [CI 工作流程](https://github.com/X84657465/global-citizen-ai-network/actions)
 
-![CI](https://github.com/X84657465/global-citizen-ai-network/actions/workflows/ci.yml/badge.svg?branch=feat%2Fagent-factory-v2)
+![CI](https://github.com/X84657465/global-citizen-ai-network/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Next.js](https://img.shields.io/badge/Next.js-App%20Platform-111827?logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict%20Engineering-3178C6?logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%7C%20RLS-3FCF8E?logo=supabase&logoColor=white)
 ![Stage](https://img.shields.io/badge/Stage-Early%20Development-orange)
 
-**Release:** `0.3.138` · A 線 Agent Factory V2 `2.0.84` · B 線 GCAN Product `0.1.20` · H 線 Observability `0.1.5` · P 線 Governance `0.1.5` · [版本紀錄](CHANGELOG.md) · [A–P 工程治理](docs/engineering-governance.md) · [A–P 線別架構與責任](docs/engineering-workstreams.md)
+**Release:** `0.3.139` · A 線 Agent Factory V2 `2.0.84` · B 線 GCAN Product `0.1.20` · H 線 Observability `0.1.5` · K 線 Knowledge Base `0.1.2` · P 線 Governance `0.1.5` · [版本紀錄](CHANGELOG.md) · [A–P 工程治理](docs/engineering-governance.md) · [A–P 線別架構與責任](docs/engineering-workstreams.md)
 
 </div>
 
 ---
+
+
+## 最新公開狀態｜2026-12-05（Asia/Taipei）
+
+> 本節是有日期的查證快照，不是即時儀表板。PENDING、IN_PROGRESS、SKIPPED、舊 Gate 結果及缺少獨立審查均不視為驗收通過。
+
+| 項目 | 查證狀態 | 證據 |
+|---|---|---|
+| Main | `c05f0722c3a15bcb180544faec4179ba4c0f4bba`；Core CI SUCCESS | [Main Core CI #47532838575](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838575) |
+| A｜Factory PR #1025 | OPEN；HEAD `6240707ec7437cedd4b7ec81ae96b014f76b1bcf`；Factory regression、Preflight、Trusted Admission SUCCESS；Core CI 尚在執行；Acceptance Gate HOLD，尚無獨立 APPROVED | [PR #1025](https://github.com/X84657465/global-citizen-ai-network/pull/1025) · [CI #47533600564](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600564) · [Admission #47533598203](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533598203) · [Gate #47533598235](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533598235) |
+| Acceptance selector PR #1130 | OPEN；HEAD `2c4e14d970be7328fc1da67d38655d161cfcdd1e`；Core CI 與 Trusted Admission SUCCESS；既有 Gate 是上游 CI 完成前的 HOLD，仍待新一輪 Gate 與獨立審查 | [PR #1130](https://github.com/X84657465/global-citizen-ai-network/pull/1130) · [CI #47533165738](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533165738) · [Admission #47533163749](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533163749) · [Gate #47533163750](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533163750) |
+| 官方網站 Production | **NOT READY**；最近查得部署為 ERROR，尚未確認 READY 的 Production deployment | [Vercel deployment #dpl_8knhQLJT9Wpj4ocRwDyb7cNYGMxT](https://vercel.com/acmes-projects-3dfbdf35/global-citizen-ai-network/8knhQLJT9Wpj4ocRwDyb7cNYGMxT) |
+
+完整證據、限制與更新時間見 [公開狀態紀錄](docs/PUBLIC_STATUS.md)。網站原始碼更新或 Preview 建置成功，都不等於 Production 已更新；Production 必須另以 Vercel READY 部署確認。
 
 
 ## ⚙️ GCAN 最高執行總綱｜Factory-first × 五 GPT 交付閉環
