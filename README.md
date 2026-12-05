@@ -6,9 +6,9 @@
 
 **一個結合 AI 服務、全球知識協作、透明貢獻帳本與自願式運算願景的長期平台。**
 
-[產品網站](https://global-citizen-ai-network.vercel.app) · [GitHub 專案](https://github.com/X84657465/global-citizen-ai-network) · [Agent Factory V2（A 線 2.0.84）](https://github.com/X84657465/global-citizen-ai-network/pull/200) · [CI 工作流程](https://github.com/X84657465/global-citizen-ai-network/actions)
+[產品網站](https://global-citizen-ai-network.vercel.app) · [GitHub 專案](https://github.com/X84657465/global-citizen-ai-network) · [Agent Factory V2 主線 PR #1025](https://github.com/X84657465/global-citizen-ai-network/pull/1025) · [CI 工作流程](https://github.com/X84657465/global-citizen-ai-network/actions)
 
-![CI](https://github.com/X84657465/global-citizen-ai-network/actions/workflows/ci.yml/badge.svg?branch=feat%2Fagent-factory-v2)
+![CI](https://github.com/X84657465/global-citizen-ai-network/actions/workflows/ci.yml/badge.svg?branch=main)
 ![Next.js](https://img.shields.io/badge/Next.js-App%20Platform-111827?logo=next.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict%20Engineering-3178C6?logo=typescript&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%20%7C%20RLS-3FCF8E?logo=supabase&logoColor=white)
@@ -235,16 +235,14 @@ flowchart TB
 核心應用、資料庫流程與 Agent Factory V2 正在持續開發及驗證。網站網址可供查看，但不代表所有功能已正式開放，也不代表已進入正式商業營運。
 </blockquote>
 
-- **目前開發主線：** `feat/agent-factory-v2`
-- **Agent Factory V2：** [PR #134（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/134)
-- **GCAN 產品線：** [PR #137（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/137)
-- **GitHub 專案展示線：** [PR #139（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/139)
-- **第三線預測編碼：** [架構文件](docs/predictive-coding-architecture.md)
-- **第四線深度神經：** [PR #140（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/140) · [架構分支](https://github.com/X84657465/global-citizen-ai-network/tree/feat/deep-neural-core) · [架構文件](https://github.com/X84657465/global-citizen-ai-network/blob/feat/deep-neural-core/docs/deep-neural-architecture.md)
-- **第五線深度研究：** [PR #141（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/141) · [工作台分支](https://github.com/X84657465/global-citizen-ai-network/tree/feat/deep-research-workbench)
-- **五線版本制度：** [VERSION](VERSION) · [版本清單](versions/manifest.json) · [CHANGELOG](CHANGELOG.md)
-- **最新 CI：** [查看 GitHub Actions](https://github.com/X84657465/global-citizen-ai-network/actions)
-- **正式部署：** 尚未宣告完成；高風險發布與正式資料變更保留人工控制。
+- **目前預設主線：** `main` · 最新查核 SHA：`c05f0722c3a15bcb180544faec4179ba4c0f4bba`（2026-12-05）。
+- **Agent Factory V2：** [PR #1025（OPEN / Ready）](https://github.com/X84657465/global-citizen-ai-network/pull/1025)；當前候選 HEAD：`6240707ec7437cedd4b7ec81ae96b014f76b1bcf`。
+- **Main CI：** [Core CI #47532838575 SUCCESS](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838575) · [Rust Clippy #47532838530 SUCCESS](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838530) · [Dependency Scan #47532838559 SUCCESS](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838559)。
+- **Factory 候選驗證：** [Regression #47533600543 SUCCESS](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600543) · [Clippy #47533600604 SUCCESS](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600604)；[Core CI #47533600564 IN_PROGRESS](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600564)、[Trusted Admission #47533598203 IN_PROGRESS](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533598203)。Acceptance Gate #47533598235 的最近一次結果為 HOLD；該次執行早於上述檢查完成，不代表最終驗收。
+- **獨立審查：** #1025 當時為 61 COMMENTED / 0 APPROVED，另有 5 個未解 Review Threads；仍需 GPT3 對最終精確 HEAD 正式審查。
+- **網站部署：** GitHub Main CI 通過不等於網站已更新。Vercel 最近回報 `Deployment rate limited — retry in 24 hours`；新版本網站內容須等 Provider 配額恢復並取得成功部署證據。
+- **版本制度：** [VERSION](VERSION) · [A–P 版本清單](versions/manifest.json) · [CHANGELOG](CHANGELOG.md)。
+- **產品狀態：** 仍為早期開發／MVP 建置與預覽階段；CI 綠燈、候選 PR 或網站可訪問都不等於正式商業營運。
 
 ---
 
@@ -582,19 +580,21 @@ http://localhost:3000
 - [影片分鏡與旁白稿](docs/media/gcan-introduction-storyboard.md)
 - [即時 CI 與開發紀錄](https://github.com/X84657465/global-citizen-ai-network/actions)
 
-### 五線工作台與進度
+### 最新工程狀態快照｜2026-12-05（以 GitHub main 與 exact HEAD 查核）
 
-> D、E 兩線以五線整合分支作為暫時整合基底；CI 已納入此基底分支的 PR 觸發條件，待整合分支合併 main 後再重新核對並調整 base。
+> 本快照不是即時串流；主線與候選分支會持續前進。每次驗收請點開來源，重新確認 SHA、Run／Attempt、Jobs、Review 與部署狀態。
 
-| 線別 | 工作台 | 最新已知狀態 | 入口 |
-|---|---|---|---|
-| A｜Agent Factory V2 | 工廠控制台 | 已修正 DB-backed RLS 測試分流與失敗分類；新 exact-head CI 待驗證 | [PR #134](https://github.com/X84657465/global-citizen-ai-network/pull/134) |
-| B｜GCAN Product | 全球產品平台 | CI 通過；待獨立驗收 | [PR #137](https://github.com/X84657465/global-citizen-ai-network/pull/137) |
-| C｜Predictive Coding | 預測分析工作台 | CSS 修復候選；待 exact-head CI | [PR #139](https://github.com/X84657465/global-citizen-ai-network/pull/139) |
-| D｜Deep Neural | 深度神經工作台 | 互動功能候選；待 exact-head CI | [PR #140](https://github.com/X84657465/global-citizen-ai-network/pull/140) |
-| E｜Deep Research | 深度研究工作台 | 介面候選；待 CI 確認 | [PR #141](https://github.com/X84657465/global-citizen-ai-network/pull/141) |
+| 範圍 | 目前狀態 | 可核對來源 |
+|---|---|---|
+| Repository Main | `main` 受保護；SHA `c05f0722c3a15bcb180544faec4179ba4c0f4bba`。Core CI、Clippy、Dependency Scan 均 SUCCESS。 | [Main CI](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838575) · [Clippy](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838530) · [Dependency Scan](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838559) |
+| A｜Agent Factory V2 | PR #1025 OPEN / Ready；HEAD `6240707ec7437cedd4b7ec81ae96b014f76b1bcf`。Factory regression 與 Clippy SUCCESS；Core CI、Trusted Candidate Admission 尚在執行；Factory Local Loop companion workflow 為 SKIPPED。最近一次 Gate HOLD 尚未等到完整檢查結果。 | [PR #1025](https://github.com/X84657465/global-citizen-ai-network/pull/1025) · [Factory regression](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600543) · [Core CI](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600564) · [Trusted Admission](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533598203) |
+| B｜GCAN Product | 版本清單登錄 B `0.1.20` / active；產品仍依 Factory→B 門檻與 MVP 驗收逐步準備，不宣稱全面正式開放。 | [版本清單](versions/manifest.json) · [B 產品章程](docs/GCAN_B_LINE_LEAD_CHARTER.md) |
+| C–E｜研究與智慧工作線 | 版本清單登錄為 implementation-candidate；需依各自精確 PR、測試與接收證據判定，不以版本號視為正式發布。 | [A–P 版本清單](versions/manifest.json) · [工作線架構](docs/engineering-workstreams.md) |
+| F–O｜專業能力與生態工作線 | 版本清單維持 planned；依需求與前置能力分階段啟動，不能把路線圖當成已部署能力。 | [A–P 版本清單](versions/manifest.json) |
+| P｜Governance | 版本清單登錄 `0.1.5` / implementation-candidate；跨線治理與驗收輔助仍須遵守正式審查權責。 | [A–P 版本清單](versions/manifest.json) · [工程治理](docs/engineering-governance.md) |
+| 官方網站部署 | GitHub Main CI SUCCESS 不代表 Vercel 部署成功；最新 Provider 狀態為 deployment rate limited，線上內容可能落後於 Repository。 | [Vercel 專案狀態](https://vercel.com/acmes-projects-3dfbdf35?upgradeToPro=build-rate-limit) · [官方網站](https://global-citizen-ai-network.vercel.app) |
 
-> CI 通過不等於正式上線；示範資料、未連接的外部服務與開發中功能都必須清楚標示。
+> **發布原則：** 每一項對外能力都要區分規劃、實作、測試、獨立驗收與正式部署；PENDING、SKIPPED、Gate HOLD、部署配額失敗都不能標示為 PASS 或已上線。
 
 ## 🧠 五線協作與持續學習
 
