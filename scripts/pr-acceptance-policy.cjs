@@ -456,6 +456,14 @@ function matchesPullRequestRun(run, pull, associatedPulls) {
   return samePull.length === 1 && matchesIdentity(samePull[0]);
 }
 
+function isNoopSkippedWorkflowRun(run, jobs) {
+  return run?.status === "completed" &&
+    run?.conclusion === "skipped" &&
+    Array.isArray(jobs) &&
+    jobs.length > 0 &&
+    jobs.every(job => job?.status === "completed" && job?.conclusion === "skipped");
+}
+
 function matchesTrustedCandidateAdmissionRun(run, identity) {
   const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
   if (typeof run?.display_title === "string" &&
