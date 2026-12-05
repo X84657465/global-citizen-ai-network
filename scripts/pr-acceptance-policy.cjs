@@ -458,6 +458,8 @@ function matchesPullRequestRun(run, pull, associatedPulls) {
 
 function matchesTrustedCandidateAdmissionRun(run, identity) {
   const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
+  if (typeof run?.display_title === "string" &&
+      run.display_title.startsWith("Factory Trusted Candidate Admission metadata-only — ")) return false;
   if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
       run.head_branch !== headRef ||
       normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||

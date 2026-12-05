@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createProjectApiHandlers } from "../lib/projects/project-api-handlers.ts";
@@ -7,6 +8,11 @@ const MEMBER_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const MEMBER_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const PROJECT_A = "11111111-1111-4111-8111-111111111111";
 const PROJECT_B = "22222222-2222-4222-8222-222222222222";
+
+const routePath = new URL("../app/api/projects/route.ts", import.meta.url);
+const routeSource = readFileSync(routePath, "utf8");
+const itemRoutePath = new URL("../app/api/projects/[id]/route.ts", import.meta.url);
+const itemRouteSource = readFileSync(itemRoutePath, "utf8");
 
 function makeHarness({ userId = MEMBER_A, authenticated = true, configured = true, queryError = null } = {}) {
   const rows = [
@@ -255,4 +261,16 @@ test("PATCH rejects non-string descriptions without mutating the project", async
     assert.equal(response.status, 400);
     assert.equal(rows.find((row) => row.id === PROJECT_A).description, originalDescription);
   }
+});
+
+
+test("project routes stay dynamic and delegate to the owner-scoped handlers", () => {
+  for (const source of [routeSource, itemRouteSource]) {
+    assert.match(source, /export const dynamic = "force-dynamic"/);
+    assert.match(source, /createProjectApiHandlers\(\{/);
+  }
+  assert.match(routeSource, /return handlers\.GET\(request\)/);
+  assert.match(routeSource, /return handlers\.POST\(request\)/);
+  assert.match(itemRouteSource, /return handlers\.PATCH\(request, context\)/);
+  assert.match(itemRouteSource, /return handlers\.DELETE\(request, context\)/);
 });

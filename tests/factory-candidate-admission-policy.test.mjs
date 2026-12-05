@@ -140,11 +140,11 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
   // JSON string syntax is the YAML double-quoted scalar subset used here. This
   // test also runs in a TAP job without npm dependencies.
   const runNameExpression = JSON.parse(scalar);
-  assert.ok(runNameExpression.startsWith("${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'METADATA-ONLY "),
+  assert.match(runNameExpression, /github\.event\.action == 'edited' && !github\.event\.changes\.base\.ref\.from/,
     "only eligible metadata edits receive the explicit marker");
-  assert.ok(runNameExpression.endsWith("BASE ${{ github.event.pull_request.base.sha }}"),
+  assert.match(runNameExpression, /Factory Trusted Candidate Admission metadata-only/);
+  assert.ok(runNameExpression.includes("github.event.pull_request.base.sha"),
     "candidate identity is bound to the immutable event base SHA");
-  assert.match(workflow, /github\.event\.action == 'edited' && !github\.event\.changes\.base\.ref\.from && 'METADATA-ONLY/);
   const admissionJobStart = workflow.indexOf("  windows-candidate-admission:");
   const trustedTapJobStart = workflow.indexOf("  windows-trusted-tap-verification:", admissionJobStart);
   assert.ok(admissionJobStart >= 0 && trustedTapJobStart > admissionJobStart,

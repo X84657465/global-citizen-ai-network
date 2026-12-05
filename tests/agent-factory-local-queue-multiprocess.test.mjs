@@ -83,10 +83,10 @@ test("independent Node processes share SQLite claim fencing and recover a crashe
 });
 
 
-function spawnHeldWorker(databasePath, workerId) {
+function spawnHeldWorker(databasePath, workerId, nowMs) {
   const source = `
     import { createLocalFactoryQueue } from ${JSON.stringify(queueModuleUrl)};
-    const queue = createLocalFactoryQueue({ databasePath: process.env.GCAN_FACTORY_DB, leaseMs: 1000 });
+    const queue = createLocalFactoryQueue({ databasePath: process.env.GCAN_FACTORY_DB, leaseMs: 1000, now: () => Number(process.env.GCAN_FACTORY_TEST_NOW_MS) });
     const task = queue.claim(process.env.GCAN_WORKER_ID);
     if (!task) process.exit(3);
     process.stdout.write(JSON.stringify({ id: task.id, lease_token: task.lease_token }) + "\\n");
@@ -94,7 +94,7 @@ function spawnHeldWorker(databasePath, workerId) {
   `;
   const child = spawn(process.execPath, ["--input-type=module", "-e", source], {
     cwd: repositoryRoot,
-    env: { ...process.env, GCAN_FACTORY_DB: databasePath, GCAN_WORKER_ID: workerId },
+    env: { ...process.env, GCAN_FACTORY_DB: databasePath, GCAN_WORKER_ID: workerId, GCAN_FACTORY_TEST_NOW_MS: String(nowMs) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   return new Promise((resolve, reject) => {
@@ -128,7 +128,8 @@ function spawnHeldWorker(databasePath, workerId) {
 test("force-killed Worker is recovered after SQLite is closed and reopened", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "gcan-crash-recovery-"));
   const databasePath = join(directory, "crash-recovery.sqlite");
-  let queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000 });
+  let nowMs = Date.parse("2026-01-01T00:00:00.000Z");
+  let queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000, now: () => nowMs });
   t.after(() => {
     queue?.close();
     rmSync(directory, { recursive: true, force: true });
@@ -138,7 +139,7 @@ test("force-killed Worker is recovered after SQLite is closed and reopened", asy
   queue.close();
   queue = null;
 
-  const { child, claim } = await spawnHeldWorker(databasePath, "worker-that-will-be-killed");
+  const { child, claim } = await spawnHeldWorker(databasePath, "worker-that-will-be-killed", nowMs);
   assert.equal(claim.id, task.id);
   const exited = new Promise((resolve) => child.once("close", (code, signal) => resolve({ code, signal })));
   assert.equal(child.kill("SIGKILL"), true, "the live Worker process must be force-terminated");
@@ -146,9 +147,9 @@ test("force-killed Worker is recovered after SQLite is closed and reopened", asy
   assert.ok(termination.code !== 0 || termination.signal !== null,
     "the Worker must not exit through its normal success path");
 
-  await new Promise((resolve) => setTimeout(resolve, 1100));
+  nowMs += 1001;
 
-  queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000 });
+  queue = createLocalFactoryQueue({ databasePath, leaseMs: 1000, now: () => nowMs });
   const recovered = queue.claim("worker-after-process-restart");
   assert.equal(recovered?.id, task.id, "a fresh SQLite connection must recover and reclaim the abandoned task");
   assert.equal(recovered.lease_expiries, 1, "the expired lease recovery must be persisted");

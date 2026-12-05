@@ -478,6 +478,11 @@ jobs:
 
             const sameRepoOwner = pr.head.repo?.full_name === owner + '/' + repo && pr.user?.login === owner;
             const legacyFactoryPR = [706, 710].includes(prNumber);
+            // Reconstruct PR-event evidence only when the trusted gate at this PR's
+            // recorded merge base still contained the legacy exception. Newer
+            // dispatch-only gates must not inherit that exception during audit.
+            const historicalPullRequestFactoryEvidenceAllowed = legacyFactoryPR &&
+              historicalGate?.includes('const pullRequestE2EEligible = [706, 710].includes(prNumber)');
             const migrationOnly = historicalGate?.includes('migrationOnlyOwnerPr') &&
               admissionFilesComplete && sameRepoOwner && !legacyFactoryPR &&
               admissionChangedPaths.length > 0 &&
@@ -494,7 +499,7 @@ jobs:
               const requiredJobNames = [REQUIRED_FACTORY_JOB];
               const requiredSteps = [{ name: REQUIRED_FACTORY_JOB, steps: REQUIRED_FACTORY_STEPS }];
               const candidates = [];
-              if (sameRepoOwner && legacyFactoryPR) {
+              if (sameRepoOwner && historicalPullRequestFactoryEvidenceAllowed) {
                 const pullAttempt = await selectPreMergeAttempt({ workflow: factoryWorkflow, workflowPath,
                   event: 'pull_request', headSha, headBranch: pr.head.ref, evidenceBaseSha: headSha, requiredJobNames, requiredSteps });
                 candidates.push({ ...pullAttempt, event: 'pull_request' });
