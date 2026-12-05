@@ -39,34 +39,48 @@ export interface FPGIntegrationAssessment {
   readonly deploymentAuthorized: false;
 }
 
+function snapshotIntegrationRoot(value: unknown): Record<string, unknown> | null {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  try {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) return null;
+    const keys = Reflect.ownKeys(value);
+    if (keys.some((key) => typeof key !== "string" || !["security", "release"].includes(key))) return null;
+    if (!keys.includes("security") || !keys.includes("release")) return null;
+
+    const snapshot = Object.create(null) as Record<string, unknown>;
+    for (const key of keys as string[]) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) return null;
+      snapshot[key] = descriptor.value;
+    }
+    return snapshot;
+  } catch {
+    return null;
+  }
+}
+
 export function assessFPGIntegrationEvidence(
   bundle: FPGIntegrationEvidenceBundle,
 ): FPGIntegrationAssessment {
-  if (!bundle || !bundle.security || !bundle.release) {
-    throw new TypeError("F–G security and release evidence bundles are required.");
+  const input = snapshotIntegrationRoot(bundle);
+  if (!input) {
+    throw new TypeError("F–G security and release evidence bundles must be plain own-data records.");
   }
 
-  const security = assessFPSecurityEvidence(bundle.security);
-  const release = assessGExactHeadEvidence(bundle.release);
+  const security = assessFPSecurityEvidence(input.security as FPSecurityEvidenceBundle);
+  const release = assessGExactHeadEvidence(input.release as GAcceptanceBundle);
 
   const candidateMatches =
-    bundle.security.candidateRepository === bundle.release.candidateRepository &&
-    bundle.security.candidateSha.toLowerCase() === bundle.release.candidateSha.toLowerCase() &&
-    bundle.security.pullRequestNumber === bundle.release.pullRequestNumber;
+    security.candidateRepository === release.candidateRepository &&
+    security.candidateSha.toLowerCase() === release.candidateSha.toLowerCase() &&
+    security.pullRequestNumber === release.pullRequestNumber;
 
-  const firstSecurityRecord = bundle.security.evidence[0];
-  const sharedRun = firstSecurityRecord
-    ? {
-        runId: firstSecurityRecord.ci.runId,
-        runAttempt: firstSecurityRecord.ci.runAttempt,
-      }
-    : null;
-
+  const sharedRun = security.ciRun;
   const runMatches = Boolean(
     sharedRun &&
     sharedRun.runId === release.runId &&
-    sharedRun.runAttempt === release.runAttempt &&
-    firstSecurityRecord?.ci.headSha.toLowerCase() === release.candidateSha.toLowerCase(),
+    sharedRun.runAttempt === release.runAttempt,
   );
 
   const status = security.status === "blocked" || release.status === "blocked"
@@ -87,9 +101,9 @@ export function assessFPGIntegrationEvidence(
 
   return Object.freeze({
     schemaVersion: "1",
-    candidateRepository: bundle.release.candidateRepository,
-    candidateSha: bundle.release.candidateSha,
-    pullRequestNumber: bundle.release.pullRequestNumber,
+    candidateRepository: release.candidateRepository,
+    candidateSha: release.candidateSha,
+    pullRequestNumber: release.pullRequestNumber,
     status,
     reason,
     security,
