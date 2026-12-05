@@ -48,7 +48,7 @@ A receipt may contain only the following allowlisted fields:
 | `summary` | bounded string | Human-readable sanitized outcome summary; no raw prompts, logs, paths, secrets, or personal data. |
 | `artifact_refs` | array | Optional opaque references to separately authorized, sanitized product artifacts; no direct Factory storage URLs. |
 | `published_at` | RFC 3339 timestamp | Time the receipt was published, not task execution telemetry. |
-| `updated_at` | RFC 3339 timestamp | Time the public receipt representation last changed. |
+| `updated_at` | RFC 3339 timestamp (required) | Required for both published receipts and withdrawal tombstones. For a published receipt, it records when the public representation last changed and must be at or before `expires_at`; for a withdrawal tombstone, it records the withdrawal time. |
 | `expires_at` | RFC 3339 timestamp (required, non-null) | Every receipt has an explicit finite expiry. It must be later than `published_at`; `updated_at` must not exceed it. Expired receipts are not served. v1 does not support indefinite or policy-inferred retention. |
 | `provenance` | optional object | Producer release identifier and exact source commit SHA, only when each member is explicitly approved for disclosure. Omission is valid and must not be interpreted as missing publication or execution evidence. |
 | `audience` | enum | `member`, `workspace`, or `public`; audience is enforced server-side, never trusted from caller input. |
