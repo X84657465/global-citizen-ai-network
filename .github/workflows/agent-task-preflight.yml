@@ -870,6 +870,10 @@ jobs:
           if (-not (Test-Path $scratch -PathType Container)) { throw "Disposable scratch workspace is missing." }
           $imageDigest = "node@sha256:01b8b70140312dbece7b4b0a802eee55558165fbc2086ca3fd4dce66a5401c38"
           $workspaceMount = "type=bind,source=$scratch,target=/workspace"
+          # Default every pre-candidate prerequisite failure to system scope.
+          # Only the later isolated candidate-container classifier may override this to task scope.
+          if (-not $env:GITHUB_ENV) { throw "GITHUB_ENV is required to record prerequisite failure scope." }
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "AGENT_FACTORY_FAILURE_SCOPE=system" + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
           # A broken operator-owned image is infrastructure failure, not candidate test failure.
           & docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 256m --user 1000:1000 $imageDigest git --version
           $gitProbeExitCode = $LASTEXITCODE
