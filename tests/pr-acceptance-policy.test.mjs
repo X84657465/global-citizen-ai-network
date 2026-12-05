@@ -1243,6 +1243,15 @@ test("post-merge audit selects a valid historical admission on page two after 10
     display_title: "METADATA-ONLY — " + historical.display_title,
     created_at: "2026-12-05T20:00:00Z" };
   assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun(newerMetadataOnly), true);
+  assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun({
+    ...newerMetadataOnly, event: "workflow_dispatch"
+  }), false, "metadata marker on another event must not be treated as a PR metadata-only run");
+  assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun({
+    ...newerMetadataOnly, path: ".github/workflows/other.yml"
+  }), false, "metadata marker on another workflow must not be excluded");
+  assert.equal(isMetadataOnlyTrustedCandidateAdmissionRun({
+    ...newerMetadataOnly, display_title: historical.display_title
+  }), false, "an unmarked run must remain eligible even when its identity matches");
   assert.equal((await selectCandidateAdmissionRun([newerMetadataOnly, historical], identity, pick))?.id, historical.id,
     "a marked metadata-only run must not shadow valid exact-identity evidence");
   assert.equal(await selectCandidateAdmissionRun([newerMetadataOnly], identity, pick), null,
