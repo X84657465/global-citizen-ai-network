@@ -2014,3 +2014,49 @@ test("post-merge audit mirrors strict deployed trusted-admission identity policy
   assert.match(audit, /: await selectCandidateAdmissionRun\(admissionRuns, admissionIdentity/);
   assert.match(audit, /const newest = \[\.\.\.matchingRuns\]\.sort/);
 });
+
+test("merge audit keeps the newest failed pre-merge run authoritative over an older success", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const selectPreMergeAttempt =");
+  const end = source.indexOf("const mergeSha =", start);
+  assert.ok(start >= 0 && end > start);
+  const head = "a".repeat(40);
+  const older = { id: 42, head_sha: head, head_branch: "candidate", event: "pull_request",
+    path: ".github/workflows/ci.yml", run_attempt: 1,
+    pull_requests: [{ number: 1000, head: { ref: "candidate", repo: { id: 42 } },
+      base: { ref: "main", repo: { id: 42 } } }] };
+  const newer = { ...older, id: 43, created_at: "2026-12-03T03:00:00Z" };
+  const workflowRuns = [newer, older];
+  const job = (runId, conclusion) => ({ name: "quality", run_id: runId, run_attempt: 1,
+    head_sha: head, status: "completed", conclusion, completed_at: "2026-12-02T03:30:00Z", steps: [] });
+  const github = {
+    rest: {
+      actions: {
+        listWorkflowRuns: async () => ({ data: { workflow_runs: workflowRuns } }),
+        listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: {
+          jobs: [job(run_id, run_id === newer.id ? "failure" : "success")]
+        } }),
+      },
+    },
+    request: async (_, { run_id }) => ({ data: {
+      id: run_id, head_sha: head, path: ".github/workflows/ci.yml", event: "pull_request",
+      run_attempt: 1, status: "completed", conclusion: run_id === newer.id ? "failure" : "success",
+      run_started_at: run_id === newer.id ? "2026-12-02T03:00:00Z" : "2026-12-02T02:00:00Z",
+      updated_at: run_id === newer.id ? "2026-12-02T03:40:00Z" : "2026-12-02T02:30:00Z",
+    } }),
+  };
+  const select = new Function("github", "owner", "repo", "pr", "evidenceCutoff",
+    "matchesRequiredJobName", "matchesPullRequestRun", "isMetadataOnlyCiRun",
+    "normalizeWorkflowPath", "core", source.slice(start, end) + "return selectPreMergeAttempt;")(
+      github, "owner", "repo",
+      { number: 1000, head: { sha: head, ref: "candidate", repo: { id: 42 } },
+        base: { ref: "main", repo: { id: 42 } } },
+      Date.parse("2026-12-02T04:00:00Z"),
+      (expected, actual) => expected === actual,
+      () => true, () => false, value => value, { warning() {} });
+  const result = await select({ workflow: { id: 7 }, workflowPath: ".github/workflows/ci.yml",
+    event: "pull_request", headSha: head, headBranch: "candidate", requiredJobNames: ["quality"] });
+  assert.equal(result.runId, newer.id);
+  assert.equal(result.conclusion, "failure");
+});
