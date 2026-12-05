@@ -1383,3 +1383,36 @@ test("local patch generation prompt includes an executable minimal ESM test temp
   assert.ok(source.includes("const contents = readFileSync(new URL"));
   assert.ok(source.includes("Do not use undeclared variables, test context helpers, or additional imports."));
 });
+
+
+test("Ollama HTTP 5xx errors expose only a bounded allowlisted provider failure category", async () => {
+  const originalModel = process.env.GCAN_OLLAMA_MODEL;
+  process.env.GCAN_OLLAMA_MODEL = "test-model";
+  const providerMessage = "model runner has unexpectedly stopped, this may be due to resource limitations or an internal error";
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) {
+      return { ok: true, status: 200, json: async () => ({ models: [{ name: "test-model", size: 1 }] }) };
+    }
+    return {
+      ok: false,
+      status: 500,
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(JSON.stringify({ error: providerMessage })));
+          controller.close();
+        },
+      }),
+    };
+  };
+  try {
+    await assert.rejects(generateLocalFactoryPlan({ task: task(), fetchImpl }), (error) => {
+      assert.equal(error.scope, "system");
+      assert.match(error.message, /provider_error=model_runner_failure/);
+      assert.doesNotMatch(error.message, /model runner has unexpectedly stopped/);
+      return true;
+    });
+  } finally {
+    if (originalModel === undefined) delete process.env.GCAN_OLLAMA_MODEL;
+    else process.env.GCAN_OLLAMA_MODEL = originalModel;
+  }
+});
