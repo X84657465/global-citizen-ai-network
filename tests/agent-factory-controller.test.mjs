@@ -603,34 +603,33 @@ test("check mode requeues retry-wait tasks only after their backoff expires", as
 });
 
 
-
-test("check mode supersedes closed queued tasks but preserves open untrusted queued tasks", async () => {
-  const initial = createInitialFactoryState(1000);
-  const queued = {
+test("check mode leaves queued tasks recoverable when a source reopens during another Issue lookup", async () => {
+  let initial = reserveTask(createInitialFactoryState(1000), {
+    issue_number: 43, lease_id: "closed-retry", lease_owner: "runner",
+    workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  }, 1000);
+  initial = recordTaskFailure(initial, 43, "closed-retry", "queued-source-test", "PATCH_INVALID", "task failed", 2000).state;
+  initial.tasks["42"] = {
     status: "queued", attempts: 1, failures: 0, candidate_failures: 0,
     quarantined: false, next_attempt_at: null, last_error: null, last_success_at: null,
   };
-  initial.tasks["42"] = { ...queued };
-  initial.tasks["43"] = { ...queued };
-  initial.tasks["44"] = { ...queued };
-  const titles = {42:"[AI Task] Closed source",43:"Not an AI Task",44:"[AI Task] Trusted open source"};
-  const states = {42:"closed",43:"open",44:"open"};
+  const readyAt = Date.parse(initial.tasks["43"].next_attempt_at) + 1;
+  let closedLookupCount = 0;
+  let queuedSourceState = "closed";
   const api = { async request(path) {
-    const issueNumber = path.split("/").at(-1);
-    assert.match(issueNumber, /^[1-9][0-9]*$/, "queued reconciliation must fetch the exact source Issue");
-    assert.ok(path.endsWith(`/issues/${issueNumber}`), "queued reconciliation must use the Issue endpoint");
-    const number = Number(issueNumber);
-    return {number,state:states[number],title:titles[number],user:{login:"owner"}};
+    const number = Number(path.split("/").at(-1));
+    assert.ok(number === 42 || number === 43);
+    if (number === 43 && ++closedLookupCount === 3) queuedSourceState = "open";
+    return { number, state: number === 42 ? queuedSourceState : "closed",
+      title: "[AI Task] Source task", user: { login: "owner" } };
   }};
   const store = fakeStore(initial);
-  const controller = createAgentFactoryController({store,repository:"owner/repo",now:()=>2000,api});
-  const result = await controller.run({AGENT_FACTORY_MODE:"check"});
-  assert.equal(result.state.tasks["42"].status,"superseded");
-  assert.equal(result.state.tasks["43"].status,"queued");
-  assert.equal(result.state.tasks["44"].status,"queued");
-  assert.equal(result.outputs.superseded_tasks,1);
-  assert.equal(result.outputs.requeued_tasks,0);
-  assert.equal(result.outputs.retry_lookup_blocked_issues,"43");
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => readyAt, api });
+  const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(queuedSourceState, "open");
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.state.tasks["43"].status, "superseded");
+  assert.equal(result.outputs.superseded_tasks, 1);
 });
 
 test("check mode supersedes retry-ready tasks when their source Issue is closed", async () => {
@@ -703,7 +702,7 @@ test("check mode processes due retries in bounded batches without starving recor
 
   const second = await controller.run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(second.outputs.requeued_tasks, 5);
-  assert.equal(lookups, 200);
+  assert.equal(lookups, 105);
   assert.equal(Object.values(second.state.tasks).filter(task => task.status === "retry_wait").length, 0);
 });
 

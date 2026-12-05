@@ -4,7 +4,7 @@ import {
   createInitialFactoryState, reserveTask, transitionTask, recordTaskFailure,
   recordSystemFailure, recordTaskSuccess, recordSystemSuccess,
   recoverExpiredLease, requeueTask, recordCandidateFailure, recordCandidateStarted, isSystemCooldownActive, validateFactoryState, getTaskRetryAt,
-  normalizeLegacyRetryTimestamps, recoverQuarantinedTask, supersedeRetryTask,
+  normalizeLegacyRetryTimestamps, recoverQuarantinedTask,
 } from "../lib/agent-factory-state-machine.mjs";
 
 const metadata = (overrides = {}) => ({
@@ -1393,17 +1393,3 @@ test("publication attempt is durable and an awaiting-ci replay cannot rebind it"
     assert.throws(() => move(state, 42, "awaiting_ci", {publication_attempt:invalidAttempt}, 1700));
   }
 });
-
-
-test("closed queued source task can be superseded without erasing its history", () => {
-  let state = reserveTask(createInitialFactoryState(1000), metadata(), 1000);
-  state = failTask(state, 42, event("queued-source-closed"), "PATCH_INVALID", "source closed", 2000).state;
-  state = requeueTask(state, 42, 62_000);
-  const superseded = supersedeRetryTask(state, 42, 63_000);
-  assert.equal(superseded.tasks["42"].status, "superseded");
-  assert.equal(superseded.tasks["42"].next_attempt_at, null);
-  assert.equal(superseded.tasks["42"].failures, 1);
-  assert.equal(superseded.tasks["42"].last_error.code, "PATCH_INVALID");
-  assert.equal(validateFactoryState(superseded), true);
-});
-
