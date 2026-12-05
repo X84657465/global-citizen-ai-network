@@ -1969,3 +1969,17 @@ test("Main Merge Audit preserves legacy PR-event E2E only when the recorded hist
   });
   assert.match(source, /if \(sameRepoOwner && historicalPullRequestFactoryEvidenceAllowed\)/);
 });
+
+
+test("post-merge audit mirrors strict deployed trusted-admission identity policy", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+
+  assert.match(audit, /matchesTrustedCandidateAdmissionAssociationRun/);
+  assert.match(audit, /hasTrustedCandidateAdmissionTopLevelIdentity/);
+  assert.match(audit, /selectStructuredCandidateAdmissionRun\(admissionRuns, admissionIdentity/);
+  assert.match(audit, /const strictAdmissionAudit = historicalGate\?\.includes\('matchesTrustedCandidateAdmissionAssociationRun'\)/);
+  assert.match(audit, /identityComplete: selectedAdmissionAttempt\?\.identityComplete !== false/);
+  assert.match(audit, /candidateAdmission\.identityComplete === false/);
+  assert.match(audit, /TRUSTED_ADMISSION_IDENTITY_INCOMPLETE/);
+});
