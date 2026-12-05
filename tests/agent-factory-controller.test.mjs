@@ -603,6 +603,35 @@ test("check mode requeues retry-wait tasks only after their backoff expires", as
 });
 
 
+test("check mode leaves queued tasks recoverable when a source reopens during another Issue lookup", async () => {
+  let initial = reserveTask(createInitialFactoryState(1000), {
+    issue_number: 43, lease_id: "closed-retry", lease_owner: "runner",
+    workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  }, 1000);
+  initial = recordTaskFailure(initial, 43, "closed-retry", "queued-source-test", "PATCH_INVALID", "task failed", 2000).state;
+  initial.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 0, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null, last_error: null, last_success_at: null,
+  };
+  const readyAt = Date.parse(initial.tasks["43"].next_attempt_at) + 1;
+  let closedLookupCount = 0;
+  let queuedSourceState = "closed";
+  const api = { async request(path) {
+    const number = Number(path.split("/").at(-1));
+    assert.ok(number === 42 || number === 43);
+    if (number === 43 && ++closedLookupCount === 3) queuedSourceState = "open";
+    return { number, state: number === 42 ? queuedSourceState : "closed",
+      title: "[AI Task] Source task", user: { login: "owner" } };
+  }};
+  const store = fakeStore(initial);
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => readyAt, api });
+  const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(queuedSourceState, "open");
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.state.tasks["43"].status, "superseded");
+  assert.equal(result.outputs.superseded_tasks, 1);
+});
+
 test("check mode supersedes retry-ready tasks when their source Issue is closed", async () => {
   let state = reserveTask(createInitialFactoryState(1000), {
     issue_number: 42, lease_id: "lease-closed-retry", lease_owner: "runner",
@@ -782,7 +811,9 @@ test("check mode recovers an expired lease only after the workflow is confirmed 
   const store = fakeStore(state);
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
   });
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(result.outputs.lease_recovered, true);
@@ -821,6 +852,9 @@ test("restart recovers one durable reservation when the shared lease expires aft
   const createController = () => createAgentFactoryController({
     store: restarted, repository, now: () => now,
     api: { async request(path) {
+      if (path.endsWith("/issues/42")) {
+        return { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } };
+      }
       assert.equal(path, "/repos/owner/repo/actions/runs/123456");
       observed.push(path);
       return workflow;
@@ -891,7 +925,9 @@ test("check mode retries lease recovery after the durable state write fails", as
   const store = fakeStore(state, { failWriteAt: 1 });
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
   });
 
   await assert.rejects(controller.run({ AGENT_FACTORY_MODE: "check" }), /injected state write failure/);
@@ -936,7 +972,9 @@ test("check mode recovers an expired lease after a later workflow attempt is con
   const store = fakeStore(state);
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 2 }) },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 2 }) },
   });
 
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
@@ -974,7 +1012,9 @@ test("check mode fails closed when GitHub reports an attempt older than the acti
   const store = fakeStore(state);
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : ({ id: 123456, status: "completed", conclusion: "failure", run_attempt: 1 }) },
   });
 
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
@@ -1589,7 +1629,9 @@ test("check mode keeps an expired lease while a newer rerun attempt is active, t
   let workflow = { id: 123456, status: "in_progress", conclusion: null, run_attempt: 2 };
   const controller = createAgentFactoryController({
     store, repository: "owner/repo", now: () => 62_000,
-    api: { request: async () => workflow },
+    api: { request: async (path) => path.endsWith("/issues/42")
+      ? { number: 42, state: "open", title: "[AI Task] Recovery fixture", user: { login: "owner" } }
+      : workflow },
   });
 
   const running = await controller.run({ AGENT_FACTORY_MODE: "check" });
