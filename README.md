@@ -21,18 +21,22 @@
 ---
 
 
-## 最新公開狀態｜2026-12-05（Asia/Taipei）
+## 最新公開狀態｜2026-12-05（台灣時間）
 
 > 本節是有日期的查證快照，不是即時儀表板。PENDING、IN_PROGRESS、SKIPPED、舊 Gate 結果及缺少獨立審查均不視為驗收通過。
 
 | 項目 | 查證狀態 | 證據 |
 |---|---|---|
 | Main | `c05f0722c3a15bcb180544faec4179ba4c0f4bba`；Core CI SUCCESS | [Main Core CI #47532838575](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532838575) |
-| A｜Factory PR #1025 | OPEN；HEAD `6240707ec7437cedd4b7ec81ae96b014f76b1bcf`；Factory regression、Preflight、Trusted Admission SUCCESS；Core CI 尚在執行；Acceptance Gate HOLD，尚無獨立 APPROVED | [PR #1025](https://github.com/X84657465/global-citizen-ai-network/pull/1025) · [CI #47533600564](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600564) · [Admission #47533598203](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533598203) · [Gate #47533598235](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533598235) |
-| Acceptance selector PR #1130 | OPEN；HEAD `2c4e14d970be7328fc1da67d38655d161cfcdd1e`；Core CI 與 Trusted Admission SUCCESS；既有 Gate 是上游 CI 完成前的 HOLD，仍待新一輪 Gate 與獨立審查 | [PR #1130](https://github.com/X84657465/global-citizen-ai-network/pull/1130) · [CI #47533165738](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533165738) · [Admission #47533163749](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533163749) · [Gate #47533163750](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533163750) |
-| 官方網站 Production | **NOT READY**；最近查得部署為 ERROR，尚未確認 READY 的 Production deployment | [Vercel deployment #dpl_8knhQLJT9Wpj4ocRwDyb7cNYGMxT](https://vercel.com/acmes-projects-3dfbdf35/global-citizen-ai-network/8knhQLJT9Wpj4ocRwDyb7cNYGMxT) |
+| A｜工廠 PR #1025 | OPEN；HEAD `a57677c59a58fd4e96456d0cf3187ce411741c96`；回歸、Preflight、Admission 通過；核心 CI 排隊；Acceptance Gate 因 CI／Factory E2E 證據不完整及缺少獨立核准而 HOLD | [PR #1025](https://github.com/X84657465/global-citizen-ai-network/pull/1025) · [核心 CI #47534182938](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534182938) · [Admission #47534180377](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534180377) · [Gate #47534181268](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534181268) |
+| Acceptance policy PR #1130 | OPEN；HEAD `2c4e14d970be7328fc1da67d38655d161cfcdd1e`；核心 CI／Admission 通過；Gate 在核心 CI 完成前執行，仍需重評及獨立核准 | [PR #1130](https://github.com/X84657465/global-citizen-ai-network/pull/1130) · [CI #47533165738](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533165738) · [Admission #47533163749](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533163749) · [Gate #47533163750](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533163750) |
+| Acceptance identity PR #1076 | OPEN；HEAD `a9fd4777a3a5a9c4525e43db5766497a6537454a`；核心 CI／回歸通過，但 base 仍為 `e0b94327`，落後 main 且目前不可合併 | [PR #1076](https://github.com/X84657465/global-citizen-ai-network/pull/1076) · [CI #47532190688](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532190688) |
+| Structured selector PR #1149 | OPEN；HEAD `9f315ce88ed7abd399c968de886b754b5fbc425e`；核心 CI 通過；尚未接入 #1130 正式流程，Windows Factory Loop 略過 | [PR #1149](https://github.com/X84657465/global-citizen-ai-network/pull/1149) · [CI #47532895935](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532895935) |
+| 官網／GitHub 狀態 PR #1153 | OPEN；正在整合首頁、README、公開狀態與工廠進度入口；合併前官網不會更新 | [PR #1153](https://github.com/X84657465/global-citizen-ai-network/pull/1153) |
+| 工廠 Windows 試跑 | 一次 Windows 本機隔離任務與 SQLite 關閉重開讀回成功；不代表目前 PR HEAD 已完成 Factory E2E | [Run #47501002622](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622) · [Issue #1134](https://github.com/X84657465/global-citizen-ai-network/issues/1134) 的事件任務 [仍在執行 #47534355509](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534355509)，範圍是 Planner 預算邊界，不是定時排程驗收 |
+| 官方網站正式部署 | 網域 HTTP 200，但頁面仍是 11/23 舊快照；最新 Production 嘗試 `e0b94327` 部署失敗，尚無目前 main SHA 的 READY 部署 | [最新失敗部署](https://vercel.com/acmes-projects-3dfbdf35/global-citizen-ai-network/8knhQLJT9Wpj4ocRwDyb7cNYGMxT) |
 
-完整證據、限制與更新時間見 [公開狀態紀錄](docs/PUBLIC_STATUS.md)。本 PR 的 Preview 請求目前受 Vercel 當日部署 API 配額限制（402）阻擋；Production 最新部署亦非 READY。網站原始碼更新或 Preview 建置成功，都不等於 Production 已更新；Production 必須另以 Vercel READY 部署確認。
+完整證據、限制與停止線見[公開狀態紀錄](docs/PUBLIC_STATUS.md)。正式上線須同時通過目前 SHA 的核心 CI、Windows 本機閉環與隔離 E2E、Trusted Admission、Acceptance Gate、非作者獨立核准、main merge audit、Vercel READY Production 部署與健康檢查。網站原始碼更新或 HTTP 200 舊頁面都不等於正式上線。
 
 
 ## ⚙️ GCAN 最高執行總綱｜Factory-first × 五 GPT 交付閉環

@@ -17,13 +17,11 @@
 
 - 狀態：**OPEN**，尚未合併。
 - Base：`c05f0722c3a15bcb180544faec4179ba4c0f4bba`
-- Candidate HEAD：`6240707ec7437cedd4b7ec81ae96b014f76b1bcf`
-- Factory regression [47533600543](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600543)：**SUCCESS**。
-- AI Agent Task Preflight [47533600567](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600567)：**SUCCESS**；這不代表被略過的遠端發布／Issue 持久化步驟成功。
-- Trusted Candidate Admission [47533598203](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533598203)：**SUCCESS**。
-- Core CI [47533600564](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600564)：查證時為 **IN_PROGRESS**；Windows 品質關卡及候選 TAP 產生／隔離驗證成功，PostgreSQL/RLS 工作仍執行中，Windows Ollama/local execution 工作排隊中。
-- Factory Local Loop Windows Validation [47533600571](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533600571)：**SKIPPED**，不可列為通過。
-- Acceptance Gate [47533598235](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533598235)：**FAILURE / HOLD**。此 Gate 在 Core CI 尚未完成時評估，出現 CI／必要工作、Admission／Factory run evidence 缺失及 `APPROVAL_MISSING`。尚未取得上游完成後的 Gate 成功結果。
+- Candidate HEAD：`a57677c59a58fd4e96456d0cf3187ce411741c96`
+- Factory regression [47534182112](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534182112)、AI Agent Task Preflight [47534181949](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534181949) 與 Trusted Candidate Admission [47534180377](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534180377)：**SUCCESS**。
+- Core CI [47534182938](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534182938)：查證時仍 **QUEUED**。
+- Factory Local Loop Windows Validation [47534182035](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534182035)：**SKIPPED**，不可列為通過。
+- Acceptance Gate [47534181268](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534181268)：**FAILURE / HOLD**，原因為 `CI_NOT_SUCCESS`、`REQUIRED_JOB_NOT_SUCCESS`、`FACTORY_RUN_IDENTITY_INVALID`、`FACTORY_NOT_SUCCESS`、`FACTORY_JOB_MISSING`、`APPROVAL_MISSING`。尚未取得目前 HEAD 的完整工廠 E2E、上游 CI 完成後的成功 Gate 或獨立核准。
 - Review API：61 筆 Review submissions，**0 APPROVED**。GPT-1 技術複核與自動化 COMMENT 不能取代 GPT-3／其他合格獨立 Reviewer 核准。
 
 ## Acceptance policy — PR #1130
@@ -37,13 +35,25 @@
 - Factory Local Loop Windows Validation [47533165710](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47533165710)：**SKIPPED**。
 - Review API：19 筆 Review submissions，**0 APPROVED**。目前尚無本候選 SHA 的正式獨立核准。
 
+## 其他目前開啟中的工程 PR
+
+- [PR #1076](https://github.com/X84657465/global-citizen-ai-network/pull/1076)：HEAD `a9fd4777a3a5a9c4525e43db5766497a6537454a` 的 Core CI [47532190688](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532190688) 與 Factory regression [47532190685](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532190685) 成功；但 base 仍為舊 SHA `e0b94327`，落後目前 main 且 PR 不可合併；Windows Local Loop [47532190702](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532190702) 為 **SKIPPED**。須先同步目前 main，再重跑精確 SHA 驗收。
+- [PR #1149](https://github.com/X84657465/global-citizen-ai-network/pull/1149)：HEAD `9f315ce88ed7abd399c968de886b754b5fbc425e` 的 Core CI [47532895935](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532895935) 成功；Windows Local Loop [47532895976](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47532895976) 為 **SKIPPED**。此變更尚未接入 #1130 的正式 Gate 工作流程，不能當作已啟用或已驗收。
+- [PR #1153](https://github.com/X84657465/global-citizen-ai-network/pull/1153) 是本次 README／官網狀態更新的整合 PR。首頁資訊更新與 Vercel 部署成功是兩項不同結果；此 PR 合併前網站不會因原始碼更新而改變。
+
+## 工廠啟動試跑與正式上線停止線
+
+- Windows 本機驗證 run [47501002622](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622) 完成隔離執行、佇列／Worker、跨執行者 fencing、SQLite 任務寫入後關閉重開讀回，以及一次 Ollama→sandbox 任務。這證明該次測試任務成功，不等於目前 PR HEAD 的完整 Factory E2E。
+- Issue [#1134](https://github.com/X84657465/global-citizen-ai-network/issues/1134) 的事件觸發任務 [47534355509](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534355509) 查證時仍在執行。Issue 範圍是 Planner 輸出預算 schema 邊界測試，不是原生定時排程驗收；完成此事件任務也不能宣稱排程已上線。
+- Factory 維持「開發中／未正式接受」。正式上線的停止線是：必要 PR 以目前 main 為 base；同一精確 SHA 的核心 CI、Windows 本機閉環／持久化讀回／隔離 E2E、Trusted Admission、Acceptance Gate 都成功；取得非作者獨立核准；通過 main merge audit；並在 Vercel 建立指向該版本的 **READY Production deployment**，且健康檢查與關鍵流程成功。任何 `SKIPPED`、舊 SHA 或 HTTP 200 舊頁面都不能代替這些條件。
+
 ## 官方網站與 Vercel Production
 
 - 官方網站入口：[global-citizen-ai-network.vercel.app](https://global-citizen-ai-network.vercel.app)
 - 最近查得的 Production deployment：[dpl_8knhQLJT9Wpj4ocRwDyb7cNYGMxT](https://vercel.com/acmes-projects-3dfbdf35/global-citizen-ai-network/8knhQLJT9Wpj4ocRwDyb7cNYGMxT)
-- 該部署對應 Main commit `e0b943270cfdf99937f2c25f4c00e654bfbc93da`，狀態 **ERROR**，錯誤代碼 `BUILD_FAILED`，錯誤訊息 `Resource provisioning failed`。
-- Vercel 專案資訊回報 `live=false`；本次查證未取得 READY 的 Production deployment。因此本次 README／首頁原始碼更新，不代表正式網站已更新或已恢復服務。
-- 本次嘗試為此 PR 建立 Preview 時，Vercel API 回傳 `402 payment_required`，資源代碼 `api-deployments-free-per-day`（當日部署建立量已超過 100 次）。這是 Vercel 部署配額阻塞，不是 Next.js build 的失敗結果；本次尚未取得此 PR 的 Preview deployment。
+- 最近一次 Production 部署嘗試對應 Main commit `e0b943270cfdf99937f2c25f4c00e654bfbc93da`，狀態 **ERROR**，錯誤代碼 `BUILD_FAILED`，錯誤訊息 `Resource provisioning failed`；目前尚無 `c05f0722` 的成功 Production deployment。
+- 最近一個查得的 READY Production deployment 是 `dpl_Exn1LCDK14xjz4HET8sGkpnijXxX`，對應舊 SHA `73f874ca`。目前正式網域回應 HTTP 200，但頁面仍顯示 2026-11-23 快照，屬舊版線上內容，不代表這次更新已發布。
+- Vercel 專案最近一次部署紀錄亦出現 **ERROR／Resource provisioning failed**；#1153 的 Preview 查詢尚未產生部署。這是平台部署阻塞，不是 Next.js production build 的結果；本機 lint 與 production build 成功仍不能替代 Vercel 部署。
 - Production 是否更新，必須以新的 Production deployment 達到 **READY** 並核對其 commit SHA 為準。Preview 成功也不能替代 Production 驗收。
 
 ## 公開資訊更新原則
