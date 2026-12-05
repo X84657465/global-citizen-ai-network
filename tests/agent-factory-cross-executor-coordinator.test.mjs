@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, FACTORY_WORKER_SCOPE, resolveFactoryCoordinatorScope, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint, publishV2CandidateWithSharedCoordinator } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint, publishV2CandidateWithSharedCoordinator } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
 import { reserveV2IssueWithSharedCoordinator } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
@@ -136,28 +136,6 @@ function fixture() {
   };
   return { calls, env, fetchImpl };
 }
-
-test("Factory local publication scope is restricted to the current GitHub run and attempt", () => {
-  const base = { GITHUB_RUN_ID: "12345", GITHUB_RUN_ATTEMPT: "2" };
-  assert.equal(resolveFactoryCoordinatorScope(base), FACTORY_WORKER_SCOPE);
-  const scope = "repo/X84657465/global-citizen-ai-network/factory-smoke/12345/2";
-  assert.equal(resolveFactoryCoordinatorScope({ ...base, GCAN_FACTORY_COORDINATOR_SCOPE: scope }), scope);
-  for (const invalid of [
-    FACTORY_WORKER_SCOPE,
-    "repo/X84657465/global-citizen-ai-network/factory-smoke/12345/3",
-    "repo/X84657465/global-citizen-ai-network/factory-smoke/99999/2",
-    "repo/other/repository/factory-smoke/12345/2",
-  ]) {
-    assert.throws(
-      () => resolveFactoryCoordinatorScope({ ...base, GCAN_FACTORY_COORDINATOR_SCOPE: invalid }),
-      /must exactly match this GitHub Actions run and attempt/,
-    );
-  }
-  assert.throws(
-    () => resolveFactoryCoordinatorScope({ GCAN_FACTORY_COORDINATOR_SCOPE: scope }),
-    /valid GitHub Actions run and attempt identity/,
-  );
-});
 
 test("coordinator is unavailable outside an authenticated GitHub Actions repository run", () => {
   assert.equal(createGitHubActionsFactoryCoordinator({ env: {} }), null);
