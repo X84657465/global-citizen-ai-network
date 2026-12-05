@@ -477,8 +477,33 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
 // Additive cutover API: order exact structured attempts before checking
 // top-level identity, so conflicting newer evidence remains visible to the Gate.
 function matchesTrustedCandidateAdmissionAssociationRun(run, identity) {
-  return Array.isArray(run?.pull_requests) && run.pull_requests.length > 0 &&
-    matchesTrustedCandidateAdmissionRun(run, identity);
+  const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
+  if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
+      typeof run.display_title === "string" &&
+        run.display_title.startsWith("Factory Trusted Candidate Admission metadata-only — ") ||
+      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") || !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+      typeof headRef !== "string" || !headRef || typeof baseRef !== "string" || !baseRef ||
+      !Number.isSafeInteger(headRepoId) || headRepoId < 1 ||
+      !Number.isSafeInteger(baseRepoId) || headRepoId !== baseRepoId ||
+      !Array.isArray(run.pull_requests)) return false;
+  const samePull = run.pull_requests.filter(pr => pr?.number === prNumber);
+  return samePull.length === 1 && samePull[0].head?.ref === headRef &&
+    samePull[0].base?.ref === baseRef && samePull[0].base?.sha === baseSha &&
+    samePull[0].head?.repo?.id === headRepoId && samePull[0].base?.repo?.id === baseRepoId;
+}
+
+async function selectStructuredCandidateAdmissionRun(runs, identity, selectAttempt) {
+  const { prNumber, headSha, baseSha } = identity || {};
+  if (!Array.isArray(runs) || !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") ||
+      !/^[0-9a-f]{40}$/i.test(baseSha || "") || typeof selectAttempt !== "function") {
+    throw new TypeError("Complete trusted candidate admission run evidence is required.");
+  }
+  const matching = runs.filter(run => matchesTrustedCandidateAdmissionAssociationRun(run, identity));
+  return matching.length ? selectAttempt(matching) : null;
 }
 
 function hasTrustedCandidateAdmissionTopLevelIdentity(run, identity) {
@@ -488,4 +513,4 @@ function hasTrustedCandidateAdmissionTopLevelIdentity(run, identity) {
     run.repository.id === baseRepoId;
 }
 
-module.exports = { matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { selectStructuredCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
