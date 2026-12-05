@@ -6,6 +6,8 @@
 
 <p align="center"><a href="https://global-citizen-ai-network.vercel.app">官網與產品入口</a> · <a href="docs/PUBLIC_STATUS.md">進度與驗收證據</a> · <a href="docs/engineering-workstreams.md">工程架構</a> · <a href="https://github.com/X84657465/global-citizen-ai-network/issues">參與討論</a></p>
 
+**Release:** `0.3.139` · A 線 Agent Factory V2 `2.0.84` · [完整版本清單](versions/manifest.json) · [變更紀錄](CHANGELOG.md)
+
 ---
 
 ## 01｜選一個入口開始
