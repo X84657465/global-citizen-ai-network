@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, toNamespacedPath } from "node:path";
 import {
   buildSandboxFailureSummary,
   classifyTapFailureCause,
@@ -63,7 +63,7 @@ test("stale sandbox reconciliation removes only aged Factory-owned containers", 
   assert.deepEqual(result, { scanned: 4, removed });
 });
 
-test("sandbox execution only touches the unique container it creates", () => {
+function assertScopedSandboxExecution(scratchPath) {
   const scratchRoot = mkdtempSync(join(tmpdir(), "gcan-sandbox-run-scoped-"));
   writeFileSync(join(scratchRoot, "example.test.mjs"), "export {};", "utf8");
   const commands = [];
@@ -79,11 +79,12 @@ test("sandbox execution only touches the unique container it creates", () => {
   };
   try {
     const result = runLocalFactorySandboxTests({
-      scratchRoot,
+      scratchRoot: scratchPath(scratchRoot),
       testFiles: ["tests/example.test.mjs"],
       dockerRunner,
     });
     assert.equal(result.exit_code, 0);
+    assert.ok(commands[0].includes("type=bind,src=" + scratchRoot + ",dst=/workspace,readonly"));
     assert.deepEqual(commands.map(args => args[0]), ["create", "start", "inspect", "rm"]);
     assert.equal(commands.some(args => args[0] === "ps"), false);
     const createdName = commands[0][commands[0].indexOf("--name") + 1];
@@ -91,6 +92,39 @@ test("sandbox execution only touches the unique container it creates", () => {
     assert.equal(commands.at(-1)[2], createdName);
   } finally {
     rmSync(scratchRoot, { recursive: true, force: true });
+  }
+}
+
+test("sandbox execution only touches the unique container it creates", () => {
+  assertScopedSandboxExecution((scratchRoot) => scratchRoot);
+});
+
+test("sandbox uses a drive path for an extended Windows bind source", {
+  skip: process.platform !== "win32",
+}, () => {
+  assertScopedSandboxExecution(toNamespacedPath);
+});
+
+test("sandbox rejects ambiguous Windows bind sources before touching Docker", {
+  skip: process.platform !== "win32",
+}, () => {
+  for (const scratchRoot of [
+    "\\\\?\\UNC\\server\\share",
+    "\\\\server\\share",
+    "//?/C:/scratch",
+    "\\\\.\\C:\\scratch",
+    "\\\\?\\C:scratch",
+    "\\\\?\\C:\\scratch\\..\\other",
+    "\\\\?\\C:\\scratch\\.",
+    "\\\\?\\C:\\scratch\\other. ",
+    "\\\\?\\C:\\scratch:stream",
+    "\\\\?\\C:\\scratch\\NUL.txt",
+  ]) {
+    assert.throws(() => runLocalFactorySandboxTests({
+      scratchRoot,
+      testFiles: ["tests/example.test.mjs"],
+      dockerRunner: () => assert.fail("Invalid bind source reached Docker"),
+    }), /Invalid Factory sandbox workspace/, scratchRoot);
   }
 });
 
