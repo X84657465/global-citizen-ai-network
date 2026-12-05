@@ -119,3 +119,11 @@ test("homepage release status remains accurate after a candidate is merged", () 
   assert.ok(homepage.includes("/CHANGELOG.md"));
   assert.doesNotMatch(homepage, /PR #(?:207|260) CANDIDATE|\/pull\/(?:207|260)/);
 });
+
+test("the public status distinguishes a failed event-triggered pilot from the protected Windows test", () => {
+  assert.match(homepage, /事件觸發試跑未通過離線測試，且不是原生定時排程/);
+  assert.match(readme, /離線測試未通過 #47534355509/);
+  assert.match(publicStatus, /未發布草稿 PR，任務鎖已釋放/);
+  assert.ok(publicStatus.includes("/pull/1154"));
+  assert.doesNotMatch(homepage, /事件任務仍執行中/);
+});

@@ -44,7 +44,7 @@
 ## 工廠啟動試跑與正式上線停止線
 
 - Windows 本機驗證 run [47501002622](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47501002622) 完成隔離執行、佇列／Worker、跨執行者 fencing、SQLite 任務寫入後關閉重開讀回，以及一次 Ollama→sandbox 任務。這證明該次測試任務成功，不等於目前 PR HEAD 的完整 Factory E2E。
-- Issue [#1134](https://github.com/X84657465/global-citizen-ai-network/issues/1134) 的事件觸發任務 [47534355509](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534355509) 查證時仍在執行。Issue 範圍是 Planner 輸出預算 schema 邊界測試，不是原生定時排程驗收；完成此事件任務也不能宣稱排程已上線。
+- Issue [#1134](https://github.com/X84657465/global-citizen-ai-network/issues/1134) 的事件觸發任務 [47534355509](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47534355509) 已在離線測試階段失敗，未發布草稿 PR，任務鎖已釋放。容器缺少 Git，且生成的 ES module 測試使用了 `require`；修補見 [#1154](https://github.com/X84657465/global-citizen-ai-network/pull/1154)。這次不是原生定時排程驗收，工廠尚未開放共同開發。
 - Factory 維持「開發中／未正式接受」。正式上線的停止線是：必要 PR 以目前 main 為 base；同一精確 SHA 的核心 CI、Windows 本機閉環／持久化讀回／隔離 E2E、Trusted Admission、Acceptance Gate 都成功；取得非作者獨立核准；通過 main merge audit；並在 Vercel 建立指向該版本的 **READY Production deployment**，且健康檢查與關鍵流程成功。任何 `SKIPPED`、舊 SHA 或 HTTP 200 舊頁面都不能代替這些條件。
 
 ## 官方網站與 Vercel Production
