@@ -9,7 +9,7 @@ const main = "a".repeat(40);
 const head = "b".repeat(40);
 const created = "2026-11-28T00:00:00Z";
 
-function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = "completed", jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false } = {}) {
+function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = "completed", jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false, dispatchRun = false } = {}) {
   const called = [];
   const api = { async request(suffix) {
     const url = new URL("https://api.github.com" + suffix);
@@ -72,7 +72,14 @@ function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = 
       { state: "APPROVED", user: { login: "bot", type: "Bot" }, commit_id: head, submitted_at: created },
     ];
     if (path === "/actions/workflows/agent-task-preflight.yml/runs") return { workflow_runs: [] };
-    if (path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs") return { workflow_runs: [{
+    if (path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs") {
+      if (query.get("event") === "workflow_dispatch") return { workflow_runs: dispatchRun ? [{
+        id: 104, run_attempt: 2, head_sha: main, head_branch: "main", event: "workflow_dispatch",
+        path: ".github/workflows/factory-local-loop-windows-validation.yml@main",
+        display_title: "Privileged Factory PR #7 HEAD " + head, status: "completed", conclusion: "success",
+        created_at: created,
+      }] : [] };
+      return { workflow_runs: [{
       id: 103, run_attempt: 2, head_sha: head, head_branch: "factory/work", head_repository: { id: 11, full_name: repository },
       repository: { id: 22 }, event: "pull_request",
       path: ".github/workflows/factory-local-loop-windows-validation.yml@factory/work",
@@ -80,11 +87,18 @@ function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = 
       pull_requests: [{ number: 7,
         head: { ref: "factory/work", sha: head, repo: { id: 11 } },
         base: { ref: "main", sha: main, repo: { id: 22 } } }],
-    }] };
+      }] };
+    }
     if (path === "/actions/runs/103/attempts/2/jobs") return { jobs: [
       { id: 77, name: policy.REQUIRED_FACTORY_JOB, status: "queued", conclusion: null,
         run_id: 103, run_attempt: 2, head_sha: head,
         check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/77" },
+    ] };
+    if (path === "/actions/runs/104/attempts/2/jobs") return { jobs: [
+      { id: 78, name: policy.REQUIRED_FACTORY_JOB, status: "completed", conclusion: "success",
+        steps: [{ name: "Windows local Factory validation", status: "completed", conclusion: "success" }],
+        run_id: 104, run_attempt: 2, head_sha: main,
+        check_run_url: "https://api.github.com/repos/" + repository + "/check-runs/78" },
     ] };
     if (path === "/commits/" + head + "/check-runs") {
       return { check_runs: [
@@ -283,6 +297,22 @@ test("malformed CI inventories do not stop the report or suppress visible check 
     const check = "  - " + policy.REQUIRED_CI_JOBS[0] + " `FAILURE`";
     assert.equal(report.split("\n").filter(line => line === check).length, 2, report);
   }
+});
+
+test("daily report prefers trusted-main privileged dispatch bound to the exact PR and candidate HEAD", async () => {
+  const { api, called } = fixture({ dispatchRun: true });
+  const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+  assert.equal(complete, true, report);
+  assert.match(report, /Factory E2E `SUCCESS`.*actions\/runs\/104/);
+  const request = called.find(({ path, query }) =>
+    path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs" &&
+    query.get("event") === "workflow_dispatch");
+  assert.equal(request?.query.get("head_sha"), main);
+  assert.equal(request?.query.get("branch"), "main");
+  assert.ok(request?.query.get("created"), "dispatch search must be bounded by PR creation time");
+  assert.ok(!called.some(({ path, query }) =>
+    path === "/actions/workflows/factory-local-loop-windows-validation.yml/runs" &&
+    query.get("event") === "pull_request"), "trusted dispatch must take precedence over skipped PR-event evidence");
 });
 
 test("daily report scopes Factory E2E history to exact candidate SHA before paging", async () => {
