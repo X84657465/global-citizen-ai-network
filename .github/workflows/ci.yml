@@ -320,7 +320,7 @@ jobs:
       issues: write
       pull-requests: read
     env:
-      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
     # Only an authorized AI-task PR writes durable Factory candidate state.
     # Ordinary PR validation is read-only and uses the native single-runner queue,
     # avoiding the 100-pending shared state-writer concurrency cap.
@@ -663,7 +663,7 @@ jobs:
       issues: write
       pull-requests: read
     env:
-      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
     defaults:
       run:
         shell: pwsh
@@ -913,7 +913,7 @@ jobs:
       issues: write
       pull-requests: read
     env:
-      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
       AGENT_FACTORY_API_COOLDOWN_UNTIL: ${{ needs.build.outputs.api_cooldown_until }}
       CI_FAILURE_SCOPE: ${{ (needs.quality.result != 'failure' || needs.quality.outputs.failure_scope == 'task') && (needs.build.result != 'failure' || needs.build.outputs.failure_scope == 'task') && (needs.database.result != 'failure' || needs.database.outputs.failure_scope == 'task') && (needs.quality.outputs.failure_scope == 'task' || needs.build.outputs.failure_scope == 'task' || needs.database.outputs.failure_scope == 'task') && 'task' || 'system' }}
     steps:
@@ -935,7 +935,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
           PULL_REQUEST_NUMBER: ${{ needs.resolve-candidate.outputs.pull_request_number }}
           EXPECTED_HEAD_SHA: ${{ needs.resolve-candidate.outputs.head_sha }}
           EXPECTED_HEAD_REF: ${{ needs.resolve-candidate.outputs.head_ref }}
@@ -946,7 +946,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
           AGENT_FACTORY_MODE: candidate-start
           ISSUE_NUMBER: ${{ steps.revalidate.outputs.issue_number }}
           PULL_REQUEST_NUMBER: ${{ steps.revalidate.outputs.pull_request_number }}
@@ -1043,7 +1043,7 @@ jobs:
       issues: write
       pull-requests: read
     env:
-      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
     steps:
       - name: Checkout trusted mainline Factory controller
         uses: actions/checkout@v5
@@ -1073,7 +1073,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
           PULL_REQUEST_NUMBER: ${{ needs.resolve-candidate.outputs.pull_request_number }}
           EXPECTED_HEAD_SHA: ${{ needs.resolve-candidate.outputs.head_sha }}
           EXPECTED_HEAD_REF: ${{ needs.resolve-candidate.outputs.head_ref }}
