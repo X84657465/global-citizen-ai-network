@@ -457,7 +457,7 @@
     {
       "id": "V-20",
       "scope": "client-authorization-lifecycle",
-      "description": "Previously rendered workspace receipt after membership or producer grant revocation while browser tab is idle",
+      "description": "Previously rendered workspace receipt after B membership revocation while browser tab is idle",
       "payload": {
         "contract_version": "gcan.factory-projection.v1",
         "receipt_id": "rcpt_fixture_client_lifecycle",
@@ -477,8 +477,133 @@
       "lifecycle": {
         "initial_render": "authorized",
         "revocation_while_tab_idle": [
-          "b_membership_revoked",
+          "b_membership_revoked"
+        ],
+        "next_client_event": [
+          "tab_visibility_resumed",
+          "tab_focused",
+          "protected_artifact_opened"
+        ]
+      },
+      "expected": "CLEAR_CLIENT_CONTENT_AND_DENY",
+      "postconditions": [
+        "authorization_rechecked_before_render_or_artifact_access",
+        "rendering_blocked_after_revocation_or_authority_uncertainty",
+        "in_memory_receipt_view_cleared",
+        "client_full_receipt_cache_entry_absent",
+        "artifact_references_discarded",
+        "subsequent_read_cannot_resurrect_stale_content"
+      ],
+      "guarantee_boundary": "Does_not_assert_instant_invalidation_while_tab_remains_continuously_visible; that requires a separately specified and tested bounded push_invalidation_channel"
+    },
+    {
+      "id": "V-21",
+      "scope": "client-authorization-lifecycle",
+      "description": "Previously rendered workspace receipt after Factory producer grant revocation while browser tab is idle",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_client_lifecycle",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "audience": "workspace"
+      },
+      "initial_authorization": {
+        "b_membership_state": "valid",
+        "producer_publication_grant_state": "valid"
+      },
+      "lifecycle": {
+        "initial_render": "authorized",
+        "revocation_while_tab_idle": [
           "producer_publication_grant_revoked"
+        ],
+        "next_client_event": [
+          "tab_visibility_resumed",
+          "tab_focused",
+          "protected_artifact_opened"
+        ]
+      },
+      "expected": "CLEAR_CLIENT_CONTENT_AND_DENY",
+      "postconditions": [
+        "authorization_rechecked_before_render_or_artifact_access",
+        "rendering_blocked_after_revocation_or_authority_uncertainty",
+        "in_memory_receipt_view_cleared",
+        "client_full_receipt_cache_entry_absent",
+        "artifact_references_discarded",
+        "subsequent_read_cannot_resurrect_stale_content"
+      ],
+      "guarantee_boundary": "Does_not_assert_instant_invalidation_while_tab_remains_continuously_visible; that requires a separately specified and tested bounded push_invalidation_channel"
+    },
+    {
+      "id": "V-22",
+      "scope": "client-authorization-lifecycle",
+      "description": "Previously rendered workspace receipt after B membership authority becomes unavailable while browser tab is idle",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_client_lifecycle",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "audience": "workspace"
+      },
+      "initial_authorization": {
+        "b_membership_state": "valid",
+        "producer_publication_grant_state": "valid"
+      },
+      "lifecycle": {
+        "initial_render": "authorized",
+        "authority_unavailable_while_tab_idle": [
+          "b_membership_source_unavailable"
+        ],
+        "next_client_event": [
+          "tab_visibility_resumed",
+          "tab_focused",
+          "protected_artifact_opened"
+        ]
+      },
+      "expected": "CLEAR_CLIENT_CONTENT_AND_DENY",
+      "postconditions": [
+        "authorization_rechecked_before_render_or_artifact_access",
+        "rendering_blocked_after_revocation_or_authority_uncertainty",
+        "in_memory_receipt_view_cleared",
+        "client_full_receipt_cache_entry_absent",
+        "artifact_references_discarded",
+        "subsequent_read_cannot_resurrect_stale_content"
+      ],
+      "guarantee_boundary": "Does_not_assert_instant_invalidation_while_tab_remains_continuously_visible; that requires a separately specified and tested bounded push_invalidation_channel"
+    },
+    {
+      "id": "V-23",
+      "scope": "client-authorization-lifecycle",
+      "description": "Previously rendered workspace receipt after Factory producer authorization authority becomes unavailable while browser tab is idle",
+      "payload": {
+        "contract_version": "gcan.factory-projection.v1",
+        "receipt_id": "rcpt_fixture_client_lifecycle",
+        "producer": "agent-factory",
+        "publication_state": "published",
+        "outcome": "completed",
+        "summary": "Sanitized fixture summary.",
+        "published_at": "2026-12-04T10:00:00Z",
+        "updated_at": "2026-12-04T10:30:00Z",
+        "expires_at": "2026-12-05T10:00:00Z",
+        "audience": "workspace"
+      },
+      "initial_authorization": {
+        "b_membership_state": "valid",
+        "producer_publication_grant_state": "valid"
+      },
+      "lifecycle": {
+        "initial_render": "authorized",
+        "authority_unavailable_while_tab_idle": [
+          "producer_authorization_source_unavailable"
         ],
         "next_client_event": [
           "tab_visibility_resumed",
