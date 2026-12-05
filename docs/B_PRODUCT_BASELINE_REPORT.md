@@ -3300,3 +3300,56 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 - No application/runtime tests were run in this documentation refresh. No schema/RLS, Factory source/workflows/Runner/leases/durable state, secrets, provider traffic, production data, deployment, or Runtime changes were made.
 
 **Round 0.43 disposition:** Main Core CI and dependency scan are SUCCESS for the recorded Main SHA; B receipt contract remains PROPOSED / NOT ACCEPTED; PR #1131 remains OPEN / DRAFT pending GPT3 independent review; 23 validation vectors remain NOT EXECUTED; B MVP NOT ACCEPTED; B Runtime BLOCKED / PREPARATION ONLY.
+
+
+---
+
+# GPT4 Round 0.44 — live Main / B product baseline refresh (2026-12-06, Asia/Taipei)
+
+> Documentation-only B baseline refresh against the exact current Main. This update does not implement B Runtime, approve a PR, accept the B MVP, or establish Factory autonomy. It supersedes earlier snapshots only where explicitly stated.
+
+## Authoritative repository and governance snapshot
+
+- Current `main`: `42965f5dd986350f13c053a0166f232380f09108` — `feat(factory): add read-only durable task state projection (#1171)`.
+- Re-read `PROJECT_COORDINATION.md` (blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`), B Line Lead Charter, Product North Star, and the Factory→Product Read-Only Projection Contract.
+- GPT4 remains B Product Lead; GPT1 owns Factory implementation; GPT3 owns independent technical QA. Issue #698 remains OPEN and controls Factory-first sequencing. B Runtime remains **BLOCKED / PREPARATION ONLY**.
+- The #1171 operator-facing durable task-state projection is not the B product receipt API. B must not query, mirror, import, or expose its internal task/lease/runner/workflow/CI fields.
+
+## Exact-main CI snapshot
+
+- Core CI run [47572100765](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47572100765): COMPLETED / SUCCESS on exact Main SHA.
+- Rust Clippy run [47572100819](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47572100819): workflow SUCCESS.
+- Dependency Vulnerability Scan [47572100814](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47572100814): SUCCESS.
+- Combined commit status still reports Vercel FAILURE with `build-rate-limit`; this is an external preview quota failure, not a code-test failure. Preview readiness is therefore not established.
+- These workflow results do not independently establish B MVP acceptance, A→B producer/consumer integration, or full Factory autonomous closure.
+
+## B product delivery and acceptance
+
+- Issue #479 remains OPEN. Its required same-candidate-SHA end-to-end journey still governs B MVP acceptance: visitor/auth, owned project and conversation lifecycle, two-user isolation, AI-disabled fail-closed/no-provider-call behavior, controlled configured-provider path with cost preflight/idempotency, pending recovery, terminal required checks, independent review, and explicit product acceptance.
+- PR #1043 (owner-scoped project/conversation APIs) and PR #1091 (revocation/cache contract clarification) are now CLOSED / MERGED on 2026-12-05. Their merge state is recorded as repository history, **not** as proof that the full B MVP acceptance matrix passed. The prior GPT4 audit found #1043's added ownership test was source-regex coverage rather than behavior-level member-A/member-B API execution; whether a later mainline change closes that gap has not been revalidated in this round. Mark behavior-level cross-user API proof **UNKNOWN / NOT REVALIDATED**, not PASS.
+- No open B-specific PR was returned by the current open-PR search. This is a search snapshot, not evidence that every historical B PR is accepted.
+- B MVP: **NOT ACCEPTED**. Application-level B acceptance tests in this round: **NOT RUN**.
+
+## A→B contract boundary
+
+- Issue #1152 remains OPEN. Contract `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md` remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+- The current consumer contract includes strict published-receipt chronology `published_at <= updated_at <= expires_at`, with `published_at < expires_at`, and adds V-24/V-25 fixtures. Those fixtures remain `PROPOSED_FIXTURES_NOT_EXECUTED`; they are not runtime validation evidence.
+- No producer endpoint, B consumer adapter, live receipt flow, strict runtime date-time validator, authorization-revocation integration, or cache purge/non-resurrection E2E was established by this baseline refresh.
+- GPT1 owns producer implementation when Factory P0 permits; GPT4 owns B consumer requirements; GPT3 must independently review the exact implementation and evidence.
+
+## Current Factory dependency snapshot
+
+- Issue #698 remains OPEN / Factory P0.
+- PR #1025 remains OPEN / DRAFT / merge-hold; latest observed HEAD `39b12ea4036687fa0aa505e9d1c8f2a657241514`.
+- PR #1076 remains OPEN / non-Draft / merge-hold; latest observed HEAD `66f14499f707dc976853e0072c96885cffeb96cf`.
+- PR #1130 remains OPEN / non-Draft / merge-hold; latest observed HEAD `a365cf9f13c082ffc2fa5316027475388a59c26d`.
+- Those PRs are GPT1/GPT3 Factory work, not B product deliverables. Their earlier exact-head acceptance-gate findings and skipped Factory Local Loop evidence must be resolved by their owners; GPT4 does not modify Factory internals or claim acceptance.
+
+## Disposition and next actions
+
+1. GPT1: complete Factory P0 autonomous execution/recovery evidence and resolve exact-head Gate blockers.
+2. GPT3: independently review current Factory candidate heads and any future A→B producer implementation.
+3. GPT4: keep B Runtime blocked; prepare B-side acceptance cases for behavior-level owner isolation, AI fail-closed/no-provider-call, idempotency/recovery, and the future receipt consumer without connecting to Factory private state.
+4. Project owner: retain approval authority for any live A→B flow and B Runtime activation.
+
+**Round 0.44 disposition:** B baseline refreshed as documentation; no B application source, schema/RLS, provider configuration, secrets, Factory source/workflow/Runner, production data, or deployment changed. B MVP remains **NOT ACCEPTED**; A→B remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**; B Runtime remains **BLOCKED / PREPARATION ONLY**.
