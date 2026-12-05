@@ -377,3 +377,15 @@ test("rejects Proxy-reported canonical evidence-array indices outside the declar
     /bounded dense plain array/,
   );
 });
+
+
+test("keeps the exported F security-control registry immutable at runtime", () => {
+  assert.equal(Object.isFrozen(FP_SECURITY_CONTROLS), true);
+  for (const control of FP_SECURITY_CONTROLS) {
+    assert.equal(Object.isFrozen(control), true);
+  }
+
+  assert.equal(Reflect.set(FP_SECURITY_CONTROLS, "0", {}), false);
+  assert.equal(Reflect.set(FP_SECURITY_CONTROLS[0], "id", "disabled"), false);
+  assert.equal(FP_SECURITY_CONTROLS[0].id, "member-isolation");
+});
