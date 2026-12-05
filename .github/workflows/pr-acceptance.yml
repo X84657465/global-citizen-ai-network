@@ -504,8 +504,8 @@ jobs:
             }
             }
             // All Factory runtime changes require the isolated hosted candidate-admission lane.
-            // Only live Coordinator/OIDC and privileged workflow changes require the legacy
-            // self-hosted Windows + OIDC lane; never widen that runner's PR allowlist.
+            // Privileged Windows validation is available only through explicit owner dispatch
+            // from trusted main; never accept pull_request events as self-hosted E2E evidence.
             const changedPaths = changedFiles.flatMap(file => [file.filename, file.previous_filename].filter(Boolean));
             const factoryCandidateApplicable = inventoryComplete && isFactoryCandidateAdmissionApplicable(changedPaths);
             // Migration-only owner PRs still require database CI and hosted admission. The
@@ -554,7 +554,7 @@ jobs:
               }
               factory = {
                 applicable: true, workflowId: factoryWorkflow.id,
-                workflowPath: factoryWorkflow.path, event: selectedFactoryRun?.event || 'pull_request',
+                workflowPath: factoryWorkflow.path, event: selectedFactoryRun?.event || 'missing',
                 trustedBaseSha: selectedFactoryRun?.event === 'workflow_dispatch' ? selectedFactoryRun.head_sha : null,
                 runId: selectedFactoryRun ? selectedFactoryRun.id : null,
                 runAttempt: selectedFactoryRun ? selectedFactoryRun.run_attempt : null,
