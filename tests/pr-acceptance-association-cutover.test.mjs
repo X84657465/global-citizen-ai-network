@@ -44,3 +44,10 @@ test("the additive matcher rejects stale base and incorrect workflow source", ()
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(stale, identity), false);
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun({ ...run, path: ".github/workflows/ci.yml" }, identity), false);
 });
+
+test("metadata-only attempts and duplicate PR associations cannot reach structured selection", async () => {
+  const metadata = { ...run, id: 2, display_title: "Factory Trusted Candidate Admission metadata-only — PR #1130" };
+  const duplicate = { ...run, id: 3, pull_requests: [...run.pull_requests, ...run.pull_requests] };
+  const selected = await policy.selectStructuredCandidateAdmissionRun([metadata, duplicate, run], identity, attempts => attempts);
+  assert.deepEqual(selected.map(item => item.id), [1]);
+});
