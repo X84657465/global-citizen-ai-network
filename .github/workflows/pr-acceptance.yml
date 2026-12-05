@@ -610,8 +610,8 @@ jobs:
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               // Ignore only a completed all-skipped no-op; genuine admission failures continue to block acceptance.
               // failed, skipped, cancelled, in-progress, or unreadable attempts remain authoritative.
-              const selectSuccessfulAdmissionAttempt = async matchingAdmissionRuns => {
-                matchingAdmissionRuns.sort((a, b) =>
+              const selectSuccessfulAdmissionAttempt = async runs => {
+                const matchingAdmissionRuns = [...runs].sort((a, b) =>
                   new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
                 let selectedAdmissionJobs = [];
                 const normalizeJobs = jobs => Array.isArray(jobs) ? jobs.map(job => ({
@@ -626,18 +626,18 @@ jobs:
                     if (run.status !== 'completed' || run.conclusion !== 'skipped') {
                       return { run, jobs: [] };
                     }
-                    let jobs;
+                    let skippedJobs;
                     try {
                       const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
                         owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
                       });
-                      jobs = response.data.jobs;
+                      skippedJobs = response.data.jobs;
                     } catch {
                       return { run, jobs: [] };
                     }
                     if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
-                        policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
-                    selectedAdmissionJobs = normalizeJobs(jobs);
+                        policy.isNoopSkippedWorkflowRun(run, skippedJobs)) continue;
+                    selectedAdmissionJobs = normalizeJobs(skippedJobs);
                     return { run, jobs: selectedAdmissionJobs };
                   }
                   let jobs = [];
