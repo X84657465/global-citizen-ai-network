@@ -53,7 +53,7 @@ function validFactory(overrides = {}) {
     status: "completed", conclusion: "success",
     jobs: [{ name: "Windows local queue, worker and SQLite read-back",
       runId, runAttempt, headSha: "b".repeat(40), status: "completed", conclusion: "success",
-      steps: factoryStepNames.map(name => ({ name, status: "completed", conclusion: "success" })) }],
+      steps: [...factoryStepNames, ...privilegedFactoryStepNames].map(name => ({ name, status: "completed", conclusion: "success" })) }],
     ...overrides,
   };
 }
@@ -1514,6 +1514,7 @@ test("privileged dispatch requires successful exact checkout evidence and the cu
   const factory = validFactory({ event: "workflow_dispatch", trustedBaseSha: baseSha });
   const job = factory.jobs[0];
   job.headSha = baseSha;
+  job.steps = job.steps.filter(step => !privilegedFactoryStepNames.includes(step.name));
   const input = valid({ currentBaseSha: baseSha, factory });
   assert.equal(evaluateAcceptance(input).accepted, false);
   for (const name of privilegedFactoryStepNames) {
