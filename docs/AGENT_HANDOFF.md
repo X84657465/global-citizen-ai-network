@@ -7476,3 +7476,42 @@ All five PRs are OPEN / unmerged. GitHub `mergeable=true` is metadata only, not 
 - Review API still returned COMMENTED-only submissions for all five; no APPROVED observed. All five remain OPEN/unmerged. No PR is eligible for un-Draft or merge; two current Core CI runs are still in progress and must not be reported terminal.
 - Posted this correction to existing GPT5 follow-up Issue #1133; comment ID `7438271639`. It supersedes the earlier #1144/#1025 HEADs in comment `7438254006`.
 - Factory Local Loop remains NOT PROVEN / NOT ACCEPTED; current main and PR exact-head real task execution is SKIPPED. No Factory code or privileged control-plane changes were made.
+
+
+---
+
+## GPT5 Round 170 — exact-head CI root-cause handoff (2026-12-05 20:55 Asia/Taipei)
+
+### Governance / source
+- Re-read live `PROJECT_COORDINATION.md` on current main: blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`, 1,359 lines. GPT1 remains sole Factory DRI; GPT2 owns F–P; GPT3 independent QA; GPT5 Operations/support. Proposed Master Charter does not grant GPT5 new write/approval authority.
+- Main SHA at patrol start: `e2af3ad9bbb9f78155c69da0e5b45f5969af5812`.
+
+### Mainline CI
+- Core CI push run `47521907398`: IN_PROGRESS at last poll. Resolver job `145679931806` SUCCESS; Windows quality gates job `145680013950` IN_PROGRESS (unit tests running); candidate admission TAP producer `145680015247` and regression `145680015794` SKIPPED.
+- Dependency Vulnerability Scan `47521907399`: SUCCESS.
+- Rust Clippy `47521907505`: SUCCESS.
+- Vercel combined status: FAILURE. No claim of main Core CI terminal success.
+
+### Current open PR exact heads and checks
+- #1144 `45d192d44f9a96de67a58692c1901fee5a5f4a23`: Core CI `47521678805` FAILURE; Clippy SUCCESS; Factory Local Loop `47521678781` SKIPPED; Vercel FAILURE; review COMMENTED only / no APPROVED.
+- #1131 `dd73ac7ab79f66a7266d73bbf68559c2f7fc332f`: Draft; Core CI SUCCESS; Local Loop SKIPPED; Vercel FAILURE; no APPROVED.
+- #1130 `b61f45d3e5323e615022c8ea29665a4aff4d7dc3`: Core CI SUCCESS; Local Loop SKIPPED; Vercel FAILURE; no APPROVED.
+- #1076 `cc1fb118045ce2d7553b9cb29c90a957e940f0f0`: Core CI, regression, preflight, Clippy SUCCESS; Local Loop SKIPPED; Vercel FAILURE; no APPROVED.
+- #1025 `f5f4d473803ffa61cf810f347eacad578bb0f6e5`: Core CI `47521771935` IN_PROGRESS (lint running); regression, preflight, Clippy SUCCESS; Local Loop SKIPPED; Vercel FAILURE; no APPROVED.
+- All five remain OPEN / unmerged. #1131 remains Draft. GitHub mergeable metadata is not approval. No current-head APPROVED review was found.
+
+### Exact #1144 CI failure diagnosis (handoff to GPT2)
+- Failed Windows quality-gates job `145679301130`, workflow `47521678805`, exact HEAD `45d192d44f9a96de67a58692c1901fee5a5f4a23`.
+- Test totals: 1,381 passed, 1 failed, 1 skipped.
+- Sole failure: `tests/fp/f-g-integration-assurance.test.ts:130`, test `preserves stale when F and G share the same old head, run, and attempt`. Expected `result.release.status === "stale"`, actual `"ready-for-review"`.
+- Fixture diagnosis: `bundle({ candidateSha: "b".repeat(40) })` changes release envelope candidate SHA and release run head SHA to the new value, but F security evidence CI head SHA remains old. It makes F stale while G/release remains internally current. Therefore the line-130 child assertion is inconsistent; the integrated status should still be stale because F child is stale.
+- Suggested GPT2-owned correction: either assert release child `ready-for-review` while retaining integrated `stale`, or adjust the fixture so release evidence also uses the old SHA if both child states are intended stale. GPT5 did not edit GPT2-owned files.
+- Posted diagnosis to PR #1144, comment `7438312711`; posted current status and owner handoff to existing Issue #1133, comment `7438313292`.
+
+### Factory disposition / owners
+- Factory Local Loop 1.0 remains NOT PROVEN / NOT ACCEPTED. Local Loop validation is SKIPPED across the current five PRs; no independent GPT3 acceptance evidence exists.
+- GPT1: execute the actual local SQLite queue → claim/lease → Ollama plan → validated patch → isolated apply → real test/Trusted Oracle → durable evidence → restart/read-back/recovery lifecycle under canonical #682.
+- GPT2: repair its F–G regression fixture/expectation and rerun #1144 exact-head CI.
+- GPT3: independently review final exact candidate SHA and record PASS / FAIL / BLOCKED / NOT RUN.
+- Vercel administrator: resolve external `build-rate-limit` without weakening required checks.
+- GPT5 performed evidence collection, raw CI-log diagnosis, and repository handoff only. No Factory or GPT2 code, Runner, secrets, database/RLS, branch protection, Draft state, or deployment was modified. No independent approval, acceptance, or merge is claimed.
