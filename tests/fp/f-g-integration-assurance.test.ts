@@ -58,23 +58,31 @@ const bundle = (overrides: {
   securityEvidence?: readonly FPSecurityEvidence[];
   releaseRunId?: number;
   releaseAttempt?: number;
+  candidateSha?: string;
+  evidenceSha?: string;
+  evidenceHeadSha?: string;
+  releaseHeadSha?: string;
   releaseConclusion?: "success" | "failure" | "cancelled" | "skipped" | "timed_out" | "action_required" | "neutral" | null;
   failedJob?: string;
 } = {}): FPGIntegrationEvidenceBundle => {
   const releaseRunId = overrides.releaseRunId ?? runId;
   const releaseAttempt = overrides.releaseAttempt ?? runAttempt;
+  const candidateSha = overrides.candidateSha ?? sha;
   const releaseRunBaseUrl = `https://github.com/${repository}/actions/runs/${releaseRunId}`;
   const releaseRunUrl = `${releaseRunBaseUrl}/attempts/${releaseAttempt}`;
   return {
     security: {
       candidateRepository: repository,
       pullRequestNumber: 226,
-      candidateSha: sha,
-      evidence: overrides.securityEvidence ?? FP_SECURITY_CONTROLS.map((control) => makeSecurityEvidence(control.id)),
+      candidateSha,
+      evidence: overrides.securityEvidence ?? FP_SECURITY_CONTROLS.map((control) => makeSecurityEvidence(control.id, {
+        testedSha: overrides.evidenceSha ?? sha,
+        ci: securityCI(control.requiredJob, { headSha: overrides.evidenceHeadSha ?? sha }),
+      })),
     },
     release: {
       candidateRepository: repository,
-      candidateSha: sha,
+      candidateSha,
       pullRequestNumber: 226,
       run: {
         runId: releaseRunId,
@@ -84,7 +92,7 @@ const bundle = (overrides: {
         headRepository: repository,
         event: "pull_request",
         baseRef: "main",
-        headSha: sha,
+        headSha: overrides.releaseHeadSha ?? candidateSha,
         workflowPath: ".github/workflows/ci.yml",
         status: "completed",
         conclusion: overrides.releaseConclusion ?? "success",
@@ -122,10 +130,46 @@ test("marks evidence stale when F and G use different run attempts", () => {
   assert.equal(result.status, "stale");
 });
 
+test("preserves stale when F and G share the same old head, run, and attempt", () => {
+  const result = assessFPGIntegrationEvidence(bundle({
+    candidateSha: "b".repeat(40),
+    evidenceSha: sha,
+    evidenceHeadSha: sha,
+    releaseHeadSha: sha,
+  }));
+  assert.equal(result.security.status, "stale");
+  assert.equal(result.release.status, "stale");
+  assert.equal(result.status, "stale");
+});
+
 test("does not infer a shared run when F evidence is absent", () => {
   const result = assessFPGIntegrationEvidence(bundle({ securityEvidence: [] }));
   assert.equal(result.status, "incomplete");
   assert.equal(result.sharedRun, null);
+});
+
+test("rejects accessor-backed root envelopes without invoking getters", () => {
+  let getterCalls = 0;
+  const input = Object.defineProperties({}, {
+    security: { enumerable: true, get() { getterCalls += 1; throw new Error("unexpected getter"); } },
+    release: { enumerable: true, value: bundle().release },
+  });
+  assert.throws(() => assessFPGIntegrationEvidence(input as FPGIntegrationEvidenceBundle), /own data fields/);
+  assert.equal(getterCalls, 0);
+});
+
+test("does not read root Proxy properties through get traps", () => {
+  let getCalls = 0;
+  const valid = bundle();
+  const input = new Proxy(valid, {
+    get(target, property, receiver) {
+      getCalls += 1;
+      return Reflect.get(target, property, receiver);
+    },
+  });
+  const result = assessFPGIntegrationEvidence(input);
+  assert.equal(result.status, "ready-for-review");
+  assert.equal(getCalls, 0);
 });
 
 test("blocks the integrated result when a required G job fails", () => {
