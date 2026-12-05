@@ -253,3 +253,10 @@ test("stale sandbox reconciliation tolerates a container removed concurrently bu
     inspectContainer: () => ({ status: 1, stderr: "Cannot connect to the Docker daemon" }),
   }), error => error.scope === "system");
 });
+
+
+test("valid strict TAP evidence does not produce a failure summary", () => {
+  const output = tap();
+  const summary = buildSandboxFailureSummary(output, parseStrictTapSummary(output));
+  assert.equal(summary, "");
+});
