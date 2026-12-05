@@ -2062,4 +2062,44 @@ test("merge audit keeps the newest failed pre-merge run authoritative over an ol
     event: "pull_request", headSha: head, headBranch: "candidate", requiredJobNames: ["quality"] });
   assert.equal(result.runId, newer.id);
   assert.equal(result.conclusion, "failure");
+
+  // A retry is another attempt of the same workflow run, not a new run.
+  // Attempt 2 started before merge and failed, so attempt 1 SUCCESS must not be revived.
+  const retriedRun = { ...older, id: 44, run_attempt: 2, created_at: "2026-12-02T02:00:00Z" };
+  const retryGithub = {
+    rest: {
+      actions: {
+        listWorkflowRuns: async () => ({ data: { workflow_runs: [retriedRun] } }),
+        listJobsForWorkflowRunAttempt: async ({ run_id, attempt_number }) => ({ data: {
+          jobs: [{
+            name: "quality", run_id, run_attempt: attempt_number, head_sha: head,
+            status: "completed", conclusion: attempt_number === 1 ? "success" : "failure",
+            completed_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" : "2026-12-02T03:40:00Z",
+            steps: []
+          }]
+        } })
+      }
+    },
+    request: async (_, { run_id, attempt_number }) => ({ data: {
+      id: run_id, head_sha: head, path: ".github/workflows/ci.yml", event: "pull_request",
+      run_attempt: attempt_number, status: "completed",
+      conclusion: attempt_number === 1 ? "success" : "failure",
+      run_started_at: attempt_number === 1 ? "2026-12-02T02:00:00Z" : "2026-12-02T03:00:00Z",
+      updated_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" : "2026-12-02T03:40:00Z"
+    } })
+  };
+  const retrySelect = new Function("github", "owner", "repo", "pr", "evidenceCutoff",
+    "matchesRequiredJobName", "matchesPullRequestRun", "isMetadataOnlyCiRun",
+    "normalizeWorkflowPath", "core", source.slice(start, end) + "return selectPreMergeAttempt;")(
+      retryGithub, "owner", "repo",
+      { number: 1000, head: { sha: head, ref: "candidate", repo: { id: 42 } },
+        base: { ref: "main", repo: { id: 42 } } },
+      Date.parse("2026-12-02T04:00:00Z"),
+      (expected, actual) => expected === actual,
+      () => true, () => false, value => value, { warning() {} });
+  const retryResult = await retrySelect({ workflow: { id: 7 }, workflowPath: ".github/workflows/ci.yml",
+    event: "pull_request", headSha: head, headBranch: "candidate", requiredJobNames: ["quality"] });
+  assert.equal(retryResult.runId, retriedRun.id);
+  assert.equal(retryResult.runAttempt, 2);
+  assert.equal(retryResult.conclusion, "failure");
 });
