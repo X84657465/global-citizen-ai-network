@@ -41,7 +41,7 @@ jobs:
         with:
           script: |
             const path = require('path');
-            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun } = require(
+            const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_FACTORY_JOB, REQUIRED_FACTORY_STEPS, isFactoryAcceptanceApplicable, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, isMetadataOnlyCiRun, matchesPullRequestRun, normalizeWorkflowPath, selectCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, selectStructuredCandidateAdmissionRun } = require(
               path.join(process.env.GITHUB_WORKSPACE, 'scripts', 'pr-acceptance-policy.cjs')
             );
             const owner = context.repo.owner;
@@ -372,14 +372,41 @@ jobs:
                 owner, repo, workflow_id: admissionWorkflow.id, event: 'pull_request_target', head_sha: headSha,
                 created: pr.created_at + '..' + pr.merged_at, per_page: 100
               });
-              const selectedAdmissionAttempt = mergedBaseSha ? await selectCandidateAdmissionRun(admissionRuns, {
+              const admissionIdentity = {
                 prNumber, headSha, baseSha: mergedBaseSha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
-              }, matchingRuns => selectPreMergeAttempt({
-                workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
-                headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
-                requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
-              })) : null;
+              };
+              // When the deployed pre-merge Gate uses strict structured admission identity,
+              // the post-merge audit must apply the same top-level branch/repository binding.
+              // Keep the legacy selector only for PRs whose recorded Gate predates that cutover.
+              const strictAdmissionAudit = historicalGate?.includes('matchesTrustedCandidateAdmissionAssociationRun') &&
+                historicalGate?.includes('hasTrustedCandidateAdmissionTopLevelIdentity') &&
+                typeof matchesTrustedCandidateAdmissionAssociationRun === 'function' &&
+                typeof hasTrustedCandidateAdmissionTopLevelIdentity === 'function' &&
+                typeof selectStructuredCandidateAdmissionRun === 'function';
+              const selectedAdmissionAttempt = mergedBaseSha
+                ? strictAdmissionAudit
+                  ? await selectStructuredCandidateAdmissionRun(admissionRuns, admissionIdentity, async matchingRuns => {
+                      const newest = [...matchingRuns].sort((a, b) =>
+                        Date.parse(b.created_at || '') - Date.parse(a.created_at || '') || b.id - a.id
+                      )[0];
+                      if (!newest) return null;
+                      const identityComplete = hasTrustedCandidateAdmissionTopLevelIdentity(newest, admissionIdentity);
+                      const attempt = await selectPreMergeAttempt({
+                        workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                        headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                        requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS,
+                        admissionRuns: [newest]
+                      });
+                      return { ...attempt, identityComplete };
+                    })
+                  : await selectCandidateAdmissionRun(admissionRuns, admissionIdentity, matchingRuns =>
+                      selectPreMergeAttempt({
+                        workflow: admissionWorkflow, workflowPath: admissionWorkflow.path, event: 'pull_request_target',
+                        headSha, requiredJobNames: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => job.name),
+                        requiredSteps: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, admissionRuns: matchingRuns
+                      }))
+                : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -389,6 +416,7 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionAttempt?.runId ? mergedBaseSha : null,
                 status: selectedAdmissionAttempt?.status ?? 'missing',
                 conclusion: selectedAdmissionAttempt?.conclusion ?? null,
+                identityComplete: selectedAdmissionAttempt?.identityComplete !== false,
                 jobs: selectedAdmissionAttempt?.jobs ?? []
               };
             }
@@ -518,6 +546,11 @@ jobs:
               mergeable: true,
               draft: false
             });
+            if (candidateAdmission.applicable && candidateAdmission.identityComplete === false) {
+              evaluation.accepted = false;
+              evaluation.failures.push({ code: 'TRUSTED_ADMISSION_IDENTITY_INCOMPLETE',
+                detail: 'The newest structured Trusted Admission run is missing the deployed Gate required top-level branch/repository identity.' });
+            }
             if (!mergedBaseSha || historicalGate === null) {
               evaluation.accepted = false;
               evaluation.failures.push({ code: 'HISTORICAL_POLICY_UNVERIFIED',
