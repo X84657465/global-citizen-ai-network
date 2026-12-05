@@ -610,13 +610,14 @@ jobs:
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
               const matchingAdmissionRuns = admissionRuns.filter(run =>
-                // No-op PR edited events can create workflow-level SKIPPED runs with no jobs.
-                // They must not shadow a valid exact-identity admission run. Executed failures,
-                // cancellations and in-progress runs remain eligible and therefore fail closed.
-                !['skipped', 'startup_failure'].includes(run.conclusion) &&
                 Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
                 typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
-                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
+                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity) &&
+                !(typeof policy.isMetadataOnlyTrustedCandidateAdmissionRun === 'function'
+                  ? policy.isMetadataOnlyTrustedCandidateAdmissionRun(run)
+                  // Older trusted policies match identity but do not recognize the explicit marker.
+                  : typeof run.display_title === 'string' &&
+                    run.display_title.startsWith('METADATA-ONLY — Factory Trusted Candidate Admission — PR #'))
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
               const selectedAdmissionRun = matchingAdmissionRuns[0] || null;
               candidateAdmission = {
