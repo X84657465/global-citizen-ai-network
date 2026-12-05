@@ -87,3 +87,17 @@ test("homepage release status remains accurate after a candidate is merged", () 
   assert.ok(homepage.includes("/CHANGELOG.md"));
   assert.doesNotMatch(homepage, /PR #(?:207|260) CANDIDATE|\/pull\/(?:207|260)/);
 });
+
+
+test("public engineering snapshot is refreshed to the current mainline and does not confuse CI with deployment", () => {
+  assert.match(homepage, /最新工程快照 · 2026-12-05/);
+  assert.ok(homepage.includes("c05f0722"));
+  assert.ok(homepage.includes("/actions/runs/47532838575"));
+  assert.ok(homepage.includes("/pull/1025"));
+  assert.ok(homepage.includes("Deployment rate limited"));
+  assert.match(homepage, /CI SUCCESS|GITHUB CI · SUCCESS/);
+  assert.match(readme, /最新工程狀態快照｜2026-12-05/);
+  assert.ok(readme.includes("c05f0722c3a15bcb180544faec4179ba4c0f4bba"));
+  assert.doesNotMatch(homepage, /2026-11-23 10:59|480f22e4|PR #440|45100393869/);
+  assert.doesNotMatch(readme, /PR #134（Draft）|PR #137（Draft）|PR #139（Draft）|PR #140（Draft）|PR #141（Draft）/);
+});
