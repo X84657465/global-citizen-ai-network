@@ -188,6 +188,29 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
     return { ...run, jobs, jobsValid };
   }
 
+  async function exactDispatchRun(file, pull, mainSha) {
+    const query = new URLSearchParams({ head_sha: mainSha, branch: "main", event: "workflow_dispatch" });
+    const title = new RegExp("^Privileged Factory PR #" + pull.number + " HEAD " + pull.head.sha + "$");
+    const run = await latestMatchingRun(
+      file,
+      query,
+      (candidate) => candidate.event === "workflow_dispatch" &&
+        candidate.head_sha === mainSha && candidate.head_branch === "main" &&
+        normalizeWorkflowPath(candidate.path) === ".github/workflows/" + file &&
+        title.test(candidate.display_title || ""),
+      pull.created_at
+    );
+    if (!run) return null;
+    if (!Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1) {
+      throw new Error("Trusted-main Factory dispatch is missing an attempt identity.");
+    }
+    const jobs = await pages("/actions/runs/" + run.id + "/attempts/" + run.run_attempt + "/jobs", "jobs");
+    const jobsValid = jobs.every(job => job !== null && typeof job === "object" &&
+      !Array.isArray(job) && typeof job.name === "string" && job.name.trim().length > 0);
+    if (!jobsValid) complete = false;
+    return { ...run, jobs, jobsValid };
+  }
+
   try {
     const main = await request("/branches/main");
     const sha = main?.commit?.sha;
@@ -229,7 +252,10 @@ export async function buildFactoryOperationsReport({ api, repository, now = Date
       lines.push("  " + renderRun("CI", ci, REQUIRED_CI_JOBS, repoUrl));
       const preflight = await exactRun("agent-task-preflight.yml", head, pull.head.ref, "pull_request", pull);
       lines.push("  " + renderRun("Preflight", preflight, [PREFLIGHT_JOB], repoUrl));
-      const factory = await exactRun("factory-local-loop-windows-validation.yml", head, pull.head.ref, "pull_request", pull);
+      const factoryFile = "factory-local-loop-windows-validation.yml";
+      const factoryDispatch = await exactDispatchRun(factoryFile, pull, sha);
+      const factory = factoryDispatch ??
+        await exactRun(factoryFile, head, pull.head.ref, "pull_request", pull);
       const factoryJobNames = [REQUIRED_FACTORY_JOB];
       lines.push("  " + renderRun("Factory E2E", factory, factoryJobNames, repoUrl));
       const checks = await pages("/commits/" + head + "/check-runs?filter=latest", "check_runs");
