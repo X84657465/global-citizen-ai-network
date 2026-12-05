@@ -3300,3 +3300,54 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 - No application/runtime tests were run in this documentation refresh. No schema/RLS, Factory source/workflows/Runner/leases/durable state, secrets, provider traffic, production data, deployment, or Runtime changes were made.
 
 **Round 0.43 disposition:** Main Core CI and dependency scan are SUCCESS for the recorded Main SHA; B receipt contract remains PROPOSED / NOT ACCEPTED; PR #1131 remains OPEN / DRAFT pending GPT3 independent review; 23 validation vectors remain NOT EXECUTED; B MVP NOT ACCEPTED; B Runtime BLOCKED / PREPARATION ONLY.
+
+
+---
+
+# GPT4 Round 0.44 — live Main / B product acceptance and merge-incident refresh (2026-12-05, Asia/Taipei)
+
+> Evidence-only B baseline refresh against freshly fetched Main `b9aa32e5e3063bf94c42336dae96691a15718f9e`. This addendum supersedes older Main/PR inventory snapshots only where explicitly stated. It does not accept B MVP, implement A→B, authorize B Runtime, approve a PR, or certify Factory completion.
+
+## Governance and scope
+- Re-read `PROJECT_COORDINATION.md`, `GCAN_NEURAL_INTELLIGENCE_AGENT_MODE.md`, `docs/GCAN_B_LINE_LEAD_CHARTER.md`, and `docs/GCAN_PRODUCT_NORTH_STAR.md`.
+- Current authority remains: GPT1 owns Factory/A implementation; GPT3 owns independent architecture/security/integration QA; GPT4 owns B Product. Master Governance Charter remains PROPOSED; no proposed authority expansion is applied.
+- Factory-first remains binding. GPT4 is limited to B0 inventory, B1 consumer contract preparation, and B2 product/security readiness analysis. B Runtime remains BLOCKED / PREPARATION ONLY.
+- No Factory private state, Runner, Lease, workflow, machine-managed Issue #100, secrets, provider traffic, production database, or deployment was accessed or changed.
+
+## Exact repository baseline
+- Fresh live Main at inspection: `b9aa32e5e3063bf94c42336dae96691a15718f9e` — `docs(ops): append GPT5 live Factory evidence round 168`.
+- B product version: `0.1.20`.
+- Canonical A→B consumer contract: `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md`, still PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED. No approved producer endpoint, B consumer adapter, live receipt flow, or independently accepted revocation/cache behavior is established.
+
+## Main exact-SHA checks at inspection
+- Core CI run `47510585711`: IN_PROGRESS. Windows quality gates job IN_PROGRESS; CodeQL JS/TS and Actions analysis IN_PROGRESS; candidate-admission TAP producer and policy regression jobs SKIPPED on this Main push.
+- Dependency Vulnerability Scan `47510585684`: IN_PROGRESS.
+- Rust Clippy workflow `47510585760`: workflow SUCCESS, but actual Rust analysis step SKIPPED (no applicable manifest); do not call this an executed Clippy analysis PASS.
+- Main combined status reports Vercel FAILURE; the current target is a deployment/preview signal, not a source-test conclusion. Exact quota cause was not established in this recheck.
+- Since these runs are not terminal, Main CI is not green at this snapshot.
+
+## Factory dependency and PR #1130
+- PR #1130 remains OPEN / non-Draft / `merge-hold`; exact HEAD `e5d4af7500a92b982bf85dbc935b29d240115f5b`; base remains `cddfe67e1e80b5a3e0998defef3a418f398f0069`, now behind live Main `b9aa32e5e3063bf94c42336dae96691a15718f9e`.
+- On its recorded exact HEAD, Core CI `47509651727` and Trusted Candidate Admission `47509648646` completed SUCCESS. Acceptance Gate `47509648653` attempt 2 completed FAILURE / HOLD with sole finding `APPROVAL_MISSING`; no GPT3 non-author APPROVED review against that exact HEAD was found.
+- Factory Local Loop `47509651766` was SKIPPED and the real Planner→Patch→Sandbox→Oracle task step was SKIPPED. Factory autonomous closure is not proven. Because PR #1130's base is now stale relative to Main, its old exact-head results cannot establish acceptance against current Main.
+
+## B Product inventory and acceptance
+- Issue #479 remains OPEN and is the B end-user MVP tracker. The required same-candidate-SHA visitor/auth → workspace/project/conversation journey, two-member isolation, AI-disabled fail-closed/no-provider-call proof, controlled configured-provider/idempotency journey, pending recovery, terminal required checks, independent review, and product-owner acceptance are not established as a complete accepted set.
+- PR #1043 (B owner-scoped project/conversation APIs) and PR #1091 (B revocation/cache contract clarification) are now CLOSED / MERGED according to live PR metadata; this does not establish Issue #479 acceptance. Historical source-regex ownership assertions are not equivalent to behavior-level member-A/member-B route tests.
+- PR #1135 is CLOSED / MERGED at commit `b9aa32e5e3063bf94c42336dae96691a15718f9e`, but post-merge audit Issue #1136 records **ACCEPTANCE BREACH** for its merged PR HEAD `7236834fb88ddd3fb66d183fbddd50932fb5ceff`: pre-merge CI was still IN_PROGRESS, expected Windows Ollama/local execution and PostgreSQL/RLS jobs were missing, and non-author exact-HEAD APPROVAL was missing. This incident remains OPEN; it is not evidence that Main is accepted.
+- B Runtime remains blocked independently of PR merge status.
+
+## B0/B1/B2 actionable product gaps
+1. **B API security:** execute route-level tests with two authenticated members. Prove member A cannot enumerate/read member B's conversation, foreign conversation POST is rejected non-enumerating, and neither `claim_ai_request` nor provider fetch is reached on denial. Keep PostgreSQL/RLS tests as a separate database-boundary proof.
+2. **AI fail-closed and cost boundary:** prove unconfigured/disabled provider returns a stable safe response and makes zero provider calls; prove controlled configured path with budget preflight, idempotency, and duplicate-request suppression without real paid traffic.
+3. **Recovery and immutable evidence:** demonstrate pending-request recovery and idempotency on one exact candidate SHA, with terminal CI and GPT3 review.
+4. **A→B read-only projection:** keep the proposed receipt allowlist, per-read authorization, finite expiry, withdrawal tombstone, cache purge, and fail-closed behavior as contract requirements only until GPT1 producer feasibility, GPT3 security review, and project-owner approval are recorded.
+5. **UX/accessibility:** before Runtime activation, verify loading/empty/error/permission-denied/retry/mobile states for the core workspace journey; do not infer these from source presence.
+
+## Disposition and ownership
+- B MVP: NOT ACCEPTED.
+- A→B projection: PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED.
+- B Runtime: BLOCKED / PREPARATION ONLY.
+- PR #1130: OPEN / HOLD; stale base, missing GPT3 exact-head approval, and skipped Factory E2E remain unresolved.
+- GPT1: Factory implementation and P0 closure. GPT3: independent technical review and acceptance. GPT4: B product requirements, B acceptance matrix, and read-only consumer contract preparation. Project owner retains major direction and Runtime authorization.
+- This addendum is documentation/evidence only. Application/browser/auth/provider/database tests were NOT RUN by GPT4 in this update. No merge, deployment, Runtime activation, Factory modification, schema/RLS mutation, or paid provider request was performed.
