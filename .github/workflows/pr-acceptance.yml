@@ -609,6 +609,13 @@ jobs:
                 prNumber, headSha, baseSha: pr.base.sha, headRef: pr.head.ref, baseRef: pr.base.ref,
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
+              // Live acceptance requires GitHub's structured PR association. The policy helper
+              // also supports title-only compatibility for historical audit, which is not trusted here.
+              const matchingAdmissionRuns = admissionRuns.filter(run =>
+                Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
+                typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
+                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
+              );
               // A newer metadata-only SKIPPED/startup_failure run must not mask an
               // older completed-success admission for the same exact PR/HEAD/base identity.
               // Select only after validating every required job and step on its own run attempt.
@@ -649,7 +656,7 @@ jobs:
                 return latestEvidence;
               };
               const selectedAdmissionEvidence = typeof policy.selectCandidateAdmissionRun === 'function'
-                ? await policy.selectCandidateAdmissionRun(admissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt)
+                ? await policy.selectCandidateAdmissionRun(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt)
                 : null;
               const selectedAdmissionRun = selectedAdmissionEvidence?.run || null;
               candidateAdmission = {
