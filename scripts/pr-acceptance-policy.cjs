@@ -678,12 +678,32 @@ async function verifyCandidateAdmissionBindingArtifact(github, owner, repo, arti
 // run's top-level repository/ref separately after ordering so a newer conflict
 // remains visible as HOLD evidence instead of disappearing behind an older pass.
 function matchesTrustedCandidateAdmissionAssociationRun(run, identity) {
-  // GitHub may omit pull_requests on pull_request_target workflow-run payloads.
-  // The strict matcher still binds event, workflow path, attempt, exact HEAD,
-  // head branch, repository ID, PR number, and the trusted workflow-generated
-  // run title containing the exact immutable base SHA. If nested associations
-  // are present, the matcher validates them and rejects any conflict.
-  return matchesTrustedCandidateAdmissionRun(run, identity);
+  // Use exact title fallback only if structured association is genuinely absent.
+  if (run?.pull_requests == null ||
+      (Array.isArray(run.pull_requests) && run.pull_requests.length === 0)) {
+    return matchesTrustedCandidateAdmissionRun(run, identity);
+  }
+  // Validate top-level branch and repository only after this associated attempt is ordered.
+  const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
+  if (typeof run?.display_title === "string" &&
+      run.display_title.startsWith("Factory Trusted Candidate Admission metadata-only — ")) return false;
+  if (run?.event !== "pull_request_target" || run.head_sha !== headSha ||
+      normalizeWorkflowPath(run.path) !== ".github/workflows/factory-candidate-admission.yml" ||
+      !Number.isSafeInteger(run.run_attempt) || run.run_attempt < 1 ||
+      !Number.isSafeInteger(prNumber) || prNumber < 1 ||
+      !/^[0-9a-f]{40}$/i.test(headSha || "") || !/^[0-9a-f]{40}$/i.test(baseSha || "") ||
+      typeof headRef !== "string" || headRef.length === 0 ||
+      typeof baseRef !== "string" || baseRef.length === 0 ||
+      !Number.isSafeInteger(headRepoId) || headRepoId < 1 ||
+      !Number.isSafeInteger(baseRepoId) || baseRepoId < 1 || headRepoId !== baseRepoId ||
+      !Array.isArray(run.pull_requests) || run.pull_requests.length === 0) return false;
+  const samePull = run.pull_requests.filter(candidate => candidate?.number === prNumber);
+  return samePull.length === 1 &&
+    samePull[0].head?.ref === headRef &&
+    samePull[0].base?.ref === baseRef &&
+    samePull[0].base?.sha === baseSha &&
+    samePull[0].head?.repo?.id === headRepoId &&
+    samePull[0].base?.repo?.id === baseRepoId;
 }
 
 async function selectStructuredCandidateAdmissionRun(runs, identity, selectAttempt) {

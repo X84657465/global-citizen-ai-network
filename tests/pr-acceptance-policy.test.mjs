@@ -2143,6 +2143,16 @@ test("live Admission checks the latest exact identity and does not borrow an old
   selected = await choose(verify);
   assert.equal(selected?.run.id, newer.id);
   assert.equal(selected?.bindingVerified, true);
+  for (const conflict of [{ head_branch: "different-branch" }, { repository: { id: 12 } }]) {
+    const newerConflict = { ...newer, ...conflict };
+    runs = [older, newerConflict];
+    requests.length = 0;
+    selected = await choose(verify);
+    assert.equal(selected?.run.id, newer.id, "retain the newest structured association before checking top-level identity");
+    assert.equal(selected?.identityComplete, false, "conflicting top-level identity must block admission");
+    assert.equal(selected?.bindingVerified, false);
+    assert.deepEqual(requests, [], "do not borrow artifacts from an older successful attempt");
+  }
   runs = [older];
   artifacts[42] = [artifact, artifact];
   selected = await choose(verify);
