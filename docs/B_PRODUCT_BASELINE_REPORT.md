@@ -3304,9 +3304,9 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 
 ---
 
-# GPT4 Round 0.39 — live Main / B product baseline refresh (2026-12-06, Asia/Taipei)
+# GPT4 Round 0.44 — live Main / B product baseline refresh (2026-12-06, Asia/Taipei)
 
-> Documentation-only B baseline refresh against the exact current Main. This update does not implement B Runtime, approve a PR, accept the B MVP, or establish Factory autonomy. It supersedes earlier snapshots below only where explicitly stated.
+> Documentation-only B baseline refresh against the exact current Main. This update does not implement B Runtime, approve a PR, accept the B MVP, or establish Factory autonomy. It supersedes earlier snapshots only where explicitly stated.
 
 ## Authoritative repository and governance snapshot
 
@@ -3352,4 +3352,4 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 3. GPT4: keep B Runtime blocked; prepare B-side acceptance cases for behavior-level owner isolation, AI fail-closed/no-provider-call, idempotency/recovery, and the future receipt consumer without connecting to Factory private state.
 4. Project owner: retain approval authority for any live A→B flow and B Runtime activation.
 
-**Round 0.39 disposition:** B baseline refreshed as documentation; no B application source, schema/RLS, provider configuration, secrets, Factory source/workflow/Runner, production data, or deployment changed. B MVP remains **NOT ACCEPTED**; A→B remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**; B Runtime remains **BLOCKED / PREPARATION ONLY**.
+**Round 0.44 disposition:** B baseline refreshed as documentation; no B application source, schema/RLS, provider configuration, secrets, Factory source/workflow/Runner, production data, or deployment changed. B MVP remains **NOT ACCEPTED**; A→B remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**; B Runtime remains **BLOCKED / PREPARATION ONLY**.
