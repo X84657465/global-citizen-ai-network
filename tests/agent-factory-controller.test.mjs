@@ -2729,12 +2729,15 @@ test("check resumes the same durably recorded draft PR after publication confirm
   const store = fakeStore(state);
   const calls = [];
   let currentHead = "c".repeat(40);
+  let runStatus = "in_progress";
+  let runConclusion = null;
+  let runUpdatedAt = new Date(now).toISOString();
   const api = { async request(path) {
     calls.push(path);
     if (path === "/repos/owner/repo/actions/runs/123456") return {
       id:123456, run_attempt:1, path:".github/workflows/agent-task-preflight.yml",
-      head_sha:"a".repeat(40), status:"completed", conclusion:"failure",
-      updated_at:new Date(now - 16 * 60 * 1000).toISOString(),
+      head_sha:"a".repeat(40), status:runStatus, conclusion:runConclusion,
+      updated_at:runUpdatedAt,
     };
     if (path === "/repos/owner/repo/pulls/88") return {
       number:88, state:"open", body:"<!-- ai-task:42 -->", user:{login:"owner"},
@@ -2750,6 +2753,9 @@ test("check resumes the same durably recorded draft PR after publication confirm
   assert.equal(store.state.active_task.state,"draft_pr_created");
 
   currentHead = "b".repeat(40);
+  runStatus = "completed";
+  runConclusion = "failure";
+  runUpdatedAt = new Date(now - 16 * 60 * 1000).toISOString();
   calls.length = 0;
   const recovered = await controller.run({AGENT_FACTORY_MODE:"check"});
   assert.equal(recovered.outputs.recovery_candidate_pr_number,88);
