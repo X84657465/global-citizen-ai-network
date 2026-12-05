@@ -1267,8 +1267,11 @@ test("post-merge audit selects a valid historical admission on page two after 10
   assert.ok(liveWorkflow.includes("policy.isNoopSkippedWorkflowRun(run, jobs)"),
     "live Gate must skip only fully skipped no-op workflow runs");
   const titleOnly = { ...historical, pull_requests: [] };
-  assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), false,
-    "live Gate must not use the historical title-only compatibility path");
+  assert.match(liveWorkflow,
+    /Array\.isArray\(run\.pull_requests\) && run\.pull_requests\.length > 0/,
+    "live Gate must reject title-only compatibility records before calling the shared historical matcher");
+  assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), true,
+    "shared matcher retains title-only compatibility for historical post-merge audits");
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
     "exact GitHub PR association remains accepted");
 
