@@ -460,9 +460,9 @@ jobs:
           GCAN_OLLAMA_MODEL: qwen3:8b
           OLLAMA_SMOKE_TIMEOUT_MS: "180000"
         run: node scripts/ollama-smoke-test.mjs
-      - name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task (PR #993)
+      - name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task (Factory candidate PR)
         id: factory-e2e
-        if: github.event_name == 'pull_request' && github.event.pull_request.number == 993 && steps.head-check.outputs.current == 'true'
+        if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && startsWith(github.event.pull_request.head.ref, 'codex/factory-') && contains(github.event.pull_request.body, 'Issue #682') && steps.head-check.outputs.current == 'true'
         env:
           OLLAMA_BASE_URL: http://127.0.0.1:11434
           GCAN_OLLAMA_MODEL: qwen3:8b
