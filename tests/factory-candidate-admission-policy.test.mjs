@@ -142,6 +142,14 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
   assert.equal(JSON.parse(scalar),
     "${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'METADATA-ONLY — ' || '' }}Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}");
   assert.match(workflow, /github\.event\.action == 'edited' && !github\.event\.changes\.base\.ref\.from && 'METADATA-ONLY/);
+  const admissionJobStart = workflow.indexOf("  windows-candidate-admission:");
+  const trustedTapJobStart = workflow.indexOf("  windows-trusted-tap-verification:", admissionJobStart);
+  assert.ok(admissionJobStart >= 0 && trustedTapJobStart > admissionJobStart,
+    "trusted Windows admission job must remain explicitly identifiable");
+  const admissionJob = workflow.slice(admissionJobStart, trustedTapJobStart);
+  assert.match(admissionJob,
+    /if:\s*>-\s*\(github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''\)/,
+    "the job must skip exactly the same metadata-only edited events that receive the marker");
 });
 
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
