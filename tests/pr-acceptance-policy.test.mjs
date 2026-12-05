@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
   return {
     currentHeadSha: sha,
+    currentBaseSha: "b".repeat(40),
     ci: { workflowId: 987, workflowPath: ".github/workflows/ci.yml", event: "pull_request",
       runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
       jobs: REQUIRED_CI_JOBS.map(name => ({ name, runId, runAttempt, status: "completed", conclusion: "success" })) },
@@ -39,16 +40,20 @@ const factoryStepNames = [
   "Execute one real SQLite-backed local queue task and reopen evidence",
   "Execute one real Ollama-to-sandbox agent task and reopen evidence"
 ];
+const privilegedFactoryStepNames = [
+  "Authorize exact privileged Factory PR",
+  "Confirm checkout of authorized Factory PR"
+];
 function validFactory(overrides = {}) {
   const runId = 54321, runAttempt = 4;
   return {
     applicable: true, workflowId: 765,
     workflowPath: ".github/workflows/factory-local-loop-windows-validation.yml",
-    event: "pull_request", runId, runAttempt, headSha: sha,
+    event: "workflow_dispatch", trustedBaseSha: "b".repeat(40), runId, runAttempt, headSha: sha,
     status: "completed", conclusion: "success",
     jobs: [{ name: "Windows local queue, worker and SQLite read-back",
-      runId, runAttempt, headSha: sha, status: "completed", conclusion: "success",
-      steps: factoryStepNames.map(name => ({ name, status: "completed", conclusion: "success" })) }],
+      runId, runAttempt, headSha: "b".repeat(40), status: "completed", conclusion: "success",
+      steps: [...factoryStepNames, ...privilegedFactoryStepNames].map(name => ({ name, status: "completed", conclusion: "success" })) }],
     ...overrides,
   };
 }
@@ -119,7 +124,7 @@ test("rejects incomplete, ambiguous or unsuccessful Factory critical step eviden
     [job => { job.steps[0].conclusion = "failure"; }, "FACTORY_STEP_NOT_SUCCESS"],
     [job => { job.steps[0].status = "in_progress"; }, "FACTORY_STEP_NOT_SUCCESS"],
     [job => { job.steps[0].conclusion = null; }, "FACTORY_STEP_NOT_SUCCESS"],
-    [job => { job.headSha = "b".repeat(40); }, "FACTORY_JOB_NOT_SUCCESS"],
+    [job => { job.headSha = "c".repeat(40); }, "FACTORY_JOB_NOT_SUCCESS"],
     [job => delete job.headSha, "FACTORY_JOB_NOT_SUCCESS"],
   ]) {
     const factory = validFactory();
@@ -138,7 +143,7 @@ test("PR acceptance subscribes to Factory Windows E2E completion and evaluates i
   assert.match(source, /factory\.jobs = factoryJobsResponse\.data\.jobs\.map/);
   assert.match(source, /headSha: job\.head_sha, status: job\.status, conclusion: job\.conclusion,\s*steps: Array\.isArray\(job\.steps\)/);
   const localWorkflow = await readFile(new URL("../.github/workflows/factory-local-loop-windows-validation.yml", import.meta.url), "utf8");
-  for (const name of factoryStepNames) assert.ok(localWorkflow.includes("- name: " + name), name);
+  for (const name of [...factoryStepNames, ...privilegedFactoryStepNames]) assert.ok(localWorkflow.includes("- name: " + name), name);
   assert.match(source, /factory,\s*hasCurrentHeadApproval/);
 });
 test("rejects a required job with SKIPPED", () => {
@@ -602,7 +607,13 @@ test("trusted PR acceptance uses one immutable base/head changed-file inventory"
   assert.doesNotMatch(source, /github\.paginate\(github\.rest\.pulls\.listFiles/);
   assert.match(source, /isFactoryCandidateAdmissionApplicable\(/);
   assert.match(source, /isFactoryAcceptanceApplicable\(/);
-  assert.match(source, /const pullRequestE2EEligible = \[706, 710\]\.includes\(prNumber\)/);
+  assert.doesNotMatch(source, /pullRequestE2EEligible/);
+  assert.ok(!source.includes("const factoryRuns = await github.paginate"));
+  assert.ok(source.includes("Privileged Windows E2E is accepted only from an owner-triggered"));
+  assert.ok(source.includes("run.event === 'workflow_dispatch'"));
+  assert.ok(source.includes("run.actor?.login === owner && run.triggering_actor?.login === owner"));
+  assert.ok(source.includes("run.display_title === 'Privileged Factory PR #' + prNumber + ' HEAD ' + headSha"));
+  assert.ok(source.includes("event: selectedFactoryRun?.event || 'missing'"));
 });
 
 test("PR acceptance github-script compiles and shares one changed-file snapshot", async () => {
@@ -1187,6 +1198,8 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   const acceptance = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const audit = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
   assert.match(acceptance, /Factory Trusted Candidate Admission/);
+  const admissionWorkflow = await readFile(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8");
+  assert.match(admissionWorkflow, /Factory Trusted Candidate Admission metadata-only/);
   assert.match(acceptance, /event: 'pull_request_target'/);
   assert.match(acceptance, /run\.head_sha === headSha/);
   assert.match(acceptance, /baseSha: pr\.base\.sha, headRef: pr\.head\.ref, baseRef: pr\.base\.ref/);
@@ -1257,21 +1270,74 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const associatedIdentity = { ...identity, baseRef: "main", headRepoId: 11, baseRepoId: 11 };
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
     "exact GitHub PR association is sufficient when run-name metadata is omitted");
+  const metadataOnly = {
+    ...associated,
+    display_title: "Factory Trusted Candidate Admission metadata-only — PR #929 — HEAD " + sha + " — BASE " + baseSha
+  };
+  assert.equal(matchesTrustedCandidateAdmissionRun(metadataOnly, associatedIdentity), false,
+    "metadata-only edited events must never shadow a real admission run");
+  assert.equal(await selectCandidateAdmissionRun([metadataOnly], associatedIdentity, pick), null);
   assert.equal((await selectCandidateAdmissionRun([associated], associatedIdentity, pick))?.id, historical.id);
   const { readFile } = await import("node:fs/promises");
   const liveWorkflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  const liveFilterStart = liveWorkflow.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
-  const liveFilterEnd = liveWorkflow.indexOf("const selectedAdmissionRun", liveFilterStart);
-  assert.ok(liveFilterStart >= 0 && liveFilterEnd > liveFilterStart);
-  const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
-    liveWorkflow.slice(liveFilterStart, liveFilterEnd) + "return matchingAdmissionRuns;");
-  const livePolicy = { matchesTrustedCandidateAdmissionRun };
-  const titleOnly = { ...historical, pull_requests: [] };
-  assert.deepEqual(filterLive([titleOnly], identity, livePolicy), [],
-    "live Gate must not use the historical title-only compatibility path");
-  assert.deepEqual(filterLive([associated], associatedIdentity, {}), [],
-    "an older trusted policy without a matcher stays on HOLD");
-  assert.deepEqual(filterLive([associated], associatedIdentity, livePolicy), [associated]);
+  const selectionStart = liveWorkflow.indexOf("const matchingAdmissionRuns = admissionRuns.filter(run =>");
+  const selectionEnd = liveWorkflow.indexOf("candidateAdmission = {", selectionStart);
+  assert.ok(selectionStart >= 0 && selectionEnd > selectionStart,
+    "live Gate selection block must be extractable through the no-op-aware run loop");
+  const selectLiveAdmission = new Function(
+    "admissionRuns", "admissionIdentity", "policy", "github", "owner", "repo",
+    `return (async () => {
+      ${liveWorkflow.slice(selectionStart, selectionEnd)}
+      return { selectedAdmissionRun, selectedAdmissionJobs };
+    })();`
+  );
+  const titleOnly = { ...historical, pull_requests: [], created_at: "2026-12-04T03:00:00Z" };
+  const noOpRun = {
+    ...associated, id: 43, created_at: "2026-12-03T03:00:00Z",
+    status: "completed", conclusion: "skipped"
+  };
+  const successfulRun = {
+    ...associated, id: 42, created_at: "2026-12-02T03:00:00Z",
+    status: "completed", conclusion: "success"
+  };
+  const jobsByRun = new Map([
+    [noOpRun.id, [{ name: "trusted job", status: "completed", conclusion: "skipped" }]],
+    [successfulRun.id, [{ name: "trusted job", status: "completed", conclusion: "success" }]]
+  ]);
+  const github = { rest: { actions: {
+    listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: jobsByRun.get(run_id) || [] } })
+  } } };
+  const policy = { matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun };
+  const selected = await selectLiveAdmission(
+    [titleOnly, noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
+  );
+  assert.equal(selected.selectedAdmissionRun?.id, successfulRun.id,
+    "live Gate rejects title-only records and skips a fully skipped no-op before selecting the prior exact-identity success");
+  assert.equal(selected.selectedAdmissionJobs[0]?.conclusion, "success");
+  const failedRun = {
+    ...associated, id: 44, created_at: "2026-12-05T03:00:00Z",
+    status: "completed", conclusion: "failure"
+  };
+  jobsByRun.set(failedRun.id, [{ name: "trusted job", status: "completed", conclusion: "failure" }]);
+  const failedSelection = await selectLiveAdmission(
+    [failedRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
+  );
+  assert.equal(failedSelection.selectedAdmissionRun?.id, failedRun.id,
+    "a real failed admission remains authoritative and must not fall back to older success");
+  const incompleteRun = {
+    ...associated, id: 45, created_at: "2026-12-06T03:00:00Z",
+    status: "completed", conclusion: "skipped"
+  };
+  jobsByRun.set(incompleteRun.id, []);
+  const incompleteSelection = await selectLiveAdmission(
+    [incompleteRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
+  );
+  assert.equal(incompleteSelection.selectedAdmissionRun?.id, incompleteRun.id,
+    "missing job evidence is not classified as a no-op and remains fail-closed");
+  assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), true,
+    "shared matcher retains title-only compatibility for historical post-merge audits");
+  assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
+    "exact GitHub PR association remains accepted");
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
@@ -1500,9 +1566,10 @@ test("privileged dispatch requires successful exact checkout evidence and the cu
   const factory = validFactory({ event: "workflow_dispatch", trustedBaseSha: baseSha });
   const job = factory.jobs[0];
   job.headSha = baseSha;
+  job.steps = job.steps.filter(step => !privilegedFactoryStepNames.includes(step.name));
   const input = valid({ currentBaseSha: baseSha, factory });
   assert.equal(evaluateAcceptance(input).accepted, false);
-  for (const name of ["Authorize exact privileged Factory PR", "Confirm checkout of authorized Factory PR"]) {
+  for (const name of privilegedFactoryStepNames) {
     job.steps.push({ name, status: "completed", conclusion: "success" });
   }
   assert.equal(evaluateAcceptance(input).accepted, true);
@@ -1552,10 +1619,10 @@ test("migration-only privileged E2E exemption is limited to complete owner PR in
   const pr = { head: { repo: { full_name: "owner/repo" } }, user: { login: "owner" } };
   const paths = ["supabase/migrations/1.sql"];
   const evaluate = (complete, paths, number, pr) => classify(complete, paths, number, pr, "owner", "repo", isFactoryAcceptanceApplicable);
-  assert.equal(evaluate(true, paths, 999, pr), false);
+  for (const number of [999, 706, 710]) {
+    assert.equal(evaluate(true, paths, number, pr), false, "the complete owner-only migration exemption is independent of PR number");
+  }
   assert.equal(evaluate(false, paths, 999, pr), false, "the explicit inventory HOLD handles unknown applicability");
-  assert.equal(evaluate(true, paths, 706, pr), true);
-  assert.equal(evaluate(true, paths, 710, pr), true);
   assert.equal(evaluate(true, [...paths, "lib/agent-factory-cross-executor-coordinator.mjs"], 999, pr), true);
   assert.equal(evaluate(true, paths, 999, { ...pr, head: { repo: { full_name: "fork/repo" } } }), true);
 });
@@ -1708,4 +1775,31 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
   input.ci.jobs.pop();
   job.name += " lookalike";
   assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_MISSING"));
+});
+
+
+test("Main Merge Audit preserves legacy PR-event E2E only when the recorded historical gate allowed it", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const legacyFactoryPR = [706, 710].includes(prNumber);");
+  const end = source.indexOf("const migrationOnly =", start);
+  assert.ok(start >= 0 && end > start, "expected historical legacy evidence classifier");
+  const classify = new Function("prNumber", "historicalGate",
+    source.slice(start, end) +
+    "return { legacyFactoryPR, historicalPullRequestFactoryEvidenceAllowed };");
+  const oldGate = "const pullRequestE2EEligible = [706, 710].includes(prNumber)";
+  const dispatchOnlyGate = "Privileged Factory PR #";
+  assert.deepEqual(classify(706, oldGate), {
+    legacyFactoryPR: true, historicalPullRequestFactoryEvidenceAllowed: true
+  });
+  assert.deepEqual(classify(710, oldGate), {
+    legacyFactoryPR: true, historicalPullRequestFactoryEvidenceAllowed: true
+  });
+  assert.deepEqual(classify(706, dispatchOnlyGate), {
+    legacyFactoryPR: true, historicalPullRequestFactoryEvidenceAllowed: false
+  });
+  assert.deepEqual(classify(998, oldGate), {
+    legacyFactoryPR: false, historicalPullRequestFactoryEvidenceAllowed: false
+  });
+  assert.match(source, /if \(sameRepoOwner && historicalPullRequestFactoryEvidenceAllowed\)/);
 });

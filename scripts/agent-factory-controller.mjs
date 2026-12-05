@@ -58,10 +58,22 @@ async function listPulls() {
   return collectGitHubPages((page) => api("/pulls?state=all&per_page=100&page=" + page));
 }
 const isStateIssue = (issue) => !issue.pull_request && issue.title === "[AI Factory State] Durable scheduler and circuit-breaker state";
+class UnsupportedDurableStateError extends Error {
+  constructor() {
+    super("Legacy factory controller cannot use modern durable state. Use the V2 controller.");
+  }
+}
 function readState(issue) {
-  const match = issue?.body?.match(/<!-- agent-factory-state:([A-Za-z0-9+/=]+) -->/);
+  const body = issue?.body ?? "";
+  if (body.includes("<!-- agent-factory-state-gzip:")) throw new UnsupportedDurableStateError();
+  const match = body.match(/<!-- agent-factory-state:([A-Za-z0-9+/=]+) -->/);
   if (!match) return {};
-  try { return JSON.parse(Buffer.from(match[1], "base64").toString("utf8")); } catch { return {}; }
+  let state;
+  try { state = JSON.parse(Buffer.from(match[1], "base64").toString("utf8")); } catch { return {}; }
+  if (state?.schema_version !== undefined && state.schema_version !== 1) {
+    throw new UnsupportedDurableStateError();
+  }
+  return state;
 }
 const stateBody = (state) => "Machine-managed scheduler state. Do not edit this issue manually.\n\n<!-- agent-factory-state:" + Buffer.from(JSON.stringify(state)).toString("base64") + " -->";
 async function persistState(issues, state) {
@@ -191,6 +203,8 @@ try {
     throw new Error("Unsupported AGENT_FACTORY_MODE: " + mode);
   }
 } catch (error) {
+  // Do not record a legacy local fallback or overwrite a newer durable ledger.
+  if (error instanceof UnsupportedDurableStateError) throw error;
   const message = error instanceof Error ? error.message : String(error);
   const now = Date.now();
   const cooldownUntil = apiCooldownUntil(error, now);

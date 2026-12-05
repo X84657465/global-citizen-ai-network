@@ -98,6 +98,20 @@ test("fails when no Ollama model is installed", async () => {
   );
 });
 
+test("retries one transient HTTP 500 and still requires a valid generation", async () => {
+  let generationCalls = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) return response({ models: [{ name: "small", size: 1 }] });
+    generationCalls += 1;
+    return generationCalls === 1
+      ? response({}, 500)
+      : response({ done: true, response: '{"status":"ok"}' });
+  };
+  const result = await runOllamaSmokeTest({ fetchImpl });
+  assert.equal(result.model, "small");
+  assert.equal(generationCalls, 2);
+});
+
 test("fails on HTTP errors from the Ollama generation endpoint", async () => {
   let calls = 0;
   await assert.rejects(
@@ -138,4 +152,40 @@ test("rejects incomplete generation and invalid timeout configuration", async ()
     runOllamaSmokeTest({ fetchImpl: async () => response({ models: [] }), timeoutMs: 1 }),
     /between 10000 and 600000/,
   );
+});
+
+test("smoke HTTP failure reports only a bounded allowlisted category", async () => {
+  const marker = "private-provider-detail-do-not-log";
+  const failures = [
+    ["model runner unexpectedly stopped " + marker, "model_runner_failure"],
+    ["unrecognized provider detail " + marker, "provider_internal_error"],
+    ["model runner unexpectedly stopped " + marker.repeat(150), "unclassified"],
+  ];
+  for (const [error, category] of failures) {
+    const fetchImpl = async (url) => url.endsWith("/api/tags")
+      ? response({ models: [{ name: "small", size: 1 }] })
+      : new Response(JSON.stringify({ error }), { status: 500 });
+    await assert.rejects(runOllamaSmokeTest({ fetchImpl }), (failure) => {
+      assert.equal(failure.message, "Ollama generation returned HTTP 500 (provider_error=" + category + ").");
+      assert.ok(!failure.message.includes(marker));
+      return true;
+    });
+  }
+});
+
+test("one deadline covers model listing, provider classification and the single retry", async () => {
+  let now = 0;
+  let generationCalls = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) return response({ models: [{ name: "small", size: 1 }] });
+    generationCalls += 1;
+    now = 9_500;
+    return response({}, 500);
+  };
+
+  await assert.rejects(
+    runOllamaSmokeTest({ fetchImpl, timeoutMs: 10_000, now: () => now }),
+    /Ollama smoke test exceeded the configured timeout/,
+  );
+  assert.equal(generationCalls, 1, "retry must not start when less than its bounded delay remains");
 });
