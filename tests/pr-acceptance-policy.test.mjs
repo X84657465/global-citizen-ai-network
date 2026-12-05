@@ -613,6 +613,7 @@ test("trusted PR acceptance uses one immutable base/head changed-file inventory"
   assert.ok(source.includes("run.event === 'workflow_dispatch'"));
   assert.ok(source.includes("run.actor?.login === owner && run.triggering_actor?.login === owner"));
   assert.ok(source.includes("run.display_title === 'Privileged Factory PR #' + prNumber + ' HEAD ' + headSha"));
+  assert.ok(source.includes("event: selectedFactoryRun?.event || 'missing'"));
 });
 
 test("PR acceptance github-script compiles and shares one changed-file snapshot", async () => {
