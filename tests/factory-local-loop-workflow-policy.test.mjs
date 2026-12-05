@@ -150,6 +150,7 @@ test("PR #993 cleanup regression runs on a credential-free hosted Windows lane",
 
 test("Factory candidate PRs execute the real local Ollama Planner-Patch-Sandbox-Oracle task only on trusted mainline branches", () => {
   const coreCi = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.match(coreCi, /^  pull_request:\n    branches: \[[^\]]*codex\/factory-dispatch-recovery-followup-682/m, "the #682 candidate branch must be admitted by the Core CI trigger allowlist");
   const build = /^  build:\n([\s\S]*?)^  database:\n/m.exec(coreCi);
   assert.ok(build, "the Windows local execution integration job must exist");
   assert.match(build[1], /^    timeout-minutes: 35$/m, "the real local inference job needs a bounded end-to-end timeout");
