@@ -2052,7 +2052,7 @@ test("live Admission checks the latest exact identity and does not borrow an old
   const end = body.indexOf("candidateAdmission = {", start);
   assert.ok(start >= 0 && end > start);
   const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  const pick = new AsyncFunction("github", "policy", "owner", "repo", "admissionWorkflow", "headSha", "prNumber", "pr",
+  const pick = new AsyncFunction("github", "policy", "owner", "repo", "admissionWorkflow", "headSha", "prNumber", "pr", "admissionBindingContract",
     body.slice(start, end) + "return selectedAdmissionEvidence;");
   const policy = require("../scripts/pr-acceptance-policy.cjs");
   const prNumber = 1023, baseSha = "b".repeat(40), repo = { id: 11 };
@@ -2077,7 +2077,7 @@ test("live Admission checks the latest exact identity and does not borrow an old
       return artifacts[run_id] ?? [];
     } };
   const verify = { ...policy, verifyCandidateAdmissionBindingArtifact: async () => true };
-  const choose = p => pick(github, p, "owner", "repo", { id: 7 }, sha, prNumber, pr);
+  const choose = p => pick(github, p, "owner", "repo", { id: 7 }, sha, prNumber, pr, "binding-v1");
   let selected = await choose(verify);
   assert.equal(selected?.run.id, older.id);
   assert.equal(selected?.bindingVerified, true);
