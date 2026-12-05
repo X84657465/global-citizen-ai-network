@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { TRUSTED_ADMISSION_IDENTITY_CONTRACT, evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, selectStructuredCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { classifyTrustedAdmissionBindingContract, TRUSTED_ADMISSION_IDENTITY_CONTRACT, evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, selectStructuredCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -19,6 +19,23 @@ function valid(overrides = {}) {
 }
 test("accepts four successful required jobs from one exact CI run and attempt", () => {
   assert.equal(evaluateAcceptance(valid()).accepted, true);
+});
+
+test("trusted admission binding contract supports the exact legacy-base cutover without weakening unknown workflows", () => {
+  const legacy = [
+    "name: Factory Trusted Candidate Admission",
+    "Checkout trusted base policy",
+    "Verify admission policy from trusted base before candidate checkout",
+    "Upload candidate TAP report",
+    "Execute and reopen one SQLite-backed Factory task",
+    "Isolated trusted TAP verification",
+    "Validate candidate TAP using isolated trusted parser",
+  ].join("\\n");
+  const bindingV1 = legacy + "\\nWrite immutable trusted admission base binding\\nUpload immutable trusted admission base binding\\ngcan.trusted-candidate-admission-binding.v1";
+  assert.equal(classifyTrustedAdmissionBindingContract(legacy), "legacy-v0");
+  assert.equal(classifyTrustedAdmissionBindingContract(bindingV1), "binding-v1");
+  assert.equal(classifyTrustedAdmissionBindingContract(legacy.replace("Upload candidate TAP report", "Upload TAP")), null);
+  assert.equal(classifyTrustedAdmissionBindingContract(legacy + "\\nWrite immutable trusted admission base binding"), null);
 });
 
 test("CI declares the canonical RLS job name required by acceptance", async () => {
