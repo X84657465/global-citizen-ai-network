@@ -2710,17 +2710,18 @@ test("check resumes the same durably recorded draft PR after publication confirm
   const repository = "owner/repo";
   const now = 2_000_000;
   const leaseId = "lease-candidate-42";
-  let state = reserveTask(createInitialFactoryState(now - 20 * 60 * 1000), {
+  const leaseStartedAt = now - 120 * 60 * 1000;
+  let state = reserveTask(createInitialFactoryState(leaseStartedAt), {
     issue_number: 42, lease_id: leaseId, lease_owner: "runner",
     workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
-  }, now - 20 * 60 * 1000);
+  }, leaseStartedAt);
   for (const [next, at] of [
-    ["preparing", now - 19 * 60 * 1000],
-    ["planning", now - 18 * 60 * 1000],
-    ["patching", now - 17 * 60 * 1000],
-    ["sandbox_testing", now - 16 * 60 * 1000],
-    ["publishing", now - 15 * 60 * 1000],
-    ["draft_pr_created", now - 14 * 60 * 1000],
+    ["preparing", leaseStartedAt + 1 * 60 * 1000],
+    ["planning", leaseStartedAt + 2 * 60 * 1000],
+    ["patching", leaseStartedAt + 3 * 60 * 1000],
+    ["sandbox_testing", leaseStartedAt + 4 * 60 * 1000],
+    ["publishing", leaseStartedAt + 5 * 60 * 1000],
+    ["draft_pr_created", leaseStartedAt + 6 * 60 * 1000],
   ]) {
     state = transitionTask(state, 42, leaseId, next,
       next === "draft_pr_created" ? {head_sha:"b".repeat(40), pull_request_number:88} : {}, at);
