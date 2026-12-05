@@ -172,3 +172,20 @@ test("smoke HTTP failure reports only a bounded allowlisted category", async () 
     });
   }
 });
+
+test("one deadline covers model listing, provider classification and the single retry", async () => {
+  let now = 0;
+  let generationCalls = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/api/tags")) return response({ models: [{ name: "small", size: 1 }] });
+    generationCalls += 1;
+    now = 9_500;
+    return response({}, 500);
+  };
+
+  await assert.rejects(
+    runOllamaSmokeTest({ fetchImpl, timeoutMs: 10_000, now: () => now }),
+    /Ollama smoke test exceeded the configured timeout/,
+  );
+  assert.equal(generationCalls, 1, "retry must not start when less than its bounded delay remains");
+});
