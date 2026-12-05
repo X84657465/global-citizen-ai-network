@@ -1776,6 +1776,6 @@ test("V2 task publication requires the shared OIDC coordinator and exact durable
   assert.ok(publisher.includes("checkpointBranch({ branch, commit_sha: commitSha })"));
   assert.ok(publisher.includes('api("/repos/" + repository + "/pulls", "POST"'));
   assert.ok(publisher.includes("refusing to recreate publication"));
-  assert.doesNotMatch(publisher, /process\\.exit\\(0\\)/,
+  assert.doesNotMatch(publisher, /process\.exit\(0\)/,
     "publisher success paths must return through coordinator lease cleanup");
 });
