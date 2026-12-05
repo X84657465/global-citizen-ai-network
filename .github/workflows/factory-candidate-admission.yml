@@ -1,5 +1,5 @@
 name: Factory Trusted Candidate Admission
-run-name: "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}"
+run-name: "${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'METADATA-ONLY — ' || '' }}Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.sha }}"
 
 on:
   pull_request_target:
