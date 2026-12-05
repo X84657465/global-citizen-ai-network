@@ -616,27 +616,21 @@ jobs:
                 typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
                 policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
               );
-              // A newer metadata-only SKIPPED/startup_failure run must not mask an
-              // older completed-success admission for the same exact PR/HEAD/base identity.
-              // Select only after validating every required job and step on its own run attempt.
-              const requiredAdmissionJobs = policy.REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS;
+              // A newer exact-identity failure, skip, cancellation, or unreadable
+              // attempt is authoritative. Do not resurrect earlier successes.
               const selectSuccessfulAdmissionAttempt = async runs => {
-                const ordered = [...runs].sort((a, b) =>
+                const [run] = [...runs].sort((a, b) =>
                   new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-                let latestEvidence = null;
-                for (const run of ordered) {
-                  // Only a completed-success run can supply positive admission evidence.
-                  // Preserve the newest non-success run as HOLD fallback without spending
-                  // an Actions API lookup on jobs that cannot possibly qualify.
-                  if (run.status !== 'completed' || run.conclusion !== 'success') {
-                    if (!latestEvidence) latestEvidence = { run, jobs: [] };
-                    continue;
-                  }
-                  let jobs = [];
-                  try {
-                    const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                      owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
-                    });
+                if (!run) return null;
+                if (run.status !== 'completed' || run.conclusion !== 'success') {
+                  return { run, jobs: [] };
+                }
+                let jobs = [];
+                try {
+                  const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                    owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                  });
+                  if (Array.isArray(response.data.jobs)) {
                     jobs = response.data.jobs.map(job => ({
                       name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
                       headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
@@ -644,36 +638,11 @@ jobs:
                         name: step.name, status: step.status, conclusion: step.conclusion
                       })) : []
                     }));
-                  } catch (error) {
-                    // A missing latest attempt must remain visible as HOLD evidence;
-                    // never borrow jobs from an older run when the newest lookup fails.
-                    if (!latestEvidence) {
-                      latestEvidence = { run, jobs: [] };
-                      return latestEvidence;
-                    }
-                    // An unavailable older attempt is not proof of success or failure;
-                    // continue looking for a complete exact-identity successful attempt.
-                    continue;
                   }
-                  const exactSuccessfulAttempt = run.status === 'completed' && run.conclusion === 'success' &&
-                    Array.isArray(requiredAdmissionJobs) && requiredAdmissionJobs.length > 0 &&
-                    requiredAdmissionJobs.every(required => {
-                      const matches = jobs.filter(job => job.name === required.name);
-                      if (matches.length !== 1) return false;
-                      const job = matches[0];
-                      return job.runId === run.id && job.runAttempt === run.run_attempt &&
-                        job.headSha === headSha && job.status === 'completed' && job.conclusion === 'success' &&
-                        required.steps.every(name => {
-                          const stepMatches = job.steps.filter(step => step.name === name);
-                          return stepMatches.length === 1 &&
-                            stepMatches[0].status === 'completed' && stepMatches[0].conclusion === 'success';
-                        });
-                    });
-                  const evidence = { run, jobs };
-                  if (!latestEvidence) latestEvidence = evidence;
-                  if (exactSuccessfulAttempt) return evidence;
+                } catch {
+                  // The final verifier rejects missing exact-attempt evidence.
                 }
-                return latestEvidence;
+                return { run, jobs };
               };
               const selectedAdmissionEvidence = typeof policy.selectCandidateAdmissionRun === 'function'
                 ? await policy.selectCandidateAdmissionRun(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt)

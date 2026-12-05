@@ -1263,7 +1263,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const { readFile } = await import("node:fs/promises");
   const liveWorkflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const liveFilterStart = liveWorkflow.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
-  const liveFilterEnd = liveWorkflow.indexOf("const requiredAdmissionJobs", liveFilterStart);
+  const liveFilterEnd = liveWorkflow.indexOf("const selectSuccessfulAdmissionAttempt", liveFilterStart);
   assert.ok(liveFilterStart >= 0 && liveFilterEnd > liveFilterStart);
   const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
     liveWorkflow.slice(liveFilterStart, liveFilterEnd) + "return matchingAdmissionRuns;");
@@ -1713,7 +1713,7 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
 });
 
 
-test("live acceptance prefers a verified successful candidate admission over newer non-success runs", async () => {
+test("live acceptance keeps the newest exact candidate admission authoritative", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const start = source.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
@@ -1748,9 +1748,9 @@ test("live acceptance prefers a verified successful candidate admission over new
   } } } };
   const policy = { REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, matchesTrustedCandidateAdmissionRun, selectCandidateAdmissionRun };
   const selected = await selectLive([successful, skipped], identity, policy, github, "owner", "repo", headSha);
-  assert.equal(selected.run.id, successful.id, "newer SKIPPED must not mask exact-identity SUCCESS");
+  assert.deepEqual(selected, { run: skipped, jobs: [] }, "an unmarked skip must not revive old success");
   const selectedAfterFailure = await selectLive([successful, failed], identity, policy, github, "owner", "repo", headSha);
-  assert.equal(selectedAfterFailure.run.id, successful.id, "newer FAILURE must not mask exact-identity SUCCESS");
+  assert.deepEqual(selectedAfterFailure, { run: failed, jobs: [] }, "a failure must not revive old success");
   const wrongBase = { ...skipped, pull_requests: [{ ...skipped.pull_requests[0], base: { ...skipped.pull_requests[0].base, sha: "c".repeat(40) } }] };
   const selectedWithWrongBase = await selectLive([successful, wrongBase], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selectedWithWrongBase.run.id, successful.id, "different base SHA cannot replace or borrow evidence");
@@ -1758,21 +1758,21 @@ test("live acceptance prefers a verified successful candidate admission over new
   assert.equal(selectedWithoutSuccess.run.id, failed.id, "when no verified success exists, retain the newest failure and never fail open");
   const startupFailure = makeRun(103, "startup_failure", "2026-12-05T06:30:00Z");
   byRun.set(startupFailure.id, []);
-  const selectedWithStartupFailure = await selectLive([skipped, failed, startupFailure], identity, policy, github, "owner", "repo", headSha);
+  const selectedWithStartupFailure = await selectLive([successful, skipped, failed, startupFailure], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selectedWithStartupFailure.run.id, startupFailure.id, "a newer zero-job startup_failure must remain visible as non-success evidence");
   const olderUnavailable = makeRun(104, "success", "2026-12-05T06:15:00Z");
   const latestFailure = makeRun(105, "failure", "2026-12-05T06:20:00Z");
   byRun.set(latestFailure.id, makeJobs(latestFailure, "failure"));
   unavailableRuns.add(olderUnavailable.id);
   const selectedAfterOlderLookupFailure = await selectLive([successful, olderUnavailable, latestFailure], identity, policy, github, "owner", "repo", headSha);
-  assert.equal(selectedAfterOlderLookupFailure.run.id, successful.id, "an unavailable older attempt must not prevent finding a verified older success");
+  assert.deepEqual(selectedAfterOlderLookupFailure, { run: latestFailure, jobs: [] }, "older unreadable attempts cannot override the latest failure");
   const selectedWithoutReadableSuccess = await selectLive([olderUnavailable, latestFailure], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selectedWithoutReadableSuccess.run.id, latestFailure.id, "unreadable older success metadata must not replace the latest failure evidence");
   const latestUnavailable = makeRun(106, "failure", "2026-12-05T06:30:00Z");
   unavailableRuns.add(latestUnavailable.id);
   const selectedAfterLatestLookupFailure = await selectLive([successful, latestUnavailable], identity, policy, github, "owner", "repo", headSha);
-  assert.equal(selectedAfterLatestLookupFailure.run.id, successful.id, "a newer non-success run with unavailable jobs cannot mask a separately verified exact-identity success");
-  assert.deepEqual(selectedAfterLatestLookupFailure.jobs, makeJobs(successful), "the selected verified success must retain only its own exact-attempt jobs when a newer non-success lookup is unavailable");
+  assert.equal(selectedAfterLatestLookupFailure.run.id, latestUnavailable.id, "retain newest failure even when jobs are unavailable");
+  assert.deepEqual(selectedAfterLatestLookupFailure.jobs, [], "an unavailable newest attempt must not borrow jobs from older attempts");
   const latestUnavailableSuccess = { ...latestUnavailable, conclusion: "success" };
   const selectedWithoutLatestJobs = await selectLive([successful, latestUnavailableSuccess], identity, policy, github, "owner", "repo", headSha);
   assert.deepEqual(selectedWithoutLatestJobs, { run: latestUnavailableSuccess, jobs: [] },
@@ -1791,6 +1791,5 @@ test("live admission selector avoids jobs API reads for metadata runs that canno
   assert.ok(guard >= 0 && lookup > guard,
     "non-success admission metadata must be rejected before the jobs API lookup");
   const guardBlock = source.slice(guard, lookup);
-  assert.match(guardBlock, /latestEvidence = \{ run, jobs: \[\] \}/);
-  assert.match(guardBlock, /continue;/);
+  assert.match(guardBlock, /return \{ run, jobs: \[\] \}/);
 });
