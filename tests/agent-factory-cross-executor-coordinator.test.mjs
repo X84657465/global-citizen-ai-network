@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint } from "../lib/agent-factory-cross-executor-coordinator.mjs";
+import { createGitHubActionsFactoryCoordinator, FACTORY_COORDINATOR_AUDIENCE, FACTORY_WORKER_SCOPE, flushFactoryCoordinatorOutbox, persistFactoryPublicationCheckpoint, publishV2CandidateWithSharedCoordinator } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 import { createLocalFactoryQueue } from "../lib/agent-factory-local-queue.mjs";
+import { reserveV2IssueWithSharedCoordinator } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
 test("a coordinator timeout cannot undo durable acceptance, and replay sends the original event after SQLite reopen", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "gcan-coordinator-outbox-"));
@@ -496,4 +497,172 @@ test("malformed publication stages are rejected before any shared or local write
     }), TypeError);
     assert.deepEqual(calls, []);
   }
+});
+
+
+test("V2 Issue reservation shares the worker fence and checks for an existing local intake intent", async () => {
+  const calls = [];
+  const lease = { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "lease-token", fencing_token: 9 };
+  const coordinator = {
+    async acquireLease(scope, leaseMs) {
+      calls.push(["acquire", scope, leaseMs]);
+      return lease;
+    },
+    async assertLease(value) {
+      calls.push(["assert", value.fencing_token]);
+      return true;
+    },
+    async getIssueIntakeIntent(value, issueNumber) {
+      calls.push(["intent", value.fencing_token, issueNumber]);
+      return { reserved: false, replayed: false, payload: null };
+    },
+    async releaseLease(value) {
+      calls.push(["release", value.fencing_token]);
+      return true;
+    },
+  };
+  const result = await reserveV2IssueWithSharedCoordinator({
+    coordinator,
+    issueNumber: 42,
+    reserve: async () => { calls.push(["reserve"]); return { reserved: true }; },
+  });
+  assert.deepEqual(result, { reserved: true });
+  assert.deepEqual(calls, [
+    ["acquire", FACTORY_WORKER_SCOPE, 300_000],
+    ["assert", 9],
+    ["intent", 9, 42],
+    ["assert", 9],
+    ["reserve"],
+    ["assert", 9],
+    ["release", 9],
+  ]);
+});
+
+test("V2 Issue reservation refuses a locally reserved Issue and always releases its shared lease", async () => {
+  let reserveCalls = 0, releaseCalls = 0;
+  const lease = { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "lease-token", fencing_token: 10 };
+  const coordinator = {
+    async acquireLease() { return lease; },
+    async assertLease() { return true; },
+    async getIssueIntakeIntent() {
+      return { reserved: true, replayed: true, payload: { task_id: "github-issue-42" } };
+    },
+    async releaseLease() { releaseCalls += 1; return true; },
+  };
+  await assert.rejects(
+    reserveV2IssueWithSharedCoordinator({
+      coordinator,
+      issueNumber: 42,
+      reserve: async () => { reserveCalls += 1; },
+    }),
+    /already has a durable local Factory intake reservation/,
+  );
+  assert.equal(reserveCalls, 0);
+  assert.equal(releaseCalls, 1);
+});
+
+test("V2 Issue reservation fails closed on missing coordinator receipts or stale leases", async () => {
+  const lease = { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "lease-token", fencing_token: 11 };
+  for (const scenario of [
+    { receipt: null, current: true },
+    { receipt: { reserved: false, replayed: true, payload: null }, current: true },
+    { receipt: { reserved: false, replayed: false, payload: null }, current: false },
+  ]) {
+    let reserveCalls = 0, releaseCalls = 0, assertions = 0;
+    const coordinator = {
+      async acquireLease() { return lease; },
+      async assertLease() { assertions += 1; return scenario.current || assertions === 1; },
+      async getIssueIntakeIntent() { return scenario.receipt; },
+      async releaseLease() { releaseCalls += 1; },
+    };
+    await assert.rejects(reserveV2IssueWithSharedCoordinator({
+      coordinator,
+      issueNumber: 42,
+      reserve: async () => { reserveCalls += 1; },
+    }));
+    assert.equal(reserveCalls, 0);
+    assert.equal(releaseCalls, 1);
+  }
+});
+
+
+test("V2 publication reserves before remote writes, checkpoints the branch, then records the Draft PR", async () => {
+  const order = [];
+  let status = "reserved";
+  const identity = { idempotency_key: "a".repeat(64), repository: "X84657465/global-citizen-ai-network",
+    base_branch: "main", base_sha: "b".repeat(40), contract_sha256: "c".repeat(64),
+    target_sha256: "d".repeat(64), branch: "ai-task/issue-42-abcdef123456", patch_sha256: "e".repeat(64) };
+  let lease = null;
+  const coordinator = {
+    async acquireLease(scope, leaseMs) { order.push("acquire"); assert.equal(scope, FACTORY_WORKER_SCOPE); assert.equal(leaseMs, 600_000);
+      lease = { acquired: true, scope_key: scope, lease_token: "token", fencing_token: 11, expires_at: new Date(Date.now()+600_000).toISOString() }; return lease; },
+    async renewLease() { return { renewed: true, expires_at: new Date(Date.now()+600_000).toISOString() }; },
+    async assertLease(value) { assert.equal(value.fencing_token, 11); return true; },
+    async reservePublication(value,key,hash,payload) { order.push("reserve"); assert.equal(value,lease); assert.equal(key,identity.idempotency_key);
+      assert.match(hash,/^[a-f0-9]{64}$/); assert.deepEqual(payload,{...identity,state:"prepared"}); return { reserved:true,replayed:false,status }; },
+    async recordPublication(value,key,next,branch,number,commit,url) { order.push("record:"+next); assert.equal(value,lease); assert.equal(key,identity.idempotency_key);
+      if(next==="branch_created"){assert.equal(branch,identity.branch);assert.equal(number,null);assert.equal(commit,"f".repeat(40));assert.equal(url,null);}
+      else {assert.equal(next,"published");assert.equal(branch,identity.branch);assert.equal(number,777);assert.equal(commit,"f".repeat(40));assert.equal(url,"https://github.com/X84657465/global-citizen-ai-network/pull/777");}
+      status=next;return true; },
+    async releaseLease(value){order.push("release");assert.equal(value,lease);return true;},
+  };
+  const result=await publishV2CandidateWithSharedCoordinator({coordinator,identity,async publish(ctx){
+    assert.equal(ctx.reservationStatus,"reserved");assert.equal(ctx.canCreatePullRequest,true);
+    order.push("github:branch");await ctx.checkpointBranch({branch:identity.branch,commit_sha:"f".repeat(40)});
+    order.push("github:draft-pr");return {state:"draft_pr_created",branch:identity.branch,commit_sha:"f".repeat(40),
+      pull_request_number:777,pull_request_url:"https://github.com/X84657465/global-citizen-ai-network/pull/777"};
+  }});
+  assert.equal(result.state,"draft_pr_created");
+  assert.deepEqual(order.filter(x=>["reserve","github:branch","record:branch_created","github:draft-pr","record:published","release"].includes(x)),
+    ["reserve","github:branch","record:branch_created","github:draft-pr","record:published","release"]);
+});
+
+test("V2 publication replay reconciles a durable published intent without creating a duplicate PR", async () => {
+  const calls=[];
+  const identity={idempotency_key:"1".repeat(64),repository:"X84657465/global-citizen-ai-network",base_branch:"main",
+    base_sha:"2".repeat(40),contract_sha256:"3".repeat(64),target_sha256:"4".repeat(64),
+    branch:"ai-task/issue-42-abcdef123456",patch_sha256:"5".repeat(64)};
+  const lease={acquired:true,scope_key:FACTORY_WORKER_SCOPE,lease_token:"token",fencing_token:12,expires_at:new Date(Date.now()+600_000).toISOString()};
+  const coordinator={
+    async acquireLease(){return lease;},async renewLease(){return {renewed:true,expires_at:new Date(Date.now()+600_000).toISOString()};},
+    async assertLease(){return true;},async reservePublication(){return {reserved:true,replayed:true,status:"published"};},
+    async recordPublication(_l,_k,status,branch,number,commit,url){calls.push(status);assert.equal(status,"reconciled");assert.equal(branch,identity.branch);
+      assert.equal(number,777);assert.equal(commit,"6".repeat(40));assert.equal(url,"https://github.com/X84657465/global-citizen-ai-network/pull/777");return true;},
+    async releaseLease(){calls.push("release");return true;},
+  };
+  const result=await publishV2CandidateWithSharedCoordinator({coordinator,identity,async publish(ctx){
+    assert.equal(ctx.reservationStatus,"published");assert.equal(ctx.canCreatePullRequest,false);
+    return {state:"existing_open_pr",branch:identity.branch,commit_sha:"6".repeat(40),pull_request_number:777,
+      pull_request_url:"https://github.com/X84657465/global-citizen-ai-network/pull/777"};
+  }});
+  assert.equal(result.state,"existing_open_pr");assert.deepEqual(calls,["reconciled","release"]);
+});
+
+test("V2 publication interruption after branch checkpoint releases the lease but leaves intent resumable", async () => {
+  const calls=[];
+  const identity={idempotency_key:"7".repeat(64),repository:"X84657465/global-citizen-ai-network",base_branch:"main",
+    base_sha:"8".repeat(40),contract_sha256:"9".repeat(64),target_sha256:"a".repeat(64),
+    branch:"ai-task/issue-42-abcdef123456",patch_sha256:"b".repeat(64)};
+  const lease={acquired:true,scope_key:FACTORY_WORKER_SCOPE,lease_token:"token",fencing_token:13,expires_at:new Date(Date.now()+600_000).toISOString()};
+  let status="reserved";
+  const coordinator={async acquireLease(){return lease;},async renewLease(){return {renewed:true,expires_at:new Date(Date.now()+600_000).toISOString()};},
+    async assertLease(){return true;},async reservePublication(){return {reserved:true,replayed:false,status};},
+    async recordPublication(_l,_k,next){status=next;calls.push(next);return true;},async releaseLease(){calls.push("release");return true;}};
+  await assert.rejects(publishV2CandidateWithSharedCoordinator({coordinator,identity,async publish({checkpointBranch}) {
+    await checkpointBranch({branch:identity.branch,commit_sha:"c".repeat(40)});throw new Error("simulated interruption after branch creation");
+  }}),/simulated interruption/);
+  assert.equal(status,"branch_created");assert.deepEqual(calls,["branch_created","release"]);
+});
+
+test("V2 publication rejects terminal failed reservations and releases the shared lease", async () => {
+  const calls=[];
+  const identity={idempotency_key:"d".repeat(64),repository:"X84657465/global-citizen-ai-network",base_branch:"main",
+    base_sha:"e".repeat(40),contract_sha256:"f".repeat(64),target_sha256:"0".repeat(64),
+    branch:"ai-task/issue-42-abcdef123456",patch_sha256:"1".repeat(64)};
+  const coordinator={async acquireLease(){return {acquired:true,scope_key:FACTORY_WORKER_SCOPE,lease_token:"token",fencing_token:14,expires_at:new Date(Date.now()+600_000).toISOString()};},
+    async renewLease(){throw new Error("must not renew");},async assertLease(){return true;},
+    async reservePublication(){return {reserved:true,replayed:true,status:"failed"};},async recordPublication(){throw new Error("must not record");},
+    async releaseLease(){calls.push("release");return true;}};
+  await assert.rejects(publishV2CandidateWithSharedCoordinator({coordinator,identity,async publish(){throw new Error("must not publish");}}),/durably marked failed/);
+  assert.deepEqual(calls,["release"]);
 });
