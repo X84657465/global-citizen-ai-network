@@ -1298,6 +1298,36 @@ test("post-merge audit selects a valid historical admission on page two after 10
 });
 
 
+test("live trusted admission selector ignores only non-executed skipped and startup-failure runs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
+  const end = source.indexOf("const selectedAdmissionRun", start);
+  assert.ok(start >= 0 && end > start);
+  const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
+    source.slice(start, end) + "return matchingAdmissionRuns;");
+  const baseSha = "b".repeat(40);
+  const identity = { prNumber: 1092, headSha: sha, baseSha, headRef: "candidate",
+    baseRef: "main", headRepoId: 1460944830, baseRepoId: 1460944830 };
+  const associated = { id: 1, event: "pull_request_target", head_sha: sha,
+    path: ".github/workflows/factory-candidate-admission.yml", run_attempt: 1,
+    conclusion: "success", created_at: "2026-12-05T00:00:00Z",
+    pull_requests: [{ number: 1092, head: { ref: "candidate", repo: { id: 1460944830 } },
+      base: { ref: "main", sha: baseSha, repo: { id: 1460944830 } } }] };
+  const policy = { matchesTrustedCandidateAdmissionRun };
+  const laterSkipped = { ...associated, id: 2, conclusion: "skipped", created_at: "2026-12-05T00:01:00Z" };
+  assert.deepEqual(filterLive([associated, laterSkipped], identity, policy), [associated]);
+  assert.deepEqual(filterLive([laterSkipped], identity, policy), []);
+  const laterStartupFailure = { ...associated, id: 3, conclusion: "startup_failure", created_at: "2026-12-05T00:02:00Z" };
+  assert.deepEqual(filterLive([associated, laterStartupFailure], identity, policy), [associated]);
+  assert.deepEqual(filterLive([laterStartupFailure], identity, policy), []);
+  for (const conclusion of ["failure", "cancelled", null]) {
+    const newer = { ...associated, id: 4, conclusion, created_at: "2026-12-05T00:03:00Z" };
+    assert.equal(filterLive([associated, newer], identity, policy)[0]?.id, newer.id,
+      conclusion + " must remain eligible and must not fall back to stale success");
+  }
+});
+
 test("malformed null CI, Preflight, and Factory jobs fail closed without throwing", () => {
   const ciInput = valid();
   ciInput.ci.jobs = [null];
