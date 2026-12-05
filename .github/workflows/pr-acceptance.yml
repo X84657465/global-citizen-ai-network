@@ -511,7 +511,6 @@ jobs:
             // Migration-only owner PRs still require database CI and hosted admission. The
             // privileged live Coordinator lane remains required for other classified changes.
             const migrationOnlyOwnerPr = inventoryComplete && changedPaths.length > 0 &&
-              prNumber !== 706 && prNumber !== 710 &&
               pr.head.repo?.full_name === owner + '/' + repo &&
               pr.user?.login === owner && changedPaths.every(file => /^supabase\/migrations\/[^/]+\.sql$/.test(file));
             const factoryApplicable = inventoryComplete &&
