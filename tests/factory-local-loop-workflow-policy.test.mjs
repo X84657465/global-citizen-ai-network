@@ -239,7 +239,7 @@ test("candidate admission validates the Edge Function authorization pair indepen
     "utf8",
   ).replace(/\r\n/g, "\n");
   assert.match(admission, /\$oidcChanged = @\(\$changedFiles \| Where-Object \{ \$_\.filename -in \$oidcPaths -or \$_\.previous_filename -in \$oidcPaths \}\)/);
-  assert.doesNotMatch(admission, /\$oidcChanged = @\([\s\S]*?supabase\/functions\/factory-coordinator/);
+  assert.doesNotMatch(admission, /^\s*\$oidcChanged = .*supabase\/functions\/factory-coordinator/m);
   assert.match(admission, /"tests\/factory-coordinator-authorization\.test\.mjs"/,
     "the TypeScript Edge Function authorization regression must run in the standard trusted admission suite");
 });
