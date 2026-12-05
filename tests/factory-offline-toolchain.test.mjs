@@ -53,7 +53,7 @@ test("live Git prerequisite fails before candidate execution can charge a task a
   const markTask = live.indexOf("AGENT_FACTORY_FAILURE_SCOPE=task");
   assert.ok(markSystem >= 0 && markSystem < live.indexOf(probe));
   assert.ok(live.indexOf(probe) < probeFailure && probeFailure < create && create < markTask);
-  assert.match(live, /AGENT_FACTORY_FAILURE_SCOPE=system.*?AppendAllText/s);
+  assert.match(live, /AppendAllText\(\$env:GITHUB_ENV, "AGENT_FACTORY_FAILURE_SCOPE=system"\s*\+/);
   assert.match(live, /AGENT_FACTORY_FAILURE_SCOPE=task/);
   assert.match(live, /\$gitProbeExitCode = \$LASTEXITCODE\n\s+if \(\$gitProbeExitCode -ne 0\) \{\n\s+throw/);
 });
