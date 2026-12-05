@@ -58,23 +58,25 @@ const bundle = (overrides: {
   securityEvidence?: readonly FPSecurityEvidence[];
   releaseRunId?: number;
   releaseAttempt?: number;
+  candidateSha?: string;
   releaseConclusion?: "success" | "failure" | "cancelled" | "skipped" | "timed_out" | "action_required" | "neutral" | null;
   failedJob?: string;
 } = {}): FPGIntegrationEvidenceBundle => {
   const releaseRunId = overrides.releaseRunId ?? runId;
   const releaseAttempt = overrides.releaseAttempt ?? runAttempt;
+  const candidateSha = overrides.candidateSha ?? sha;
   const releaseRunBaseUrl = `https://github.com/${repository}/actions/runs/${releaseRunId}`;
   const releaseRunUrl = `${releaseRunBaseUrl}/attempts/${releaseAttempt}`;
   return {
     security: {
       candidateRepository: repository,
       pullRequestNumber: 226,
-      candidateSha: sha,
+      candidateSha,
       evidence: overrides.securityEvidence ?? FP_SECURITY_CONTROLS.map((control) => makeSecurityEvidence(control.id)),
     },
     release: {
       candidateRepository: repository,
-      candidateSha: sha,
+      candidateSha,
       pullRequestNumber: 226,
       run: {
         runId: releaseRunId,
@@ -84,7 +86,7 @@ const bundle = (overrides: {
         headRepository: repository,
         event: "pull_request",
         baseRef: "main",
-        headSha: sha,
+        headSha: candidateSha,
         workflowPath: ".github/workflows/ci.yml",
         status: "completed",
         conclusion: overrides.releaseConclusion ?? "success",
@@ -119,6 +121,13 @@ test("marks evidence stale when F and G use different run IDs", () => {
 
 test("marks evidence stale when F and G use different run attempts", () => {
   const result = assessFPGIntegrationEvidence(bundle({ releaseAttempt: 2 }));
+  assert.equal(result.status, "stale");
+});
+
+test("preserves stale when F and G share the same old head, run, and attempt", () => {
+  const result = assessFPGIntegrationEvidence(bundle({ candidateSha: "b".repeat(40) }));
+  assert.equal(result.security.status, "stale");
+  assert.equal(result.release.status, "stale");
   assert.equal(result.status, "stale");
 });
 
