@@ -608,11 +608,12 @@ jobs:
                 typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
                 policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              // Ignore only a completed all-skipped no-op. Any real failed, skipped,
-              // cancelled, in-progress, or unreadable attempt remains authoritative.
-              const selectSuccessfulAdmissionAttempt = async runs => {
-                const ordered = [...runs].sort((a, b) =>
+              // Ignore only a completed all-skipped no-op; genuine admission failures continue to block acceptance.
+              // failed, skipped, cancelled, in-progress, or unreadable attempts remain authoritative.
+              const selectSuccessfulAdmissionAttempt = async matchingAdmissionRuns => {
+                matchingAdmissionRuns.sort((a, b) =>
                   new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+                let selectedAdmissionJobs = [];
                 const normalizeJobs = jobs => Array.isArray(jobs) ? jobs.map(job => ({
                   name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
                   headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
@@ -620,23 +621,24 @@ jobs:
                     name: step.name, status: step.status, conclusion: step.conclusion
                   })) : []
                 })) : [];
-                for (const run of ordered) {
+                for (const run of matchingAdmissionRuns) {
                   if (run.status !== 'completed' || run.conclusion !== 'success') {
                     if (run.status !== 'completed' || run.conclusion !== 'skipped') {
                       return { run, jobs: [] };
                     }
-                    let skippedJobs;
+                    let jobs;
                     try {
                       const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
                         owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
                       });
-                      skippedJobs = response.data.jobs;
+                      jobs = response.data.jobs;
                     } catch {
                       return { run, jobs: [] };
                     }
                     if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
-                        policy.isNoopSkippedWorkflowRun(run, skippedJobs)) continue;
-                    return { run, jobs: normalizeJobs(skippedJobs) };
+                        policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
+                    selectedAdmissionJobs = normalizeJobs(jobs);
+                    return { run, jobs: selectedAdmissionJobs };
                   }
                   let jobs = [];
                   try {
@@ -647,7 +649,8 @@ jobs:
                   } catch {
                     // Keep the newest success metadata with empty jobs; the evaluator holds.
                   }
-                  return { run, jobs };
+                  selectedAdmissionJobs = jobs;
+                  return { run, jobs: selectedAdmissionJobs };
                 }
                 return null;
               };
