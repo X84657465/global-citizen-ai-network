@@ -139,3 +139,22 @@ test("rejects incomplete generation and invalid timeout configuration", async ()
     /between 10000 and 600000/,
   );
 });
+
+test("smoke HTTP failure reports only a bounded allowlisted category", async () => {
+  const marker = "private-provider-detail-do-not-log";
+  const failures = [
+    ["model runner unexpectedly stopped " + marker, "model_runner_failure"],
+    ["unrecognized provider detail " + marker, "provider_internal_error"],
+    ["model runner unexpectedly stopped " + marker.repeat(150), "unclassified"],
+  ];
+  for (const [error, category] of failures) {
+    const fetchImpl = async (url) => url.endsWith("/api/tags")
+      ? response({ models: [{ name: "small", size: 1 }] })
+      : new Response(JSON.stringify({ error }), { status: 500 });
+    await assert.rejects(runOllamaSmokeTest({ fetchImpl }), (failure) => {
+      assert.equal(failure.message, "Ollama generation returned HTTP 500 (provider_error=" + category + ").");
+      assert.ok(!failure.message.includes(marker));
+      return true;
+    });
+  }
+});
