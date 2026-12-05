@@ -422,6 +422,14 @@ function matchesPullRequestRun(run, pull, associatedPulls) {
   return samePull.length === 1 && matchesIdentity(samePull[0]);
 }
 
+function isNoopSkippedWorkflowRun(run, jobs) {
+  return run?.status === "completed" &&
+    run?.conclusion === "skipped" &&
+    Array.isArray(jobs) &&
+    jobs.length > 0 &&
+    jobs.every(job => job?.status === "completed" && job?.conclusion === "skipped");
+}
+
 function matchesTrustedCandidateAdmissionRun(run, identity) {
   const { prNumber, headSha, baseSha, headRef, baseRef = "main", headRepoId, baseRepoId } = identity || {};
   if (typeof run?.display_title === "string" &&
@@ -466,4 +474,4 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
