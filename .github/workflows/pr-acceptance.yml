@@ -635,7 +635,6 @@ jobs:
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
               const matchingAdmissionRuns = admissionRuns.filter(run =>
-                Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
                 typeof policy.matchesTrustedCandidateAdmissionAssociationRun === 'function' &&
                 policy.matchesTrustedCandidateAdmissionAssociationRun(run, admissionIdentity) &&
                 !(typeof policy.isMetadataOnlyTrustedCandidateAdmissionRun === 'function'
