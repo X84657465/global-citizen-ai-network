@@ -148,14 +148,15 @@ test("PR #993 cleanup regression runs on a credential-free hosted Windows lane",
 });
 
 
-test("PR #993 Core CI executes a real local Ollama Planner-Patch-Sandbox-Oracle task", () => {
+test("Factory candidate PRs execute the real local Ollama Planner-Patch-Sandbox-Oracle task only on trusted mainline branches", () => {
   const coreCi = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const build = /^  build:\n([\s\S]*?)^  database:\n/m.exec(coreCi);
   assert.ok(build, "the Windows local execution integration job must exist");
   assert.match(build[1], /^    timeout-minutes: 35$/m, "the real local inference job needs a bounded end-to-end timeout");
-  const step = /- name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task \(PR #993\)\n([\s\S]*?)(?=\n      - name:|$)/.exec(build[1]);
+  const step = /- name: Execute real local Ollama Planner-Patch-Sandbox-Oracle task \(Factory candidate PR\)\n([\s\S]*?)(?=\n      - name:|$)/.exec(build[1]);
   assert.ok(step, "PR #993 must execute the real local agent pipeline");
-  assert.match(step[1], /if: github\.event_name == 'pull_request' && github\.event\.pull_request\.number == 993/);
+  assert.ok(step[1].includes("if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && startsWith(github.event.pull_request.head.ref, 'codex/factory-') && contains(github.event.pull_request.body, 'Issue #682') && steps.head-check.outputs.current == 'true'"), "only an owner-authored, same-repository Factory #682 candidate on main may use the privileged local runner");
+  assert.doesNotMatch(step[1], /pull_request\.number == 993/);
   assert.match(step[1], /GCAN_FACTORY_SANDBOX_TESTS: "1"/);
   assert.match(step[1], /GCAN_OLLAMA_MODEL: qwen3:8b/);
   assert.match(step[1], /task add-agent --file/);
