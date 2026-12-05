@@ -17,8 +17,10 @@ test("Factory Windows E2E cancels stale synchronize runs only within the matchin
   const admission = /^    if: >-\n([\s\S]+?)\n    name: Windows local queue/m.exec(workflow);
   assert.ok(admission, "Windows job admission must be explicit");
   const expression = admission[1].replace(/\s+/g, " ");
-  assert.ok(expression.includes("(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner && (github.event.pull_request.number == 706 || github.event.pull_request.number == 710))"),
-    "only the two explicitly authorized PR events may acquire the self-hosted worker");
+  assert.ok(expression.includes("(github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner)"),
+    "only same-repository repository-owner PRs may acquire the self-hosted worker");
+  assert.doesNotMatch(expression, /pull_request\.number == (?:706|710)/,
+    "Factory E2E admission must not depend on hard-coded PR numbers");
   assert.ok(expression.includes("github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.pr_number != '' && inputs.expected_head != ''"));
   assert.equal(/^\s*queue:/m.test(concurrency), false,
     "default single-pending policy must not retain stale queued revisions");
@@ -66,11 +68,11 @@ test("live fencing remains a hard gate while independent local evidence can stil
   assert.doesNotMatch(local[1], /GCAN_FACTORY_COORDINATOR_(?:URL|ANON_KEY)/);
 });
 
-test("Windows E2E admission is pinned to the exact Factory PR identities", () => {
-  assert.match(workflow, /github\.event\.pull_request\.number == 706 \|\| github\.event\.pull_request\.number == 710/);
-  assert.doesNotMatch(workflow, /github\.event\.pull_request\.head\.ref == 'codex\/factory-worker-windows-cleanup-diagnostics'/, "branch-name reuse must not grant privileged Runner admission");
-  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
-  assert.match(workflow, /github\.event\.pull_request\.user\.login == github\.repository_owner/);
+test("Windows E2E admission is limited to trusted same-repository PRs without hard-coded numbers", () => {
+  assert.doesNotMatch(workflow, /pull_request\\.number\\s*==\\s*(?:706|710)/);
+  assert.doesNotMatch(workflow, /github\\.event\\.pull_request\\.head\\.ref == 'codex\\/factory-worker-windows-cleanup-diagnostics'/, "branch-name reuse must not grant privileged Runner admission");
+  assert.match(workflow, /github\\.event\\.pull_request\\.head\\.repo\\.full_name == github\\.repository/);
+  assert.match(workflow, /github\\.event\\.pull_request\\.user\\.login == github\\.repository_owner/);
 });
 
 test("Ollama receipt must match the queued task and exit successfully before acceptance", () => {
