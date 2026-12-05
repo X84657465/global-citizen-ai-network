@@ -1772,7 +1772,7 @@ test("live acceptance prefers a verified successful candidate admission over new
   unavailableRuns.add(latestUnavailable.id);
   const selectedAfterLatestLookupFailure = await selectLive([successful, latestUnavailable], identity, policy, github, "owner", "repo", headSha);
   assert.equal(selectedAfterLatestLookupFailure.run.id, successful.id, "a newer non-success run with unavailable jobs cannot mask a separately verified exact-identity success");
-  assert.deepEqual(selectedAfterLatestLookupFailure.jobs, [], "an unavailable newest attempt must not borrow jobs from older attempts");
+  assert.deepEqual(selectedAfterLatestLookupFailure.jobs, makeJobs(successful), "the selected verified success must retain only its own exact-attempt jobs when a newer non-success lookup is unavailable");
   const latestUnavailableSuccess = { ...latestUnavailable, conclusion: "success" };
   const selectedWithoutLatestJobs = await selectLive([successful, latestUnavailableSuccess], identity, policy, github, "owner", "repo", headSha);
   assert.deepEqual(selectedWithoutLatestJobs, { run: latestUnavailableSuccess, jobs: [] },
