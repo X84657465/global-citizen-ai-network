@@ -595,17 +595,13 @@ jobs:
               };
               const matchingAdmissionRuns = admissionRuns.filter(run =>
                 Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
-                typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
-                policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity) &&
+                typeof policy.matchesTrustedCandidateAdmissionAssociationRun === 'function' &&
+                policy.matchesTrustedCandidateAdmissionAssociationRun(run, admissionIdentity) &&
                 !(typeof policy.isMetadataOnlyTrustedCandidateAdmissionRun === 'function'
                   ? policy.isMetadataOnlyTrustedCandidateAdmissionRun(run)
-                  // Older trusted policies match identity but do not recognize the explicit marker.
                   : typeof run.display_title === 'string' &&
                     run.display_title.startsWith('METADATA-ONLY — Factory Trusted Candidate Admission — PR #'))
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              const latestAdmissionRun = typeof policy.candidateAdmissionBindingArtifactName === 'function' &&
-                typeof policy.verifyCandidateAdmissionBindingArtifact === 'function'
-                ? matchingAdmissionRuns[0] || null : null;
               const verifyLatestAdmissionBinding = async (run, identity) => {
                   const expectedName = policy.candidateAdmissionBindingArtifactName({
                     runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
@@ -620,8 +616,42 @@ jobs:
                     headSha: identity.headSha, baseSha: identity.baseSha
                   });
                 };
-              const selectedAdmissionRun = latestAdmissionRun &&
-                await verifyLatestAdmissionBinding(latestAdmissionRun, admissionIdentity) ? latestAdmissionRun : null;
+              const selectedAdmissionEvidence = typeof policy.selectStructuredCandidateAdmissionRun === 'function'
+                ? await policy.selectStructuredCandidateAdmissionRun(matchingAdmissionRuns, admissionIdentity, async runs => {
+                  const ordered = [...runs].sort((a, b) =>
+                    new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
+                  for (const run of ordered) {
+                    if (typeof policy.hasTrustedCandidateAdmissionTopLevelIdentity !== 'function' ||
+                        !policy.hasTrustedCandidateAdmissionTopLevelIdentity(run, admissionIdentity)) {
+                      return { run, jobs: [], identityComplete: false, bindingVerified: false };
+                    }
+                    let jobs = [];
+                    try {
+                      const response = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                        owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                      });
+                      jobs = (response.data.jobs || []).map(job => ({
+                        name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
+                        headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
+                        steps: Array.isArray(job.steps) ? job.steps.map(step => ({
+                          name: step.name, status: step.status, conclusion: step.conclusion
+                        })) : []
+                      }));
+                    } catch {
+                      return { run, jobs: [], identityComplete: true, bindingVerified: false };
+                    }
+                    if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
+                        policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
+                    const bindingVerified = run.status === 'completed' && run.conclusion === 'success' &&
+                      typeof policy.candidateAdmissionBindingArtifactName === 'function' &&
+                      typeof policy.verifyCandidateAdmissionBindingArtifact === 'function' &&
+                      await verifyLatestAdmissionBinding(run, admissionIdentity);
+                    return { run, jobs, identityComplete: true, bindingVerified };
+                  }
+                  return null;
+                })
+                : null;
+              const selectedAdmissionRun = selectedAdmissionEvidence?.run || null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -632,21 +662,10 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionRun ? pr.base.sha : null,
                 status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
-                jobs: []
+                identityComplete: selectedAdmissionEvidence?.identityComplete !== false,
+                bindingVerified: selectedAdmissionEvidence?.bindingVerified === true,
+                jobs: selectedAdmissionEvidence?.jobs || []
               };
-              if (selectedAdmissionRun) {
-                const admissionJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: selectedAdmissionRun.id,
-                  attempt_number: selectedAdmissionRun.run_attempt, per_page: 100
-                });
-                candidateAdmission.jobs = admissionJobsResponse.data.jobs.map(job => ({
-                  name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
-                  headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
-                  steps: Array.isArray(job.steps) ? job.steps.map(step => ({
-                    name: step.name, status: step.status, conclusion: step.conclusion
-                  })) : []
-                }));
-              }
             }
 
             const reviews = await github.paginate(github.rest.pulls.listReviews, {

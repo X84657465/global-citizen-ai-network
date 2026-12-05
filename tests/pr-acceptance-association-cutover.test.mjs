@@ -28,7 +28,7 @@ test("a newer structured attempt with incompatible top-level identity still reac
   for (const newer of [conflicting, { ...run, id: 2, head_branch: undefined, repository: undefined }]) {
     assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(newer, identity), true);
     assert.equal(policy.hasTrustedCandidateAdmissionTopLevelIdentity(newer, identity), false);
-    const result = await policy.selectCandidateAdmissionRun([run, newer], identity, attempts => {
+    const result = await policy.selectStructuredCandidateAdmissionRun([run, newer], identity, attempts => {
       assert.deepEqual(attempts.map(a => a.id), [1, 2]);
       return policy.hasTrustedCandidateAdmissionTopLevelIdentity(attempts.at(-1), identity) ? "eligible" : "hold";
     });
