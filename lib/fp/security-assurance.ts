@@ -4,37 +4,37 @@
  * Evidence is metadata obtained from the trusted GitHub Actions API. This
  * evaluator does not execute tests or independently authenticate API data.
  */
-export const FP_SECURITY_CONTROLS = [
-  {
+export const FP_SECURITY_CONTROLS = Object.freeze([
+  Object.freeze({
     id: "member-isolation",
     title: "Cross-member data isolation",
     evidencePath: "tests/security/two-member-rls.test.mjs",
     requiredJob: "database",
-  },
-  {
+  }),
+  Object.freeze({
     id: "database-privileges",
     title: "Database privilege and RLS regression",
     evidencePath: "supabase/tests/database_security.test.sql",
     requiredJob: "database",
-  },
-  {
+  }),
+  Object.freeze({
     id: "api-role-inheritance",
     title: "API roles cannot inherit privileged database roles",
     evidencePath: "supabase/tests/public_table_grants.test.sql",
     requiredJob: "database",
-  },
-  {
+  }),
+  Object.freeze({
     id: "security-headers",
     title: "Baseline browser security headers",
     evidencePath: "tests/security-headers.test.ts",
     requiredJob: "quality",
-  },
-  {
+  }),
+  Object.freeze({
     id: "route-authorization",
     title: "Server route query and ownership boundaries",
     evidencePath: "tests/security/messages-route-query.test.mjs",
     requiredJob: "quality",
-  },
+  }),
 ] as const;
 
 export type FPSecurityControlId = (typeof FP_SECURITY_CONTROLS)[number]["id"];
