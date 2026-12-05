@@ -2018,6 +2018,83 @@ test("post-merge audit mirrors strict deployed trusted-admission identity policy
   assert.match(audit, /const newest = \[\.\.\.matchingRuns\]\.sort/);
 });
 
+test("strict merge audit ignores only complete all-skipped Admission no-op runs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const selectStrictAdmissionAttempt = async matchingRuns =>");
+  const end = source.indexOf("const selectedAdmissionAttempt =", start);
+  assert.ok(start >= 0 && end > start, "strict historical selector must be independently testable");
+  const identity = { headRef: "candidate", baseRepoId: 1460944830 };
+  const workflow = { path: ".github/workflows/factory-candidate-admission.yml" };
+  const makeRun = (id, created_at, conclusion = "success", overrides = {}) => ({
+    id, created_at, run_attempt: 1, status: "completed", conclusion,
+    head_branch: "candidate", repository: { id: 1460944830 }, ...overrides
+  });
+  const noOp = makeRun(3, "2026-12-02T03:00:00Z", "skipped");
+  const success = makeRun(2, "2026-12-02T02:00:00Z", "success");
+  const partialSkip = makeRun(4, "2026-12-02T04:00:00Z", "skipped");
+  const unreadable = makeRun(5, "2026-12-02T05:00:00Z", "skipped");
+  const conflictingIdentity = makeRun(6, "2026-12-02T06:00:00Z", "skipped", {
+    repository: { id: 999999 }
+  });
+  const jobsByRun = new Map([
+    [noOp.id, [{ status: "completed", conclusion: "skipped" }]],
+    [success.id, [{ status: "completed", conclusion: "success" }]],
+    [partialSkip.id, [
+      { status: "completed", conclusion: "skipped" },
+      { status: "completed", conclusion: "failure" }
+    ]],
+    [conflictingIdentity.id, [{ status: "completed", conclusion: "skipped" }]]
+  ]);
+  const unreadableRuns = new Set([unreadable.id]);
+  const calls = [];
+  const github = { rest: { actions: { listJobsForWorkflowRunAttempt: async ({ run_id }) => {
+    if (unreadableRuns.has(run_id)) throw new Error("jobs API unavailable");
+    return { data: { jobs: jobsByRun.get(run_id) || [] } };
+  } } } };
+  const selectPreMergeAttempt = async ({ admissionRuns }) => {
+    const run = admissionRuns[0];
+    calls.push(run.id);
+    return { runId: run.id, runAttempt: run.run_attempt, headSha: "a".repeat(40),
+      status: "completed", conclusion: run.id === partialSkip.id ? "failure" : run.conclusion,
+      completedAt: "2026-12-02T02:30:00Z", jobs: [] };
+  };
+  const buildSelector = new Function("github", "owner", "repo", "admissionWorkflow",
+    "admissionIdentity", "headSha", "REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS",
+    "hasTrustedCandidateAdmissionTopLevelIdentity", "isNoopSkippedWorkflowRun",
+    "selectPreMergeAttempt", "core",
+    source.slice(start, end) + "return selectStrictAdmissionAttempt;");
+  const select = buildSelector(github, "owner", "repo", workflow, identity, "a".repeat(40),
+    REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, hasTrustedCandidateAdmissionTopLevelIdentity,
+    isNoopSkippedWorkflowRun, selectPreMergeAttempt, { warning() {} });
+
+  const afterNoop = await select([noOp, success]);
+  assert.equal(afterNoop.runId, success.id,
+    "a fully skipped metadata-only run must not mask the earlier valid admission");
+  assert.deepEqual(calls, [success.id]);
+
+  calls.length = 0;
+  const afterPartialSkip = await select([partialSkip, success]);
+  assert.equal(afterPartialSkip.runId, partialSkip.id,
+    "a partially skipped/failed run is not a no-op and remains authoritative");
+  assert.equal(afterPartialSkip.conclusion, "failure");
+  assert.deepEqual(calls, [partialSkip.id], "do not fall back to older success after a real failure");
+
+  calls.length = 0;
+  const afterUnreadable = await select([unreadable, success]);
+  assert.equal(afterUnreadable.runId, unreadable.id);
+  assert.equal(afterUnreadable.status, "attempt_unreadable");
+  assert.deepEqual(calls, [], "unreadable jobs evidence must not fall back to older success");
+
+  calls.length = 0;
+  const afterIdentityConflict = await select([conflictingIdentity, success]);
+  assert.equal(afterIdentityConflict.runId, conflictingIdentity.id);
+  assert.equal(afterIdentityConflict.identityComplete, false,
+    "identity conflicts remain HOLD even when the workflow appears all-skipped");
+  assert.deepEqual(calls, [conflictingIdentity.id]);
+});
+
+
 test("merge audit keeps the newest failed pre-merge run authoritative over an older success", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
