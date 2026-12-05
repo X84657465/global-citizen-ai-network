@@ -1695,11 +1695,16 @@ test("historical admission survives a later rerun but never uses post-merge or i
     display_title: "Factory Trusted Candidate Admission — PR #123 — HEAD " + sha + " — BASE " + baseSha,
     pull_requests: [{ number: 123, head: { sha, ref: "candidate", repo: { id: 1460944830 } }, base: { sha: baseSha, ref: "main", repo: { id: 1460944830 } } }] };
   let skipStep = false;
+  let secondAttemptStartedBeforeMerge = false;
+  let secondAttemptConclusion = "success";
   const github = {
     request: async (_, { attempt_number }) => ({ data: {
-      ...run, run_attempt: attempt_number, status: "completed", conclusion: "success",
-      run_started_at: attempt_number === 1 ? "2026-12-02T02:00:00Z" : "2026-12-02T03:01:00Z",
-      updated_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" : "2026-12-02T03:30:00Z"
+      ...run, run_attempt: attempt_number, status: "completed",
+      conclusion: attempt_number === 2 ? secondAttemptConclusion : "success",
+      run_started_at: attempt_number === 1 ? "2026-12-02T02:00:00Z" :
+        (secondAttemptStartedBeforeMerge ? "2026-12-02T02:40:00Z" : "2026-12-02T03:01:00Z"),
+      updated_at: attempt_number === 1 ? "2026-12-02T02:30:00Z" :
+        (secondAttemptStartedBeforeMerge ? "2026-12-02T02:50:00Z" : "2026-12-02T03:30:00Z")
     } }),
     rest: { actions: { listJobsForWorkflowRunAttempt: async ({ attempt_number }) => ({ data: {
       jobs: REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS.map(job => ({
@@ -1717,9 +1722,18 @@ test("historical admission survives a later rerun but never uses post-merge or i
     admissionRuns => select({ workflowPath: path, event, headSha: sha,
       requiredJobNames: requiredSteps.map(job => job.name), requiredSteps, admissionRuns }));
   assert.equal((await pick([{ ...run, run_attempt: 1 }])).runAttempt, 1);
-  assert.equal((await pick([run])).runAttempt, 1);
+  assert.equal((await pick([run])).runAttempt, 1, "a retry started after merge cannot replace pre-merge success");
+  secondAttemptStartedBeforeMerge = true;
+  secondAttemptConclusion = "failure";
+  const failedRetry = await pick([run]);
+  assert.equal(failedRetry.runAttempt, 2, "the latest pre-merge retry is authoritative");
+  assert.equal(failedRetry.conclusion, "failure", "a failed retry must not fall back to attempt 1 success");
+  secondAttemptConclusion = "success";
   skipStep = true;
-  assert.notEqual((await pick([run])).conclusion, "success");
+  const incompleteRetry = await pick([run]);
+  assert.equal(incompleteRetry.runAttempt, 2);
+  assert.ok(incompleteRetry.jobs.some(job => job.steps.some(step => step.conclusion === "skipped")),
+    "an incomplete latest pre-merge retry must remain visible instead of falling back");
 });
 
 test("complete Git trees recover the capped comparison inventory and reject ambiguous evidence", async () => {
