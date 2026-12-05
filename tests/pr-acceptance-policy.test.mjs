@@ -1190,8 +1190,10 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /event: 'pull_request_target'/);
   assert.match(acceptance, /run\.head_sha === headSha/);
   assert.match(acceptance, /baseSha: pr\.base\.sha, headRef: pr\.head\.ref, baseRef: pr\.base\.ref/);
+  assert.match(acceptance, /Array\.isArray\(run\.pull_requests\) && run\.pull_requests\.length > 0/);
   assert.match(acceptance, /typeof policy\.matchesTrustedCandidateAdmissionRun === 'function'/);
   assert.match(acceptance, /policy\.matchesTrustedCandidateAdmissionRun\(run, admissionIdentity\)/);
+  assert.match(acceptance, /policy\.selectCandidateAdmissionRun\(matchingAdmissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
   assert.match(acceptance, /candidateAdmissionApplicable: candidateAdmission\.applicable,\s*candidateAdmission,/);
   assert.match(acceptance, /Trusted candidate admission:/);
   assert.match(acceptance, /prNumber !== 929/);
@@ -1261,7 +1263,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const { readFile } = await import("node:fs/promises");
   const liveWorkflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const liveFilterStart = liveWorkflow.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
-  const liveFilterEnd = liveWorkflow.indexOf("const selectedAdmissionRun", liveFilterStart);
+  const liveFilterEnd = liveWorkflow.indexOf("const requiredAdmissionJobs", liveFilterStart);
   assert.ok(liveFilterStart >= 0 && liveFilterEnd > liveFilterStart);
   const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
     liveWorkflow.slice(liveFilterStart, liveFilterEnd) + "return matchingAdmissionRuns;");
@@ -1714,7 +1716,7 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
 test("live acceptance prefers a verified successful candidate admission over newer non-success runs", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
-  const start = source.indexOf("const requiredAdmissionJobs = policy.REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS;");
+  const start = source.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
   const end = source.indexOf("const selectedAdmissionRun = selectedAdmissionEvidence?.run", start);
   assert.ok(start >= 0 && end > start, "live Gate must use the success-aware admission selector");
   assert.match(source, /policy\.selectCandidateAdmissionRun\(admissionRuns, admissionIdentity, selectSuccessfulAdmissionAttempt\)/);
