@@ -2255,3 +2255,13 @@ test("Main Merge Audit preserves legacy PR-event E2E only when the recorded hist
   });
   assert.match(source, /if \(sameRepoOwner && historicalPullRequestFactoryEvidenceAllowed\)/);
 });
+
+test("strict post-merge admission audit preserves newest structured identity conflicts and binding evidence", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  assert.match(source, /historicalAdmissionIdentityContract \? selectStructuredCandidateAdmissionRun : selectHistoricalCandidateAdmissionRun/);
+  assert.match(source, /latestAttemptOnly: true/);
+  assert.match(source, /identityComplete: selectedAdmissionAttempt\?\.identityComplete !== false/);
+  assert.match(source, /bindingVerified: !hasExplicitBindingContract \|\| selectedAdmissionAttempt\?\.bindingVerified === true/);
+  assert.match(source, /const attemptNumbers = latestAttemptOnly \? \[run\.run_attempt\]/);
+});
