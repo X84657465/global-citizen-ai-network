@@ -75,7 +75,7 @@ export default function HomePage() {
      <p>工程順序固定為 A Factory 優先、必要 A→B 銜接、B 產品準備與接棒。其他工作線只處理直接阻擋 A 穩定或 A→B 的卡點；不平均灑資源，不以文件更新冒充功能完成。</p>
     </div>
     <div className={styles.executionStatus}>
-     <div><span>REPOSITORY BASELINE</span><b>480f22e4</b><small>治理提案建立時 main SHA · 非即時 main 狀態</small></div>
+     <div><span>REPOSITORY</span><b>預設主線：main</b><small><a href="https://github.com/X84657465/global-citizen-ai-network/commits/main" target="_blank" rel="noreferrer">查看最新 GitHub 提交</a></small></div>
      <div><span>RELEASE REGISTRY</span><b>{releaseManifest.overall}</b><small>A {releaseManifest.tracks.A.version} · B {releaseManifest.tracks.B.version}</small></div>
      <div><span>LIVE CI / DEPLOYMENT</span><b>即時狀態以 GitHub 為準</b><small>本頁不快取或冒充 CI PASS／Production READY</small></div>
     </div>

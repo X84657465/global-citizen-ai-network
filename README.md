@@ -249,14 +249,9 @@ flowchart TB
 核心應用、資料庫流程與 Agent Factory V2 正在持續開發及驗證。網站網址可供查看，但不代表所有功能已正式開放，也不代表已進入正式商業營運。
 </blockquote>
 
-- **目前開發主線：** `feat/agent-factory-v2`
-- **Agent Factory V2：** [PR #134（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/134)
-- **GCAN 產品線：** [PR #137（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/137)
-- **GitHub 專案展示線：** [PR #139（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/139)
-- **第三線預測編碼：** [架構文件](docs/predictive-coding-architecture.md)
-- **第四線深度神經：** [PR #140（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/140) · [架構分支](https://github.com/X84657465/global-citizen-ai-network/tree/feat/deep-neural-core) · [架構文件](https://github.com/X84657465/global-citizen-ai-network/blob/feat/deep-neural-core/docs/deep-neural-architecture.md)
-- **第五線深度研究：** [PR #141（Draft）](https://github.com/X84657465/global-citizen-ai-network/pull/141) · [工作台分支](https://github.com/X84657465/global-citizen-ai-network/tree/feat/deep-research-workbench)
-- **五線版本制度：** [VERSION](VERSION) · [版本清單](versions/manifest.json) · [CHANGELOG](CHANGELOG.md)
+- **預設開發主線：** [`main`](https://github.com/X84657465/global-citizen-ai-network/tree/main)。
+- **Agent Factory V2：** [開發主線 #682](https://github.com/X84657465/global-citizen-ai-network/issues/682) · [首件排程驗收 #1134](https://github.com/X84657465/global-citizen-ai-network/issues/1134)。
+- **工作線及版本：** [A–P 工作線](docs/engineering-workstreams.md) · [版本清單](versions/manifest.json) · [變更紀錄](CHANGELOG.md)。
 - **最新 CI：** [查看 GitHub Actions](https://github.com/X84657465/global-citizen-ai-network/actions)
 - **正式部署：** 尚未宣告完成；高風險發布與正式資料變更保留人工控制。
 
@@ -596,17 +591,15 @@ http://localhost:3000
 - [影片分鏡與旁白稿](docs/media/gcan-introduction-storyboard.md)
 - [即時 CI 與開發紀錄](https://github.com/X84657465/global-citizen-ai-network/actions)
 
-### 五線工作台與進度
+### 五線工作台入口
 
-> D、E 兩線以五線整合分支作為暫時整合基底；CI 已納入此基底分支的 PR 觸發條件，待整合分支合併 main 後再重新核對並調整 base。
-
-| 線別 | 工作台 | 最新已知狀態 | 入口 |
-|---|---|---|---|
-| A｜Agent Factory V2 | 工廠控制台 | 已修正 DB-backed RLS 測試分流與失敗分類；新 exact-head CI 待驗證 | [PR #134](https://github.com/X84657465/global-citizen-ai-network/pull/134) |
-| B｜GCAN Product | 全球產品平台 | CI 通過；待獨立驗收 | [PR #137](https://github.com/X84657465/global-citizen-ai-network/pull/137) |
-| C｜Predictive Coding | 預測分析工作台 | CSS 修復候選；待 exact-head CI | [PR #139](https://github.com/X84657465/global-citizen-ai-network/pull/139) |
-| D｜Deep Neural | 深度神經工作台 | 互動功能候選；待 exact-head CI | [PR #140](https://github.com/X84657465/global-citizen-ai-network/pull/140) |
-| E｜Deep Research | 深度研究工作台 | 介面候選；待 CI 確認 | [PR #141](https://github.com/X84657465/global-citizen-ai-network/pull/141) |
+| 線別 | 工作台 | 入口 |
+|---|---|---|
+| A｜Agent Factory V2 | 工廠控制台 | [工廠工作台](https://global-citizen-ai-network.vercel.app/factory) · [排程驗收 #1134](https://github.com/X84657465/global-citizen-ai-network/issues/1134) |
+| B｜GCAN Product | 全球產品平台 | [產品工作區](https://global-citizen-ai-network.vercel.app/workspace) |
+| C｜Predictive Coding | 預測分析工作台 | [預測編碼工作台](https://global-citizen-ai-network.vercel.app/predictive-coding) |
+| D｜Deep Neural | 深度神經工作台 | [工程分支](https://github.com/X84657465/global-citizen-ai-network/tree/feat/deep-neural-core) |
+| E｜Deep Research | 深度研究工作台 | [工程分支](https://github.com/X84657465/global-citizen-ai-network/tree/feat/deep-research-workbench) |
 
 > CI 通過不等於正式上線；示範資料、未連接的外部服務與開發中功能都必須清楚標示。
 
