@@ -1730,3 +1730,30 @@ test("legacy and platform-neutral RLS job names are one exact required slot", ()
   job.name += " lookalike";
   assert.ok(evaluateAcceptance(input).failures.some(entry => entry.code === "REQUIRED_JOB_MISSING"));
 });
+
+
+test("Main Merge Audit preserves legacy PR-event E2E only when the recorded historical gate allowed it", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/main-merge-audit.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const legacyFactoryPR = [706, 710].includes(prNumber);");
+  const end = source.indexOf("const migrationOnly =", start);
+  assert.ok(start >= 0 && end > start, "expected historical legacy evidence classifier");
+  const classify = new Function("prNumber", "historicalGate",
+    source.slice(start, end) +
+    "return { legacyFactoryPR, historicalPullRequestFactoryEvidenceAllowed };");
+  const oldGate = "const pullRequestE2EEligible = [706, 710].includes(prNumber)";
+  const dispatchOnlyGate = "Privileged Factory PR #";
+  assert.deepEqual(classify(706, oldGate), {
+    legacyFactoryPR: true, historicalPullRequestFactoryEvidenceAllowed: true
+  });
+  assert.deepEqual(classify(710, oldGate), {
+    legacyFactoryPR: true, historicalPullRequestFactoryEvidenceAllowed: true
+  });
+  assert.deepEqual(classify(706, dispatchOnlyGate), {
+    legacyFactoryPR: true, historicalPullRequestFactoryEvidenceAllowed: false
+  });
+  assert.deepEqual(classify(998, oldGate), {
+    legacyFactoryPR: false, historicalPullRequestFactoryEvidenceAllowed: false
+  });
+  assert.match(source, /if \(sameRepoOwner && historicalPullRequestFactoryEvidenceAllowed\)/);
+});
