@@ -630,4 +630,48 @@ async function verifyCandidateAdmissionBindingArtifact(github, owner, repo, arti
 }
 
 
-module.exports = { TRUSTED_ADMISSION_IDENTITY_CONTRACT, TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT, candidateAdmissionBindingArtifactName, matchesCandidateAdmissionBindingManifest, verifyCandidateAdmissionBindingArtifact, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, normalizeWorkflowPath, isMetadataOnlyTrustedCandidateAdmissionRun, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun };
+// Additive cutover API: order exact structured attempts before checking
+// top-level identity, so conflicting newer evidence remains visible to the Gate.
+function matchesTrustedCandidateAdmissionAssociationRun(run, identity) {
+  return Array.isArray(run?.pull_requests) && run.pull_requests.length > 0 &&
+    matchesTrustedCandidateAdmissionRun(run, identity);
+}
+
+function hasTrustedCandidateAdmissionTopLevelIdentity(run, identity) {
+  const { headRef, baseRepoId } = identity || {};
+  return typeof headRef === "string" && run?.head_branch === headRef &&
+    Number.isSafeInteger(baseRepoId) && Number.isSafeInteger(run?.repository?.id) &&
+    run.repository.id === baseRepoId;
+}
+
+// Additive cutover API: order exact structured attempts before checking
+// top-level identity, so conflicting newer evidence remains visible to the Gate.
+module.exports = {
+  TRUSTED_ADMISSION_IDENTITY_CONTRACT,
+  TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT,
+  candidateAdmissionBindingArtifactName,
+  matchesCandidateAdmissionBindingManifest,
+  verifyCandidateAdmissionBindingArtifact,
+  matchesTrustedCandidateAdmissionAssociationRun,
+  hasTrustedCandidateAdmissionTopLevelIdentity,
+  REQUIRED_FACTORY_STEPS,
+  REQUIRED_CANDIDATE_ADMISSION_JOBS,
+  REQUIRED_HISTORICAL_CANDIDATE_ADMISSION_JOBS,
+  isCandidateAdmissionPolicyApplicable,
+  isFactoryCandidateAdmissionApplicable,
+  matchesRequiredJobName,
+  REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS,
+  REQUIRED_CI_JOBS,
+  REQUIRED_FACTORY_JOB,
+  evaluateAcceptance,
+  isFactoryAcceptanceApplicable,
+  isMetadataOnlyCiRun,
+  matchesPullRequestRun,
+  matchesTrustedCandidateAdmissionRun,
+  matchesHistoricalTrustedCandidateAdmissionRun,
+  isNoopSkippedWorkflowRun,
+  normalizeWorkflowPath,
+  isMetadataOnlyTrustedCandidateAdmissionRun,
+  selectCandidateAdmissionRun,
+  selectHistoricalCandidateAdmissionRun,
+};

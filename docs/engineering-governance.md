@@ -1,7 +1,7 @@
 # A–P Workstream Engineering Governance
 
-**Governance revision: 1.4.27**  
-**Repository release baseline: 0.3.138**
+**Governance revision: 1.4.28**  
+**Repository release baseline: 0.3.139**
 
 
 ## A–P workstream registry
