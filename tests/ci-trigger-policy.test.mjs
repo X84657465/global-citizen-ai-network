@@ -776,7 +776,7 @@ test("preflight separates least-privilege task planning from the isolated publis
   const publisherPermissions = publisherJob.slice(publisherPermissionsStart, publisherPermissionsEnd);
   assert.equal(
     publisherPermissions.trim(),
-    ["permissions:", "      actions: read", "      contents: write", "      issues: read", "      pull-requests: write"].join("\n"),
+    ["permissions:", "      actions: read", "      contents: write", "      issues: read", "      pull-requests: write", "      id-token: write"].join("\n"),
     "publish-task must retain its exact isolated publisher permission set",
   );
 });
