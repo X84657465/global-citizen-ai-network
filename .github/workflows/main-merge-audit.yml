@@ -246,7 +246,8 @@ jobs:
                   if (historicalAdmissionPolicy &&
                       (prNumber === 929 || historicalGate?.includes('candidateAdmissionPolicyApplicable'))) {
                     const historicalPolicyModule = { exports: {} };
-                    vm.runInNewContext(historicalAdmissionPolicy, {
+                    const historicalPolicySource = historicalAdmissionPolicy;
+                    vm.runInNewContext(historicalPolicySource, {
                       module: historicalPolicyModule,
                       exports: historicalPolicyModule.exports
                     }, { timeout: 1000 });
@@ -258,7 +259,7 @@ jobs:
                   }
                 } catch {
                   historicalPolicyReadFailed = true;
-                  core.warning('Could not retrieve the immutable historical policy; keeping verified Gate scope.');
+                  core.warning('Could not load historical TAP requirements from the trusted revision.');
                 }
               }
             } catch {

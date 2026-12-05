@@ -139,14 +139,26 @@ test("trusted admission run identity binds the PR number, candidate HEAD and tru
   const scalar = workflow.split("\n").find(line => line.startsWith("run-name: "))?.slice("run-name: ".length);
   // JSON string syntax is the YAML double-quoted scalar subset used here. This
   // test also runs in a TAP job without npm dependencies.
-  assert.equal(JSON.parse(scalar),
-    "Factory Trusted Candidate Admission — PR #${{ github.event.pull_request.number }} — HEAD ${{ github.event.pull_request.head.sha }} — BASE ${{ github.event.pull_request.base.sha }}");
+  const runNameExpression = JSON.parse(scalar);
+  assert.ok(runNameExpression.startsWith("${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && 'METADATA-ONLY "),
+    "only eligible metadata edits receive the explicit marker");
+  assert.ok(runNameExpression.endsWith("BASE ${{ github.event.pull_request.base.sha }}"),
+    "candidate identity is bound to the immutable event base SHA");
+  assert.match(workflow, /github\.event\.action == 'edited' && !github\.event\.changes\.base\.ref\.from && 'METADATA-ONLY/);
+  const admissionJobStart = workflow.indexOf("  windows-candidate-admission:");
+  const trustedTapJobStart = workflow.indexOf("  windows-trusted-tap-verification:", admissionJobStart);
+  assert.ok(admissionJobStart >= 0 && trustedTapJobStart > admissionJobStart,
+    "trusted Windows admission job must remain explicitly identifiable");
+  const admissionJob = workflow.slice(admissionJobStart, trustedTapJobStart);
+  assert.match(admissionJob,
+    /if:\s*>-\s*\(github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != ''\)/,
+    "the job must skip exactly the same metadata-only edited events that receive the marker");
 });
 
 test("candidate admission is defined by a base-trusted pull_request_target workflow", () => {
   assert.match(workflow, /^on:\n  pull_request_target:\n/m);
   assert.match(workflow, /branches: \[main\]/);
-  assert.match(workflow, /types: \[opened, synchronize, reopened, ready_for_review\]/);
+  assert.match(workflow, /types: \[opened, synchronize, reopened, ready_for_review, edited\]/);
   assert.match(workflow, /factory-local-loop-windows-validation\.yml/);
   assert.match(workflow, /factory-candidate-admission\.yml/);
 });
@@ -859,9 +871,9 @@ test("candidate admission preserves valid filenames containing spaces and exact 
 
 test("PR metadata edits do not create an admission run that shadows exact-head evidence", () => {
   const declaration = workflow.match(/^    types: \[([^\]]+)\]/m);
-  assert.deepEqual(declaration?.[1].split(", "), ["opened", "synchronize", "reopened", "ready_for_review"]);
-  assert.match(workflow, /group: factory-trusted-candidate-admission-pr-\$\{\{ github\.event\.pull_request\.number \}\}/);
-  assert.match(workflow, /cancel-in-progress: true/);
+  assert.deepEqual(declaration?.[1].split(", "), ["opened", "synchronize", "reopened", "ready_for_review", "edited"]);
+  assert.match(workflow, /factory-admission-metadata-\{0\}/);
+  assert.match(workflow, /cancel-in-progress: \$\{\{ github\.event\.action != 'edited' \|\| github\.event\.changes\.base\.ref\.from != '' \}\}/);
   assert.match(workflow, /github\.event\.pull_request\.base\.ref == 'main'/);
 });
 
