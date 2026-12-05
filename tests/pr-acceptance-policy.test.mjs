@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { TRUSTED_ADMISSION_IDENTITY_CONTRACT, evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+const { TRUSTED_ADMISSION_IDENTITY_CONTRACT, evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, matchesHistoricalTrustedCandidateAdmissionRun, isMetadataOnlyTrustedCandidateAdmissionRun, selectCandidateAdmissionRun, selectHistoricalCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
@@ -1338,7 +1338,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const { readFile } = await import("node:fs/promises");
   const liveWorkflow = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const liveFilterStart = liveWorkflow.indexOf("const matchingAdmissionRuns = admissionRuns.filter(");
-  const liveFilterEnd = liveWorkflow.indexOf("let selectedAdmissionRun", liveFilterStart);
+  const liveFilterEnd = liveWorkflow.indexOf("const selectedAdmissionRun", liveFilterStart);
   assert.ok(liveFilterStart >= 0 && liveFilterEnd > liveFilterStart);
   const filterLive = new Function("admissionRuns", "admissionIdentity", "policy",
     liveWorkflow.slice(liveFilterStart, liveFilterEnd) + "return matchingAdmissionRuns;");
@@ -1375,64 +1375,6 @@ test("post-merge audit selects a valid historical admission on page two after 10
     assert.equal(latestNonSuccess[0], newerRequiredNonSuccessLive,
       "live Acceptance Gate must select newer " + status + "/" + (conclusion || "UNKNOWN") + " evidence and fail closed");
   }
-  const selectionStart = liveWorkflow.indexOf("const matchingAdmissionRuns = admissionRuns.filter(run =>");
-  const selectionEnd = liveWorkflow.indexOf("candidateAdmission = {", selectionStart);
-  assert.ok(selectionStart >= 0 && selectionEnd > selectionStart,
-    "live Gate selection block must be extractable through the no-op-aware run loop");
-  const selectLiveAdmission = new Function(
-    "admissionRuns", "admissionIdentity", "policy", "github", "owner", "repo",
-    `return (async () => {
-      ${liveWorkflow.slice(selectionStart, selectionEnd)}
-      return { selectedAdmissionRun, selectedAdmissionJobs };
-    })();`
-  );
-  const titleOnlyRun = { ...historical, pull_requests: [], created_at: "2026-12-04T03:00:00Z" };
-  const noOpRun = {
-    ...associated, id: 43, created_at: "2026-12-03T03:00:00Z",
-    status: "completed", conclusion: "skipped"
-  };
-  const successfulRun = {
-    ...associated, id: 42, created_at: "2026-12-02T03:00:00Z",
-    status: "completed", conclusion: "success"
-  };
-  const jobsByRun = new Map([
-    [noOpRun.id, [{ name: "trusted job", status: "completed", conclusion: "skipped" }]],
-    [successfulRun.id, [{ name: "trusted job", status: "completed", conclusion: "success" }]]
-  ]);
-  const github = { rest: { actions: {
-    listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: jobsByRun.get(run_id) || [] } })
-  } } };
-  const policy = { matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun };
-  const selected = await selectLiveAdmission(
-    [titleOnlyRun, noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
-  );
-  assert.equal(selected.selectedAdmissionRun?.id, successfulRun.id,
-    "live Gate rejects title-only records and skips a fully skipped no-op before selecting the prior exact-identity success");
-  assert.equal(selected.selectedAdmissionJobs[0]?.conclusion, "success");
-  const failedRun = {
-    ...associated, id: 44, created_at: "2026-12-05T03:00:00Z",
-    status: "completed", conclusion: "failure"
-  };
-  jobsByRun.set(failedRun.id, [{ name: "trusted job", status: "completed", conclusion: "failure" }]);
-  const failedSelection = await selectLiveAdmission(
-    [failedRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
-  );
-  assert.equal(failedSelection.selectedAdmissionRun?.id, failedRun.id,
-    "a real failed admission remains authoritative and must not fall back to older success");
-  const incompleteRun = {
-    ...associated, id: 45, created_at: "2026-12-06T03:00:00Z",
-    status: "completed", conclusion: "skipped"
-  };
-  jobsByRun.set(incompleteRun.id, []);
-  const incompleteSelection = await selectLiveAdmission(
-    [incompleteRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
-  );
-  assert.equal(incompleteSelection.selectedAdmissionRun?.id, incompleteRun.id,
-    "missing job evidence is not classified as a no-op and remains fail-closed");
-  assert.equal(matchesTrustedCandidateAdmissionRun(titleOnlyRun, identity), true,
-    "shared matcher retains title-only compatibility for historical post-merge audits");
-  assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
-    "exact GitHub PR association remains accepted");
 
   for (const [name, mutate] of [
     ["wrong PR", value => { value.pull_requests[0].number = 930; }],
@@ -2050,7 +1992,7 @@ test("live gate and post-merge audit require binding-v1 artifact receipts from t
   assert.ok(admission.includes("EXPECTED_BASE: ${{ github.event.pull_request.base.sha }}"));
   assert.doesNotMatch(admission, /github[.]sha/);
   assert.match(admission, /Upload immutable trusted admission base binding/);
-  assert.match(gate, /isNoopSkippedWorkflowRun/);
+  assert.match(gate, /verifyLatestAdmissionBinding/);
   assert.match(gate, /candidateAdmissionBindingArtifactName/);
   assert.match(audit, /TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT/);
   assert.match(audit, /verifyHistoricalBinding/);
@@ -2076,12 +2018,8 @@ test("live Admission checks the latest exact identity and does not borrow an old
   const artifact = { name: policy.candidateAdmissionBindingArtifactName({ runId: 42, runAttempt: 1, prNumber, headSha: sha, baseSha }) };
   const fetchRuns = () => {}, fetchArtifacts = () => {};
   let runs = [older], artifacts = { 42: [artifact] };
-  const jobs = { 42: [{ name: "trusted job", status: "completed", conclusion: "success" }],
-    43: [{ name: "trusted job", status: "completed", conclusion: "success" }] };
-  const fetchJobs = async ({ run_id }) => ({ data: { jobs: jobs[run_id] || [] } });
   const requests = [];
-  const github = { rest: { actions: { listWorkflowRuns: fetchRuns, listWorkflowRunArtifacts: fetchArtifacts,
-      listJobsForWorkflowRunAttempt: fetchJobs } },
+  const github = { rest: { actions: { listWorkflowRuns: fetchRuns, listWorkflowRunArtifacts: fetchArtifacts } },
     paginate: async (method, { run_id }) => {
       if (method === fetchRuns) return runs;
       assert.equal(method, fetchArtifacts);
@@ -2103,10 +2041,6 @@ test("live Admission checks the latest exact identity and does not borrow an old
     runId: newer.id, runAttempt: newer.run_attempt, prNumber, headSha: sha, baseSha,
   }) }];
   assert.equal((await choose(verify))?.id, newer.id);
-  runs = [{ ...newer, status: "completed", conclusion: "skipped" }, older];
-  jobs[43] = [{ name: "trusted job", status: "completed", conclusion: "skipped" }];
-  assert.equal((await choose(verify))?.id, older.id,
-    "a fully skipped newer no-op attempt must not mask the older exact-identity receipt");
   runs = [older];
   artifacts[42] = [artifact, artifact];
   assert.equal(await choose(verify), null);

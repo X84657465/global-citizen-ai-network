@@ -611,51 +611,25 @@ jobs:
                   : typeof run.display_title === 'string' &&
                     run.display_title.startsWith('METADATA-ONLY — Factory Trusted Candidate Admission — PR #'))
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
-              // A metadata-only edited event can create a newer pull_request_target run whose
-              // entire workflow is skipped. It is not an admission attempt and must not mask
-              // an earlier exact-identity result. A run with any executed/failed job remains
-              // authoritative so genuine admission failures continue to block acceptance.
-              let selectedAdmissionRun = null;
-              let selectedAdmissionJobs = [];
-              for (const run of matchingAdmissionRuns) {
-                const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
-                });
-                const jobs = jobsResponse.data.jobs || [];
-                if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
-                    policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
-                selectedAdmissionRun = run;
-                selectedAdmissionJobs = jobs;
-                break;
-              }
-              // When the trusted policy supports immutable binding artifacts, require the
-              // selected non-no-op attempt's receipt. Never fall back to an older receipt.
-              if (policy.TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT &&
-                  (typeof policy.candidateAdmissionBindingArtifactName !== 'function' ||
-                   typeof policy.verifyCandidateAdmissionBindingArtifact !== 'function')) {
-                selectedAdmissionRun = null;
-                selectedAdmissionJobs = [];
-              } else if (selectedAdmissionRun && policy.TRUSTED_ADMISSION_BINDING_ARTIFACT_CONTRACT) {
-                const expectedName = policy.candidateAdmissionBindingArtifactName({
-                  runId: selectedAdmissionRun.id, runAttempt: selectedAdmissionRun.run_attempt,
-                  prNumber: admissionIdentity.prNumber, headSha: admissionIdentity.headSha,
-                  baseSha: admissionIdentity.baseSha
-                });
-                const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
-                  owner, repo, run_id: selectedAdmissionRun.id, per_page: 100
-                });
-                const matches = artifacts.filter(artifact => artifact.name === expectedName);
-                const bindingValid = matches.length === 1 &&
-                  await policy.verifyCandidateAdmissionBindingArtifact(github, owner, repo, matches[0], {
-                    runId: selectedAdmissionRun.id, runAttempt: selectedAdmissionRun.run_attempt,
-                    prNumber: admissionIdentity.prNumber, headSha: admissionIdentity.headSha,
-                    baseSha: admissionIdentity.baseSha
+              const latestAdmissionRun = typeof policy.candidateAdmissionBindingArtifactName === 'function' &&
+                typeof policy.verifyCandidateAdmissionBindingArtifact === 'function'
+                ? matchingAdmissionRuns[0] || null : null;
+              const verifyLatestAdmissionBinding = async (run, identity) => {
+                  const expectedName = policy.candidateAdmissionBindingArtifactName({
+                    runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
+                    headSha: identity.headSha, baseSha: identity.baseSha
                   });
-                if (!bindingValid) {
-                  selectedAdmissionRun = null;
-                  selectedAdmissionJobs = [];
-                }
-              }
+                  const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+                    owner, repo, run_id: run.id, per_page: 100
+                  });
+                  const matches = artifacts.filter(artifact => artifact.name === expectedName);
+                  return matches.length === 1 && await policy.verifyCandidateAdmissionBindingArtifact(github, owner, repo, matches[0], {
+                    runId: run.id, runAttempt: run.run_attempt, prNumber: identity.prNumber,
+                    headSha: identity.headSha, baseSha: identity.baseSha
+                  });
+                };
+              const selectedAdmissionRun = latestAdmissionRun &&
+                await verifyLatestAdmissionBinding(latestAdmissionRun, admissionIdentity) ? latestAdmissionRun : null;
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
@@ -666,14 +640,21 @@ jobs:
                 trustedWorkflowSha: selectedAdmissionRun ? pr.base.sha : null,
                 status: selectedAdmissionRun ? selectedAdmissionRun.status : 'missing',
                 conclusion: selectedAdmissionRun ? selectedAdmissionRun.conclusion : null,
-                jobs: selectedAdmissionJobs.map(job => ({
+                jobs: []
+              };
+              if (selectedAdmissionRun) {
+                const admissionJobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                  owner, repo, run_id: selectedAdmissionRun.id,
+                  attempt_number: selectedAdmissionRun.run_attempt, per_page: 100
+                });
+                candidateAdmission.jobs = admissionJobsResponse.data.jobs.map(job => ({
                   name: job.name, runId: job.run_id, runAttempt: job.run_attempt,
                   headSha: job.head_sha, status: job.status, conclusion: job.conclusion,
                   steps: Array.isArray(job.steps) ? job.steps.map(step => ({
                     name: step.name, status: step.status, conclusion: step.conclusion
                   })) : []
-                }))
-              };
+                }));
+              }
             }
 
             const reviews = await github.paginate(github.rest.pulls.listReviews, {
