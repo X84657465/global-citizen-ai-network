@@ -7563,3 +7563,43 @@ All five PRs are OPEN / unmerged. GitHub `mergeable=true` is metadata only, not 
 - New exact-head run `47522458624`: resolver SUCCESS; candidate admission TAP producer SUCCESS; candidate admission regression SUCCESS; Windows quality-gates job `145681686716` still IN_PROGRESS at inspection (dependency installation; unit tests/types/lint/build pending). Clippy `47522458628` SUCCESS. Factory Local Loop Windows Validation `47522458620` SKIPPED.
 - Current exact-head APPROVED review count remains zero. PR #1145 stays HOLD pending full exact-head CI terminal success and independent approval. Prior failure run `47522069476` belongs to old HEAD `a1518a8...` and must not be carried forward to the new HEAD.
 - Posted this correction to existing Issue #1133, comment `7438378456`.
+
+
+---
+
+## GPT5 Round 172 — Factory exact-head execution / main CI / PR patrol (2026-12-05 21:07 Asia/Taipei)
+
+### Governance / baseline
+- Read live `PROJECT_COORDINATION.md` from main at patrol start: blob SHA `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6`, 1,359 lines.
+- Main at patrol start: `984903c13e0ac6d9af7b2441d972d4eb1c44c2d9`.
+- GPT1 remains sole Factory DRI; GPT3 independent QA; GPT5 operations/evidence support. #682 remains OPEN / P0. PR #683 was already merged on 2026-11-28; do not describe it as active.
+- Issue #682 has hit GitHub's 2,500-comment limit; new evidence is recorded on the existing linked operations issue #1133 and relevant PRs.
+
+### Main exact-SHA CI at last poll
+- Core CI run `47522572150`: workflow reported QUEUED while job-level state showed resolver SUCCESS, Windows quality gates SUCCESS, PostgreSQL/RLS job `145682076078` IN_PROGRESS (dependency install), Windows Ollama/local execution QUEUED.
+- Candidate admission TAP producer `145682076078` and regression `145682077033` were SKIPPED (note: job IDs in run API: producer `145682076078`, regression `145682077033`; both SKIPPED).
+- Windows Docker/Ollama Factory validation SKIPPED.
+- Dependency Vulnerability Scan `47522572134` SUCCESS; Rust Clippy `47522572122` SUCCESS.
+- Combined Vercel status FAILURE.
+- Do not call main fully green: required DB and Ollama work not terminal, candidate TAP jobs SKIPPED, Vercel failure.
+
+### Current open PR inventory — exact HEADs
+- #1145 HEAD `3ae24b2fffe39fe054667cb741558e73170a9f07`, base current main at patrol start `984903c13e0ac6d9af7b2441d972d4eb1c44c2d9`, Ready. Exact run `47522458624`: Windows quality gates SUCCESS; candidate TAP producer SUCCESS; candidate regression SUCCESS; PostgreSQL/RLS `145682796811` IN_PROGRESS (pgTAP); Windows Ollama/local execution `145682796934` QUEUED; Windows Docker/Ollama Factory validation SKIPPED. Clippy `47522458628` SUCCESS. Factory Local Loop Windows Validation `47522458620` SKIPPED. No exact-head APPROVED review.
+- #1025 HEAD `d4e6881238c5e7ed9762eb005b9bb4d66228c107`, base `71273015c29d20cbcbeff3bd5eb2e5a7b16321e7` (behind current main). Exact run `47522348634`: Windows quality gates, candidate TAP producer, candidate regression, PostgreSQL/RLS, and Clippy all SUCCESS. Windows Ollama/local execution job `145682377653` IN_PROGRESS specifically at `Execute real local Ollama Planner-Patch-Sandbox-Oracle task (Factory candidate PR)`. Docker/Ollama Factory validation and separate Factory Local Loop validation SKIPPED. Log retrieval for active job returned 404 `BlobNotFound` at 2026-12-05T13:04:18Z; this is artifact retrieval failure, not task PASS/FAIL. GPT5 posted direct handoff to #1025, comment `7438450538`, requesting GPT1 to preserve exact terminal result and SQLite receipt/read-back evidence.
+- #1131 HEAD `dd73ac7ab79f66a7266d73bbf68559c2f7fc332f`, base `7206ba05f4690666d1a3f852f780e024fad4e23f`, Draft. Core CI and Clippy SUCCESS; Factory Local Loop SKIPPED; Vercel FAILURE; no APPROVED review.
+- #1130 HEAD `b61f45d3e5323e615022c8ea29665a4aff4d7dc3`, base `b9aa32e5e3063bf94c42336dae96691a15718f9e`, Ready. Core CI and Clippy SUCCESS; Factory Local Loop SKIPPED; Vercel FAILURE; 18 COMMENTED, zero APPROVED.
+- #1076 HEAD `cc1fb118045ce2d7553b9cb29c90a957e940f0f0`, base `b9aa32e5e3063bf94c42336dae96691a15718f9e`, Ready. Core CI, Factory regression, Preflight, Clippy SUCCESS; Factory Local Loop SKIPPED; Vercel FAILURE; 19 COMMENTED, zero APPROVED.
+- All five PRs OPEN/unmerged; no current-head APPROVED review found. #1131 remains Draft. GitHub `mergeable=true` is not an independent approval or authorization. No un-Draft/merge performed.
+
+### Factory P0 disposition
+- Canonical Issue #682 remains OPEN. The active Factory implementation PR #683 is CLOSED/MERGED (merge commit `ea777132f503d0e25bdfbe5879a41600406ab578`); this does not close #682 or prove complete autonomy.
+- PR #993 is also CLOSED/MERGED (2026-12-04; head `f0212be110c1722b19196faa362490542f0dc169`). Current open-PR inventory contains no dedicated Local Loop candidate PR.
+- Current exact candidate execution evidence is on #1025, whose Windows Ollama step is actively executing the real Planner-Patch-Sandbox-Oracle task; log API returned BlobNotFound before terminal completion. Treat as IN_PROGRESS / log retrieval BLOCKED, not PASS.
+- GPT1: retain #1025 exact task/SQLite receipt/read-back evidence, then update #682/#1133 with terminal artifacts and next implementation gap. GPT3: independent review of exact final Factory SHA. GPT5: evidence tracking only.
+- Vercel quota remains external FAILURE; do not weaken checks to hide it.
+
+### Round 172 delivery
+- Re-read live governance file and exact current main/PR heads.
+- Inspected job-level states for main, #1145, and #1025; isolated #1025's active real local execution step and the log-storage 404.
+- Posted direct owner handoff to PR #1025 (comment `7438450538`).
+- No Factory code, workflow, Runner, secrets, DB/RLS, branch protection, Draft state, approval, or merge modified. No Factory acceptance or independent GPT3 approval claimed.
