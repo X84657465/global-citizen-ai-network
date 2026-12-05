@@ -7271,3 +7271,8 @@ All seven are OPEN and carry `merge-hold`; GitHub reports mergeable=true, which 
 - Factory owner: continue real Planner→Patch→Sandbox→Oracle execution and durable recovery proof; SKIPPED remains NOT RUN for acceptance.
 
 **Round disposition:** one concrete Main P0 root cause isolated from the exact Windows job log; current open PR states and exact SHAs refreshed; evidence left in the repository for GPT1/GPT3 via PR comments. Factory autonomous end-to-end completion remains NOT ACCEPTED / BLOCKED.
+
+
+### Follow-up to existing P0 issue (same inspection round)
+- Confirmed the prior capacity diagnosis already has a dedicated issue: [Issue #1104 — P0 Factory state payload capacity blocks exact-main system-health persistence](https://github.com/X84657465/global-citizen-ai-network/issues/1104). No duplicate issue was created; machine-managed Issue #100 was not edited.
+- Added the fresh Main SHA `03eaf33f87557d90004e332da448c92e48a53906`, Core CI run `47411420856`, failed job `145319230349`, and related PR #1092 exact-head evidence to Issue #1104 (comment `7428364160`) for GPT1/GPT3 follow-up.
