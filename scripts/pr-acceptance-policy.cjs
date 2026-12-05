@@ -474,4 +474,18 @@ async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
   return matching.length ? selectAttempt(matching) : null;
 }
 
-module.exports = { REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
+// Additive cutover API: order exact structured attempts before checking
+// top-level identity, so conflicting newer evidence remains visible to the Gate.
+function matchesTrustedCandidateAdmissionAssociationRun(run, identity) {
+  return Array.isArray(run?.pull_requests) && run.pull_requests.length > 0 &&
+    matchesTrustedCandidateAdmissionRun(run, identity);
+}
+
+function hasTrustedCandidateAdmissionTopLevelIdentity(run, identity) {
+  const { headRef, baseRepoId } = identity || {};
+  return typeof headRef === "string" && run?.head_branch === headRef &&
+    Number.isSafeInteger(baseRepoId) && Number.isSafeInteger(run?.repository?.id) &&
+    run.repository.id === baseRepoId;
+}
+
+module.exports = { matchesTrustedCandidateAdmissionAssociationRun, hasTrustedCandidateAdmissionTopLevelIdentity, REQUIRED_FACTORY_STEPS, REQUIRED_CANDIDATE_ADMISSION_JOBS, isCandidateAdmissionPolicyApplicable, isFactoryCandidateAdmissionApplicable, matchesRequiredJobName, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, REQUIRED_CI_JOBS, REQUIRED_FACTORY_JOB, evaluateAcceptance, isFactoryAcceptanceApplicable, isMetadataOnlyCiRun, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, normalizeWorkflowPath, selectCandidateAdmissionRun };
