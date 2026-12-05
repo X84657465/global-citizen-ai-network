@@ -1572,7 +1572,7 @@ test("migration-only privileged E2E exemption is limited to complete owner PR in
   const pr = { head: { repo: { full_name: "owner/repo" } }, user: { login: "owner" } };
   const paths = ["supabase/migrations/1.sql"];
   const evaluate = (complete, paths, number, pr) => classify(complete, paths, number, pr, "owner", "repo", isFactoryAcceptanceApplicable);
-  assert.equal(evaluate(true, paths, 999, pr), false);
+  assert.equal(evaluate(true, paths, 999, pr), true, "migration-only owner PR exemption is semantic, not PR-number based");
   assert.equal(evaluate(false, paths, 999, pr), false, "the explicit inventory HOLD handles unknown applicability");
   assert.equal(evaluate(true, paths, 706, pr), true);
   assert.equal(evaluate(true, paths, 710, pr), true);
