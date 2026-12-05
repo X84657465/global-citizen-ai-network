@@ -1,3 +1,9 @@
+## 0.3.139 — 2026-12-05
+
+- K: refresh the public GitHub and website status with a dated, exact-SHA snapshot of Main, Factory PRs, acceptance gates and Vercel production deployment health.
+- Correct stale README links and CI badge targets; replace the homepage's November snapshot with verified December 5 evidence.
+- Preserve all maturity states and explicitly disclose IN_PROGRESS, SKIPPED, failed acceptance and missing independent review; no production deployment or Factory E2E completion is claimed.
+
 ## 0.3.138 — 2026-11-26
 
 - P: validate the README's displayed H and P workstream versions against the canonical A–P manifest.
