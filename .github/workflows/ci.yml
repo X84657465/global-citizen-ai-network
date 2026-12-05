@@ -1,5 +1,10 @@
 name: CI
 run-name: ${{ github.event_name == 'pull_request' && github.event.action == 'edited' && !github.event.changes.base.ref.from && 'CI metadata-only' || 'CI' }} — ${{ github.event.pull_request.head.sha || github.sha }}
+
+env:
+  # The repository owner may opt in only after compatible readers are on main,
+  # all old writer runs are terminal, and the exact state version has been previewed.
+  AGENT_FACTORY_ALLOW_COMPRESSED_WRITES: ${{ vars.AGENT_FACTORY_ALLOW_COMPRESSED_WRITES == 'true' && 'true' || 'false' }}
 # Coalesce duplicate ordinary PR runs only at the same SHA; older diagnostics cannot hold newer commits.
 # Protect durable AI-task PRs only when their explicit marker is present; a broad
 # codex/factory-* prefix also matches ordinary Factory governance PRs and can
@@ -315,7 +320,7 @@ jobs:
       issues: write
       pull-requests: read
     env:
-      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
     # Only an authorized AI-task PR writes durable Factory candidate state.
     # Ordinary PR validation is read-only and uses the native single-runner queue,
     # avoiding the 100-pending shared state-writer concurrency cap.
@@ -401,6 +406,16 @@ jobs:
         uses: actions/setup-node@v5
         with:
           node-version: "22.13.0"
+      - name: Checkout trusted mainline Factory controller
+        if: (needs.resolve-candidate.outputs.is_task_pr == 'true') && steps.head-check.outputs.current == 'true'
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          path: .factory-controller
+          sparse-checkout: |
+            scripts
+            lib
+          persist-credentials: false
       - name: Register exact candidate CI run
         id: register-candidate
         if: (needs.resolve-candidate.outputs.is_task_pr == 'true') && steps.head-check.outputs.current == 'true'
@@ -414,7 +429,7 @@ jobs:
           HEAD_REF: ${{ needs.resolve-candidate.outputs.head_ref }}
           CI_RUN_ID: ${{ github.run_id }}
           CI_RUN_ATTEMPT: ${{ github.run_attempt }}
-        run: node scripts/agent-factory-v2-controller.mjs
+        run: node .factory-controller/scripts/agent-factory-v2-controller.mjs
       - name: Verify Windows Runner, Docker and Ollama
         if: steps.head-check.outputs.current == 'true'
         env:
@@ -648,7 +663,7 @@ jobs:
       issues: write
       pull-requests: read
     env:
-      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
     defaults:
       run:
         shell: pwsh
@@ -898,15 +913,18 @@ jobs:
       issues: write
       pull-requests: read
     env:
-      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
       AGENT_FACTORY_API_COOLDOWN_UNTIL: ${{ needs.build.outputs.api_cooldown_until }}
       CI_FAILURE_SCOPE: ${{ (needs.quality.result != 'failure' || needs.quality.outputs.failure_scope == 'task') && (needs.build.result != 'failure' || needs.build.outputs.failure_scope == 'task') && (needs.database.result != 'failure' || needs.database.outputs.failure_scope == 'task') && (needs.quality.outputs.failure_scope == 'task' || needs.build.outputs.failure_scope == 'task' || needs.database.outputs.failure_scope == 'task') && 'task' || 'system' }}
     steps:
-      - name: Checkout exact tested revision
+      - name: Checkout trusted mainline Factory controller
         uses: actions/checkout@v5
         with:
+          ref: main
+          sparse-checkout: |
+            scripts
+            lib
           persist-credentials: false
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -917,7 +935,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
           PULL_REQUEST_NUMBER: ${{ needs.resolve-candidate.outputs.pull_request_number }}
           EXPECTED_HEAD_SHA: ${{ needs.resolve-candidate.outputs.head_sha }}
           EXPECTED_HEAD_REF: ${{ needs.resolve-candidate.outputs.head_ref }}
@@ -928,7 +946,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
           AGENT_FACTORY_MODE: candidate-start
           ISSUE_NUMBER: ${{ steps.revalidate.outputs.issue_number }}
           PULL_REQUEST_NUMBER: ${{ steps.revalidate.outputs.pull_request_number }}
@@ -1025,17 +1043,16 @@ jobs:
       issues: write
       pull-requests: read
     env:
-      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+      AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
     steps:
-      - name: Checkout exact tested revision
+      - name: Checkout trusted mainline Factory controller
         uses: actions/checkout@v5
         with:
-          persist-credentials: false
-          # Avoid the full-worktree reset on the Windows state writer.
+          ref: main
           sparse-checkout: |
             scripts
             lib
-          ref: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.head_sha || github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
@@ -1056,7 +1073,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number }}
+          AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ needs.resolve-candidate.outputs.state_issue_number || vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
           PULL_REQUEST_NUMBER: ${{ needs.resolve-candidate.outputs.pull_request_number }}
           EXPECTED_HEAD_SHA: ${{ needs.resolve-candidate.outputs.head_sha }}
           EXPECTED_HEAD_REF: ${{ needs.resolve-candidate.outputs.head_ref }}

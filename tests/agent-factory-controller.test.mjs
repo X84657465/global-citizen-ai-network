@@ -14,15 +14,17 @@ import { createAgentFactoryController } from "../lib/agent-factory-controller.mj
 function fakeStore(initialState, options = {}) {
   let state = initialState;
   let writes = 0;
+  let compressed = options.initialCompressed === true;
   const history = [];
+  const encoding = () => compressed ? { compressed: true } : {};
   return {
-    async migrate() { return { issue: { number: 100 }, state, migrated: false }; },
+    async migrate() { return { issue: { number: 100 }, state, migrated: false, ...encoding() }; },
     async read() {
       if (options.failReadAfterWrite && writes > 0) throw new Error("injected durable read-back failure");
       const observedState = options.readOverrideAfterWrite && writes > 0
         ? options.readOverrideAfterWrite
         : state;
-      return { issue: { number: 100 }, state: observedState };
+      return { issue: { number: 100 }, state: observedState, ...encoding() };
     },
     getStateIssueNumber() { return 100; },
     async write(expectedVersion, nextState) {
@@ -38,8 +40,15 @@ function fakeStore(initialState, options = {}) {
         task_state: nextState.active_task?.state ?? null,
       });
       state = nextState;
-      if (options.writeThenThrowAt === writes) throw new Error("injected ambiguous state write failure");
-      return { state };
+      if (options.writeThenThrowAt === writes) {
+        if (typeof options.compressedAfterWrite === "boolean") compressed = options.compressedAfterWrite;
+        const error = new Error("injected ambiguous state write failure");
+        error.expectedCompressed = typeof options.expectedCompressedOnWrite === "boolean"
+          ? options.expectedCompressedOnWrite
+          : compressed;
+        throw error;
+      }
+      return { state, ...encoding() };
     },
     get state() { return state; },
     get writes() { return writes; },
@@ -2385,6 +2394,62 @@ test("operator recovery reconciles an ambiguous write only after exact durable r
   assert.equal(store.writes, 1);
 });
 
+test("operator recovery accepts exact ambiguous raw-to-gzip persistence using the attempted encoding", async () => {
+  const store = fakeStore(quarantinedTaskState(), {
+    writeThenThrowAt: 1,
+    initialCompressed: false,
+    compressedAfterWrite: true,
+    expectedCompressedOnWrite: true,
+  });
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 2000 });
+
+  const result = await controller.run(operatorRecoveryEnv());
+  assert.equal(result.outputs.recovered, true);
+  assert.equal(result.state.state_version, 1);
+  assert.equal(store.writes, 1);
+});
+
+test("rate-limited write reconciliation returns without another read", async () => {
+  const initial = quarantinedTaskState();
+  const limited = Object.assign(new Error("read-back rate limited"), {
+    rateLimited: true, retryAfter: "60", expectedCompressed: true,
+  });
+  let writes = 0;
+  let readsAfterWrite = 0;
+  const store = {
+    async migrate() { return { issue: { number: 100 }, state: initial }; },
+    async read() {
+      if (writes > 0) readsAfterWrite++;
+      return { issue: { number: 100 }, state: initial };
+    },
+    async write() {
+      writes++;
+      throw limited;
+    },
+  };
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 2000 });
+  await assert.rejects(controller.run(operatorRecoveryEnv()), error => error === limited);
+  assert.equal(writes, 1);
+  assert.equal(readsAfterWrite, 0);
+});
+
+test("operator recovery rejects an ambiguous write when persisted encoding differs from the attempted encoding", async () => {
+  const store = fakeStore(quarantinedTaskState(), {
+    writeThenThrowAt: 1,
+    initialCompressed: false,
+    compressedAfterWrite: true,
+    expectedCompressedOnWrite: false,
+  });
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 2000 });
+
+  await assert.rejects(
+    controller.run(operatorRecoveryEnv()),
+    /injected ambiguous state write failure/,
+  );
+  assert.equal(store.state.state_version, 1, "the fixture simulates an unexpected encoding transition");
+  assert.equal(store.writes, 1);
+});
+
 test("operator recovery rejects stale versions and invalid task identity without mutation", async () => {
   for (const overrides of [
     { EXPECTED_STATE_VERSION: "1" },
@@ -2606,4 +2671,104 @@ test("check schedules a bounded retry only for an unstarted exact candidate with
   assert.equal(calls.length,0);
   clock += 900_000;
   assert.equal((await controller.run({AGENT_FACTORY_MODE:"check"})).outputs.recovery_candidate_pr_number,88);
+});
+
+test("check recovers an unstarted candidate when the publication workflow skips CI dispatch after durable publication", async () => {
+  const repository = "owner/repo";
+  const store = fakeStore(awaitingCandidate());
+  const clock = 1_000_000;
+  const currentSha = "b".repeat(40);
+  const calls = [];
+  const api = { async request(path) {
+    calls.push(path);
+    if (path === "/repos/owner/repo/actions/runs/123456") {
+      return {id:123456,run_attempt:1,status:"completed",conclusion:"failure",
+        path:".github/workflows/agent-task-preflight.yml",head_sha:"a".repeat(40)};
+    }
+    if (path === "/repos/owner/repo/actions/runs/123456/attempts/1/jobs?per_page=100&page=1") {
+      return {total_count:1,jobs:[{name:"Dispatch exact candidate CI after durable publication",
+        status:"completed",conclusion:"skipped",run_id:123456,run_attempt:1}]};
+    }
+    if (path === "/repos/owner/repo/pulls/88") {
+      return {number:88,state:"open",body:"<!-- ai-task:42 -->",user:{login:"owner"},
+        base:{ref:"main",repo:{full_name:repository}},
+        head:{ref:"ai-task/issue-42-abcdef123456",sha:currentSha,repo:{full_name:repository}}};
+    }
+    throw new Error("unexpected request " + path);
+  }};
+  const controller = createAgentFactoryController({store,api,repository,now:()=>clock});
+  const result = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(result.outputs.recovery_candidate_pr_number,88);
+  assert.equal(result.outputs.recovery_candidate_head_sha,currentSha);
+  assert.equal(result.outputs.recovery_candidate_head_ref,"ai-task/issue-42-abcdef123456");
+  assert.equal(store.state.tasks["42"].status,"awaiting_ci");
+  assert.equal(store.state.tasks["42"].candidate_dispatch_retry_at,new Date(clock).toISOString());
+});
+
+
+test("check resumes the same durably recorded draft PR after publication confirmation is lost", async () => {
+  const repository = "owner/repo";
+  const now = 2_000_000;
+  const leaseId = "lease-candidate-42";
+  const leaseStartedAt = now - 120 * 60 * 1000;
+  let state = reserveTask(createInitialFactoryState(leaseStartedAt), {
+    issue_number: 42, lease_id: leaseId, lease_owner: "runner",
+    workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  }, leaseStartedAt);
+  for (const [next, at] of [
+    ["preparing", leaseStartedAt + 1 * 60 * 1000],
+    ["planning", leaseStartedAt + 2 * 60 * 1000],
+    ["patching", leaseStartedAt + 3 * 60 * 1000],
+    ["sandbox_testing", leaseStartedAt + 4 * 60 * 1000],
+    ["publishing", leaseStartedAt + 5 * 60 * 1000],
+    ["draft_pr_created", leaseStartedAt + 6 * 60 * 1000],
+  ]) {
+    state = transitionTask(state, 42, leaseId, next,
+      next === "draft_pr_created" ? {head_sha:"b".repeat(40), pull_request_number:88} : {}, at);
+  }
+  const store = fakeStore(state);
+  const calls = [];
+  let currentHead = "c".repeat(40);
+  let runStatus = "in_progress";
+  let runConclusion = null;
+  let runUpdatedAt = new Date(now).toISOString();
+  const api = { async request(path) {
+    calls.push(path);
+    if (path === "/repos/owner/repo/actions/runs/123456") return {
+      id:123456, run_attempt:1, path:".github/workflows/agent-task-preflight.yml",
+      head_sha:"a".repeat(40), status:runStatus, conclusion:runConclusion,
+      updated_at:runUpdatedAt,
+    };
+    if (path === "/repos/owner/repo/pulls/88") return {
+      number:88, state:"open", body:"<!-- ai-task:42 -->", user:{login:"owner"},
+      base:{ref:"main",repo:{full_name:repository}},
+      head:{ref:"ai-task/issue-42-abcdef123456",sha:currentHead,repo:{full_name:repository}},
+    };
+    throw new Error("unexpected request " + path);
+  }};
+  const controller = createAgentFactoryController({store,api,repository,now:()=>now});
+  const rejected = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(rejected.outputs.recovery_candidate_pr_number,"");
+  assert.equal(store.state.tasks["42"].status,"draft_pr_created");
+  assert.equal(store.state.active_task.state,"draft_pr_created");
+
+  currentHead = "b".repeat(40);
+  runStatus = "completed";
+  runConclusion = "failure";
+  runUpdatedAt = new Date(now - 16 * 60 * 1000).toISOString();
+  calls.length = 0;
+  const recovered = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(recovered.outputs.recovery_candidate_pr_number,88);
+  assert.equal(recovered.outputs.recovery_candidate_head_sha,currentHead);
+  assert.equal(recovered.outputs.recovery_candidate_head_ref,"ai-task/issue-42-abcdef123456");
+  assert.equal(store.state.tasks["42"].status,"awaiting_ci");
+  assert.equal(store.state.active_task,null);
+  assert.deepEqual(calls,[
+    "/repos/owner/repo/actions/runs/123456",
+    "/repos/owner/repo/pulls/88",
+  ]);
+  calls.length = 0;
+  const replay = await controller.run({AGENT_FACTORY_MODE:"check"});
+  assert.equal(replay.outputs.recovery_candidate_pr_number,"");
+  assert.equal(calls.length,0);
 });
