@@ -9,7 +9,7 @@ const main = "a".repeat(40);
 const head = "b".repeat(40);
 const created = "2026-11-28T00:00:00Z";
 
-function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = "completed", jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false, dispatchRun = false, dispatchActor = repository.split("/")[0], dispatchTrigger = repository.split("/")[0], dispatchSteps = true } = {}) {
+function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = "completed", jobHeadSha = head, omitJobHeadSha = false, jobAttempt = 2, omitJobAttempt = false, jobRunId = 102, omitJobRunId = false, collision = false, dispatchRun = false, dispatchActor = repository.split("/")[0], dispatchTrigger = repository.split("/")[0], dispatchSteps = true, dispatchTitle = null } = {}) {
   const called = [];
   const api = { async request(suffix) {
     const url = new URL("https://api.github.com" + suffix);
@@ -76,7 +76,7 @@ function fixture({ rateLimit = false, missingRequiredJob = false, prRunStatus = 
       if (query.get("event") === "workflow_dispatch") return { workflow_runs: dispatchRun ? [{
         id: 104, run_attempt: 2, head_sha: main, head_branch: "main", event: "workflow_dispatch",
         path: ".github/workflows/factory-local-loop-windows-validation.yml@main",
-        display_title: "Privileged Factory PR #7 HEAD " + head, actor: { login: dispatchActor }, triggering_actor: { login: dispatchTrigger }, status: "completed", conclusion: "success",
+        display_title: dispatchTitle ?? ("Privileged Factory PR #7 HEAD " + head), actor: { login: dispatchActor }, triggering_actor: { login: dispatchTrigger }, status: "completed", conclusion: "success",
         created_at: created,
       }] : [] };
       return { workflow_runs: [{
@@ -535,6 +535,19 @@ test("daily report retains the latest exact-head Preflight result even when an e
   assert.equal(complete, true, report);
   assert.match(report, /Preflight `FAILURE`.*actions\/runs\/107/);
   assert.ok(called.every(({ path }) => !path.includes("/actions/runs/106/")));
+});
+
+test("daily report rejects privileged dispatch evidence for a different PR number or candidate HEAD", async () => {
+  for (const dispatchTitle of [
+    "Privileged Factory PR #8 HEAD " + head,
+    "Privileged Factory PR #7 HEAD " + "c".repeat(40),
+  ]) {
+    const { api } = fixture({ dispatchRun: true, dispatchTitle });
+    const { report, complete } = await buildFactoryOperationsReport({ api, repository, now });
+    assert.equal(complete, true, report);
+    assert.match(report, /Factory E2E `QUEUED`.*actions\/runs\/103/);
+    assert.doesNotMatch(report, /actions\/runs\/104/);
+  }
 });
 
 test("report does not mark unverified privileged Factory dispatch evidence successful", async () => {
