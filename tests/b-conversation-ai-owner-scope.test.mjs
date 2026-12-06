@@ -53,3 +53,28 @@ test("AI chat history reads are explicitly scoped to both conversation and owner
   assert.match(historyLookup, /\.eq\("owner_id", auth\.user\.id\)/);
   assert.match(historyLookup, /\.limit\(20\)/);
 });
+
+
+const pendingPath = fileURLToPath(new URL("../app/api/ai/pending/route.ts", import.meta.url));
+const pendingSource = readFileSync(pendingPath, "utf8");
+
+test("pending AI request lookup is scoped to the authenticated owner", () => {
+  const pendingRequests = queryChain(pendingSource, "ai_requests");
+  assert.match(pendingRequests, /^\\.from\\("ai_requests"\\)/);
+  assert.match(pendingRequests, /\\.eq\\("owner_id", auth\\.user\\.id\\)/);
+  assert.match(pendingRequests, /\\.in\\("status", \\[.*queued.*running.*\\]\\)/);
+});
+
+test("pending idempotency recovery is scoped to the authenticated owner and request", () => {
+  const idempotencyLookup = queryChain(pendingSource, "ai_request_idempotency");
+  assert.match(idempotencyLookup, /^\\.from\\("ai_request_idempotency"\\)/);
+  assert.match(idempotencyLookup, /\\.eq\\("owner_id", auth\\.user\\.id\\)/);
+  assert.match(idempotencyLookup, /\\.eq\\("request_id", pending\\.id\\)/);
+});
+
+test("pending message recovery is scoped to the authenticated owner and conversation", () => {
+  const pendingMessages = queryChain(pendingSource, "messages");
+  assert.match(pendingMessages, /^\\.from\\("messages"\\)/);
+  assert.match(pendingMessages, /\\.eq\\("conversation_id", pending\\.conversation_id\\)/);
+  assert.match(pendingMessages, /\\.eq\\("owner_id", auth\\.user\\.id\\)/);
+});
