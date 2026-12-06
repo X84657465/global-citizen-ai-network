@@ -4,9 +4,9 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
-test("confirmed startup_failure with zero Jobs API total_count is a non-attempt, but incomplete evidence is not", () => {
+test("confirmed startup_failure with zero Jobs API total_count still blocks acceptance", () => {
   const unstarted = { status: "completed", conclusion: "startup_failure" };
-  assert.equal(isNoopSkippedWorkflowRun(unstarted, [], 0), true);
+  assert.equal(isNoopSkippedWorkflowRun(unstarted, [], 0), false);
   assert.equal(isNoopSkippedWorkflowRun(unstarted, [], undefined), false);
   assert.equal(isNoopSkippedWorkflowRun(unstarted, [], 1), false);
   assert.equal(isNoopSkippedWorkflowRun(unstarted, [{ status: "completed", conclusion: "failure" }], 1), false);
@@ -1356,8 +1356,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const policy = { matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun };
   const startupFailureFallback = await selectLiveAdmission([unstartedRun, noOpRun, successfulRun],
     associatedIdentity, policy, github, "owner", "repo");
-  assert.equal(startupFailureFallback.selectedAdmissionRun?.id, successfulRun.id,
-    "a confirmed zero-job startup_failure cannot shadow the prior exact-identity successful attempt");
+  assert.equal(startupFailureFallback.selectedAdmissionRun?.id, unstartedRun.id,
+    "a zero-job startup_failure must remain authoritative over an older success");
   const invalidIdentity = await selectLiveAdmission([titleOnly, noOpRun, successfulRun],
     associatedIdentity, policy, github, "owner", "repo");
   assert.equal(invalidIdentity.selectedAdmissionRun?.id, titleOnly.id,

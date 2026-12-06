@@ -422,20 +422,12 @@ function matchesPullRequestRun(run, pull, associatedPulls) {
   return samePull.length === 1 && matchesIdentity(samePull[0]);
 }
 
-function isNoopSkippedWorkflowRun(run, jobs, totalCount) {
-  const allJobsExplicitlySkipped = run?.status === "completed" &&
+function isNoopSkippedWorkflowRun(run, jobs) {
+  return run?.status === "completed" &&
     run?.conclusion === "skipped" &&
     Array.isArray(jobs) &&
     jobs.length > 0 &&
     jobs.every(job => job?.status === "completed" && job?.conclusion === "skipped");
-  // GitHub can produce a completed startup_failure run before creating any jobs.
-  // Ignore it only when the Jobs API explicitly reports total_count=0 and an empty
-  // jobs array. Missing/incomplete job metadata remains authoritative HOLD evidence.
-  const confirmedNoJobsStarted = run?.status === "completed" &&
-    run?.conclusion === "startup_failure" &&
-    Number.isSafeInteger(totalCount) && totalCount === 0 &&
-    Array.isArray(jobs) && jobs.length === 0;
-  return allJobsExplicitlySkipped || confirmedNoJobsStarted;
 }
 
 function matchesTrustedCandidateAdmissionRun(run, identity) {
