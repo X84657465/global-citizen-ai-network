@@ -285,6 +285,9 @@ const publication = await publishV2CandidateWithSharedCoordinator({
           merge_policy: "human_approval_required", automatic_merge: false, production_deployment: false,
         };
       }
+      if (readOnlyReplay) {
+        fail("Superseded publication replay found no existing different-branch task PR; refusing branch or PR creation.");
+      }
 
       const terminal = ["published", "reconciled"].includes(reservationStatus);
       if (terminal && !existingPull) {
