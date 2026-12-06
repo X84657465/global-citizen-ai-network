@@ -1781,8 +1781,8 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   failures.length=0;
   dispatched.length=0;
   await execute(null,{},422,88);
-  assert.deepEqual(outputs,[["receipt_name",prefix],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
-  assert.equal(dispatched.length,0,"a pre-dispatch failure must not issue a repository dispatch");
+  assert.deepEqual(outputs,[["receipt_name",prefix+second],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+  assert.deepEqual(dispatched,[89],"the failed candidate must not dispatch, while its independent sibling still proceeds");
   assert.equal(failures.length,1);
 
   outputs.length=0;
