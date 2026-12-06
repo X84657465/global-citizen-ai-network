@@ -1296,8 +1296,6 @@ test("post-merge audit selects a valid historical admission on page two after 10
     `return (async () => {
       let candidateAdmissionIdentityFailure = null;
       let candidateAdmissionJobsFailure = null;
-      const normalizeWorkflowPath = value => String(value || "").replace(/@.*$/, "");
-      const admissionWorkflow = { path: ".github/workflows/factory-candidate-admission.yml" };
       const normalizeWorkflowPath = path => typeof path === "string" ? path.replace(/@.*$/, "") : null;
       const admissionWorkflow = { path: ".github/workflows/factory-candidate-admission.yml" };
       ${liveWorkflow.slice(selectionStart, selectionEnd)}
