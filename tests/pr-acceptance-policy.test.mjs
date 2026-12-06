@@ -1808,15 +1808,13 @@ test("Main Merge Audit preserves legacy PR-event E2E only when the recorded hist
 });
 
 
-test("trusted admission discovery accepts exact run identity when list results omit PR associations", async () => {
+test("trusted admission discovery records invalid selected identity as HOLD instead of leaving a stale ACCEPTED report", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
   const start = source.indexOf("const matchingAdmissionRuns = admissionRuns.filter(run =>");
   const end = source.indexOf("// A metadata-only edited event", start);
   assert.ok(start >= 0 && end > start, "trusted admission selection block must remain discoverable");
   const { matchesTrustedCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
-  const select = new Function("admissionRuns", "policy", "admissionIdentity",
-    source.slice(start, end) + "\nreturn matchingAdmissionRuns;");
   const headSha = "a".repeat(40);
   const baseSha = "b".repeat(40);
   const identity = { prNumber: 1182, headSha, baseSha, headRef: "gpt1/fix-stale-queued-task-reconciliation-20261206",
@@ -1833,15 +1831,28 @@ test("trusted admission discovery accepts exact run identity when list results o
   assert.ok(liveEnd > start);
   const selectLive = new (Object.getPrototypeOf(async function () {}).constructor)(
     "admissionRuns", "policy", "admissionIdentity", "github", "owner", "repo",
-    source.slice(start, liveEnd) + "\nreturn selectedAdmissionRun;"
+    "let candidateAdmissionIdentityFailure = null;\\n" +
+      source.slice(start, liveEnd) +
+      "\\nreturn { selectedAdmissionRun, candidateAdmissionIdentityFailure };"
   );
   const github = { rest: { actions: { async listJobsForWorkflowRunAttempt() { return { data: { jobs: [] } }; } } } };
   const policy = { matchesTrustedCandidateAdmissionRun };
-  assert.equal((await selectLive([run], policy, identity, github, "owner", "repo")).id, run.id);
+  const valid = await selectLive([run], policy, identity, github, "owner", "repo");
+  assert.equal(valid.selectedAdmissionRun.id, run.id);
+  assert.equal(valid.candidateAdmissionIdentityFailure, null);
   for (const change of [{ head_branch: "untrusted-branch" }, { repository: { id: 999 } },
     { head_repository: { id: 999 } }, { head_branch: undefined }]) {
     const newer = { ...run, ...change, id: run.id + 1, created_at: "2026-12-06T00:00:01Z" };
-    await assert.rejects(selectLive([{ ...run, created_at: "2026-12-06T00:00:00Z" }, newer],
-      policy, identity, github, "owner", "repo"), /incomplete or incompatible/);
+    const result = await selectLive([{ ...run, created_at: "2026-12-06T00:00:00Z" }, newer],
+      policy, identity, github, "owner", "repo");
+    assert.equal(result.selectedAdmissionRun.id, newer.id, "newer conflicting attempt must remain authoritative");
+    assert.match(result.candidateAdmissionIdentityFailure, /incomplete or incompatible/);
   }
+  const evaluationAt = source.lastIndexOf("const evaluation = evaluateWithBootstrapCompatibility({");
+  const holdAt = source.indexOf("if (bootstrapDispatchUnavailable)", evaluationAt);
+  assert.ok(evaluationAt >= 0 && holdAt > evaluationAt);
+  const evaluationBlock = source.slice(evaluationAt, holdAt);
+  assert.match(evaluationBlock, /evaluation\\.failures\\.push\\(\\{ code: 'CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID'/);
+  assert.match(source, /if \\(!evaluation\\.accepted\\) \\{/);
+  assert.doesNotMatch(source, /throw new Error\\('Selected trusted candidate admission run has incomplete or incompatible branch\\/repository identity\\.'\\)/);
 });
