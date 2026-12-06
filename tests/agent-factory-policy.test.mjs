@@ -399,3 +399,10 @@ test("candidate container classification reads Docker start exit evidence from t
   assert.equal(candidateContainerFailureScope({ ...clean, DockerStartExitCode: 0 }), "none");
   assert.equal(candidateContainerFailureScope({ ...clean, DockerStartExitCode: 1 }), "system");
 });
+
+test("V2 controller routes whitespace-padded reserve mode through the shared coordinator", () => {
+  const controller = readFileSync(new URL("../scripts/agent-factory-v2-controller.mjs", import.meta.url), "utf8");
+  assert.match(controller, /const mode = \(process\.env\.AGENT_FACTORY_MODE \?\? ""\)\.trim\(\);/);
+  assert.match(controller, /if \(mode === "reserve"\)/);
+  assert.doesNotMatch(controller, /if \(process\.env\.AGENT_FACTORY_MODE === "reserve"\)/);
+});
