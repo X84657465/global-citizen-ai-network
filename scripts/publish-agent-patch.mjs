@@ -264,9 +264,16 @@ const publication = await publishV2CandidateWithSharedCoordinator({
         validatePlannerPublicationSource(task, liveIssue, repository, issueNumber);
       }
 
-      const branchInfo = await api("/repos/" + repository + "/branches/" + encodeURIComponent(defaultBranch));
-      if (branchInfo.commit?.sha !== baseCommit) {
-        fail("Default branch advanced after candidate tests; rerun the task against the latest base.", "task");
+      // A superseded intent is strictly read-only: the base branch may have
+      // advanced since the original candidate was tested, and that must not
+      // prevent reconciliation of the already-existing competing task PR.
+      // Every path that can create or checkpoint a branch still requires the
+      // exact tested base SHA below.
+      if (!readOnlyReplay) {
+        const branchInfo = await api("/repos/" + repository + "/branches/" + encodeURIComponent(defaultBranch));
+        if (branchInfo.commit?.sha !== baseCommit) {
+          fail("Default branch advanced after candidate tests; rerun the task against the latest base.", "task");
+        }
       }
 
       const openPulls = await collectGitHubPages((page) =>
