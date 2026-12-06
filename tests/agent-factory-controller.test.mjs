@@ -638,6 +638,8 @@ test("check mode reconciles stale queued workflow failures without touching acti
   initial.tasks["47"] = makeTask(123461);
   initial.tasks["48"] = makeTask(123462);
   initial.tasks["49"] = makeTask(123463);
+  initial.tasks["50"] = makeTask(123464);
+  initial.tasks["51"] = makeTask(123465);
 
   const openCandidate = {
     number: 88, state: "open", body: "<!-- ai-task:45 -->",
@@ -665,6 +667,11 @@ test("check mode reconciles stale queued workflow failures without touching acti
         if (id === 123461) return {
           id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
           run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "b".repeat(40),
+        };
+        if (id === 123464 || id === 123465) return {
+          id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+          run_attempt: id === 123464 ? 2 : 1, status: "completed",
+          conclusion: id === 123464 ? "failure" : "success", head_sha: "a".repeat(40),
         };
         if (id === 123462) return {
           id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
@@ -700,8 +707,10 @@ test("check mode reconciles stale queued workflow failures without touching acti
   assert.equal(result.state.tasks["48"].status, "queued", "an in-progress workflow cannot be superseded");
   assert.equal(result.state.tasks["49"].status, "queued", "a merged candidate must not be overwritten by orphan reconciliation");
   assert.equal(result.outputs.superseded_tasks, 2);
-  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 5);
-  assert.equal(result.outputs.pending_tasks, 6);
+  assert.equal(result.state.tasks["50"].status, "queued", "a newer attempt is not evidence for the recorded attempt");
+  assert.equal(result.state.tasks["51"].status, "queued", "a successful run is not failure evidence");
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 7);
+  assert.equal(result.outputs.pending_tasks, 8);
 });
 
 test("check mode supersedes a closed candidate retry and preserves failure history", async () => {
