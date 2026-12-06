@@ -114,7 +114,7 @@ test("unauthenticated AI chat requests fail before runtime config, admin access,
   assert.ok(unauthenticatedGuard > authLookup, "authentication must be checked immediately after resolution");
   assert.match(
     chatSource.slice(unauthenticatedGuard, runtimeConfig),
-    /status:\\s*401/,
+    /status:\s*401/,
     "unauthenticated requests must be rejected with 401",
   );
   assert.ok(runtimeConfig > unauthenticatedGuard, "provider runtime configuration must not be read before authentication");
