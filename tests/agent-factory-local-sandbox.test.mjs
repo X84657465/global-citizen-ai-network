@@ -298,7 +298,10 @@ test("valid strict TAP evidence does not produce a failure summary", () => {
 
 test("valid TAP evidence with a non-zero sandbox exit code retains a failure summary", () => {
   const output = tap();
-  const summary = buildSandboxFailureSummary(output, parseStrictTapSummary(output), 1);
-  assert.match(summary, /non-zero exit code 1/i);
+  const summary = buildSandboxFailureSummary(output, parseStrictTapSummary(output), {
+    verifiedExitCode: 1,
+    processExitCode: 7,
+  });
+  assert.match(summary, /non-zero exit code 7/i);
   assert.match(summary, /TAP summary: tests=1, pass=1, fail=0, cancelled=0, skipped=0, todo=0\.$/);
 });
