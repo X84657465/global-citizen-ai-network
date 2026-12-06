@@ -1391,6 +1391,26 @@ test("post-merge audit selects a valid historical admission on page two after 10
   } } };
   const conflictingNestedRef = await selectLiveAdmission([titleOnly], associatedIdentity, policy, conflictingNestedRefGithub, "owner", "repo");
   assert.match(conflictingNestedRef.candidateAdmissionIdentityFailure, /incomplete or incompatible/);
+  const duplicateAssociationGithub = { rest: { actions: {
+    listJobsForWorkflowRunAttempt: github.rest.actions.listJobsForWorkflowRunAttempt,
+    getWorkflowRun: async ({ run_id }) => ({ data: {
+      ...associated, id: run_id, run_attempt: 1, event: "pull_request_target",
+      head_sha: associatedIdentity.headSha, head_branch: associatedIdentity.headRef,
+      repository: { id: associatedIdentity.baseRepoId }, head_repository: { id: associatedIdentity.headRepoId },
+      pull_requests: [
+        { number: associatedIdentity.prNumber,
+          head: { ref: associatedIdentity.headRef, repo: { id: associatedIdentity.headRepoId } },
+          base: { ref: associatedIdentity.baseRef, sha: associatedIdentity.baseSha, repo: { id: associatedIdentity.baseRepoId } } },
+        { number: associatedIdentity.prNumber,
+          head: { ref: "conflicting-branch", repo: { id: associatedIdentity.headRepoId } },
+          base: { ref: associatedIdentity.baseRef, sha: associatedIdentity.baseSha, repo: { id: associatedIdentity.baseRepoId } } }
+      ]
+    } })
+  } } };
+  const duplicateAssociation = await selectLiveAdmission([titleOnly], associatedIdentity,
+    policy, duplicateAssociationGithub, "owner", "repo");
+  assert.match(duplicateAssociation.candidateAdmissionIdentityFailure, /incomplete or incompatible/,
+    "an exact association must not hide a second contradictory association for the same PR");
   const selected = await selectLiveAdmission(
     [noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
   );
