@@ -842,6 +842,11 @@ test("queued reconciliation advances a durable cursor so blocked early records c
   const first = await controller.run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(first.state.tasks["101"].status, "queued");
   assert.equal(first.state.system.queued_reconciliation_cursor, 100);
+  assert.equal(first.state.state_version, state.state_version + 1);
+  assert.equal(first.state.updated_at, new Date(2000).toISOString());
+  const reread = await store.read();
+  assert.equal(reread.state.state_version, first.state.state_version);
+  assert.equal(reread.state.system.queued_reconciliation_cursor, 100);
   const second = await controller.run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(second.state.tasks["101"].status, "superseded");
 });
