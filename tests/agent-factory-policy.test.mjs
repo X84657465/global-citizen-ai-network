@@ -406,3 +406,12 @@ test("V2 controller routes whitespace-padded reserve mode through the shared coo
   assert.match(controller, /if \(mode === "reserve"\)/);
   assert.doesNotMatch(controller, /if \(process\.env\.AGENT_FACTORY_MODE === "reserve"\)/);
 });
+
+test("V2 controller trims AGENT_FACTORY_MODE before selecting the shared reservation path", () => {
+  const controller = readFileSync(new URL("../scripts/agent-factory-v2-controller.mjs", import.meta.url), "utf8");
+  const normalization = controller.indexOf('const mode = (process.env.AGENT_FACTORY_MODE ?? "").trim();');
+  const reserveRoute = controller.indexOf('if (mode === "reserve")');
+  assert.ok(normalization >= 0, "V2 controller must normalize the mode before routing");
+  assert.ok(reserveRoute > normalization, "the shared reservation route must consume the normalized mode");
+  assert.equal(controller.includes('if (process.env.AGENT_FACTORY_MODE === "reserve")'), false);
+});
