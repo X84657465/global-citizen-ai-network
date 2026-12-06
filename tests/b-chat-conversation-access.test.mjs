@@ -60,3 +60,14 @@ test("conversation lookup errors fail closed as the same authorization denial", 
 
   assert.deepEqual(result, { authorized: false, conversation: null });
 });
+
+test("a lookup error cannot authorize even if a client returns a row", async () => {
+  const { client } = makeClient({
+    row: { id: "conversation-b", project_id: "project-b" },
+    error: new Error("inconsistent lookup result"),
+  });
+
+  const result = await lookupOwnedChatConversation(client, "member-a", "conversation-b");
+
+  assert.deepEqual(result, { authorized: false, conversation: null });
+});
