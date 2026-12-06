@@ -457,10 +457,19 @@ function matchesTrustedCandidateAdmissionRun(run, identity) {
       samePull[0].base?.repo?.id === baseRepoId;
   }
 
-  // Older GitHub run payloads may omit nested PR associations; retain the exact
-  // trusted run-name binding only for that metadata-absent compatibility case.
-  return run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber +
-    " — HEAD " + headSha + " — BASE " + baseSha;
+  // Older GitHub run payloads may omit nested PR associations. The fallback still
+  // binds the run's branch and repository identities before accepting the exact title.
+  return Number.isSafeInteger(prNumber) && prNumber > 0 &&
+    /^[0-9a-f]{40}$/i.test(baseSha || "") &&
+    typeof headRef === "string" && headRef.length > 0 &&
+    typeof baseRef === "string" && baseRef.length > 0 &&
+    Number.isSafeInteger(headRepoId) && Number.isSafeInteger(baseRepoId) &&
+    headRepoId === baseRepoId &&
+    run.head_branch === headRef &&
+    run.repository?.id === baseRepoId &&
+    run.head_repository?.id === headRepoId &&
+    run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber +
+      " — HEAD " + headSha + " — BASE " + baseSha;
 }
 
 async function selectCandidateAdmissionRun(runs, identity, selectAttempt) {
