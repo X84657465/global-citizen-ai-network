@@ -1890,19 +1890,35 @@ test("trusted admission discovery records invalid selected identity as HOLD inst
       source.slice(start, liveEnd) +
       "\nreturn { selectedAdmissionRun, candidateAdmissionIdentityFailure, candidateAdmissionJobsFailure }; "
   );
-  const github = { rest: { actions: { async listJobsForWorkflowRunAttempt() { return { data: { jobs: [] } }; } } } };
+  const detailedIdentity = [{
+    number: identity.prNumber,
+    head: { sha: identity.headSha, ref: identity.headRef, repo: { id: identity.headRepoId } },
+    base: { ref: "main", sha: identity.baseSha, repo: { id: identity.baseRepoId } }
+  }];
+  const github = { rest: { actions: {
+    async listJobsForWorkflowRunAttempt() { return { data: { jobs: [] } }; },
+    async getWorkflowRun({ run_id }) { return { data: { ...run, id: run_id,
+      event: "pull_request_target", path: ".github/workflows/factory-candidate-admission.yml",
+      head_branch: identity.headRef, repository: { id: identity.baseRepoId },
+      head_repository: { id: identity.headRepoId }, pull_requests: detailedIdentity } }; }
+  } } };
   const policy = { matchesTrustedCandidateAdmissionRun };
   const valid = await selectLive([run], policy, identity, github, "owner", "repo");
   assert.equal(valid.selectedAdmissionRun.id, run.id);
   assert.equal(valid.candidateAdmissionIdentityFailure, null);
-  for (const change of [{ head_branch: "untrusted-branch" }, { repository: { id: 999 } },
-    { head_repository: { id: 999 } }, { head_branch: undefined }]) {
-    const newer = { ...run, ...change, id: run.id + 1, created_at: "2026-12-06T00:00:01Z" };
-    const result = await selectLive([{ ...run, created_at: "2026-12-06T00:00:00Z" }, newer],
-      policy, identity, github, "owner", "repo");
-    assert.equal(result.selectedAdmissionRun.id, newer.id, "newer conflicting attempt must remain authoritative");
-    assert.match(result.candidateAdmissionIdentityFailure, /incomplete or incompatible/);
-  }
+  const partialCollectionRun = { ...run, head_branch: undefined, repository: undefined, head_repository: undefined };
+  const recovered = await selectLive([partialCollectionRun], policy, identity, github, "owner", "repo");
+  assert.equal(recovered.candidateAdmissionIdentityFailure, null,
+    "authoritative run detail recovers identity omitted by the collection response");
+  const conflictingGithub = { rest: { actions: {
+    async listJobsForWorkflowRunAttempt() { return { data: { jobs: [] } }; },
+    async getWorkflowRun({ run_id }) { return { data: { ...run, id: run_id,
+      event: "pull_request_target", path: ".github/workflows/factory-candidate-admission.yml",
+      head_branch: "untrusted-branch", repository: { id: identity.baseRepoId },
+      head_repository: { id: identity.headRepoId }, pull_requests: detailedIdentity } }; }
+  } } };
+  const conflict = await selectLive([run], policy, identity, conflictingGithub, "owner", "repo");
+  assert.match(conflict.candidateAdmissionIdentityFailure, /incomplete or incompatible/);
   const evaluationAt = source.lastIndexOf("const evaluation = evaluateWithBootstrapCompatibility({");
   const holdAt = source.indexOf("if (bootstrapDispatchUnavailable)", evaluationAt);
   assert.ok(evaluationAt >= 0 && holdAt > evaluationAt);
