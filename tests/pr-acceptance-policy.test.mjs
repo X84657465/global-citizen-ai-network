@@ -1200,6 +1200,11 @@ test("trusted candidate admission is wired into live acceptance and post-merge a
   assert.match(acceptance, /Factory Trusted Candidate Admission/);
   const admissionWorkflow = await readFile(new URL("../.github/workflows/factory-candidate-admission.yml", import.meta.url), "utf8");
   assert.match(admissionWorkflow, /Factory Trusted Candidate Admission metadata-only/);
+  assert.match(admissionWorkflow, /github\.actor == github\.repository_owner/,
+    "only owner-triggered events may execute the trusted candidate job");
+  assert.match(admissionWorkflow,
+    /format\('factory-trusted-candidate-admission-pr-\{0\}-\{1\}', github\.event\.pull_request\.number, github\.actor\)/,
+    "bot and owner events must use separate concurrency groups so bot events cannot cancel owner admission");
   assert.match(acceptance, /event: 'pull_request_target'/);
   assert.match(acceptance, /run\.head_sha === headSha/);
   assert.match(acceptance, /baseSha: pr\.base\.sha, headRef: pr\.head\.ref, baseRef: pr\.base\.ref/);
@@ -1297,7 +1302,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
   );
   const titleOnly = { ...historical, actor: { login: "owner" }, pull_requests: [], created_at: "2026-12-04T03:00:00Z" };
   const noOpRun = {
-    ...associated, id: 43, created_at: "2026-12-03T03:00:00Z",
+    ...associated, id: 43, actor: { login: "coderabbitai[bot]" },
+    created_at: "2026-12-03T03:00:00Z",
     status: "completed", conclusion: "skipped"
   };
   const successfulRun = {
