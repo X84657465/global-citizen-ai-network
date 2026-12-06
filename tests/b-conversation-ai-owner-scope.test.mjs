@@ -86,6 +86,7 @@ test("foreign conversation rejection precedes admin claims and provider dispatch
     "if (conversationError || !conversation)",
     ownerPredicate,
   );
+  const historyLookup = chatSource.indexOf('.from("messages")', missingConversationGuard);
   const adminClientCreation = chatSource.indexOf("const admin = createAdminClient()", missingConversationGuard);
   const claim = chatSource.indexOf('admin.rpc("claim_ai_request"', missingConversationGuard);
   const providerDispatch = chatSource.indexOf("await fetch(`${config.baseUrl}/chat/completions`", claim);
@@ -93,11 +94,12 @@ test("foreign conversation rejection precedes admin claims and provider dispatch
   assert.ok(ownerPredicate > lookupStart, "conversation lookup must be owner-scoped");
   assert.ok(missingConversationGuard > ownerPredicate, "failed/foreign lookup must be rejected");
   assert.match(
-    chatSource.slice(missingConversationGuard, adminClientCreation),
-    /status:\s*404/,
-    "foreign and missing conversations must share a non-enumerating 404 response",
+    chatSource.slice(missingConversationGuard, historyLookup),
+    /return\s+NextResponse\.json\([\s\S]*?status:\s*404/,
+    "foreign and missing conversations must return the same non-enumerating 404 before history access",
   );
-  assert.ok(adminClientCreation > missingConversationGuard, "admin client must not be created before ownership is established");
+  assert.ok(historyLookup > missingConversationGuard, "message history must only be queried after the ownership rejection guard");
+  assert.ok(adminClientCreation > historyLookup, "admin client must not be created before owner-scoped history access");
   assert.ok(claim > adminClientCreation, "billable request claim must follow ownership validation");
   assert.ok(providerDispatch > claim, "provider dispatch must follow the guarded request claim");
 });
