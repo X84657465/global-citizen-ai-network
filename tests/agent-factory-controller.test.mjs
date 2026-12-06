@@ -621,6 +621,81 @@ test("check mode supersedes retry-ready tasks when their source Issue is closed"
   assert.equal(result.state.tasks["42"].next_attempt_at, null);
 });
 
+test("check mode reconciles stale queued workflow failures without touching active or published candidates", async () => {
+  const initial = createInitialFactoryState(1000);
+  const makeTask = (runId, baseSha = "a".repeat(40)) => ({
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: { code: "WORKFLOW_FAILURE", summary: "previous task workflow failed" },
+    last_success_at: null, lease_id: "gcan-" + runId + "-1", workflow_run_id: String(runId),
+    run_attempt: 1, base_sha: baseSha,
+  });
+  initial.tasks["42"] = makeTask(123456);
+  initial.tasks["43"] = makeTask(123457);
+  initial.tasks["44"] = makeTask(123458);
+  initial.tasks["45"] = makeTask(123459);
+  initial.tasks["46"] = { ...makeTask(123460), workflow_run_id: undefined };
+  initial.tasks["47"] = makeTask(123461);
+  initial.tasks["48"] = makeTask(123462);
+
+  const openCandidate = {
+    number: 88, state: "open", body: "<!-- ai-task:45 -->",
+    user: { login: "owner" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    head: { ref: "ai-task/issue-45-abcdef123456", repo: { full_name: "owner/repo" } },
+  };
+  const issueRecords = {
+    42: { number: 42, state: "closed", title: "[AI Task] closed task", user: { login: "owner" } },
+    43: { number: 43, state: "open", title: "[Acceptance Pending] not queue eligible", user: { login: "owner" } },
+    44: { number: 44, state: "open", title: "[AI Task] current trusted task", user: { login: "owner" } },
+  };
+  const api = {
+    async request(path) {
+      if (path === "/repos/owner/repo/pulls?state=open&per_page=100&page=1") return [openCandidate];
+      const runMatch = /\/actions\/runs\/([1-9][0-9]*)$/.exec(path);
+      if (runMatch) {
+        const id = Number(runMatch[1]);
+        if (id === 123461) return {
+          id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+          run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "b".repeat(40),
+        };
+        if (id === 123462) return {
+          id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+          run_attempt: 1, status: "in_progress", conclusion: null, head_sha: "a".repeat(40),
+        };
+        return {
+          id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+          run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "a".repeat(40),
+        };
+      }
+      const issueMatch = /\/issues\/([1-9][0-9]*)$/.exec(path);
+      if (issueMatch) {
+        const number = Number(issueMatch[1]);
+        if (!issueRecords[number]) throw new Error("Unexpected Issue lookup #" + number);
+        return issueRecords[number];
+      }
+      throw new Error("Unexpected reconciliation request: " + path);
+    },
+  };
+  const store = fakeStore(initial);
+  const controller = createAgentFactoryController({
+    store, repository: "owner/repo", now: () => 2000, api,
+  });
+
+  const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
+
+  assert.equal(result.state.tasks["42"].status, "superseded", "closed source Issue is terminally reconciled");
+  assert.equal(result.state.tasks["43"].status, "superseded", "open but untrusted/non-task Issue is not dispatchable");
+  assert.equal(result.state.tasks["44"].status, "queued", "open trusted AI Task remains eligible");
+  assert.equal(result.state.tasks["45"].status, "queued", "an open candidate PR blocks orphan supersession");
+  assert.equal(result.state.tasks["46"].status, "queued", "missing exact workflow identity fails closed");
+  assert.equal(result.state.tasks["47"].status, "queued", "a mismatched workflow SHA fails closed");
+  assert.equal(result.state.tasks["48"].status, "queued", "an in-progress workflow cannot be superseded");
+  assert.equal(result.outputs.superseded_tasks, 2);
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 3);
+  assert.equal(result.outputs.pending_tasks, 5);
+});
+
 test("check mode supersedes a closed candidate retry and preserves failure history", async () => {
   const evidence = {
     pull_request_number: 88,
