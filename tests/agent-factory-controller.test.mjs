@@ -7,6 +7,7 @@ import {
   recordCandidateFailure,
   requeueTask,
   reserveTask,
+  supersedeRetryTask,
   transitionTask,
 } from "../lib/agent-factory-state-machine.mjs";
 import { createAgentFactoryController } from "../lib/agent-factory-controller.mjs";
@@ -711,6 +712,26 @@ test("check mode reconciles stale queued workflow failures without touching acti
   assert.equal(result.state.tasks["51"].status, "queued", "a successful run is not failure evidence");
   assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 7);
   assert.equal(result.outputs.pending_tasks, 8);
+});
+
+test("superseding a workflow-failed retry-queued candidate clears its candidate status", () => {
+  const state = createInitialFactoryState(1000);
+  state.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 1,
+    candidate_status: "retry_queued", quarantined: false, next_attempt_at: null,
+    last_error: {
+      code: "WORKFLOW_FAILURE",
+      summary: "candidate retry workflow failed",
+      at: new Date(1000).toISOString(),
+    },
+    last_success_at: null,
+  };
+
+  const next = supersedeRetryTask(state, 42, 2000);
+
+  assert.equal(next.tasks["42"].status, "superseded");
+  assert.equal(next.tasks["42"].candidate_status, undefined);
+  assert.deepEqual(next.tasks["42"].last_error, state.tasks["42"].last_error);
 });
 
 test("check mode supersedes a closed candidate retry and preserves failure history", async () => {
