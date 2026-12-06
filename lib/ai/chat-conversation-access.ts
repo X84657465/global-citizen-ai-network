@@ -9,13 +9,16 @@ type ConversationLookupResult = {
 };
 
 type ConversationQuery = {
-  select(columns: "id,project_id"): ConversationQuery;
   eq(column: "id" | "owner_id", value: string): ConversationQuery;
   maybeSingle(): PromiseLike<ConversationLookupResult>;
 };
 
+type ConversationQueryBuilder = {
+  select(columns: "id,project_id"): ConversationQuery;
+};
+
 export type ConversationLookupClient = {
-  from(table: "conversations"): ConversationQuery;
+  from(table: "conversations"): ConversationQueryBuilder;
 };
 
 export type OwnedConversationResult =
