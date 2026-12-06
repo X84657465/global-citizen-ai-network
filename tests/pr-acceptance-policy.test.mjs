@@ -1260,6 +1260,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
 
   const associated = {
     ...historical,
+    actor: { login: "owner" },
     head_branch: "factory/candidate", repository: { id: 11 }, head_repository: { id: 11 },
     display_title: "Factory Trusted Candidate Admission",
     pull_requests: [{
@@ -1289,11 +1290,12 @@ test("post-merge audit selects a valid historical admission on page two after 10
     "admissionRuns", "admissionIdentity", "policy", "github", "owner", "repo",
     `return (async () => {
       let candidateAdmissionIdentityFailure = null;
+      let candidateAdmissionJobsFailure = null;
       ${liveWorkflow.slice(selectionStart, selectionEnd)}
-      return { selectedAdmissionRun, selectedAdmissionJobs, candidateAdmissionIdentityFailure };
+      return { selectedAdmissionRun, selectedAdmissionJobs, candidateAdmissionIdentityFailure, candidateAdmissionJobsFailure };
     })();`
   );
-  const titleOnly = { ...historical, pull_requests: [], created_at: "2026-12-04T03:00:00Z" };
+  const titleOnly = { ...historical, actor: { login: "owner" }, pull_requests: [], created_at: "2026-12-04T03:00:00Z" };
   const noOpRun = {
     ...associated, id: 43, created_at: "2026-12-03T03:00:00Z",
     status: "completed", conclusion: "skipped"
@@ -1341,6 +1343,28 @@ test("post-merge audit selects a valid historical admission on page two after 10
   );
   assert.equal(incompleteSelection.selectedAdmissionRun?.id, incompleteRun.id,
     "missing job evidence is not classified as a no-op and remains fail-closed");
+
+  const botRun = {
+    ...associated, id: 46, actor: { login: "coderabbitai[bot]" },
+    created_at: "2026-12-07T03:00:00Z", status: "completed", conclusion: "startup_failure"
+  };
+  const botSelection = await selectLiveAdmission([botRun, successfulRun],
+    associatedIdentity, policy, github, "owner", "repo");
+  assert.equal(botSelection.selectedAdmissionRun?.id, successfulRun.id,
+    "bot-triggered zero-job startup failures are ineligible and cannot shadow owner evidence");
+
+  const ownerStartupFailure = {
+    ...associated, id: 47, actor: { login: "owner" },
+    created_at: "2026-12-07T04:00:00Z", status: "completed", conclusion: "startup_failure"
+  };
+  const unavailableGithub = { rest: { actions: {
+    listJobsForWorkflowRunAttempt: async () => { throw new Error("transient API failure"); }
+  } } };
+  const unavailableSelection = await selectLiveAdmission([ownerStartupFailure, successfulRun],
+    associatedIdentity, policy, unavailableGithub, "owner", "repo");
+  assert.equal(unavailableSelection.selectedAdmissionRun?.id, ownerStartupFailure.id,
+    "newest eligible owner attempt remains controlling when job lookup fails");
+  assert.match(unavailableSelection.candidateAdmissionJobsFailure, /Unable to retrieve job evidence/);
   assert.equal(matchesTrustedCandidateAdmissionRun(titleOnly, identity), true,
     "shared matcher retains title-only compatibility for historical post-merge audits");
   assert.equal(matchesTrustedCandidateAdmissionRun(associated, associatedIdentity), true,
@@ -1824,7 +1848,7 @@ test("trusted admission discovery records invalid selected identity as HOLD inst
   const identity = { prNumber: 1182, headSha, baseSha, headRef: "gpt1/fix-stale-queued-task-reconciliation-20261206",
     baseRef: "main", headRepoId: 1460944830, baseRepoId: 1460944830 };
   const run = { id: 47623945680, event: "pull_request_target", head_sha: headSha,
-    head_branch: identity.headRef, repository: { id: identity.baseRepoId },
+    actor: { login: "owner" }, head_branch: identity.headRef, repository: { id: identity.baseRepoId },
     head_repository: { id: identity.headRepoId },
     path: ".github/workflows/factory-candidate-admission.yml", run_attempt: 1,
     pull_requests: [], display_title: "Factory Trusted Candidate Admission — PR #1182 — HEAD " + headSha + " — BASE " + baseSha };
