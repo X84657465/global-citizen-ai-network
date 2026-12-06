@@ -704,20 +704,20 @@ test("check mode reconciles stale queued workflow failures without touching acti
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
 
   assert.equal(result.state.tasks["42"].status, "superseded", "closed source Issue is terminally reconciled");
-  assert.equal(result.state.tasks["43"].status, "superseded", "open but untrusted/non-task Issue is not dispatchable");
+  assert.equal(result.state.tasks["43"].status, "queued", "an open Issue remains manually dispatchable without the planner title prefix");
   assert.equal(result.state.tasks["44"].status, "queued", "open trusted AI Task remains eligible");
   assert.equal(result.state.tasks["45"].status, "queued", "an open candidate PR blocks orphan supersession");
   assert.equal(result.state.tasks["46"].status, "queued", "missing exact workflow identity fails closed");
   assert.equal(result.state.tasks["47"].status, "queued", "a mismatched workflow SHA fails closed");
   assert.equal(result.state.tasks["48"].status, "queued", "an in-progress workflow cannot be superseded");
   assert.equal(result.state.tasks["49"].status, "queued", "a merged candidate must not be overwritten by orphan reconciliation");
-  assert.equal(result.outputs.superseded_tasks, 2);
+  assert.equal(result.outputs.superseded_tasks, 1);
   assert.equal(result.state.tasks["50"].status, "queued", "a newer attempt is not evidence for the recorded attempt");
   assert.equal(result.state.tasks["51"].status, "queued", "a successful run is not failure evidence");
   assert.equal(result.state.tasks["52"].status, "queued", "evidence for another Issue cannot supersede this task");
   assert.equal(result.state.tasks["53"].status, "queued", "a retained failure summary from a previous run cannot supersede this task");
   assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 9);
-  assert.equal(result.outputs.pending_tasks, 10);
+  assert.equal(result.outputs.pending_tasks, 11);
 });
 
 
@@ -812,6 +812,42 @@ test("queued reconciliation refreshes PR inventory before superseding an orphan 
   const result = await createAgentFactoryController({ store: fakeStore(state), repository: "owner/repo", now: () => 2000, api }).run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(inventoryCalls, 2);
   assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 1);
+});
+
+test("queued reconciliation re-reads a linked closed PR immediately before superseding", async () => {
+  const state = createInitialFactoryState(1000);
+  state.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: { code: "WORKFLOW_FAILURE", summary: "Task workflow failed for issue #42 in run 123456. Inspect the Actions run logs.", at: new Date(1000).toISOString() },
+    last_success_at: null, workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  };
+  const listedClosedPull = {
+    number: 88, state: "closed", merged: false, body: "<!-- ai-task:42 -->",
+    user: { login: "owner" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    head: { ref: "ai-task/issue-42-abcdef123456", repo: { full_name: "owner/repo" } },
+  };
+  const reopenedPull = { ...listedClosedPull, state: "open" };
+  const calls = [];
+  const api = { async request(path) {
+    calls.push(path);
+    if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [listedClosedPull];
+    if (path === "/repos/owner/repo/actions/runs/123456") return {
+      id: 123456, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+      run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "a".repeat(40),
+    };
+    if (path === "/repos/owner/repo/issues/42") return { number: 42, state: "closed" };
+    if (path === "/repos/owner/repo/pulls/88") return reopenedPull;
+    throw new Error("Unexpected request: " + path);
+  }};
+  const result = await createAgentFactoryController({
+    store: fakeStore(state), repository: "owner/repo", now: () => 2000, api,
+  }).run({ AGENT_FACTORY_MODE: "check" });
+  assert.ok(calls.includes("/repos/owner/repo/pulls/88"));
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.outputs.superseded_tasks, 0);
   assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 1);
 });
 
