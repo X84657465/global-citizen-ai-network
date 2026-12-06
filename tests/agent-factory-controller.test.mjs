@@ -767,7 +767,7 @@ test("queued reconciliation propagates GitHub rate limits instead of swallowing 
   await assert.rejects(controller.run({ AGENT_FACTORY_MODE: "check" }), error => error === rateLimit);
 });
 
-test("queued reconciliation preserves an open Issue when trust evidence is incomplete", async () => {
+test("queued reconciliation preserves an open Issue for manual dispatch when trust evidence is incomplete", async () => {
   const state = createInitialFactoryState(1000);
   state.tasks["42"] = {
     status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
@@ -783,7 +783,7 @@ test("queued reconciliation preserves an open Issue when trust evidence is incom
   }};
   const result = await createAgentFactoryController({ store: fakeStore(state), repository: "owner/repo", now: () => 2000, api }).run({ AGENT_FACTORY_MODE: "check" });
   assert.equal(result.state.tasks["42"].status, "queued");
-  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 1);
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 0, "open Issues are retained without being classified as blocked");
 });
 
 test("queued reconciliation refreshes PR inventory before superseding an orphan task", async () => {
