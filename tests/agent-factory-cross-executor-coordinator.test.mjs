@@ -581,6 +581,9 @@ test("V2 Issue reservation refuses a locally reserved Issue and always releases 
     async getIssueIntakeIntent() {
       return { reserved: true, replayed: true, payload: { task_id: "github-issue-42" } };
     },
+    async reserveV2IssueIntent() {
+      throw new Error("a local intake reservation must block before a V2 claim is written");
+    },
     async releaseLease() { releaseCalls += 1; return true; },
   };
   await assert.rejects(
@@ -607,6 +610,12 @@ test("V2 Issue reservation fails closed on missing coordinator receipts or stale
       async acquireLease() { return lease; },
       async assertLease() { assertions += 1; return scenario.current || assertions === 1; },
       async getIssueIntakeIntent() { return scenario.receipt; },
+      async reserveV2IssueIntent(_lease, issueNumber, payload) {
+        return { reserved: true, replayed: false, payload: {
+          schema_version: 1, kind: "v2-issue-reservation",
+          repository: "X84657465/global-citizen-ai-network", issue_number: issueNumber,
+        } };
+      },
       async releaseLease() { releaseCalls += 1; },
     };
     await assert.rejects(reserveV2IssueWithSharedCoordinator({
