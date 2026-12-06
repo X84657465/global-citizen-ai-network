@@ -4,6 +4,7 @@ select plan(7);
 do $test$
 declare
   v_lease record;
+  v_request_id uuid := gen_random_uuid();
   v_intent record;
   v_replay record;
   v_reason text := 'An open task PR superseded this candidate branch.';
@@ -12,19 +13,19 @@ declare
   v_invalid_reason_rejected boolean := false;
 begin
   select * into v_lease from public.factory_acquire_lease(
-    'test/repo/publication-failure','worker-a',gen_random_uuid(),60000
+    'test/repo/publication-failure','worker-a',v_request_id,60000
   );
   select * into v_intent from public.factory_reserve_publication(
-    'test/repo/publication-failure','worker-a',v_lease.request_id,v_lease.lease_token,v_lease.fencing_token,
+    'test/repo/publication-failure','worker-a',v_request_id,v_lease.lease_token,v_lease.fencing_token,
     repeat('a',64),repeat('b',64),'{"candidate":"superseded"}'::jsonb
   );
   if not v_intent.reserved then raise exception 'publication failure fixture reservation failed'; end if;
   if not public.factory_record_publication(
-    'test/repo/publication-failure','worker-a',v_lease.request_id,v_lease.lease_token,v_lease.fencing_token,
+    'test/repo/publication-failure','worker-a',v_request_id,v_lease.lease_token,v_lease.fencing_token,
     repeat('a',64),'failed',null,null,null,null,'superseded',v_reason
   ) then raise exception 'typed superseded failure was not persisted'; end if;
   select * into v_replay from public.factory_reserve_publication(
-    'test/repo/publication-failure','worker-a',v_lease.request_id,v_lease.lease_token,v_lease.fencing_token,
+    'test/repo/publication-failure','worker-a',v_request_id,v_lease.lease_token,v_lease.fencing_token,
     repeat('a',64),repeat('b',64),'{"candidate":"superseded"}'::jsonb
   );
   if not v_replay.replayed or v_replay.status <> 'failed' or
@@ -33,31 +34,31 @@ begin
   end if;
   begin
     perform public.factory_record_publication(
-      'test/repo/publication-failure','worker-a',v_lease.request_id,v_lease.lease_token,v_lease.fencing_token,
+      'test/repo/publication-failure','worker-a',v_request_id,v_lease.lease_token,v_lease.fencing_token,
       repeat('a',64),'failed',null,null,null,null,'permanent','Changed failure classification'
     );
   exception when sqlstate '55000' then v_mismatch_rejected := true;
   end;
   begin
     perform public.factory_record_publication(
-      'test/repo/publication-failure','worker-a',v_lease.request_id,v_lease.lease_token,v_lease.fencing_token,
+      'test/repo/publication-failure','worker-a',v_request_id,v_lease.lease_token,v_lease.fencing_token,
       repeat('a',64),'failed',null,null,null,null,'unknown','Invalid classification'
     );
   exception when sqlstate '22023' then v_invalid_class_rejected := true;
   end;
   select * into v_intent from public.factory_reserve_publication(
-    'test/repo/publication-failure','worker-a',v_lease.request_id,v_lease.lease_token,v_lease.fencing_token,
+    'test/repo/publication-failure','worker-a',v_request_id,v_lease.lease_token,v_lease.fencing_token,
     repeat('c',64),repeat('d',64),'{"candidate":"bad-reason"}'::jsonb
   );
   begin
     perform public.factory_record_publication(
-      'test/repo/publication-failure','worker-a',v_lease.request_id,v_lease.lease_token,v_lease.fencing_token,
+      'test/repo/publication-failure','worker-a',v_request_id,v_lease.lease_token,v_lease.fencing_token,
       repeat('c',64),'failed',null,null,null,null,'recoverable',''
     );
   exception when sqlstate '22023' then v_invalid_reason_rejected := true;
   end;
   perform public.factory_release_lease(
-    'test/repo/publication-failure','worker-a',v_lease.request_id,v_lease.lease_token,v_lease.fencing_token
+    'test/repo/publication-failure','worker-a',v_request_id,v_lease.lease_token,v_lease.fencing_token
   );
   create temporary table publication_failure_results(
     replay_class text, replay_reason text, changed_class_rejected boolean,
