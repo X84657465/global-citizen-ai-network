@@ -1831,9 +1831,9 @@ test("trusted admission discovery records invalid selected identity as HOLD inst
   assert.ok(liveEnd > start);
   const selectLive = new (Object.getPrototypeOf(async function () {}).constructor)(
     "admissionRuns", "policy", "admissionIdentity", "github", "owner", "repo",
-    "let candidateAdmissionIdentityFailure = null;\\n" +
+    "let candidateAdmissionIdentityFailure = null;\n" +
       source.slice(start, liveEnd) +
-      "\\nreturn { selectedAdmissionRun, candidateAdmissionIdentityFailure };"
+      "\nreturn { selectedAdmissionRun, candidateAdmissionIdentityFailure };"
   );
   const github = { rest: { actions: { async listJobsForWorkflowRunAttempt() { return { data: { jobs: [] } }; } } } };
   const policy = { matchesTrustedCandidateAdmissionRun };
@@ -1852,7 +1852,7 @@ test("trusted admission discovery records invalid selected identity as HOLD inst
   const holdAt = source.indexOf("if (bootstrapDispatchUnavailable)", evaluationAt);
   assert.ok(evaluationAt >= 0 && holdAt > evaluationAt);
   const evaluationBlock = source.slice(evaluationAt, holdAt);
-  assert.match(evaluationBlock, /evaluation\\.failures\\.push\\(\\{ code: 'CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID'/);
-  assert.match(source, /if \\(!evaluation\\.accepted\\) \\{/);
-  assert.doesNotMatch(source, /throw new Error\\('Selected trusted candidate admission run has incomplete or incompatible branch\\/repository identity\\.'\\)/);
+  assert.match(evaluationBlock, /evaluation\.failures\.push\(\{ code: 'CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID'/);
+  assert.match(source, /if \(!evaluation\.accepted\) \{/);
+  assert.doesNotMatch(source, /throw new Error\('Selected trusted candidate admission run has incomplete or incompatible branch\/repository identity\.'\)/);
 });
