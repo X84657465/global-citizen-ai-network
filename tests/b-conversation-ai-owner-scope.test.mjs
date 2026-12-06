@@ -54,7 +54,6 @@ test("AI chat history reads are explicitly scoped to both conversation and owner
   assert.match(historyLookup, /\.limit\(20\)/);
 });
 
-
 const pendingPath = fileURLToPath(new URL("../app/api/ai/pending/route.ts", import.meta.url));
 const pendingSource = readFileSync(pendingPath, "utf8");
 
@@ -77,4 +76,28 @@ test("pending message recovery is scoped to the authenticated owner and conversa
   assert.match(pendingMessages, /^\.from\("messages"\)/);
   assert.match(pendingMessages, /\.eq\("conversation_id", pending\.conversation_id\)/);
   assert.match(pendingMessages, /\.eq\("owner_id", auth\.user\.id\)/);
+});
+
+test("foreign conversation rejection precedes admin claims and provider dispatch", () => {
+  const lookupStart = chatSource.indexOf('.from("conversations")');
+  assert.notEqual(lookupStart, -1, "conversation lookup must exist");
+  const ownerPredicate = chatSource.indexOf('.eq("owner_id", auth.user.id)', lookupStart);
+  const missingConversationGuard = chatSource.indexOf(
+    "if (conversationError || !conversation)",
+    ownerPredicate,
+  );
+  const adminClientCreation = chatSource.indexOf("const admin = createAdminClient()", missingConversationGuard);
+  const claim = chatSource.indexOf('admin.rpc("claim_ai_request"', missingConversationGuard);
+  const providerDispatch = chatSource.indexOf("await fetch(`${config.baseUrl}/chat/completions`", claim);
+
+  assert.ok(ownerPredicate > lookupStart, "conversation lookup must be owner-scoped");
+  assert.ok(missingConversationGuard > ownerPredicate, "failed/foreign lookup must be rejected");
+  assert.match(
+    chatSource.slice(missingConversationGuard, adminClientCreation),
+    /status:\s*404/,
+    "foreign and missing conversations must share a non-enumerating 404 response",
+  );
+  assert.ok(adminClientCreation > missingConversationGuard, "admin client must not be created before ownership is established");
+  assert.ok(claim > adminClientCreation, "billable request claim must follow ownership validation");
+  assert.ok(providerDispatch > claim, "provider dispatch must follow the guarded request claim");
 });
