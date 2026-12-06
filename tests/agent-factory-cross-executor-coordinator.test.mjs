@@ -288,7 +288,9 @@ test("failed publication checkpoint omits optional v2 RPC fields for the deploye
   assert.equal(request.args.p_pull_request_number, null);
   assert.equal(Object.hasOwn(request.args, "p_commit_sha"), false);
   assert.equal(Object.hasOwn(request.args, "p_pull_request_url"), false);
-  assert.equal(Object.keys(request.args).length, 9);
+  assert.equal(request.args.p_failure_class, "legacy_unclassified");
+  assert.equal(request.args.p_failure_reason, "Legacy failure has no typed terminal reason; replay is blocked.");
+  assert.equal(Object.keys(request.args).length, 11);
 });
 
 test("publication checkpoint replay repairs SQLite failure after the durable coordinator write", async () => {
@@ -436,7 +438,8 @@ test("prepared checkpoint requires valid reservations and remote evidence for te
     [{ reserved: true, status: "branch_created", replayed: true }, true],
     [{ reserved: true, status: "published", replayed: true }, true, true],
     [{ reserved: true, status: "published", replayed: true }, false],
-    [{ reserved: true, status: "failed", replayed: true }, false],
+    [{ reserved: true, status: "failed", replayed: true, failure_class: "permanent",
+      failure_reason: "The immutable candidate was rejected." }, false],
     [{ reserved: true, status: "reconciled", replayed: true }, true, true],
     [{ reserved: true, status: "reconciled", replayed: true }, false],
     [{ reserved: true, status: "unknown", replayed: true }, false],
@@ -663,7 +666,7 @@ test("V2 publication rejects terminal failed reservations and releases the share
     async renewLease(){throw new Error("must not renew");},async assertLease(){return true;},
     async reservePublication(){return {reserved:true,replayed:true,status:"failed"};},async recordPublication(){throw new Error("must not record");},
     async releaseLease(){calls.push("release");return true;}};
-  await assert.rejects(publishV2CandidateWithSharedCoordinator({coordinator,identity,async publish(){throw new Error("must not publish");}}),/durably marked failed/);
+  await assert.rejects(publishV2CandidateWithSharedCoordinator({coordinator,identity,async publish(){throw new Error("must not publish");}}),/durably failed \\(permanent\\)/);
   assert.deepEqual(calls,["release"]);
 });
 
