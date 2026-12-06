@@ -621,7 +621,7 @@ test("check mode supersedes retry-ready tasks when their source Issue is closed"
   assert.equal(result.state.tasks["42"].next_attempt_at, null);
 });
 
-test("check mode reconciles stale queued workflow failures without touching active or published candidates", async () => {
+test("check mode reconciles stale queued workflow failures without touching active, open, or merged candidates", async () => {
   const initial = createInitialFactoryState(1000);
   const makeTask = (runId, baseSha = "a".repeat(40)) => ({
     status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
@@ -637,12 +637,19 @@ test("check mode reconciles stale queued workflow failures without touching acti
   initial.tasks["46"] = { ...makeTask(123460), workflow_run_id: undefined };
   initial.tasks["47"] = makeTask(123461);
   initial.tasks["48"] = makeTask(123462);
+  initial.tasks["49"] = makeTask(123463);
 
   const openCandidate = {
     number: 88, state: "open", body: "<!-- ai-task:45 -->",
     user: { login: "owner" },
     base: { ref: "main", repo: { full_name: "owner/repo" } },
     head: { ref: "ai-task/issue-45-abcdef123456", repo: { full_name: "owner/repo" } },
+  };
+  const mergedCandidate = {
+    number: 89, state: "closed", merged: true, body: "<!-- ai-task:49 -->",
+    user: { login: "owner" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    head: { ref: "ai-task/issue-49-abcdef123456", repo: { full_name: "owner/repo" } },
   };
   const issueRecords = {
     42: { number: 42, state: "closed", title: "[AI Task] closed task", user: { login: "owner" } },
@@ -651,7 +658,7 @@ test("check mode reconciles stale queued workflow failures without touching acti
   };
   const api = {
     async request(path) {
-      if (path === "/repos/owner/repo/pulls?state=open&per_page=100&page=1") return [openCandidate];
+      if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [openCandidate, mergedCandidate];
       const runMatch = /\/actions\/runs\/([1-9][0-9]*)$/.exec(path);
       if (runMatch) {
         const id = Number(runMatch[1]);
@@ -691,9 +698,10 @@ test("check mode reconciles stale queued workflow failures without touching acti
   assert.equal(result.state.tasks["46"].status, "queued", "missing exact workflow identity fails closed");
   assert.equal(result.state.tasks["47"].status, "queued", "a mismatched workflow SHA fails closed");
   assert.equal(result.state.tasks["48"].status, "queued", "an in-progress workflow cannot be superseded");
+  assert.equal(result.state.tasks["49"].status, "queued", "a merged candidate must not be overwritten by orphan reconciliation");
   assert.equal(result.outputs.superseded_tasks, 2);
-  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 4);
-  assert.equal(result.outputs.pending_tasks, 5);
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 5);
+  assert.equal(result.outputs.pending_tasks, 6);
 });
 
 test("check mode supersedes a closed candidate retry and preserves failure history", async () => {
