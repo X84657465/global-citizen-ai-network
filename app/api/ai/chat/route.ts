@@ -11,6 +11,7 @@ import { shouldPreservePendingRequestKey } from "@/lib/ai/pending-retry";
 import { hashPendingPrompt } from "@/lib/ai/pending-recovery";
 import { isValidIdempotencyKey } from "@/lib/ai/idempotency";
 import { buildAiProviderMessages } from "@/lib/ai/history";
+import { lookupOwnedChatConversation } from "@/lib/ai/chat-conversation-access";
 import { readJsonBody } from "@/lib/http/read-json-body";
 import { getAuthenticatedClient, isUuid } from "@/lib/supabase/authenticated";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -48,15 +49,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "對話識別碼或訊息長度不正確。" }, { status: 400 });
   }
 
-  const { data: conversation, error: conversationError } = await auth.supabase
-    .from("conversations")
-    .select("id,project_id")
-    .eq("id", conversationId)
-    .eq("owner_id", auth.user.id)
-    .maybeSingle();
-  if (conversationError || !conversation) {
+  const conversationAccess = await lookupOwnedChatConversation(
+    auth.supabase,
+    auth.user.id,
+    conversationId,
+  );
+  if (!conversationAccess.authorized) {
     return NextResponse.json({ error: "找不到這個對話，或你沒有存取權限。" }, { status: 404 });
   }
+  const { conversation } = conversationAccess;
 
   const { data: history, error: historyError } = await auth.supabase
     .from("messages")
