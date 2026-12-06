@@ -1679,7 +1679,7 @@ test("publication and recovery candidates both dispatch without duplication or m
       if(client_payload.pull_request_number===failNumber) throw Error("injected dispatch failure");
       calls.push(client_payload.pull_request_number);
     }},
-  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},{setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
+  }},{repo:{owner:"owner",repo:"repo"},runId:123456,runAttempt:2},{env:{...env,...overrides}},{setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
   await execute();
   assert.deepEqual(calls.sort(),[88,89]);
   calls.length=0;
@@ -1818,7 +1818,8 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
     outputs.length=0;
     await assert.rejects(execute(null,{[key]:value}),/Invalid dispatch receipt run identity/);
     assert.deepEqual(dispatched,[],"no candidate dispatch may precede valid receipt identity: "+key);
-    assert.deepEqual(outputs,[]);
+    assert.deepEqual(outputs,[["receipt_name",prefix]],
+      "the Actions-context receipt must exist before rejecting a malformed environment projection: "+key);
   }
 });
 
