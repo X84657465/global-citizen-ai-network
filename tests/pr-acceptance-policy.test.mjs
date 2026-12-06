@@ -1241,8 +1241,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const historical = {
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
-    run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
-    repository: { id: 1460944830 }, head_repository: { id: 1460944830 },
+    run_attempt: 1, head_sha: sha,
     display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + baseSha,
     updated_at: "2026-12-02T02:59:00Z",
     pull_requests: []
@@ -1261,6 +1260,7 @@ test("post-merge audit selects a valid historical admission on page two after 10
 
   const associated = {
     ...historical,
+    head_branch: "factory/candidate", repository: { id: 11 }, head_repository: { id: 11 },
     display_title: "Factory Trusted Candidate Admission",
     pull_requests: [{
       number: 929,
@@ -1309,11 +1309,13 @@ test("post-merge audit selects a valid historical admission on page two after 10
     listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: jobsByRun.get(run_id) || [] } })
   } } };
   const policy = { matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun };
+  await assert.rejects(selectLiveAdmission([titleOnly, noOpRun, successfulRun],
+    associatedIdentity, policy, github, "owner", "repo"), /incomplete or incompatible/);
   const selected = await selectLiveAdmission(
-    [titleOnly, noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
+    [noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
   );
   assert.equal(selected.selectedAdmissionRun?.id, successfulRun.id,
-    "live Gate rejects title-only records and skips a fully skipped no-op before selecting the prior exact-identity success");
+    "live Gate skips a fully skipped no-op once the controlling attempt has exact identity");
   assert.equal(selected.selectedAdmissionJobs[0]?.conclusion, "success");
   const failedRun = {
     ...associated, id: 44, created_at: "2026-12-05T03:00:00Z",
@@ -1827,7 +1829,19 @@ test("trusted admission discovery accepts exact run identity when list results o
   const selected = select([run], { matchesTrustedCandidateAdmissionRun }, identity);
   assert.equal(selected.length, 1);
   assert.equal(selected[0].id, 47623945680);
-  assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, head_branch: "untrusted-branch" }, identity), false);
-  assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, repository: { id: 999 } }, identity), false);
-  assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, head_repository: { id: 999 } }, identity), false);
+  const liveEnd = source.indexOf("candidateAdmission = {", end);
+  assert.ok(liveEnd > start);
+  const selectLive = new (Object.getPrototypeOf(async function () {}).constructor)(
+    "admissionRuns", "policy", "admissionIdentity", "github", "owner", "repo",
+    source.slice(start, liveEnd) + "\nreturn selectedAdmissionRun;"
+  );
+  const github = { rest: { actions: { async listJobsForWorkflowRunAttempt() { return { data: { jobs: [] } }; } } } };
+  const policy = { matchesTrustedCandidateAdmissionRun };
+  assert.equal((await selectLive([run], policy, identity, github, "owner", "repo")).id, run.id);
+  for (const change of [{ head_branch: "untrusted-branch" }, { repository: { id: 999 } },
+    { head_repository: { id: 999 } }, { head_branch: undefined }]) {
+    const newer = { ...run, ...change, id: run.id + 1, created_at: "2026-12-06T00:00:01Z" };
+    await assert.rejects(selectLive([{ ...run, created_at: "2026-12-06T00:00:00Z" }, newer],
+      policy, identity, github, "owner", "repo"), /incomplete or incompatible/);
+  }
 });

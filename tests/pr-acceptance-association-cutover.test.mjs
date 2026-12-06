@@ -17,7 +17,7 @@ const run = {
 };
 
 test("new association helper requires structured evidence without changing historical title matching", () => {
-  const legacy = { ...run, pull_requests: [] };
+  const legacy = { ...run, pull_requests: [], head_branch: undefined, repository: undefined, head_repository: undefined };
   assert.equal(policy.matchesTrustedCandidateAdmissionRun(legacy, identity), true);
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(legacy, identity), false);
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(run, identity), true);

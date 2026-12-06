@@ -625,6 +625,17 @@ jobs:
                 selectedAdmissionJobs = jobs;
                 break;
               }
+              // Validate the controlling attempt after selection, so incomplete
+              // or conflicting metadata cannot promote an older successful run.
+              if (selectedAdmissionRun &&
+                  (!Number.isSafeInteger(admissionIdentity.headRepoId) ||
+                   !Number.isSafeInteger(admissionIdentity.baseRepoId) ||
+                   admissionIdentity.headRepoId !== admissionIdentity.baseRepoId ||
+                   selectedAdmissionRun.head_branch !== admissionIdentity.headRef ||
+                   selectedAdmissionRun.repository?.id !== admissionIdentity.baseRepoId ||
+                   selectedAdmissionRun.head_repository?.id !== admissionIdentity.headRepoId)) {
+                throw new Error('Selected trusted candidate admission run has incomplete or incompatible branch/repository identity.');
+              }
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
