@@ -2885,3 +2885,39 @@ test("check resumes the same durably recorded draft PR after publication confirm
   assert.equal(replay.outputs.recovery_candidate_pr_number,"");
   assert.equal(calls.length,0);
 });
+
+test("check mode blocks stale queued workflow reconciliation while another task owns the active lease", async () => {
+  let initial = reserveTask(createInitialFactoryState(1000), {
+    issue_number: 99,
+    lease_id: "active-task-lease",
+    lease_owner: "worker",
+    workflow_run_id: "765432",
+    run_attempt: 1,
+    base_sha: "a".repeat(40),
+  }, 1000);
+  initial.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: {
+      code: "WORKFLOW_FAILURE",
+      summary: "previous task workflow failed",
+      at: new Date(1000).toISOString(),
+    },
+    last_success_at: null,
+    workflow_run_id: "123456",
+    run_attempt: 1,
+    base_sha: "b".repeat(40),
+  };
+  const store = fakeStore(initial);
+  const controller = createAgentFactoryController({
+    store, repository: "owner/repo", now: () => 2000,
+  });
+
+  const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
+
+  assert.equal(result.state.active_task.issue_number, 99);
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.outputs.superseded_tasks, 0);
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 1);
+  assert.equal(store.writes, 0, "blocked reconciliation must not mutate durable state");
+});
