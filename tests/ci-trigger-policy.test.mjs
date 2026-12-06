@@ -1779,3 +1779,12 @@ test("V2 task publication requires the shared OIDC coordinator and exact durable
   assert.doesNotMatch(publisher, /process\.exit\(0\)/,
     "publisher success paths must return through coordinator lease cleanup");
 });
+
+test("V2 controller trims AGENT_FACTORY_MODE before selecting the shared reservation path", () => {
+  const controller = readFileSync(new URL("../scripts/agent-factory-v2-controller.mjs", import.meta.url), "utf8");
+  const normalization = controller.indexOf('const mode = (process.env.AGENT_FACTORY_MODE ?? "").trim();');
+  const reserveRoute = controller.indexOf('if (mode === "reserve")');
+  assert.ok(normalization >= 0, "V2 controller must normalize the mode before routing");
+  assert.ok(reserveRoute > normalization, "the shared reservation route must consume the normalized mode");
+  assert.equal(controller.includes('if (process.env.AGENT_FACTORY_MODE === "reserve")'), false);
+});
