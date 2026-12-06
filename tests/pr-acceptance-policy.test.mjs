@@ -1819,9 +1819,14 @@ test("trusted admission discovery accepts exact run identity when list results o
   const identity = { prNumber: 1182, headSha, baseSha, headRef: "gpt1/fix-stale-queued-task-reconciliation-20261206",
     baseRef: "main", headRepoId: 1460944830, baseRepoId: 1460944830 };
   const run = { id: 47623945680, event: "pull_request_target", head_sha: headSha,
+    head_branch: identity.headRef, repository: { id: identity.baseRepoId },
+    head_repository: { id: identity.headRepoId },
     path: ".github/workflows/factory-candidate-admission.yml", run_attempt: 1,
     pull_requests: [], display_title: "Factory Trusted Candidate Admission — PR #1182 — HEAD " + headSha + " — BASE " + baseSha };
   const selected = select([run], { matchesTrustedCandidateAdmissionRun }, identity);
   assert.equal(selected.length, 1);
   assert.equal(selected[0].id, 47623945680);
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, head_branch: "untrusted-branch" }, identity), false);
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, repository: { id: 999 } }, identity), false);
+  assert.equal(matchesTrustedCandidateAdmissionRun({ ...run, head_repository: { id: 999 } }, identity), false);
 });
