@@ -445,6 +445,14 @@ if (publication.different_candidate_branch === true) {
 }
 
 main().catch((error) => {
+  // Errors before the coordinator publish callback (notably the initial repository
+  // metadata GET) bypass the inner fail() handler. Preserve provider Retry-After
+  // evidence here as well, before the workflow uploads its cooldown artifact.
+  if (error?.rateLimited === true) {
+    try { persistApiCooldownDeadline(error); } catch {
+      console.error("Unable to persist the publisher's provider rate-limit deadline.");
+    }
+  }
   console.error("Agent PR publishing rejected: " + (error instanceof Error ? error.message : "Unexpected publication failure."));
   process.exitCode = 1;
 });
