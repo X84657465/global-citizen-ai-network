@@ -64,10 +64,15 @@ begin
   end if;
 
   if p_status = 'failed' then
-    v_failure_class := coalesce(p_failure_class, 'legacy_unclassified');
-    v_failure_reason := coalesce(nullif(btrim(p_failure_reason), ''),
-      'Legacy failure has no typed terminal reason; replay is blocked.');
+    if p_failure_class is null and p_failure_reason is null then
+      v_failure_class := 'legacy_unclassified';
+      v_failure_reason := 'Legacy failure has no typed terminal reason; replay is blocked.';
+    else
+      v_failure_class := p_failure_class;
+      v_failure_reason := p_failure_reason;
+    end if;
     if v_failure_class not in ('superseded','permanent','recoverable','legacy_unclassified')
+       or v_failure_reason is null or btrim(v_failure_reason) = ''
        or char_length(v_failure_reason) > 500 or v_failure_reason ~ '[[:cntrl:]]'
        or p_pull_request_number is not null or p_pull_request_url is not null then
       raise exception 'invalid_factory_publication_failure_classification' using errcode = '22023';

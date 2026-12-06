@@ -293,6 +293,27 @@ test("failed publication checkpoint omits optional v2 RPC fields for the deploye
   assert.equal(Object.keys(request.args).length, 11);
 });
 
+test("failed publication checkpoints reject malformed typed failure classifications before network writes", async () => {
+  const { calls, env, fetchImpl } = fixture();
+  const coordinator = createGitHubActionsFactoryCoordinator({ env, fetchImpl });
+  const lease = await coordinator.acquireLease(FACTORY_WORKER_SCOPE);
+  const before = calls.length;
+  await assert.rejects(coordinator.recordPublication(
+    lease, "a".repeat(64), "failed", null, null, null, null, "unknown", "invalid class",
+  ), TypeError);
+  await assert.rejects(coordinator.recordPublication(
+    lease, "a".repeat(64), "failed", null, null, null, null, "recoverable", "",
+  ), TypeError);
+  assert.equal(calls.length, before, "malformed failure classifications must not reach the coordinator");
+  assert.equal(await coordinator.recordPublication(
+    lease, "a".repeat(64), "failed", null, null, null, null, "superseded",
+    "A different open task PR owns this Issue.",
+  ), true);
+  const request = JSON.parse(calls.at(-1).options.body);
+  assert.equal(request.args.p_failure_class, "superseded");
+  assert.equal(request.args.p_failure_reason, "A different open task PR owns this Issue.");
+});
+
 test("publication checkpoint replay repairs SQLite failure after the durable coordinator write", async () => {
   const order = [];
   let failFinalSQLiteWrite = true;
