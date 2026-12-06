@@ -10,14 +10,14 @@ const identity = {
 const run = {
   id: 1, run_attempt: 1, event: "pull_request_target", conclusion: "success",
   path: ".github/workflows/factory-candidate-admission.yml",
-  head_sha: identity.headSha, head_branch: identity.headRef, repository: { id: 1 },
+  head_sha: identity.headSha, head_branch: identity.headRef, repository: { id: 1 }, head_repository: { id: 1 },
   display_title: `Factory Trusted Candidate Admission — PR #1130 — HEAD ${identity.headSha} — BASE ${identity.baseSha}`,
   pull_requests: [{ number: 1130, head: { ref: "candidate", repo: { id: 1 } },
     base: { ref: "main", sha: identity.baseSha, repo: { id: 1 } } }],
 };
 
 test("new association helper requires structured evidence without changing historical title matching", () => {
-  const legacy = { ...run, pull_requests: [] };
+  const legacy = { ...run, pull_requests: [], head_branch: undefined, repository: undefined, head_repository: undefined };
   assert.equal(policy.matchesTrustedCandidateAdmissionRun(legacy, identity), true);
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(legacy, identity), false);
   assert.equal(policy.matchesTrustedCandidateAdmissionAssociationRun(run, identity), true);

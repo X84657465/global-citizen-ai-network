@@ -82,14 +82,17 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('factory-admission-metadata-{0}', github.run_id) || format('factory-trusted-candidate-admission-pr-{0}', github.event.pull_request.number) }}
+  # Separate bot-initiated runs from owner runs: otherwise a review-bot event can
+  # cancel the trusted Windows admission already running for this PR.
+  group: ${{ github.event.action == 'edited' && !github.event.changes.base.ref.from && format('factory-admission-metadata-{0}', github.run_id) || format('factory-trusted-candidate-admission-pr-{0}-{1}', github.event.pull_request.number, github.actor) }}
   cancel-in-progress: ${{ github.event.action != 'edited' || github.event.changes.base.ref.from != '' }}
 
 jobs:
   windows-candidate-admission:
     if: >-
       (github.event.action != 'edited' || github.event.changes.base.ref.from != '') &&
-      github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.login == github.repository_owner
+      github.event.pull_request.base.ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner && github.actor == github.repository_owner
     name: Trusted-base Windows candidate validation
     runs-on: windows-latest
     outputs:

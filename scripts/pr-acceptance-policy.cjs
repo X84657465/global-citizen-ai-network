@@ -457,8 +457,8 @@ function matchesTrustedCandidateAdmissionRun(run, identity) {
       samePull[0].base?.repo?.id === baseRepoId;
   }
 
-  // Older GitHub run payloads may omit nested PR associations; retain the exact
-  // trusted run-name binding only for that metadata-absent compatibility case.
+  // Historical audits retain the exact trusted title fallback for old payloads.
+  // A current acceptance decision verifies the selected attempt's top-level identity separately.
   return run.display_title === "Factory Trusted Candidate Admission — PR #" + prNumber +
     " — HEAD " + headSha + " — BASE " + baseSha;
 }
