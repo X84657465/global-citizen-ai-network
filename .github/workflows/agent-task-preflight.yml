@@ -1404,8 +1404,14 @@ jobs:
                 });
                 return {kind: 'p'};
               } catch (error) {
-                // These explicit HTTP rejections did not accept the request.
-                // Timeout, connection loss and server errors may follow acceptance.
+                // A small allowlist of connection-establishment failures proves
+                // that no HTTP request reached GitHub. Keep these retryable.
+                // Resets, timeouts, and server errors remain delivery-unknown:
+                // GitHub may have accepted the event before the response was lost.
+                const code = error?.code || error?.cause?.code;
+                if (['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH'].includes(code)) {
+                  return {kind: 'n'};
+                }
                 if ([400, 401, 403, 404, 422, 429].includes(error?.status) &&
                     error.response?.status === error.status) throw error;
                 return {kind: 'u'};
@@ -1418,8 +1424,10 @@ jobs:
                 if (staleOrigin) throw new Error('Stale or missing candidate dispatch origin; reconcile the producing attempt before retrying.');
                 const {kind} = await dispatch(number, sha, ref);
                 receipts.push(kind + number + '-h' + sha + '-i' + ref.slice('ai-task/issue-'.length));
-                if (kind === 'u') {
-                  const message = 'Dispatch delivery unknown; waiting for trusted candidate CI evidence.';
+                if (kind === 'u' || kind === 'n') {
+                  const message = kind === 'n'
+                    ? 'Dispatch was not sent (connection establishment failed); candidate remains retryable.'
+                    : 'Dispatch delivery unknown; waiting for trusted candidate CI evidence.';
                   failures.push({number, message});
                   core.warning('Candidate PR #' + number + ': ' + message);
                 }
@@ -1428,8 +1436,8 @@ jobs:
                 core.warning('Candidate PR #' + number + ' dispatch failed: ' + String(error?.message || error));
               }
             }
-            // p = accepted; u = delivery unknown. Both fence duplicate recovery
-            // for the exact candidate until the existing trusted CI callback.
+            // p = accepted; u = delivery unknown; n = proven not sent and retryable.
+            // Only p/u fence duplicate recovery for the exact candidate.
             core.setOutput('receipt_name', 'factory-dispatch-v1-r' + runId + '-a' + attempt + '-' + receipts.join('--'));
             core.setOutput('dispatch_failed', failures.length ? 'true' : 'false');
             core.setOutput('dispatch_failure_count', String(failures.length));
