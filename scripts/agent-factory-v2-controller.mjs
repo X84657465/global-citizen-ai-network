@@ -45,7 +45,8 @@ async function main() {
   let result;
   try {
     const runController = () => controller.run(process.env);
-    if (process.env.AGENT_FACTORY_MODE === "reserve") {
+    const mode = (process.env.AGENT_FACTORY_MODE ?? "").trim();
+    if (mode === "reserve") {
       const coordinator = createGitHubActionsFactoryCoordinator();
       const issueNumber = Number(process.env.ISSUE_NUMBER);
       result = await reserveV2IssueWithSharedCoordinator({
