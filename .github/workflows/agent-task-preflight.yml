@@ -1353,19 +1353,25 @@ jobs:
         with:
           script: |
             // Establish the durable receipt identity before any external dispatch.
-            const runId = Number(process.env.GITHUB_RUN_ID);
-            const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
-            if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1) {
-              throw new Error("Invalid dispatch receipt run identity");
-            }
+            // Use the immutable Actions context for receipt identity so even a
+            // malformed environment projection cannot fail before the receipt exists.
+            const runId = Number(context.runId);
+            const attempt = Number(context.runAttempt);
             const receipts = [];
             const failures = [];
             const receiptPrefix = 'factory-dispatch-v1-r' + runId + '-a' + attempt + '-';
             const updateReceipt = () => core.setOutput('receipt_name', receiptPrefix + receipts.join('--'));
-            // Persist an empty, attempt-scoped receipt before the first candidate
-            // lookup or dispatch. If the job fails before any POST, recovery can
-            // prove this attempt did not dispatch a candidate.
+            // Persist an empty, attempt-scoped receipt before validating projected
+            // environment values or making any candidate lookup/dispatch request.
+            if (!Number.isSafeInteger(runId) || runId < 1 ||
+                !Number.isSafeInteger(attempt) || attempt < 1) {
+              throw new Error("Invalid dispatch receipt run identity");
+            }
             updateReceipt();
+            if (Number(process.env.GITHUB_RUN_ID) !== runId ||
+                Number(process.env.GITHUB_RUN_ATTEMPT) !== attempt) {
+              throw new Error("Invalid dispatch receipt run identity");
+            }
             // Partial Actions reruns can reuse successful upstream job outputs.
             // Only the attempt that produced the durable publication/reservation
             // may dispatch it. Do not authorize an older output by today's job context.
