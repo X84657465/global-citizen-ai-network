@@ -101,3 +101,23 @@ test("foreign conversation rejection precedes admin claims and provider dispatch
   assert.ok(claim > adminClientCreation, "billable request claim must follow ownership validation");
   assert.ok(providerDispatch > claim, "provider dispatch must follow the guarded request claim");
 });
+
+
+test("unauthenticated AI chat requests fail before runtime config, admin access, or provider dispatch", () => {
+  const authLookup = chatSource.indexOf("const auth = await getAuthenticatedClient()");
+  const unauthenticatedGuard = chatSource.indexOf("if (!auth)", authLookup);
+  const runtimeConfig = chatSource.indexOf("const config = getAiRuntimeConfig()", unauthenticatedGuard);
+  const adminClientCreation = chatSource.indexOf("const admin = createAdminClient()", unauthenticatedGuard);
+  const providerDispatch = chatSource.indexOf("await fetch(`${config.baseUrl}/chat/completions`", unauthenticatedGuard);
+
+  assert.ok(authLookup >= 0, "AI route must resolve authentication");
+  assert.ok(unauthenticatedGuard > authLookup, "authentication must be checked immediately after resolution");
+  assert.match(
+    chatSource.slice(unauthenticatedGuard, runtimeConfig),
+    /status:\\s*401/,
+    "unauthenticated requests must be rejected with 401",
+  );
+  assert.ok(runtimeConfig > unauthenticatedGuard, "provider runtime configuration must not be read before authentication");
+  assert.ok(adminClientCreation > unauthenticatedGuard, "admin client must not be created before authentication");
+  assert.ok(providerDispatch > adminClientCreation, "provider dispatch must remain downstream of authenticated admin flow");
+});
