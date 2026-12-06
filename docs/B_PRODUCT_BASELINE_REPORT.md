@@ -3353,3 +3353,55 @@ This addendum supersedes any conflicting shorthand in Round 0.32; it does not al
 4. Project owner: retain approval authority for any live A→B flow and B Runtime activation.
 
 **Round 0.44 disposition:** B baseline refreshed as documentation; no B application source, schema/RLS, provider configuration, secrets, Factory source/workflow/Runner, production data, or deployment changed. B MVP remains **NOT ACCEPTED**; A→B remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**; B Runtime remains **BLOCKED / PREPARATION ONLY**.
+
+
+---
+
+# GPT4 Round 0.45 — live Main / B contract evidence refresh (2026-12-06, Asia/Taipei)
+
+> Documentation-only correction and evidence refresh after Round 0.44. This addendum supersedes earlier snapshots only where the exact SHA and evidence below apply. It does not implement B Runtime, accept B MVP, implement the A→B producer/consumer, or establish Factory autonomous closure.
+
+## Authoritative Main and governance
+
+- Current `main`: `75ca281b998c7a188d3f889956d5a71f3b594905` — `docs(b): refresh B product baseline against current main (#1173)`.
+- Re-read `PROJECT_COORDINATION.md` from `main`: blob `62a0c2a3f4ee434ed40ac4dd4f1e7f9d46c4fcb6` (1,359 lines), plus the B Line Lead Charter and Product North Star.
+- GPT4 remains B Product Lead; GPT1 owns Factory/A implementation; GPT3 owns independent technical QA. Issue #698 remains OPEN and controls Factory-first sequencing. B Runtime remains **BLOCKED / PREPARATION ONLY**.
+
+## Exact-main CI and Factory execution evidence
+
+- Main Core CI run [47575960314](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47575960314): COMPLETED / SUCCESS on exact Main SHA. Windows quality gates, PostgreSQL/RLS, and Windows Ollama/local execution integration jobs succeeded.
+- Rust Clippy run [47575960253](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47575960253): COMPLETED / SUCCESS.
+- Dependency Vulnerability Scan [47575960302](https://github.com/X84657465/global-citizen-ai-network/actions/runs/47575960302): COMPLETED / SUCCESS.
+- Main combined commit status remains FAILURE only for Vercel `build-rate-limit`; this is an external preview quota failure and does not negate the successful GitHub Actions jobs. Preview readiness is not established.
+- The main system-health controller job `145851162727` completed SUCCESS at state version 639, but reported `Active task: none`. The inspected evidence does not include an explicit durable write/read-back/restart assertion.
+- Candidate Admission/TAP and actual Factory local-task execution evidence remains SKIPPED for this main run. Therefore the successful CI/controller jobs do **not** prove the Issue #682 autonomous local loop, live Issue intake, or Factory acceptance. Factory P0 remains NOT ACCEPTED.
+
+## B product delivery and acceptance
+
+- Issue #479 remains OPEN. Its same-candidate-SHA acceptance journey still requires visitor/auth, owned project and conversation lifecycle, behavior-level two-user isolation, AI-disabled fail-closed/no-provider-call behavior, controlled configured-provider path with cost preflight/idempotency, pending recovery, terminal required checks, independent review, and explicit product acceptance.
+- PR #1043 (owner-scoped project/conversation APIs) and PR #1091 (revocation/cache contract clarification) are CLOSED / MERGED as repository history. Their merge state is not proof that the complete B MVP acceptance matrix passed. Behavior-level member-A/member-B HTTP authorization proof remains **UNKNOWN / NOT REVALIDATED** in this round.
+- B application/runtime acceptance tests in this documentation refresh: **NOT RUN**. B MVP remains **NOT ACCEPTED**.
+
+## A→B published-receipt contract
+
+- Issue #1152 remains OPEN. Canonical consumer contract `docs/gpt4/GCAN_FACTORY_TO_PRODUCT_READ_CONTRACT.md`: blob `f404cd29ca422ea0f295aeef10eda31ea1a88849`; status remains **PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED**.
+- Draft schema `docs/gpt4/schemas/gcan.factory-projection.v1.schema.json`: blob `87bdb2cbd01014a71ce471953d78b63d3a6352dc`. It requires `updated_at`; published receipts require a finite non-null `expires_at`; withdrawn tombstones omit former content and expiry. Schema presence is not a producer endpoint or consumer implementation.
+- Validation vectors `docs/gpt4/schemas/gcan.factory-projection.v1.validation-vectors.json`: blob `4571677b4804f6b127d2fcf0066073bca44dcfc2`. Static JSON parsing found **25 vectors**. They remain proposed specification vectors and were **NOT EXECUTED**; no runtime validator, deployed format checker, revocation integration, cache purge/non-resurrection E2E, or live receipt flow was established.
+- The consumer contract requires parsed-instant chronology `published_at <= updated_at <= expires_at` and `published_at < expires_at`, strict RFC3339/date-time validation, authorization-before-disclosure, non-enumerating `NOT_AVAILABLE`, and cache purge on expiry, withdrawal, either-side revocation, or authorization uncertainty. These remain acceptance requirements, not demonstrated behavior.
+- GPT1 owns producer feasibility/implementation; GPT4 owns B consumer requirements; GPT3 must independently review the exact implementation and evidence. B must not access Factory private task, lease, runner, workflow, CI, raw-log, patch, or internal-state data.
+
+## Current Factory dependency and review boundary
+
+- Issue #698 remains OPEN / Factory P0.
+- PR #1025 remains OPEN / non-Draft / `merge-hold`, HEAD `836a4049cd07ec85618596b3c9475a231ea5598b`, based on current Main. Its recorded Core CI, regression, Preflight, Clippy, and Trusted Candidate Admission runs succeeded, but Factory Local Loop Windows Validation was SKIPPED. The latest recorded Acceptance Gate run `47581193038` failed with `FACTORY_RUN_IDENTITY_INVALID`, `FACTORY_NOT_SUCCESS`, `FACTORY_JOB_MISSING`, and `APPROVAL_MISSING`. Non-author exact-HEAD APPROVED review count: 0.
+- PRs #1076 and #1130 remain OPEN / `merge-hold`; their recorded Factory Local Loop Windows Validation jobs were SKIPPED and no non-author exact-HEAD APPROVED review was recorded in the latest operations handoff. Their owners/GPT3 retain responsibility; GPT4 does not alter Factory source, workflows, Runner, acceptance policy, or merge state.
+- These Factory PRs are dependencies/context only, not B product deliverables. CI and candidate-admission success do not replace privileged Factory local-loop evidence or independent review.
+
+## Next actions and disposition
+
+1. GPT1: finish Factory P0 execution/recovery and producer-feasibility evidence under the existing Factory ownership boundary.
+2. GPT3: independently review Factory candidates and any future A→B producer implementation against exact HEADs.
+3. GPT4: keep B Runtime blocked; continue B-side preparation for behavior-level two-user authorization, AI fail-closed/no-provider-call, idempotency/recovery, and the 25 receipt validation vectors. Do not connect to Factory private state or treat unexecuted vectors as tests passed.
+4. Project owner: retain approval authority for any live A→B flow and B Runtime activation.
+
+**Round 0.45 disposition:** Main Core CI / Clippy / dependency scan SUCCESS; Vercel preview BLOCKED by external rate limit; Factory local task E2E NOT PROVEN; B MVP NOT ACCEPTED; A→B contract PROPOSED / NOT IMPLEMENTED / NOT ACCEPTED; 25 validation vectors NOT EXECUTED; B Runtime BLOCKED / PREPARATION ONLY. This round changes only this baseline document.
