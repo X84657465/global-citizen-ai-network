@@ -1,25 +1,13 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
 export type OwnedChatConversation = {
   id: string;
   project_id: string | null;
 };
 
-type ConversationLookupResult = {
-  data: OwnedChatConversation | null;
-  error: unknown | null;
-};
-
-type ConversationQuery = {
-  eq(column: "id" | "owner_id", value: string): ConversationQuery;
-  maybeSingle(): PromiseLike<ConversationLookupResult>;
-};
-
-type ConversationQueryBuilder = {
-  select(columns: "id,project_id"): ConversationQuery;
-};
-
-export type ConversationLookupClient = {
-  from(table: "conversations"): ConversationQueryBuilder;
-};
+// Use the client library’s native builder typing rather than structurally
+// expanding its generic query builder against a mock filter interface.
+export type ConversationLookupClient = Pick<SupabaseClient, "from">;
 
 export type OwnedConversationResult =
   | { authorized: true; conversation: OwnedChatConversation }
