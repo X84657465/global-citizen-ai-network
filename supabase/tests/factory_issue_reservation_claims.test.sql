@@ -46,7 +46,7 @@ begin
   if exists(select 1 from factory_control.issue_intake_intents where scope_key=v_scope and issue_number=42) then
     raise exception 'conflicting local intake row was committed';
   end if;
-  select pass('local intake cannot commit over a durable V2 Issue claim');
+  perform pass('local intake cannot commit over a durable V2 Issue claim');
 
   v_denied := false;
   begin
@@ -55,7 +55,7 @@ begin
   exception when sqlstate '23505' then v_denied := true;
   end;
   if not v_denied then raise exception 'changed V2 candidate identity replay was accepted'; end if;
-  select pass('conflicting V2 candidate identity is rejected');
+  perform pass('conflicting V2 candidate identity is rejected');
 
   perform public.factory_release_lease(v_scope,'second',v_b,v_second.lease_token,v_second.fencing_token);
   select * into v_third from public.factory_acquire_lease(v_scope,'third',gen_random_uuid(),60000);
@@ -68,7 +68,7 @@ begin
   exception when sqlstate '55000' then v_denied := true;
   end;
   if not v_denied then raise exception 'expired fencing token committed a V2 Issue claim'; end if;
-  select pass('expired worker fencing token cannot create a new V2 Issue claim');
+  perform pass('expired worker fencing token cannot create a new V2 Issue claim');
 
   -- Local-first reservations are backfilled into the same unique claim namespace by the trigger.
   insert into factory_control.issue_intake_intents(scope_key,issue_number,payload,initial_fencing_token)
@@ -82,7 +82,7 @@ begin
   exception when sqlstate '23505' then v_denied := true;
   end;
   if not v_denied then raise exception 'V2 reservation overwrote a local Issue claim'; end if;
-  select pass('V2 reservation cannot overwrite a local Issue claim');
+  perform pass('V2 reservation cannot overwrite a local Issue claim');
 
   if (select count(*) from factory_control.issue_reservation_claims where scope_key=v_scope) <> 2 then
     raise exception 'expected exactly two immutable Issue claims';
