@@ -542,7 +542,11 @@ test("V2 Issue reservation shares the worker fence and checks for an existing lo
     },
     async reserveV2IssueIntent(value, issueNumber, payload) {
       calls.push(["reserve_intent", value.fencing_token, issueNumber, payload]);
-      return { reserved: true, replayed: false, payload };
+      // PostgREST may serialize JSONB keys in canonical order, not JS insertion order.
+      return { reserved: true, replayed: false, payload: {
+        issue_number: issueNumber, repository: "X84657465/global-citizen-ai-network",
+        kind: "v2-issue-reservation", schema_version: 1,
+      } };
     },
     async releaseLease(value) {
       calls.push(["release", value.fencing_token]);
