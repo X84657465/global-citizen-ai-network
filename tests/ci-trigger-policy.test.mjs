@@ -1532,7 +1532,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
     base: { ref: "main", repo: { full_name: repository } },
     head: { sha, ref, repo: { full_name: repository } },
   };
-  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2", CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
+  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2", CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
   const calls = [];
   const execute = (candidate, overrides = {}) => run({
     rest: {
@@ -1547,7 +1547,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
         calls.push(request);
       } },
     },
-  }, {repo:{owner:"owner",repo:"repo"},runId:123456,runAttempt:2}, {env:{...env,...overrides}}, {setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
+  }, {repo:{owner:"owner",repo:"repo"},runId:123456}, {env:{...env,...overrides}}, {setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
   await execute(pull);
   assert.deepEqual(calls, [{owner:"owner",repo:"repo",event_type:"ai-task-ci",client_payload:{pull_request_number:88,head_sha:sha,head_ref:ref}}]);
   calls.length = 0;
@@ -1583,7 +1583,7 @@ test("candidate dispatch receipts distinguish proven pre-send failure from ambig
     base: { ref: "main", repo: { full_name: "owner/repo" } },
     head: { sha, ref, repo: { full_name: "owner/repo" } },
   };
-  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2",
+  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2",
     CANDIDATE_DISPATCH_ORIGIN:"123456:2", CANDIDATE_PR_NUMBER:"88",
     CANDIDATE_HEAD_SHA:sha, CANDIDATE_HEAD_REF:ref };
   const execute = async code => {
@@ -1593,7 +1593,7 @@ test("candidate dispatch receipts distinguish proven pre-send failure from ambig
         pulls: { get: async () => ({ data: pull }) },
         repos: { createDispatchEvent: async () => { throw Object.assign(new Error("injected network failure"), { code }); } },
       },
-    }, { repo: { owner:"owner", repo:"repo" }, runId:123456, runAttempt:2 }, { env },
+    }, { repo: { owner:"owner", repo:"repo" }, runId:123456 }, { env },
     { setOutput:(key,value)=>{outputs[key]=value;}, warning(){}, setFailed:message=>failures.push(message) });
     return {outputs,failures};
   };
@@ -1671,7 +1671,7 @@ test("publication and recovery candidates both dispatch without duplication or m
   });
   const pulls = {88:makePull(88,42,sha,ref),89:makePull(89,43,recoverySha,recoveryRef)};
   const calls = [];
-  const env = {GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+  const env = {GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
     RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:recoverySha,RECOVERY_HEAD_REF:recoveryRef};
   const execute = (overrides = {}, failNumber = null) => run({rest:{
     pulls:{get:async ({pull_number})=>({data:pulls[pull_number]})},
@@ -1679,7 +1679,7 @@ test("publication and recovery candidates both dispatch without duplication or m
       if(client_payload.pull_request_number===failNumber) throw Error("injected dispatch failure");
       calls.push(client_payload.pull_request_number);
     }},
-  }},{repo:{owner:"owner",repo:"repo"},runId:123456,runAttempt:2},{env:{...env,...overrides}},{setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
+  }},{repo:{owner:"owner",repo:"repo"},runId:123456},{env:{...env,...overrides}},{setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
   await execute();
   assert.deepEqual(calls.sort(),[88,89]);
   calls.length=0;
@@ -1694,7 +1694,7 @@ test("publication and recovery candidates both dispatch without duplication or m
   await execute({CANDIDATE_PR_NUMBER:"",CANDIDATE_HEAD_SHA:"",CANDIDATE_HEAD_REF:""});
   assert.deepEqual(calls,[89]);
   calls.length=0;
-  await assert.rejects(execute({GITHUB_RUN_ATTEMPT:"3"}),/2 candidate dispatch/);
+  await assert.rejects(execute({GITHUB_RUN_ATTEMPT:"3",RECEIPT_RUN_ATTEMPT:"3"}),/2 candidate dispatch/);
   assert.deepEqual(calls,[], "partial rerun must not dispatch cached outputs from attempt 2");
   await assert.rejects(execute({RECOVERY_DISPATCH_ORIGIN:"123456:1"}),/1 candidate dispatch/);
   assert.deepEqual(calls,[88], "fresh publication must not be masked by stale recovery output");
@@ -1728,8 +1728,8 @@ test("candidate dispatch gives each API request a separate bounded abort signal"
       repos:{createDispatchEvent:async({client_payload,request})=>{
         check(request,client_payload.pull_request_number,"dispatch");calls.push(client_payload.pull_request_number);
       }},
-    }},{repo:{owner:"owner",repo:"repo"},runId:123456,runAttempt:2},{env:{
-      GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+    }},{repo:{owner:"owner",repo:"repo"},runId:123456},{env:{
+      GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
       RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:recoveryRef,
     }},signalFactory,{setOutput(){},warning(message){warnings.push(message)},setFailed(message){throw new Error(message)}}),/1 candidate dispatch/);
     assert.ok(warnings.some(message=>message.includes(timeoutStage==="get"?"simulated timeout":"Dispatch delivery unknown")));
@@ -1744,7 +1744,7 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   const script=preflight.slice(section.start,section.end).split("          script: |\n")[1].split("\n      - name:")[0];
   const run=new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","core",script);
   const sha="b".repeat(40),otherSha="c".repeat(40),ref="ai-task/issue-42-abcdef123456",otherRef="ai-task/issue-43-abcdef123456";
-  const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+  const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
     RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:otherSha,RECOVERY_HEAD_REF:otherRef};
   const outputs=[],failures=[],warnings=[],dispatched=[];
   const execute=(fail,overrides={},responseStatus=422,failPull=null)=>run({rest:{
@@ -1756,7 +1756,7 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
     }},
     repos:{createDispatchEvent:async({client_payload})=>{dispatched.push(client_payload.pull_request_number);if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Object.assign(Error("injected failure"),responseStatus===null?{}:
         {status:responseStatus,response:{status:responseStatus}})}},
-  }},{repo:{owner:"owner",repo:"repo"},runId:123456,runAttempt:2},{env:{...env,...overrides}},
+  }},{repo:{owner:"owner",repo:"repo"},runId:123456},{env:{...env,...overrides}},
     {setOutput:(key,value)=>{
       const prior=outputs.findIndex(([name])=>name===key);
       if(prior>=0) outputs[prior][1]=value;
@@ -1821,6 +1821,11 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
     assert.deepEqual(outputs,[["receipt_name",prefix]],
       "the Actions-context receipt must exist before rejecting a malformed environment projection: "+key);
   }
+  dispatched.length=0;
+  outputs.length=0;
+  await assert.rejects(execute(null,{RECEIPT_RUN_ATTEMPT:undefined}),/Invalid dispatch receipt run identity/);
+  assert.deepEqual(dispatched,[]);
+  assert.deepEqual(outputs,[],"no receipt may be issued without a trusted attempt identity");
 });
 
 
