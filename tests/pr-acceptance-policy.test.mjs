@@ -1803,3 +1803,25 @@ test("Main Merge Audit preserves legacy PR-event E2E only when the recorded hist
   });
   assert.match(source, /if \(sameRepoOwner && historicalPullRequestFactoryEvidenceAllowed\)/);
 });
+
+
+test("trusted admission discovery accepts exact run identity when list results omit PR associations", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../.github/workflows/pr-acceptance.yml", import.meta.url), "utf8");
+  const start = source.indexOf("const matchingAdmissionRuns = admissionRuns.filter(run =>");
+  const end = source.indexOf("// A metadata-only edited event", start);
+  assert.ok(start >= 0 && end > start, "trusted admission selection block must remain discoverable");
+  const { matchesTrustedCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
+  const select = new Function("admissionRuns", "policy", "admissionIdentity",
+    source.slice(start, end) + "\nreturn matchingAdmissionRuns;");
+  const headSha = "a".repeat(40);
+  const baseSha = "b".repeat(40);
+  const identity = { prNumber: 1182, headSha, baseSha, headRef: "gpt1/fix-stale-queued-task-reconciliation-20261206",
+    baseRef: "main", headRepoId: 1460944830, baseRepoId: 1460944830 };
+  const run = { id: 47623945680, event: "pull_request_target", head_sha: headSha,
+    path: ".github/workflows/factory-candidate-admission.yml", run_attempt: 1,
+    pull_requests: [], display_title: "Factory Trusted Candidate Admission — PR #1182 — HEAD " + headSha + " — BASE " + baseSha };
+  const selected = select([run], { matchesTrustedCandidateAdmissionRun }, identity);
+  assert.equal(selected.length, 1);
+  assert.equal(selected[0].id, 47623945680);
+});
