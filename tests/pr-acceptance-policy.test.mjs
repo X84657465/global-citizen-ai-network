@@ -4,6 +4,18 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const { evaluateAcceptance, REQUIRED_CI_JOBS, REQUIRED_TRUSTED_CANDIDATE_ADMISSION_JOBS, isFactoryAcceptanceApplicable, isFactoryCandidateAdmissionApplicable, matchesPullRequestRun, matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun, selectCandidateAdmissionRun } = require("../scripts/pr-acceptance-policy.cjs");
 const sha = "a".repeat(40);
+test("confirmed startup_failure with zero Jobs API total_count is a non-attempt, but incomplete evidence is not", () => {
+  const unstarted = { status: "completed", conclusion: "startup_failure" };
+  assert.equal(isNoopSkippedWorkflowRun(unstarted, [], 0), true);
+  assert.equal(isNoopSkippedWorkflowRun(unstarted, [], undefined), false);
+  assert.equal(isNoopSkippedWorkflowRun(unstarted, [], 1), false);
+  assert.equal(isNoopSkippedWorkflowRun(unstarted, [{ status: "completed", conclusion: "failure" }], 1), false);
+  assert.equal(isNoopSkippedWorkflowRun({ ...unstarted, status: "in_progress" }, [], 0), false);
+  assert.equal(isNoopSkippedWorkflowRun({ ...unstarted, conclusion: "failure" }, [], 0), false);
+  assert.equal(isNoopSkippedWorkflowRun({ status: "completed", conclusion: "skipped" },
+    [{ status: "completed", conclusion: "skipped" }]), true);
+});
+
 function valid(overrides = {}) {
   const runId = 12345, runAttempt = 2;
   return {
@@ -1311,16 +1323,24 @@ test("post-merge audit selects a valid historical admission on page two after 10
     created_at: "2026-12-03T03:00:00Z",
     status: "completed", conclusion: "skipped"
   };
+  const unstartedRun = {
+    ...associated, id: 44, created_at: "2026-12-03T04:00:00Z",
+    status: "completed", conclusion: "startup_failure"
+  };
   const successfulRun = {
     ...associated, id: 42, created_at: "2026-12-02T03:00:00Z",
     status: "completed", conclusion: "success"
   };
   const jobsByRun = new Map([
     [noOpRun.id, [{ name: "trusted job", status: "completed", conclusion: "skipped" }]],
+    [unstartedRun.id, []],
     [successfulRun.id, [{ name: "trusted job", status: "completed", conclusion: "success" }]]
   ]);
   const github = { rest: { actions: {
-    listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: jobsByRun.get(run_id) || [] } }),
+    listJobsForWorkflowRunAttempt: async ({ run_id }) => {
+      const jobs = jobsByRun.get(run_id) || [];
+      return { data: { total_count: jobs.length, jobs } };
+    },
     getWorkflowRun: async ({ run_id }) => ({ data: {
       ...associated, id: run_id, run_attempt: 1, event: "pull_request_target",
       head_sha: associatedIdentity.headSha, head_branch: associatedIdentity.headRef,
@@ -1334,6 +1354,10 @@ test("post-merge audit selects a valid historical admission on page two after 10
     } })
   } } };
   const policy = { matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun };
+  const startupFailureFallback = await selectLiveAdmission([unstartedRun, noOpRun, successfulRun],
+    associatedIdentity, policy, github, "owner", "repo");
+  assert.equal(startupFailureFallback.selectedAdmissionRun?.id, successfulRun.id,
+    "a confirmed zero-job startup_failure cannot shadow the prior exact-identity successful attempt");
   const invalidIdentity = await selectLiveAdmission([titleOnly, noOpRun, successfulRun],
     associatedIdentity, policy, github, "owner", "repo");
   assert.equal(invalidIdentity.selectedAdmissionRun?.id, titleOnly.id,
