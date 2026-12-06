@@ -1573,7 +1573,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
 test("candidate dispatch receipts distinguish proven pre-send failure from ambiguous delivery", async () => {
   const section = findJobSection(preflight, "dispatch-candidate-ci");
   const job = preflight.slice(section.start, section.end);
-  const script = job.split("          script: |\\n")[1].split("\\n      - name:")[0];
+  const script = job.split("          script: |\n")[1].split("\n      - name:")[0];
   const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", "core", script);
   const sha = "a".repeat(40);
   const ref = "ai-task/issue-42-abcdef123456";
