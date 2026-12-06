@@ -10,7 +10,7 @@ const identity = {
 const run = {
   id: 1, run_attempt: 1, event: "pull_request_target", conclusion: "success",
   path: ".github/workflows/factory-candidate-admission.yml",
-  head_sha: identity.headSha, head_branch: identity.headRef, repository: { id: 1 },
+  head_sha: identity.headSha, head_branch: identity.headRef, repository: { id: 1 }, head_repository: { id: 1 },
   display_title: `Factory Trusted Candidate Admission — PR #1130 — HEAD ${identity.headSha} — BASE ${identity.baseSha}`,
   pull_requests: [{ number: 1130, head: { ref: "candidate", repo: { id: 1 } },
     base: { ref: "main", sha: identity.baseSha, repo: { id: 1 } } }],
