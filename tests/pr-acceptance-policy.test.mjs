@@ -1857,8 +1857,9 @@ test("trusted admission discovery records invalid selected identity as HOLD inst
   const selectLive = new (Object.getPrototypeOf(async function () {}).constructor)(
     "admissionRuns", "policy", "admissionIdentity", "github", "owner", "repo",
     "let candidateAdmissionIdentityFailure = null;\n" +
+      "let candidateAdmissionJobsFailure = null;\n" +
       source.slice(start, liveEnd) +
-      "\nreturn { selectedAdmissionRun, candidateAdmissionIdentityFailure };"
+      "\nreturn { selectedAdmissionRun, candidateAdmissionIdentityFailure, candidateAdmissionJobsFailure }; "
   );
   const github = { rest: { actions: { async listJobsForWorkflowRunAttempt() { return { data: { jobs: [] } }; } } } };
   const policy = { matchesTrustedCandidateAdmissionRun };
