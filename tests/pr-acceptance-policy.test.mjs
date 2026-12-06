@@ -1296,6 +1296,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
     `return (async () => {
       let candidateAdmissionIdentityFailure = null;
       let candidateAdmissionJobsFailure = null;
+      const normalizeWorkflowPath = value => String(value || "").replace(/@.*$/, "");
+      const admissionWorkflow = { path: ".github/workflows/factory-candidate-admission.yml" };
       const normalizeWorkflowPath = path => typeof path === "string" ? path.replace(/@.*$/, "") : null;
       const admissionWorkflow = { path: ".github/workflows/factory-candidate-admission.yml" };
       ${liveWorkflow.slice(selectionStart, selectionEnd)}
@@ -1340,6 +1342,33 @@ test("post-merge audit selects a valid historical admission on page two after 10
     "the selected run remains authoritative even when the collection omits duplicate identity fields");
   assert.equal(invalidIdentity.candidateAdmissionIdentityFailure, null,
     "the individual run resource supplies the authoritative exact identity");
+  const staleNestedShaGithub = { rest: { actions: {
+    listJobsForWorkflowRunAttempt: github.rest.actions.listJobsForWorkflowRunAttempt,
+    getWorkflowRun: async ({ run_id }) => ({ data: {
+      ...associated, id: run_id, run_attempt: 1, event: "pull_request_target",
+      head_sha: associatedIdentity.headSha, head_branch: associatedIdentity.headRef,
+      repository: { id: associatedIdentity.baseRepoId }, head_repository: { id: associatedIdentity.headRepoId },
+      pull_requests: [{ number: associatedIdentity.prNumber,
+        head: { sha: "f".repeat(40), ref: associatedIdentity.headRef, repo: { id: associatedIdentity.headRepoId } },
+        base: { ref: associatedIdentity.baseRef, sha: associatedIdentity.baseSha, repo: { id: associatedIdentity.baseRepoId } } }]
+    } })
+  } } };
+  const staleNestedSha = await selectLiveAdmission([titleOnly], associatedIdentity, policy, staleNestedShaGithub, "owner", "repo");
+  assert.equal(staleNestedSha.candidateAdmissionIdentityFailure, null,
+    "top-level run head_sha remains authoritative when nested PR head.sha is stale");
+  const conflictingNestedRefGithub = { rest: { actions: {
+    listJobsForWorkflowRunAttempt: github.rest.actions.listJobsForWorkflowRunAttempt,
+    getWorkflowRun: async ({ run_id }) => ({ data: {
+      ...associated, id: run_id, run_attempt: 1, event: "pull_request_target",
+      head_sha: associatedIdentity.headSha, head_branch: associatedIdentity.headRef,
+      repository: { id: associatedIdentity.baseRepoId }, head_repository: { id: associatedIdentity.headRepoId },
+      pull_requests: [{ number: associatedIdentity.prNumber,
+        head: { ref: "conflicting-branch", repo: { id: associatedIdentity.headRepoId } },
+        base: { ref: associatedIdentity.baseRef, sha: associatedIdentity.baseSha, repo: { id: associatedIdentity.baseRepoId } } }]
+    } })
+  } } };
+  const conflictingNestedRef = await selectLiveAdmission([titleOnly], associatedIdentity, policy, conflictingNestedRefGithub, "owner", "repo");
+  assert.match(conflictingNestedRef.candidateAdmissionIdentityFailure, /incomplete or incompatible/);
   const selected = await selectLiveAdmission(
     [noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
   );
