@@ -624,12 +624,12 @@ test("check mode supersedes retry-ready tasks when their source Issue is closed"
 
 test("check mode reconciles stale queued workflow failures without touching active, open, or merged candidates", async () => {
   const initial = createInitialFactoryState(1000);
-  const makeTask = (runId, baseSha = "a".repeat(40)) => ({
+  const makeTask = (runId, issue = runId - 123414) => ({
     status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
     quarantined: false, next_attempt_at: null,
-    last_error: { code: "WORKFLOW_FAILURE", summary: "previous task workflow failed", at: new Date(1000).toISOString() },
+    last_error: { code: "WORKFLOW_FAILURE", summary: "Task workflow failed for issue #" + issue + " in run " + runId + ". Inspect the Actions run logs.", at: new Date(1000).toISOString() },
     last_success_at: null, lease_id: "gcan-" + runId + "-1", workflow_run_id: String(runId),
-    run_attempt: 1, base_sha: baseSha,
+    run_attempt: 1, base_sha: "a".repeat(40),
   });
   initial.tasks["42"] = makeTask(123456);
   initial.tasks["43"] = makeTask(123457);
@@ -641,6 +641,10 @@ test("check mode reconciles stale queued workflow failures without touching acti
   initial.tasks["49"] = makeTask(123463);
   initial.tasks["50"] = makeTask(123464);
   initial.tasks["51"] = makeTask(123465);
+  initial.tasks["52"] = makeTask(123466, 42);
+  initial.tasks["53"] = makeTask(123467);
+  initial.tasks["53"].last_error.summary =
+    makeTask(123456, 53).last_error.summary;
 
   const openCandidate = {
     number: 88, state: "open", body: "<!-- ai-task:45 -->",
@@ -710,8 +714,10 @@ test("check mode reconciles stale queued workflow failures without touching acti
   assert.equal(result.outputs.superseded_tasks, 2);
   assert.equal(result.state.tasks["50"].status, "queued", "a newer attempt is not evidence for the recorded attempt");
   assert.equal(result.state.tasks["51"].status, "queued", "a successful run is not failure evidence");
-  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 7);
-  assert.equal(result.outputs.pending_tasks, 8);
+  assert.equal(result.state.tasks["52"].status, "queued", "evidence for another Issue cannot supersede this task");
+  assert.equal(result.state.tasks["53"].status, "queued", "a retained failure summary from a previous run cannot supersede this task");
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 9);
+  assert.equal(result.outputs.pending_tasks, 10);
 });
 
 test("superseding a workflow-failed retry-queued candidate clears its candidate status", () => {
