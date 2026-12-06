@@ -604,12 +604,9 @@ jobs:
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
               const matchingAdmissionRuns = admissionRuns.filter(run =>
-                // Only the repository owner can pass the trusted candidate job's github.actor
-                // guard. A known non-owner run (for example, a review bot) cannot be a trusted
-                // admission attempt and must not mask owner evidence, even if it ends in
-                // startup_failure with zero jobs. Unknown actor metadata remains eligible and
-                // therefore fail-closed; never infer owner identity from a missing field.
-                (!run.actor?.login || run.actor.login === owner) &&
+                // Do not infer ineligibility from the triggering account. The
+                // workflow under review does not define the immutable base's
+                // policy; only confirmed no-op evidence can skip a newer attempt.
                 // The list endpoint may omit nested pull_requests associations even when
                 // the individual workflow-run resource has them. The trusted matcher
                 // supports an exact display_title fallback for that metadata-absent case.
