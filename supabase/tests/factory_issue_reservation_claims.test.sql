@@ -3,7 +3,7 @@ select plan(7);
 
 do $test$
 declare
-  v_scope text := 'repo/test/v2-reservation-fixture/factory-worker';
+  v_scope text := 'repo/X84657465/global-citizen-ai-network/factory-worker';
   v_a uuid := gen_random_uuid();
   v_b uuid := gen_random_uuid();
   v_first record;
