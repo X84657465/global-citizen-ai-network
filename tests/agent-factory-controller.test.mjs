@@ -3253,6 +3253,8 @@ test("candidate recovery fences partial dispatch receipts on the original attemp
   for (const [receiptIdentity, recover] of [
     [candidate, false], [other, true], ["", true],
     [uncertain(candidate), false], [uncertain(other), true],
+    ["n" + candidate.slice(1), true], ["n" + other.slice(1), true],
+    ["n88-h" + "c".repeat(40) + "-i42-abcdef123456", false],
     ["u88-h" + "c".repeat(40) + "-i42-abcdef123456", false],
     ["p88-h" + sha + "-i42-123456abcdef", false],
     ["p88-h" + "c".repeat(40) + "-i43-abcdef123456", false],
