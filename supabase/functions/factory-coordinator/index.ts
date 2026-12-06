@@ -76,6 +76,7 @@ const RPC_ALLOWLIST: Record<string, string> = {
   assert: "factory_assert_lease",
   persist_state: "factory_persist_task_state",
   issue_intake_intent: "factory_issue_intake_intent",
+  reserve_v2_issue_intent: "factory_reserve_v2_issue_intent",
   reserve_publication: "factory_reserve_publication",
   record_publication: "factory_record_publication",
 };
