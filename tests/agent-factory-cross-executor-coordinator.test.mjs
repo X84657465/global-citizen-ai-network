@@ -625,7 +625,7 @@ test("V2 publication replay reconciles a durable published intent without creati
   const lease={acquired:true,scope_key:FACTORY_WORKER_SCOPE,lease_token:"token",fencing_token:12,expires_at:new Date(Date.now()+600_000).toISOString()};
   const coordinator={
     async acquireLease(){return lease;},async renewLease(){return {renewed:true,expires_at:new Date(Date.now()+600_000).toISOString()};},
-    async assertLease(){return true;},async reservePublication(){return {reserved:true,replayed:true,status:"published"};},
+    async assertLease(){return true;},async reservePublication(){return {reserved:true,replayed:true,status:"published",branch_name:identity.branch,commit_sha:"6".repeat(40)};},
     async recordPublication(_l,_k,status,branch,number,commit,url){calls.push(status);assert.equal(status,"reconciled");assert.equal(branch,identity.branch);
       assert.equal(number,777);assert.equal(commit,"6".repeat(40));assert.equal(url,"https://github.com/X84657465/global-citizen-ai-network/pull/777");return true;},
     async releaseLease(){calls.push("release");return true;},
@@ -665,4 +665,41 @@ test("V2 publication rejects terminal failed reservations and releases the share
     async releaseLease(){calls.push("release");return true;}};
   await assert.rejects(publishV2CandidateWithSharedCoordinator({coordinator,identity,async publish(){throw new Error("must not publish");}}),/durably marked failed/);
   assert.deepEqual(calls,["release"]);
+});
+
+
+test("V2 publication replay requires and forwards the immutable branch checkpoint identity", async () => {
+  const identity = { idempotency_key: "2".repeat(64), repository: "X84657465/global-citizen-ai-network",
+    base_branch: "main", base_sha: "3".repeat(40), contract_sha256: "4".repeat(64),
+    target_sha256: "5".repeat(64), branch: "ai-task/issue-42-abcdef123456", patch_sha256: "6".repeat(64) };
+  const recordedSha = "7".repeat(40);
+  const lease = { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "token",
+    fencing_token: 21, expires_at: new Date(Date.now() + 600_000).toISOString() };
+  const makeCoordinator = (reservation) => ({
+    async acquireLease() { return lease; },
+    async renewLease() { return { renewed: true, expires_at: new Date(Date.now() + 600_000).toISOString() }; },
+    async assertLease() { return true; },
+    async reservePublication() { return reservation; },
+    async recordPublication() { return true; },
+    async releaseLease() { return true; },
+  });
+  let received;
+  await publishV2CandidateWithSharedCoordinator({
+    coordinator: makeCoordinator({ reserved: true, replayed: true, status: "branch_created",
+      branch_name: identity.branch, commit_sha: recordedSha }),
+    identity,
+    async publish(context) {
+      received = context.reservation;
+      return { state: "existing_open_pr", branch: identity.branch, commit_sha: recordedSha,
+        pull_request_number: 777, pull_request_url: "https://github.com/X84657465/global-citizen-ai-network/pull/777" };
+    },
+  });
+  assert.equal(received.commit_sha, recordedSha);
+  assert.equal(received.branch_name, identity.branch);
+
+  await assert.rejects(publishV2CandidateWithSharedCoordinator({
+    coordinator: makeCoordinator({ reserved: true, replayed: true, status: "branch_created" }),
+    identity,
+    async publish() { throw new Error("must not publish without the checkpoint identity"); },
+  }), /immutable publication branch identity/);
 });
