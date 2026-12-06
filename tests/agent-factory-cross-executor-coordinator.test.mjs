@@ -678,6 +678,64 @@ test("V2 publication interruption after branch checkpoint releases the lease but
   assert.equal(status,"branch_created");assert.deepEqual(calls,["branch_created","release"]);
 });
 
+test("V2 superseded publication replay reconciles only an existing different-branch PR without writes", async () => {
+  const identity = { idempotency_key: "c".repeat(64), repository: "X84657465/global-citizen-ai-network",
+    base_branch: "main", base_sha: "d".repeat(40), contract_sha256: "e".repeat(64),
+    target_sha256: "f".repeat(64), branch: "ai-task/issue-42-abcdef123456", patch_sha256: "0".repeat(64) };
+  const lease = { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "token",
+    fencing_token: 31, expires_at: new Date(Date.now() + 600_000).toISOString() };
+  const calls = [];
+  const coordinator = {
+    async acquireLease() { calls.push("acquire"); return lease; },
+    async renewLease() { throw new Error("must not renew"); },
+    async assertLease() { calls.push("assert"); return true; },
+    async reservePublication() { calls.push("reserve"); return { reserved: true, replayed: true, status: "failed",
+      failure_class: "superseded", failure_reason: "A different open task PR owns this Issue." }; },
+    async recordPublication() { calls.push("record"); throw new Error("must not write"); },
+    async releaseLease() { calls.push("release"); return true; },
+  };
+  const expected = { schema_version: 1, state: "existing_open_pr", repository: identity.repository,
+    issue_number: 42, pull_request_number: 777, pull_request_url: "https://github.com/" + identity.repository + "/pull/777",
+    existing_branch: "ai-task/issue-42-123456abcdef", expected_branch: identity.branch,
+    different_candidate_branch: true, no_duplicate_created: true, ci_dispatch_skipped: true };
+  const result = await publishV2CandidateWithSharedCoordinator({ coordinator, identity,
+    async publish(context) {
+      assert.equal(context.reservationStatus, "failed");
+      assert.equal(context.readOnlyReplay, true);
+      assert.equal(context.canCreatePullRequest, false);
+      assert.equal(context.reservation.failure_class, "superseded");
+      return expected;
+    },
+  });
+  assert.deepEqual(result, expected);
+  assert.equal(calls.includes("record"), false);
+  assert.equal(calls.at(-1), "release");
+});
+
+test("V2 superseded replay fails closed when no exact different-branch PR is reconciled", async () => {
+  const identity = { idempotency_key: "1".repeat(64), repository: "X84657465/global-citizen-ai-network",
+    base_branch: "main", base_sha: "2".repeat(40), contract_sha256: "3".repeat(64),
+    target_sha256: "4".repeat(64), branch: "ai-task/issue-42-abcdef123456", patch_sha256: "5".repeat(64) };
+  const calls = [];
+  const coordinator = {
+    async acquireLease() { return { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "token",
+      fencing_token: 32, expires_at: new Date(Date.now() + 600_000).toISOString() }; },
+    async renewLease() { throw new Error("must not renew"); },
+    async assertLease() { return true; },
+    async reservePublication() { return { reserved: true, replayed: true, status: "failed",
+      failure_class: "superseded", failure_reason: "A different open task PR owns this Issue." }; },
+    async recordPublication() { calls.push("record"); throw new Error("must not write"); },
+    async releaseLease() { calls.push("release"); return true; },
+  };
+  await assert.rejects(publishV2CandidateWithSharedCoordinator({ coordinator, identity,
+    async publish(context) {
+      assert.equal(context.readOnlyReplay, true);
+      return { state: "no_pr", different_candidate_branch: false };
+    },
+  }), /could not verify the exact existing different-branch PR/);
+  assert.deepEqual(calls, ["release"]);
+});
+
 test("V2 publication rejects terminal failed reservations and releases the shared lease", async () => {
   const calls=[];
   const identity={idempotency_key:"d".repeat(64),repository:"X84657465/global-citizen-ai-network",base_branch:"main",
