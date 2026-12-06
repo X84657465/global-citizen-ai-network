@@ -685,9 +685,10 @@ test("V2 publication rejects terminal failed reservations and releases the share
     branch:"ai-task/issue-42-abcdef123456",patch_sha256:"1".repeat(64)};
   const coordinator={async acquireLease(){return {acquired:true,scope_key:FACTORY_WORKER_SCOPE,lease_token:"token",fencing_token:14,expires_at:new Date(Date.now()+600_000).toISOString()};},
     async renewLease(){throw new Error("must not renew");},async assertLease(){return true;},
-    async reservePublication(){return {reserved:true,replayed:true,status:"failed"};},async recordPublication(){throw new Error("must not record");},
+    async reservePublication(){return {reserved:true,replayed:true,status:"failed",
+      failure_class:"permanent",failure_reason:"The immutable candidate was rejected."};},async recordPublication(){throw new Error("must not record");},
     async releaseLease(){calls.push("release");return true;}};
-  await assert.rejects(publishV2CandidateWithSharedCoordinator({coordinator,identity,async publish(){throw new Error("must not publish");}}),/durably failed \\(permanent\\)/);
+  await assert.rejects(publishV2CandidateWithSharedCoordinator({coordinator,identity,async publish(){throw new Error("must not publish");}}),/durably failed \(permanent\)/);
   assert.deepEqual(calls,["release"]);
 });
 

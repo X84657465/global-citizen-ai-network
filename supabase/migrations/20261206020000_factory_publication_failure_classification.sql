@@ -73,7 +73,8 @@ begin
       v_failure_class := p_failure_class;
       v_failure_reason := p_failure_reason;
     end if;
-    if v_failure_class not in ('superseded','permanent','recoverable','legacy_unclassified')
+    if v_failure_class is null
+       or v_failure_class not in ('superseded','permanent','recoverable','legacy_unclassified')
        or v_failure_reason is null or btrim(v_failure_reason) = ''
        or char_length(v_failure_reason) > 500 or v_failure_reason ~ '[[:cntrl:]]'
        or p_pull_request_number is not null or p_pull_request_url is not null then
