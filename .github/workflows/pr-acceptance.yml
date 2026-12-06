@@ -639,7 +639,7 @@ jobs:
                   break;
                 }
                 if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
-                    policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
+                    policy.isNoopSkippedWorkflowRun(run, jobs, jobsResponse.data.total_count)) continue;
                 selectedAdmissionRun = run;
                 selectedAdmissionJobs = jobs;
                 break;
