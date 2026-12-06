@@ -7,6 +7,7 @@ import {
   recordCandidateFailure,
   requeueTask,
   reserveTask,
+  supersedeRetryTask,
   transitionTask,
 } from "../lib/agent-factory-state-machine.mjs";
 import { createAgentFactoryController } from "../lib/agent-factory-controller.mjs";
@@ -619,6 +620,291 @@ test("check mode supersedes retry-ready tasks when their source Issue is closed"
   assert.equal(result.outputs.superseded_tasks, 1);
   assert.equal(result.state.tasks["42"].status, "superseded");
   assert.equal(result.state.tasks["42"].next_attempt_at, null);
+});
+
+test("check mode reconciles stale queued workflow failures without touching active, open, or merged candidates", async () => {
+  const initial = createInitialFactoryState(1000);
+  const makeTask = (runId, issue = runId - 123414) => ({
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: { code: "WORKFLOW_FAILURE", summary: "Task workflow failed for issue #" + issue + " in run " + runId + ". Inspect the Actions run logs.", at: new Date(1000).toISOString() },
+    last_success_at: null, lease_id: "gcan-" + runId + "-1", workflow_run_id: String(runId),
+    run_attempt: 1, base_sha: "a".repeat(40),
+  });
+  initial.tasks["42"] = makeTask(123456);
+  initial.tasks["43"] = makeTask(123457);
+  initial.tasks["44"] = makeTask(123458);
+  initial.tasks["45"] = makeTask(123459);
+  initial.tasks["46"] = { ...makeTask(123460), workflow_run_id: undefined };
+  initial.tasks["47"] = makeTask(123461);
+  initial.tasks["48"] = makeTask(123462);
+  initial.tasks["49"] = makeTask(123463);
+  initial.tasks["50"] = makeTask(123464);
+  initial.tasks["51"] = makeTask(123465);
+  initial.tasks["52"] = makeTask(123466, 42);
+  initial.tasks["53"] = makeTask(123467);
+  initial.tasks["53"].last_error.summary =
+    makeTask(123456, 53).last_error.summary;
+
+  const openCandidate = {
+    number: 88, state: "open", body: "<!-- ai-task:45 -->",
+    user: { login: "owner" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    head: { ref: "ai-task/issue-45-abcdef123456", repo: { full_name: "owner/repo" } },
+  };
+  const mergedCandidate = {
+    number: 89, state: "closed", merged: true, body: "<!-- ai-task:49 -->",
+    user: { login: "owner" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    head: { ref: "ai-task/issue-49-abcdef123456", repo: { full_name: "owner/repo" } },
+  };
+  const issueRecords = {
+    42: { number: 42, state: "closed", title: "[AI Task] closed task", user: { login: "owner" } },
+    43: { number: 43, state: "open", title: "[Acceptance Pending] not queue eligible", user: { login: "owner" } },
+    44: { number: 44, state: "open", title: "[AI Task] current trusted task", user: { login: "owner" } },
+  };
+  const api = {
+    async request(path) {
+      if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [openCandidate, mergedCandidate];
+      const runMatch = /\/actions\/runs\/([1-9][0-9]*)$/.exec(path);
+      if (runMatch) {
+        const id = Number(runMatch[1]);
+        if (id === 123461) return {
+          id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+          run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "b".repeat(40),
+        };
+        if (id === 123464 || id === 123465) return {
+          id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+          run_attempt: id === 123464 ? 2 : 1, status: "completed",
+          conclusion: id === 123464 ? "failure" : "success", head_sha: "a".repeat(40),
+        };
+        if (id === 123462) return {
+          id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+          run_attempt: 1, status: "in_progress", conclusion: null, head_sha: "a".repeat(40),
+        };
+        return {
+          id, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+          run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "a".repeat(40),
+        };
+      }
+      const issueMatch = /\/issues\/([1-9][0-9]*)$/.exec(path);
+      if (issueMatch) {
+        const number = Number(issueMatch[1]);
+        if (!issueRecords[number]) throw new Error("Unexpected Issue lookup #" + number);
+        return issueRecords[number];
+      }
+      throw new Error("Unexpected reconciliation request: " + path);
+    },
+  };
+  const store = fakeStore(initial);
+  const controller = createAgentFactoryController({
+    store, repository: "owner/repo", now: () => 2000, api,
+  });
+
+  const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
+
+  assert.equal(result.state.tasks["42"].status, "superseded", "closed source Issue is terminally reconciled");
+  assert.equal(result.state.tasks["43"].status, "queued", "an open Issue remains manually dispatchable without the planner title prefix");
+  assert.equal(result.state.tasks["44"].status, "queued", "open trusted AI Task remains eligible");
+  assert.equal(result.state.tasks["45"].status, "queued", "an open candidate PR blocks orphan supersession");
+  assert.equal(result.state.tasks["46"].status, "queued", "missing exact workflow identity fails closed");
+  assert.equal(result.state.tasks["47"].status, "queued", "a mismatched workflow SHA fails closed");
+  assert.equal(result.state.tasks["48"].status, "queued", "an in-progress workflow cannot be superseded");
+  assert.equal(result.state.tasks["49"].status, "queued", "a merged candidate must not be overwritten by orphan reconciliation");
+  assert.equal(result.outputs.superseded_tasks, 1);
+  assert.equal(result.state.tasks["50"].status, "queued", "a newer attempt is not evidence for the recorded attempt");
+  assert.equal(result.state.tasks["51"].status, "queued", "a successful run is not failure evidence");
+  assert.equal(result.state.tasks["52"].status, "queued", "evidence for another Issue cannot supersede this task");
+  assert.equal(result.state.tasks["53"].status, "queued", "a retained failure summary from a previous run cannot supersede this task");
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 9);
+  assert.equal(result.outputs.pending_tasks, 11);
+});
+
+
+test("queued reconciliation isolates one Issue lookup failure and continues later tasks", async () => {
+  const state = createInitialFactoryState(1000);
+  const makeTask = (issue, runId) => ({
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: { code: "WORKFLOW_FAILURE", summary: "Task workflow failed for issue #" + issue + " in run " + runId + ". Inspect the Actions run logs.", at: new Date(1000).toISOString() },
+    last_success_at: null, workflow_run_id: String(runId), run_attempt: 1, base_sha: "a".repeat(40),
+  });
+  state.tasks["42"] = makeTask(42, 123456);
+  state.tasks["43"] = makeTask(43, 123457);
+  const calls = [];
+  const api = { async request(path) {
+    calls.push(path);
+    if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [];
+    const run = /\/actions\/runs\/(\d+)$/.exec(path);
+    if (run) return { id: Number(run[1]), path: ".github/workflows/agent-task-preflight.yml", event: "issues", run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "a".repeat(40) };
+    if (path === "/repos/owner/repo/issues/42") throw new Error("temporary Issue API failure");
+    if (path === "/repos/owner/repo/issues/43") return { number: 43, state: "closed" };
+    throw new Error("Unexpected request: " + path);
+  }};
+  const store = fakeStore(state);
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 2000, api });
+  const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.state.tasks["43"].status, "superseded");
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 1);
+});
+
+test("queued reconciliation propagates GitHub rate limits instead of swallowing cooldown signals", async () => {
+  const state = createInitialFactoryState(1000);
+  state.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: { code: "WORKFLOW_FAILURE", summary: "Task workflow failed for issue #42 in run 123456. Inspect the Actions run logs.", at: new Date(1000).toISOString() },
+    last_success_at: null, workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  };
+  const rateLimit = Object.assign(new Error("API rate limit exceeded"), { rateLimited: true, retryAfter: 60 });
+  const api = { async request(path) {
+    if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [];
+    if (path === "/repos/owner/repo/actions/runs/123456") throw rateLimit;
+    throw new Error("Unexpected request: " + path);
+  }};
+  const controller = createAgentFactoryController({ store: fakeStore(state), repository: "owner/repo", now: () => 2000, api });
+  await assert.rejects(controller.run({ AGENT_FACTORY_MODE: "check" }), error => error === rateLimit);
+});
+
+test("queued reconciliation preserves an open Issue for manual dispatch when trust evidence is incomplete", async () => {
+  const state = createInitialFactoryState(1000);
+  state.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: { code: "WORKFLOW_FAILURE", summary: "Task workflow failed for issue #42 in run 123456. Inspect the Actions run logs.", at: new Date(1000).toISOString() },
+    last_success_at: null, workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  };
+  const api = { async request(path) {
+    if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [];
+    if (path === "/repos/owner/repo/actions/runs/123456") return { id: 123456, path: ".github/workflows/agent-task-preflight.yml", event: "issues", run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "a".repeat(40) };
+    if (path === "/repos/owner/repo/issues/42") return { number: 42, state: "open", title: "[AI Task] potentially trusted but missing author" };
+    throw new Error("Unexpected request: " + path);
+  }};
+  const result = await createAgentFactoryController({ store: fakeStore(state), repository: "owner/repo", now: () => 2000, api }).run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 0, "open Issues are retained without being classified as blocked");
+});
+
+test("queued reconciliation refreshes PR inventory before superseding an orphan task", async () => {
+  const state = createInitialFactoryState(1000);
+  state.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: { code: "WORKFLOW_FAILURE", summary: "Task workflow failed for issue #42 in run 123456. Inspect the Actions run logs.", at: new Date(1000).toISOString() },
+    last_success_at: null, workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  };
+  let inventoryCalls = 0;
+  const candidate = {
+    number: 88, state: "open", body: "<!-- ai-task:42 -->", user: { login: "owner" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    head: { ref: "ai-task/issue-42-abcdef123456", repo: { full_name: "owner/repo" } },
+  };
+  const api = { async request(path) {
+    if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") {
+      inventoryCalls += 1;
+      return inventoryCalls === 1 ? [] : [candidate];
+    }
+    if (path === "/repos/owner/repo/actions/runs/123456") return { id: 123456, path: ".github/workflows/agent-task-preflight.yml", event: "issues", run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "a".repeat(40) };
+    if (path === "/repos/owner/repo/issues/42") return { number: 42, state: "closed" };
+    throw new Error("Unexpected request: " + path);
+  }};
+  const result = await createAgentFactoryController({ store: fakeStore(state), repository: "owner/repo", now: () => 2000, api }).run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(inventoryCalls, 2);
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 1);
+});
+
+test("queued reconciliation re-reads a linked closed PR immediately before superseding", async () => {
+  const state = createInitialFactoryState(1000);
+  state.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: { code: "WORKFLOW_FAILURE", summary: "Task workflow failed for issue #42 in run 123456. Inspect the Actions run logs.", at: new Date(1000).toISOString() },
+    last_success_at: null, workflow_run_id: "123456", run_attempt: 1, base_sha: "a".repeat(40),
+  };
+  const listedClosedPull = {
+    number: 88, state: "closed", merged: false, body: "<!-- ai-task:42 -->",
+    user: { login: "owner" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    head: { ref: "ai-task/issue-42-abcdef123456", repo: { full_name: "owner/repo" } },
+  };
+  const reopenedPull = { ...listedClosedPull, state: "open" };
+  const calls = [];
+  const api = { async request(path) {
+    calls.push(path);
+    if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [listedClosedPull];
+    if (path === "/repos/owner/repo/actions/runs/123456") return {
+      id: 123456, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+      run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "a".repeat(40),
+    };
+    if (path === "/repos/owner/repo/issues/42") return { number: 42, state: "closed" };
+    if (path === "/repos/owner/repo/pulls/88") return reopenedPull;
+    throw new Error("Unexpected request: " + path);
+  }};
+  const result = await createAgentFactoryController({
+    store: fakeStore(state), repository: "owner/repo", now: () => 2000, api,
+  }).run({ AGENT_FACTORY_MODE: "check" });
+  assert.ok(calls.includes("/repos/owner/repo/pulls/88"));
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.outputs.superseded_tasks, 0);
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 1);
+});
+
+test("queued reconciliation advances a durable cursor so blocked early records cannot starve later tasks", async () => {
+  const state = createInitialFactoryState(1000);
+  for (let issue = 1; issue <= 101; issue += 1) {
+    const runId = 200000 + issue;
+    state.tasks[String(issue)] = {
+      status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+      quarantined: false, next_attempt_at: null,
+      last_error: { code: "WORKFLOW_FAILURE", summary: "Task workflow failed for issue #" + issue + " in run " + runId + ". Inspect the Actions run logs.", at: new Date(1000).toISOString() },
+      last_success_at: null, workflow_run_id: String(runId), run_attempt: 1, base_sha: "a".repeat(40),
+    };
+  }
+  const api = { async request(path) {
+    if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [];
+    const run = /\/actions\/runs\/(\d+)$/.exec(path);
+    if (run) {
+      const id = Number(run[1]);
+      if (id === 200101) return { id, path: ".github/workflows/agent-task-preflight.yml", event: "issues", run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "a".repeat(40) };
+      throw new Error("transient workflow lookup failure for " + id);
+    }
+    if (path === "/repos/owner/repo/issues/101") return { number: 101, state: "closed" };
+    throw new Error("Unexpected request: " + path);
+  }};
+  const store = fakeStore(state);
+  const controller = createAgentFactoryController({ store, repository: "owner/repo", now: () => 2000, api });
+  const first = await controller.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(first.state.tasks["101"].status, "queued");
+  assert.equal(first.state.system.queued_reconciliation_cursor, 100);
+  assert.equal(first.state.state_version, state.state_version + 1);
+  assert.equal(first.state.updated_at, new Date(2000).toISOString());
+  const reread = await store.read();
+  assert.equal(reread.state.state_version, first.state.state_version);
+  assert.equal(reread.state.system.queued_reconciliation_cursor, 100);
+  const second = await controller.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(second.state.tasks["101"].status, "superseded");
+});
+
+test("superseding a workflow-failed retry-queued candidate clears its candidate status", () => {
+  const state = createInitialFactoryState(1000);
+  state.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 1,
+    candidate_status: "retry_queued", quarantined: false, next_attempt_at: null,
+    last_error: {
+      code: "WORKFLOW_FAILURE",
+      summary: "candidate retry workflow failed",
+      at: new Date(1000).toISOString(),
+    },
+    last_success_at: null,
+  };
+
+  const next = supersedeRetryTask(state, 42, 2000);
+
+  assert.equal(next.tasks["42"].status, "superseded");
+  assert.equal(next.tasks["42"].candidate_status, undefined);
+  assert.deepEqual(next.tasks["42"].last_error, state.tasks["42"].last_error);
 });
 
 test("check mode supersedes a closed candidate retry and preserves failure history", async () => {
@@ -2771,4 +3057,68 @@ test("check resumes the same durably recorded draft PR after publication confirm
   const replay = await controller.run({AGENT_FACTORY_MODE:"check"});
   assert.equal(replay.outputs.recovery_candidate_pr_number,"");
   assert.equal(calls.length,0);
+});
+
+test("check mode blocks stale queued workflow reconciliation while another task owns the active lease", async () => {
+  const initial = reserveTask(createInitialFactoryState(1000), {
+    issue_number: 99,
+    lease_id: "active-task-lease",
+    lease_owner: "worker",
+    workflow_run_id: "765432",
+    run_attempt: 1,
+    base_sha: "a".repeat(40),
+  }, 1000);
+  initial.tasks["42"] = {
+    status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
+    quarantined: false, next_attempt_at: null,
+    last_error: {
+      code: "WORKFLOW_FAILURE",
+      summary: "Task workflow failed for issue #42 in run 123456. Inspect the Actions run logs.",
+      at: new Date(1000).toISOString(),
+    },
+    last_success_at: null,
+    workflow_run_id: "123456",
+    run_attempt: 1,
+    base_sha: "b".repeat(40),
+  };
+  const calls = [];
+  const api = { async request(path) {
+    calls.push(path);
+    if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [];
+    if (path === "/repos/owner/repo/actions/runs/123456") return {
+      id: 123456, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+      run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "b".repeat(40),
+    };
+    if (path === "/repos/owner/repo/issues/42") return {
+      number: 42, state: "closed", title: "[AI Task] closed task", user: { login: "owner" },
+    };
+    throw new Error("Unexpected request: " + path);
+  }};
+  const store = fakeStore(initial);
+  const controller = createAgentFactoryController({
+    store, repository: "owner/repo", now: () => 2000, api,
+  });
+
+  const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
+
+  assert.equal(result.state.active_task.issue_number, 99);
+  assert.equal(result.state.tasks["42"].status, "queued");
+  assert.equal(result.outputs.superseded_tasks, 0);
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 1);
+  assert.equal(store.writes, 0, "blocked reconciliation must not mutate durable state");
+  assert.deepEqual(calls, [], "an active lease must prevent even reading reconciliation evidence");
+
+  const withoutLease = structuredClone(initial);
+  withoutLease.active_task = null;
+  delete withoutLease.tasks["99"];
+  const unleasedStore = fakeStore(withoutLease);
+  const unleasedController = createAgentFactoryController({
+    store: unleasedStore, repository: "owner/repo", now: () => 2000, api,
+  });
+  const unleasedResult = await unleasedController.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(unleasedResult.state.tasks["42"].status, "superseded",
+    "the same valid failure evidence must reconcile when no task owns the active lease");
+  assert.equal(unleasedResult.outputs.superseded_tasks, 1);
+  assert.ok(calls.includes("/repos/owner/repo/actions/runs/123456"));
+  assert.ok(calls.includes("/repos/owner/repo/issues/42"));
 });
