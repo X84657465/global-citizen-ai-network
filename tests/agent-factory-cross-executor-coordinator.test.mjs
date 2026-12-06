@@ -599,7 +599,7 @@ test("V2 publication reserves before remote writes, checkpoints the branch, then
     async renewLease() { return { renewed: true, expires_at: new Date(Date.now()+600_000).toISOString() }; },
     async assertLease(value) { assert.equal(value.fencing_token, 11); return true; },
     async reservePublication(value,key,hash,payload) { order.push("reserve"); assert.equal(value,lease); assert.equal(key,identity.idempotency_key);
-      assert.match(hash,/^[a-f0-9]{64}$/); assert.deepEqual(payload,{...identity,state:"prepared"}); return { reserved:true,replayed:false,status }; },
+      assert.match(hash,/^[a-f0-9]{64}$/); assert.deepEqual(payload,{...identity,state:"prepared"}); return { reserved:true,replayed:status !== "reserved",status,...(status === "reserved" ? {} : {branch_name:identity.branch,commit_sha:"f".repeat(40)}) }; },
     async recordPublication(value,key,next,branch,number,commit,url) { order.push("record:"+next); assert.equal(value,lease); assert.equal(key,identity.idempotency_key);
       if(next==="branch_created"){assert.equal(branch,identity.branch);assert.equal(number,null);assert.equal(commit,"f".repeat(40));assert.equal(url,null);}
       else {assert.equal(next,"published");assert.equal(branch,identity.branch);assert.equal(number,777);assert.equal(commit,"f".repeat(40));assert.equal(url,"https://github.com/X84657465/global-citizen-ai-network/pull/777");}
