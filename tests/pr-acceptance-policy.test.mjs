@@ -1881,4 +1881,18 @@ test("trusted admission discovery records invalid selected identity as HOLD inst
   assert.match(evaluationBlock, /evaluation\.failures\.push\(\{ code: 'CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID'/);
   assert.match(source, /if \(!evaluation\.accepted\) \{/);
   assert.doesNotMatch(source, /throw new Error\('Selected trusted candidate admission run has incomplete or incompatible branch\/repository identity\.'\)/);
+
+  const identityFailureStart = source.indexOf("if (candidateAdmissionIdentityFailure) {", evaluationAt);
+  const identityFailureEnd = source.indexOf("if (candidateAdmissionJobsFailure)", identityFailureStart);
+  assert.ok(identityFailureStart >= 0 && identityFailureEnd > identityFailureStart,
+    "identity failure must be applied after evaluation and before HOLD publication");
+  const applyIdentityFailure = new Function("evaluation", "candidateAdmissionIdentityFailure",
+    source.slice(identityFailureStart, identityFailureEnd));
+  const previouslyAccepted = { accepted: true, failures: [] };
+  applyIdentityFailure(previouslyAccepted, "Selected admission identity is invalid.");
+  assert.equal(previouslyAccepted.accepted, false);
+  assert.ok(previouslyAccepted.failures.some(item => item.code === "CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID"));
+  const validControl = { accepted: true, failures: [] };
+  applyIdentityFailure(validControl, null);
+  assert.equal(validControl.accepted, true, "valid identity must preserve the prior evaluation decision");
 });
