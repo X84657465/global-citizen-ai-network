@@ -540,6 +540,10 @@ test("V2 Issue reservation shares the worker fence and checks for an existing lo
       calls.push(["intent", value.fencing_token, issueNumber]);
       return { reserved: false, replayed: false, payload: null };
     },
+    async reserveV2IssueIntent(value, issueNumber, payload) {
+      calls.push(["reserve_intent", value.fencing_token, issueNumber, payload]);
+      return { reserved: true, replayed: false, payload };
+    },
     async releaseLease(value) {
       calls.push(["release", value.fencing_token]);
       return true;
@@ -555,6 +559,8 @@ test("V2 Issue reservation shares the worker fence and checks for an existing lo
     ["acquire", FACTORY_WORKER_SCOPE, 300_000],
     ["assert", 9],
     ["intent", 9, 42],
+    ["reserve_intent", 9, 42, { schema_version: 1, kind: "v2-issue-reservation",
+      repository: "X84657465/global-citizen-ai-network", issue_number: 42 }],
     ["assert", 9],
     ["reserve"],
     ["assert", 9],
