@@ -805,3 +805,31 @@ test("V2 publication replay requires and forwards the immutable branch checkpoin
     async publish() { throw new Error("must not publish without the checkpoint identity"); },
   }), /immutable publication branch identity/);
 });
+
+
+test("V2 Issue reservation does not repeat GitHub writes when the durable claim is replayed", async () => {
+  const lease = { acquired: true, scope_key: FACTORY_WORKER_SCOPE, lease_token: "lease-token", fencing_token: 41 };
+  let reserveCalls = 0;
+  let releaseCalls = 0;
+  const coordinator = {
+    async acquireLease() { return lease; },
+    async assertLease() { return true; },
+    async getIssueIntakeIntent() { return { reserved: false, replayed: false, payload: null }; },
+    async reserveV2IssueIntent(_lease, issueNumber) {
+      return { reserved: true, replayed: true, payload: {
+        schema_version: 1, kind: "v2-issue-reservation",
+        repository: "X84657465/global-citizen-ai-network", issue_number: issueNumber,
+      } };
+    },
+    async releaseLease() { releaseCalls += 1; return true; },
+  };
+
+  await assert.rejects(reserveV2IssueWithSharedCoordinator({
+    coordinator,
+    issueNumber: 42,
+    reserve: async () => { reserveCalls += 1; },
+  }), /already exists; refusing to repeat GitHub state mutation without read-only reconciliation/);
+
+  assert.equal(reserveCalls, 0);
+  assert.equal(releaseCalls, 1);
+});
