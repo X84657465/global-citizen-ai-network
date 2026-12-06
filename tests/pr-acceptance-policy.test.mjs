@@ -1296,6 +1296,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
     `return (async () => {
       let candidateAdmissionIdentityFailure = null;
       let candidateAdmissionJobsFailure = null;
+      const normalizeWorkflowPath = path => typeof path === "string" ? path.replace(/@.*$/, "") : null;
+      const admissionWorkflow = { path: ".github/workflows/factory-candidate-admission.yml" };
       ${liveWorkflow.slice(selectionStart, selectionEnd)}
       return { selectedAdmissionRun, selectedAdmissionJobs, candidateAdmissionIdentityFailure, candidateAdmissionJobsFailure };
     })();`
@@ -1887,6 +1889,7 @@ test("trusted admission discovery records invalid selected identity as HOLD inst
     "admissionRuns", "policy", "admissionIdentity", "github", "owner", "repo",
     "let candidateAdmissionIdentityFailure = null;\n" +
       "let candidateAdmissionJobsFailure = null;\n" +
+      "      const normalizeWorkflowPath = path => typeof path === \"string\" ? path.replace(/@.*$/, \"\") : null;\n      const admissionWorkflow = { path: \".github/workflows/factory-candidate-admission.yml\" };\n" +
       source.slice(start, liveEnd) +
       "\nreturn { selectedAdmissionRun, candidateAdmissionIdentityFailure, candidateAdmissionJobsFailure }; "
   );
