@@ -43,6 +43,8 @@ test("smoke cannot reserve real issues or write another attempt's scope", () => 
 test("trusted main preflight can access the worker scope but not smoke or arbitrary RPCs", () => {
   assert.equal(factoryWorkflowRole(worker), "worker");
   assert.equal(factoryActionAuthorized(worker, "issue_intake_intent", workerScope), true);
+  assert.equal(factoryActionAuthorized(worker, "reserve_v2_issue_intent", workerScope), true);
+  assert.equal(factoryActionAuthorized(worker, "reserve_v2_issue_intent", smokeScope), false);
   assert.equal(factoryActionAuthorized(worker, "persist_state", smokeScope), false);
   assert.equal(factoryActionAuthorized(worker, "constructor", workerScope), false);
 });
