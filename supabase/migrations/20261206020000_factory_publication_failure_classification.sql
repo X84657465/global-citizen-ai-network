@@ -23,6 +23,8 @@ alter table factory_control.publication_intents
     check ((status = 'failed' and failure_class is not null and failure_reason is not null) or
            (status <> 'failed' and failure_class is null and failure_reason is null));
 
+drop function if exists public.factory_record_publication(text,text,uuid,uuid,bigint,text,text,text,integer,text,text);
+
 create or replace function public.factory_record_publication(
   p_scope_key text, p_owner_id text, p_request_id uuid, p_lease_token uuid,
   p_fencing_token bigint, p_idempotency_key text, p_status text,
