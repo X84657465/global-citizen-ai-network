@@ -1547,7 +1547,7 @@ test("post-publication dispatch runs only for exact live candidate identity", as
         calls.push(request);
       } },
     },
-  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}}, {setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
+  }, {repo:{owner:"owner",repo:"repo"},runId:123456,runAttempt:2}, {env:{...env,...overrides}}, {setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
   await execute(pull);
   assert.deepEqual(calls, [{owner:"owner",repo:"repo",event_type:"ai-task-ci",client_payload:{pull_request_number:88,head_sha:sha,head_ref:ref}}]);
   calls.length = 0;
@@ -1593,7 +1593,7 @@ test("candidate dispatch receipts distinguish proven pre-send failure from ambig
         pulls: { get: async () => ({ data: pull }) },
         repos: { createDispatchEvent: async () => { throw Object.assign(new Error("injected network failure"), { code }); } },
       },
-    }, { repo: { owner:"owner", repo:"repo" } }, { env },
+    }, { repo: { owner:"owner", repo:"repo" }, runId:123456, runAttempt:2 }, { env },
     { setOutput:(key,value)=>{outputs[key]=value;}, warning(){}, setFailed:message=>failures.push(message) });
     return {outputs,failures};
   };
@@ -1728,7 +1728,7 @@ test("candidate dispatch gives each API request a separate bounded abort signal"
       repos:{createDispatchEvent:async({client_payload,request})=>{
         check(request,client_payload.pull_request_number,"dispatch");calls.push(client_payload.pull_request_number);
       }},
-    }},{repo:{owner:"owner",repo:"repo"}},{env:{
+    }},{repo:{owner:"owner",repo:"repo"},runId:123456,runAttempt:2},{env:{
       GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
       RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:recoveryRef,
     }},signalFactory,{setOutput(){},warning(message){warnings.push(message)},setFailed(message){throw new Error(message)}}),/1 candidate dispatch/);
@@ -1756,7 +1756,7 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
     }},
     repos:{createDispatchEvent:async({client_payload})=>{dispatched.push(client_payload.pull_request_number);if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Object.assign(Error("injected failure"),responseStatus===null?{}:
         {status:responseStatus,response:{status:responseStatus}})}},
-  }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},
+  }},{repo:{owner:"owner",repo:"repo"},runId:123456,runAttempt:2},{env:{...env,...overrides}},
     {setOutput:(key,value)=>{
       const prior=outputs.findIndex(([name])=>name===key);
       if(prior>=0) outputs[prior][1]=value;
