@@ -304,6 +304,41 @@ test("enforces legal state transitions and releases terminal leases", () => {
   assert.equal(state.tasks["42"].head_sha, "b".repeat(40));
 });
 
+test("awaiting_ci transition atomically records the exact draft recovery dispatch reservation", () => {
+  const leaseId = "lease-draft-recovery";
+  let state = reserveTask(createInitialFactoryState(1000), metadata({lease_id:leaseId}), 1000);
+  for (const [next, at] of [
+    ["preparing", 1100], ["planning", 1200], ["patching", 1300],
+    ["sandbox_testing", 1400], ["publishing", 1500],
+    ["draft_pr_created", 1600],
+  ]) {
+    state = move(state, 42, next,
+      next === "draft_pr_created" ? {head_sha:"b".repeat(40),pull_request_number:88} : {}, at);
+  }
+  const version = state.state_version;
+  const reservation = {run_id:"900001",run_attempt:2,base_sha:"c".repeat(40)};
+  state = move(state, 42, "awaiting_ci", {dispatch_reservation:reservation}, 1700);
+  assert.equal(state.state_version, version + 1,
+    "the state transition and exact dispatch reservation must be one durable mutation");
+  assert.equal(state.tasks["42"].candidate_dispatch_retry_at, new Date(1700).toISOString());
+  assert.deepEqual(state.tasks["42"].candidate_dispatch_retry_run, reservation);
+  assert.equal(state.tasks["42"].status, "awaiting_ci");
+  assert.equal(state.active_task, null);
+
+  let invalid = reserveTask(createInitialFactoryState(1000), metadata({lease_id:leaseId}), 1000);
+  for (const [next, at] of [
+    ["preparing", 1100], ["planning", 1200], ["patching", 1300],
+    ["sandbox_testing", 1400], ["publishing", 1500],
+    ["draft_pr_created", 1600],
+  ]) {
+    invalid = move(invalid, 42, next,
+      next === "draft_pr_created" ? {head_sha:"b".repeat(40),pull_request_number:88} : {}, at);
+  }
+  assert.throws(() => move(invalid, 42, "awaiting_ci", {
+    dispatch_reservation:{run_id:"invalid",run_attempt:2,base_sha:"c".repeat(40)},
+  }, 1700), /Candidate publication metadata/);
+});
+
 test("counts each task failure event once and quarantines after three distinct attempts", () => {
   let state = createInitialFactoryState(1000);
   state = reserveTask(state, metadata(), 1500);
