@@ -836,6 +836,7 @@ test("restart recovers one durable reservation when the shared lease expires aft
       lease_token: "fixture", fencing_token: 5 }),
     assertLease: async () => ++asserts < 3,
     getIssueIntakeIntent: async () => ({ reserved: false, replayed: false, payload: null }),
+    reserveV2IssueIntent: async (_lease, issueNumber, payload) => ({ reserved: true, replayed: false, payload: { ...payload, issue_number: issueNumber } }),
     releaseLease: async () => { releases += 1; },
   };
   await assert.rejects(reserveV2IssueWithSharedCoordinator({
