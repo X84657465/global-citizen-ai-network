@@ -1318,14 +1318,26 @@ test("post-merge audit selects a valid historical admission on page two after 10
     [successfulRun.id, [{ name: "trusted job", status: "completed", conclusion: "success" }]]
   ]);
   const github = { rest: { actions: {
-    listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: jobsByRun.get(run_id) || [] } })
+    listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: jobsByRun.get(run_id) || [] } }),
+    getWorkflowRun: async ({ run_id }) => ({ data: {
+      ...associated, id: run_id, run_attempt: 1, event: "pull_request_target",
+      head_sha: associatedIdentity.headSha, head_branch: associatedIdentity.headRef,
+      repository: { id: associatedIdentity.baseRepoId },
+      head_repository: { id: associatedIdentity.headRepoId },
+      pull_requests: [{
+        number: associatedIdentity.prNumber,
+        head: { sha: associatedIdentity.headSha, ref: associatedIdentity.headRef, repo: { id: associatedIdentity.headRepoId } },
+        base: { ref: associatedIdentity.baseRef, sha: associatedIdentity.baseSha, repo: { id: associatedIdentity.baseRepoId } }
+      }]
+    } })
   } } };
   const policy = { matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun };
   const invalidIdentity = await selectLiveAdmission([titleOnly, noOpRun, successfulRun],
     associatedIdentity, policy, github, "owner", "repo");
-  assert.equal(invalidIdentity.selectedAdmissionRun, titleOnly,
-    "conflicting newest attempt stays authoritative");
-  assert.match(invalidIdentity.candidateAdmissionIdentityFailure, /incomplete or incompatible/);
+  assert.equal(invalidIdentity.selectedAdmissionRun?.id, titleOnly.id,
+    "the selected run remains authoritative even when the collection omits duplicate identity fields");
+  assert.equal(invalidIdentity.candidateAdmissionIdentityFailure, null,
+    "the individual run resource supplies the authoritative exact identity");
   const selected = await selectLiveAdmission(
     [noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
   );
