@@ -1358,6 +1358,14 @@ jobs:
             if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(attempt) || attempt < 1) {
               throw new Error("Invalid dispatch receipt run identity");
             }
+            const receipts = [];
+            const failures = [];
+            const receiptPrefix = 'factory-dispatch-v1-r' + runId + '-a' + attempt + '-';
+            const updateReceipt = () => core.setOutput('receipt_name', receiptPrefix + receipts.join('--'));
+            // Persist an empty, attempt-scoped receipt before the first candidate
+            // lookup or dispatch. If the job fails before any POST, recovery can
+            // prove this attempt did not dispatch a candidate.
+            updateReceipt();
             // Partial Actions reruns can reuse successful upstream job outputs.
             // Only the attempt that produced the durable publication/reservation
             // may dispatch it. Do not authorize an older output by today's job context.
@@ -1417,8 +1425,6 @@ jobs:
                 return {kind: 'u'};
               }
             };
-            const receipts = [];
-            const failures = [];
             for (const [number, {sha, ref, staleOrigin}] of candidates) {
               try {
                 if (staleOrigin) throw new Error('Stale or missing candidate dispatch origin; reconcile the producing attempt before retrying.');
@@ -1435,10 +1441,13 @@ jobs:
                 failures.push({number, message: String(error?.message || error).slice(0, 500)});
                 core.warning('Candidate PR #' + number + ' dispatch failed: ' + String(error?.message || error));
               }
+              // Keep the durable artifact name synchronized after each candidate,
+              // so a later candidate failure cannot erase earlier p/u evidence.
+              updateReceipt();
             }
             // p = accepted; u = delivery unknown; n = proven not sent and retryable.
             // Only p/u fence duplicate recovery for the exact candidate.
-            core.setOutput('receipt_name', 'factory-dispatch-v1-r' + runId + '-a' + attempt + '-' + receipts.join('--'));
+            updateReceipt();
             core.setOutput('dispatch_failed', failures.length ? 'true' : 'false');
             core.setOutput('dispatch_failure_count', String(failures.length));
             if (failures.length) core.setFailed(failures.length + ' candidate dispatch(es) failed or have unknown delivery; receipt records both accepted and unknown candidates.');
