@@ -56,5 +56,5 @@ test("the workflow classifier and controller consume the persisted stale-base co
 
 test("publisher persists Retry-After for rate limits that escape before coordinator publication", () => {
   const publisher = readFileSync(new URL("../scripts/publish-agent-patch.mjs", import.meta.url), "utf8");
-  assert.match(publisher, /main\\(\\)\\.catch\\(\\(error\\) => \\{[\\s\\S]*?if \\(error\\?\\.rateLimited === true\\) \\{[\\s\\S]*?persistApiCooldownDeadline\\(error\\)/);
+  assert.match(publisher, /main\(\)\.catch\(\(error\) => \{[\s\S]*?if \(error\?\.rateLimited === true\) \{[\s\S]*?persistApiCooldownDeadline\(error\)/);
 });
