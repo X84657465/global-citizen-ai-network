@@ -644,17 +644,44 @@ jobs:
                 selectedAdmissionJobs = jobs;
                 break;
               }
-              // Validate the controlling attempt after selection, so incomplete
-              // or conflicting metadata cannot promote an older successful run.
-              if (!candidateAdmissionIdentityFailure && selectedAdmissionRun &&
-                  (!Number.isSafeInteger(admissionIdentity.headRepoId) ||
-                   !Number.isSafeInteger(admissionIdentity.baseRepoId) ||
-                   admissionIdentity.headRepoId !== admissionIdentity.baseRepoId ||
-                   selectedAdmissionRun.head_branch !== admissionIdentity.headRef ||
-                   selectedAdmissionRun.repository?.id !== admissionIdentity.baseRepoId ||
-                   selectedAdmissionRun.head_repository?.id !== admissionIdentity.headRepoId)) {
-                candidateAdmissionIdentityFailure = 'Selected trusted candidate admission run has incomplete or incompatible branch/repository identity.';
+              // The workflow-runs collection can omit duplicate identity fields and PR
+              // associations. Fetch the individual run resource for authoritative identity;
+              // never fall back to an older run if this lookup is incomplete or conflicts.
+              if (selectedAdmissionRun && !candidateAdmissionJobsFailure) {
+                try {
+                  const detailResponse = await github.rest.actions.getWorkflowRun({
+                    owner, repo, run_id: selectedAdmissionRun.id
+                  });
+                  const detailedRun = detailResponse.data;
+                  const detailedPulls = Array.isArray(detailedRun?.pull_requests)
+                    ? detailedRun.pull_requests : [];
+                  const exactPulls = detailedPulls.filter(candidate =>
+                    candidate.number === admissionIdentity.prNumber &&
+                    candidate.head?.sha === admissionIdentity.headSha &&
+                    candidate.head?.ref === admissionIdentity.headRef &&
+                    candidate.head?.repo?.id === admissionIdentity.headRepoId &&
+                    candidate.base?.ref === admissionIdentity.baseRef &&
+                    candidate.base?.sha === admissionIdentity.baseSha &&
+                    candidate.base?.repo?.id === admissionIdentity.baseRepoId
+                  );
+                  if (detailedRun?.id !== selectedAdmissionRun.id ||
+                      detailedRun?.run_attempt !== selectedAdmissionRun.run_attempt ||
+                      detailedRun?.head_sha !== admissionIdentity.headSha ||
+                      detailedRun?.event !== 'pull_request_target' ||
+                      normalizeWorkflowPath(detailedRun?.path) !== admissionWorkflow.path ||
+                      detailedRun?.head_branch !== admissionIdentity.headRef ||
+                      detailedRun?.repository?.id !== admissionIdentity.baseRepoId ||
+                      detailedRun?.head_repository?.id !== admissionIdentity.headRepoId ||
+                      exactPulls.length !== 1) {
+                    candidateAdmissionIdentityFailure = 'Selected trusted candidate admission detail has incomplete or incompatible exact PR, SHA, branch, repository, event, workflow, or attempt identity.';
+                  } else {
+                    selectedAdmissionRun = detailedRun;
+                  }
+                } catch {
+                  candidateAdmissionIdentityFailure = 'Unable to retrieve authoritative detail for the selected trusted admission attempt.';
+                }
               }
+              // Do not substitute a prior successful attempt when authoritative detail is missing.
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
                 workflowPath: admissionWorkflow.path, event: 'pull_request_target',
