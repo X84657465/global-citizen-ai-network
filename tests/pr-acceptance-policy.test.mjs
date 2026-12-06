@@ -1356,15 +1356,16 @@ test("post-merge audit selects a valid historical admission on page two after 10
   };
   const botSelection = await selectLiveAdmission([botRun, successfulRun],
     associatedIdentity, policy, github, "owner", "repo");
-  assert.equal(botSelection.selectedAdmissionRun?.id, botRun.id,
-    "a non-owner actor with zero jobs is not proof of a no-op");
+  assert.equal(botSelection.selectedAdmissionRun?.id, successfulRun.id,
+    "a known non-owner actor cannot create a trusted admission attempt or mask owner evidence");
+  assert.equal(botSelection.selectedAdmissionJobs[0]?.conclusion, "success");
   const newerFailedRun = { ...botRun, id: 48, conclusion: "failure" };
   jobsByRun.set(newerFailedRun.id, [{ name: "trusted job", status: "completed", conclusion: "failure" }]);
   const newerFailedSelection = await selectLiveAdmission([newerFailedRun, successfulRun],
     associatedIdentity, policy, github, "owner", "repo");
-  assert.equal(newerFailedSelection.selectedAdmissionRun?.id, newerFailedRun.id,
-    "a newer executed attempt must not be hidden because of the triggering actor");
-  assert.equal(newerFailedSelection.selectedAdmissionJobs[0]?.conclusion, "failure");
+  assert.equal(newerFailedSelection.selectedAdmissionRun?.id, successfulRun.id,
+    "a non-owner run cannot execute the owner-gated candidate job and must not mask owner evidence");
+  assert.equal(newerFailedSelection.selectedAdmissionJobs[0]?.conclusion, "success");
 
   const ownerStartupFailure = {
     ...associated, id: 47, actor: { login: "owner" },
