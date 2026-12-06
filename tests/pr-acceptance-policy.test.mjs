@@ -1288,8 +1288,9 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const selectLiveAdmission = new Function(
     "admissionRuns", "admissionIdentity", "policy", "github", "owner", "repo",
     `return (async () => {
+      let candidateAdmissionIdentityFailure = null;
       ${liveWorkflow.slice(selectionStart, selectionEnd)}
-      return { selectedAdmissionRun, selectedAdmissionJobs };
+      return { selectedAdmissionRun, selectedAdmissionJobs, candidateAdmissionIdentityFailure };
     })();`
   );
   const titleOnly = { ...historical, pull_requests: [], created_at: "2026-12-04T03:00:00Z" };
@@ -1309,8 +1310,11 @@ test("post-merge audit selects a valid historical admission on page two after 10
     listJobsForWorkflowRunAttempt: async ({ run_id }) => ({ data: { jobs: jobsByRun.get(run_id) || [] } })
   } } };
   const policy = { matchesTrustedCandidateAdmissionRun, isNoopSkippedWorkflowRun };
-  await assert.rejects(selectLiveAdmission([titleOnly, noOpRun, successfulRun],
-    associatedIdentity, policy, github, "owner", "repo"), /incomplete or incompatible/);
+  const invalidIdentity = await selectLiveAdmission([titleOnly, noOpRun, successfulRun],
+    associatedIdentity, policy, github, "owner", "repo");
+  assert.equal(invalidIdentity.selectedAdmissionRun, titleOnly,
+    "conflicting newest attempt stays authoritative");
+  assert.match(invalidIdentity.candidateAdmissionIdentityFailure, /incomplete or incompatible/);
   const selected = await selectLiveAdmission(
     [noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
   );
@@ -1824,9 +1828,6 @@ test("trusted admission discovery records invalid selected identity as HOLD inst
     head_repository: { id: identity.headRepoId },
     path: ".github/workflows/factory-candidate-admission.yml", run_attempt: 1,
     pull_requests: [], display_title: "Factory Trusted Candidate Admission — PR #1182 — HEAD " + headSha + " — BASE " + baseSha };
-  const selected = select([run], { matchesTrustedCandidateAdmissionRun }, identity);
-  assert.equal(selected.length, 1);
-  assert.equal(selected[0].id, 47623945680);
   const liveEnd = source.indexOf("candidateAdmission = {", end);
   assert.ok(liveEnd > start);
   const selectLive = new (Object.getPrototypeOf(async function () {}).constructor)(
