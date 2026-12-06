@@ -293,18 +293,25 @@ const publication = await publishV2CandidateWithSharedCoordinator({
 
       let branchResult;
       if (terminal) {
-        // A terminal coordinator intent is read-only: verify the remote branch,
-        // exact commit ancestry, and every patched file without writing new objects.
-        const terminalBranch = await api("/repos/" + repository + "/branches/" + encodeURIComponent(branch));
-        const terminalSha = terminalBranch.commit?.sha;
-        if (!/^[a-f0-9]{40}$/.test(terminalSha ?? "") || terminalSha !== existingPull.head?.sha) {
-          fail("Terminal coordinator publication does not match the existing remote branch SHA.");
+        // Reconcile a missing remote ref only from the immutable commit recorded
+        // by the coordinator. Never create a replacement commit for a terminal intent.
+        if (reservation?.branch_name !== branch ||
+            !/^[a-f0-9]{40}$/.test(reservation?.commit_sha ?? "")) {
+          fail("Terminal coordinator publication is missing its immutable branch identity.");
         }
-        const terminalCommit = await api("/repos/" + repository + "/git/commits/" + terminalSha);
-        if (terminalCommit.sha !== terminalSha || !Array.isArray(terminalCommit.parents) ||
+        const terminalCommit = await api("/repos/" + repository + "/git/commits/" + reservation.commit_sha);
+        if (terminalCommit.sha !== reservation.commit_sha || !Array.isArray(terminalCommit.parents) ||
             terminalCommit.parents.length !== 1 || terminalCommit.parents[0]?.sha !== baseCommit ||
             typeof terminalCommit.tree?.sha !== "string") {
           fail("Terminal coordinator publication commit does not match the exact base commit.");
+        }
+        await restoreRecordedDeterministicBranch(
+          api, repository, branch, baseCommit, terminalCommit.tree.sha, reservation.commit_sha,
+        );
+        const terminalBranch = await api("/repos/" + repository + "/branches/" + encodeURIComponent(branch));
+        const terminalSha = terminalBranch.commit?.sha;
+        if (terminalSha !== reservation.commit_sha || terminalSha !== existingPull.head?.sha) {
+          fail("Terminal coordinator publication does not match the existing remote PR and immutable branch SHA.");
         }
         for (const file of canonicalPatchFiles) {
           const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
