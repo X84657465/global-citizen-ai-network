@@ -626,7 +626,7 @@ test("check mode reconciles stale queued workflow failures without touching acti
   const makeTask = (runId, baseSha = "a".repeat(40)) => ({
     status: "queued", attempts: 1, failures: 1, candidate_failures: 0,
     quarantined: false, next_attempt_at: null,
-    last_error: { code: "WORKFLOW_FAILURE", summary: "previous task workflow failed" },
+    last_error: { code: "WORKFLOW_FAILURE", summary: "previous task workflow failed", at: new Date(1000).toISOString() },
     last_success_at: null, lease_id: "gcan-" + runId + "-1", workflow_run_id: String(runId),
     run_attempt: 1, base_sha: baseSha,
   });
