@@ -36,13 +36,17 @@ test("conversation collection reads are explicitly scoped to the authenticated o
   assert.match(collectionRead, /\.eq\("owner_id", auth\.user\.id\)/);
 });
 
-test("AI chat resolves the conversation only within the authenticated owner", () => {
-  const conversationLookup = queryChain(chatSource, "conversations");
+const conversationAccessPath = fileURLToPath(new URL("../lib/ai/chat-conversation-access.ts", import.meta.url));
+const conversationAccessSource = readFileSync(conversationAccessPath, "utf8");
+
+test("AI chat delegates conversation ownership lookup to the tested access guard", () => {
+  const conversationLookup = queryChain(conversationAccessSource, "conversations");
   assert.match(conversationLookup, /^\.from\("conversations"\)/);
   assert.match(conversationLookup, /\.select\("id,project_id"\)/);
   assert.match(conversationLookup, /\.eq\("id", conversationId\)/);
-  assert.match(conversationLookup, /\.eq\("owner_id", auth\.user\.id\)/);
+  assert.match(conversationLookup, /\.eq\("owner_id", ownerId\)/);
   assert.match(conversationLookup, /\.maybeSingle\(\)/);
+  assert.match(chatSource, /lookupOwnedChatConversation\(\s*auth\.supabase,\s*auth\.user\.id,\s*conversationId,\s*\)/);
 });
 
 test("AI chat history reads are explicitly scoped to both conversation and owner", () => {
@@ -78,21 +82,16 @@ test("pending message recovery is scoped to the authenticated owner and conversa
   assert.match(pendingMessages, /\.eq\("owner_id", auth\.user\.id\)/);
 });
 
-test("foreign conversation rejection precedes admin claims and provider dispatch", () => {
-  const lookupStart = chatSource.indexOf('.from("conversations")');
-  assert.notEqual(lookupStart, -1, "conversation lookup must exist");
-  const ownerPredicate = chatSource.indexOf('.eq("owner_id", auth.user.id)', lookupStart);
-  const missingConversationGuard = chatSource.indexOf(
-    "if (conversationError || !conversation)",
-    ownerPredicate,
-  );
+test("foreign conversation rejection precedes history, admin claims, and provider dispatch", () => {
+  const accessCall = chatSource.indexOf("const conversationAccess = await lookupOwnedChatConversation(");
+  const missingConversationGuard = chatSource.indexOf("if (!conversationAccess.authorized)", accessCall);
   const historyLookup = chatSource.indexOf('.from("messages")', missingConversationGuard);
   const adminClientCreation = chatSource.indexOf("const admin = createAdminClient()", missingConversationGuard);
   const claim = chatSource.indexOf('admin.rpc("claim_ai_request"', missingConversationGuard);
   const providerDispatch = chatSource.indexOf("await fetch(`${config.baseUrl}/chat/completions`", claim);
 
-  assert.ok(ownerPredicate > lookupStart, "conversation lookup must be owner-scoped");
-  assert.ok(missingConversationGuard > ownerPredicate, "failed/foreign lookup must be rejected");
+  assert.ok(accessCall >= 0, "route must invoke the tested ownership guard");
+  assert.ok(missingConversationGuard > accessCall, "failed/foreign lookup must be rejected");
   assert.match(
     chatSource.slice(missingConversationGuard, historyLookup),
     /return\s+NextResponse\.json\([\s\S]*?status:\s*404/,
