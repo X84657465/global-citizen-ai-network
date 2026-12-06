@@ -604,10 +604,8 @@ jobs:
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
               const matchingAdmissionRuns = admissionRuns.filter(run =>
-                // Only a run initiated by the repository owner is an eligible trusted
-                // admission attempt. Review bots can cause pull_request_target startup
-                // failures with zero jobs; those must not shadow an owner-triggered run.
-                run.actor?.login === owner &&
+                // The triggering actor is not the PR author. Keep every exact
+                // attempt eligible for selection; only proved no-op runs are skipped.
                 // The list endpoint may omit nested pull_requests associations even when
                 // the individual workflow-run resource has them. The trusted matcher
                 // supports an exact display_title fallback for that metadata-absent case.
