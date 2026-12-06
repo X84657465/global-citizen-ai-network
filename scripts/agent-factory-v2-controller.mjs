@@ -3,6 +3,7 @@ import { createAgentFactoryController } from "../lib/agent-factory-controller.mj
 import { createFactoryStateStore } from "../lib/agent-factory-state-store.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
 import { persistApiCooldownDeadline } from "../lib/agent-factory-api-cooldown.mjs";
+import { createGitHubActionsFactoryCoordinator, reserveV2IssueWithSharedCoordinator } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
 const repository = process.env.GITHUB_REPOSITORY ?? "";
 const token = process.env.GITHUB_TOKEN ?? "";
@@ -43,7 +44,19 @@ async function main() {
   const controller = createAgentFactoryController({ store, api, repository });
   let result;
   try {
-    result = await controller.run(process.env);
+    const runController = () => controller.run(process.env);
+    const mode = (process.env.AGENT_FACTORY_MODE ?? "").trim();
+    if (mode === "reserve") {
+      const coordinator = createGitHubActionsFactoryCoordinator();
+      const issueNumber = Number(process.env.ISSUE_NUMBER);
+      result = await reserveV2IssueWithSharedCoordinator({
+        coordinator,
+        issueNumber,
+        reserve: runController,
+      });
+    } else {
+      result = await runController();
+    }
   } catch (error) {
     // Preserve GitHub's bounded rate-limit deadline for the later failure callback.
     // GITHUB_ENV is scoped to subsequent steps in this job; no raw headers or tokens are exported.

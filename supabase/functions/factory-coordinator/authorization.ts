@@ -2,7 +2,7 @@ export const EXPECTED_REPOSITORY = "X84657465/global-citizen-ai-network";
 const workflowPrefix = EXPECTED_REPOSITORY + "/.github/workflows/";
 const workerScope = "repo/" + EXPECTED_REPOSITORY + "/factory-worker";
 const smokeActions = new Set(["acquire", "renew", "release", "assert", "persist_state", "reserve_publication", "record_publication"]);
-const workerActions = new Set([...smokeActions, "issue_intake_intent"]);
+const workerActions = new Set([...smokeActions, "issue_intake_intent", "reserve_v2_issue_intent"]);
 
 export function factoryWorkflowRole(claims: Record<string, unknown>): "smoke" | "worker" | null {
   if (claims.repository !== EXPECTED_REPOSITORY || typeof claims.ref !== "string" ||

@@ -756,14 +756,18 @@ test("all workflow checkouts disable persisted Git credentials", () => {
 test("preflight separates least-privilege task planning from the isolated publisher permissions", () => {
   const { start: prepareStart, end: prepareEnd } = findJobSection(preflight, "prepare-task");
   const prepareTask = preflight.slice(prepareStart, prepareEnd);
+  assert.match(prepareTask, /github\.event_name == 'workflow_dispatch' &&\s+github\.actor == github\.repository_owner &&\s+github\.ref == 'refs\/heads\/main'/, "OIDC-capable V2 reservation must only run from trusted main");
   const preparePermissionsStart = prepareTask.indexOf("    permissions:\n");
   const preparePermissionsEnd = prepareTask.indexOf("    concurrency:", preparePermissionsStart);
   const preparePermissions = prepareTask.slice(preparePermissionsStart, preparePermissionsEnd);
   assert.equal(
     preparePermissions.trim(),
-    ["permissions:", "      actions: read", "      contents: read", "      issues: write", "      pull-requests: read"].join("\n"),
+    ["permissions:", "      actions: read", "      contents: read", "      issues: write", "      pull-requests: read", "      id-token: write"].join("\n"),
     "prepare-task must retain its exact least-privilege permission set",
   );
+  const reserveStep = findNamedStepBlock(preflight, "Reserve durable V2 worker lease", prepareStart, prepareEnd);
+  assert.match(reserveStep, /GCAN_FACTORY_COORDINATOR_URL:\s*https:\/\/[^\s]+\/functions\/v1\/factory-coordinator/);
+  assert.match(reserveStep, /GCAN_FACTORY_COORDINATOR_ANON_KEY:\s*sb_publishable_[A-Za-z0-9_-]+/);
 
   const { start: publisherStart, end: publisherEnd } = findJobSection(preflight, "publish-task");
   const publisherJob = preflight.slice(publisherStart, publisherEnd);
@@ -772,7 +776,7 @@ test("preflight separates least-privilege task planning from the isolated publis
   const publisherPermissions = publisherJob.slice(publisherPermissionsStart, publisherPermissionsEnd);
   assert.equal(
     publisherPermissions.trim(),
-    ["permissions:", "      actions: read", "      contents: write", "      issues: read", "      pull-requests: write"].join("\n"),
+    ["permissions:", "      actions: read", "      contents: write", "      issues: read", "      pull-requests: write", "      id-token: write"].join("\n"),
     "publish-task must retain its exact isolated publisher permission set",
   );
 });
@@ -1516,9 +1520,9 @@ test("candidate CI dispatch follows durable awaiting_ci recording and is isolate
 test("post-publication dispatch runs only for exact live candidate identity", async () => {
   const section = findJobSection(preflight, "dispatch-candidate-ci");
   const job = preflight.slice(section.start, section.end);
-  const script = job.split("          script: |\n")[1];
+  const script = job.split("          script: |\n")[1].split("\n      - name:")[0];
   assert.ok(script, "missing executable dispatch script");
-  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", script);
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", "core", script);
   const sha = "a".repeat(40);
   const ref = "ai-task/issue-42-abcdef123456";
   const repository = "owner/repo";
@@ -1528,21 +1532,31 @@ test("post-publication dispatch runs only for exact live candidate identity", as
     base: { ref: "main", repo: { full_name: repository } },
     head: { sha, ref, repo: { full_name: repository } },
   };
-  const env = { CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
+  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2", CANDIDATE_PR_NUMBER: "88", CANDIDATE_HEAD_SHA: sha, CANDIDATE_HEAD_REF: ref };
   const calls = [];
   const execute = (candidate, overrides = {}) => run({
     rest: {
       pulls: { get: async (request) => {
-        assert.deepEqual(request, {owner:"owner", repo:"repo", pull_number:88});
+        const {request: options, ...identity} = request;
+        assert.ok(options.signal instanceof AbortSignal);
+        assert.deepEqual(identity, {owner:"owner", repo:"repo", pull_number:88});
         return {data:candidate};
       }},
-      repos: { createDispatchEvent: async request => calls.push(request) },
+      repos: { createDispatchEvent: async ({request: options, ...request}) => {
+        assert.ok(options.signal instanceof AbortSignal);
+        calls.push(request);
+      } },
     },
-  }, {repo:{owner:"owner",repo:"repo"}}, {env:{...env,...overrides}});
+  }, {repo:{owner:"owner",repo:"repo"},runId:123456}, {env:{...env,...overrides}}, {setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
   await execute(pull);
   assert.deepEqual(calls, [{owner:"owner",repo:"repo",event_type:"ai-task-ci",client_payload:{pull_request_number:88,head_sha:sha,head_ref:ref}}]);
   calls.length = 0;
+  await execute({...pull,body:"<!-- ai-task:042 -->"});
+  assert.equal(calls.length,1);
+  calls.length = 0;
   for (const candidate of [
+    {...pull,body:"<!-- ai-task:0 -->"},
+    {...pull,body:"<!-- ai-task:9007199254740993 -->"},
     {...pull,number:89},
     {...pull,state:"closed"},
     {...pull,user:{login:"outsider"}},
@@ -1551,9 +1565,48 @@ test("post-publication dispatch runs only for exact live candidate identity", as
     {...pull,base:{...pull.base,ref:"other"}},
     {...pull,body:"<!-- ai-task:43 -->"},
     {...pull,body:"<!-- ai-task:42 --><!-- ai-task:42 -->"},
-  ]) await assert.rejects(execute(candidate), /Recorded candidate no longer matches/);
-  await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/Invalid recorded candidate identity/);
+  ]) await assert.rejects(execute(candidate), /1 candidate dispatch/);
+  await assert.rejects(execute(pull,{CANDIDATE_HEAD_SHA:"invalid"}),/1 candidate dispatch\(es\) failed/);
   assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
+});
+
+test("candidate dispatch receipts distinguish proven pre-send failure from ambiguous delivery", async () => {
+  const section = findJobSection(preflight, "dispatch-candidate-ci");
+  const job = preflight.slice(section.start, section.end);
+  const script = job.split("          script: |\n")[1].split("\n      - name:")[0];
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", "core", script);
+  const sha = "a".repeat(40);
+  const ref = "ai-task/issue-42-abcdef123456";
+  const pull = {
+    number: 88, state: "open", body: "<!-- ai-task:42 -->",
+    user: { login: "github-actions[bot]" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    head: { sha, ref, repo: { full_name: "owner/repo" } },
+  };
+  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2",
+    CANDIDATE_DISPATCH_ORIGIN:"123456:2", CANDIDATE_PR_NUMBER:"88",
+    CANDIDATE_HEAD_SHA:sha, CANDIDATE_HEAD_REF:ref };
+  const execute = async code => {
+    const outputs = {}, failures = [];
+    await run({
+      rest: {
+        pulls: { get: async () => ({ data: pull }) },
+        repos: { createDispatchEvent: async () => { throw Object.assign(new Error("injected network failure"), { code }); } },
+      },
+    }, { repo: { owner:"owner", repo:"repo" }, runId:123456 }, { env },
+    { setOutput:(key,value)=>{outputs[key]=value;}, warning(){}, setFailed:message=>failures.push(message) });
+    return {outputs,failures};
+  };
+
+  const refused = await execute("ECONNREFUSED");
+  assert.match(refused.outputs.receipt_name, /-n88-h[0-9a-f]{40}-i42-abcdef123456$/);
+  assert.equal(refused.outputs.dispatch_failed, "true");
+  assert.match(refused.failures[0], /failed or have unknown delivery/);
+
+  const timedOut = await execute("ETIMEDOUT");
+  assert.match(timedOut.outputs.receipt_name, /-u88-h[0-9a-f]{40}-i42-abcdef123456$/);
+  assert.equal(timedOut.outputs.dispatch_failed, "true");
+  assert.equal(timedOut.failures.length, 1);
 });
 
 test("Factory cutover preview stays owner-only and read-only on exact main", async () => {
@@ -1603,4 +1656,199 @@ test("Factory cutover preview stays owner-only and read-only on exact main", asy
   await assert.rejects(fixture("558").execution, /State is stale/);
   await assert.rejects(fixture("559", { ...state, active_task: { issue: 42 } }).execution, /active work/);
   await assert.rejects(fixture("559", state, "b".repeat(40)).execution, /main is stale/);
+});
+
+test("publication and recovery candidates both dispatch without duplication or mutual failure masking", async () => {
+  const section = findJobSection(preflight, "dispatch-candidate-ci");
+  const script = preflight.slice(section.start, section.end).split("          script: |\n")[1].split("\n      - name:")[0];
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", "core", script);
+  const sha = "a".repeat(40), recoverySha = "b".repeat(40);
+  const ref = "ai-task/issue-42-abcdef123456", recoveryRef = "ai-task/issue-43-abcdef123456";
+  const makePull = (number, issue, headSha, headRef) => ({
+    number, state:"open", body:"<!-- ai-task:"+issue+" -->", user:{login:"owner"},
+    base:{ref:"main",repo:{full_name:"owner/repo"}},
+    head:{sha:headSha,ref:headRef,repo:{full_name:"owner/repo"}},
+  });
+  const pulls = {88:makePull(88,42,sha,ref),89:makePull(89,43,recoverySha,recoveryRef)};
+  const calls = [];
+  const env = {GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+    RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:recoverySha,RECOVERY_HEAD_REF:recoveryRef};
+  const execute = (overrides = {}, failNumber = null) => run({rest:{
+    pulls:{get:async ({pull_number})=>({data:pulls[pull_number]})},
+    repos:{createDispatchEvent:async ({client_payload})=>{
+      if(client_payload.pull_request_number===failNumber) throw Error("injected dispatch failure");
+      calls.push(client_payload.pull_request_number);
+    }},
+  }},{repo:{owner:"owner",repo:"repo"},runId:123456},{env:{...env,...overrides}},{setOutput(){},warning(){},setFailed(message){throw new Error(message)}});
+  await execute();
+  assert.deepEqual(calls.sort(),[88,89]);
+  calls.length=0;
+  await assert.rejects(execute({},88),/1 candidate dispatch/);
+  assert.deepEqual(calls,[89]);
+  calls.length=0;
+  await execute({RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
+  assert.deepEqual(calls,[88]);
+  calls.length=0;
+  await assert.rejects(execute({RECOVERY_PR_NUMBER:"88"}),/Conflicting candidate identity/);
+  assert.deepEqual(calls,[]);
+  await execute({CANDIDATE_PR_NUMBER:"",CANDIDATE_HEAD_SHA:"",CANDIDATE_HEAD_REF:""});
+  assert.deepEqual(calls,[89]);
+  calls.length=0;
+  await assert.rejects(execute({GITHUB_RUN_ATTEMPT:"3",RECEIPT_RUN_ATTEMPT:"3"}),/2 candidate dispatch/);
+  assert.deepEqual(calls,[], "partial rerun must not dispatch cached outputs from attempt 2");
+  await assert.rejects(execute({RECOVERY_DISPATCH_ORIGIN:"123456:1"}),/1 candidate dispatch/);
+  assert.deepEqual(calls,[88], "fresh publication must not be masked by stale recovery output");
+  calls.length=0;
+  await assert.rejects(execute({CANDIDATE_DISPATCH_ORIGIN:""}),/1 candidate dispatch/);
+  assert.deepEqual(calls,[89], "fresh recovery must not be masked by missing publication origin");
+  calls.length=0;
+  await assert.rejects(execute({RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref,RECOVERY_DISPATCH_ORIGIN:"123456:1"}),/1 candidate dispatch/);
+  assert.deepEqual(calls,[], "a stale duplicate must not borrow a fresh origin");
+});
+
+test("candidate dispatch gives each API request a separate bounded abort signal", async () => {
+  const section = findJobSection(preflight,"dispatch-candidate-ci");
+  const script = preflight.slice(section.start,section.end).split("          script: |\n")[1].split("\n      - name:")[0];
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","AbortSignal","core",script);
+  const sha="a".repeat(40),ref="ai-task/issue-42-abcdef123456",recoveryRef="ai-task/issue-43-abcdef123456";
+  for (const timeoutStage of ["get","dispatch"]) {
+    const signals=[],calls=[],warnings=[];
+    const signalFactory={timeout(ms){assert.equal(ms,30000);const signal={index:signals.length};signals.push(signal);return signal}};
+    const check=(request,number,stage)=>{
+      assert.ok(signals.includes(request.signal));
+      if(number===88&&stage===timeoutStage)throw Error("simulated timeout");
+    };
+    await assert.rejects(run({rest:{
+      pulls:{get:async({pull_number,request})=>{
+        check(request,pull_number,"get");
+        return {data:{number:pull_number,state:"open",body:"<!-- ai-task:"+(pull_number===88?42:43)+" -->",
+          user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
+          head:{sha,ref:pull_number===88?ref:recoveryRef,repo:{full_name:"owner/repo"}}}};
+      }},
+      repos:{createDispatchEvent:async({client_payload,request})=>{
+        check(request,client_payload.pull_request_number,"dispatch");calls.push(client_payload.pull_request_number);
+      }},
+    }},{repo:{owner:"owner",repo:"repo"},runId:123456},{env:{
+      GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+      RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:recoveryRef,
+    }},signalFactory,{setOutput(){},warning(message){warnings.push(message)},setFailed(message){throw new Error(message)}}),/1 candidate dispatch/);
+    assert.ok(warnings.some(message=>message.includes(timeoutStage==="get"?"simulated timeout":"Dispatch delivery unknown")));
+    assert.deepEqual(calls,[89]);
+    assert.equal(signals.length,timeoutStage==="get"?3:4);
+    assert.equal(new Set(signals).size,signals.length);
+  }
+});
+
+test("successful dispatch receipt binds the entire deduplicated candidate set to its run and attempt", async () => {
+  const section=findJobSection(preflight,"dispatch-candidate-ci");
+  const script=preflight.slice(section.start,section.end).split("          script: |\n")[1].split("\n      - name:")[0];
+  const run=new (Object.getPrototypeOf(async function(){}).constructor)("github","context","process","core",script);
+  const sha="b".repeat(40),otherSha="c".repeat(40),ref="ai-task/issue-42-abcdef123456",otherRef="ai-task/issue-43-abcdef123456";
+  const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2",RECEIPT_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
+    RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:otherSha,RECOVERY_HEAD_REF:otherRef};
+  const outputs=[],failures=[],warnings=[],dispatched=[];
+  const execute=(fail,overrides={},responseStatus=422,failPull=null)=>run({rest:{
+    pulls:{get:async({pull_number:n})=>{
+      if(n===failPull) throw new Error("injected pre-dispatch metadata failure");
+      return {data:{number:n,state:"open",body:"<!-- ai-task:"+(n===88?42:43)+" -->",
+        user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
+        head:{sha:n===88?sha:otherSha,ref:n===88?ref:otherRef,repo:{full_name:"owner/repo"}}}};
+    }},
+    repos:{createDispatchEvent:async({client_payload})=>{dispatched.push(client_payload.pull_request_number);if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Object.assign(Error("injected failure"),responseStatus===null?{}:
+        {status:responseStatus,response:{status:responseStatus}})}},
+  }},{repo:{owner:"owner",repo:"repo"},runId:123456},{env:{...env,...overrides}},
+    {setOutput:(key,value)=>{
+      const prior=outputs.findIndex(([name])=>name===key);
+      if(prior>=0) outputs[prior][1]=value;
+      else outputs.push([key,value]);
+    },setFailed:message=>failures.push(message),warning:message=>warnings.push(message)});
+  const prefix="factory-dispatch-v1-r123456-a2-";
+  const first="p88-h"+sha+"-i42-abcdef123456",second="p89-h"+otherSha+"-i43-abcdef123456";
+  await execute(null);
+  assert.deepEqual(outputs,[["receipt_name",prefix+first+"--"+second],["dispatch_failed","false"],["dispatch_failure_count","0"]]);
+  assert.deepEqual(failures,[]);
+  outputs.length=0;
+  await execute(89);
+  assert.deepEqual(outputs,[["receipt_name",prefix+first],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+  assert.equal(failures.length,1,"a partial dispatch must fail the step after recording the successful candidate");
+  assert.match(failures[0],/1 candidate dispatch/);
+  assert.equal(warnings.length,1);
+
+  // A failure while reading candidate metadata occurs before createDispatchEvent.
+  // The attempt-scoped empty receipt must still be uploaded so recovery can
+  // prove that this attempt did not dispatch this candidate.
+  outputs.length=0;
+  failures.length=0;
+  dispatched.length=0;
+  await execute(null,{},422,88);
+  assert.deepEqual(outputs,[["receipt_name",prefix+second],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+  assert.deepEqual(dispatched,[89],"the failed candidate must not dispatch, while its independent sibling still proceeds");
+  assert.equal(failures.length,1);
+
+  outputs.length=0;
+  failures.length=0;
+  await execute(88);
+  assert.deepEqual(outputs,[["receipt_name",prefix+second],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+  assert.equal(failures.length,1);
+  outputs.length=0;
+  failures.length=0;
+  await execute([88,89]);
+  assert.deepEqual(outputs,[["receipt_name",prefix],["dispatch_failed","true"],["dispatch_failure_count","2"]]);
+  assert.equal(failures.length,1);
+  assert.match(failures[0],/2 candidate dispatch/);
+  outputs.length=0;
+  failures.length=0;
+  for (const status of [null, 408, 502]) {
+    outputs.length=0;
+    failures.length=0;
+    await execute(89,{},status);
+    assert.deepEqual(outputs,[["receipt_name",prefix+first+"--u"+second.slice(1)],
+      ["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+    assert.equal(failures.length,1);
+  }
+  outputs.length=0;
+  await execute(null,{RECOVERY_PR_NUMBER:"88",RECOVERY_HEAD_SHA:sha,RECOVERY_HEAD_REF:ref});
+  assert.deepEqual(outputs,[["receipt_name",prefix+first],["dispatch_failed","false"],["dispatch_failure_count","0"]]);
+  assert.match(preflight.slice(section.start,section.end),/name: Upload successful candidate dispatch receipt/);
+  assert.match(preflight.slice(section.start,section.end),/if: always\(\) && steps\.dispatch\.outputs\.receipt_name != ''/);
+
+  for (const [key,value] of [["GITHUB_RUN_ID",undefined],["GITHUB_RUN_ID","0"],
+    ["GITHUB_RUN_ATTEMPT",undefined],["GITHUB_RUN_ATTEMPT","-1"]]) {
+    dispatched.length=0;
+    outputs.length=0;
+    await assert.rejects(execute(null,{[key]:value}),/Invalid dispatch receipt run identity/);
+    assert.deepEqual(dispatched,[],"no candidate dispatch may precede valid receipt identity: "+key);
+    assert.deepEqual(outputs,[["receipt_name",prefix]],
+      "the Actions-context receipt must exist before rejecting a malformed environment projection: "+key);
+  }
+  dispatched.length=0;
+  outputs.length=0;
+  await assert.rejects(execute(null,{RECEIPT_RUN_ATTEMPT:undefined}),/Invalid dispatch receipt run identity/);
+  assert.deepEqual(dispatched,[]);
+  assert.deepEqual(outputs,[],"no receipt may be issued without a trusted attempt identity");
+});
+
+
+test("V2 task publication requires the shared OIDC coordinator and exact durable branch/PR checkpoints", () => {
+  const publisherJob = findJobSection(preflight, "publish-task");
+  const section = preflight.slice(publisherJob.start, publisherJob.end);
+  assert.ok(section.includes("id-token: write"),
+    "the isolated publisher needs a scoped GitHub Actions OIDC token for the shared coordinator");
+  assert.ok(section.includes("GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator"));
+  assert.ok(section.includes("GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_"));
+  assert.ok(publisher.includes("publishV2CandidateWithSharedCoordinator"));
+  assert.ok(publisher.includes("checkpointBranch({ branch, commit_sha: commitSha })"));
+  assert.ok(publisher.includes('api("/repos/" + repository + "/pulls", "POST"'));
+  assert.ok(publisher.includes("refusing to recreate publication"));
+  assert.doesNotMatch(publisher, /process\.exit\(0\)/,
+    "publisher success paths must return through coordinator lease cleanup");
+});
+
+test("V2 controller trims AGENT_FACTORY_MODE before selecting the shared reservation path", () => {
+  const controller = readFileSync(new URL("../scripts/agent-factory-v2-controller.mjs", import.meta.url), "utf8");
+  const normalization = controller.indexOf('const mode = (process.env.AGENT_FACTORY_MODE ?? "").trim();');
+  const reserveRoute = controller.indexOf('if (mode === "reserve")');
+  assert.ok(normalization >= 0, "V2 controller must normalize the mode before routing");
+  assert.ok(reserveRoute > normalization, "the shared reservation route must consume the normalized mode");
+  assert.equal(controller.includes('if (process.env.AGENT_FACTORY_MODE === "reserve")'), false);
 });

@@ -535,7 +535,7 @@ jobs:
           if (-not (Test-Path $scratch -PathType Container)) { throw "Disposable scratch workspace is missing." }
           $imageDigest = "node@sha256:01b8b70140312dbece7b4b0a802eee55558165fbc2086ca3fd4dce66a5401c38"
           $workspaceMount = "type=bind,source=$scratch,target=/workspace"
-          $checks = "git --version && npm run test:unit && npx --no-install tsc --noEmit && npm run lint"
+          $checks = "npm run test:unit && npx --no-install tsc --noEmit && npm run lint"
           $testLog = Join-Path $env:RUNNER_TEMP "agent-preflight-offline-test.log"
           $testOutput = & docker run --rm --pull never --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 3g --cpus 2 --user 1000:1000 --tmpfs /tmp:rw,noexec,nosuid,size=512m,uid=1000,gid=1000 --mount $workspaceMount --workdir /workspace --env HOME=/tmp/test-home $imageDigest sh -lc $checks 2>&1
           $testExitCode = $LASTEXITCODE
@@ -620,7 +620,8 @@ jobs:
     name: Validate task and generate read-only AI plan
     if: >-
       (github.event_name == 'workflow_dispatch' &&
-       github.actor == github.repository_owner) ||
+       github.actor == github.repository_owner &&
+       github.ref == 'refs/heads/main') ||
       (github.event_name == 'issues' &&
        github.event.issue.user.login == github.repository_owner) ||
       github.event_name == 'schedule' ||
@@ -634,11 +635,13 @@ jobs:
       recovery_candidate_pr_number: ${{ steps.factory-gate.outputs.recovery_candidate_pr_number }}
       recovery_candidate_head_sha: ${{ steps.factory-gate.outputs.recovery_candidate_head_sha }}
       recovery_candidate_head_ref: ${{ steps.factory-gate.outputs.recovery_candidate_head_ref }}
+      recovery_candidate_dispatch_origin: ${{ steps.factory-gate.outputs.recovery_candidate_dispatch_origin }}
     permissions:
       actions: read
       contents: read
       issues: write
       pull-requests: read
+      id-token: write
     concurrency:
       group: global-citizen-ai-network-self-hosted-runner
       queue: max
@@ -678,6 +681,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           AGENT_FACTORY_MODE: check
+          AGENT_FACTORY_RECOVERY_DISPATCH_CAPABLE: "true"
           # A configured Issue is validated by the state store before any write.
           AGENT_FACTORY_STATE_ISSUE_NUMBER: ${{ vars.AGENT_FACTORY_STATE_ISSUE_NUMBER || (github.repository == 'X84657465/global-citizen-ai-network' && '100' || '') }}
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
@@ -727,6 +731,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           AGENT_FACTORY_MODE: reserve
+          GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
+          GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
           ISSUE_NUMBER: ${{ steps.select-task.outputs.issue_number || inputs.issue_number }}
           BASE_SHA: ${{ github.sha }}
           AGENT_FACTORY_LEASE_OWNER: ${{ runner.name }}
@@ -1118,6 +1124,7 @@ jobs:
       contents: write
       issues: read
       pull-requests: write
+      id-token: write
     concurrency:
       group: global-citizen-ai-network-self-hosted-runner
       queue: max
@@ -1160,6 +1167,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
+          GCAN_FACTORY_COORDINATOR_URL: https://rtkpdafkpncoluhdihlv.supabase.co/functions/v1/factory-coordinator
+          GCAN_FACTORY_COORDINATOR_ANON_KEY: sb_publishable_K41WSy0TN8epC2eIb9z9Iw_Ehh6cN1f
           ISSUE_NUMBER: ${{ needs.prepare-task.outputs.issue_number }}
           CANDIDATE_TESTS_PASSED: "true"
           PUBLISH_SKIP_ISSUE_COMMENT: "true"
@@ -1197,6 +1206,7 @@ jobs:
       candidate_pr_number: ${{ steps.record-publication.outputs.candidate_pr_number }}
       candidate_head_sha: ${{ steps.record-publication.outputs.candidate_head_sha }}
       candidate_head_ref: ${{ steps.record-publication.outputs.candidate_head_ref }}
+      candidate_dispatch_origin: ${{ steps.record-publication.outputs.candidate_dispatch_origin }}
     permissions:
       actions: read
       contents: read
@@ -1251,6 +1261,7 @@ jobs:
           AGENT_FACTORY_MODE: transition
           ISSUE_NUMBER: ${{ needs.prepare-task.outputs.issue_number }}
           AGENT_FACTORY_LEASE_ID: ${{ needs.prepare-task.outputs.lease_id }}
+          AGENT_FACTORY_PUBLICATION_DISPATCH_CAPABLE: "true"
         shell: powershell -NoProfile -ExecutionPolicy Bypass -File {0}
         run: |
           $publish = Get-Content "artifacts/agent-publish.json" -Raw | ConvertFrom-Json
@@ -1328,34 +1339,140 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Revalidate and dispatch the recorded candidate
+        id: dispatch
         uses: actions/github-script@v7
         env:
-          CANDIDATE_PR_NUMBER: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_pr_number) || needs.prepare-task.outputs.recovery_candidate_pr_number }}
-          CANDIDATE_HEAD_SHA: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_head_sha) || needs.prepare-task.outputs.recovery_candidate_head_sha }}
-          CANDIDATE_HEAD_REF: ${{ (needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number != '' && needs.record-publication.outputs.candidate_head_ref) || needs.prepare-task.outputs.recovery_candidate_head_ref }}
+          RECEIPT_RUN_ATTEMPT: ${{ github.run_attempt }}
+          CANDIDATE_PR_NUMBER: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_pr_number || '' }}
+          RECOVERY_PR_NUMBER: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_pr_number || '' }}
+          CANDIDATE_HEAD_SHA: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_head_sha || '' }}
+          RECOVERY_HEAD_SHA: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_head_sha || '' }}
+          CANDIDATE_HEAD_REF: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_head_ref || '' }}
+          RECOVERY_HEAD_REF: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_head_ref || '' }}
+          CANDIDATE_DISPATCH_ORIGIN: ${{ needs.record-publication.result == 'success' && needs.record-publication.outputs.candidate_dispatch_origin || '' }}
+          RECOVERY_DISPATCH_ORIGIN: ${{ needs.prepare-task.result == 'success' && needs.prepare-task.outputs.recovery_candidate_dispatch_origin || '' }}
         with:
           script: |
-            const number = Number(process.env.CANDIDATE_PR_NUMBER);
-            const sha = process.env.CANDIDATE_HEAD_SHA;
-            const ref = process.env.CANDIDATE_HEAD_REF;
-            if (!Number.isSafeInteger(number) || number < 1 ||
-                !/^[a-f0-9]{40}$/.test(sha || '') ||
-                !/^ai-task\/issue-[1-9][0-9]*-[a-f0-9]{12}$/.test(ref || '')) {
-              throw new Error('Invalid recorded candidate identity');
+            // Establish the durable receipt identity before any external dispatch.
+            // Use the immutable Actions context for receipt identity so even a
+            // malformed environment projection cannot fail before the receipt exists.
+            const runId = Number(context.runId);
+            const attempt = Number(process.env.RECEIPT_RUN_ATTEMPT);
+            const receipts = [];
+            const failures = [];
+            const receiptPrefix = 'factory-dispatch-v1-r' + runId + '-a' + attempt + '-';
+            const updateReceipt = () => core.setOutput('receipt_name', receiptPrefix + receipts.join('--'));
+            // Persist an empty, attempt-scoped receipt before validating projected
+            // environment values or making any candidate lookup/dispatch request.
+            if (!Number.isSafeInteger(runId) || runId < 1 ||
+                !Number.isSafeInteger(attempt) || attempt < 1) {
+              throw new Error("Invalid dispatch receipt run identity");
             }
-            const {owner, repo} = context.repo;
-            const repository = owner + '/' + repo;
-            const {data: pull} = await github.rest.pulls.get({owner, repo, pull_number: number});
-            const markers = [...String(pull.body || '').matchAll(/<!--\s*ai-task:(\d+)\s*-->/g)];
-            if (pull.number !== number || pull.state !== 'open' ||
-                pull.base?.ref !== 'main' || pull.base?.repo?.full_name !== repository ||
-                pull.head?.repo?.full_name !== repository || pull.head?.sha !== sha ||
-                pull.head?.ref !== ref ||
-                ![owner.toLowerCase(), 'github-actions[bot]'].includes(String(pull.user?.login || '').toLowerCase()) ||
-                markers.length !== 1 || !ref.startsWith('ai-task/issue-' + markers[0][1] + '-')) {
-              throw new Error('Recorded candidate no longer matches the trusted PR');
+            updateReceipt();
+            if (Number(process.env.GITHUB_RUN_ID) !== runId ||
+                Number(process.env.GITHUB_RUN_ATTEMPT) !== attempt) {
+              throw new Error("Invalid dispatch receipt run identity");
             }
-            await github.rest.repos.createDispatchEvent({
-              owner, repo, event_type: 'ai-task-ci',
-              client_payload: {pull_request_number: number, head_sha: sha, head_ref: ref}
-            });
+            // Partial Actions reruns can reuse successful upstream job outputs.
+            // Only the attempt that produced the durable publication/reservation
+            // may dispatch it. Do not authorize an older output by today's job context.
+            const origin = runId + ':' + attempt;
+            const entries = [
+              [process.env.CANDIDATE_PR_NUMBER, process.env.CANDIDATE_HEAD_SHA, process.env.CANDIDATE_HEAD_REF, process.env.CANDIDATE_DISPATCH_ORIGIN],
+              [process.env.RECOVERY_PR_NUMBER, process.env.RECOVERY_HEAD_SHA, process.env.RECOVERY_HEAD_REF, process.env.RECOVERY_DISPATCH_ORIGIN],
+            ].filter(entry => entry.slice(0, 3).some(Boolean));
+            if (!entries.length) throw new Error("Invalid recorded candidate identity");
+            const candidates = new Map();
+            for (const [rawNumber, sha, ref, producedBy] of entries) {
+              const number = Number(rawNumber);
+              const prior = candidates.get(number);
+              if (prior && (prior.sha !== sha || prior.ref !== ref)) throw new Error("Conflicting candidate identity");
+              candidates.set(number, {sha, ref, staleOrigin: Boolean(prior?.staleOrigin) || producedBy !== origin});
+            }
+            const dispatch = async (number, sha, ref) => {
+              if (!Number.isSafeInteger(number) || number < 1 ||
+                  !/^[a-f0-9]{40}$/.test(sha || '') ||
+                  !/^ai-task\/issue-[1-9][0-9]*-[a-f0-9]{12}$/.test(ref || '')) {
+                throw new Error('Invalid recorded candidate identity');
+              }
+              const {owner, repo} = context.repo;
+              const repository = owner + '/' + repo;
+              const {data: pull} = await github.rest.pulls.get({
+                owner, repo, pull_number: number, request: {signal: AbortSignal.timeout(30000)}
+              });
+              const markers = [...String(pull.body || '').matchAll(/<!--\s*ai-task:(\d+)\s*-->/g)];
+              const issueNumber = markers.length === 1 ? Number(markers[0][1]) : NaN;
+              if (pull.number !== number || pull.state !== 'open' ||
+                  pull.base?.ref !== 'main' || pull.base?.repo?.full_name !== repository ||
+                  pull.head?.repo?.full_name !== repository || pull.head?.sha !== sha ||
+                  pull.head?.ref !== ref ||
+                  ![owner.toLowerCase(), 'github-actions[bot]'].includes(String(pull.user?.login || '').toLowerCase()) ||
+                  !Number.isSafeInteger(issueNumber) || issueNumber < 1 ||
+                  !ref.startsWith('ai-task/issue-' + issueNumber + '-')) {
+                throw new Error('Recorded candidate no longer matches the trusted PR');
+              }
+              try {
+                await github.rest.repos.createDispatchEvent({
+                  owner, repo, event_type: 'ai-task-ci',
+                  request: {signal: AbortSignal.timeout(30000)},
+                  client_payload: {pull_request_number: number, head_sha: sha, head_ref: ref}
+                });
+                return {kind: 'p'};
+              } catch (error) {
+                // A small allowlist of connection-establishment failures proves
+                // that no HTTP request reached GitHub. Keep these retryable.
+                // Resets, timeouts, and server errors remain delivery-unknown:
+                // GitHub may have accepted the event before the response was lost.
+                const code = error?.code || error?.cause?.code;
+                if (['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH'].includes(code)) {
+                  return {kind: 'n'};
+                }
+                if ([400, 401, 403, 404, 422, 429].includes(error?.status) &&
+                    error.response?.status === error.status) throw error;
+                return {kind: 'u'};
+              }
+            };
+            for (const [number, {sha, ref, staleOrigin}] of candidates) {
+              try {
+                if (staleOrigin) throw new Error('Stale or missing candidate dispatch origin; reconcile the producing attempt before retrying.');
+                const {kind} = await dispatch(number, sha, ref);
+                receipts.push(kind + number + '-h' + sha + '-i' + ref.slice('ai-task/issue-'.length));
+                if (kind === 'u' || kind === 'n') {
+                  const message = kind === 'n'
+                    ? 'Dispatch was not sent (connection establishment failed); candidate remains retryable.'
+                    : 'Dispatch delivery unknown; waiting for trusted candidate CI evidence.';
+                  failures.push({number, message});
+                  core.warning('Candidate PR #' + number + ': ' + message);
+                }
+              } catch (error) {
+                failures.push({number, message: String(error?.message || error).slice(0, 500)});
+                core.warning('Candidate PR #' + number + ' dispatch failed: ' + String(error?.message || error));
+              }
+              // Keep the durable artifact name synchronized after each candidate,
+              // so a later candidate failure cannot erase earlier p/u evidence.
+              updateReceipt();
+            }
+            // p = accepted; u = delivery unknown; n = proven not sent and retryable.
+            // Only p/u fence duplicate recovery for the exact candidate.
+            updateReceipt();
+            core.setOutput('dispatch_failed', failures.length ? 'true' : 'false');
+            core.setOutput('dispatch_failure_count', String(failures.length));
+            if (failures.length) core.setFailed(failures.length + ' candidate dispatch(es) failed or have unknown delivery; receipt records both accepted and unknown candidates.');
+
+      - name: Write successful candidate dispatch receipt
+        if: always() && steps.dispatch.outputs.receipt_name != ''
+        env:
+          RECEIPT_NAME: ${{ steps.dispatch.outputs.receipt_name }}
+        shell: bash
+        run: |
+          test -n "$RECEIPT_NAME"
+          printf '%s\n' "$RECEIPT_NAME" > "$RUNNER_TEMP/factory-dispatch-receipt.txt"
+
+      - name: Upload successful candidate dispatch receipt
+        if: always() && steps.dispatch.outputs.receipt_name != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.dispatch.outputs.receipt_name }}
+          path: ${{ runner.temp }}/factory-dispatch-receipt.txt
+          if-no-files-found: error
+          retention-days: 30

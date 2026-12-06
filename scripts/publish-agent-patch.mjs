@@ -7,11 +7,14 @@ import { validateAgentPlan } from "../lib/agent-plan-validation.mjs";
 import { validatePatchManifest } from "../lib/agent-patch-validation.mjs";
 import { scratchPatchEvidenceMatches } from "../lib/agent-scratch-evidence.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
-import { ensureDeterministicBranch } from "../lib/agent-publisher-branch.mjs";
+import { ensureDeterministicBranch, restoreRecordedDeterministicBranch } from "../lib/agent-publisher-branch.mjs";
 import { trustedTaskPullIssueNumber } from "../lib/agent-task-pr-metadata.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import { persistApiCooldownDeadline } from "../lib/agent-factory-api-cooldown.mjs";
+import { createGitHubActionsFactoryCoordinator, publishV2CandidateWithSharedCoordinator } from "../lib/agent-factory-cross-executor-coordinator.mjs";
 
+
+async function main() {
 const fail = (message, failureScope = null, error = null) => {
   if (failureScope) persistPublicationFailureScope(failureScope);
   if (error?.rateLimited === true) {
@@ -20,7 +23,7 @@ const fail = (message, failureScope = null, error = null) => {
     }
   }
   console.error("Agent PR publishing rejected: " + message);
-  process.exit(1);
+  throw new Error(message, error ? { cause: error } : undefined);
 };
 
 const readJson = (path, label) => {
@@ -192,7 +195,7 @@ if (dryRun) {
   console.log("PASS: publication payload validated in dry-run mode; no GitHub API writes were made.");
   console.log("Proposed draft branch: " + branch);
   console.log("Proposed changed files: " + validatedPatch.files.length);
-  process.exit(0);
+  return;
 }
 
 if (!token) fail("GITHUB_TOKEN is required for draft PR creation.");
@@ -205,168 +208,261 @@ const githubApi = createGitHubApiClient({
   maxRetries: 2,
   maxInlineRetryDelayMs: 30_000,
 });
-const api = (path, method = "GET", payload = undefined) =>
-  githubApi.request(path, { method, body: payload });
- 
 
-try {
-  if (task.issue.author.toLowerCase() === "github-actions[bot]") {
-    const liveIssue = await api("/repos/" + repository + "/issues/" + issueNumber);
-    validatePlannerPublicationSource(task, liveIssue, repository, issueNumber);
-  }
-  const repoInfo = await api("/repos/" + repository);
-  const defaultBranch = repoInfo.default_branch;
-  if (typeof defaultBranch !== "string" || !defaultBranch) fail("Repository default branch is unavailable.");
+const repoInfo = await githubApi.request("/repos/" + repository);
+const defaultBranch = repoInfo.default_branch;
+if (typeof defaultBranch !== "string" || !defaultBranch) fail("Repository default branch is unavailable.");
 
-  const branchInfo = await api("/repos/" + repository + "/branches/" + encodeURIComponent(defaultBranch));
-  if (branchInfo.commit?.sha !== baseCommit) {
-    fail("Default branch advanced after candidate tests; rerun the task against the latest base.", "task");
-  }
+const patchSha256 = createHash("sha256").update(JSON.stringify(canonicalPatchFiles)).digest("hex");
+const contractSha256 = createHash("sha256").update(JSON.stringify({
+  schema_version: 1,
+  repository,
+  issue_number: issueNumber,
+  issue_author: task.issue.author,
+  goal: task.goal,
+  allowed_paths: [...task.allowed_paths].sort((a, b) => a.localeCompare(b)),
+  acceptance_criteria: task.acceptance_criteria,
+  plan: validatedPlan.tasks,
+  scratch_base_commit: scratch.base_commit,
+  scratch_patched_files: scratch.patched_files,
+})).digest("hex");
+const targetSha256 = createHash("sha256").update(JSON.stringify({
+  schema_version: 1, repository, issue_number: issueNumber, base_branch: defaultBranch,
+  base_sha: baseCommit, branch, contract_sha256: contractSha256, patch_sha256: patchSha256,
+})).digest("hex");
+const idempotencyKey = createHash("sha256").update(JSON.stringify({
+  version: 1, kind: "v2-ai-task-draft-pr", repository, issue_number: issueNumber,
+  base_sha: baseCommit, branch, contract_sha256: contractSha256, patch_sha256: patchSha256,
+})).digest("hex");
 
-  const openPulls = await collectGitHubPages((page) =>
-    api("/repos/" + repository + "/pulls?state=open&per_page=100&page=" + page)
-  );
-  if (!Array.isArray(openPulls)) fail("GitHub returned an invalid open pull-request list.");
-  const matchingPulls = openPulls.filter((pull) => trustedTaskPullIssueNumber(pull, repository, defaultBranch) === issueNumber);
-  if (matchingPulls.length > 1) fail("Multiple open pull requests exist for this task; refusing ambiguous publication.");
-  const existingPull = matchingPulls[0] ?? null;
-  if (existingPull && existingPull.head?.ref !== branch) {
-    saveResult({
-      schema_version: 1,
-      state: "existing_open_pr",
-      repository,
-      issue_number: issueNumber,
-      pull_request_number: existingPull.number,
-      pull_request_url: existingPull.html_url,
-      existing_branch: existingPull.head?.ref ?? null,
-      expected_branch: branch,
-      different_candidate_branch: true,
-      no_duplicate_created: true,
-      ci_dispatch_skipped: true,
-      merge_policy: "human_approval_required",
-      automatic_merge: false,
-      production_deployment: false,
-    });
-    console.log("An open PR already exists for this task on a different candidate branch: " + existingPull.html_url);
-    process.exit(0);
-  }
-
-  const baseCommitInfo = await api("/repos/" + repository + "/git/commits/" + baseCommit);
-  const blobEntries = [];
-  for (const file of canonicalPatchFiles) {
-    const blob = await api("/repos/" + repository + "/git/blobs", "POST", {
-      content: file.content,
-      encoding: "utf-8",
-    });
-    blobEntries.push({
-      path: file.path,
-      mode: "100644",
-      type: "blob",
-      sha: blob.sha,
-    });
-  }
-
-  const tree = await api("/repos/" + repository + "/git/trees", "POST", {
-    base_tree: baseCommitInfo.tree.sha,
-    tree: blobEntries,
-  });
-  const branchResult = await ensureDeterministicBranch(
-    api,
-    repository,
-    branch,
-    baseCommit,
-    tree.sha,
-    "feat(ai-task): " + safeIssueTitle + " (#" + issueNumber + ")",
-  );
-  const commitSha = branchResult.commit_sha;
-  const confirmedBase = await api("/repos/" + repository + "/branches/" + encodeURIComponent(defaultBranch));
-  if (confirmedBase.commit?.sha !== baseCommit) {
-    fail("Default branch advanced during publication; rerun the task against the latest base.", "task");
-  }
-
-  if (existingPull) {
-    if (existingPull.head?.sha !== commitSha) {
-      fail("Existing task PR head SHA does not match the exact deterministic candidate branch.");
-    }
-    saveResult({
-      schema_version: 1,
-      state: "existing_open_pr",
-      repository,
-      issue_number: issueNumber,
-      pull_request_number: existingPull.number,
-      pull_request_url: existingPull.html_url,
-      branch,
-      commit_sha: commitSha,
-      no_duplicate_created: true,
-      ci_dispatch_deferred_until_state_recorded: true,
-      merge_policy: "human_approval_required",
-      automatic_merge: false,
-      production_deployment: false,
-    });
-    console.log("The exact deterministic candidate PR already exists and was revalidated: " + existingPull.html_url);
-    process.exit(0);
-  }
-
-  let pull;
-  let pullCreated = false;
-  try {
-    pull = await api("/repos/" + repository + "/pulls", "POST", {
-      title: pullTitle,
-      head: owner + ":" + branch,
-      base: defaultBranch,
-      body,
-      draft: true,
-    });
-    pullCreated = true;
-  } catch (createError) {
-    const refreshedPulls = await collectGitHubPages((page) =>
-      api("/repos/" + repository + "/pulls?state=open&per_page=100&page=" + page)
-    );
-    const recovered = Array.isArray(refreshedPulls)
-      ? refreshedPulls.find((item) =>
-          trustedTaskPullIssueNumber(item, repository, defaultBranch) === issueNumber &&
-          item.head?.ref === branch &&
-          item.head?.sha === commitSha)
-      : null;
-    if (!recovered) throw createError;
-    pull = recovered;
-  }
-
-  if (trustedTaskPullIssueNumber(pull, repository, defaultBranch) !== issueNumber ||
-      pull.state !== "open" || pull.head?.ref !== branch || pull.head?.sha !== commitSha) {
-    fail("Created task PR does not point to the exact deterministic candidate commit.");
-  }
-
-
-  if (process.env.PUBLISH_SKIP_ISSUE_COMMENT !== "true") {
-    try {
-      await api("/repos/" + repository + "/issues/" + issueNumber + "/comments", "POST", {
-        body: "The automated candidate passed isolated tests and a draft pull request is awaiting repository CI and human review: " + pull.html_url + "\n\nNo merge, source-issue closure, or production deployment was performed. A human must review and explicitly merge the pull request.",
-      });
-    } catch (error) {
-      console.warn("Draft PR was created, but the source issue comment could not be posted: " + error.message);
-    }
-  }
-
-  saveResult({
-    schema_version: 1,
-    state: "draft_pr_created",
-    repository,
-    issue_number: issueNumber,
-    pull_request_number: pull.number,
-    pull_request_url: pull.html_url,
-    branch,
-    base_branch: defaultBranch,
-    base_commit: baseCommit,
-    commit_sha: commitSha,
-    branch_reused: !branchResult.created,
-    publication_recovered: !pullCreated,
-    changed_files: canonicalPatchFiles.map((file) => file.path),
-    merge_policy: "human_approval_required",
-    automatic_merge: false,
-    production_deployment: false,
-  });
-  console.log("Created draft PR after successful isolated validation: " + pull.html_url);
-} catch (error) {
-  fail(error instanceof Error ? error.message : "Unexpected GitHub publication failure.", null, error);
+const coordinator = createGitHubActionsFactoryCoordinator();
+if (!coordinator) {
+  fail("Authenticated shared Factory coordinator is unavailable; refusing an unfenced remote Draft PR publication.");
 }
+
+const publication = await publishV2CandidateWithSharedCoordinator({
+  coordinator,
+  identity: {
+    idempotency_key: idempotencyKey,
+    repository,
+    base_branch: defaultBranch,
+    base_sha: baseCommit,
+    contract_sha256: contractSha256,
+    target_sha256: targetSha256,
+    branch,
+    patch_sha256: patchSha256,
+  },
+  publish: async ({ reservation, reservationStatus, canCreatePullRequest, readOnlyReplay = false, assertLease, checkpointBranch }) => {
+    const api = async (path, method = "GET", payload = undefined) => {
+      if (method !== "GET") await assertLease();
+      return githubApi.request(path, { method, body: payload });
+    };
+
+    try {
+      if (task.issue.author.toLowerCase() === "github-actions[bot]") {
+        const liveIssue = await api("/repos/" + repository + "/issues/" + issueNumber);
+        validatePlannerPublicationSource(task, liveIssue, repository, issueNumber);
+      }
+
+      // A superseded intent is strictly read-only: the base branch may have
+      // advanced since the original candidate was tested, and that must not
+      // prevent reconciliation of the already-existing competing task PR.
+      // Every path that can create or checkpoint a branch still requires the
+      // exact tested base SHA below.
+      if (!readOnlyReplay) {
+        const branchInfo = await api("/repos/" + repository + "/branches/" + encodeURIComponent(defaultBranch));
+        if (branchInfo.commit?.sha !== baseCommit) {
+          fail("Default branch advanced after candidate tests; rerun the task against the latest base.", "task");
+        }
+      }
+
+      const openPulls = await collectGitHubPages((page) =>
+        api("/repos/" + repository + "/pulls?state=open&per_page=100&page=" + page)
+      );
+      if (!Array.isArray(openPulls)) fail("GitHub returned an invalid open pull-request list.");
+      const matchingPulls = openPulls.filter((pull) => trustedTaskPullIssueNumber(pull, repository, defaultBranch) === issueNumber);
+      if (matchingPulls.length > 1) fail("Multiple open pull requests exist for this task; refusing ambiguous publication.");
+      const existingPull = matchingPulls[0] ?? null;
+      if (existingPull && existingPull.head?.ref !== branch) {
+        return {
+          schema_version: 1, state: "existing_open_pr", repository, issue_number: issueNumber,
+          pull_request_number: existingPull.number, pull_request_url: existingPull.html_url,
+          existing_branch: existingPull.head?.ref ?? null, expected_branch: branch,
+          different_candidate_branch: true, no_duplicate_created: true, ci_dispatch_skipped: true,
+          merge_policy: "human_approval_required", automatic_merge: false, production_deployment: false,
+        };
+      }
+      if (readOnlyReplay) {
+        fail("Superseded publication replay found no existing different-branch task PR; refusing branch or PR creation.");
+      }
+
+      const terminal = ["published", "reconciled"].includes(reservationStatus);
+      if (terminal && !existingPull) {
+        fail("Coordinator already records this candidate as published, but its exact open Draft PR is missing; refusing to recreate publication.");
+      }
+
+      let branchResult;
+      if (terminal) {
+        // Reconcile a missing remote ref only from the immutable commit recorded
+        // by the coordinator. Never create a replacement commit for a terminal intent.
+        if (reservation?.branch_name !== branch ||
+            !/^[a-f0-9]{40}$/.test(reservation?.commit_sha ?? "")) {
+          fail("Terminal coordinator publication is missing its immutable branch identity.");
+        }
+        const terminalCommit = await api("/repos/" + repository + "/git/commits/" + reservation.commit_sha);
+        if (terminalCommit.sha !== reservation.commit_sha || !Array.isArray(terminalCommit.parents) ||
+            terminalCommit.parents.length !== 1 || terminalCommit.parents[0]?.sha !== baseCommit ||
+            typeof terminalCommit.tree?.sha !== "string") {
+          fail("Terminal coordinator publication commit does not match the exact base commit.");
+        }
+        await restoreRecordedDeterministicBranch(
+          api, repository, branch, baseCommit, terminalCommit.tree.sha, reservation.commit_sha,
+        );
+        const terminalBranch = await api("/repos/" + repository + "/branches/" + encodeURIComponent(branch));
+        const terminalSha = terminalBranch.commit?.sha;
+        if (terminalSha !== reservation.commit_sha || terminalSha !== existingPull.head?.sha) {
+          fail("Terminal coordinator publication does not match the existing remote PR and immutable branch SHA.");
+        }
+        for (const file of canonicalPatchFiles) {
+          const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
+          const remoteFile = await api("/repos/" + repository + "/contents/" + encodedPath +
+            "?ref=" + encodeURIComponent(terminalSha));
+          const remoteContent = remoteFile?.encoding === "base64" && typeof remoteFile.content === "string"
+            ? Buffer.from(remoteFile.content, "base64").toString("utf8") : null;
+          if (remoteFile?.type !== "file" || remoteContent !== file.content) {
+            fail("Terminal coordinator publication file differs from the validated candidate: " + file.path);
+          }
+        }
+        branchResult = { commit_sha: terminalSha, created: false };
+      } else {
+        const baseCommitInfo = await api("/repos/" + repository + "/git/commits/" + baseCommit);
+        const blobEntries = [];
+        for (const file of canonicalPatchFiles) {
+          const blob = await api("/repos/" + repository + "/git/blobs", "POST", {
+            content: file.content,
+            encoding: "utf-8",
+          });
+          blobEntries.push({ path: file.path, mode: "100644", type: "blob", sha: blob.sha });
+        }
+        const tree = await api("/repos/" + repository + "/git/trees", "POST", {
+          base_tree: baseCommitInfo.tree.sha,
+          tree: blobEntries,
+        });
+        if (reservationStatus === "branch_created") {
+          if (reservation?.branch_name !== branch ||
+              !/^[a-f0-9]{40}$/.test(reservation?.commit_sha ?? "")) {
+            fail("The shared coordinator did not return the immutable branch checkpoint identity.");
+          }
+          branchResult = await restoreRecordedDeterministicBranch(
+            api, repository, branch, baseCommit, tree.sha, reservation.commit_sha,
+          );
+        } else {
+          branchResult = await ensureDeterministicBranch(
+            api, repository, branch, baseCommit, tree.sha,
+            "feat(ai-task): " + safeIssueTitle + " (#" + issueNumber + ")",
+          );
+        }
+      }
+
+      const commitSha = branchResult.commit_sha;
+      if (!/^[a-f0-9]{40}$/.test(commitSha ?? "")) {
+        fail("Deterministic branch did not resolve to a valid exact commit SHA.");
+      }
+      if (!terminal) await checkpointBranch({ branch, commit_sha: commitSha });
+
+      const confirmedBase = await api("/repos/" + repository + "/branches/" + encodeURIComponent(defaultBranch));
+      if (confirmedBase.commit?.sha !== baseCommit) {
+        fail("Default branch advanced during publication; rerun the task against the latest base.", "task");
+      }
+
+      if (existingPull) {
+        if (existingPull.head?.sha !== commitSha) {
+          fail("Existing task PR head SHA does not match the exact deterministic candidate commit.");
+        }
+        return {
+          schema_version: 1, state: "existing_open_pr", repository, issue_number: issueNumber,
+          pull_request_number: existingPull.number, pull_request_url: existingPull.html_url, branch,
+          base_branch: defaultBranch, base_commit: baseCommit, commit_sha: commitSha,
+          no_duplicate_created: true, ci_dispatch_deferred_until_state_recorded: true,
+          merge_policy: "human_approval_required", automatic_merge: false, production_deployment: false,
+        };
+      }
+
+      if (!canCreatePullRequest) {
+        fail("The coordinator records a terminal publication but no matching Draft PR exists; refusing a duplicate create.");
+      }
+
+      let pull;
+      let pullCreated = false;
+      try {
+        pull = await api("/repos/" + repository + "/pulls", "POST", {
+          title: pullTitle, head: owner + ":" + branch, base: defaultBranch, body, draft: true,
+        });
+        pullCreated = true;
+      } catch (createError) {
+        const refreshedPulls = await collectGitHubPages((page) =>
+          api("/repos/" + repository + "/pulls?state=open&per_page=100&page=" + page)
+        );
+        const recovered = Array.isArray(refreshedPulls)
+          ? refreshedPulls.find((item) =>
+              trustedTaskPullIssueNumber(item, repository, defaultBranch) === issueNumber &&
+              item.head?.ref === branch && item.head?.sha === commitSha)
+          : null;
+        if (!recovered) throw createError;
+        pull = recovered;
+      }
+
+      if (trustedTaskPullIssueNumber(pull, repository, defaultBranch) !== issueNumber ||
+          pull.state !== "open" || pull.head?.ref !== branch || pull.head?.sha !== commitSha) {
+        fail("Created task PR does not point to the exact deterministic candidate commit.");
+      }
+
+      if (process.env.PUBLISH_SKIP_ISSUE_COMMENT !== "true") {
+        try {
+          await api("/repos/" + repository + "/issues/" + issueNumber + "/comments", "POST", {
+            body: "The automated candidate passed isolated tests and a draft pull request is awaiting repository CI and human review: " +
+              pull.html_url + "\n\nNo merge, source-issue closure, or production deployment was performed. A human must review and explicitly merge the pull request.",
+          });
+        } catch (error) {
+          console.warn("Draft PR was created, but the source issue comment could not be posted: " + error.message);
+        }
+      }
+
+      return {
+        schema_version: 1, state: "draft_pr_created", repository, issue_number: issueNumber,
+        pull_request_number: pull.number, pull_request_url: pull.html_url, branch,
+        base_branch: defaultBranch, base_commit: baseCommit, commit_sha: commitSha,
+        branch_reused: !branchResult.created, publication_recovered: !pullCreated,
+        changed_files: canonicalPatchFiles.map((file) => file.path),
+        merge_policy: "human_approval_required", automatic_merge: false, production_deployment: false,
+      };
+    } catch (error) {
+      fail(error instanceof Error ? error.message : "Unexpected GitHub publication failure.", null, error);
+    }
+  },
+});
+
+saveResult(publication);
+if (publication.different_candidate_branch === true) {
+  console.log("A different candidate PR already exists for this task; its publication intent was marked failed without creating a duplicate.");
+} else if (publication.state === "existing_open_pr") {
+  console.log("The exact deterministic candidate PR was revalidated and its coordinator checkpoint was reconciled: " + publication.pull_request_url);
+} else {
+  console.log("Created draft PR after successful isolated validation and durable coordinator checkpoint: " + publication.pull_request_url);
+}
+
+
+}
+
+main().catch((error) => {
+  // Errors before the coordinator publish callback (notably the initial repository
+  // metadata GET) bypass the inner fail() handler. Preserve provider Retry-After
+  // evidence here as well, before the workflow uploads its cooldown artifact.
+  if (error?.rateLimited === true) {
+    try { persistApiCooldownDeadline(error); } catch {
+      console.error("Unable to persist the publisher's provider rate-limit deadline.");
+    }
+  }
+  console.error("Agent PR publishing rejected: " + (error instanceof Error ? error.message : "Unexpected publication failure."));
+  process.exitCode = 1;
+});

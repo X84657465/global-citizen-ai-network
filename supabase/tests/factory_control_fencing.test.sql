@@ -240,6 +240,17 @@ begin
   );
   if not v_branch_checkpoint_accepted then raise exception 'branch checkpoint was not persisted'; end if;
 
+  select * into v_publication from public.factory_reserve_publication(
+    'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,
+    repeat('a',64),repeat('b',64),'{"branch":"factory/local-task/test"}'::jsonb
+  );
+  if not v_publication.reserved or not v_publication.replayed
+     or v_publication.status <> 'branch_created'
+     or v_publication.branch_name <> 'factory/local-task/test'
+     or v_publication.commit_sha <> repeat('c',40) then
+    raise exception 'publication replay did not return the immutable branch checkpoint identity';
+  end if;
+
   begin
     perform public.factory_record_publication(
       'test/repo/factory-worker','worker-b',v_request_b,v_token_b,v_fence_b,

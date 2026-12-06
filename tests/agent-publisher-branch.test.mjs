@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ensureDeterministicBranch } from "../lib/agent-publisher-branch.mjs";
+import { ensureDeterministicBranch, restoreRecordedDeterministicBranch } from "../lib/agent-publisher-branch.mjs";
 
 const repository = "owner/repo";
 const branch = "ai-task/issue-73-abcdef123456";
@@ -156,4 +156,45 @@ test("rejects missing or substituted commit SHA on existing and raced ref recove
     );
     assert.equal(raced.calls.filter((call) => call.path.endsWith("/git/refs") && call.method === "POST").length, 1);
   }
+});
+
+
+test("restores a missing branch from the immutable recorded commit without creating a replacement commit", async () => {
+  const fake = fakeApi();
+  const result = await restoreRecordedDeterministicBranch(
+    fake.api, repository, branch, baseSha, treeSha, commitSha,
+  );
+  assert.deepEqual(result, { commit_sha: commitSha, created: false, recovered: true });
+  assert.equal(fake.ref.object.sha, commitSha);
+  assert.equal(fake.calls.some((call) => call.path === "/repos/owner/repo/git/commits" && call.method === "POST"), false);
+  assert.equal(fake.calls.some((call) => call.path === "/repos/owner/repo/git/refs" && call.method === "POST" && call.body.sha === commitSha), true);
+});
+
+test("refuses to replace an existing branch that differs from the recorded commit", async () => {
+  const fake = fakeApi({ ref: { object: { sha: "d".repeat(40) } } });
+  await assert.rejects(
+    restoreRecordedDeterministicBranch(fake.api, repository, branch, baseSha, treeSha, commitSha),
+    /does not match the immutable recorded commit/,
+  );
+  assert.equal(fake.calls.some((call) => call.method === "POST"), false);
+});
+
+test("refuses to restore a recorded commit whose tree or parent no longer matches the validated candidate", async () => {
+  for (const options of [{ commitTreeSha: "d".repeat(40) }, { commitBaseSha: "d".repeat(40) }]) {
+    const fake = fakeApi(options);
+    await assert.rejects(
+      restoreRecordedDeterministicBranch(fake.api, repository, branch, baseSha, treeSha, commitSha),
+      /Recorded deterministic commit/,
+    );
+    assert.equal(fake.calls.some((call) => call.path === "/repos/owner/repo/git/refs" && call.method === "POST"), false);
+  }
+});
+
+test("accepts an ambiguous branch restoration only when read-back confirms the recorded SHA", async () => {
+  const fake = fakeApi({ ambiguousCreate: true });
+  const result = await restoreRecordedDeterministicBranch(
+    fake.api, repository, branch, baseSha, treeSha, commitSha,
+  );
+  assert.deepEqual(result, { commit_sha: commitSha, created: false, recovered: true });
+  assert.equal(fake.calls.some((call) => call.path === "/repos/owner/repo/git/commits" && call.method === "POST"), false);
 });
