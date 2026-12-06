@@ -1241,7 +1241,8 @@ test("post-merge audit selects a valid historical admission on page two after 10
   const historical = {
     id: 42, event: "pull_request_target",
     path: ".github/workflows/factory-candidate-admission.yml",
-    run_attempt: 1, head_sha: sha,
+    run_attempt: 1, head_sha: sha, head_branch: "factory/candidate",
+    repository: { id: 1460944830 }, head_repository: { id: 1460944830 },
     display_title: "Factory Trusted Candidate Admission — PR #929 — HEAD " + sha + " — BASE " + baseSha,
     updated_at: "2026-12-02T02:59:00Z",
     pull_requests: []
