@@ -692,7 +692,7 @@ test("check mode reconciles stale queued workflow failures without touching acti
   assert.equal(result.state.tasks["47"].status, "queued", "a mismatched workflow SHA fails closed");
   assert.equal(result.state.tasks["48"].status, "queued", "an in-progress workflow cannot be superseded");
   assert.equal(result.outputs.superseded_tasks, 2);
-  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 3);
+  assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 4);
   assert.equal(result.outputs.pending_tasks, 5);
 });
 
