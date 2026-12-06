@@ -37,6 +37,7 @@ test("validation can exercise all existing smoke RPCs only in its own run/attemp
 });
 test("smoke cannot reserve real issues or write another attempt's scope", () => {
   assert.equal(factoryActionAuthorized(smoke, "issue_intake_intent", smokeScope), false);
+  assert.equal(factoryActionAuthorized(smoke, "reserve_v2_issue_intent", smokeScope), false);
   assert.equal(factoryActionAuthorized(smoke, "acquire", smokeScope.replace(/2$/, "1")), false);
   assert.equal(factoryActionAuthorized(smoke, "acquire", "repo/" + repo + "/factory-smoke/124/2"), false);
 });
