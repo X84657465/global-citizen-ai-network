@@ -1,5 +1,5 @@
 begin;
-select plan(6);
+select plan(7);
 
 do $test$
 declare
@@ -34,7 +34,7 @@ begin
      or v_claim.payload is distinct from v_payload then
     raise exception 'successor could not replay the exact durable V2 Issue claim';
   end if;
-  select pass('V2 claim is durable and exactly replayable after lease takeover');
+  perform pass('V2 claim is durable and exactly replayable after lease takeover');
 
   v_denied := false;
   begin
@@ -57,6 +57,7 @@ begin
   if not v_denied then raise exception 'changed V2 candidate identity replay was accepted'; end if;
   select pass('conflicting V2 candidate identity is rejected');
 
+  perform public.factory_release_lease(v_scope,'second',v_b,v_second.lease_token,v_second.fencing_token);
   select * into v_third from public.factory_acquire_lease(v_scope,'third',gen_random_uuid(),60000);
   v_denied := false;
   begin
