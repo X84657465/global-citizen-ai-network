@@ -252,7 +252,7 @@ const publication = await publishV2CandidateWithSharedCoordinator({
     branch,
     patch_sha256: patchSha256,
   },
-  publish: async ({ reservation, reservationStatus, canCreatePullRequest, assertLease, checkpointBranch }) => {
+  publish: async ({ reservation, reservationStatus, canCreatePullRequest, readOnlyReplay = false, assertLease, checkpointBranch }) => {
     const api = async (path, method = "GET", payload = undefined) => {
       if (method !== "GET") await assertLease();
       return githubApi.request(path, { method, body: payload });
