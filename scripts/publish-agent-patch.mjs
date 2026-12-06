@@ -7,7 +7,7 @@ import { validateAgentPlan } from "../lib/agent-plan-validation.mjs";
 import { validatePatchManifest } from "../lib/agent-patch-validation.mjs";
 import { scratchPatchEvidenceMatches } from "../lib/agent-scratch-evidence.mjs";
 import { createGitHubApiClient } from "../lib/github-api-client.mjs";
-import { ensureDeterministicBranch } from "../lib/agent-publisher-branch.mjs";
+import { ensureDeterministicBranch, restoreRecordedDeterministicBranch } from "../lib/agent-publisher-branch.mjs";
 import { trustedTaskPullIssueNumber } from "../lib/agent-task-pr-metadata.mjs";
 import { collectGitHubPages } from "../lib/github-pagination.mjs";
 import { persistApiCooldownDeadline } from "../lib/agent-factory-api-cooldown.mjs";
@@ -252,7 +252,7 @@ const publication = await publishV2CandidateWithSharedCoordinator({
     branch,
     patch_sha256: patchSha256,
   },
-  publish: async ({ reservationStatus, canCreatePullRequest, assertLease, checkpointBranch }) => {
+  publish: async ({ reservation, reservationStatus, canCreatePullRequest, assertLease, checkpointBranch }) => {
     const api = async (path, method = "GET", payload = undefined) => {
       if (method !== "GET") await assertLease();
       return githubApi.request(path, { method, body: payload });
@@ -331,10 +331,20 @@ const publication = await publishV2CandidateWithSharedCoordinator({
           base_tree: baseCommitInfo.tree.sha,
           tree: blobEntries,
         });
-        branchResult = await ensureDeterministicBranch(
-          api, repository, branch, baseCommit, tree.sha,
-          "feat(ai-task): " + safeIssueTitle + " (#" + issueNumber + ")",
-        );
+        if (reservationStatus === "branch_created") {
+          if (reservation?.branch_name !== branch ||
+              !/^[a-f0-9]{40}$/.test(reservation?.commit_sha ?? "")) {
+            fail("The shared coordinator did not return the immutable branch checkpoint identity.");
+          }
+          branchResult = await restoreRecordedDeterministicBranch(
+            api, repository, branch, baseCommit, tree.sha, reservation.commit_sha,
+          );
+        } else {
+          branchResult = await ensureDeterministicBranch(
+            api, repository, branch, baseCommit, tree.sha,
+            "feat(ai-task): " + safeIssueTitle + " (#" + issueNumber + ")",
+          );
+        }
       }
 
       const commitSha = branchResult.commit_sha;
