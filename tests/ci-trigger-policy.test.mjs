@@ -1747,14 +1747,21 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   const env={GITHUB_RUN_ID:"123456",GITHUB_RUN_ATTEMPT:"2", CANDIDATE_DISPATCH_ORIGIN:"123456:2", RECOVERY_DISPATCH_ORIGIN:"123456:2",CANDIDATE_PR_NUMBER:"88",CANDIDATE_HEAD_SHA:sha,CANDIDATE_HEAD_REF:ref,
     RECOVERY_PR_NUMBER:"89",RECOVERY_HEAD_SHA:otherSha,RECOVERY_HEAD_REF:otherRef};
   const outputs=[],failures=[],warnings=[],dispatched=[];
-  const execute=(fail,overrides={},responseStatus=422)=>run({rest:{
-    pulls:{get:async({pull_number:n})=>({data:{number:n,state:"open",body:"<!-- ai-task:"+(n===88?42:43)+" -->",
-      user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
-      head:{sha:n===88?sha:otherSha,ref:n===88?ref:otherRef,repo:{full_name:"owner/repo"}}}})},
+  const execute=(fail,overrides={},responseStatus=422,failPull=null)=>run({rest:{
+    pulls:{get:async({pull_number:n})=>{
+      if(n===failPull) throw new Error("injected pre-dispatch metadata failure");
+      return {data:{number:n,state:"open",body:"<!-- ai-task:"+(n===88?42:43)+" -->",
+        user:{login:"owner"},base:{ref:"main",repo:{full_name:"owner/repo"}},
+        head:{sha:n===88?sha:otherSha,ref:n===88?ref:otherRef,repo:{full_name:"owner/repo"}}}};
+    }},
     repos:{createDispatchEvent:async({client_payload})=>{dispatched.push(client_payload.pull_request_number);if(client_payload.pull_request_number===fail || (Array.isArray(fail) && fail.includes(client_payload.pull_request_number)))throw Object.assign(Error("injected failure"),responseStatus===null?{}:
         {status:responseStatus,response:{status:responseStatus}})}},
   }},{repo:{owner:"owner",repo:"repo"}},{env:{...env,...overrides}},
-    {setOutput:(key,value)=>outputs.push([key,value]),setFailed:message=>failures.push(message),warning:message=>warnings.push(message)});
+    {setOutput:(key,value)=>{
+      const prior=outputs.findIndex(([name])=>name===key);
+      if(prior>=0) outputs[prior][1]=value;
+      else outputs.push([key,value]);
+    },setFailed:message=>failures.push(message),warning:message=>warnings.push(message)});
   const prefix="factory-dispatch-v1-r123456-a2-";
   const first="p88-h"+sha+"-i42-abcdef123456",second="p89-h"+otherSha+"-i43-abcdef123456";
   await execute(null);
@@ -1766,6 +1773,18 @@ test("successful dispatch receipt binds the entire deduplicated candidate set to
   assert.equal(failures.length,1,"a partial dispatch must fail the step after recording the successful candidate");
   assert.match(failures[0],/1 candidate dispatch/);
   assert.equal(warnings.length,1);
+
+  // A failure while reading candidate metadata occurs before createDispatchEvent.
+  // The attempt-scoped empty receipt must still be uploaded so recovery can
+  // prove that this attempt did not dispatch this candidate.
+  outputs.length=0;
+  failures.length=0;
+  dispatched.length=0;
+  await execute(null,{},422,88);
+  assert.deepEqual(outputs,[["receipt_name",prefix],["dispatch_failed","true"],["dispatch_failure_count","1"]]);
+  assert.equal(dispatched.length,0,"a pre-dispatch failure must not issue a repository dispatch");
+  assert.equal(failures.length,1);
+
   outputs.length=0;
   failures.length=0;
   await execute(88);
