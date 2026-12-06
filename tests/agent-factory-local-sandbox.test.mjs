@@ -119,6 +119,7 @@ test("sandbox rejects ambiguous Windows bind sources before touching Docker", {
     "\\\\?\\C:\\scratch\\other. ",
     "\\\\?\\C:\\scratch:stream",
     "\\\\?\\C:\\scratch\\NUL.txt",
+    "\\\\?\\C:\\",
   ]) {
     assert.throws(() => runLocalFactorySandboxTests({
       scratchRoot,
