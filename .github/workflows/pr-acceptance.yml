@@ -602,7 +602,9 @@ jobs:
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
               const matchingAdmissionRuns = admissionRuns.filter(run =>
-                Array.isArray(run.pull_requests) && run.pull_requests.length > 0 &&
+                // The list endpoint may omit nested pull_requests associations even when
+                // the individual workflow-run resource has them. The trusted matcher
+                // supports an exact display_title fallback for that metadata-absent case.
                 typeof policy.matchesTrustedCandidateAdmissionRun === 'function' &&
                 policy.matchesTrustedCandidateAdmissionRun(run, admissionIdentity)
               ).sort((a,b) => new Date(b.created_at) - new Date(a.created_at) || b.id - a.id);
