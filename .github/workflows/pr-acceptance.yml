@@ -585,6 +585,7 @@ jobs:
             const candidateAdmissionApplicable = prNumber !== 929 &&
               (factoryCandidateApplicable || candidateAdmissionPolicyApplicable);
             let candidateAdmissionIdentityFailure = null;
+            let candidateAdmissionJobsFailure = null;
             let candidateAdmission = { applicable: candidateAdmissionApplicable, status: candidateAdmissionApplicable ? 'missing' : 'not_applicable' };
             if (candidateAdmissionApplicable) {
               const admissionWorkflowResponse = await github.request(
@@ -603,6 +604,10 @@ jobs:
                 headRepoId: pr.head.repo && pr.head.repo.id, baseRepoId: pr.base.repo && pr.base.repo.id
               };
               const matchingAdmissionRuns = admissionRuns.filter(run =>
+                // Only a run initiated by the repository owner is an eligible trusted
+                // admission attempt. Review bots can cause pull_request_target startup
+                // failures with zero jobs; those must not shadow an owner-triggered run.
+                run.actor?.login === owner &&
                 // The list endpoint may omit nested pull_requests associations even when
                 // the individual workflow-run resource has them. The trusted matcher
                 // supports an exact display_title fallback for that metadata-absent case.
@@ -616,10 +621,24 @@ jobs:
               let selectedAdmissionRun = null;
               let selectedAdmissionJobs = [];
               for (const run of matchingAdmissionRuns) {
-                const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
-                  owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
-                });
-                const jobs = jobsResponse.data.jobs || [];
+                let jobs;
+                try {
+                  const jobsResponse = await github.rest.actions.listJobsForWorkflowRunAttempt({
+                    owner, repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                  });
+                  if (!Array.isArray(jobsResponse.data?.jobs)) {
+                    throw new Error('Trusted admission jobs response is incomplete.');
+                  }
+                  jobs = jobsResponse.data.jobs;
+                } catch {
+                  // The newest eligible owner-triggered attempt remains controlling.
+                  // An API read failure must produce HOLD, never abort before publishing it
+                  // and never fall back to an older successful attempt.
+                  selectedAdmissionRun = run;
+                  selectedAdmissionJobs = [];
+                  candidateAdmissionJobsFailure = 'Unable to retrieve job evidence for the selected trusted admission attempt.';
+                  break;
+                }
                 if (typeof policy.isNoopSkippedWorkflowRun === 'function' &&
                     policy.isNoopSkippedWorkflowRun(run, jobs)) continue;
                 selectedAdmissionRun = run;
@@ -628,7 +647,7 @@ jobs:
               }
               // Validate the controlling attempt after selection, so incomplete
               // or conflicting metadata cannot promote an older successful run.
-              if (selectedAdmissionRun &&
+              if (!candidateAdmissionIdentityFailure && selectedAdmissionRun &&
                   (!Number.isSafeInteger(admissionIdentity.headRepoId) ||
                    !Number.isSafeInteger(admissionIdentity.baseRepoId) ||
                    admissionIdentity.headRepoId !== admissionIdentity.baseRepoId ||
@@ -708,6 +727,11 @@ jobs:
               evaluation.accepted = false;
               evaluation.failures.push({ code: 'CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID',
                 detail: candidateAdmissionIdentityFailure });
+            }
+            if (candidateAdmissionJobsFailure) {
+              evaluation.accepted = false;
+              evaluation.failures.push({ code: 'CANDIDATE_ADMISSION_RUN_JOBS_UNAVAILABLE',
+                detail: candidateAdmissionJobsFailure });
             }
 
             if (bootstrapDispatchUnavailable) {
