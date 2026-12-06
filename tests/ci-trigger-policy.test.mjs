@@ -1570,6 +1570,45 @@ test("post-publication dispatch runs only for exact live candidate identity", as
   assert.deepEqual(calls, [], "invalid or stale candidates must never dispatch CI");
 });
 
+test("candidate dispatch receipts distinguish proven pre-send failure from ambiguous delivery", async () => {
+  const section = findJobSection(preflight, "dispatch-candidate-ci");
+  const job = preflight.slice(section.start, section.end);
+  const script = job.split("          script: |\\n")[1].split("\\n      - name:")[0];
+  const run = new (Object.getPrototypeOf(async function(){}).constructor)("github", "context", "process", "core", script);
+  const sha = "a".repeat(40);
+  const ref = "ai-task/issue-42-abcdef123456";
+  const pull = {
+    number: 88, state: "open", body: "<!-- ai-task:42 -->",
+    user: { login: "github-actions[bot]" },
+    base: { ref: "main", repo: { full_name: "owner/repo" } },
+    head: { sha, ref, repo: { full_name: "owner/repo" } },
+  };
+  const env = { GITHUB_RUN_ID:"123456", GITHUB_RUN_ATTEMPT:"2",
+    CANDIDATE_DISPATCH_ORIGIN:"123456:2", CANDIDATE_PR_NUMBER:"88",
+    CANDIDATE_HEAD_SHA:sha, CANDIDATE_HEAD_REF:ref };
+  const execute = async code => {
+    const outputs = {}, failures = [];
+    await run({
+      rest: {
+        pulls: { get: async () => ({ data: pull }) },
+        repos: { createDispatchEvent: async () => { throw Object.assign(new Error("injected network failure"), { code }); } },
+      },
+    }, { repo: { owner:"owner", repo:"repo" } }, { env },
+    { setOutput:(key,value)=>{outputs[key]=value;}, warning(){}, setFailed:message=>failures.push(message) });
+    return {outputs,failures};
+  };
+
+  const refused = await execute("ECONNREFUSED");
+  assert.match(refused.outputs.receipt_name, /-n88-h[0-9a-f]{40}-i42-abcdef123456$/);
+  assert.equal(refused.outputs.dispatch_failed, "true");
+  assert.match(refused.failures[0], /failed or have unknown delivery/);
+
+  const timedOut = await execute("ETIMEDOUT");
+  assert.match(timedOut.outputs.receipt_name, /-u88-h[0-9a-f]{40}-i42-abcdef123456$/);
+  assert.equal(timedOut.outputs.dispatch_failed, "true");
+  assert.equal(timedOut.failures.length, 1);
+});
+
 test("Factory cutover preview stays owner-only and read-only on exact main", async () => {
   const source = readFileSync(new URL("../.github/workflows/factory-runner-smoke.yml", import.meta.url), "utf8").replace(/\r\n/g, "\n");
   const { start, end } = findJobSection(source, "state-cutover-preview");
