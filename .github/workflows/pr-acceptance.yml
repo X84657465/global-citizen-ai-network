@@ -585,7 +585,7 @@ jobs:
             const candidateAdmissionApplicable = prNumber !== 929 &&
               (factoryCandidateApplicable || candidateAdmissionPolicyApplicable);
             let candidateAdmissionIdentityFailure = null;
-let candidateAdmission = { applicable: candidateAdmissionApplicable, status: candidateAdmissionApplicable ? 'missing' : 'not_applicable' };
+            let candidateAdmission = { applicable: candidateAdmissionApplicable, status: candidateAdmissionApplicable ? 'missing' : 'not_applicable' };
             if (candidateAdmissionApplicable) {
               const admissionWorkflowResponse = await github.request(
                 'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
