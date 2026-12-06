@@ -1407,9 +1407,9 @@ test("post-merge audit selects a valid historical admission on page two after 10
       ]
     } })
   } } };
-  const duplicateAssociation = await selectLiveAdmission([titleOnly], associatedIdentity,
+  const duplicateAssociationSelection = await selectLiveAdmission([titleOnly], associatedIdentity,
     policy, duplicateAssociationGithub, "owner", "repo");
-  assert.match(duplicateAssociation.candidateAdmissionIdentityFailure, /incomplete or incompatible/,
+  assert.match(duplicateAssociationSelection.candidateAdmissionIdentityFailure, /incomplete or incompatible/,
     "an exact association must not hide a second contradictory association for the same PR");
   const selected = await selectLiveAdmission(
     [noOpRun, successfulRun], associatedIdentity, policy, github, "owner", "repo"
