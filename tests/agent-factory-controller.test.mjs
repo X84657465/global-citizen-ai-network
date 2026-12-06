@@ -3391,7 +3391,11 @@ test("check resumes the same durably recorded draft PR after publication confirm
     throw new Error("unexpected request " + path);
   }};
   const controller = createAgentFactoryController({store,api,repository,now:()=>now});
-  const rejected = await controller.run({AGENT_FACTORY_MODE:"check"});
+  const recoveryEnv = {
+    AGENT_FACTORY_MODE:"check", GITHUB_RUN_ID:"900001", GITHUB_RUN_ATTEMPT:"2",
+    GITHUB_SHA:"c".repeat(40),
+  };
+  const rejected = await controller.run(recoveryEnv);
   assert.equal(rejected.outputs.recovery_candidate_pr_number,"");
   assert.equal(store.state.tasks["42"].status,"draft_pr_created");
   assert.equal(store.state.active_task.state,"draft_pr_created");
@@ -3401,18 +3405,23 @@ test("check resumes the same durably recorded draft PR after publication confirm
   runConclusion = "failure";
   runUpdatedAt = new Date(now - 16 * 60 * 1000).toISOString();
   calls.length = 0;
-  const recovered = await controller.run({AGENT_FACTORY_MODE:"check"});
+  const recovered = await controller.run(recoveryEnv);
   assert.equal(recovered.outputs.recovery_candidate_pr_number,88);
   assert.equal(recovered.outputs.recovery_candidate_head_sha,currentHead);
   assert.equal(recovered.outputs.recovery_candidate_head_ref,"ai-task/issue-42-abcdef123456");
+  assert.equal(recovered.outputs.recovery_candidate_dispatch_origin,"900001:2");
   assert.equal(store.state.tasks["42"].status,"awaiting_ci");
+  assert.equal(store.state.tasks["42"].candidate_dispatch_retry_at,new Date(now).toISOString());
+  assert.deepEqual(store.state.tasks["42"].candidate_dispatch_retry_run,
+    {run_id:"900001",run_attempt:2,base_sha:"c".repeat(40)});
   assert.equal(store.state.active_task,null);
+  assert.equal(store.writes,1,"draft state and dispatch reservation must persist in one write");
   assert.deepEqual(calls,[
     "/repos/owner/repo/actions/runs/123456",
     "/repos/owner/repo/pulls/88",
   ]);
   calls.length = 0;
-  const replay = await controller.run({AGENT_FACTORY_MODE:"check"});
+  const replay = await controller.run(recoveryEnv);
   assert.equal(replay.outputs.recovery_candidate_pr_number,"");
   assert.equal(calls.length,0);
 });
