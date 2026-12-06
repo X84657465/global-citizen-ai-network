@@ -3060,7 +3060,7 @@ test("check resumes the same durably recorded draft PR after publication confirm
 });
 
 test("check mode blocks stale queued workflow reconciliation while another task owns the active lease", async () => {
-  let initial = reserveTask(createInitialFactoryState(1000), {
+  const initial = reserveTask(createInitialFactoryState(1000), {
     issue_number: 99,
     lease_id: "active-task-lease",
     lease_owner: "worker",
@@ -3073,7 +3073,7 @@ test("check mode blocks stale queued workflow reconciliation while another task 
     quarantined: false, next_attempt_at: null,
     last_error: {
       code: "WORKFLOW_FAILURE",
-      summary: "previous task workflow failed",
+      summary: "Task workflow failed for issue #42 in run 123456. Inspect the Actions run logs.",
       at: new Date(1000).toISOString(),
     },
     last_success_at: null,
@@ -3081,9 +3081,22 @@ test("check mode blocks stale queued workflow reconciliation while another task 
     run_attempt: 1,
     base_sha: "b".repeat(40),
   };
+  const calls = [];
+  const api = { async request(path) {
+    calls.push(path);
+    if (path === "/repos/owner/repo/pulls?state=all&per_page=100&page=1") return [];
+    if (path === "/repos/owner/repo/actions/runs/123456") return {
+      id: 123456, path: ".github/workflows/agent-task-preflight.yml", event: "issues",
+      run_attempt: 1, status: "completed", conclusion: "failure", head_sha: "b".repeat(40),
+    };
+    if (path === "/repos/owner/repo/issues/42") return {
+      number: 42, state: "closed", title: "[AI Task] closed task", user: { login: "owner" },
+    };
+    throw new Error("Unexpected request: " + path);
+  }};
   const store = fakeStore(initial);
   const controller = createAgentFactoryController({
-    store, repository: "owner/repo", now: () => 2000,
+    store, repository: "owner/repo", now: () => 2000, api,
   });
 
   const result = await controller.run({ AGENT_FACTORY_MODE: "check" });
@@ -3093,4 +3106,19 @@ test("check mode blocks stale queued workflow reconciliation while another task 
   assert.equal(result.outputs.superseded_tasks, 0);
   assert.equal(result.outputs.queued_reconciliation_blocked_tasks, 1);
   assert.equal(store.writes, 0, "blocked reconciliation must not mutate durable state");
+  assert.deepEqual(calls, [], "an active lease must prevent even reading reconciliation evidence");
+
+  const withoutLease = structuredClone(initial);
+  withoutLease.active_task = null;
+  delete withoutLease.tasks["99"];
+  const unleasedStore = fakeStore(withoutLease);
+  const unleasedController = createAgentFactoryController({
+    store: unleasedStore, repository: "owner/repo", now: () => 2000, api,
+  });
+  const unleasedResult = await unleasedController.run({ AGENT_FACTORY_MODE: "check" });
+  assert.equal(unleasedResult.state.tasks["42"].status, "superseded",
+    "the same valid failure evidence must reconcile when no task owns the active lease");
+  assert.equal(unleasedResult.outputs.superseded_tasks, 1);
+  assert.ok(calls.includes("/repos/owner/repo/actions/runs/123456"));
+  assert.ok(calls.includes("/repos/owner/repo/issues/42"));
 });
