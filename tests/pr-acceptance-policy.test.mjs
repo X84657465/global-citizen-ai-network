@@ -1300,7 +1300,10 @@ test("post-merge audit selects a valid historical admission on page two after 10
       return { selectedAdmissionRun, selectedAdmissionJobs, candidateAdmissionIdentityFailure, candidateAdmissionJobsFailure };
     })();`
   );
-  const titleOnly = { ...historical, actor: { login: "owner" }, pull_requests: [], created_at: "2026-12-04T03:00:00Z" };
+  // The workflow-runs collection omits pull_requests entirely; the individual run endpoint has it.
+  // Exercise the exact collection payload shape that caused the trusted Gate to miss this run.
+  const titleOnly = { ...historical, actor: { login: "owner" }, created_at: "2026-12-04T03:00:00Z" };
+  delete titleOnly.pull_requests;
   const noOpRun = {
     ...associated, id: 43, actor: { login: "coderabbitai[bot]" },
     created_at: "2026-12-03T03:00:00Z",
