@@ -657,7 +657,8 @@ jobs:
                     ? detailedRun.pull_requests : [];
                   const exactPulls = detailedPulls.filter(candidate =>
                     candidate.number === admissionIdentity.prNumber &&
-                    candidate.head?.sha === admissionIdentity.headSha &&
+                    // The nested PR head SHA can lag the run's authoritative top-level head_sha.
+                    // Bind the run SHA above; retain branch/repository/base identity checks here.
                     candidate.head?.ref === admissionIdentity.headRef &&
                     candidate.head?.repo?.id === admissionIdentity.headRepoId &&
                     candidate.base?.ref === admissionIdentity.baseRef &&
