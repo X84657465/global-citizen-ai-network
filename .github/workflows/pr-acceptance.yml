@@ -655,8 +655,10 @@ jobs:
                   const detailedRun = detailResponse.data;
                   const detailedPulls = Array.isArray(detailedRun?.pull_requests)
                     ? detailedRun.pull_requests : [];
-                  const exactPulls = detailedPulls.filter(candidate =>
-                    candidate.number === admissionIdentity.prNumber &&
+                  const targetPulls = detailedPulls.filter(candidate =>
+                    candidate?.number === admissionIdentity.prNumber
+                  );
+                  const exactPulls = targetPulls.filter(candidate =>
                     // The nested PR head SHA can lag the run's authoritative top-level head_sha.
                     // Bind the run SHA above; retain branch/repository/base identity checks here.
                     candidate.head?.ref === admissionIdentity.headRef &&
@@ -673,7 +675,7 @@ jobs:
                       detailedRun?.head_branch !== admissionIdentity.headRef ||
                       detailedRun?.repository?.id !== admissionIdentity.baseRepoId ||
                       detailedRun?.head_repository?.id !== admissionIdentity.headRepoId ||
-                      exactPulls.length !== 1) {
+                      targetPulls.length !== 1 || exactPulls.length !== 1) {
                     candidateAdmissionIdentityFailure = 'Selected trusted candidate admission detail has incomplete or incompatible exact PR, SHA, branch, repository, event, workflow, or attempt identity.';
                   } else {
                     selectedAdmissionRun = detailedRun;
