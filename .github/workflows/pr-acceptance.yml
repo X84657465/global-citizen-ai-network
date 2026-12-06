@@ -584,7 +584,8 @@ jobs:
             // Keep the one-time bootstrap exception limited to PR #929 itself.
             const candidateAdmissionApplicable = prNumber !== 929 &&
               (factoryCandidateApplicable || candidateAdmissionPolicyApplicable);
-            let candidateAdmission = { applicable: candidateAdmissionApplicable, status: candidateAdmissionApplicable ? 'missing' : 'not_applicable' };
+            let candidateAdmissionIdentityFailure = null;
+let candidateAdmission = { applicable: candidateAdmissionApplicable, status: candidateAdmissionApplicable ? 'missing' : 'not_applicable' };
             if (candidateAdmissionApplicable) {
               const admissionWorkflowResponse = await github.request(
                 'GET /repos/{owner}/{repo}/actions/workflows/{workflow_id}',
@@ -634,7 +635,7 @@ jobs:
                    selectedAdmissionRun.head_branch !== admissionIdentity.headRef ||
                    selectedAdmissionRun.repository?.id !== admissionIdentity.baseRepoId ||
                    selectedAdmissionRun.head_repository?.id !== admissionIdentity.headRepoId)) {
-                throw new Error('Selected trusted candidate admission run has incomplete or incompatible branch/repository identity.');
+                candidateAdmissionIdentityFailure = 'Selected trusted candidate admission run has incomplete or incompatible branch/repository identity.';
               }
               candidateAdmission = {
                 applicable: true, workflowId: admissionWorkflow.id,
@@ -702,6 +703,12 @@ jobs:
               mergeable: pr.mergeable,
               draft: pr.draft
             });
+
+            if (candidateAdmissionIdentityFailure) {
+              evaluation.accepted = false;
+              evaluation.failures.push({ code: 'CANDIDATE_ADMISSION_RUN_IDENTITY_INVALID',
+                detail: candidateAdmissionIdentityFailure });
+            }
 
             if (bootstrapDispatchUnavailable) {
               evaluation.accepted = false;
